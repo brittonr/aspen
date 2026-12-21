@@ -1,4 +1,6 @@
-//! Durable, thread-safe Vault Authority store backed by `molten-vault-core`.
+//! Durable, thread-safe Vault Authority store backed by `molten-vault-core` (`VaultStateMachine`
+//! and `SecretCatalog`) with monotonic Raft `(term, log_index)` fencing and durable audit journal
+//! persistence.
 
 /// Health snapshot reported by `GET /v1/secrets/health`.
 #[derive(Clone)]
@@ -16,14 +18,16 @@ pub struct VaultHealthSummary {
 
 #[derive(Debug)]
 struct StoreState {
-    catalog: molten_vault_core::SecretCatalog,
+    state_machine: molten_vault_core::VaultStateMachine,
     stage_seq: u64,
 }
 
-/// Thread-safe, durable Aspen Vault Authority catalog + in-memory Cluster KEK.
+/// Thread-safe, durable Aspen Vault Authority replicated state machine + in-memory Cluster KEK.
 #[derive(Debug)]
 pub struct VaultStore {
     file_path: std::path::PathBuf,
+    state_path: std::path::PathBuf,
+    audit_path: std::path::PathBuf,
     kek: molten_vault_core::ClusterKek,
     capability_key: molten_vault_core::CapabilityAuthorityKey,
     state: std::sync::Mutex<StoreState>,
@@ -34,7 +38,7 @@ impl VaultStore {
     /// into memory from `kek_file`.
     ///
     /// # Errors
-    /// Returns a diagnostic if the KEK file or existing catalog fails validation.
+    /// Returns a diagnostic if the KEK file or existing catalog/state fails validation.
     pub fn open(state_dir: &std::path::Path, kek_file: &std::path::Path) -> core::result::Result<Self, String> {
         let kek = crate::persist::load_kek_file(kek_file)?;
         Self::open_with_kek(state_dir, kek)
@@ -57,8 +61,7 @@ impl VaultStore {
     /// Open or initialize a durable vault store in `state_dir` with an explicit in-memory KEK.
     ///
     /// # Errors
-    /// Returns a diagnostic if `state_dir` cannot be created or if an existing catalog fails
-    /// validation.
+    /// Returns a diagnostic if `state_dir` cannot be created or if existing state fails validation.
     pub fn open_with_kek(
         state_dir: &std::path::Path,
         kek: molten_vault_core::ClusterKek,
@@ -66,13 +69,20 @@ impl VaultStore {
         std::fs::create_dir_all(state_dir)
             .map_err(|err| format!("cannot create vault state dir {}: {err}", state_dir.display()))?;
         let file_path = state_dir.join(crate::persist::VAULT_CATALOG_FILENAME);
-        let catalog = crate::persist::load_catalog_if_present(&file_path)?;
+        let state_path = state_dir.join(crate::persist::VAULT_STATE_FILENAME);
+        let audit_path = state_dir.join(crate::persist::VAULT_AUDIT_LOG_FILENAME);
+        let state_machine = crate::persist::load_state_machine_if_present(&state_path, &file_path)?;
         let capability_key = molten_vault_core::CapabilityAuthorityKey::derive_from_kek(&kek);
         Ok(Self {
             file_path,
+            state_path,
+            audit_path,
             kek,
             capability_key,
-            state: std::sync::Mutex::new(StoreState { catalog, stage_seq: 0 }),
+            state: std::sync::Mutex::new(StoreState {
+                state_machine,
+                stage_seq: 0,
+            }),
         })
     }
 
@@ -94,13 +104,125 @@ impl VaultStore {
         &self.file_path
     }
 
+    /// Path to the replicated Raft state machine snapshot file on disk.
+    #[must_use]
+    pub fn state_path(&self) -> &std::path::Path {
+        &self.state_path
+    }
+
+    /// Path to the durable append-only JSONL audit journal on disk.
+    #[must_use]
+    pub fn audit_log_path(&self) -> &std::path::Path {
+        &self.audit_path
+    }
+
+    /// Last applied Raft `(log_index, term)` watermark.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if the store lock is poisoned.
+    pub fn raft_watermark(&self) -> core::result::Result<(u64, u64), String> {
+        let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        Ok((guard.state_machine.last_applied_index(), guard.state_machine.last_applied_term()))
+    }
+
+    /// True if an offline break-glass recovery requires a mandatory fresh KEK rotation.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if the store lock is poisoned.
+    pub fn mandatory_kek_rotation_required(&self) -> core::result::Result<bool, String> {
+        let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        Ok(guard.state_machine.mandatory_kek_rotation_required())
+    }
+
+    /// Deterministically apply a Raft-committed [`molten_vault_core::VaultLogCommand`] with
+    /// monotonic `(log_index, term)` fencing and atomic persistence + audit journaling.
+    ///
+    /// # Errors
+    /// Returns [`molten_vault_core::SecretError`] on stale term/index, command rejection, or
+    /// persistence error.
+    pub fn apply_committed(
+        &self,
+        log_index: u64,
+        term: u64,
+        cmd: molten_vault_core::VaultLogCommand,
+    ) -> core::result::Result<molten_vault_core::VaultApplyOutcome, molten_vault_core::SecretError> {
+        let mut guard = self
+            .state
+            .lock()
+            .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
+        let mut candidate = guard.state_machine.clone();
+        let outcome = candidate.apply_committed(log_index, term, cmd)?;
+        let next_seq = guard.stage_seq.saturating_add(1);
+        self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
+        guard.stage_seq = next_seq;
+        guard.state_machine = candidate;
+        Ok(outcome)
+    }
+
+    /// Fail-closed principal/grant/epoch-checked reveal authorization + envelope decryption.
+    ///
+    /// # Errors
+    /// Returns [`molten_vault_core::SecretError`] on stale state, revoked principal/grant, ACL
+    /// denial, or decryption failure.
+    pub fn authorize_reveal(
+        &self,
+        input: &molten_vault_core::RevealAuthorizationInput<'_>,
+    ) -> core::result::Result<
+        (molten_vault_core::AuthorizedFetch, molten_vault_core::SecretPlaintext),
+        molten_vault_core::SecretError,
+    > {
+        let auth_result = {
+            let mut guard = self
+                .state
+                .lock()
+                .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
+            let result = guard.state_machine.authorize_reveal(input);
+            let next_seq = guard.stage_seq.saturating_add(1);
+            if self.persist_all(&guard.state_machine, next_seq).is_ok() {
+                guard.stage_seq = next_seq;
+            }
+            result
+        };
+        let authorized = auth_result?;
+        let plaintext = molten_vault_core::open_secret(&self.kek, &authorized.id, &authorized.envelope)?;
+        Ok((authorized, plaintext))
+    }
+
+    /// Take an integrity-protected [`molten_vault_core::VaultSnapshot`] of the replicated state
+    /// machine.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if locking fails.
+    pub fn state_machine_snapshot(&self) -> core::result::Result<molten_vault_core::VaultSnapshot, String> {
+        let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        Ok(guard.state_machine.snapshot())
+    }
+
+    /// Verify and atomically install a replicated [`molten_vault_core::VaultSnapshot`].
+    ///
+    /// # Errors
+    /// Returns a diagnostic if verification or persistence fails.
+    pub fn restore_state_machine_snapshot(
+        &self,
+        snapshot: molten_vault_core::VaultSnapshot,
+    ) -> core::result::Result<(), String> {
+        let restored = molten_vault_core::VaultStateMachine::restore(snapshot)
+            .map_err(|err| format!("vault snapshot verification failed: {err}"))?;
+        let mut guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        let next_seq = guard.stage_seq.saturating_add(1);
+        self.persist_all(&restored, next_seq)?;
+        guard.stage_seq = next_seq;
+        guard.state_machine = restored;
+        Ok(())
+    }
+
     /// True if `id` already exists in the catalog.
     ///
     /// # Errors
     /// Returns a diagnostic if the store lock is poisoned.
     pub fn contains_secret(&self, id: &molten_vault_core::SecretId) -> core::result::Result<bool, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.catalog.contains_secret(id))
+        Ok(guard.state_machine.catalog().contains_secret(id))
     }
 
     /// Next monotonic version expected for `id`.
@@ -109,7 +231,7 @@ impl VaultStore {
     /// Returns a diagnostic if the store lock is poisoned.
     pub fn next_version(&self, id: &molten_vault_core::SecretId) -> core::result::Result<u64, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.catalog.next_version(id))
+        Ok(guard.state_machine.catalog().next_version(id))
     }
 
     /// Current ACL for `id`, if it exists.
@@ -121,7 +243,7 @@ impl VaultStore {
         id: &molten_vault_core::SecretId,
     ) -> core::result::Result<Option<molten_vault_core::SecretAcl>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.catalog.current_acl(id).cloned())
+        Ok(guard.state_machine.catalog().current_acl(id).cloned())
     }
 
     /// Seal `plaintext` into an [`molten_vault_core::EnvelopeCiphertext`] using fresh CSPRNG
@@ -159,18 +281,20 @@ impl VaultStore {
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
-        let mut candidate = guard.catalog.clone();
-        let notification = candidate.put_or_rotate(input)?;
+        let mut candidate = guard.state_machine.clone();
+        let notification = candidate.catalog_mut().put_or_rotate(input)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
-            .map_err(molten_vault_core::SecretError::validation)?;
+        self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
-        guard.catalog = candidate;
+        guard.state_machine = candidate;
         Ok(notification)
     }
 
     /// Authorize `(machine, unit)` (plus optional capability token) for `id`, persist the audit
     /// event, and open the envelope on success.
+    ///
+    /// Enforces principal and grant revocation checks through
+    /// [`VaultStateMachine::authorize_reveal`].
     ///
     /// # Errors
     /// Returns [`molten_vault_core::SecretError`] if unauthorized, revoked, missing, or decryption
@@ -186,28 +310,18 @@ impl VaultStore {
         (molten_vault_core::AuthorizedFetch, molten_vault_core::SecretPlaintext),
         molten_vault_core::SecretError,
     > {
-        let auth_result = {
-            let mut guard = self
-                .state
-                .lock()
-                .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
-            let result = guard.catalog.authorize_fetch_with_capability(&molten_vault_core::FetchAuthorizationInput {
-                id,
-                machine,
-                unit,
-                capability_token,
-                capability_key: Some(&self.capability_key),
-                now_ms,
-            });
-            let next_seq = guard.stage_seq.saturating_add(1);
-            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
-                guard.stage_seq = next_seq;
-            }
-            result
-        };
-        let authorized = auth_result?;
-        let plaintext = molten_vault_core::open_secret(&self.kek, &authorized.id, &authorized.envelope)?;
-        Ok((authorized, plaintext))
+        self.authorize_reveal(&molten_vault_core::RevealAuthorizationInput {
+            id,
+            principal: machine,
+            machine,
+            unit,
+            grant_id: None,
+            capability_token,
+            capability_key: Some(&self.capability_key),
+            min_log_index: None,
+            expected_kek_epoch: None,
+            now_ms,
+        })
     }
 
     /// Record an external fetch denial (such as machine spoofing or unknown peer) in the audit log.
@@ -220,9 +334,9 @@ impl VaultStore {
         now_ms: u64,
     ) {
         if let Ok(mut guard) = self.state.lock() {
-            guard.catalog.record_external_fetch_denial(id, machine, unit, reason, now_ms);
+            guard.state_machine.catalog_mut().record_external_fetch_denial(id, machine, unit, reason, now_ms);
             let next_seq = guard.stage_seq.saturating_add(1);
-            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
+            if self.persist_all(&guard.state_machine, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
             }
         }
@@ -239,9 +353,9 @@ impl VaultStore {
         now_ms: u64,
     ) {
         if let Ok(mut guard) = self.state.lock() {
-            guard.catalog.record_uki_attestation_denial(id, machine, unit, reason, now_ms);
+            guard.state_machine.catalog_mut().record_uki_attestation_denial(id, machine, unit, reason, now_ms);
             let next_seq = guard.stage_seq.saturating_add(1);
-            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
+            if self.persist_all(&guard.state_machine, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
             }
         }
@@ -262,13 +376,12 @@ impl VaultStore {
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
-        let mut candidate = guard.catalog.clone();
-        let record = candidate.revoke_machine(machine, actor, reason, now_ms)?;
+        let mut candidate = guard.state_machine.clone();
+        let record = candidate.catalog_mut().revoke_machine(machine, actor, reason, now_ms)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
-            .map_err(molten_vault_core::SecretError::validation)?;
+        self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
-        guard.catalog = candidate;
+        guard.state_machine = candidate;
         Ok(record)
     }
 
@@ -286,13 +399,12 @@ impl VaultStore {
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
-        let mut candidate = guard.catalog.clone();
-        let was_revoked = candidate.restore_machine(machine, actor, now_ms)?;
+        let mut candidate = guard.state_machine.clone();
+        let was_revoked = candidate.catalog_mut().restore_machine(machine, actor, now_ms)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
-            .map_err(molten_vault_core::SecretError::validation)?;
+        self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
-        guard.catalog = candidate;
+        guard.state_machine = candidate;
         Ok(was_revoked)
     }
 
@@ -307,7 +419,8 @@ impl VaultStore {
         String,
     > {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok((guard.catalog.list_metadata(), guard.catalog.revoked_machines(), guard.catalog.rv()))
+        let catalog = guard.state_machine.catalog();
+        Ok((catalog.list_metadata(), catalog.revoked_machines(), catalog.rv()))
     }
 
     /// Return current vault health counters.
@@ -316,11 +429,12 @@ impl VaultStore {
     /// Returns a diagnostic if the store lock is poisoned.
     pub fn health_summary(&self) -> core::result::Result<VaultHealthSummary, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        let catalog = guard.state_machine.catalog();
         Ok(VaultHealthSummary {
-            secret_count: guard.catalog.secret_count(),
-            revoked_machine_count: guard.catalog.revoked_machines().len() as u64,
-            audit_count: guard.catalog.audit_len(),
-            rv: guard.catalog.rv(),
+            secret_count: catalog.secret_count(),
+            revoked_machine_count: catalog.revoked_machines().len() as u64,
+            audit_count: catalog.audit_len(),
+            rv: catalog.rv(),
         })
     }
 
@@ -330,7 +444,7 @@ impl VaultStore {
     /// Returns a diagnostic if the store lock is poisoned.
     pub fn audit_log(&self, limit: u64) -> core::result::Result<Vec<molten_vault_core::SecretAuditEvent>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.catalog.audit_log(limit))
+        Ok(guard.state_machine.catalog().audit_log(limit))
     }
 
     /// Serialize the current encrypted catalog for Raft snapshot replication (never plaintext).
@@ -339,7 +453,7 @@ impl VaultStore {
     /// Returns a diagnostic if locking, encoding, or size bounds fail.
     pub fn snapshot_bytes(&self) -> core::result::Result<Vec<u8>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        let wrapper = crate::persist::VaultCatalogFile::with_catalog(guard.catalog.clone());
+        let wrapper = crate::persist::VaultCatalogFile::with_catalog(guard.state_machine.catalog().clone());
         let encoded =
             serde_json::to_vec(&wrapper).map_err(|err| format!("cannot encode vault catalog snapshot: {err}"))?;
         if (encoded.len() as u64) > crate::persist::MAX_VAULT_CATALOG_BYTES {
@@ -366,10 +480,25 @@ impl VaultStore {
         }
         let catalog = crate::persist::decode_and_validate_catalog(bytes, std::path::Path::new("<snapshot>"))?;
         let mut guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
+        let mut candidate = guard.state_machine.clone();
+        *candidate.catalog_mut() = catalog;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::persist::persist_catalog_atomic(&self.file_path, &catalog, next_seq)?;
+        self.persist_all(&candidate, next_seq)?;
         guard.stage_seq = next_seq;
-        guard.catalog = catalog;
+        guard.state_machine = candidate;
+        Ok(())
+    }
+
+    fn persist_all(
+        &self,
+        state_machine: &molten_vault_core::VaultStateMachine,
+        seq: u64,
+    ) -> core::result::Result<(), String> {
+        crate::persist::persist_catalog_atomic(&self.file_path, state_machine.catalog(), seq)?;
+        crate::persist::persist_state_machine_atomic(&self.state_path, state_machine, seq)?;
+        if let Some(latest_event) = state_machine.catalog().audit_log(1).into_iter().last() {
+            crate::persist::append_audit_event_durable(&self.audit_path, &latest_event)?;
+        }
         Ok(())
     }
 }

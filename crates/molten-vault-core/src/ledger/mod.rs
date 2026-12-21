@@ -203,7 +203,7 @@ impl SecretCatalog {
         Ok(())
     }
 
-    pub(super) fn push_audit(&mut self, mut event: crate::journal::SecretAuditEvent) {
+    pub(crate) fn push_audit(&mut self, mut event: crate::journal::SecretAuditEvent) {
         if self.next_audit_seq == 0 {
             self.next_audit_seq = 1;
         }
@@ -213,5 +213,25 @@ impl SecretCatalog {
             let _evicted = self.audit.pop_front();
         }
         self.audit.push_back(event);
+    }
+
+    pub(crate) fn bump_rv(&mut self) {
+        self.rv = self.rv.saturating_add(1);
+    }
+
+    pub(crate) const fn entries_map(
+        &self,
+    ) -> &alloc::collections::BTreeMap<alloc::string::String, crate::policy::SecretRecord> {
+        &self.entries
+    }
+
+    pub(crate) const fn revoked_machines_map(
+        &self,
+    ) -> &alloc::collections::BTreeMap<alloc::string::String, crate::policy::MachineRevocation> {
+        &self.revoked_machines
+    }
+
+    pub(crate) const fn audit_queue(&self) -> &alloc::collections::VecDeque<crate::journal::SecretAuditEvent> {
+        &self.audit
     }
 }

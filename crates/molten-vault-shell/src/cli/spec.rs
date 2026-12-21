@@ -52,6 +52,13 @@ pub enum VaultSubcommand {
         /// Optional explicit UDP bind address for the Iroh `/onix/secrets/1` endpoint.
         #[arg(long = "iroh-listen")]
         iroh_listen: Option<std::net::SocketAddr>,
+        /// Optional `AF_UNIX` socket path (`0660`, symlink-safe) authenticating peers via
+        /// `SO_PEERCRED`.
+        #[arg(long = "unix-socket")]
+        unix_socket_path: Option<std::path::PathBuf>,
+        /// Optional JSON allowlist mapping Unix UIDs to vault principals for `--unix-socket`.
+        #[arg(long = "unix-peer-allowlist")]
+        unix_peer_allowlist: Option<std::path::PathBuf>,
     },
     /// Split a 32-byte Cluster KEK into `k`-of-`n` Shamir GF(256) `0600` JSON share files.
     SplitKek {

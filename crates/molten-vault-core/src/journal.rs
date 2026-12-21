@@ -16,6 +16,10 @@ pub enum SecretAuditAction {
     RevokeMachine,
     RestoreMachine,
     UkiAttestationDenied,
+    RotateKek,
+    RevokePrincipal,
+    OfflineBreakGlass,
+    RegisterCustodianShare,
 }
 
 /// Decision outcome recorded on every audit event.

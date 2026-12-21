@@ -41,6 +41,8 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
             iroh_key_file,
             peer_map,
             iroh_listen,
+            unix_socket_path,
+            unix_peer_allowlist,
         } => {
             serve(ServeArgs {
                 listen,
@@ -51,6 +53,8 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
                 iroh_key_file,
                 peer_map,
                 iroh_listen,
+                unix_socket_path,
+                unix_peer_allowlist,
             })
             .await
         }
@@ -101,6 +105,8 @@ struct ServeArgs {
     iroh_key_file: Option<std::path::PathBuf>,
     peer_map: Option<std::path::PathBuf>,
     iroh_listen: Option<std::net::SocketAddr>,
+    unix_socket_path: Option<std::path::PathBuf>,
+    unix_peer_allowlist: Option<std::path::PathBuf>,
 }
 
 struct PutArgs {
@@ -147,6 +153,29 @@ async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
     let http_server = crate::VaultHttpServer::bind(args.listen, service.clone()).await?;
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
+    #[cfg(unix)]
+    let unix_server = match args.unix_socket_path {
+        Some(socket_path) => {
+            let policy = match args.unix_peer_allowlist.as_deref() {
+                Some(path) => std::sync::Arc::new(crate::PeerCredentialPolicy::load_json_file(path)?),
+                None => std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
+            };
+            let server = crate::VaultUnixServer::bind(socket_path, policy, service.clone()).await?;
+            println!("aspen vault AF_UNIX (SO_PEERCRED) listening on {}", server.socket_path().display());
+            Some(server)
+        }
+        None => {
+            if args.unix_peer_allowlist.is_some() {
+                return Err(String::from("--unix-peer-allowlist requires --unix-socket"));
+            }
+            None
+        }
+    };
+    #[cfg(not(unix))]
+    if args.unix_socket_path.is_some() || args.unix_peer_allowlist.is_some() {
+        return Err(String::from("--unix-socket is only supported on Unix platforms"));
+    }
+
     let iroh_server = match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
         (Some(key_path), Some(peer_path)) => {
             let secret_key = crate::load_iroh_secret_key(key_path)?;
@@ -173,6 +202,10 @@ async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
 
     tokio::signal::ctrl_c().await.map_err(|err| format!("failed waiting for shutdown signal: {err}"))?;
     http_server.shutdown().await;
+    #[cfg(unix)]
+    if let Some(unix) = unix_server {
+        unix.shutdown().await;
+    }
     if let Some(iroh) = iroh_server {
         iroh.shutdown().await;
     }

@@ -17,6 +17,8 @@ pub mod iroh;
 pub mod persist;
 pub mod service;
 pub mod store;
+#[cfg(unix)]
+pub mod unix_socket;
 
 #[cfg(test)]
 mod tests;
@@ -30,8 +32,10 @@ pub use iroh::VaultIrohClient;
 pub use iroh::VaultIrohServer;
 pub use iroh::load_iroh_secret_key;
 pub use persist::SplitKekSummary;
+pub use persist::VAULT_AUDIT_LOG_FILENAME;
 pub use persist::VAULT_CATALOG_FILENAME;
 pub use persist::VAULT_CATALOG_SCHEMA;
+pub use persist::VAULT_STATE_FILENAME;
 pub use persist::generate_envelope_entropy;
 pub use persist::load_kek_file;
 pub use persist::load_kek_from_shares;
@@ -43,6 +47,18 @@ pub use service::VaultAuthorityService;
 pub use service::VaultFetchRequest;
 pub use store::VaultHealthSummary;
 pub use store::VaultStore;
+#[cfg(unix)]
+pub use unix_socket::PeerCredential;
+#[cfg(unix)]
+pub use unix_socket::PeerCredentialPolicy;
+#[cfg(unix)]
+pub use unix_socket::UNIX_SOCKET_MODE;
+#[cfg(unix)]
+pub use unix_socket::VaultUnixServer;
+#[cfg(unix)]
+pub use unix_socket::send_unix_http_request;
+#[cfg(unix)]
+pub use unix_socket::validate_symlink_safe_socket_path;
 
 /// Default HTTP server URL used by `molten vault` CLI subcommands.
 pub const DEFAULT_VAULT_SERVER_URL: &str = "http://127.0.0.1:8443";

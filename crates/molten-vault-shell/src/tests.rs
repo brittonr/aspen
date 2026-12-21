@@ -646,3 +646,185 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
 
     server2.shutdown().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_safety() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let state_dir = dir.path().join("state");
+    let kek = molten_vault_core::ClusterKek::from_bytes([0x5a; 32]);
+    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("open store"));
+    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+
+    // Seed a secret authorized for machine="aspen1" unit="aspen-agent.service".
+    let id = molten_vault_core::SecretId::parse("shared/unix/peercred-secret").expect("secret id");
+    let env = store.seal_for_put(&id, 1, b"KERNEL_VERIFIED_SECRET", 1_000).expect("seal");
+    let acl = molten_vault_core::SecretAcl {
+        allowed_machines: std::collections::BTreeSet::from([String::from("aspen1")]),
+        allowed_units: std::collections::BTreeSet::from([String::from("aspen-agent.service")]),
+        max_lease_secs: 600,
+        allow_offline_cache: false,
+    };
+    store
+        .put_or_rotate(molten_vault_core::PutSecretInput {
+            id,
+            envelope: env,
+            acl,
+            actor: "ops",
+            now_ms: 1_000,
+        })
+        .expect("put secret");
+
+    // 1. Symlink parent directory must be rejected fail-closed.
+    let real_parent = dir.path().join("real-parent");
+    std::fs::create_dir(&real_parent).expect("mkdir real parent");
+    let link_parent = dir.path().join("link-parent");
+    std::os::unix::fs::symlink(&real_parent, &link_parent).expect("symlink parent");
+    assert!(
+        crate::VaultUnixServer::bind(
+            link_parent.join("vault.sock"),
+            std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
+            service.clone(),
+        )
+        .await
+        .is_err()
+    );
+
+    // 2. Deny-all allowlist rejects our real kernel UID fail-closed with 403.
+    let sock_denied = real_parent.join("vault-denied.sock");
+    let denied_server = crate::VaultUnixServer::bind(
+        sock_denied.clone(),
+        std::sync::Arc::new(crate::PeerCredentialPolicy::new()),
+        service.clone(),
+    )
+    .await
+    .expect("bind denied unix server");
+    let mode = std::fs::metadata(&sock_denied).expect("sock meta").permissions().mode() & 0o777;
+    assert_eq!(mode, crate::UNIX_SOCKET_MODE, "AF_UNIX socket must be 0660");
+
+    let denied_reply = crate::send_unix_http_request(
+        &sock_denied,
+        hyper::Method::POST,
+        "/v1/secrets/fetch",
+        Some(&serde_json::json!({
+            "id": "shared/unix/peercred-secret",
+            "unit": "aspen-agent.service",
+            "machine": "aspen1"
+        })),
+    )
+    .await
+    .expect("unix denied fetch");
+    assert_eq!(denied_reply.status, 403);
+    assert_eq!(denied_reply.body["error"]["code"], "vault_peercred_unauthorized");
+    assert!(denied_reply.body.get("plaintext_b64").is_none());
+    denied_server.shutdown().await;
+
+    // 3. Determine our real kernel UID via a real AF_UNIX socketpair and enroll it as "aspen1".
+    let (pair_a, _pair_b) = tokio::net::UnixStream::pair().expect("unix socketpair");
+    let our_uid = pair_a.peer_cred().expect("peer_cred").uid();
+    let mut allowlist = crate::PeerCredentialPolicy::new();
+    allowlist.allow_uid(our_uid, "aspen1").expect("allow current uid");
+
+    let sock_allowed = real_parent.join("vault-allowed.sock");
+    let allowed_server = crate::VaultUnixServer::bind(sock_allowed.clone(), std::sync::Arc::new(allowlist), service)
+        .await
+        .expect("bind allowed unix server");
+
+    // Authorized UID fetches secret cleanly.
+    let ok_reply = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/fetch",
+        Some(&serde_json::json!({
+            "id": "shared/unix/peercred-secret",
+            "unit": "aspen-agent.service"
+        })),
+    )
+    .await
+    .expect("unix allowed fetch");
+    assert_eq!(ok_reply.status, 200);
+    assert_eq!(decode_b64(&ok_reply.body, "plaintext_b64"), b"KERNEL_VERIFIED_SECRET");
+
+    // Attempting to spoof another machine fails closed against SO_PEERCRED identity.
+    let spoof_reply = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/fetch",
+        Some(&serde_json::json!({
+            "id": "shared/unix/peercred-secret",
+            "unit": "aspen-agent.service",
+            "machine": "aspen2"
+        })),
+    )
+    .await
+    .expect("unix spoof fetch");
+    assert_eq!(spoof_reply.status, 403);
+    assert_eq!(spoof_reply.body["error"]["code"], "secret_machine_spoof");
+
+    allowed_server.shutdown().await;
+}
+
+#[test]
+fn vault_store_raft_fencing_audit_journal_and_restart_recovery() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let state_dir = dir.path().join("state");
+    let kek = molten_vault_core::ClusterKek::from_bytes([0x33; 32]);
+    let store = crate::VaultStore::open_with_kek(&state_dir, kek.clone()).expect("open store");
+
+    let id = molten_vault_core::SecretId::parse("shared/raft/replicated-key").expect("id");
+    let env = store.seal_for_put(&id, 1, b"RAFT_SECRET", 10_000).expect("seal");
+    let acl = molten_vault_core::SecretAcl {
+        allowed_machines: std::collections::BTreeSet::from([String::from("aspen1")]),
+        allowed_units: std::collections::BTreeSet::from([String::from("worker.service")]),
+        max_lease_secs: 600,
+        allow_offline_cache: false,
+    };
+
+    store
+        .apply_committed(1, 2, molten_vault_core::VaultLogCommand::PutSecret {
+            id: id.clone(),
+            envelope: env,
+            acl,
+            actor: String::from("leader"),
+            now_ms: 10_000,
+        })
+        .expect("apply index 1 term 2");
+
+    // Stale term (1 < 2) and duplicate index (1 <= 1) fail closed.
+    assert!(
+        store
+            .apply_committed(2, 1, molten_vault_core::VaultLogCommand::RevokePrincipal {
+                principal: String::from("aspen1"),
+                grant_id: None,
+                actor: String::from("stale"),
+                reason: String::from("stale term"),
+                now_ms: 11_000,
+            },)
+            .is_err()
+    );
+    assert_eq!(store.raft_watermark().expect("watermark"), (1, 2));
+
+    // Commit principal revocation at index 2 term 2.
+    store
+        .apply_committed(2, 2, molten_vault_core::VaultLogCommand::RevokePrincipal {
+            principal: String::from("aspen1"),
+            grant_id: None,
+            actor: String::from("security"),
+            reason: String::from("rotated out"),
+            now_ms: 12_000,
+        })
+        .expect("apply revoke");
+    assert_eq!(store.raft_watermark().expect("watermark"), (2, 2));
+
+    // Audit journal persisted to vault-audit.jsonl.
+    let audit_raw = std::fs::read_to_string(store.audit_log_path()).expect("read vault-audit.jsonl");
+    assert!(audit_raw.lines().count() >= 2);
+    assert!(!audit_raw.contains("RAFT_SECRET"));
+
+    // Reopen VaultStore from disk -> Raft watermark and revocation survive restart!
+    let reopened = crate::VaultStore::open_with_kek(&state_dir, kek).expect("reopen store");
+    assert_eq!(reopened.raft_watermark().expect("reopened watermark"), (2, 2));
+    assert!(reopened.authorize_and_open(&id, "aspen1", "worker.service", None, 13_000).is_err());
+}

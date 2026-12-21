@@ -91,10 +91,21 @@ async fn dispatch_http_request(
     service: crate::VaultAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+    dispatch_http_request_with_peer(service, req, None).await
+}
+
+pub(crate) async fn dispatch_http_request_with_peer(
+    service: crate::VaultAuthorityService,
+    req: hyper::Request<hyper::body::Incoming>,
+    peer_verified_machine: Option<&str>,
+) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let method = req.method().clone();
     let path = req.uri().path().trim_end_matches('/').to_owned();
     let query = req.uri().query().map(ToOwned::to_owned);
-    let verified_machine = header_string(&req, VERIFIED_MACHINE_HEADER);
+    let verified_machine = match peer_verified_machine {
+        Some(machine) => Some(machine.to_owned()),
+        None => header_string(&req, VERIFIED_MACHINE_HEADER),
+    };
     let actor = header_string(&req, ACTOR_HEADER);
     let measured_uki = header_string(&req, MEASURED_UKI_HEADER);
 
@@ -153,7 +164,7 @@ fn header_string(req: &hyper::Request<hyper::body::Incoming>, name: &str) -> Opt
         .map(ToOwned::to_owned)
 }
 
-fn into_hyper_response(reply: crate::VaultResponse) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+pub(crate) fn into_hyper_response(reply: crate::VaultResponse) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let status = hyper::StatusCode::from_u16(reply.status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
     let body_bytes = serde_json::to_vec(&reply.body).unwrap_or_else(|_| b"{}".to_vec());
     hyper::Response::builder()

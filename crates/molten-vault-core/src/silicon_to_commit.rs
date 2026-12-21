@@ -2,15 +2,15 @@
 //! Mantle Ed25519 quorum, Noble LMS/HSS, and Lattice UCAN signing keys.
 //!
 //! Pure `#![no_std]` functional core:
-//! 1. Verifies `measured_uki_blake3` against an [`crate::uki_attest::ApprovedUkiPolicy`]
-//!    (matching OnixOS `UkiGeneration.uki_blake3`). Missing, malformed, unenrolled, or unapproved
-//!    UKI hashes fail closed with [`UkiThresholdStatus::UnapprovedUkiRejected`].
+//! 1. Verifies `measured_uki_blake3` against an [`crate::uki_attest::ApprovedUkiPolicy`] (matching
+//!    OnixOS `UkiGeneration.uki_blake3`). Missing, malformed, unenrolled, or unapproved UKI hashes
+//!    fail closed with [`UkiThresholdStatus::UnapprovedUkiRejected`].
 //! 2. Reconstructs the 32-byte Cluster KEK via [`crate::threshold::combine_cluster_kek`] over
-//!    GF(256). Fewer than `k` valid Shamir shares, duplicate indices, or commitment mismatches
-//!    fail closed with [`UkiThresholdStatus::InsufficientThresholdShares`].
-//! 3. Unseals envelope-encrypted Mantle Ed25519 quorum, Noble LMS/HSS, and Lattice UCAN signer
-//!    key envelopes via [`crate::crypto::open_secret`], verifies each signer's BLAKE3 key
-//!    commitment, and emits a canonical [`SiliconToCommitReceipt`] carrying
+//!    GF(256). Fewer than `k` valid Shamir shares, duplicate indices, or commitment mismatches fail
+//!    closed with [`UkiThresholdStatus::InsufficientThresholdShares`].
+//! 3. Unseals envelope-encrypted Mantle Ed25519 quorum, Noble LMS/HSS, and Lattice UCAN signer key
+//!    envelopes via [`crate::crypto::open_secret`], verifies each signer's BLAKE3 key commitment,
+//!    and emits a canonical [`SiliconToCommitReceipt`] carrying
 //!    `UKI_THRESHOLD_STATUS=UNSEALED_ATTESTED` with zero plaintext retention.
 
 /// Canonical schema identifier for [`SiliconToCommitReceipt`].
@@ -89,15 +89,9 @@ impl core::fmt::Display for UkiThresholdStatus {
 #[serde(tag = "suite", rename_all = "snake_case")]
 pub enum SignerSuite {
     /// Mantle VCS Ed25519 builder/quorum signing key.
-    MantleEd25519Quorum {
-        quorum_threshold: u8,
-        quorum_total: u8,
-    },
+    MantleEd25519Quorum { quorum_threshold: u8, quorum_total: u8 },
     /// Noble post-quantum stateful hash-based LMS/HSS signing key.
-    NobleLmsHss {
-        tree_height: u8,
-        winternitz_w: u8,
-    },
+    NobleLmsHss { tree_height: u8, winternitz_w: u8 },
     /// Lattice UCAN capability delegation signing key.
     LatticeUcan {
         audience_did: alloc::string::String,
@@ -186,10 +180,8 @@ impl BoundSignerEnvelope {
         if self.version == 0 {
             return Err(crate::identity::SecretError::validation("bound signer version must be >= 1"));
         }
-        let _decoded = crate::identity::encoding::decode_lower_hex_32(
-            &self.key_commitment_hex,
-            "bound signer key commitment",
-        )?;
+        let _decoded =
+            crate::identity::encoding::decode_lower_hex_32(&self.key_commitment_hex, "bound signer key commitment")?;
         Ok(())
     }
 }
@@ -312,10 +304,7 @@ impl SiliconToCommitReceipt {
     /// outcome covering Mantle Ed25519 quorum, Noble LMS/HSS, and Lattice UCAN signers.
     #[must_use]
     pub fn has_complete_signer_triad(&self) -> bool {
-        let has_mantle = self
-            .signer_bindings
-            .iter()
-            .any(|b| b.suite_kind == "mantle_ed25519_quorum");
+        let has_mantle = self.signer_bindings.iter().any(|b| b.suite_kind == "mantle_ed25519_quorum");
         let has_noble = self.signer_bindings.iter().any(|b| b.suite_kind == "noble_lms_hss");
         let has_ucan = self.signer_bindings.iter().any(|b| b.suite_kind == "lattice_ucan");
         self.status.is_unsealed_attested() && has_mantle && has_noble && has_ucan
@@ -371,10 +360,7 @@ pub struct SiliconToCommitUnsealRequest<'a> {
 pub fn unseal_silicon_to_commit_signers(
     request: &SiliconToCommitUnsealRequest<'_>,
 ) -> core::result::Result<SiliconToCommitUnsealOutcome, SiliconToCommitFailure> {
-    let observed_k = request
-        .shares
-        .first()
-        .map_or(crate::threshold::MIN_THRESHOLD_K, |share| share.threshold_k);
+    let observed_k = request.shares.first().map_or(crate::threshold::MIN_THRESHOLD_K, |share| share.threshold_k);
 
     // Gate 1: Measured UKI attestation MUST explicitly pass (`Verified`). `NotRequired` fails closed.
     let verified_uki = match request.policy.verify(request.machine_id, request.measured_uki_blake3) {
@@ -516,32 +502,32 @@ pub fn unseal_silicon_to_commit_signers(
                 receipt: alloc::boxed::Box::new(receipt),
             });
         }
-        let plaintext = match crate::crypto::open_secret(
-            &cluster_kek,
-            &envelope.secret_id,
-            &envelope.sealed_key_material,
-        ) {
-            Ok(pt) => pt,
-            Err(err) => {
-                let receipt = build_receipt(ReceiptBuildInput {
-                    status: UkiThresholdStatus::InsufficientThresholdShares,
-                    machine_id: request.machine_id,
-                    uki_generation_id: request.uki_generation_id,
-                    measured_uki_blake3: Some(alloc::string::String::from(verified_uki.as_str())),
-                    threshold_k: observed_k,
-                    shares_presented: request.shares.len(),
-                    kek_commitment_hex: Some(kek_commitment_hex),
-                    signer_bindings: alloc::vec::Vec::new(),
-                });
-                return Err(SiliconToCommitFailure {
-                    status: UkiThresholdStatus::InsufficientThresholdShares,
-                    reason: alloc::format!("failed to open signer `{}` with threshold KEK: {err}", envelope.signer_id),
-                    uki_denial: None,
-                    threshold_error: None,
-                    receipt: alloc::boxed::Box::new(receipt),
-                });
-            }
-        };
+        let plaintext =
+            match crate::crypto::open_secret(&cluster_kek, &envelope.secret_id, &envelope.sealed_key_material) {
+                Ok(pt) => pt,
+                Err(err) => {
+                    let receipt = build_receipt(ReceiptBuildInput {
+                        status: UkiThresholdStatus::InsufficientThresholdShares,
+                        machine_id: request.machine_id,
+                        uki_generation_id: request.uki_generation_id,
+                        measured_uki_blake3: Some(alloc::string::String::from(verified_uki.as_str())),
+                        threshold_k: observed_k,
+                        shares_presented: request.shares.len(),
+                        kek_commitment_hex: Some(kek_commitment_hex),
+                        signer_bindings: alloc::vec::Vec::new(),
+                    });
+                    return Err(SiliconToCommitFailure {
+                        status: UkiThresholdStatus::InsufficientThresholdShares,
+                        reason: alloc::format!(
+                            "failed to open signer `{}` with threshold KEK: {err}",
+                            envelope.signer_id
+                        ),
+                        uki_denial: None,
+                        threshold_error: None,
+                        receipt: alloc::boxed::Box::new(receipt),
+                    });
+                }
+            };
 
         let recomputed_commitment =
             compute_signer_key_commitment_hex(&envelope.signer_id, &envelope.suite, plaintext.as_bytes());
@@ -558,10 +544,7 @@ pub fn unseal_silicon_to_commit_signers(
             });
             return Err(SiliconToCommitFailure {
                 status: UkiThresholdStatus::InsufficientThresholdShares,
-                reason: alloc::format!(
-                    "signer `{}` key commitment mismatch after KEK unseal",
-                    envelope.signer_id
-                ),
+                reason: alloc::format!("signer `{}` key commitment mismatch after KEK unseal", envelope.signer_id),
                 uki_denial: None,
                 threshold_error: None,
                 receipt: alloc::boxed::Box::new(receipt),
@@ -649,9 +632,7 @@ pub fn verify_silicon_to_commit_receipt(
     }
     let recomputed = compute_receipt_digest(receipt);
     if !crate::identity::encoding::ct_eq_str(&recomputed, &receipt.receipt_digest) {
-        return Err(crate::identity::SecretError::validation(
-            "silicon-to-commit receipt_digest verification failed",
-        ));
+        return Err(crate::identity::SecretError::validation("silicon-to-commit receipt_digest verification failed"));
     }
     Ok(())
 }
@@ -841,9 +822,7 @@ mod tests {
 
         let approved_uki = uki_digest("onixos-aspen3-uki-gen-42");
         let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
-        policy
-            .approve_machine_uki("aspen3", approved_uki.clone())
-            .expect("approve uki");
+        policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
 
         let envelopes = sample_triad_envelopes(&kek);
         let quorum_shares = alloc::vec![shares[0].clone(), shares[2].clone(), shares[4].clone()];
@@ -862,18 +841,9 @@ mod tests {
         assert_eq!(outcome.receipt.status_line, UKI_THRESHOLD_STATUS_UNSEALED_ATTESTED);
         assert!(outcome.receipt.has_complete_signer_triad());
         assert_eq!(outcome.unsealed_signers.len(), 3);
-        assert_eq!(
-            outcome.unsealed_signers[0].key_material.as_bytes(),
-            b"mantle-ed25519-quorum-seed-bytes-01"
-        );
-        assert_eq!(
-            outcome.unsealed_signers[1].key_material.as_bytes(),
-            b"noble-lms-hss-stateful-seed-bytes-02"
-        );
-        assert_eq!(
-            outcome.unsealed_signers[2].key_material.as_bytes(),
-            b"lattice-ucan-signing-key-bytes-03"
-        );
+        assert_eq!(outcome.unsealed_signers[0].key_material.as_bytes(), b"mantle-ed25519-quorum-seed-bytes-01");
+        assert_eq!(outcome.unsealed_signers[1].key_material.as_bytes(), b"noble-lms-hss-stateful-seed-bytes-02");
+        assert_eq!(outcome.unsealed_signers[2].key_material.as_bytes(), b"lattice-ucan-signing-key-bytes-03");
 
         // Debug redacts key material.
         let dbg = alloc::format!("{:?}", outcome.unsealed_signers[0]);
@@ -900,9 +870,7 @@ mod tests {
         let approved_uki = uki_digest("onixos-aspen3-uki-approved");
         let rogue_uki = uki_digest("onixos-aspen3-uki-tampered-kernel");
         let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
-        policy
-            .approve_machine_uki("aspen3", approved_uki)
-            .expect("approve uki");
+        policy.approve_machine_uki("aspen3", approved_uki).expect("approve uki");
 
         let envelopes = sample_triad_envelopes(&kek);
 
@@ -920,10 +888,7 @@ mod tests {
         assert_eq!(err.receipt.status, UkiThresholdStatus::UnapprovedUkiRejected);
         assert_ne!(err.receipt.status_line, UKI_THRESHOLD_STATUS_UNSEALED_ATTESTED);
         assert!(err.receipt.signer_bindings.is_empty());
-        assert!(matches!(
-            err.uki_denial,
-            Some(crate::uki_attest::UkiAttestationDenial::UnapprovedUkiHash { .. })
-        ));
+        assert!(matches!(err.uki_denial, Some(crate::uki_attest::UkiAttestationDenial::UnapprovedUkiHash { .. })));
         verify_silicon_to_commit_receipt(&err.receipt).expect("failure receipt is signed & valid");
 
         // Also fail closed when policy has require_uki_attestation=false and machine is unenrolled.
@@ -950,9 +915,7 @@ mod tests {
 
         let approved_uki = uki_digest("onixos-aspen3-uki-approved");
         let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
-        policy
-            .approve_machine_uki("aspen3", approved_uki.clone())
-            .expect("approve uki");
+        policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
         let envelopes = sample_triad_envelopes(&kek);
 
         // Only 2 shares presented when k = 3: MUST fail closed!
@@ -1000,9 +963,7 @@ mod tests {
 
         let approved_uki = uki_digest("onixos-aspen3-uki-gen-10");
         let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(true);
-        policy
-            .approve_machine_uki("aspen3", approved_uki.clone())
-            .expect("approve uki");
+        policy.approve_machine_uki("aspen3", approved_uki.clone()).expect("approve uki");
         let envelopes = sample_triad_envelopes(&kek);
 
         // Corrupt a share byte.
@@ -1017,10 +978,7 @@ mod tests {
         })
         .expect_err("corrupted share must fail closed");
         assert_eq!(err.status, UkiThresholdStatus::InsufficientThresholdShares);
-        assert!(matches!(
-            err.threshold_error,
-            Some(crate::threshold::ThresholdError::CommitmentMismatch)
-        ));
+        assert!(matches!(err.threshold_error, Some(crate::threshold::ThresholdError::CommitmentMismatch)));
 
         // Tampering with receipt digest fails verification.
         let mut tampered_receipt = *err.receipt;

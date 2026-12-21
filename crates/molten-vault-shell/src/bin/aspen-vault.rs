@@ -40,6 +40,8 @@ mod tests {
                 iroh_key_file,
                 peer_map,
                 iroh_listen,
+                unix_socket_path,
+                unix_peer_allowlist,
             } => {
                 assert_eq!(listen, "127.0.0.1:8443".parse::<std::net::SocketAddr>().expect("addr"));
                 assert_eq!(kek_file, Some(std::path::PathBuf::from("/run/keys/cluster.kek")));
@@ -49,6 +51,8 @@ mod tests {
                 assert!(iroh_key_file.is_none());
                 assert!(peer_map.is_none());
                 assert!(iroh_listen.is_none());
+                assert!(unix_socket_path.is_none());
+                assert!(unix_peer_allowlist.is_none());
             }
             other => panic!("unexpected subcommand: {other:?}"),
         }
