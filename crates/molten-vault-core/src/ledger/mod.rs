@@ -234,4 +234,8 @@ impl SecretCatalog {
     pub(crate) const fn audit_queue(&self) -> &alloc::collections::VecDeque<crate::journal::SecretAuditEvent> {
         &self.audit
     }
+
+    pub(crate) const fn next_audit_seq(&self) -> u64 {
+        self.next_audit_seq
+    }
 }

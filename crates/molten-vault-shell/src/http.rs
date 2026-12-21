@@ -91,21 +91,10 @@ async fn dispatch_http_request(
     service: crate::VaultAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
-    dispatch_http_request_with_peer(service, req, None).await
-}
-
-pub(crate) async fn dispatch_http_request_with_peer(
-    service: crate::VaultAuthorityService,
-    req: hyper::Request<hyper::body::Incoming>,
-    peer_verified_machine: Option<&str>,
-) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let method = req.method().clone();
     let path = req.uri().path().trim_end_matches('/').to_owned();
     let query = req.uri().query().map(ToOwned::to_owned);
-    let verified_machine = match peer_verified_machine {
-        Some(machine) => Some(machine.to_owned()),
-        None => header_string(&req, VERIFIED_MACHINE_HEADER),
-    };
+    let verified_machine = header_string(&req, VERIFIED_MACHINE_HEADER);
     let actor = header_string(&req, ACTOR_HEADER);
     let measured_uki = header_string(&req, MEASURED_UKI_HEADER);
 
@@ -149,6 +138,73 @@ pub(crate) async fn dispatch_http_request_with_peer(
             | "/v1/secrets/audit"
             | "/v1/secrets/health",
         ) => crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route"),
+        _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
+    };
+
+    into_hyper_response(reply)
+}
+
+/// Strictly restricted HTTP/1.1 dispatcher for local `AF_UNIX` `SO_PEERCRED` peers.
+///
+/// Allows ONLY `POST /v1/secrets/fetch` (with `verified_machine` pinned to the kernel-verified
+/// `SO_PEERCRED` principal) and `GET /v1/secrets/health`. All administrative routes (`/put`,
+/// `/rotate`, `/revoke-machine`, `/restore-machine`, `/list`, `/audit`) fail closed with `403
+/// vault_unix_route_forbidden`, and client `X-Aspen-Verified-Machine` / `X-Aspen-Actor` headers
+/// are completely ignored.
+#[cfg(unix)]
+pub(crate) async fn dispatch_unix_peer_request(
+    service: crate::VaultAuthorityService,
+    req: hyper::Request<hyper::body::Incoming>,
+    verified_principal: &str,
+) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+    let method = req.method().clone();
+    let path = req.uri().path().trim_end_matches('/').to_owned();
+    let measured_uki = header_string(&req, MEASURED_UKI_HEADER);
+
+    let max_bytes = usize::try_from(MAX_HTTP_REQUEST_BYTES).map_or(2 * 1024 * 1024, |n| n);
+    let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
+        Ok(collected) => collected.to_bytes(),
+        Err(_) => {
+            return into_hyper_response(crate::VaultResponse::error(
+                413,
+                "secret_payload_too_large",
+                format!("request body exceeds {MAX_HTTP_REQUEST_BYTES}-byte limit"),
+            ));
+        }
+    };
+
+    let now_ms = crate::now_unix_ms();
+    let reply = match (method, path.as_str()) {
+        (hyper::Method::POST, "/v1/secrets/fetch") => {
+            service.handle_fetch_with_uki(&collected, Some(verified_principal), measured_uki.as_deref(), now_ms)
+        }
+        (hyper::Method::GET, "/v1/secrets/health") => service.handle_health(),
+        (
+            _,
+            "/v1/secrets"
+            | "/v1/secrets/put"
+            | "/v1/secrets/rotate"
+            | "/v1/secrets/list"
+            | "/v1/secrets/revoke-machine"
+            | "/v1/secrets/restore-machine"
+            | "/v1/secrets/audit",
+        ) => {
+            service.store().record_external_fetch_denial(
+                None,
+                verified_principal,
+                None,
+                "unix_admin_route_forbidden",
+                now_ms,
+            );
+            crate::VaultResponse::error(
+                403,
+                "vault_unix_route_forbidden",
+                "AF_UNIX SO_PEERCRED listener allows only POST /v1/secrets/fetch and GET /v1/secrets/health",
+            )
+        }
+        (_, "/v1/secrets/fetch" | "/v1/secrets/health") => {
+            crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route")
+        }
         _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 

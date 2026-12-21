@@ -10,14 +10,19 @@
 //! - Overrides any client-supplied `X-Aspen-Verified-Machine` header with the kernel-authenticated
 //!   principal mapped from `uid`.
 
+use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::fs::FileTypeExt;
 use std::os::unix::fs::PermissionsExt;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
 use http_body_util::BodyExt;
 
 /// Socket mode enforced on bound `AF_UNIX` vault listeners (`rw-rw----`).
 pub const UNIX_SOCKET_MODE: u32 = 0o660;
+const UNIX_STAGE_DIR_MODE: u32 = 0o700;
 const MAX_PEER_POLICY_BYTES: u64 = 1_048_576;
+static STAGE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Kernel-verified Unix domain socket peer identity (`SO_PEERCRED`).
 #[derive(Clone)]
@@ -140,11 +145,48 @@ impl VaultUnixServer {
         service: crate::VaultAuthorityService,
     ) -> core::result::Result<Self, String> {
         validate_symlink_safe_socket_path(&unix_socket_path)?;
-        let listener = tokio::net::UnixListener::bind(&unix_socket_path)
-            .map_err(|err| format!("cannot bind vault AF_UNIX socket {}: {err}", unix_socket_path.display()))?;
-        std::fs::set_permissions(&unix_socket_path, std::fs::Permissions::from_mode(UNIX_SOCKET_MODE)).map_err(
-            |err| format!("cannot set 0660 mode on vault AF_UNIX socket {}: {err}", unix_socket_path.display()),
-        )?;
+        let parent = unix_socket_path.parent().filter(|dir| !dir.as_os_str().is_empty()).ok_or_else(|| {
+            format!("unix_socket_path {} must have an explicit parent directory", unix_socket_path.display())
+        })?;
+
+        // Stage bind inside a private 0700 sibling directory, apply 0660 permissions BEFORE
+        // publishing, and atomically rename into `unix_socket_path` so the socket is never exposed
+        // under permissive umask bits.
+        let stage_id = STAGE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let stage_dir = parent.join(format!(".aspen-vault-sock-stage.{}.{stage_id}", std::process::id()));
+        std::fs::DirBuilder::new()
+            .mode(UNIX_STAGE_DIR_MODE)
+            .create(&stage_dir)
+            .map_err(|err| format!("cannot create private socket stage dir {}: {err}", stage_dir.display()))?;
+
+        let staged_socket = stage_dir.join("vault.sock");
+        let bind_and_publish = (|| -> core::result::Result<tokio::net::UnixListener, String> {
+            let listener = tokio::net::UnixListener::bind(&staged_socket)
+                .map_err(|err| format!("cannot bind staged AF_UNIX socket {}: {err}", staged_socket.display()))?;
+            std::fs::set_permissions(&staged_socket, std::fs::Permissions::from_mode(UNIX_SOCKET_MODE)).map_err(
+                |err| format!("cannot set 0660 mode on staged AF_UNIX socket {}: {err}", staged_socket.display()),
+            )?;
+            std::fs::rename(&staged_socket, &unix_socket_path).map_err(|err| {
+                format!(
+                    "cannot atomically publish AF_UNIX socket {} -> {}: {err}",
+                    staged_socket.display(),
+                    unix_socket_path.display()
+                )
+            })?;
+            Ok(listener)
+        })();
+
+        let listener = match bind_and_publish {
+            Ok(listener) => {
+                drop(std::fs::remove_dir(&stage_dir));
+                listener
+            }
+            Err(err) => {
+                drop(std::fs::remove_file(&staged_socket));
+                drop(std::fs::remove_dir(&stage_dir));
+                return Err(err);
+            }
+        };
 
         let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
         let task = tokio::spawn(async move {
@@ -241,7 +283,7 @@ async fn serve_unix_connection(
         let auth = auth_result.clone();
         async move {
             let response = match auth {
-                Ok(principal) => crate::http::dispatch_http_request_with_peer(svc, req, Some(&principal)).await,
+                Ok(principal) => crate::http::dispatch_unix_peer_request(svc, req, &principal).await,
                 Err(reason) => crate::http::into_hyper_response(crate::VaultResponse::error(
                     403,
                     "vault_peercred_unauthorized",

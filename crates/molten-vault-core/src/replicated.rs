@@ -794,16 +794,17 @@ impl VaultStateMachine {
             }
         }
 
-        let fetched = self.catalog.authorize_fetch_with_capability(&crate::ledger::FetchAuthorizationInput {
-            id: input.id,
-            machine: input.machine,
-            unit: input.unit,
-            capability_token: input.capability_token,
-            capability_key: input.capability_key,
-            now_ms: input.now_ms,
-        })?;
-
-        if let Some(verified) = &fetched.capability
+        // Verify capability token grant revocation BEFORE mutating catalog audit state so a
+        // revoked capability attempt never leaves a spurious `Allowed` audit event.
+        if let (Some(token), Some(key)) = (input.capability_token, input.capability_key)
+            && let Ok(verified) = crate::tokens::verify_capability_token(&crate::tokens::VerifyCapabilityInput {
+                key,
+                token,
+                expected_id: input.id,
+                expected_machine: input.machine,
+                expected_unit: input.unit,
+                now_ms: input.now_ms,
+            })
             && self.is_grant_revoked(&verified.claims.token_id)
         {
             self.catalog.record_external_fetch_denial(
@@ -819,7 +820,14 @@ impl VaultStateMachine {
             )));
         }
 
-        Ok(fetched)
+        self.catalog.authorize_fetch_with_capability(&crate::ledger::FetchAuthorizationInput {
+            id: input.id,
+            machine: input.machine,
+            unit: input.unit,
+            capability_token: input.capability_token,
+            capability_key: input.capability_key,
+            now_ms: input.now_ms,
+        })
     }
 
     /// Create a canonical integrity-protected [`VaultSnapshot`] of this state machine.
@@ -974,7 +982,15 @@ impl VaultStateMachine {
                 actor,
                 reason,
                 now_ms,
-            } => self.apply_revoke_principal(log_index, term, principal, grant_id, actor, reason, now_ms),
+            } => self.apply_revoke_principal(RevokePrincipalParams {
+                log_index,
+                term,
+                principal,
+                grant_id,
+                actor,
+                reason,
+                now_ms,
+            }),
             VaultLogCommand::RecordBreakGlass { receipt } => self.apply_record_break_glass(receipt),
             VaultLogCommand::RegisterCustodianShare {
                 custodian_id,
@@ -1053,28 +1069,24 @@ impl VaultStateMachine {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn apply_revoke_principal(
         &mut self,
-        log_index: u64,
-        term: u64,
-        principal: alloc::string::String,
-        grant_id: Option<alloc::string::String>,
-        actor: alloc::string::String,
-        reason: alloc::string::String,
-        now_ms: u64,
+        params: RevokePrincipalParams,
     ) -> core::result::Result<VaultApplyOutcome, crate::identity::SecretError> {
+        let RevokePrincipalParams {
+            log_index,
+            term,
+            principal,
+            grant_id,
+            actor,
+            reason,
+            now_ms,
+        } = params;
         validate_principal_label(&principal)?;
         crate::identity::validate_actor(&actor)?;
         crate::identity::validate_reason(&reason)?;
         if let Some(ref gid) = grant_id {
             validate_principal_label(gid)?;
-        }
-        if !self.revoked_principals.contains_key(&principal) && self.revoked_principals.len() >= MAX_REVOKED_PRINCIPALS
-        {
-            return Err(crate::identity::SecretError::CapacityExceeded(alloc::format!(
-                "revoked_principals reached maximum capacity of {MAX_REVOKED_PRINCIPALS}"
-            )));
         }
 
         let record = PrincipalRevocation {
@@ -1094,6 +1106,13 @@ impl VaultStateMachine {
             }
             self.revoked_grants.insert(gid, record.clone());
         } else {
+            if !self.revoked_principals.contains_key(&principal)
+                && self.revoked_principals.len() >= MAX_REVOKED_PRINCIPALS
+            {
+                return Err(crate::identity::SecretError::CapacityExceeded(alloc::format!(
+                    "revoked_principals reached maximum capacity of {MAX_REVOKED_PRINCIPALS}"
+                )));
+            }
             self.revoked_principals.insert(principal.clone(), record.clone());
         }
         self.catalog.bump_rv();
@@ -1248,10 +1267,18 @@ impl VaultStateMachine {
 
     fn hash_catalog(&self, hasher: &mut blake3::Hasher) {
         hash_u64(hasher, self.catalog.rv());
+        hash_u64(hasher, self.catalog.next_audit_seq());
         hash_u64(hasher, self.catalog.entries_map().len() as u64);
         for (key, record) in self.catalog.entries_map() {
             hash_str(hasher, key);
+            hash_u64(hasher, record.created_ms);
             hash_u64(hasher, record.envelope.version);
+            hash_u64(hasher, record.envelope.created_ms);
+            hash_str(hasher, &record.envelope.algorithm);
+            hash_bytes(hasher, &record.envelope.nonce);
+            hash_bytes(hasher, &record.envelope.dek_nonce);
+            hash_bytes(hasher, &record.envelope.wrapped_dek);
+            hash_bytes(hasher, &record.envelope.ciphertext);
             hash_str(hasher, &record.envelope.ciphertext_blake3);
             hash_str(hasher, &record.envelope.aad_blake3);
             hash_str(hasher, &record.updated_by);
@@ -1278,9 +1305,64 @@ impl VaultStateMachine {
         for event in self.catalog.audit_queue() {
             hash_u64(hasher, event.seq);
             hash_u64(hasher, event.timestamp_ms);
+            hasher.update(&[audit_action_tag(event.action)]);
+            match &event.outcome {
+                crate::journal::SecretAuditOutcome::Allowed => {
+                    hasher.update(&[1]);
+                }
+                crate::journal::SecretAuditOutcome::Denied { reason } => {
+                    hasher.update(&[0]);
+                    hash_str(hasher, reason);
+                }
+            }
+            let secret_canonical = event.secret_id.as_ref().map(crate::identity::SecretId::canonical_string);
+            hash_opt_str(hasher, secret_canonical.as_deref());
+            hash_opt_u64(hasher, event.version);
             hash_opt_str(hasher, event.machine.as_deref());
             hash_opt_str(hasher, event.unit.as_deref());
             hash_opt_str(hasher, event.actor.as_deref());
+        }
+    }
+}
+
+struct RevokePrincipalParams {
+    log_index: u64,
+    term: u64,
+    principal: alloc::string::String,
+    grant_id: Option<alloc::string::String>,
+    actor: alloc::string::String,
+    reason: alloc::string::String,
+    now_ms: u64,
+}
+
+const fn audit_action_tag(action: crate::journal::SecretAuditAction) -> u8 {
+    match action {
+        crate::journal::SecretAuditAction::Put => 1,
+        crate::journal::SecretAuditAction::Rotate => 2,
+        crate::journal::SecretAuditAction::Fetch => 3,
+        crate::journal::SecretAuditAction::RevokeMachine => 4,
+        crate::journal::SecretAuditAction::RestoreMachine => 5,
+        crate::journal::SecretAuditAction::UkiAttestationDenied => 6,
+        crate::journal::SecretAuditAction::RotateKek => 7,
+        crate::journal::SecretAuditAction::RevokePrincipal => 8,
+        crate::journal::SecretAuditAction::OfflineBreakGlass => 9,
+        crate::journal::SecretAuditAction::RegisterCustodianShare => 10,
+    }
+}
+
+fn hash_bytes(hasher: &mut blake3::Hasher, value: &[u8]) {
+    hash_u64(hasher, value.len() as u64);
+    hasher.update(value);
+}
+
+fn hash_opt_u64(hasher: &mut blake3::Hasher, value: Option<u64>) {
+    match value {
+        Some(n) => {
+            hasher.update(&[1]);
+            hash_u64(hasher, n);
+        }
+        None => {
+            hasher.update(&[0]);
         }
     }
 }
@@ -1547,7 +1629,8 @@ mod tests {
             .is_err()
         );
 
-        // Revoke grant -> reveal with that capability token fails closed.
+        // Revoke grant -> reveal with that capability token fails closed AND emits zero spurious
+        // `Allowed` audit events.
         sm.apply_committed(2, 1, VaultLogCommand::RevokePrincipal {
             principal: alloc::string::String::from("uid:1000"),
             grant_id: Some(alloc::string::String::from("grant-01")),
@@ -1557,6 +1640,7 @@ mod tests {
         })
         .expect("revoke grant");
 
+        let audit_len_before_revoked_cap = sm.catalog().audit_len();
         assert!(
             sm.authorize_reveal(&RevealAuthorizationInput {
                 id: &id,
@@ -1572,6 +1656,25 @@ mod tests {
             })
             .is_err()
         );
+        let all_events = sm.catalog().audit_log(crate::policy::MAX_AUDIT_EVENTS);
+        let new_events = &all_events[audit_len_before_revoked_cap as usize..];
+        assert_eq!(new_events.len(), 1);
+        assert!(matches!(
+            new_events[0].outcome,
+            crate::journal::SecretAuditOutcome::Denied { ref reason } if reason == "capability_grant_revoked"
+        ));
+        assert!(!new_events.iter().any(|ev| ev.outcome == crate::journal::SecretAuditOutcome::Allowed));
+
+        // Mutating a Denied audit outcome to Allowed inside a VaultSnapshot must fail restore()
+        // with digest mismatch!
+        let mut tampered_audit_snap = sm.snapshot();
+        let mut encoded_snap = serde_json::to_value(&tampered_audit_snap).expect("snap json");
+        let audit_arr = encoded_snap["state"]["catalog"]["audit"].as_array_mut().expect("audit array");
+        let last_event = audit_arr.last_mut().expect("last audit event");
+        assert_eq!(last_event["outcome"]["status"], "denied");
+        last_event["outcome"] = serde_json::json!({ "status": "allowed" });
+        tampered_audit_snap = serde_json::from_value(encoded_snap).expect("tampered snap");
+        assert!(VaultStateMachine::restore(tampered_audit_snap).is_err());
 
         // Revoke principal -> all reveals for principal fail closed.
         sm.apply_committed(3, 1, VaultLogCommand::RevokePrincipal {

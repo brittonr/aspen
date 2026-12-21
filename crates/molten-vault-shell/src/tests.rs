@@ -763,6 +763,51 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     assert_eq!(spoof_reply.status, 403);
     assert_eq!(spoof_reply.body["error"]["code"], "secret_machine_spoof");
 
+    // Health endpoint is allowed for authenticated Unix peer.
+    let health_reply = crate::send_unix_http_request(&sock_allowed, hyper::Method::GET, "/v1/secrets/health", None)
+        .await
+        .expect("unix health");
+    assert_eq!(health_reply.status, 200);
+
+    // Admin routes (/put, /restore-machine, /list, /audit) MUST fail closed with 403 even for an
+    // allowlisted Unix fetch peer (no privilege escalation over AF_UNIX!).
+    let put_denied = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/put",
+        Some(&serde_json::json!({
+            "id": "shared/unix/escalated",
+            "plaintext_b64": base64::engine::general_purpose::STANDARD.encode(b"rogue"),
+            "acl": {
+                "allowed_machines": ["aspen1"],
+                "allowed_units": ["aspen-agent.service"],
+                "max_lease_secs": 600,
+                "allow_offline_cache": false
+            }
+        })),
+    )
+    .await
+    .expect("unix put denied");
+    assert_eq!(put_denied.status, 403);
+    assert_eq!(put_denied.body["error"]["code"], "vault_unix_route_forbidden");
+
+    let restore_denied = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/restore-machine",
+        Some(&serde_json::json!({ "machine": "aspen2" })),
+    )
+    .await
+    .expect("unix restore denied");
+    assert_eq!(restore_denied.status, 403);
+    assert_eq!(restore_denied.body["error"]["code"], "vault_unix_route_forbidden");
+
+    let list_denied = crate::send_unix_http_request(&sock_allowed, hyper::Method::GET, "/v1/secrets/list", None)
+        .await
+        .expect("unix list denied");
+    assert_eq!(list_denied.status, 403);
+    assert_eq!(list_denied.body["error"]["code"], "vault_unix_route_forbidden");
+
     allowed_server.shutdown().await;
 }
 

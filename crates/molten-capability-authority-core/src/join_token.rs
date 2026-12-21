@@ -5,13 +5,11 @@
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use molten_preserves_core::identity::domain_ref;
 use molten_preserves_core::identity::validate_ref;
-
-#[cfg(not(test))]
-#[allow(unused_imports)]
-use crate::prelude::*;
 
 /// Domain separation context for computing [`ClusterJoinToken::digest_blake3`].
 pub const CLUSTER_JOIN_TOKEN_DOMAIN: &str = "aspen.authority.cluster-join-token.v1";

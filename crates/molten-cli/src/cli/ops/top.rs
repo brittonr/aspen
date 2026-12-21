@@ -134,7 +134,7 @@ pub fn inspect_state_root_readonly(
         }
     }
 
-    let vault_status = inspect_vault_readonly(state_root);
+    let (vault_status, raft_term_from_vault, raft_commit_index) = inspect_vault_readonly(state_root);
     let healthy_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter && member.healthy).count();
     let total_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter).count();
     let quorum_healthy = total_voters > 0 && healthy_voters * 2 > total_voters;
@@ -145,8 +145,8 @@ pub fn inspect_state_root_readonly(
 
     Ok(AspenTopSnapshot {
         cluster_id,
-        raft_term: u64::from(quorum_healthy),
-        raft_commit_index: vault_status.secret_count,
+        raft_term: raft_term_from_vault.max(u64::from(quorum_healthy)),
+        raft_commit_index,
         raft_leader,
         quorum_healthy,
         members,
@@ -157,7 +157,7 @@ pub fn inspect_state_root_readonly(
     })
 }
 
-fn inspect_vault_readonly(state_root: &std::path::Path) -> TopVaultStatus {
+fn inspect_vault_readonly(state_root: &std::path::Path) -> (TopVaultStatus, u64, u64) {
     let state_path = state_root.join(molten::vault_authority::VAULT_STATE_FILENAME);
     if let Ok(raw) = molten::vault_authority::read_bounded_regular_file(
         &state_path,
@@ -177,7 +177,7 @@ fn inspect_vault_readonly(state_root: &std::path::Path) -> TopVaultStatus {
             .iter()
             .filter(|ev| matches!(ev.outcome, molten_vault_core::SecretAuditOutcome::Denied { .. }))
             .count() as u64;
-        return TopVaultStatus {
+        let status = TopVaultStatus {
             present: true,
             secret_count: sm.catalog().secret_count(),
             revoked_principals: sm
@@ -188,8 +188,9 @@ fn inspect_vault_readonly(state_root: &std::path::Path) -> TopVaultStatus {
             reveals_total,
             denials_total,
         };
+        return (status, sm.last_applied_term(), sm.last_applied_index());
     }
-    TopVaultStatus::default()
+    (TopVaultStatus::default(), 0, 0)
 }
 
 /// Format an [`AspenTopSnapshot`] as a crisp, deterministic, bounded operator view.
@@ -255,7 +256,11 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
             writeln!(&mut out, "ALERT     | offline break-glass recovery recorded; rotate Cluster KEK immediately!");
     }
     if out.len() > MAX_TOP_RENDER_BYTES {
-        out.truncate(MAX_TOP_RENDER_BYTES);
+        let mut end = MAX_TOP_RENDER_BYTES;
+        while end > 0 && !out.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.truncate(end);
     }
     out
 }
@@ -333,5 +338,25 @@ mod tests {
 
         let after: Vec<_> = std::fs::read_dir(dir.path()).expect("read dir after").collect();
         assert!(after.is_empty(), "aspen top must never create files in state_root");
+    }
+
+    #[test]
+    fn render_aspen_top_truncates_multibyte_utf8_safely_at_char_boundary() {
+        let multibyte_cluster = "🚀é".repeat(20_000);
+        let snapshot = AspenTopSnapshot {
+            cluster_id: multibyte_cluster,
+            raft_term: 1,
+            raft_commit_index: 5,
+            raft_leader: None,
+            quorum_healthy: false,
+            members: Vec::new(),
+            active_leases: 0,
+            active_schedules: 0,
+            active_actors: 0,
+            vault_status: TopVaultStatus::default(),
+        };
+        let rendered = render_aspen_top(&snapshot);
+        assert!(rendered.len() <= MAX_TOP_RENDER_BYTES);
+        assert!(rendered.is_char_boundary(rendered.len()));
     }
 }

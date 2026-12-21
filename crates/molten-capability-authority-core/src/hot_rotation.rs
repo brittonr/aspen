@@ -5,13 +5,12 @@
 //! 12-hour systemd renewal timers) while preserving monotonic epoch and revocation continuity.
 
 use alloc::collections::BTreeSet;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use molten_preserves_core::identity::domain_ref;
 use molten_preserves_core::identity::validate_ref;
-
-#[cfg(not(test))]
-#[allow(unused_imports)]
-use crate::prelude::*;
 
 /// Default operational grant lifetime: 24 hours (86,400 seconds).
 pub const DEFAULT_OPERATIONAL_GRANT_TTL_SECS: u64 = 86_400;

@@ -392,8 +392,116 @@ fn issue_join_token(input: IssueJoinToken) -> molten::failures::Result<()> {
     Ok(())
 }
 
+const MAX_JOIN_TOKEN_BYTES: u64 = 64 * 1024;
+const MAX_JOIN_LEDGER_BYTES: u64 = 16 * 1024 * 1024;
+
+struct JoinLedgerLock {
+    path: std::path::PathBuf,
+}
+
+impl JoinLedgerLock {
+    fn acquire(state_root: &std::path::Path) -> molten::failures::Result<Self> {
+        let lock_path = state_root.join(".join-ledger.lock");
+        if let Ok(meta) = std::fs::symlink_metadata(&lock_path)
+            && meta.file_type().is_symlink()
+        {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "join-ledger lock path {} must not be a symlink",
+                lock_path.display()
+            )));
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(&lock_path).map_err(|err| {
+            molten::failures::Failure::invalid_harness(format!(
+                "cannot acquire exclusive join-ledger lock {}: {err}",
+                lock_path.display()
+            ))
+        })?;
+        Ok(Self { path: lock_path })
+    }
+}
+
+impl Drop for JoinLedgerLock {
+    fn drop(&mut self) {
+        drop(std::fs::remove_file(&self.path));
+    }
+}
+
+fn read_bounded_regular_text(path: &std::path::Path, max_bytes: u64) -> molten::failures::Result<String> {
+    use std::io::Read as _;
+
+    let meta = std::fs::symlink_metadata(path).map_err(molten::failures::Failure::from)?;
+    if meta.file_type().is_symlink() {
+        return Err(molten::failures::Failure::invalid_harness(format!("refusing symlink path {}", path.display())));
+    }
+    if !meta.file_type().is_file() {
+        return Err(molten::failures::Failure::invalid_harness(format!("expected regular file at {}", path.display())));
+    }
+    let file = std::fs::File::open(path).map_err(molten::failures::Failure::from)?;
+    let mut bytes = Vec::new();
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(molten::failures::Failure::from)?;
+    if (bytes.len() as u64) > max_bytes {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "{} exceeds {max_bytes}-byte bound",
+            path.display()
+        )));
+    }
+    String::from_utf8(bytes).map_err(|err| {
+        molten::failures::Failure::invalid_harness(format!("{} is not valid UTF-8: {err}", path.display()))
+    })
+}
+
+fn write_atomic_0600(path: &std::path::Path, contents: &[u8]) -> molten::failures::Result<()> {
+    use std::io::Write as _;
+
+    if let Ok(meta) = std::fs::symlink_metadata(path)
+        && meta.file_type().is_symlink()
+    {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "refusing to overwrite symlink at {}",
+            path.display()
+        )));
+    }
+    let parent = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("atomic write target requires a parent dir"))?;
+    let leaf = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("atomic write target requires valid UTF-8 leaf"))?;
+    let temp_path = parent.join(format!(".{leaf}.tmp.{}", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&temp_path).map_err(molten::failures::Failure::from)?;
+    if let Err(err) = file.write_all(contents).and_then(|()| file.sync_all()) {
+        drop(file);
+        drop(std::fs::remove_file(&temp_path));
+        return Err(molten::failures::Failure::from(err));
+    }
+    drop(file);
+    if let Err(err) = std::fs::rename(&temp_path, path) {
+        drop(std::fs::remove_file(&temp_path));
+        return Err(molten::failures::Failure::from(err));
+    }
+    Ok(())
+}
+
 fn join(input: Join) -> molten::failures::Result<()> {
-    let raw = std::fs::read_to_string(&input.token_file).map_err(molten::failures::Failure::from)?;
+    let raw = read_bounded_regular_text(&input.token_file, MAX_JOIN_TOKEN_BYTES)?;
     let wire: JoinTokenWire = serde_json::from_str(&raw)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join token JSON: {err}")))?;
     let role = molten::delegation::JoinRole::parse(&wire.role).map_err(molten::delegation::authority_kernel_failure)?;
@@ -407,36 +515,58 @@ fn join(input: Join) -> molten::failures::Result<()> {
         digest_blake3: wire.digest_blake3,
     };
 
+    std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
+    let _ledger_lock = JoinLedgerLock::acquire(&input.state_root)?;
+
     let ledger_path = input.state_root.join("join-ledger.json");
     let mut ledger = molten::delegation::JoinTokenLedger::new(&input.cluster_id, &input.cluster_secret_ref)
         .map_err(molten::delegation::authority_kernel_failure)?;
-    if ledger_path.is_file() {
-        let ledger_raw = std::fs::read_to_string(&ledger_path).map_err(molten::failures::Failure::from)?;
-        let saved: JoinLedgerWire = serde_json::from_str(&ledger_raw)
-            .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join-ledger JSON: {err}")))?;
-        for rec in saved.redemptions {
-            let rec_role =
-                molten::delegation::JoinRole::parse(&rec.role).map_err(molten::delegation::authority_kernel_failure)?;
-            ledger
-                .record_persisted_redemption(molten::delegation::JoinTokenRedemption {
-                    token_id: rec.token_id,
-                    cluster_id: rec.cluster_id,
-                    node_id: rec.node_id,
-                    role: rec_role,
-                    nonce_blake3: rec.nonce_blake3,
-                    redeemed_at_epoch: rec.redeemed_at_epoch,
-                    token_digest_blake3: rec.token_digest_blake3,
-                })
-                .map_err(molten::delegation::authority_kernel_failure)?;
+    match std::fs::symlink_metadata(&ledger_path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                return Err(molten::failures::Failure::invalid_harness(format!(
+                    "join-ledger {} must not be a symlink",
+                    ledger_path.display()
+                )));
+            }
+            let ledger_raw = read_bounded_regular_text(&ledger_path, MAX_JOIN_LEDGER_BYTES)?;
+            let saved: JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
+                molten::failures::Failure::invalid_harness(format!("invalid join-ledger JSON: {err}"))
+            })?;
+            if saved.cluster_id != input.cluster_id {
+                return Err(molten::failures::Failure::invalid_harness(format!(
+                    "join-ledger cluster_id `{}` does not match expected cluster `{}`",
+                    saved.cluster_id, input.cluster_id
+                )));
+            }
+            for rec in saved.redemptions {
+                let rec_role = molten::delegation::JoinRole::parse(&rec.role)
+                    .map_err(molten::delegation::authority_kernel_failure)?;
+                ledger
+                    .record_persisted_redemption(molten::delegation::JoinTokenRedemption {
+                        token_id: rec.token_id,
+                        cluster_id: rec.cluster_id,
+                        node_id: rec.node_id,
+                        role: rec_role,
+                        nonce_blake3: rec.nonce_blake3,
+                        redeemed_at_epoch: rec.redeemed_at_epoch,
+                        token_digest_blake3: rec.token_digest_blake3,
+                    })
+                    .map_err(molten::delegation::authority_kernel_failure)?;
+            }
         }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(molten::failures::Failure::from(err)),
     }
 
-    let now_epoch = input.now_epoch.unwrap_or_else(current_unix_epoch_secs);
+    let now_epoch = match input.now_epoch {
+        Some(epoch) => epoch,
+        None => current_unix_epoch_secs()?,
+    };
     let receipt = ledger
         .redeem(&token, &input.node_id, now_epoch)
         .map_err(molten::delegation::authority_kernel_failure)?;
 
-    std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
     let persisted = JoinLedgerWire {
         cluster_id: input.cluster_id,
         redemptions: ledger
@@ -455,7 +585,7 @@ fn join(input: Join) -> molten::failures::Result<()> {
     };
     let encoded_ledger = serde_json::to_string_pretty(&persisted)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    std::fs::write(&ledger_path, encoded_ledger).map_err(molten::failures::Failure::from)?;
+    write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
 
     let node_root = input.state_root.join("nodes").join(&input.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {
@@ -476,6 +606,125 @@ fn join(input: Join) -> molten::failures::Result<()> {
     Ok(())
 }
 
-fn current_unix_epoch_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |dur| dur.as_secs())
+fn current_unix_epoch_secs() -> molten::failures::Result<u64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|dur| dur.as_secs())
+        .map_err(|err| {
+            molten::failures::Failure::invalid_harness(format!(
+                "system clock is before UNIX_EPOCH; refusing join token expiry check: {err}"
+            ))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECRET_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
+    const ISSUER_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
+    const NONCE_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    fn write_sample_token(path: &std::path::Path) {
+        issue_join_token(IssueJoinToken {
+            cluster_id: String::from("aspen-prod"),
+            token_id: String::from("join-01"),
+            role: String::from("learner"),
+            expires_at_epoch: 5_000,
+            nonce_blake3: String::from(NONCE_REF),
+            issuer_ref: String::from(ISSUER_REF),
+            cluster_secret_ref: String::from(SECRET_REF),
+            out: Some(path.to_path_buf()),
+        })
+        .expect("issue sample join token");
+    }
+
+    #[test]
+    fn cluster_join_rejects_mismatched_empty_ledger_and_replays() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let token_path = dir.path().join("token.json");
+        write_sample_token(&token_path);
+
+        // Empty ledger belonging to a different cluster MUST fail closed.
+        let wrong_root = dir.path().join("wrong-cluster");
+        std::fs::create_dir_all(&wrong_root).expect("mkdir");
+        std::fs::write(wrong_root.join("join-ledger.json"), r#"{"cluster_id":"aspen-other","redemptions":[]}"#)
+            .expect("write mismatched empty ledger");
+        assert!(
+            join(Join {
+                state_root: wrong_root,
+                token_file: token_path.clone(),
+                node_id: String::from("node-2"),
+                cluster_id: String::from("aspen-prod"),
+                cluster_secret_ref: String::from(SECRET_REF),
+                now_epoch: Some(1_000),
+            })
+            .is_err()
+        );
+
+        // Valid join succeeds and persists ledger atomically; replay fails closed.
+        let good_root = dir.path().join("good-cluster");
+        join(Join {
+            state_root: good_root.clone(),
+            token_file: token_path.clone(),
+            node_id: String::from("node-2"),
+            cluster_id: String::from("aspen-prod"),
+            cluster_secret_ref: String::from(SECRET_REF),
+            now_epoch: Some(1_000),
+        })
+        .expect("first join");
+        assert!(good_root.join("join-ledger.json").is_file());
+        assert!(!good_root.join(".join-ledger.lock").exists());
+
+        assert!(
+            join(Join {
+                state_root: good_root,
+                token_file: token_path,
+                node_id: String::from("node-3"),
+                cluster_id: String::from("aspen-prod"),
+                cluster_secret_ref: String::from(SECRET_REF),
+                now_epoch: Some(1_001),
+            })
+            .is_err()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cluster_join_rejects_symlink_token_and_symlink_ledger() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let real_token = dir.path().join("real-token.json");
+        write_sample_token(&real_token);
+        let sym_token = dir.path().join("sym-token.json");
+        std::os::unix::fs::symlink(&real_token, &sym_token).expect("symlink token");
+
+        let state_root = dir.path().join("state");
+        assert!(
+            join(Join {
+                state_root: state_root.clone(),
+                token_file: sym_token,
+                node_id: String::from("node-2"),
+                cluster_id: String::from("aspen-prod"),
+                cluster_secret_ref: String::from(SECRET_REF),
+                now_epoch: Some(1_000),
+            })
+            .is_err()
+        );
+
+        std::fs::create_dir_all(&state_root).expect("mkdir state");
+        let decoy = dir.path().join("decoy.json");
+        std::fs::write(&decoy, r#"{"cluster_id":"aspen-prod","redemptions":[]}"#).expect("decoy");
+        std::os::unix::fs::symlink(&decoy, state_root.join("join-ledger.json")).expect("symlink ledger");
+        assert!(
+            join(Join {
+                state_root,
+                token_file: real_token,
+                node_id: String::from("node-2"),
+                cluster_id: String::from("aspen-prod"),
+                cluster_secret_ref: String::from(SECRET_REF),
+                now_epoch: Some(1_000),
+            })
+            .is_err()
+        );
+    }
 }
