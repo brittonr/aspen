@@ -5,6 +5,10 @@
 //! bounded, and both writes and reads verify constant-time BLAKE3 digests, rejecting digest
 //! mismatches, truncated reads, path traversal, and symlink escapes fail-closed.
 
+use std::io::Read;
+
+use cap_fs_ext::OpenOptionsFollowExt;
+
 /// Default maximum payload size (16 MiB) for one blob in [`PersistentBlobStore`].
 pub const DEFAULT_MAX_BLOB_BYTES: usize = 16 * 1024 * 1024;
 
@@ -129,12 +133,51 @@ impl PersistentBlobStore {
             }
         }
         let blob_path = crate::blocks::layout::iroh_blob_path(&blob_ref)?;
-        if let Some(kind) = self.root.root().entry_kind_optional(&blob_path)?
-            && kind != crate::local_store::MemberKind::File
-        {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob target {blob_ref} must be a regular file, got {kind:?}"
-            )));
+        let max_u64 = u64::try_from(self.max_blob_bytes)
+            .map_err(|_| crate::failures::Failure::invalid_harness("max_blob_bytes does not fit u64"))?;
+        let byte_len = u64::try_from(bytes.len())
+            .map_err(|_| crate::failures::Failure::invalid_harness("blob length does not fit u64"))?;
+
+        match self.root.root().entry_kind_optional(&blob_path)? {
+            None => {}
+            Some(crate::local_store::MemberKind::File) => {
+                // Pre-check existing file size BEFORE reading any bytes so an oversized file on
+                // disk is rejected fail-closed without allocating it into RAM.
+                let on_disk_len = self.root.root().regular_file_len(&blob_path)?.ok_or_else(|| {
+                    crate::failures::Failure::invalid_harness(format!(
+                        "existing persistent blob {blob_ref} is not a regular file"
+                    ))
+                })?;
+                if on_disk_len > max_u64 {
+                    return Err(crate::failures::Failure::invalid_harness(format!(
+                        "existing persistent blob {blob_ref} length {on_disk_len} exceeds bound {max_u64}"
+                    )));
+                }
+                if on_disk_len >= byte_len {
+                    // Existing file is full-size (or larger than payload, so cannot be a torn
+                    // prefix): verify through a bounded FollowSymlinks::No reader without
+                    // unbounded read_to_end.
+                    let existing = self.read_regular_file_bounded(&blob_path, &blob_ref, None)?;
+                    if existing.len() as u64 != byte_len || blake3::hash(&existing) != actual_hash {
+                        return Err(crate::failures::Failure::invalid_harness(format!(
+                            "existing persistent blob {blob_ref} failed BLAKE3 integrity verification"
+                        )));
+                    }
+                    return Ok(BlobPutOutcome {
+                        blob_ref,
+                        iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
+                        byte_len,
+                        deduplicated: true,
+                    });
+                }
+                // Existing file is strictly shorter than `bytes` (which is <= max_blob_bytes):
+                // fall through to `publish_content_member` to repair a torn prefix or fail closed.
+            }
+            Some(kind) => {
+                return Err(crate::failures::Failure::invalid_harness(format!(
+                    "persistent blob target {blob_ref} must be a regular file, got {kind:?}"
+                )));
+            }
         }
 
         let expected_for_verify = actual_hash;
@@ -153,8 +196,6 @@ impl PersistentBlobStore {
         })?;
 
         let deduplicated = matches!(member, crate::local_store::ContentMember::Existing);
-        let byte_len = u64::try_from(bytes.len())
-            .map_err(|_| crate::failures::Failure::invalid_harness("blob length does not fit u64"))?;
         Ok(BlobPutOutcome {
             blob_ref,
             iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
@@ -182,11 +223,42 @@ impl PersistentBlobStore {
             }
         }
 
+        let bytes = self.read_regular_file_bounded(&blob_path, blob_ref, expected_len)?;
+        let actual_hash = blake3::hash(&bytes);
+        if actual_hash != blake3::Hash::from_bytes(expected_digest) {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "persistent blob {blob_ref} failed BLAKE3 integrity verification on read (got {})",
+                crate::codec::content_ref_from_blake3_hash(actual_hash)
+            )));
+        }
+        Ok(bytes)
+    }
+
+    /// Open `blob_path` with `FollowSymlinks::No` under the capability root and read through a
+    /// bounded `Read::take(max_blob_bytes + 1)` stream, eliminating TOCTOU and unbounded reads.
+    fn read_regular_file_bounded(
+        &self,
+        blob_path: &crate::local_store::Locator,
+        blob_ref: &str,
+        expected_len: Option<u64>,
+    ) -> crate::failures::Result<Vec<u8>> {
         let max_u64 = u64::try_from(self.max_blob_bytes)
             .map_err(|_| crate::failures::Failure::invalid_harness("max_blob_bytes does not fit u64"))?;
-        let on_disk_len = self.root.root().regular_file_len(&blob_path)?.ok_or_else(|| {
-            crate::failures::Failure::invalid_harness(format!("blob {blob_ref} is not a regular file"))
+        let dir = self.root.root().try_clone_dir()?;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
+        let file = dir.open_with(blob_path.as_path(), &options).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("open persistent blob {blob_ref}: {error}"))
         })?;
+        let metadata = file.metadata().map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("stat persistent blob {blob_ref}: {error}"))
+        })?;
+        if !metadata.is_file() {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "persistent blob {blob_ref} is not a regular file"
+            )));
+        }
+        let on_disk_len = metadata.len();
         if on_disk_len == 0 || on_disk_len > max_u64 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob {blob_ref} on-disk length {on_disk_len} outside bound 1..={max_u64}"
@@ -199,11 +271,21 @@ impl PersistentBlobStore {
                 "persistent blob {blob_ref} truncated or length mismatch: on-disk {on_disk_len}, expected {exp}"
             )));
         }
-
-        let bytes = self.root.root().read(&blob_path)?;
+        let capacity = usize::try_from(on_disk_len.min(max_u64)).unwrap_or(0);
+        let mut bytes = Vec::with_capacity(capacity);
+        let mut bounded = file.take(max_u64.saturating_add(1));
+        bounded.read_to_end(&mut bytes).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("read persistent blob {blob_ref}: {error}"))
+        })?;
+        if bytes.len() > self.max_blob_bytes {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "persistent blob {blob_ref} grew beyond bound {} during read",
+                self.max_blob_bytes
+            )));
+        }
         let actual_len = u64::try_from(bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("read blob length does not fit u64"))?;
-        if actual_len != on_disk_len || actual_len > max_u64 {
+        if actual_len == 0 || actual_len != on_disk_len {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob {blob_ref} truncated read: read {actual_len} bytes, expected {on_disk_len}"
             )));
@@ -213,13 +295,6 @@ impl PersistentBlobStore {
         {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob {blob_ref} length mismatch: read {actual_len}, expected {exp}"
-            )));
-        }
-        let actual_hash = blake3::hash(&bytes);
-        if actual_hash != blake3::Hash::from_bytes(expected_digest) {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} failed BLAKE3 integrity verification on read (got {})",
-                crate::codec::content_ref_from_blake3_hash(actual_hash)
             )));
         }
         Ok(bytes)
@@ -324,7 +399,7 @@ mod tests {
         );
         assert!(store.get_verified(&put.blob_ref, None).is_err(), "truncated digest must fail closed");
 
-        // Corrupt same-length bytes on disk.
+        // Corrupt same-length bytes on disk: both get_verified AND put_verified must fail closed!
         let mut flipped = good.to_vec();
         flipped[0] ^= 0xFF;
         std::fs::write(&disk_file, &flipped).expect("corrupt on disk");
@@ -332,7 +407,27 @@ mod tests {
             store.get_verified(&put.blob_ref, Some(good.len() as u64)).is_err(),
             "bit-flipped blob must fail closed on read"
         );
+        assert!(
+            store.put_verified(Some(&put.blob_ref), good).is_err(),
+            "bit-flipped on-disk blob must fail closed on put_verified"
+        );
         assert!(store.contains_verified(&put.blob_ref).is_err(), "contains_verified must fail closed on corruption");
+
+        // Oversized file planted on disk (> max_blob_bytes=64): BOTH get_verified and put_verified
+        // must fail closed before reading/allocating the oversized file into RAM!
+        std::fs::write(&disk_file, vec![0xEE; 128]).expect("write oversized file on disk");
+        assert!(
+            store.get_verified(&put.blob_ref, None).is_err(),
+            "oversized on-disk blob must fail closed on get_verified"
+        );
+        assert!(
+            store.put_verified(Some(&put.blob_ref), good).is_err(),
+            "oversized on-disk blob must fail closed on put_verified without loading into RAM"
+        );
+        assert!(
+            store.contains_verified(&put.blob_ref).is_err(),
+            "oversized on-disk blob must fail closed on contains_verified"
+        );
 
         // 5. Reject symlink escape on Unix.
         #[cfg(unix)]

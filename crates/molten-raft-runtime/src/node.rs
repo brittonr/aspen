@@ -53,6 +53,7 @@ use crate::store::RedbRaftStore;
 use crate::transport::IrohRaftTransport;
 use crate::transport::MeshRelayPolicy;
 use crate::transport::PeerPoolLimits;
+use crate::transport::RaftTransportBindConfig;
 use crate::transport::TransportCounters;
 use crate::wire::ClusterKey;
 use crate::wire::GenesisSeedPayload;
@@ -522,16 +523,16 @@ impl RaftNode {
         let isolated = Arc::new(AtomicBool::new(false));
         let shutdown = Arc::new(AtomicBool::new(false));
 
-        let (transport, ingress_rx) = IrohRaftTransport::bind_with_relay_policy(
-            &config.node_id,
-            config.listen_addr,
-            &config.peers,
-            config.key.clone(),
-            &config.relay_policy,
-            PeerPoolLimits::default(),
-            Arc::clone(&isolated),
-            Arc::clone(&shutdown),
-        )
+        let (transport, ingress_rx) = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+            node_id: &config.node_id,
+            bind_addr: config.listen_addr,
+            peer_addrs: &config.peers,
+            key: config.key.clone(),
+            relay_policy: &config.relay_policy,
+            pool_limits: PeerPoolLimits::default(),
+            isolated: Arc::clone(&isolated),
+            shutdown: Arc::clone(&shutdown),
+        })
         .await?;
         let local_addr = transport.local_addr();
         let counters = Arc::clone(transport.counters());

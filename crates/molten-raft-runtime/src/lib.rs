@@ -45,6 +45,7 @@ pub use transport::MeshRelayPolicy;
 pub use transport::PeerConnectionPool;
 pub use transport::PeerPoolLimits;
 pub use transport::RAFT_RUNTIME_ALPN;
+pub use transport::RaftTransportBindConfig;
 pub use wire::ClusterKey;
 pub use wire::GenesisSeedPayload;
 pub use wire::MAX_FRAME_BYTES;

@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::net::Ipv4Addr;
 use std::net::Ipv6Addr;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -203,19 +204,22 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> Result<String, RuntimeError>
     if authority.contains('@') {
         return Err(RuntimeError::Config("mesh relay URL must not embed userinfo credentials".to_owned()));
     }
-    validate_relay_authority(authority)?;
-    if path.contains("..") {
-        return Err(RuntimeError::Config("mesh relay URL path must not contain '..' traversal".to_owned()));
+    let canonical_authority = validate_and_canonicalize_relay_authority(authority)?;
+    let lower_path = path.to_ascii_lowercase();
+    if path.contains("..") || lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c") {
+        return Err(RuntimeError::Config(
+            "mesh relay URL path must not contain traversal or encoded path separators".to_owned(),
+        ));
     }
     let trimmed_path = path.trim_end_matches('/');
     if trimmed_path.is_empty() {
-        Ok(format!("https://{authority}"))
+        Ok(format!("https://{canonical_authority}"))
     } else {
-        Ok(format!("https://{authority}{trimmed_path}"))
+        Ok(format!("https://{canonical_authority}{trimmed_path}"))
     }
 }
 
-fn validate_relay_authority(authority: &str) -> Result<(), RuntimeError> {
+fn validate_and_canonicalize_relay_authority(authority: &str) -> Result<String, RuntimeError> {
     if let Some(bracketed) = authority.strip_prefix('[') {
         let Some(close_idx) = bracketed.find(']') else {
             return Err(RuntimeError::Config("unclosed IPv6 literal in mesh relay URL".to_owned()));
@@ -223,7 +227,7 @@ fn validate_relay_authority(authority: &str) -> Result<(), RuntimeError> {
         let Some(ipv6_text) = bracketed.get(..close_idx) else {
             return Err(RuntimeError::Config("invalid IPv6 literal slice in mesh relay URL".to_owned()));
         };
-        let _addr: Ipv6Addr = ipv6_text
+        let addr: Ipv6Addr = ipv6_text
             .parse()
             .map_err(|_| RuntimeError::Config("malformed IPv6 host in mesh relay URL".to_owned()))?;
         let Some(after) = bracketed.get(close_idx.saturating_add(1)..) else {
@@ -234,8 +238,9 @@ fn validate_relay_authority(authority: &str) -> Result<(), RuntimeError> {
                 return Err(RuntimeError::Config("unexpected suffix after IPv6 host in mesh relay URL".to_owned()));
             };
             validate_relay_port(port_text)?;
+            return Ok(format!("[{addr}]:{port_text}"));
         }
-        return Ok(());
+        return Ok(format!("[{addr}]"));
     }
 
     let (host, port) = match authority.rsplit_once(':') {
@@ -249,6 +254,7 @@ fn validate_relay_authority(authority: &str) -> Result<(), RuntimeError> {
     if trimmed.is_empty() || trimmed.starts_with('.') {
         return Err(RuntimeError::Config("mesh relay URL host must not be empty".to_owned()));
     }
+    let mut last_label = "";
     for label in trimmed.split('.') {
         if label.is_empty() || label.len() > 63 {
             return Err(RuntimeError::Config("mesh relay URL contains an empty or overlong DNS label".to_owned()));
@@ -259,11 +265,21 @@ fn validate_relay_authority(authority: &str) -> Result<(), RuntimeError> {
         if !label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
             return Err(RuntimeError::Config("mesh relay URL host contains invalid characters".to_owned()));
         }
+        last_label = label;
     }
+    // RFC 1123 / WHATWG host rule: an all-numeric final label must be a valid dotted IPv4 address.
+    if last_label.bytes().all(|b| b.is_ascii_digit()) {
+        let _addr: Ipv4Addr = trimmed
+            .parse()
+            .map_err(|_| RuntimeError::Config("malformed numeric IPv4 host in mesh relay URL".to_owned()))?;
+    }
+    let lower_host = host.to_ascii_lowercase();
     if let Some(port_text) = port {
         validate_relay_port(port_text)?;
+        Ok(format!("{lower_host}:{port_text}"))
+    } else {
+        Ok(lower_host)
     }
-    Ok(())
 }
 
 fn validate_relay_port(port_text: &str) -> Result<(), RuntimeError> {
@@ -322,6 +338,32 @@ impl Default for PeerPoolLimits {
     }
 }
 
+impl PeerPoolLimits {
+    /// Validate all pool and QUIC stream bounds fail-closed.
+    pub fn validate(&self) -> Result<(), RuntimeError> {
+        if self.max_peers == 0 || self.max_peers > 1_024 {
+            return Err(RuntimeError::Config("peer pool max_peers must be within 1..=1024".to_owned()));
+        }
+        if self.max_streams_per_connection == 0 {
+            return Err(RuntimeError::Config("peer pool max_streams_per_connection must be non-zero".to_owned()));
+        }
+        if self.max_concurrent_bidi_streams == 0 || self.max_concurrent_bidi_streams > 1_024 {
+            return Err(RuntimeError::Config(
+                "peer pool max_concurrent_bidi_streams must be within 1..=1024".to_owned(),
+            ));
+        }
+        if self.max_concurrent_uni_streams == 0 || self.max_concurrent_uni_streams > 1_024 {
+            return Err(RuntimeError::Config(
+                "peer pool max_concurrent_uni_streams must be within 1..=1024".to_owned(),
+            ));
+        }
+        if self.idle_timeout.is_zero() {
+            return Err(RuntimeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
+        }
+        Ok(())
+    }
+}
+
 struct PooledPeerEntry {
     connection: iroh::endpoint::Connection,
     streams_used: u64,
@@ -337,15 +379,15 @@ pub struct PeerConnectionPool {
 }
 
 impl PeerConnectionPool {
-    /// Create a new bounded connection pool backed by `counters`.
-    #[must_use]
-    pub fn new(limits: PeerPoolLimits, counters: Arc<TransportCounters>) -> Self {
-        Self {
+    /// Create a new validated bounded connection pool backed by `counters`.
+    pub fn new(limits: PeerPoolLimits, counters: Arc<TransportCounters>) -> Result<Self, RuntimeError> {
+        limits.validate()?;
+        Ok(Self {
             limits,
             cache: tokio::sync::Mutex::new(BTreeMap::new()),
             touch_seq: AtomicU64::new(0),
             counters,
-        }
+        })
     }
 
     /// Acquire a live cached connection or dial a fresh one over `alpn`, returning `(conn,
@@ -393,22 +435,28 @@ impl PeerConnectionPool {
         let seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
         {
             let mut cache = self.cache.lock().await;
-            while cache.len() >= self.limits.max_peers {
-                let oldest = cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
-                if let Some(evict_id) = oldest {
-                    if let Some(evicted) = cache.remove(&evict_id) {
-                        evicted.connection.close(0u8.into(), b"mesh-pool-capacity-evict");
+            if !cache.contains_key(&peer_addr.id) {
+                while cache.len() >= self.limits.max_peers {
+                    let oldest =
+                        cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
+                    if let Some(evict_id) = oldest {
+                        if let Some(evicted) = cache.remove(&evict_id) {
+                            evicted.connection.close(0u8.into(), b"mesh-pool-capacity-evict");
+                        }
+                        self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        break;
                     }
-                    self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
-                } else {
-                    break;
                 }
             }
-            cache.insert(peer_addr.id, PooledPeerEntry {
+            if let Some(previous) = cache.insert(peer_addr.id, PooledPeerEntry {
                 connection: conn.clone(),
                 streams_used: 1,
                 last_touch_seq: seq,
-            });
+            }) {
+                previous.connection.close(0u8.into(), b"mesh-pool-replaced");
+                self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+            }
         }
 
         Ok((conn, false))
@@ -529,6 +577,19 @@ impl std::fmt::Debug for IrohRaftTransport {
     }
 }
 
+/// Explicit bind configuration for [`IrohRaftTransport::bind_with_relay_policy`].
+#[derive(Clone, Debug)]
+pub struct RaftTransportBindConfig<'a> {
+    pub node_id: &'a str,
+    pub bind_addr: SocketAddr,
+    pub peer_addrs: &'a BTreeMap<String, SocketAddr>,
+    pub key: ClusterKey,
+    pub relay_policy: &'a MeshRelayPolicy,
+    pub pool_limits: PeerPoolLimits,
+    pub isolated: Arc<AtomicBool>,
+    pub shutdown: Arc<AtomicBool>,
+}
+
 impl IrohRaftTransport {
     /// Bind the local Iroh QUIC endpoint with direct-QUIC fast-path (`MeshRelayPolicy::Disabled`)
     /// and spawn ingress + per-peer pooled egress tasks.
@@ -540,32 +601,35 @@ impl IrohRaftTransport {
         isolated: Arc<AtomicBool>,
         shutdown: Arc<AtomicBool>,
     ) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
-        Self::bind_with_relay_policy(
+        Self::bind_with_relay_policy(RaftTransportBindConfig {
             node_id,
             bind_addr,
             peer_addrs,
             key,
-            &MeshRelayPolicy::Disabled,
-            PeerPoolLimits::default(),
+            relay_policy: &MeshRelayPolicy::Disabled,
+            pool_limits: PeerPoolLimits::default(),
             isolated,
             shutdown,
-        )
+        })
         .await
     }
 
     /// Bind the local Iroh QUIC endpoint with an explicit validated [`MeshRelayPolicy`] and
     /// bounded [`PeerPoolLimits`].
-    #[allow(clippy::too_many_arguments)]
     pub async fn bind_with_relay_policy(
-        node_id: &str,
-        bind_addr: SocketAddr,
-        peer_addrs: &BTreeMap<String, SocketAddr>,
-        key: ClusterKey,
-        relay_policy: &MeshRelayPolicy,
-        pool_limits: PeerPoolLimits,
-        isolated: Arc<AtomicBool>,
-        shutdown: Arc<AtomicBool>,
+        config: RaftTransportBindConfig<'_>,
     ) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
+        let RaftTransportBindConfig {
+            node_id,
+            bind_addr,
+            peer_addrs,
+            key,
+            relay_policy,
+            pool_limits,
+            isolated,
+            shutdown,
+        } = config;
+        pool_limits.validate()?;
         let validated_relays = relay_policy.validate()?;
         let relay_mode = relay_policy.to_iroh_relay_mode()?;
         let idle = pool_limits
@@ -595,7 +659,7 @@ impl IrohRaftTransport {
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
 
         let counters = Arc::new(TransportCounters::default());
-        let pool = Arc::new(PeerConnectionPool::new(pool_limits, Arc::clone(&counters)));
+        let pool = Arc::new(PeerConnectionPool::new(pool_limits, Arc::clone(&counters))?);
         let mut allowed_senders: BTreeMap<iroh::EndpointId, String> = BTreeMap::new();
         let mut peers = BTreeMap::new();
 
@@ -641,16 +705,16 @@ impl IrohRaftTransport {
         }
 
         let (ingress_tx, ingress_rx) = mpsc::channel::<RuntimeFrame>(INGRESS_CHANNEL_CAPACITY);
-        spawn_ingress_loop(
-            endpoint.clone(),
-            node_id.to_owned(),
-            key.clone(),
-            Arc::new(allowed_senders),
+        spawn_ingress_loop(IngressLoopConfig {
+            endpoint: endpoint.clone(),
+            local_node_id: node_id.to_owned(),
+            key: key.clone(),
+            allowed_senders: Arc::new(allowed_senders),
             ingress_tx,
-            Arc::clone(&counters),
-            Arc::clone(&isolated),
-            Arc::clone(&shutdown),
-        );
+            counters: Arc::clone(&counters),
+            isolated: Arc::clone(&isolated),
+            shutdown: Arc::clone(&shutdown),
+        });
 
         Ok((
             Self {
@@ -894,8 +958,7 @@ async fn write_framed(send: &mut iroh::endpoint::SendStream, payload: &[u8], tim
     send.finish().map_err(|_| ())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn spawn_ingress_loop(
+struct IngressLoopConfig {
     endpoint: iroh::Endpoint,
     local_node_id: String,
     key: ClusterKey,
@@ -904,7 +967,19 @@ fn spawn_ingress_loop(
     counters: Arc<TransportCounters>,
     isolated: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
-) {
+}
+
+fn spawn_ingress_loop(config: IngressLoopConfig) {
+    let IngressLoopConfig {
+        endpoint,
+        local_node_id,
+        key,
+        allowed_senders,
+        ingress_tx,
+        counters,
+        isolated,
+        shutdown,
+    } = config;
     tokio::spawn(async move {
         while let Some(incoming) = endpoint.accept().await {
             if shutdown.load(Ordering::Acquire) {
@@ -996,6 +1071,7 @@ fn handle_inbound_raw_frame(
             counters.frames_received.fetch_add(1, Ordering::Relaxed);
             if ingress_tx.try_send(frame).is_err() {
                 counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                return false;
             }
             true
         }
@@ -1105,6 +1181,10 @@ mod tests {
             "https://relay.aspen.internal#frag",
             "https://relay.aspen.internal:0",
             "https://relay.aspen.internal/../escape",
+            "https://relay.aspen.internal/%2e%2e/escape",
+            "https://relay.aspen.internal/%2Fescape",
+            "https://999.999.999.999",
+            "https://127.0.0.256:8443",
             "https://bad host.internal",
         ] {
             assert!(
@@ -1113,11 +1193,52 @@ mod tests {
             );
         }
 
+        // Case-insensitive hostnames canonicalize to lowercase and reject duplicates fail-closed.
+        assert!(
+            MeshRelayPolicy::self_hosted(vec![
+                "https://Relay.Aspen.Internal/".to_owned(),
+                "https://relay.aspen.internal".to_owned(),
+            ])
+            .is_err(),
+            "case-insensitive duplicate relay URLs must fail closed"
+        );
+
         // Direct struct bypass must still fail closed in `to_iroh_relay_mode`.
         let forged = MeshRelayPolicy::SelfHosted {
             relay_urls: vec!["http://insecure.aspen.internal".to_owned()],
         };
         assert!(forged.to_iroh_relay_mode().is_err());
+
+        // Zero or out-of-range PeerPoolLimits must fail closed in validate() and PeerConnectionPool::new().
+        let counters = Arc::new(TransportCounters::default());
+        for bad_limits in [
+            PeerPoolLimits {
+                max_peers: 0,
+                ..PeerPoolLimits::default()
+            },
+            PeerPoolLimits {
+                max_streams_per_connection: 0,
+                ..PeerPoolLimits::default()
+            },
+            PeerPoolLimits {
+                max_concurrent_bidi_streams: 0,
+                ..PeerPoolLimits::default()
+            },
+            PeerPoolLimits {
+                max_concurrent_uni_streams: 0,
+                ..PeerPoolLimits::default()
+            },
+            PeerPoolLimits {
+                idle_timeout: Duration::ZERO,
+                ..PeerPoolLimits::default()
+            },
+        ] {
+            assert!(bad_limits.validate().is_err(), "expected {bad_limits:?} to fail closed");
+            assert!(
+                PeerConnectionPool::new(bad_limits, Arc::clone(&counters)).is_err(),
+                "expected PeerConnectionPool::new({bad_limits:?}) to fail closed"
+            );
+        }
 
         // Compact digest ACK verification checks constant-time BLAKE3 match.
         let payload = b"raft-frame-payload";
@@ -1141,29 +1262,50 @@ mod tests {
         peers.insert("node-a".to_owned(), addr_a);
         peers.insert("node-b".to_owned(), addr_b);
 
-        let (tx_a, _rx_a) = IrohRaftTransport::bind_with_relay_policy(
-            "node-a",
-            addr_a,
-            &peers,
-            key.clone(),
-            &MeshRelayPolicy::Disabled,
-            PeerPoolLimits::default(),
-            Arc::new(AtomicBool::new(false)),
-            Arc::new(AtomicBool::new(false)),
-        )
+        // Zero pool limits must be rejected fail-closed before binding any socket.
+        let zero_limits = PeerPoolLimits {
+            max_peers: 0,
+            ..PeerPoolLimits::default()
+        };
+        assert!(
+            IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+                node_id: "node-a",
+                bind_addr: addr_a,
+                peer_addrs: &peers,
+                key: key.clone(),
+                relay_policy: &MeshRelayPolicy::Disabled,
+                pool_limits: zero_limits,
+                isolated: Arc::new(AtomicBool::new(false)),
+                shutdown: Arc::new(AtomicBool::new(false)),
+            })
+            .await
+            .is_err(),
+            "zero max_peers must fail closed at bind_with_relay_policy"
+        );
+
+        let (tx_a, _rx_a) = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+            node_id: "node-a",
+            bind_addr: addr_a,
+            peer_addrs: &peers,
+            key: key.clone(),
+            relay_policy: &MeshRelayPolicy::Disabled,
+            pool_limits: PeerPoolLimits::default(),
+            isolated: Arc::new(AtomicBool::new(false)),
+            shutdown: Arc::new(AtomicBool::new(false)),
+        })
         .await
         .map_err(|e| e.to_string())?;
 
-        let (tx_b, mut rx_b) = IrohRaftTransport::bind_with_relay_policy(
-            "node-b",
-            addr_b,
-            &peers,
-            key.clone(),
-            &MeshRelayPolicy::Disabled,
-            PeerPoolLimits::default(),
-            Arc::new(AtomicBool::new(false)),
-            Arc::new(AtomicBool::new(false)),
-        )
+        let (tx_b, mut rx_b) = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+            node_id: "node-b",
+            bind_addr: addr_b,
+            peer_addrs: &peers,
+            key: key.clone(),
+            relay_policy: &MeshRelayPolicy::Disabled,
+            pool_limits: PeerPoolLimits::default(),
+            isolated: Arc::new(AtomicBool::new(false)),
+            shutdown: Arc::new(AtomicBool::new(false)),
+        })
         .await
         .map_err(|e| e.to_string())?;
 

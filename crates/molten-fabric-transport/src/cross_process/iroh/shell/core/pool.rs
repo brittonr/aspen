@@ -333,23 +333,28 @@ impl MeshPoolClient {
         let seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
         {
             let mut cache = self.cache.lock().await;
-            while cache.len() >= self.config.max_peers {
-                let oldest_key =
-                    cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
-                if let Some(evict_id) = oldest_key {
-                    if let Some(evicted) = cache.remove(&evict_id) {
-                        evicted.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-capacity-evict");
+            if !cache.contains_key(&target.endpoint_id) {
+                while cache.len() >= self.config.max_peers {
+                    let oldest_key =
+                        cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
+                    if let Some(evict_id) = oldest_key {
+                        if let Some(evicted) = cache.remove(&evict_id) {
+                            evicted.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-capacity-evict");
+                        }
+                        self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        break;
                     }
-                    self.counters.evictions.fetch_add(1, Ordering::Relaxed);
-                } else {
-                    break;
                 }
             }
-            cache.insert(target.endpoint_id, CachedPeerConnection {
+            if let Some(previous) = cache.insert(target.endpoint_id, CachedPeerConnection {
                 connection: connection.clone(),
                 streams_used: 1,
                 last_touch_seq: seq,
-            });
+            }) {
+                previous.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-replaced");
+                self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+            }
         }
 
         Ok((connection, false))

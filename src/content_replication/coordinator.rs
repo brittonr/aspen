@@ -299,6 +299,58 @@ impl TransferCoordinatorState {
             .all(|chunk_ref| self.already_present.contains(chunk_ref) || self.committed.contains(chunk_ref))
     }
 
+    /// Pure read-only validation of an incoming chunk BEFORE attempting durable persistence.
+    ///
+    /// Does not mutate `committed` or `pending_assignments`, so a subsequent storage failure never
+    /// leaves an unpersisted chunk falsely marked committed.
+    pub fn validate_incoming_chunk(
+        &self,
+        chunk_ref: &str,
+        observed_ref: &str,
+        observed_bytes: u64,
+    ) -> std::result::Result<(), TransferRejectionReason> {
+        if validate_blob_ref(chunk_ref).is_err() {
+            return Err(TransferRejectionReason::InvalidChunkRef);
+        }
+        let Some(&expected_bytes) = self.expected.get(chunk_ref) else {
+            return Err(TransferRejectionReason::UnexpectedChunk);
+        };
+        if self.already_present.contains(chunk_ref) || self.committed.contains(chunk_ref) {
+            return Err(TransferRejectionReason::DuplicateAlreadyCommitted);
+        }
+        let max_bytes = u64::try_from(self.config.max_chunk_bytes).unwrap_or(u64::MAX);
+        if observed_bytes == 0 || observed_bytes > max_bytes {
+            return Err(TransferRejectionReason::OversizedChunk);
+        }
+        if observed_bytes != expected_bytes {
+            return Err(TransferRejectionReason::LengthMismatch);
+        }
+        if observed_ref != chunk_ref {
+            return Err(TransferRejectionReason::DigestMismatch);
+        }
+        Ok(())
+    }
+
+    /// Record a verified chunk as committed ONLY AFTER durable storage succeeded.
+    pub fn mark_chunk_committed(&mut self, peer_id: &str, chunk_ref: &str) -> CoordinatorDecision {
+        self.pending_assignments.remove(chunk_ref);
+        self.committed.insert(chunk_ref.to_owned());
+        CoordinatorDecision::CommitChunk {
+            chunk_ref: chunk_ref.to_owned(),
+            from_peer: peer_id.to_owned(),
+        }
+    }
+
+    /// Record a rejected incoming chunk in the audit log.
+    pub fn record_rejected_chunk(
+        &mut self,
+        peer_id: &str,
+        chunk_ref: &str,
+        reason: TransferRejectionReason,
+    ) -> CoordinatorDecision {
+        self.record_rejection(peer_id, chunk_ref, reason)
+    }
+
     /// Pure transition evaluated when `peer_id` supplies a chunk claiming `chunk_ref` whose actual
     /// BLAKE3 digest is `observed_ref` and length is `observed_bytes`.
     pub fn on_chunk_received(
@@ -308,31 +360,9 @@ impl TransferCoordinatorState {
         observed_ref: &str,
         observed_bytes: u64,
     ) -> CoordinatorDecision {
-        if validate_blob_ref(chunk_ref).is_err() {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::InvalidChunkRef);
-        }
-        let Some(&expected_bytes) = self.expected.get(chunk_ref) else {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::UnexpectedChunk);
-        };
-        if self.already_present.contains(chunk_ref) || self.committed.contains(chunk_ref) {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::DuplicateAlreadyCommitted);
-        }
-        let max_bytes = u64::try_from(self.config.max_chunk_bytes).unwrap_or(u64::MAX);
-        if observed_bytes == 0 || observed_bytes > max_bytes {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::OversizedChunk);
-        }
-        if observed_bytes != expected_bytes {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::LengthMismatch);
-        }
-        if observed_ref != chunk_ref {
-            return self.record_rejection(peer_id, chunk_ref, TransferRejectionReason::DigestMismatch);
-        }
-
-        self.pending_assignments.remove(chunk_ref);
-        self.committed.insert(chunk_ref.to_owned());
-        CoordinatorDecision::CommitChunk {
-            chunk_ref: chunk_ref.to_owned(),
-            from_peer: peer_id.to_owned(),
+        match self.validate_incoming_chunk(chunk_ref, observed_ref, observed_bytes) {
+            Ok(()) => self.mark_chunk_committed(peer_id, chunk_ref),
+            Err(reason) => self.record_rejection(peer_id, chunk_ref, reason),
         }
     }
 
@@ -449,12 +479,16 @@ impl VerifiedReplicationRunner {
                         // Oversized payload is rejected before hashing full untrusted buffer.
                         String::new()
                     };
-                    match state.on_chunk_received(&peer_id, &chunk_ref, &observed_ref, byte_len) {
-                        CoordinatorDecision::CommitChunk { .. } => {
+                    match state.validate_incoming_chunk(&chunk_ref, &observed_ref, byte_len) {
+                        Ok(()) => {
+                            // Persist durably FIRST; only mark committed in coordinator state
+                            // after `put_verified` succeeds.
                             let _outcome = local_store.put_verified(Some(&chunk_ref), &bytes)?;
+                            let _decision = state.mark_chunk_committed(&peer_id, &chunk_ref);
                             peer_assignments.entry(peer_id).or_default().push(chunk_ref);
                         }
-                        CoordinatorDecision::RejectChunk { reason, .. } => {
+                        Err(reason) => {
+                            let _decision = state.record_rejected_chunk(&peer_id, &chunk_ref, reason);
                             if let CoordinatorDecision::UnrecoverableChunk { .. } =
                                 state.on_peer_failure(&peer_id, &chunk_ref)
                             {
@@ -463,7 +497,6 @@ impl VerifiedReplicationRunner {
                                 )));
                             }
                         }
-                        _ => {}
                     }
                 }
                 Err(error) => {
@@ -574,16 +607,19 @@ impl VerifiedReplicationRunner {
         } else {
             String::new()
         };
-        let decision = state.on_chunk_received(peer_id, chunk_ref, &observed_ref, byte_len);
-        match &decision {
-            CoordinatorDecision::CommitChunk { .. } => {
+        match state.validate_incoming_chunk(chunk_ref, &observed_ref, byte_len) {
+            Ok(()) => {
+                // Persist durably FIRST; if storage rejects or fails, `state` stays uncommitted
+                // and retryable.
                 let _outcome = local_store.put_verified(Some(chunk_ref), bytes)?;
-                Ok(decision)
+                Ok(state.mark_chunk_committed(peer_id, chunk_ref))
             }
-            CoordinatorDecision::RejectChunk { reason, .. } => Err(Failure::invalid_harness(format!(
-                "rejected pushed chunk {chunk_ref} from peer {peer_id}: {reason:?}"
-            ))),
-            _ => Ok(decision),
+            Err(reason) => {
+                let _decision = state.record_rejected_chunk(peer_id, chunk_ref, reason);
+                Err(Failure::invalid_harness(format!(
+                    "rejected pushed chunk {chunk_ref} from peer {peer_id}: {reason:?}"
+                )))
+            }
         }
     }
 }
@@ -803,5 +839,48 @@ mod tests {
         assert!(rx_state.is_complete());
         assert_eq!(dst_store.get_verified(&d1.chunk_ref, Some(d1.expected_bytes)).expect("dst d1"), b1);
         assert_eq!(dst_store.get_verified(&d2.chunk_ref, Some(d2.expected_bytes)).expect("dst d2"), b2);
+    }
+
+    #[test]
+    fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
+        let tiny_dir = tempfile::tempdir().expect("tiny tempdir");
+        let ok_dir = tempfile::tempdir().expect("ok tempdir");
+        // Store rejects payloads > 8 bytes while the coordinator config admits up to 64 bytes.
+        let tiny_store = PersistentBlobStore::open_with_max_bytes(tiny_dir.path(), 8).expect("open tiny store");
+        let ok_store = PersistentBlobStore::open_with_max_bytes(ok_dir.path(), 64).expect("open ok store");
+
+        let (d1, b1) = chunk(b"sixteen-byte-ok!");
+        let cfg = TransferPlanConfig {
+            max_chunk_bytes: 64,
+            ..TransferPlanConfig::default()
+        };
+        let mut rx_state = TransferCoordinatorState::plan(
+            TransferDirection::Push,
+            cfg,
+            std::slice::from_ref(&d1),
+            &BTreeSet::new(),
+            &[],
+        )
+        .expect("plan");
+
+        let runner = VerifiedReplicationRunner;
+        let err = runner
+            .ingest_pushed_chunk(&mut rx_state, &tiny_store, "peer-src", &d1.chunk_ref, &b1)
+            .expect_err("storage bound failure must return Err");
+        assert!(err.to_string().contains("exceeds bound"), "unexpected err: {err}");
+        assert!(rx_state.committed().is_empty(), "failed persistence must NOT mark chunk committed");
+        assert!(!rx_state.is_complete(), "coordinator must remain incomplete after storage failure");
+        assert_eq!(rx_state.missing_chunks(), vec![d1.chunk_ref.clone()]);
+
+        // Retrying the exact same chunk against a healthy store succeeds cleanly!
+        let decision = runner
+            .ingest_pushed_chunk(&mut rx_state, &ok_store, "peer-src", &d1.chunk_ref, &b1)
+            .expect("retry after storage failure must succeed");
+        assert_eq!(decision, CoordinatorDecision::CommitChunk {
+            chunk_ref: d1.chunk_ref.clone(),
+            from_peer: "peer-src".to_owned(),
+        });
+        assert!(rx_state.is_complete());
+        assert_eq!(ok_store.get_verified(&d1.chunk_ref, Some(d1.expected_bytes)).expect("ok read"), b1);
     }
 }

@@ -7,6 +7,7 @@
 //! relay lists are rejected before any Iroh endpoint is constructed.
 
 use std::collections::BTreeSet;
+use std::net::Ipv4Addr;
 use std::net::Ipv6Addr;
 
 /// Protocol identifier for Aspen self-hosted relay servers.
@@ -140,21 +141,22 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> molten_node_host::error::Res
             "mesh relay URL must not embed userinfo credentials",
         ));
     }
-    validate_authority(authority)?;
-    if path.contains("..") {
+    let canonical_authority = validate_and_canonicalize_authority(authority)?;
+    let lower_path = path.to_ascii_lowercase();
+    if path.contains("..") || lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c") {
         return Err(molten_node_host::error::Failure::invalid_harness(
-            "mesh relay URL path must not contain parent-directory traversal",
+            "mesh relay URL path must not contain traversal or encoded path separators",
         ));
     }
     let trimmed_path = path.trim_end_matches('/');
     if trimmed_path.is_empty() {
-        Ok(format!("https://{authority}"))
+        Ok(format!("https://{canonical_authority}"))
     } else {
-        Ok(format!("https://{authority}{trimmed_path}"))
+        Ok(format!("https://{canonical_authority}{trimmed_path}"))
     }
 }
 
-fn validate_authority(authority: &str) -> molten_node_host::error::Result<()> {
+fn validate_and_canonicalize_authority(authority: &str) -> molten_node_host::error::Result<String> {
     if let Some(bracketed) = authority.strip_prefix('[') {
         let Some(close_idx) = bracketed.find(']') else {
             return Err(molten_node_host::error::Failure::invalid_harness("unclosed IPv6 host in mesh relay URL"));
@@ -162,7 +164,7 @@ fn validate_authority(authority: &str) -> molten_node_host::error::Result<()> {
         let Some(ipv6_text) = bracketed.get(..close_idx) else {
             return Err(molten_node_host::error::Failure::invalid_harness("invalid IPv6 host slice in mesh relay URL"));
         };
-        let _addr: Ipv6Addr = ipv6_text.parse().map_err(|_| {
+        let addr: Ipv6Addr = ipv6_text.parse().map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("malformed IPv6 literal in mesh relay URL")
         })?;
         let Some(after) = bracketed.get(close_idx.saturating_add(1)..) else {
@@ -175,8 +177,9 @@ fn validate_authority(authority: &str) -> molten_node_host::error::Result<()> {
                 ));
             };
             validate_port(port_text)?;
+            return Ok(format!("[{addr}]:{port_text}"));
         }
-        return Ok(());
+        return Ok(format!("[{addr}]"));
     }
 
     let (host, port) = match authority.rsplit_once(':') {
@@ -187,10 +190,13 @@ fn validate_authority(authority: &str) -> molten_node_host::error::Result<()> {
         return Err(molten_node_host::error::Failure::invalid_harness("malformed host in mesh relay URL"));
     }
     validate_hostname(host)?;
+    let lower_host = host.to_ascii_lowercase();
     if let Some(port_text) = port {
         validate_port(port_text)?;
+        Ok(format!("{lower_host}:{port_text}"))
+    } else {
+        Ok(lower_host)
     }
-    Ok(())
 }
 
 fn validate_hostname(host: &str) -> molten_node_host::error::Result<()> {
@@ -198,6 +204,7 @@ fn validate_hostname(host: &str) -> molten_node_host::error::Result<()> {
     if trimmed.is_empty() || trimmed.starts_with('.') {
         return Err(molten_node_host::error::Failure::invalid_harness("mesh relay URL host must not be empty"));
     }
+    let mut last_label = "";
     for label in trimmed.split('.') {
         if label.is_empty() || label.len() > 63 {
             return Err(molten_node_host::error::Failure::invalid_harness(
@@ -214,6 +221,13 @@ fn validate_hostname(host: &str) -> molten_node_host::error::Result<()> {
                 "mesh relay URL host contains invalid characters",
             ));
         }
+        last_label = label;
+    }
+    // RFC 1123 / WHATWG host rule: an all-numeric final label must be a valid dotted IPv4 address.
+    if last_label.bytes().all(|b| b.is_ascii_digit()) {
+        let _addr: Ipv4Addr = trimmed.parse().map_err(|_| {
+            molten_node_host::error::Failure::invalid_harness("malformed numeric IPv4 host in mesh relay URL")
+        })?;
     }
     Ok(())
 }
@@ -274,6 +288,10 @@ mod tests {
             "https://-bad.aspen.internal",
             "https://bad..aspen.internal",
             "https://relay.aspen.internal/../secret",
+            "https://relay.aspen.internal/%2e%2e/secret",
+            "https://relay.aspen.internal/%2Fsecret",
+            "https://999.999.999.999",
+            "https://127.0.0.256:8443",
             "https://relay with space.internal",
             "https://[not-ipv6]:443",
         ] {
@@ -285,11 +303,11 @@ mod tests {
 
         assert!(
             MeshRelayPolicy::self_hosted(vec![
-                "https://relay.aspen.internal/".to_owned(),
+                "https://Relay.Aspen.Internal/".to_owned(),
                 "https://relay.aspen.internal".to_owned(),
             ])
             .is_err(),
-            "duplicate canonical relay URLs must fail closed"
+            "case-insensitive duplicate canonical relay URLs must fail closed"
         );
 
         let too_many: Vec<String> =
