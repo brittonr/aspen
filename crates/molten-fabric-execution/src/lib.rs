@@ -12,6 +12,7 @@
 )]
 
 mod canonical;
+pub mod cluster_router;
 mod handle;
 mod live;
 mod mechanics;
@@ -22,6 +23,7 @@ mod simulation;
 mod tests;
 
 pub use canonical::*;
+pub use cluster_router::*;
 pub use live::*;
 pub use molten_core::fabric_execution::*;
 pub use ports::*;

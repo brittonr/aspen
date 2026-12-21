@@ -24,6 +24,8 @@ mod fixtureauthority;
 #[forbid(unsafe_code)]
 mod fixtureeffects;
 #[forbid(unsafe_code)]
+pub mod guest_sdk;
+#[forbid(unsafe_code)]
 pub mod host;
 #[forbid(unsafe_code)]
 pub mod inspection;

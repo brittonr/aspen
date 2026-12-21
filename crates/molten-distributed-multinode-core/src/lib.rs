@@ -10,6 +10,7 @@ pub(crate) mod bounded {
     pub(crate) use molten_preserves_core::bounded::VecSink;
 }
 
+pub mod chaos_harness;
 pub mod distributed_core;
 pub mod federation_hints;
 pub mod multinode_core;

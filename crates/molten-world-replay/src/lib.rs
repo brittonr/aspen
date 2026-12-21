@@ -23,6 +23,7 @@ mod boundary;
 pub mod cluster_pre_canary;
 pub mod policy_rebase;
 mod ports;
+pub mod quarantine;
 mod records;
 mod service;
 
@@ -31,6 +32,7 @@ pub use boundary::*;
 pub use cluster_pre_canary::*;
 pub use policy_rebase::*;
 pub use ports::*;
+pub use quarantine::*;
 pub use records::*;
 pub use service::*;
 

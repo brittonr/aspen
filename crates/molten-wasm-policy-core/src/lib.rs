@@ -14,6 +14,7 @@
 extern crate alloc;
 
 pub mod component;
+pub mod guest_sdk;
 pub mod performance;
 pub mod refs;
 
