@@ -1,0 +1,310 @@
+//! Jujutsu (`jj`) shared operation-log and working-copy sync bridge backed by Aspen CAS +
+//! [`VcsStateMachine`].
+//!
+//! Captures `.jj/repo/op_store` / `.jj/repo/op_heads` metadata and the current working-copy file
+//! tree into content-addressed BLAKE3 blobs and appends an immutable `AppendJjOp` entry without
+//! syncing `.git/` over Syncthing.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
+use molten_vcs_core::VcsCommand;
+use molten_vcs_core::VcsCommit;
+use molten_vcs_core::VcsDigest;
+use molten_vcs_core::VcsFileMode;
+use molten_vcs_core::VcsTree;
+use molten_vcs_core::VcsTreeEntry;
+use molten_vcs_core::validate_identifier;
+use molten_vcs_core::validate_repo_name;
+use serde::Deserialize;
+use serde::Serialize;
+
+use crate::git_bridge::ExportTreeReceiptV1;
+use crate::git_bridge::export_commit_tree;
+use crate::store::AspenVcsStore;
+use crate::store::VcsStoreError;
+use crate::store::reject_if_symlink;
+
+const JJ_VIEW_DOMAIN: &[u8] = b"aspen.vcs.jj.view.v1\0";
+const JJ_OP_DOMAIN: &[u8] = b"aspen.vcs.jj.op.v1\0";
+
+/// Receipt emitted by [`sync_jj_repo`].
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(Serialize)]
+#[derive(Deserialize)]
+pub struct JjSyncReceiptV1 {
+    pub schema: String,
+    pub repo: String,
+    pub origin_node: String,
+    pub op_id: VcsDigest,
+    pub parent_ops: Vec<VcsDigest>,
+    pub view_digest: VcsDigest,
+    pub working_copy_commit: VcsDigest,
+    pub working_copy_tree: VcsDigest,
+    pub op_store_blobs_captured: u64,
+    pub working_copy_files_captured: u64,
+    pub op_heads: BTreeSet<VcsDigest>,
+}
+
+/// Captures a repository's `.jj/repo/{op_store,op_heads}` state and working-copy tree into Aspen
+/// CAS + `AppendJjOp`, returning a deterministic [`JjSyncReceiptV1`].
+pub fn sync_jj_repo(
+    repo_name: &str,
+    repo_dir: &Path,
+    origin_node: &str,
+    timestamp_epoch: u64,
+    store: &mut AspenVcsStore,
+) -> Result<JjSyncReceiptV1, VcsStoreError> {
+    validate_repo_name(repo_name)?;
+    validate_identifier("origin_node", origin_node)?;
+    reject_if_symlink(repo_dir)?;
+
+    let mut op_store_entries: Vec<(String, VcsDigest)> = Vec::new();
+    let mut op_store_blobs_captured = 0u64;
+    let jj_repo_dir = repo_dir.join(".jj").join("repo");
+    if jj_repo_dir.is_dir() {
+        reject_if_symlink(&jj_repo_dir)?;
+        for subdir in ["op_heads", "op_store"] {
+            let sub = jj_repo_dir.join(subdir);
+            if sub.is_dir() {
+                capture_dir_blobs(&sub, &jj_repo_dir, &mut op_store_entries, &mut op_store_blobs_captured, store)?;
+            }
+        }
+    }
+    op_store_entries.sort_by(|a, b| a.0.cmp(&b.0));
+
+    // Capture the working-copy files (excluding `.git`, `.jj`, and `.aspen-workspace.json`).
+    let mut wc_entries: Vec<VcsTreeEntry> = Vec::new();
+    let mut registered_digests: Vec<VcsDigest> = Vec::new();
+    scan_working_tree(repo_dir, repo_dir, &mut wc_entries, &mut registered_digests, store)?;
+    let working_copy_files_captured = wc_entries.len() as u64;
+    let wc_tree = VcsTree::from_entries(wc_entries)?;
+    let wc_tree_digest = store.put_tree(&wc_tree)?;
+
+    let parent_ops: Vec<VcsDigest> = store.state().jj_op_heads(repo_name).into_iter().collect();
+    let parent_commits: Vec<VcsDigest> = parent_ops
+        .iter()
+        .filter_map(|op_id| {
+            store
+                .state()
+                .jj_ops
+                .get(repo_name)
+                .and_then(|log| log.operations.get(op_id))
+                .map(|op| op.working_copy_commit.clone())
+        })
+        .collect();
+
+    let wc_commit = VcsCommit::new(
+        parent_commits,
+        wc_tree_digest.clone(),
+        format!("jj-sync@{origin_node}"),
+        timestamp_epoch,
+        format!("jj working copy snapshot from {origin_node}"),
+        None,
+    )?;
+    let wc_commit_digest = store.put_commit(&wc_commit)?;
+
+    // Compute canonical `view_digest` over op_store metadata + working-copy tree digest.
+    let mut view_hasher = blake3::Hasher::new();
+    view_hasher.update(JJ_VIEW_DOMAIN);
+    view_hasher.update(wc_tree_digest.as_str().as_bytes());
+    view_hasher.update(&(op_store_entries.len() as u64).to_le_bytes());
+    for (rel, digest) in &op_store_entries {
+        view_hasher.update(&(rel.len() as u64).to_le_bytes());
+        view_hasher.update(rel.as_bytes());
+        view_hasher.update(digest.as_str().as_bytes());
+        registered_digests.push(digest.clone());
+    }
+    let view_digest = VcsDigest::parse(view_hasher.finalize().to_hex().as_str())?;
+
+    // Compute deterministic `op_id`.
+    let mut op_hasher = blake3::Hasher::new();
+    op_hasher.update(JJ_OP_DOMAIN);
+    op_hasher.update(repo_name.as_bytes());
+    op_hasher.update(origin_node.as_bytes());
+    op_hasher.update(view_digest.as_str().as_bytes());
+    op_hasher.update(wc_commit_digest.as_str().as_bytes());
+    op_hasher.update(&(parent_ops.len() as u64).to_le_bytes());
+    for parent in &parent_ops {
+        op_hasher.update(parent.as_str().as_bytes());
+    }
+    let op_id = VcsDigest::parse(op_hasher.finalize().to_hex().as_str())?;
+
+    if !registered_digests.is_empty() {
+        store.apply_command(VcsCommand::RegisterObjects {
+            digests: registered_digests,
+        })?;
+    }
+    store.apply_command(VcsCommand::RegisterCommit { commit: wc_commit })?;
+    store.apply_command(VcsCommand::AppendJjOp {
+        repo: repo_name.to_string(),
+        op_id: op_id.clone(),
+        parent_ops: parent_ops.clone(),
+        view_digest: view_digest.clone(),
+        working_copy_commit: wc_commit_digest.clone(),
+        origin_node: origin_node.to_string(),
+    })?;
+
+    let op_heads = store.state().jj_op_heads(repo_name);
+    Ok(JjSyncReceiptV1 {
+        schema: "aspen.vcs.jj-sync-receipt.v1".to_string(),
+        repo: repo_name.to_string(),
+        origin_node: origin_node.to_string(),
+        op_id,
+        parent_ops,
+        view_digest,
+        working_copy_commit: wc_commit_digest,
+        working_copy_tree: wc_tree_digest,
+        op_store_blobs_captured,
+        working_copy_files_captured,
+        op_heads,
+    })
+}
+
+/// Materializes the working-copy tree of a recorded `jj` operation onto another host's
+/// `target_dir`.
+pub fn materialize_jj_op(
+    repo_name: &str,
+    op_id: &VcsDigest,
+    target_dir: &Path,
+    store: &AspenVcsStore,
+) -> Result<ExportTreeReceiptV1, VcsStoreError> {
+    let Some(op) = store.state().jj_ops.get(repo_name).and_then(|log| log.operations.get(op_id)) else {
+        return Err(VcsStoreError::ObjectNotFound {
+            object_kind: "jj_op",
+            digest: op_id.to_string(),
+        });
+    };
+    let pseudo_ref = format!("refs/jj/ops/{}", op_id.as_str());
+    export_commit_tree(repo_name, &pseudo_ref, &op.working_copy_commit, target_dir, store)
+}
+
+fn capture_dir_blobs(
+    dir: &Path,
+    root: &Path,
+    out: &mut Vec<(String, VcsDigest)>,
+    count: &mut u64,
+    store: &AspenVcsStore,
+) -> Result<(), VcsStoreError> {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(current_dir) = stack.pop() {
+        let mut entries: Vec<_> = fs::read_dir(&current_dir)
+            .map_err(|err| VcsStoreError::Io {
+                context: format!("read_dir {}", current_dir.display()),
+                message: err.to_string(),
+            })?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|err| VcsStoreError::Io {
+                context: format!("read_dir entry {}", current_dir.display()),
+                message: err.to_string(),
+            })?;
+        entries.sort_by_key(fs::DirEntry::file_name);
+
+        let mut subdirs = Vec::new();
+        for entry in entries {
+            let path = entry.path();
+            let meta = fs::symlink_metadata(&path).map_err(|err| VcsStoreError::Io {
+                context: format!("symlink_metadata {}", path.display()),
+                message: err.to_string(),
+            })?;
+            if meta.file_type().is_symlink() {
+                return Err(VcsStoreError::SymlinkRejected {
+                    path: path.display().to_string(),
+                });
+            }
+            if meta.file_type().is_dir() {
+                subdirs.push(path);
+            } else if meta.file_type().is_file() {
+                let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
+                    context: format!("read jj op file {}", path.display()),
+                    message: err.to_string(),
+                })?;
+                let digest = store.put_blob(&bytes)?;
+                let rel = path
+                    .strip_prefix(root)
+                    .map_err(|err| VcsStoreError::InvalidData {
+                        context: "strip jj root prefix".to_string(),
+                        message: err.to_string(),
+                    })?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((rel, digest));
+                *count = count.saturating_add(1);
+            }
+        }
+        for sub in subdirs.into_iter().rev() {
+            stack.push(sub);
+        }
+    }
+    Ok(())
+}
+
+fn scan_working_tree(
+    dir: &Path,
+    root: &Path,
+    entries_out: &mut Vec<VcsTreeEntry>,
+    registered_digests: &mut Vec<VcsDigest>,
+    store: &AspenVcsStore,
+) -> Result<(), VcsStoreError> {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(current_dir) = stack.pop() {
+        let mut entries: Vec<_> = fs::read_dir(&current_dir)
+            .map_err(|err| VcsStoreError::Io {
+                context: format!("read_dir {}", current_dir.display()),
+                message: err.to_string(),
+            })?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|err| VcsStoreError::Io {
+                context: format!("read_dir entry {}", current_dir.display()),
+                message: err.to_string(),
+            })?;
+        entries.sort_by_key(fs::DirEntry::file_name);
+
+        let mut subdirs = Vec::new();
+        for entry in entries {
+            let file_name = entry.file_name();
+            let name = file_name.to_string_lossy();
+            if name == ".git" || name == ".jj" || name == ".aspen-workspace.json" {
+                continue;
+            }
+            let path = entry.path();
+            let meta = fs::symlink_metadata(&path).map_err(|err| VcsStoreError::Io {
+                context: format!("symlink_metadata {}", path.display()),
+                message: err.to_string(),
+            })?;
+            if meta.file_type().is_symlink() {
+                return Err(VcsStoreError::SymlinkRejected {
+                    path: path.display().to_string(),
+                });
+            }
+            if meta.file_type().is_dir() {
+                subdirs.push(path);
+            } else if meta.file_type().is_file() {
+                let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
+                    context: format!("read working copy file {}", path.display()),
+                    message: err.to_string(),
+                })?;
+                let digest = store.put_blob(&bytes)?;
+                registered_digests.push(digest.clone());
+                let rel = path
+                    .strip_prefix(root)
+                    .map_err(|err| VcsStoreError::InvalidData {
+                        context: "strip working copy root prefix".to_string(),
+                        message: err.to_string(),
+                    })?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let tree_entry = VcsTreeEntry::new(rel, digest, VcsFileMode::Regular, bytes.len() as u64)?;
+                entries_out.push(tree_entry);
+            }
+        }
+        for sub in subdirs.into_iter().rev() {
+            stack.push(sub);
+        }
+    }
+    Ok(())
+}

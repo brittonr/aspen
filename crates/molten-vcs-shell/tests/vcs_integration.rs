@@ -1,0 +1,411 @@
+#![forbid(unsafe_code)]
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use clap::Parser;
+use molten_vcs_core::VcsDigest;
+use molten_vcs_core::VcsStateError;
+use molten_vcs_shell::AspenVcsStore;
+use molten_vcs_shell::VcsStoreError;
+use molten_vcs_shell::cli::RootArgs;
+use molten_vcs_shell::cli::execute_args;
+use molten_vcs_shell::create_workspace_with_id;
+use molten_vcs_shell::export_commit_tree;
+use molten_vcs_shell::export_git_ref;
+use molten_vcs_shell::flush_workspace;
+use molten_vcs_shell::import_git_repo;
+use molten_vcs_shell::materialize_jj_op;
+use molten_vcs_shell::reap_workspaces;
+use molten_vcs_shell::sync_jj_repo;
+use tempfile::TempDir;
+
+fn git_in(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .env("GIT_AUTHOR_NAME", "Aspen Test")
+        .env("GIT_AUTHOR_EMAIL", "test@onix.dev")
+        .env("GIT_COMMITTER_NAME", "Aspen Test")
+        .env("GIT_COMMITTER_EMAIL", "test@onix.dev")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .args(args)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn create_sample_git_repo(dir: &Path) -> (String, String) {
+    git_in(dir, &["init", "-b", "main"]);
+    fs::create_dir_all(dir.join("src")).expect("mkdir src");
+    fs::write(dir.join("README.md"), b"# Aspen VCS\n").expect("write readme");
+    fs::write(dir.join("src/lib.rs"), b"pub fn answer() -> u64 { 42 }\n").expect("write lib.rs");
+    git_in(dir, &["add", "."]);
+    git_in(dir, &["commit", "-m", "initial commit"]);
+    let first_oid = git_in(dir, &["rev-parse", "HEAD"]);
+
+    fs::write(dir.join("src/extra.txt"), b"hello aspen cas\n").expect("write extra");
+    git_in(dir, &["add", "."]);
+    git_in(dir, &["commit", "-m", "add extra file"]);
+    let head_oid = git_in(dir, &["rev-parse", "HEAD"]);
+
+    // Add an annotated tag.
+    git_in(dir, &["tag", "-a", "v0.1.0", "-m", "release v0.1.0"]);
+
+    // Add a Radicle COB ref under `refs/namespaces/<nid>/refs/cobs/<type>/<id>`.
+    let cob_json = r#"{"title":"Migrate to Aspen VCS","state":"open"}"#;
+    let cob_blob_path = dir.join(".tmp-cob.json");
+    fs::write(&cob_blob_path, cob_json.as_bytes()).expect("write tmp cob");
+    let cob_oid = git_in(dir, &["hash-object", "-w", ".tmp-cob.json"]);
+    fs::remove_file(&cob_blob_path).expect("cleanup tmp cob");
+    git_in(dir, &[
+        "update-ref",
+        "refs/namespaces/z6MkCreatorNode/refs/cobs/cairn.change/chg-001",
+        &cob_oid,
+    ]);
+
+    (first_oid, head_oid)
+}
+
+#[test]
+fn git_roundtrip_import_export_and_corrupted_cas_blob_fails_closed() {
+    let tmp = TempDir::new().expect("tempdir");
+    let git_repo = tmp.path().join("repo");
+    fs::create_dir_all(&git_repo).expect("mkdir repo");
+    let (_first_oid, head_oid) = create_sample_git_repo(&git_repo);
+
+    let store_dir = tmp.path().join("aspen-store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+    let receipt = import_git_repo("OnixResearch/sample", &git_repo, &mut store).expect("import git");
+
+    assert_eq!(receipt.repo, "OnixResearch/sample");
+    assert_eq!(receipt.commits_imported, 2);
+    assert_eq!(receipt.blobs_imported, 4); // README.md, src/lib.rs, src/extra.txt, COB blob
+    assert_eq!(receipt.refs_imported, 2); // refs/heads/main, refs/tags/v0.1.0
+    assert_eq!(receipt.cobs_imported, 1);
+
+    // Bidirectional Git-OID <-> Aspen-VcsDigest mapping persisted in Redb.
+    let aspen_head = store
+        .lookup_aspen_by_git("OnixResearch/sample", &head_oid)
+        .expect("lookup aspen")
+        .expect("head mapped");
+    assert_eq!(store.lookup_git_by_aspen("OnixResearch/sample", &aspen_head).expect("lookup git"), Some(head_oid));
+
+    // Radicle COB persisted in both state machine and Redb secondary index.
+    let cob = store
+        .read_indexed_cob("OnixResearch/sample", "cairn.change", "chg-001")
+        .expect("read cob")
+        .expect("cob present");
+    assert_eq!(cob.epoch, 1);
+    assert_eq!(cob.actor_id, "z6MkCreatorNode");
+
+    // Valid export matches original files byte-for-byte.
+    let export_ok = tmp.path().join("export-ok");
+    let exp_receipt =
+        export_git_ref("OnixResearch/sample", "refs/heads/main", &export_ok, &store).expect("export valid tree");
+    assert_eq!(exp_receipt.files_exported, 3);
+    assert_eq!(
+        fs::read(export_ok.join("README.md")).expect("read exported readme"),
+        fs::read(git_repo.join("README.md")).expect("read orig readme")
+    );
+    assert_eq!(
+        fs::read(export_ok.join("src/lib.rs")).expect("read exported lib"),
+        fs::read(git_repo.join("src/lib.rs")).expect("read orig lib")
+    );
+    assert_eq!(
+        fs::read(export_ok.join("src/extra.txt")).expect("read exported extra"),
+        fs::read(git_repo.join("src/extra.txt")).expect("read orig extra")
+    );
+
+    // Corrupt a CAS blob on disk and verify `export_git_ref` FAILS CLOSED with IntegrityMismatch!
+    let extra_digest = VcsDigest::of_bytes(b"hello aspen cas\n");
+    let blob_path = store.blob_path(&extra_digest);
+    let orig_bytes = fs::read(&blob_path).expect("read original cas blob");
+    fs::write(&blob_path, b"TAMPERED CORRUPT DATA").expect("corrupt blob on disk");
+
+    let export_bad = tmp.path().join("export-bad");
+    let err = export_git_ref("OnixResearch/sample", "refs/heads/main", &export_bad, &store)
+        .expect_err("corrupted CAS blob must fail closed");
+    assert!(
+        matches!(err, VcsStoreError::IntegrityMismatch {
+            object_kind: "blob",
+            ..
+        }),
+        "unexpected error: {err:?}"
+    );
+
+    // Restore blob and verify reopening store from disk recovers identical state_digest.
+    fs::write(&blob_path, orig_bytes).expect("restore blob");
+    let expected_digest = store.state().state_digest();
+    drop(store);
+    let reopened = AspenVcsStore::open(&store_dir).expect("reopen store");
+    assert_eq!(reopened.state().state_digest(), expected_digest);
+    assert!(reopened.read_indexed_ref("OnixResearch/sample", "refs/heads/main").expect("read ref").is_some());
+}
+
+#[test]
+fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
+    let tmp = TempDir::new().expect("tempdir");
+    let git_repo = tmp.path().join("repo");
+    fs::create_dir_all(&git_repo).expect("mkdir repo");
+    create_sample_git_repo(&git_repo);
+
+    let store_dir = tmp.path().join("aspen-store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+    import_git_repo("OnixResearch/sample", &git_repo, &mut store).expect("import git");
+
+    // Materialize CoW agent workspace.
+    let ws_dir = tmp.path().join("ws-agent-1");
+    let manifest = create_workspace_with_id(
+        "ws-1",
+        "OnixResearch/sample",
+        "refs/heads/main",
+        "worker-av1",
+        1_000,
+        60,
+        &ws_dir,
+        &mut store,
+    )
+    .expect("create workspace");
+    assert_eq!(manifest.fence_token, 1);
+    assert_eq!(fs::read_to_string(ws_dir.join("README.md")).expect("read ws readme"), "# Aspen VCS\n");
+
+    // Edit one file, add a new file, and delete an existing file.
+    fs::write(ws_dir.join("README.md"), b"# Aspen VCS v2\n").expect("edit readme");
+    fs::write(ws_dir.join("src/added.rs"), b"pub const ADDED: bool = true;\n").expect("add file");
+    fs::remove_file(ws_dir.join("src/extra.txt")).expect("delete extra");
+
+    // Flush before expiry succeeds and produces a new commit.
+    let flush = flush_workspace("ws-1", &ws_dir, "agent overlay edit", 1_020, &mut store).expect("flush workspace");
+    assert_eq!(flush.upserts_count, 2);
+    assert_eq!(flush.deletes_count, 1);
+
+    // Materialize the flushed commit to a fresh directory and verify exact tree contents.
+    let verify_dir = tmp.path().join("verify-flushed");
+    export_commit_tree("OnixResearch/sample", "refs/heads/main", &flush.new_commit, &verify_dir, &store)
+        .expect("export flushed commit");
+    assert_eq!(fs::read_to_string(verify_dir.join("README.md")).expect("read v2 readme"), "# Aspen VCS v2\n");
+    assert_eq!(
+        fs::read_to_string(verify_dir.join("src/added.rs")).expect("read added"),
+        "pub const ADDED: bool = true;\n"
+    );
+    assert!(!verify_dir.join("src/extra.txt").exists());
+
+    // Flushing at or after lease expiration tick MUST fail closed!
+    let expired_err = flush_workspace("ws-1", &ws_dir, "late flush", 1_060, &mut store)
+        .expect_err("expired lease flush must fail closed");
+    assert!(matches!(expired_err, VcsStoreError::State(VcsStateError::WorkspaceLeaseExpired { .. })));
+
+    // Reap expired workspaces and re-acquire `ws-1` with a new monotonic fence token (2).
+    let reaped = reap_workspaces(1_065, &mut store).expect("reap");
+    assert_eq!(reaped.expired_workspace_ids, vec!["ws-1".to_string()]);
+
+    let ws_dir_2 = tmp.path().join("ws-agent-2");
+    let manifest_2 = create_workspace_with_id(
+        "ws-1",
+        "OnixResearch/sample",
+        "refs/heads/main",
+        "worker-av1",
+        1_070,
+        60,
+        &ws_dir_2,
+        &mut store,
+    )
+    .expect("reacquire workspace");
+    assert_eq!(manifest_2.fence_token, 2);
+
+    // Attempting to flush using the stale directory (carrying fence_token=1) MUST fail closed!
+    let stale_err = flush_workspace("ws-1", &ws_dir, "stale agent flush", 1_080, &mut store)
+        .expect_err("stale fence must fail closed");
+    assert!(matches!(
+        stale_err,
+        VcsStoreError::State(VcsStateError::StaleFenceToken {
+            expected: 2,
+            actual: 1,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn jj_sync_captures_op_store_and_materializes_working_copy() {
+    let tmp = TempDir::new().expect("tempdir");
+    let repo_dir = tmp.path().join("jj-repo");
+    fs::create_dir_all(repo_dir.join(".jj/repo/op_store/operations")).expect("mkdir op_store");
+    fs::create_dir_all(repo_dir.join(".jj/repo/op_heads/heads")).expect("mkdir op_heads");
+    fs::write(repo_dir.join(".jj/repo/op_store/operations/op0"), b"op-payload-0").expect("write op0");
+    fs::write(repo_dir.join(".jj/repo/op_heads/heads/op0"), b"").expect("write head0");
+    fs::write(repo_dir.join("notes.md"), b"synced via aspen jj bridge\n").expect("write notes");
+
+    let store_dir = tmp.path().join("aspen-store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+    let sync =
+        sync_jj_repo("OnixResearch/jj-demo", &repo_dir, "britton-desktop", 1_700_000_100, &mut store).expect("jj sync");
+    assert_eq!(sync.op_store_blobs_captured, 2);
+    assert_eq!(sync.working_copy_files_captured, 1);
+    assert_eq!(sync.op_heads.len(), 1);
+    assert!(store.read_indexed_jj_op("OnixResearch/jj-demo", &sync.op_id).expect("read jj op").is_some());
+
+    // Another host materializes the synced jj op directly from Aspen CAS.
+    let remote_host_dir = tmp.path().join("aspen1-checkout");
+    let exp =
+        materialize_jj_op("OnixResearch/jj-demo", &sync.op_id, &remote_host_dir, &store).expect("materialize jj op");
+    assert_eq!(exp.files_exported, 1);
+    assert_eq!(
+        fs::read_to_string(remote_host_dir.join("notes.md")).expect("read remote notes"),
+        "synced via aspen jj bridge\n"
+    );
+}
+
+#[test]
+fn cli_migrate_fleet_cob_advance_ref_and_status_end_to_end() {
+    let tmp = TempDir::new().expect("tempdir");
+    let repo_a = tmp.path().join("repo-a");
+    let repo_b = tmp.path().join("repo-b");
+    fs::create_dir_all(&repo_a).expect("mkdir a");
+    fs::create_dir_all(&repo_b).expect("mkdir b");
+    create_sample_git_repo(&repo_a);
+    create_sample_git_repo(&repo_b);
+
+    let store_dir = tmp.path().join("cli-store");
+    let store_str = store_dir.to_string_lossy().to_string();
+
+    // 1. init
+    let init_args = RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &store_str, "init"]).expect("parse init");
+    let init_out = execute_args(init_args).expect("exec init");
+    assert_eq!(init_out["schema"], "aspen.vcs.status.v1");
+
+    // 2. migrate-fleet across two repos
+    let spec_a = format!("OnixResearch/a={}", repo_a.display());
+    let spec_b = format!("OnixResearch/b={}", repo_b.display());
+    let fleet_args = RootArgs::try_parse_from([
+        "aspen-vcs",
+        "--store-dir",
+        &store_str,
+        "migrate-fleet",
+        "--spec",
+        &spec_a,
+        "--spec",
+        &spec_b,
+    ])
+    .expect("parse migrate-fleet");
+    let fleet_out = execute_args(fleet_args).expect("exec migrate-fleet");
+    assert_eq!(fleet_out["schema"], "aspen.vcs.fleet-migration-receipt.v1");
+    assert_eq!(fleet_out["total_commits"], 4);
+    assert_eq!(fleet_out["total_cobs"], 2);
+
+    // 3. cob put & list
+    let cob_put = RootArgs::try_parse_from([
+        "aspen-vcs",
+        "--store-dir",
+        &store_str,
+        "cob",
+        "put",
+        "--repo",
+        "OnixResearch/a",
+        "--cob-type",
+        "valence.proof",
+        "--object-id",
+        "prf-1",
+        "--actor-id",
+        "verifier-1",
+        "--expected-epoch",
+        "0",
+        "--payload-json",
+        r#"{"verdict":"pass"}"#,
+    ])
+    .expect("parse cob put");
+    execute_args(cob_put).expect("exec cob put");
+
+    let cob_list = RootArgs::try_parse_from([
+        "aspen-vcs",
+        "--store-dir",
+        &store_str,
+        "cob",
+        "list",
+        "--repo",
+        "OnixResearch/a",
+    ])
+    .expect("parse cob list");
+    let list_out = execute_args(cob_list).expect("exec cob list");
+    assert_eq!(list_out["cobs"].as_array().expect("cobs array").len(), 2);
+
+    // 4. advance-ref on protected `refs/heads/molten` rejects missing proof & accepts valid proof.
+    let new_commit = VcsDigest::of_bytes(b"commit-for-molten").to_string();
+    let bad_adv = RootArgs::try_parse_from([
+        "aspen-vcs",
+        "--store-dir",
+        &store_str,
+        "advance-ref",
+        "--repo",
+        "OnixResearch/a",
+        "--ref",
+        "refs/heads/molten",
+        "--new-commit",
+        &new_commit,
+    ])
+    .expect("parse bad advance-ref");
+    assert!(execute_args(bad_adv).is_err());
+
+    let cairn = VcsDigest::of_bytes(b"cairn-1").to_string();
+    let octet = VcsDigest::of_bytes(b"octet-1").to_string();
+    let ucan = VcsDigest::of_bytes(b"ucan-1").to_string();
+    let good_adv = RootArgs::try_parse_from([
+        "aspen-vcs",
+        "--store-dir",
+        &store_str,
+        "advance-ref",
+        "--repo",
+        "OnixResearch/a",
+        "--ref",
+        "refs/heads/molten",
+        "--new-commit",
+        &new_commit,
+        "--cairn-receipt",
+        &cairn,
+        "--octet-receipt",
+        &octet,
+        "--ucan-grant",
+        &ucan,
+    ])
+    .expect("parse good advance-ref");
+    execute_args(good_adv).expect("exec good advance-ref");
+
+    // 5. status
+    let status_args =
+        RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &store_str, "status"]).expect("parse status");
+    let status_out = execute_args(status_args).expect("exec status");
+    assert_eq!(status_out["refs_count"], 5);
+    assert_eq!(status_out["cobs_count"], 3);
+}
+
+#[test]
+fn export_refuses_symlink_mode_tree_entries() {
+    use molten_vcs_core::VcsCommit;
+    use molten_vcs_core::VcsFileMode;
+    use molten_vcs_core::VcsTree;
+    use molten_vcs_core::VcsTreeEntry;
+
+    let tmp = TempDir::new().expect("tempdir");
+    let store = AspenVcsStore::open(tmp.path().join("store")).expect("open store");
+    let blob = store.put_blob(b"/etc/passwd").expect("put symlink target blob");
+    let sym_entry = VcsTreeEntry::new("escape".to_string(), blob, VcsFileMode::Symlink, 11).expect("sym entry");
+    let tree = VcsTree::from_entries(vec![sym_entry]).expect("tree");
+    let tree_digest = store.put_tree(&tree).expect("put tree");
+    let commit = VcsCommit::new(
+        vec![],
+        tree_digest,
+        "tester <tester@onix.dev>".to_string(),
+        1_700_000_000,
+        "symlink tree".to_string(),
+        None,
+    )
+    .expect("commit");
+    let commit_digest = store.put_commit(&commit).expect("put commit");
+
+    let target = tmp.path().join("export-sym");
+    let err = export_commit_tree("OnixResearch/sample", "refs/heads/main", &commit_digest, &target, &store)
+        .expect_err("symlink mode must be refused on materialization");
+    assert!(matches!(err, VcsStoreError::SymlinkRejected { .. }));
+}

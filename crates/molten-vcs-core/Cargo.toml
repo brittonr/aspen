@@ -1,0 +1,16 @@
+[package]
+name = "molten-vcs-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "no_std content-addressed VCS model and proof-carrying Multi-Raft ref, jj op-log, COB, and CoW workspace state machine for Aspen"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+blake3 = { version = "1", default-features = false }
+molten-preserves-core = { path = "../molten-preserves-core", default-features = false }
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }

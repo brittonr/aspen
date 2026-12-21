@@ -5387,6 +5387,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "molten-vcs-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "molten-preserves-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "molten-vcs-shell"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "clap 4.6.1",
+ "molten-vcs-core",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "molten-wasm-policy-core"
 version = "0.1.0"
 dependencies = [
