@@ -9,12 +9,15 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use molten_vcs_core::MAX_TREE_ENTRIES;
 use molten_vcs_core::OverlayDelta;
 use molten_vcs_core::VcsApplyOutcome;
 use molten_vcs_core::VcsCommand;
 use molten_vcs_core::VcsCommit;
 use molten_vcs_core::VcsDigest;
 use molten_vcs_core::VcsFileMode;
+use molten_vcs_core::VcsModelError;
+use molten_vcs_core::VcsStateError;
 use molten_vcs_core::VcsTree;
 use molten_vcs_core::VcsTreeEntry;
 use molten_vcs_core::validate_identifier;
@@ -25,12 +28,17 @@ use serde::Serialize;
 
 use crate::git_bridge::export_commit_tree;
 use crate::store::AspenVcsStore;
+use crate::store::MAX_BLOB_BYTES;
+use crate::store::MAX_TRAVERSAL_DEPTH;
 use crate::store::VcsStoreError;
+use crate::store::read_regular_file_bounded;
 use crate::store::reject_if_symlink;
 use crate::store::write_verified_file;
 
 /// Manifest file written inside materialized workspaces (excluded from overlay scans).
 pub const WORKSPACE_MANIFEST_FILENAME: &str = ".aspen-workspace.json";
+/// Maximum size in bytes of `.aspen-workspace.json` (64 KiB).
+pub const MAX_WORKSPACE_MANIFEST_BYTES: usize = 64 * 1024;
 
 /// Durable manifest recorded inside a materialized agent workspace.
 #[derive(Clone)]
@@ -195,11 +203,7 @@ pub fn flush_workspace(
     reject_if_symlink(workspace_dir)?;
 
     let manifest_path = workspace_dir.join(WORKSPACE_MANIFEST_FILENAME);
-    reject_if_symlink(&manifest_path)?;
-    let manifest_bytes = fs::read(&manifest_path).map_err(|err| VcsStoreError::Io {
-        context: format!("read workspace manifest {}", manifest_path.display()),
-        message: err.to_string(),
-    })?;
+    let manifest_bytes = read_regular_file_bounded(&manifest_path, MAX_WORKSPACE_MANIFEST_BYTES, "workspace_manifest")?;
     let manifest: WorkspaceManifest =
         serde_json::from_slice(&manifest_bytes).map_err(|err| VcsStoreError::InvalidData {
             context: "decode workspace manifest".to_string(),
@@ -212,34 +216,89 @@ pub fn flush_workspace(
         });
     }
 
-    let base_tree = store.get_tree(&manifest.base_tree)?;
+    // Validate against the authoritative VirtualWorkspaceLease BEFORE scanning or writing CAS!
+    let lease = store
+        .state()
+        .workspaces
+        .get(workspace_id)
+        .ok_or_else(|| {
+            VcsStoreError::State(VcsStateError::WorkspaceNotFound {
+                workspace_id: workspace_id.to_string(),
+            })
+        })?
+        .clone();
+    if !lease.active {
+        return Err(VcsStoreError::State(VcsStateError::WorkspaceInactive {
+            workspace_id: workspace_id.to_string(),
+        }));
+    }
+    if lease.agent_id != manifest.agent_id {
+        return Err(VcsStoreError::State(VcsStateError::WorkspaceOwnerMismatch {
+            workspace_id: workspace_id.to_string(),
+            expected_agent: lease.agent_id,
+            actual_agent: manifest.agent_id,
+        }));
+    }
+    if lease.fence_token != manifest.fence_token {
+        return Err(VcsStoreError::State(VcsStateError::StaleFenceToken {
+            workspace_id: workspace_id.to_string(),
+            expected: lease.fence_token,
+            actual: manifest.fence_token,
+        }));
+    }
+    if now_tick >= lease.expires_at_tick {
+        return Err(VcsStoreError::State(VcsStateError::WorkspaceLeaseExpired {
+            workspace_id: workspace_id.to_string(),
+            expires_at_tick: lease.expires_at_tick,
+            now_tick,
+        }));
+    }
+    if manifest.repo != lease.repo {
+        return Err(VcsStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!("manifest repo `{}` != authoritative lease repo `{}`", manifest.repo, lease.repo),
+        });
+    }
+    if manifest.base_commit != lease.base_commit {
+        return Err(VcsStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!(
+                "manifest base_commit `{}` != authoritative lease base_commit `{}`",
+                manifest.base_commit, lease.base_commit
+            ),
+        });
+    }
+    let authoritative_base_tree = store.get_commit(&lease.base_commit)?.tree_digest;
+    if manifest.base_tree != authoritative_base_tree {
+        return Err(VcsStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!(
+                "manifest base_tree `{}` != authoritative commit tree `{authoritative_base_tree}`",
+                manifest.base_tree
+            ),
+        });
+    }
+
+    let base_tree = store.get_tree(&authoritative_base_tree)?;
     let mut base_by_path: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
     for entry in &base_tree.entries {
         base_by_path.insert(entry.path.clone(), entry.clone());
     }
 
-    let mut current_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    scan_workspace_files(workspace_dir, workspace_dir, &mut current_files)?;
-
     let mut upserts: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
+    let mut seen_paths: BTreeSet<String> = BTreeSet::new();
+    scan_and_stage_workspace_changes(
+        workspace_dir,
+        workspace_dir,
+        &base_by_path,
+        &mut seen_paths,
+        &mut upserts,
+        store,
+    )?;
+
     let mut deletes: BTreeSet<String> = BTreeSet::new();
-
-    for (rel_path, bytes) in &current_files {
-        let digest = VcsDigest::of_bytes(bytes);
-        let size_bytes = bytes.len() as u64;
-        let unchanged = base_by_path
-            .get(rel_path)
-            .is_some_and(|base_entry| base_entry.blob_digest == digest && base_entry.size_bytes == size_bytes);
-        if !unchanged {
-            let stored = store.put_blob(bytes)?;
-            let mode = base_by_path.get(rel_path).map_or(VcsFileMode::Regular, |e| e.mode);
-            let entry = VcsTreeEntry::new(rel_path.clone(), stored, mode, size_bytes)?;
-            upserts.insert(rel_path.clone(), entry);
-        }
-    }
-
     for base_path in base_by_path.keys() {
-        if !current_files.contains_key(base_path) {
+        if !seen_paths.contains(base_path) {
             deletes.insert(base_path.clone());
         }
     }
@@ -247,9 +306,9 @@ pub fn flush_workspace(
     let delta = OverlayDelta { upserts, deletes };
     let new_tree: VcsTree = delta.apply_to_tree(&base_tree)?;
     let new_commit = VcsCommit::new(
-        vec![manifest.base_commit.clone()],
+        vec![lease.base_commit.clone()],
         new_tree.digest.clone(),
-        format!("agent:{}", manifest.agent_id),
+        format!("agent:{}", lease.agent_id),
         now_tick,
         commit_msg.to_string(),
         None,
@@ -258,27 +317,28 @@ pub fn flush_workspace(
     let upserts_count = delta.upserts.len();
     let deletes_count = delta.deletes.len();
 
-    // Enforce lease active + agent ownership + fence token + expiry BEFORE publishing commit!
-    store.apply_command(VcsCommand::FlushWorkspaceOverlay {
-        workspace_id: workspace_id.to_string(),
-        agent_id: manifest.agent_id.clone(),
-        fence_token: manifest.fence_token,
-        now_tick,
-        delta,
-        new_commit: new_commit.commit_digest.clone(),
-    })?;
-
+    // Persist tree, commit, and DAG parentage BEFORE committing FlushWorkspaceOverlay so a crash
+    // can never leave `last_flush_commit` pointing at a missing commit object!
     let new_tree_digest = store.put_tree(&new_tree)?;
     let new_commit_digest = store.put_commit(&new_commit)?;
     store.apply_command(VcsCommand::RegisterCommit { commit: new_commit })?;
 
+    store.apply_command(VcsCommand::FlushWorkspaceOverlay {
+        workspace_id: workspace_id.to_string(),
+        agent_id: lease.agent_id.clone(),
+        fence_token: lease.fence_token,
+        now_tick,
+        delta,
+        new_commit: new_commit_digest.clone(),
+    })?;
+
     Ok(FlushWorkspaceReceiptV1 {
         schema: "aspen.vcs.flush-workspace-receipt.v1".to_string(),
         workspace_id: workspace_id.to_string(),
-        repo: manifest.repo,
-        agent_id: manifest.agent_id,
-        fence_token: manifest.fence_token,
-        base_commit: manifest.base_commit,
+        repo: lease.repo,
+        agent_id: lease.agent_id,
+        fence_token: lease.fence_token,
+        base_commit: lease.base_commit,
         new_commit: new_commit_digest,
         new_tree: new_tree_digest,
         upserts_count,
@@ -305,9 +365,32 @@ pub fn reap_workspaces(now_tick: u64, store: &mut AspenVcsStore) -> Result<ReapW
     })
 }
 
-fn scan_workspace_files(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) -> Result<(), VcsStoreError> {
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current_dir) = stack.pop() {
+fn scan_and_stage_workspace_changes(
+    dir: &Path,
+    root: &Path,
+    base_by_path: &BTreeMap<String, VcsTreeEntry>,
+    seen_paths: &mut BTreeSet<String>,
+    upserts: &mut BTreeMap<String, VcsTreeEntry>,
+    store: &AspenVcsStore,
+) -> Result<(), VcsStoreError> {
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((current_dir, depth)) = stack.pop() {
+        if depth > MAX_TRAVERSAL_DEPTH {
+            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                kind: "workspace_depth".to_string(),
+                actual: depth,
+                max: MAX_TRAVERSAL_DEPTH,
+            }));
+        }
+        let dir_meta = fs::symlink_metadata(&current_dir).map_err(|err| VcsStoreError::Io {
+            context: format!("symlink_metadata {}", current_dir.display()),
+            message: err.to_string(),
+        })?;
+        if dir_meta.file_type().is_symlink() || !dir_meta.file_type().is_dir() {
+            return Err(VcsStoreError::SymlinkRejected {
+                path: current_dir.display().to_string(),
+            });
+        }
         let mut entries: Vec<_> = fs::read_dir(&current_dir)
             .map_err(|err| VcsStoreError::Io {
                 context: format!("read_dir {}", current_dir.display()),
@@ -338,12 +421,16 @@ fn scan_workspace_files(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<
                 });
             }
             if meta.file_type().is_dir() {
-                subdirs.push(path);
+                subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
-                let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
-                    context: format!("read workspace file {}", path.display()),
-                    message: err.to_string(),
-                })?;
+                if seen_paths.len() >= MAX_TREE_ENTRIES {
+                    return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                        kind: "tree_entries".to_string(),
+                        actual: seen_paths.len().saturating_add(1),
+                        max: MAX_TREE_ENTRIES,
+                    }));
+                }
+                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "workspace_file")?;
                 let rel = path
                     .strip_prefix(root)
                     .map_err(|err| VcsStoreError::InvalidData {
@@ -352,7 +439,18 @@ fn scan_workspace_files(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<
                     })?
                     .to_string_lossy()
                     .replace('\\', "/");
-                out.insert(rel, bytes);
+                let digest = VcsDigest::of_bytes(&bytes);
+                let size_bytes = bytes.len() as u64;
+                let unchanged = base_by_path
+                    .get(&rel)
+                    .is_some_and(|base_entry| base_entry.blob_digest == digest && base_entry.size_bytes == size_bytes);
+                if !unchanged {
+                    let stored = store.put_blob(&bytes)?;
+                    let mode = base_by_path.get(&rel).map_or(VcsFileMode::Regular, |e| e.mode);
+                    let tree_entry = VcsTreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
+                    upserts.insert(rel.clone(), tree_entry);
+                }
+                seen_paths.insert(rel);
             }
         }
         for sub in subdirs.into_iter().rev() {

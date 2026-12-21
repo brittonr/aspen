@@ -9,10 +9,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use molten_vcs_core::MAX_TREE_ENTRIES;
 use molten_vcs_core::VcsCommand;
 use molten_vcs_core::VcsCommit;
 use molten_vcs_core::VcsDigest;
 use molten_vcs_core::VcsFileMode;
+use molten_vcs_core::VcsModelError;
 use molten_vcs_core::VcsTree;
 use molten_vcs_core::VcsTreeEntry;
 use molten_vcs_core::validate_identifier;
@@ -23,7 +25,10 @@ use serde::Serialize;
 use crate::git_bridge::ExportTreeReceiptV1;
 use crate::git_bridge::export_commit_tree;
 use crate::store::AspenVcsStore;
+use crate::store::MAX_BLOB_BYTES;
+use crate::store::MAX_TRAVERSAL_DEPTH;
 use crate::store::VcsStoreError;
+use crate::store::read_regular_file_bounded;
 use crate::store::reject_if_symlink;
 
 const JJ_VIEW_DOMAIN: &[u8] = b"aspen.vcs.jj.view.v1\0";
@@ -65,13 +70,18 @@ pub fn sync_jj_repo(
 
     let mut op_store_entries: Vec<(String, VcsDigest)> = Vec::new();
     let mut op_store_blobs_captured = 0u64;
-    let jj_repo_dir = repo_dir.join(".jj").join("repo");
-    if jj_repo_dir.is_dir() {
+    let dot_jj = repo_dir.join(".jj");
+    reject_if_symlink(&dot_jj)?;
+    if dot_jj.is_dir() {
+        let jj_repo_dir = dot_jj.join("repo");
         reject_if_symlink(&jj_repo_dir)?;
-        for subdir in ["op_heads", "op_store"] {
-            let sub = jj_repo_dir.join(subdir);
-            if sub.is_dir() {
-                capture_dir_blobs(&sub, &jj_repo_dir, &mut op_store_entries, &mut op_store_blobs_captured, store)?;
+        if jj_repo_dir.is_dir() {
+            for subdir in ["op_heads", "op_store"] {
+                let sub = jj_repo_dir.join(subdir);
+                reject_if_symlink(&sub)?;
+                if sub.is_dir() {
+                    capture_dir_blobs(&sub, &jj_repo_dir, &mut op_store_entries, &mut op_store_blobs_captured, store)?;
+                }
             }
         }
     }
@@ -121,18 +131,16 @@ pub fn sync_jj_repo(
     }
     let view_digest = VcsDigest::parse(view_hasher.finalize().to_hex().as_str())?;
 
-    // Compute deterministic `op_id`.
-    let mut op_hasher = blake3::Hasher::new();
-    op_hasher.update(JJ_OP_DOMAIN);
-    op_hasher.update(repo_name.as_bytes());
-    op_hasher.update(origin_node.as_bytes());
-    op_hasher.update(view_digest.as_str().as_bytes());
-    op_hasher.update(wc_commit_digest.as_str().as_bytes());
-    op_hasher.update(&(parent_ops.len() as u64).to_le_bytes());
+    // Compute deterministic, length-prefixed `op_id`.
+    let mut op_parts: Vec<&[u8]> = Vec::with_capacity(4 + parent_ops.len());
+    op_parts.push(repo_name.as_bytes());
+    op_parts.push(origin_node.as_bytes());
+    op_parts.push(view_digest.as_str().as_bytes());
+    op_parts.push(wc_commit_digest.as_str().as_bytes());
     for parent in &parent_ops {
-        op_hasher.update(parent.as_str().as_bytes());
+        op_parts.push(parent.as_str().as_bytes());
     }
-    let op_id = VcsDigest::parse(op_hasher.finalize().to_hex().as_str())?;
+    let op_id = VcsDigest::of_domain_parts(JJ_OP_DOMAIN, &op_parts);
 
     if !registered_digests.is_empty() {
         store.apply_command(VcsCommand::RegisterObjects {
@@ -190,8 +198,24 @@ fn capture_dir_blobs(
     count: &mut u64,
     store: &AspenVcsStore,
 ) -> Result<(), VcsStoreError> {
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current_dir) = stack.pop() {
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((current_dir, depth)) = stack.pop() {
+        if depth > MAX_TRAVERSAL_DEPTH {
+            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                kind: "jj_op_store_depth".to_string(),
+                actual: depth,
+                max: MAX_TRAVERSAL_DEPTH,
+            }));
+        }
+        let dir_meta = fs::symlink_metadata(&current_dir).map_err(|err| VcsStoreError::Io {
+            context: format!("symlink_metadata {}", current_dir.display()),
+            message: err.to_string(),
+        })?;
+        if dir_meta.file_type().is_symlink() || !dir_meta.file_type().is_dir() {
+            return Err(VcsStoreError::SymlinkRejected {
+                path: current_dir.display().to_string(),
+            });
+        }
         let mut entries: Vec<_> = fs::read_dir(&current_dir)
             .map_err(|err| VcsStoreError::Io {
                 context: format!("read_dir {}", current_dir.display()),
@@ -217,12 +241,16 @@ fn capture_dir_blobs(
                 });
             }
             if meta.file_type().is_dir() {
-                subdirs.push(path);
+                subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
-                let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
-                    context: format!("read jj op file {}", path.display()),
-                    message: err.to_string(),
-                })?;
+                if out.len() >= MAX_TREE_ENTRIES {
+                    return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                        kind: "jj_op_store_entries".to_string(),
+                        actual: out.len().saturating_add(1),
+                        max: MAX_TREE_ENTRIES,
+                    }));
+                }
+                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "jj_op_file")?;
                 let digest = store.put_blob(&bytes)?;
                 let rel = path
                     .strip_prefix(root)
@@ -250,8 +278,24 @@ fn scan_working_tree(
     registered_digests: &mut Vec<VcsDigest>,
     store: &AspenVcsStore,
 ) -> Result<(), VcsStoreError> {
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current_dir) = stack.pop() {
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((current_dir, depth)) = stack.pop() {
+        if depth > MAX_TRAVERSAL_DEPTH {
+            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                kind: "working_tree_depth".to_string(),
+                actual: depth,
+                max: MAX_TRAVERSAL_DEPTH,
+            }));
+        }
+        let dir_meta = fs::symlink_metadata(&current_dir).map_err(|err| VcsStoreError::Io {
+            context: format!("symlink_metadata {}", current_dir.display()),
+            message: err.to_string(),
+        })?;
+        if dir_meta.file_type().is_symlink() || !dir_meta.file_type().is_dir() {
+            return Err(VcsStoreError::SymlinkRejected {
+                path: current_dir.display().to_string(),
+            });
+        }
         let mut entries: Vec<_> = fs::read_dir(&current_dir)
             .map_err(|err| VcsStoreError::Io {
                 context: format!("read_dir {}", current_dir.display()),
@@ -282,12 +326,16 @@ fn scan_working_tree(
                 });
             }
             if meta.file_type().is_dir() {
-                subdirs.push(path);
+                subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
-                let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
-                    context: format!("read working copy file {}", path.display()),
-                    message: err.to_string(),
-                })?;
+                if entries_out.len() >= MAX_TREE_ENTRIES {
+                    return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                        kind: "tree_entries".to_string(),
+                        actual: entries_out.len().saturating_add(1),
+                        max: MAX_TREE_ENTRIES,
+                    }));
+                }
+                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "working_copy_file")?;
                 let digest = store.put_blob(&bytes)?;
                 registered_digests.push(digest.clone());
                 let rel = path

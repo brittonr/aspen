@@ -12,7 +12,9 @@
 
 use std::fmt;
 use std::fs;
+use std::fs::File;
 use std::fs::OpenOptions;
+use std::io::Read;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
@@ -51,6 +53,8 @@ const COMMIT_OBJECTS_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new(
 const STATE_SNAPSHOT_KEY: &str = "current";
 /// Maximum single blob size accepted by the store (64 MiB).
 pub const MAX_BLOB_BYTES: usize = 64 * 1024 * 1024;
+/// Maximum directory recursion/nesting depth permitted during repository/workspace traversal.
+pub const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -209,6 +213,51 @@ impl AspenVcsStore {
         })
     }
 
+    /// Opens an existing [`AspenVcsStore`] strictly read-only without creating directories,
+    /// creating `vcs.redb`, or starting any write transaction.
+    pub fn open_read_only(root_dir: impl AsRef<Path>) -> Result<Self, VcsStoreError> {
+        let root_dir = root_dir.as_ref().to_path_buf();
+        let root_meta = fs::symlink_metadata(&root_dir).map_err(|err| VcsStoreError::Io {
+            context: format!("stat store dir {}", root_dir.display()),
+            message: err.to_string(),
+        })?;
+        if root_meta.file_type().is_symlink() || !root_meta.file_type().is_dir() {
+            return Err(VcsStoreError::SymlinkRejected {
+                path: root_dir.display().to_string(),
+            });
+        }
+
+        let blobs_dir = root_dir.join("blobs");
+        reject_if_symlink(&blobs_dir)?;
+        let tmp_dir = blobs_dir.join(".tmp");
+        reject_if_symlink(&tmp_dir)?;
+
+        let db_path = root_dir.join("vcs.redb");
+        let db_meta = fs::symlink_metadata(&db_path).map_err(|err| VcsStoreError::Io {
+            context: format!("stat store database {}", db_path.display()),
+            message: err.to_string(),
+        })?;
+        if db_meta.file_type().is_symlink() || !db_meta.file_type().is_file() {
+            return Err(VcsStoreError::SymlinkRejected {
+                path: db_path.display().to_string(),
+            });
+        }
+
+        let db = Database::open(&db_path).map_err(|err| VcsStoreError::Database {
+            context: format!("open read-only {}", db_path.display()),
+            message: err.to_string(),
+        })?;
+        let state = load_state_snapshot(&db)?;
+
+        Ok(Self {
+            root_dir,
+            blobs_dir,
+            tmp_dir,
+            db,
+            state,
+        })
+    }
+
     /// Returns the store root directory.
     #[must_use]
     pub fn root_dir(&self) -> &Path {
@@ -242,17 +291,9 @@ impl AspenVcsStore {
         ensure_dir_no_symlink(&shard_dir)?;
 
         let final_path = shard_dir.join(digest.as_str());
-        if let Ok(meta) = fs::symlink_metadata(&final_path) {
-            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
-                return Err(VcsStoreError::SymlinkRejected {
-                    path: final_path.display().to_string(),
-                });
-            }
-            // Verify existing on-disk blob integrity before accepting deduplication.
-            let existing = fs::read(&final_path).map_err(|err| VcsStoreError::Io {
-                context: format!("read existing CAS blob {}", final_path.display()),
-                message: err.to_string(),
-            })?;
+        if fs::symlink_metadata(&final_path).is_ok() {
+            // Verify existing on-disk blob integrity with bounded read before accepting dedup.
+            let existing = read_regular_file_bounded(&final_path, MAX_BLOB_BYTES, "blob")?;
             let actual = VcsDigest::of_bytes(&existing);
             if actual != digest {
                 return Err(VcsStoreError::IntegrityMismatch {
@@ -285,11 +326,8 @@ impl AspenVcsStore {
             })?;
             drop(file);
 
-            // Re-read & verify temp file BLAKE3 before publishing.
-            let written = fs::read(&tmp_path).map_err(|err| VcsStoreError::Io {
-                context: format!("verify temp blob {}", tmp_path.display()),
-                message: err.to_string(),
-            })?;
+            // Re-read & verify temp file BLAKE3 with bounded read before publishing.
+            let written = read_regular_file_bounded(&tmp_path, MAX_BLOB_BYTES, "blob")?;
             let actual = VcsDigest::of_bytes(&written);
             if actual != digest {
                 return Err(VcsStoreError::IntegrityMismatch {
@@ -313,33 +351,25 @@ impl AspenVcsStore {
         Ok(digest)
     }
 
-    /// Reads and BLAKE3-verifies a blob from the CAS. Fails closed on symlinks or corruption.
+    /// Reads and BLAKE3-verifies a blob from the CAS. Fails closed on symlinks, oversized files,
+    /// or corruption.
     pub fn get_blob(&self, digest: &VcsDigest) -> Result<Vec<u8>, VcsStoreError> {
         let shard_dir = self.blobs_dir.join(digest.shard_prefix());
         reject_if_symlink(&shard_dir)?;
         let path = shard_dir.join(digest.as_str());
-        let meta = fs::symlink_metadata(&path).map_err(|err| {
+        if let Err(err) = fs::symlink_metadata(&path) {
             if err.kind() == std::io::ErrorKind::NotFound {
-                VcsStoreError::ObjectNotFound {
+                return Err(VcsStoreError::ObjectNotFound {
                     object_kind: "blob",
                     digest: digest.to_string(),
-                }
-            } else {
-                VcsStoreError::Io {
-                    context: format!("stat CAS blob {}", path.display()),
-                    message: err.to_string(),
-                }
+                });
             }
-        })?;
-        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
-            return Err(VcsStoreError::SymlinkRejected {
-                path: path.display().to_string(),
+            return Err(VcsStoreError::Io {
+                context: format!("stat CAS blob {}", path.display()),
+                message: err.to_string(),
             });
         }
-        let bytes = fs::read(&path).map_err(|err| VcsStoreError::Io {
-            context: format!("read CAS blob {}", path.display()),
-            message: err.to_string(),
-        })?;
+        let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "blob")?;
         let actual = VcsDigest::of_bytes(&bytes);
         if actual != *digest {
             return Err(VcsStoreError::IntegrityMismatch {
@@ -822,6 +852,48 @@ fn persist_state_and_indices(db: &Database, state: &VcsStateMachine) -> Result<(
         message: err.to_string(),
     })?;
     Ok(())
+}
+
+/// Reads a regular, non-symlink file strictly bounded to at most `max_bytes`.
+///
+/// Fails closed with `SymlinkRejected` if `path` is a symlink or non-regular file, and with
+/// `VcsModelError::PayloadTooLarge` if either `metadata.len()` or the bytes read via
+/// `Read::take(max_bytes + 1)` exceed `max_bytes`.
+pub fn read_regular_file_bounded(path: &Path, max_bytes: usize, kind: &str) -> Result<Vec<u8>, VcsStoreError> {
+    let meta = fs::symlink_metadata(path).map_err(|err| VcsStoreError::Io {
+        context: format!("symlink_metadata {}", path.display()),
+        message: err.to_string(),
+    })?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err(VcsStoreError::SymlinkRejected {
+            path: path.display().to_string(),
+        });
+    }
+    if meta.len() > max_bytes as u64 {
+        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            kind: kind.to_string(),
+            actual: usize::try_from(meta.len()).unwrap_or(usize::MAX),
+            max: max_bytes,
+        }));
+    }
+    let file = File::open(path).map_err(|err| VcsStoreError::Io {
+        context: format!("open {}", path.display()),
+        message: err.to_string(),
+    })?;
+    let mut limited = file.take((max_bytes as u64).saturating_add(1));
+    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0).min(max_bytes));
+    limited.read_to_end(&mut bytes).map_err(|err| VcsStoreError::Io {
+        context: format!("read {}", path.display()),
+        message: err.to_string(),
+    })?;
+    if bytes.len() > max_bytes {
+        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            kind: kind.to_string(),
+            actual: bytes.len(),
+            max: max_bytes,
+        }));
+    }
+    Ok(bytes)
 }
 
 /// Ensures `path` is not a symlink (if it exists).

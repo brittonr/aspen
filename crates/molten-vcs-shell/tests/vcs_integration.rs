@@ -409,3 +409,177 @@ fn export_refuses_symlink_mode_tree_entries() {
         .expect_err("symlink mode must be refused on materialization");
     assert!(matches!(err, VcsStoreError::SymlinkRejected { .. }));
 }
+
+#[test]
+fn oversized_on_disk_cas_blob_is_rejected_with_payload_too_large() {
+    use molten_vcs_core::VcsModelError;
+    use molten_vcs_shell::MAX_BLOB_BYTES;
+
+    let tmp = TempDir::new().expect("tempdir");
+    let store = AspenVcsStore::open(tmp.path().join("store")).expect("open store");
+    let digest = VcsDigest::of_bytes(b"oversized-target");
+    let blob_path = store.blob_path(&digest);
+    fs::create_dir_all(blob_path.parent().expect("shard parent")).expect("mkdir shard");
+
+    // Sparse file slightly larger than MAX_BLOB_BYTES: tests metadata + bounded read guard without OOM.
+    let file = fs::File::create(&blob_path).expect("create oversized blob");
+    file.set_len((MAX_BLOB_BYTES as u64) + 4096).expect("set_len sparse");
+    drop(file);
+
+    let err = store.get_blob(&digest).expect_err("oversized CAS blob must fail closed");
+    assert!(
+        matches!(
+            err,
+            VcsStoreError::Model(VcsModelError::PayloadTooLarge { max, .. }) if max == MAX_BLOB_BYTES
+        ),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn status_on_uninitialized_dir_is_strictly_read_only_and_creates_nothing() {
+    let tmp = TempDir::new().expect("tempdir");
+    let missing_dir = tmp.path().join("never-initialized-store");
+    let missing_str = missing_dir.to_string_lossy().to_string();
+
+    let args = RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &missing_str, "status"]).expect("parse status");
+    assert!(execute_args(args).is_err(), "status on uninitialized dir must fail closed");
+    assert!(!missing_dir.exists(), "read-only status must NOT create store directory");
+    assert!(!missing_dir.join("vcs.redb").exists(), "read-only status must NOT create vcs.redb");
+}
+
+#[test]
+fn import_git_repo_computes_touched_paths_and_enforces_se_approval_on_protected_paths() {
+    use molten_vcs_core::ProofCarryingMergeBundle;
+    use molten_vcs_core::ProtectedBranchPolicy;
+    use molten_vcs_core::VcsCommand;
+    use molten_vcs_shell::import_git_repo_with_proof;
+
+    let tmp = TempDir::new().expect("tempdir");
+    let git_repo = tmp.path().join("repo");
+    fs::create_dir_all(&git_repo).expect("mkdir repo");
+    create_sample_git_repo(&git_repo);
+
+    let store_dir = tmp.path().join("aspen-store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+    import_git_repo("OnixResearch/protected", &git_repo, &mut store).expect("initial import");
+
+    // Protect `cairn-policy` paths on protected branches.
+    let mut policy = ProtectedBranchPolicy::default();
+    policy.protected_path_prefixes.insert("cairn-policy".to_string());
+    store.apply_command(VcsCommand::SetPolicy { policy }).expect("set protected policy");
+
+    // Commit a change touching `cairn-policy/rules.ncl` in Git.
+    fs::create_dir_all(git_repo.join("cairn-policy")).expect("mkdir cairn-policy");
+    fs::write(git_repo.join("cairn-policy/rules.ncl"), b"{ allow = true }\n").expect("write policy");
+    git_in(&git_repo, &["add", "."]);
+    git_in(&git_repo, &["commit", "-m", "touch protected cairn policy"]);
+
+    // Proof bundle WITHOUT se_approval_digest MUST fail closed!
+    let bundle_without_se = ProofCarryingMergeBundle {
+        cairn_receipt_blake3: VcsDigest::of_bytes(b"cairn-r"),
+        octet_receipt_blake3: VcsDigest::of_bytes(b"octet-r"),
+        valence_receipt_blake3: None,
+        ucan_grant_digest: VcsDigest::of_bytes(b"ucan-g"),
+        se_approval_digest: None,
+    };
+    let err =
+        import_git_repo_with_proof("OnixResearch/protected", &git_repo, Some(bundle_without_se.clone()), &mut store)
+            .expect_err("protected path import without se_approval_digest must fail closed");
+    assert!(
+        matches!(err, VcsStoreError::State(VcsStateError::ProtectedPathApprovalMissing { .. })),
+        "unexpected error: {err:?}"
+    );
+
+    // Providing se_approval_digest succeeds cleanly!
+    let mut bundle_with_se = bundle_without_se;
+    bundle_with_se.se_approval_digest = Some(VcsDigest::of_bytes(b"se-approval-1"));
+    let receipt = import_git_repo_with_proof("OnixResearch/protected", &git_repo, Some(bundle_with_se), &mut store)
+        .expect("protected path import with se_approval_digest succeeds");
+    assert_eq!(receipt.refs_imported, 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn sync_jj_repo_rejects_symlinked_dot_jj_and_op_store_escape() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new().expect("tempdir");
+    let outside = tmp.path().join("outside-secret");
+    fs::create_dir_all(&outside).expect("mkdir outside");
+    fs::write(outside.join("secret.txt"), b"TOP_SECRET").expect("write secret");
+
+    let store_dir = tmp.path().join("store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+
+    // Case 1: symlinked `.jj` directory pointing outside `repo_dir`.
+    let repo_1 = tmp.path().join("repo-sym-dot-jj");
+    fs::create_dir_all(&repo_1).expect("mkdir repo1");
+    symlink(&outside, repo_1.join(".jj")).expect("symlink .jj");
+    let err1 = sync_jj_repo("OnixResearch/jj-esc1", &repo_1, "node-a", 1_700_000_000, &mut store)
+        .expect_err("symlinked .jj must fail closed");
+    assert!(matches!(err1, VcsStoreError::SymlinkRejected { .. }));
+
+    // Case 2: symlinked `.jj/repo/op_store` pointing outside `repo_dir`.
+    let repo_2 = tmp.path().join("repo-sym-op-store");
+    fs::create_dir_all(repo_2.join(".jj/repo")).expect("mkdir repo2");
+    symlink(&outside, repo_2.join(".jj/repo/op_store")).expect("symlink op_store");
+    let err2 = sync_jj_repo("OnixResearch/jj-esc2", &repo_2, "node-a", 1_700_000_001, &mut store)
+        .expect_err("symlinked .jj/repo/op_store must fail closed");
+    assert!(matches!(err2, VcsStoreError::SymlinkRejected { .. }));
+}
+
+#[test]
+fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
+    use molten_vcs_shell::WORKSPACE_MANIFEST_FILENAME;
+    use molten_vcs_shell::WorkspaceManifest;
+
+    let tmp = TempDir::new().expect("tempdir");
+    let git_repo = tmp.path().join("repo");
+    fs::create_dir_all(&git_repo).expect("mkdir repo");
+    create_sample_git_repo(&git_repo);
+
+    let store_dir = tmp.path().join("store");
+    let mut store = AspenVcsStore::open(&store_dir).expect("open store");
+    import_git_repo("OnixResearch/sample", &git_repo, &mut store).expect("import git");
+
+    let ws_dir = tmp.path().join("ws-tamper");
+    let manifest = create_workspace_with_id(
+        "ws-tamper",
+        "OnixResearch/sample",
+        "refs/heads/main",
+        "agent-1",
+        100,
+        60,
+        &ws_dir,
+        &mut store,
+    )
+    .expect("create workspace");
+
+    let secret_payload = b"MUST_NOT_BE_WRITTEN_TO_CAS_ON_TAMPER";
+    let secret_digest = VcsDigest::of_bytes(secret_payload);
+    fs::write(ws_dir.join("tampered.txt"), secret_payload).expect("write modified file");
+
+    // Case 1: Tamper with `manifest.repo`.
+    let manifest_path = ws_dir.join(WORKSPACE_MANIFEST_FILENAME);
+    let mut bad_repo_manifest: WorkspaceManifest = manifest.clone();
+    bad_repo_manifest.repo = "OnixResearch/other-repo".to_string();
+    fs::write(&manifest_path, serde_json::to_vec_pretty(&bad_repo_manifest).expect("encode bad repo"))
+        .expect("write bad repo manifest");
+
+    let err_repo = flush_workspace("ws-tamper", &ws_dir, "tampered repo", 110, &mut store)
+        .expect_err("tampered manifest repo must fail closed");
+    assert!(matches!(err_repo, VcsStoreError::InvalidData { .. }));
+    assert!(matches!(store.get_blob(&secret_digest), Err(VcsStoreError::ObjectNotFound { .. })));
+
+    // Case 2: Tamper with `manifest.base_commit`.
+    let mut bad_commit_manifest = manifest;
+    bad_commit_manifest.base_commit = VcsDigest::of_bytes(b"forged-base-commit");
+    fs::write(&manifest_path, serde_json::to_vec_pretty(&bad_commit_manifest).expect("encode bad commit"))
+        .expect("write bad commit manifest");
+
+    let err_commit = flush_workspace("ws-tamper", &ws_dir, "tampered commit", 115, &mut store)
+        .expect_err("tampered manifest base_commit must fail closed");
+    assert!(matches!(err_commit, VcsStoreError::InvalidData { .. }));
+    assert!(matches!(store.get_blob(&secret_digest), Err(VcsStoreError::ObjectNotFound { .. })));
+}

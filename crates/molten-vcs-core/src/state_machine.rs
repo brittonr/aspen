@@ -496,6 +496,10 @@ pub enum VcsStateError {
         repo: String,
         op_id: VcsDigest,
     },
+    SelfParentJjOp {
+        repo: String,
+        op_id: VcsDigest,
+    },
     CobEpochMismatch {
         repo: String,
         cob_type: String,
@@ -590,6 +594,9 @@ impl fmt::Display for VcsStateError {
             ),
             Self::ConflictingJjOpId { repo, op_id } => {
                 write!(f, "conflicting jj operation payload for {repo} op_id {op_id}")
+            }
+            Self::SelfParentJjOp { repo, op_id } => {
+                write!(f, "jj operation {op_id} in {repo} cannot list itself as a parent")
             }
             Self::CobEpochMismatch {
                 repo,
@@ -923,17 +930,15 @@ impl VcsStateMachine {
 
         if let Some(old_commit) = &actual_old
             && old_commit != &new_commit
+            && !self.is_ancestor(old_commit, &new_commit)
+            && (is_protected || !allow_force)
         {
-            let dag_known =
-                self.commit_parents.contains_key(&new_commit) || self.commit_parents.contains_key(old_commit);
-            if dag_known && !self.is_ancestor(old_commit, &new_commit) && (is_protected || !allow_force) {
-                return Err(VcsStateError::NonFastForward {
-                    repo,
-                    ref_name,
-                    old_commit: old_commit.clone(),
-                    new_commit,
-                });
-            }
+            return Err(VcsStateError::NonFastForward {
+                repo,
+                ref_name,
+                old_commit: old_commit.clone(),
+                new_commit,
+            });
         }
 
         self.known_objects.insert(new_commit.clone());
@@ -966,6 +971,9 @@ impl VcsStateMachine {
     ) -> Result<VcsApplyOutcome, VcsStateError> {
         validate_repo_name(&repo)?;
         validate_identifier("origin_node", &origin_node)?;
+        if parent_ops.contains(&op_id) {
+            return Err(VcsStateError::SelfParentJjOp { repo, op_id });
+        }
 
         let log_state = self.jj_ops.entry(repo.clone()).or_default();
         if let Some(existing) = log_state.operations.get(&op_id) {
@@ -1114,7 +1122,10 @@ impl VcsStateMachine {
         let fence_token = self.next_fence_token.checked_add(1).ok_or_else(|| VcsStateError::ArithmeticOverflow {
             field: "next_fence_token".to_string(),
         })?;
-        let expires_at_tick = now_tick.saturating_add(lease_ttl_ticks);
+        let expires_at_tick =
+            now_tick.checked_add(lease_ttl_ticks).ok_or_else(|| VcsStateError::ArithmeticOverflow {
+                field: "expires_at_tick".to_string(),
+            })?;
         self.next_fence_token = fence_token;
         self.known_objects.insert(base_commit.clone());
 

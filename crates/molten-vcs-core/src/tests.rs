@@ -527,3 +527,91 @@ fn workspace_lease_fencing_expiration_and_snapshot_roundtrip() {
     assert!(!missing.missing_locally.contains(&digest("blob-new")));
     assert!(missing.missing_remotely.contains(&digest("new-commit-1")));
 }
+
+#[test]
+fn acquire_workspace_lease_rejects_ttl_overflow() {
+    let mut sm = VcsStateMachine::default();
+    let err = sm
+        .apply_committed(1, 1, VcsCommand::AcquireWorkspaceLease {
+            workspace_id: "ws-overflow".to_string(),
+            repo: "OnixResearch/aspen".to_string(),
+            base_ref: "refs/heads/main".to_string(),
+            base_commit: digest("base-commit"),
+            agent_id: "agent-a".to_string(),
+            now_tick: u64::MAX,
+            lease_ttl_ticks: 1,
+        })
+        .expect_err("expires_at_tick overflow must fail closed");
+    assert!(matches!(
+        err,
+        VcsStateError::ArithmeticOverflow { ref field } if field == "expires_at_tick"
+    ));
+}
+
+#[test]
+fn unregistered_commit_cannot_bypass_fast_forward_and_bootstrap_ref_cannot_overwrite() {
+    let mut sm = VcsStateMachine::default();
+    let c1 = digest("unregistered-commit-1");
+    let c2 = digest("unregistered-commit-2");
+
+    // Initialize refs/heads/main with a valid proof bundle.
+    sm.apply_committed(1, 1, VcsCommand::AdvanceRef {
+        repo: "OnixResearch/aspen".to_string(),
+        ref_name: "refs/heads/main".to_string(),
+        expected_old: None,
+        new_commit: c1.clone(),
+        proof_bundle: Some(valid_bundle()),
+        allow_force: false,
+        touched_paths: vec![],
+    })
+    .expect("initialize main");
+
+    // Advancing to an unregistered commit without registered ancestry MUST fail closed with
+    // NonFastForward even with a valid proof bundle and allow_force=true.
+    let err = sm
+        .apply_committed(2, 1, VcsCommand::AdvanceRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: "refs/heads/main".to_string(),
+            expected_old: Some(c1.clone()),
+            new_commit: c2.clone(),
+            proof_bundle: Some(valid_bundle()),
+            allow_force: true,
+            touched_paths: vec![],
+        })
+        .expect_err("unregistered commit must not bypass fast-forward");
+    assert!(matches!(err, VcsStateError::NonFastForward { .. }));
+
+    // BootstrapImportRef MUST reject overwriting an existing protected ref.
+    let overwrite_err = sm
+        .apply_committed(2, 1, VcsCommand::BootstrapImportRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: "refs/heads/main".to_string(),
+            commit_digest: c2,
+            git_oid: "a".repeat(40),
+        })
+        .expect_err("BootstrapImportRef must fail closed on existing ref");
+    assert!(matches!(
+        overwrite_err,
+        VcsStateError::RefAlreadyExists { ref existing_commit, .. } if *existing_commit == c1
+    ));
+}
+
+#[test]
+fn append_jj_op_rejects_self_parent_cycle() {
+    let mut sm = VcsStateMachine::default();
+    let op_id = digest("jj-self-cycle");
+    let err = sm
+        .apply_committed(1, 1, VcsCommand::AppendJjOp {
+            repo: "OnixResearch/aspen".to_string(),
+            op_id: op_id.clone(),
+            parent_ops: vec![op_id.clone()],
+            view_digest: digest("view-0"),
+            working_copy_commit: digest("wc-0"),
+            origin_node: "aspen1".to_string(),
+        })
+        .expect_err("self-parent jj op must be rejected");
+    assert!(matches!(
+        err,
+        VcsStateError::SelfParentJjOp { op_id: ref rejected, .. } if *rejected == op_id
+    ));
+}

@@ -219,10 +219,17 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             message: "--store-dir (or ASPEN_VCS_STORE_DIR) is required".to_string(),
         });
     };
-    let mut store = AspenVcsStore::open(&store_dir)?;
     match args.command {
-        VcsSubcommand::Init | VcsSubcommand::Status => to_json_value(&store.status()),
+        VcsSubcommand::Init => {
+            let store = AspenVcsStore::open(&store_dir)?;
+            to_json_value(&store.status())
+        }
+        VcsSubcommand::Status => {
+            let store = AspenVcsStore::open_read_only(&store_dir)?;
+            to_json_value(&store.status())
+        }
         VcsSubcommand::ImportGit { repo, git_dir } => {
+            let mut store = AspenVcsStore::open(&store_dir)?;
             let receipt = import_git_repo(&repo, &git_dir, &mut store)?;
             to_json_value(&receipt)
         }
@@ -231,6 +238,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             ref_name,
             target_dir,
         } => {
+            let store = AspenVcsStore::open_read_only(&store_dir)?;
             let receipt = export_git_ref(&repo, &ref_name, &target_dir, &store)?;
             to_json_value(&receipt)
         }
@@ -247,6 +255,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             allow_force,
             touched_paths,
         } => {
+            let mut store = AspenVcsStore::open(&store_dir)?;
             let expected_old_parsed = expected_old.as_deref().map(VcsDigest::parse).transpose()?;
             let new_commit_parsed = VcsDigest::parse(&new_commit)?;
             let proof_bundle = build_optional_proof_bundle(
@@ -273,11 +282,13 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             origin_node,
             timestamp_epoch,
         } => {
+            let mut store = AspenVcsStore::open(&store_dir)?;
             let ts = timestamp_epoch.unwrap_or_else(current_unix_epoch_secs);
             let receipt = sync_jj_repo(&repo, &repo_dir, &origin_node, ts, &mut store)?;
             to_json_value(&receipt)
         }
         VcsSubcommand::JjHeads { repo } => {
+            let store = AspenVcsStore::open_read_only(&store_dir)?;
             let heads = store.state().jj_op_heads(&repo);
             Ok(serde_json::json!({
                 "schema": "aspen.vcs.jj-heads.v1",
@@ -285,48 +296,53 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
                 "op_heads": heads,
             }))
         }
-        VcsSubcommand::Workspace { action } => match action {
-            WorkspaceSubcommand::Create {
-                workspace_id,
-                repo,
-                ref_name,
-                agent_id,
-                now_tick,
-                lease_ttl,
-                workspace_dir,
-            } => {
-                let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
-                let manifest = match workspace_id {
-                    Some(id) => create_workspace_with_id(
-                        &id,
-                        &repo,
-                        &ref_name,
-                        &agent_id,
-                        tick,
-                        lease_ttl,
-                        &workspace_dir,
-                        &mut store,
-                    )?,
-                    None => create_workspace(&repo, &ref_name, &agent_id, tick, lease_ttl, &workspace_dir, &mut store)?,
-                };
-                to_json_value(&manifest)
+        VcsSubcommand::Workspace { action } => {
+            let mut store = AspenVcsStore::open(&store_dir)?;
+            match action {
+                WorkspaceSubcommand::Create {
+                    workspace_id,
+                    repo,
+                    ref_name,
+                    agent_id,
+                    now_tick,
+                    lease_ttl,
+                    workspace_dir,
+                } => {
+                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let manifest = match workspace_id {
+                        Some(id) => create_workspace_with_id(
+                            &id,
+                            &repo,
+                            &ref_name,
+                            &agent_id,
+                            tick,
+                            lease_ttl,
+                            &workspace_dir,
+                            &mut store,
+                        )?,
+                        None => {
+                            create_workspace(&repo, &ref_name, &agent_id, tick, lease_ttl, &workspace_dir, &mut store)?
+                        }
+                    };
+                    to_json_value(&manifest)
+                }
+                WorkspaceSubcommand::Flush {
+                    workspace_id,
+                    workspace_dir,
+                    message,
+                    now_tick,
+                } => {
+                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let receipt = flush_workspace(&workspace_id, &workspace_dir, &message, tick, &mut store)?;
+                    to_json_value(&receipt)
+                }
+                WorkspaceSubcommand::Reap { now_tick } => {
+                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let receipt = reap_workspaces(tick, &mut store)?;
+                    to_json_value(&receipt)
+                }
             }
-            WorkspaceSubcommand::Flush {
-                workspace_id,
-                workspace_dir,
-                message,
-                now_tick,
-            } => {
-                let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
-                let receipt = flush_workspace(&workspace_id, &workspace_dir, &message, tick, &mut store)?;
-                to_json_value(&receipt)
-            }
-            WorkspaceSubcommand::Reap { now_tick } => {
-                let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
-                let receipt = reap_workspaces(tick, &mut store)?;
-                to_json_value(&receipt)
-            }
-        },
+        }
         VcsSubcommand::Cob { action } => match action {
             CobSubcommand::Put {
                 repo,
@@ -336,6 +352,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
                 expected_epoch,
                 payload_json,
             } => {
+                let mut store = AspenVcsStore::open(&store_dir)?;
                 let payload_digest = VcsDigest::of_bytes(payload_json.as_bytes());
                 let receipt = store.apply_command(VcsCommand::UpsertCob {
                     repo,
@@ -349,6 +366,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
                 to_json_value(&receipt)
             }
             CobSubcommand::List { repo, cob_type } => {
+                let store = AspenVcsStore::open_read_only(&store_dir)?;
                 let cobs = store.state().list_cobs(&repo, cob_type.as_deref());
                 Ok(serde_json::json!({
                     "schema": "aspen.vcs.cob-list.v1",
@@ -358,6 +376,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             }
         },
         VcsSubcommand::MigrateFleet { specs } => {
+            let mut store = AspenVcsStore::open(&store_dir)?;
             let mut parsed = Vec::with_capacity(specs.len());
             for spec in specs {
                 let Some((repo_name, path_str)) = spec.split_once('=') else {

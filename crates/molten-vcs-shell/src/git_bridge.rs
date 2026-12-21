@@ -259,6 +259,7 @@ pub fn import_git_repo_with_proof(
             }
             Some(old) if old == head_digest => {}
             Some(old) => {
+                let touched_paths = compute_touched_paths(store, &old, &head_digest)?;
                 store.apply_command(VcsCommand::AdvanceRef {
                     repo: repo_name.to_string(),
                     ref_name: ref_name.clone(),
@@ -266,7 +267,7 @@ pub fn import_git_repo_with_proof(
                     new_commit: head_digest,
                     proof_bundle: proof_bundle.clone(),
                     allow_force: false,
-                    touched_paths: vec![],
+                    touched_paths,
                 })?;
                 refs_imported = refs_imported.saturating_add(1);
             }
@@ -676,6 +677,53 @@ fn resolve_git_dir(path: &Path) -> Result<PathBuf, VcsStoreError> {
     })
 }
 
+/// Computes the sorted list of relative paths added, modified, or deleted between two commits.
+fn compute_touched_paths(
+    store: &AspenVcsStore,
+    old_commit_digest: &VcsDigest,
+    new_commit_digest: &VcsDigest,
+) -> Result<Vec<String>, VcsStoreError> {
+    let old_commit = store.get_commit(old_commit_digest)?;
+    let new_commit = store.get_commit(new_commit_digest)?;
+    if old_commit.tree_digest == new_commit.tree_digest {
+        return Ok(Vec::new());
+    }
+    let old_tree = store.get_tree(&old_commit.tree_digest)?;
+    let new_tree = store.get_tree(&new_commit.tree_digest)?;
+
+    let mut old_by_path: BTreeMap<&str, &VcsTreeEntry> = BTreeMap::new();
+    for entry in &old_tree.entries {
+        old_by_path.insert(entry.path.as_str(), entry);
+    }
+    let mut new_by_path: BTreeMap<&str, &VcsTreeEntry> = BTreeMap::new();
+    for entry in &new_tree.entries {
+        new_by_path.insert(entry.path.as_str(), entry);
+    }
+
+    let mut touched = BTreeSet::new();
+    for (path, old_entry) in &old_by_path {
+        match new_by_path.get(path) {
+            None => {
+                touched.insert((*path).to_string());
+            }
+            Some(new_entry)
+                if new_entry.blob_digest != old_entry.blob_digest
+                    || new_entry.mode != old_entry.mode
+                    || new_entry.size_bytes != old_entry.size_bytes =>
+            {
+                touched.insert((*path).to_string());
+            }
+            Some(_) => {}
+        }
+    }
+    for path in new_by_path.keys() {
+        if !old_by_path.contains_key(path) {
+            touched.insert((*path).to_string());
+        }
+    }
+    Ok(touched.into_iter().collect())
+}
+
 /// Executes `git` safely without shell interpolation and with bounded stdout/stderr reads.
 pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u8>, VcsStoreError> {
     let mut cmd = Command::new("git");
@@ -693,28 +741,53 @@ pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u
         message: err.to_string(),
     })?;
 
-    let mut stdout_buf = Vec::new();
-    if let Some(stdout) = child.stdout.take() {
-        let mut limited = stdout.take((max_stdout as u64).saturating_add(1));
-        limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
-            context: format!("read git stdout {args:?}"),
-            message: err.to_string(),
-        })?;
-        if stdout_buf.len() > max_stdout {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(VcsStoreError::OutputLimitExceeded {
-                program: "git",
-                limit_bytes: max_stdout,
-            });
-        }
-    }
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
 
-    let mut stderr_buf = Vec::new();
-    if let Some(stderr) = child.stderr.take() {
-        let mut limited = stderr.take(MAX_STDERR_BYTES as u64);
-        let _ = limited.read_to_end(&mut stderr_buf);
-    }
+    let (stdout_res, stderr_buf): (Result<Vec<u8>, VcsStoreError>, Vec<u8>) = std::thread::scope(|scope| {
+        let stderr_handle = scope.spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut stderr) = stderr_pipe {
+                // Drain up to MAX_STDERR_BYTES into `buf`, then discard any excess bytes so
+                // the child process can never block on a full stderr pipe.
+                let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
+                let _ = limited.read_to_end(&mut buf);
+                let mut sink = std::io::sink();
+                let _ = std::io::copy(&mut stderr, &mut sink);
+            }
+            buf
+        });
+
+        let stdout_res = (|| -> Result<Vec<u8>, VcsStoreError> {
+            let mut stdout_buf = Vec::new();
+            if let Some(stdout) = stdout_pipe {
+                let mut limited = stdout.take((max_stdout as u64).saturating_add(1));
+                limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
+                    context: format!("read git stdout {args:?}"),
+                    message: err.to_string(),
+                })?;
+                if stdout_buf.len() > max_stdout {
+                    let _ = child.kill();
+                    return Err(VcsStoreError::OutputLimitExceeded {
+                        program: "git",
+                        limit_bytes: max_stdout,
+                    });
+                }
+            }
+            Ok(stdout_buf)
+        })();
+
+        let stderr_buf = stderr_handle.join().unwrap_or_default();
+        (stdout_res, stderr_buf)
+    });
+
+    let stdout_buf = match stdout_res {
+        Ok(buf) => buf,
+        Err(err) => {
+            let _ = child.wait();
+            return Err(err);
+        }
+    };
 
     let status = child.wait().map_err(|err| VcsStoreError::Io {
         context: format!("wait git {args:?}"),
