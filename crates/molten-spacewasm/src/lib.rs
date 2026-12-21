@@ -45,3 +45,5 @@ pub mod replay;
 pub mod status;
 // Implements NASA SpaceWasm's raw-pointer `WasmStream` chunk loan contract.
 pub mod stream;
+#[forbid(unsafe_code)]
+pub mod wasmtime_host;

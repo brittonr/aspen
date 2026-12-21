@@ -5340,6 +5340,7 @@ dependencies = [
  "spacewasm",
  "tempfile",
  "wasmparser 0.240.0",
+ "wasmtime",
  "wat",
 ]
 
