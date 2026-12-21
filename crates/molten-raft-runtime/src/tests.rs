@@ -13,6 +13,7 @@ use tempfile::TempDir;
 
 use crate::BootstrapMode;
 use crate::ClusterKey;
+use crate::MeshRelayPolicy;
 use crate::RaftNode;
 use crate::RaftNodeConfig;
 use crate::RaftStateMachine;
@@ -106,6 +107,7 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
             preferred_leader: Some("voter-a".to_owned()),
             bootstrap_mode: BootstrapMode::Immediate,
             rebuild_on_empty: false,
+            relay_policy: MeshRelayPolicy::Disabled,
         };
         let sm_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sm) as Arc<dyn RaftStateMachine>;
         let node = RaftNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?;
@@ -243,6 +245,7 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
             preferred_leader: None,
             bootstrap_mode: BootstrapMode::Immediate,
             rebuild_on_empty: false,
+            relay_policy: MeshRelayPolicy::Disabled,
         };
         let sm_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sms.get(i).ok_or("sm")?) as Arc<dyn RaftStateMachine>;
         nodes.push(RaftNode::start(cfg, sm_dyn).await.map_err(|e| e.to_string())?);
@@ -290,6 +293,7 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
         preferred_leader: None,
         bootstrap_mode: BootstrapMode::Immediate,
         rebuild_on_empty: false,
+        relay_policy: MeshRelayPolicy::Disabled,
     };
     let sm_c_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sms.get(2).ok_or("sm c")?) as Arc<dyn RaftStateMachine>;
     let node_c = RaftNode::start(cfg_c.clone(), sm_c_dyn).await.map_err(|e| e.to_string())?;
@@ -361,6 +365,7 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
             preferred_leader: None,
             bootstrap_mode: BootstrapMode::GenesisSeed { is_seed },
             rebuild_on_empty: false,
+            relay_policy: MeshRelayPolicy::Disabled,
         })
     };
 
@@ -462,6 +467,7 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
             preferred_leader: None,
             bootstrap_mode: BootstrapMode::GenesisSeed { is_seed },
             rebuild_on_empty: false,
+            relay_policy: MeshRelayPolicy::Disabled,
         })
     };
 

@@ -8,6 +8,9 @@ pub(super) const ORDERED_TABLE: redb::TableDefinition<&[u8], &[u8]> =
 pub(super) const SNAPSHOT_TABLE: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("fabric_snapshots_v1");
 pub(super) const EFFECT_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("fabric_effect_transactions_v1");
+pub(super) const HARD_STATE_TABLE: redb::TableDefinition<&str, &[u8]> =
+    redb::TableDefinition::new("fabric_hard_state_v1");
+pub(super) const HARD_STATE_KEY: &str = "hard_state";
 
 pub(super) const LEVEL_BUFFERED: u8 = 0;
 pub(super) const LEVEL_PROCESS_LOSS: u8 = 1;

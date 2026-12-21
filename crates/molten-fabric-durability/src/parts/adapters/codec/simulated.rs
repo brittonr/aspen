@@ -245,6 +245,7 @@ pub(super) fn initialize_tables(database: &redb::Database) -> molten_node_host::
         write.open_table(ORDERED_TABLE).map_err(adapter_error)?;
         write.open_table(SNAPSHOT_TABLE).map_err(adapter_error)?;
         write.open_table(EFFECT_TABLE).map_err(adapter_error)?;
+        write.open_table(HARD_STATE_TABLE).map_err(adapter_error)?;
     }
     write.commit().map_err(adapter_error)
 }

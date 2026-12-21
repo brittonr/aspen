@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
 use molten_raft_core::model::RebuildCause;
 use molten_raft_core::model::ReplicaSnapshot;
@@ -190,9 +192,33 @@ pub struct LoadedStoreMetadata {
     pub has_genesis_seed: bool,
 }
 
+/// Optional verified snapshot write included in an atomic Raft step commit.
+#[derive(Clone, Debug)]
+pub struct AtomicSnapshotWrite<'a> {
+    pub snapshot: &'a ReplicaSnapshot,
+    pub bytes: &'a [u8],
+    pub retain_suffix: bool,
+}
+
+/// Single-transaction group-commit batch for one Raft transition step.
+///
+/// Commits log truncations/appends (with BLAKE3-verified command payloads),
+/// optional verified snapshot compaction, and updated hard-state/commit_index
+/// in ONE single atomic Redb write transaction (1 fsync total), preserving the
+/// W7 crash-safe ordering invariant and rejecting non-monotonic term regression.
+#[derive(Clone, Debug)]
+pub struct RaftStepBatch<'a> {
+    pub truncate_from: Option<u64>,
+    pub entries: &'a [ReplicatedEntry],
+    pub payloads: &'a BTreeMap<String, Vec<u8>>,
+    pub snapshot: Option<AtomicSnapshotWrite<'a>>,
+    pub hard_state: Option<&'a PersistedHardState>,
+}
+
 /// Durable Redb store for one Raft voter.
 pub struct RedbRaftStore {
     db: Mutex<Database>,
+    atomic_commits: AtomicU64,
 }
 
 impl std::fmt::Debug for RedbRaftStore {
@@ -283,7 +309,16 @@ impl RedbRaftStore {
                 .map_err(|error| RuntimeError::Storage(format!("init payload table: {error}")))?;
         }
         write.commit().map_err(|error| RuntimeError::Storage(format!("commit init txn: {error}")))?;
-        Ok(Self { db: Mutex::new(db) })
+        Ok(Self {
+            db: Mutex::new(db),
+            atomic_commits: AtomicU64::new(0),
+        })
+    }
+
+    /// Total number of Redb write transactions committed on this store handle.
+    #[must_use]
+    pub fn commit_count(&self) -> u64 {
+        self.atomic_commits.load(Ordering::Relaxed)
     }
 
     /// Load all persisted hard state, log entries, command payloads, and snapshot.
@@ -540,7 +575,7 @@ impl RedbRaftStore {
         }
     }
 
-    /// Atomically persist hard state.
+    /// Atomically persist hard state while enforcing monotonic term progression.
     pub fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError> {
         let encoded = serde_json::to_vec(hard_state)
             .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
@@ -551,11 +586,14 @@ impl RedbRaftStore {
             let mut meta = write
                 .open_table(META_TABLE)
                 .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+            validate_term_monotonicity(&meta, hard_state)?;
             let _ = meta
                 .insert(KEY_HARD_STATE, encoded.as_slice())
                 .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
         }
-        write.commit().map_err(|error| RuntimeError::Storage(format!("commit hard_state: {error}")))
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit hard_state: {error}")))?;
+        self.atomic_commits.fetch_add(1, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Atomically persist a verified genesis seed snapshot alongside updated hard state.
@@ -741,9 +779,304 @@ impl RedbRaftStore {
             }
         }
         write.commit().map_err(|error| RuntimeError::Storage(format!("commit snapshot: {error}")))?;
+        self.atomic_commits.fetch_add(1, Ordering::Relaxed);
         let _ = db.compact().map_err(|error| RuntimeError::Storage(format!("compact snapshot: {error}")))?;
         Ok(())
     }
+
+    /// Group-commit alias for [`Self::persist_step_atomic`].
+    pub fn commit_batch(&self, batch: &RaftStepBatch<'_>) -> Result<u64, RuntimeError> {
+        self.persist_step_atomic(batch)
+    }
+
+    /// Atomically commit one complete Raft step — optional log truncation/appends with BLAKE3
+    /// payload verification, optional snapshot installation/compaction, and updated hard state
+    /// (`current_term`, `voted_for`, `commit_index`, `TermFence`) — in **one single Redb write
+    /// transaction** (1 fsync total).
+    ///
+    /// Preserves the W7 crash-safe ordering invariant (log entries and snapshot persisted before
+    /// hard-state & commit_index advance within the same atomic commit) and rejects non-monotonic
+    /// term regressions, same-term double-votes, fencing-token regressions, and
+    /// tampered/non-monotonic log batches fail-closed.
+    pub fn persist_step_atomic(&self, batch: &RaftStepBatch<'_>) -> Result<u64, RuntimeError> {
+        validate_log_batch(batch.entries, batch.payloads)?;
+
+        let encoded_snapshot_meta = if let Some(ref snap) = batch.snapshot {
+            if content_ref_bytes(snap.bytes) != snap.snapshot.application_state_ref {
+                return Err(RuntimeError::Storage("snapshot bytes do not match application_state_ref".to_owned()));
+            }
+            Some(
+                serde_json::to_vec(&StoredSnapshot::from(snap.snapshot))
+                    .map_err(|error| RuntimeError::Storage(format!("encode snapshot: {error}")))?,
+            )
+        } else {
+            None
+        };
+
+        let encoded_hard_state = if let Some(hard_state) = batch.hard_state {
+            Some(
+                serde_json::to_vec(hard_state)
+                    .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?,
+            )
+        } else {
+            None
+        };
+
+        let mut encoded_entries = Vec::with_capacity(batch.entries.len());
+        for entry in batch.entries {
+            let encoded = serde_json::to_vec(&StoredEntry::from(entry))
+                .map_err(|error| RuntimeError::Storage(format!("encode entry: {error}")))?;
+            encoded_entries.push((entry, encoded));
+        }
+
+        let mut db = self.lock_db()?;
+        let write =
+            db.begin_write().map_err(|error| RuntimeError::Storage(format!("begin atomic step txn: {error}")))?;
+        {
+            let mut meta = write
+                .open_table(META_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+
+            if let Some(hard_state) = batch.hard_state {
+                validate_hard_state_monotonicity(&meta, hard_state)?;
+            }
+
+            let mut log_table = write
+                .open_table(LOG_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
+            let mut payload_table = write
+                .open_table(PAYLOAD_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
+
+            // W7 Step 1: Log truncation + appends + verified command payloads.
+            if let Some(from) = batch.truncate_from {
+                let to_remove: Vec<u64> = log_table
+                    .range(from..)
+                    .map_err(|error| RuntimeError::Storage(format!("range log table: {error}")))?
+                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                    .collect();
+                for idx in to_remove {
+                    let _ = log_table
+                        .remove(idx)
+                        .map_err(|error| RuntimeError::Storage(format!("truncate log {idx}: {error}")))?;
+                }
+            }
+            for (entry, encoded) in &encoded_entries {
+                let _ = log_table
+                    .insert(entry.index, encoded.as_slice())
+                    .map_err(|error| RuntimeError::Storage(format!("write entry: {error}")))?;
+                if let Some(bytes) = batch.payloads.get(&entry.command_ref) {
+                    let _ = payload_table
+                        .insert(entry.command_ref.as_str(), bytes.as_slice())
+                        .map_err(|error| RuntimeError::Storage(format!("write payload: {error}")))?;
+                }
+            }
+
+            // W7 Step 2: Optional verified snapshot + covered log compaction & payload pruning.
+            if let (Some(snap), Some(meta_bytes)) = (&batch.snapshot, &encoded_snapshot_meta) {
+                let _ = meta
+                    .insert(KEY_SNAPSHOT_META, meta_bytes.as_slice())
+                    .map_err(|error| RuntimeError::Storage(format!("write snapshot_meta: {error}")))?;
+                let _ = meta
+                    .insert(KEY_SNAPSHOT_BYTES, snap.bytes)
+                    .map_err(|error| RuntimeError::Storage(format!("write snapshot_bytes: {error}")))?;
+
+                let to_remove: Vec<u64> = if snap.retain_suffix {
+                    log_table
+                        .range(..=snap.snapshot.last_included_index)
+                        .map_err(|error| RuntimeError::Storage(format!("range compact log: {error}")))?
+                        .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                        .collect()
+                } else {
+                    log_table
+                        .iter()
+                        .map_err(|error| RuntimeError::Storage(format!("iter clear log: {error}")))?
+                        .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                        .collect()
+                };
+                for idx in to_remove {
+                    let _ = log_table
+                        .remove(idx)
+                        .map_err(|error| RuntimeError::Storage(format!("compact log {idx}: {error}")))?;
+                }
+
+                let mut referenced = std::collections::BTreeSet::new();
+                for row in
+                    log_table.iter().map_err(|error| RuntimeError::Storage(format!("scan kept entries: {error}")))?
+                {
+                    if let Ok((_, value)) = row
+                        && let Ok(stored) = serde_json::from_slice::<StoredEntry>(value.value())
+                    {
+                        referenced.insert(stored.command_ref);
+                    }
+                }
+                let stale_payloads: Vec<String> = payload_table
+                    .iter()
+                    .map_err(|error| RuntimeError::Storage(format!("scan payloads: {error}")))?
+                    .filter_map(|row| {
+                        row.ok().and_then(|(k, _)| {
+                            let key = k.value();
+                            (!referenced.contains(key)).then(|| key.to_owned())
+                        })
+                    })
+                    .collect();
+                for key in stale_payloads {
+                    let _ = payload_table
+                        .remove(key.as_str())
+                        .map_err(|error| RuntimeError::Storage(format!("prune payload: {error}")))?;
+                }
+            }
+
+            // W7 Step 3: Validate commit_index against durable log + snapshot boundary, then write hard state.
+            if let (Some(hard_state), Some(hard_bytes)) = (batch.hard_state, &encoded_hard_state) {
+                if hard_state.rebuild_cause.is_none() && !hard_state.recovery_required {
+                    let last_log_idx = log_table
+                        .last()
+                        .map_err(|error| RuntimeError::Storage(format!("read last log index: {error}")))?
+                        .map(|(k, _)| k.value())
+                        .unwrap_or(0);
+                    let snap_idx = match meta
+                        .get(KEY_SNAPSHOT_META)
+                        .map_err(|error| RuntimeError::Storage(format!("read snapshot meta bound: {error}")))?
+                    {
+                        Some(guard) => {
+                            let stored: StoredSnapshot = serde_json::from_slice(guard.value())
+                                .map_err(|error| RuntimeError::Storage(format!("decode snapshot_meta: {error}")))?;
+                            stored.last_included_index
+                        }
+                        None => 0,
+                    };
+                    let durable_last_index = last_log_idx.max(snap_idx);
+                    if hard_state.commit_index > durable_last_index {
+                        return Err(RuntimeError::Storage(format!(
+                            "W7 invariant violation: commit_index {} exceeds durable log/snapshot index {}",
+                            hard_state.commit_index, durable_last_index
+                        )));
+                    }
+                }
+                let _ = meta
+                    .insert(KEY_HARD_STATE, hard_bytes.as_slice())
+                    .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
+            }
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit atomic step: {error}")))?;
+        let commits = self.atomic_commits.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        if batch.snapshot.is_some() {
+            let _ = db.compact().map_err(|error| RuntimeError::Storage(format!("compact snapshot: {error}")))?;
+        }
+        Ok(commits)
+    }
+}
+
+fn validate_log_batch(entries: &[ReplicatedEntry], payloads: &BTreeMap<String, Vec<u8>>) -> Result<(), RuntimeError> {
+    let mut prev_index: Option<u64> = None;
+    let mut prev_term: Option<u64> = None;
+    for entry in entries {
+        if entry.index == 0 || entry.term == 0 {
+            return Err(RuntimeError::Storage(format!(
+                "invalid log entry with zero index/term: index={} term={}",
+                entry.index, entry.term
+            )));
+        }
+        if let Some(prev) = prev_index
+            && entry.index <= prev
+        {
+            return Err(RuntimeError::Storage(format!(
+                "non-monotonic log batch index: {} followed by {}",
+                prev, entry.index
+            )));
+        }
+        if let Some(prev_t) = prev_term
+            && entry.term < prev_t
+        {
+            return Err(RuntimeError::Storage(format!(
+                "non-monotonic log batch term at index {}: {} followed by {}",
+                entry.index, prev_t, entry.term
+            )));
+        }
+        if !entry.is_leader_noop()
+            && let Some(bytes) = payloads.get(&entry.command_ref)
+        {
+            let actual = content_ref_bytes(bytes);
+            if actual != entry.command_ref {
+                return Err(RuntimeError::Storage(format!(
+                    "tampered command payload for index {}: expected {}, got {}",
+                    entry.index, entry.command_ref, actual
+                )));
+            }
+        }
+        prev_index = Some(entry.index);
+        prev_term = Some(entry.term);
+    }
+    Ok(())
+}
+
+fn validate_term_monotonicity(
+    meta: &redb::Table<'_, &str, &[u8]>,
+    next: &PersistedHardState,
+) -> Result<(), RuntimeError> {
+    let Some(existing_guard) = meta
+        .get(KEY_HARD_STATE)
+        .map_err(|error| RuntimeError::Storage(format!("read existing hard_state: {error}")))?
+    else {
+        return Ok(());
+    };
+    let existing: PersistedHardState = serde_json::from_slice(existing_guard.value())
+        .map_err(|error| RuntimeError::Storage(format!("decode existing hard_state: {error}")))?;
+
+    if next.current_term < existing.current_term {
+        return Err(RuntimeError::Storage(format!(
+            "TermFence violation: non-monotonic term regression from {} to {}",
+            existing.current_term, next.current_term
+        )));
+    }
+    Ok(())
+}
+
+fn validate_hard_state_monotonicity(
+    meta: &redb::Table<'_, &str, &[u8]>,
+    next: &PersistedHardState,
+) -> Result<(), RuntimeError> {
+    let Some(existing_guard) = meta
+        .get(KEY_HARD_STATE)
+        .map_err(|error| RuntimeError::Storage(format!("read existing hard_state: {error}")))?
+    else {
+        return Ok(());
+    };
+    let existing: PersistedHardState = serde_json::from_slice(existing_guard.value())
+        .map_err(|error| RuntimeError::Storage(format!("decode existing hard_state: {error}")))?;
+
+    if next.current_term < existing.current_term {
+        return Err(RuntimeError::Storage(format!(
+            "TermFence violation: non-monotonic term regression from {} to {}",
+            existing.current_term, next.current_term
+        )));
+    }
+    if next.current_term == existing.current_term
+        && let Some(ref prior_vote) = existing.voted_for
+        && next.voted_for.as_ref() != Some(prior_vote)
+    {
+        return Err(RuntimeError::Storage(format!(
+            "Raft §5.2 violation: conflicting voted_for change in term {} ({:?} -> {:?})",
+            next.current_term, existing.voted_for, next.voted_for
+        )));
+    }
+    if next.highest_fencing_token < existing.highest_fencing_token {
+        return Err(RuntimeError::Storage(format!(
+            "TermFence violation: fencing token regression from {} to {}",
+            existing.highest_fencing_token, next.highest_fencing_token
+        )));
+    }
+    if next.current_term == existing.current_term
+        && let (Some(prev_tok), Some(next_tok)) = (existing.term_fencing_token, next.term_fencing_token)
+        && next_tok < prev_tok
+    {
+        return Err(RuntimeError::Storage(format!(
+            "TermFence violation: term fencing token regression in term {} from {prev_tok} to {next_tok}",
+            next.current_term
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -969,6 +1302,268 @@ mod tests {
             matches!(probe_result, Err(crate::node::RuntimeError::Storage(_))),
             "expected has_persisted_state to fail closed on corrupt raft.redb"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn atomic_group_commit_persists_hard_state_log_and_snapshot_in_one_txn_and_survives_reopen()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let p1 = b"cmd-payload-1".to_vec();
+        let p2 = b"cmd-payload-2".to_vec();
+        let ref1 = content_ref_bytes(&p1);
+        let ref2 = content_ref_bytes(&p2);
+        let mut payloads = BTreeMap::new();
+        payloads.insert(ref1.clone(), p1.clone());
+        payloads.insert(ref2.clone(), p2.clone());
+
+        let entries = vec![
+            molten_raft_core::model::ReplicatedEntry {
+                index: 1,
+                term: 2,
+                request_ref: crate::identity::labeled_ref("req", "1"),
+                command_ref: ref1.clone(),
+                command_schema_ref: crate::identity::labeled_ref("schema", "kv.v1"),
+            },
+            molten_raft_core::model::ReplicatedEntry {
+                index: 2,
+                term: 2,
+                request_ref: crate::identity::labeled_ref("req", "2"),
+                command_ref: ref2.clone(),
+                command_schema_ref: crate::identity::labeled_ref("schema", "kv.v1"),
+            },
+        ];
+        let hard = PersistedHardState {
+            current_term: 2,
+            voted_for: Some("voter-a".to_owned()),
+            commit_index: 2,
+            last_applied: 0,
+            highest_fencing_token: (2u64 << 32) | 1,
+            seeded: true,
+            ..PersistedHardState::default()
+        };
+
+        {
+            let store = RedbRaftStore::open(dir.path())?;
+            assert_eq!(store.commit_count(), 0);
+            let commits = store.commit_batch(&super::RaftStepBatch {
+                truncate_from: None,
+                entries: &entries,
+                payloads: &payloads,
+                snapshot: None,
+                hard_state: Some(&hard),
+            })?;
+            assert_eq!(commits, 1, "entries + hard_state + commit must commit in 1 single Redb txn");
+            assert_eq!(store.commit_count(), 1);
+        }
+
+        // Reopen from disk and verify full state survived atomically.
+        let reopened = RedbRaftStore::open(dir.path())?;
+        let loaded = reopened.load()?;
+        assert_eq!(loaded.hard_state, Some(hard.clone()));
+        assert_eq!(loaded.log.len(), 2);
+        assert_eq!(loaded.payloads.get(&ref1), Some(&p1));
+        assert_eq!(loaded.payloads.get(&ref2), Some(&p2));
+
+        // Second atomic batch: install snapshot covering index 1 while appending index 3 & advancing term
+        // 3.
+        let p3 = b"cmd-payload-3".to_vec();
+        let ref3 = content_ref_bytes(&p3);
+        let mut payloads2 = BTreeMap::new();
+        payloads2.insert(ref3.clone(), p3.clone());
+        let entry3 = vec![molten_raft_core::model::ReplicatedEntry {
+            index: 3,
+            term: 3,
+            request_ref: crate::identity::labeled_ref("req", "3"),
+            command_ref: ref3.clone(),
+            command_schema_ref: crate::identity::labeled_ref("schema", "kv.v1"),
+        }];
+        let snap_bytes = b"snapshot-at-idx-1".to_vec();
+        let snap = sample_snapshot(1, &snap_bytes);
+        let hard3 = PersistedHardState {
+            current_term: 3,
+            voted_for: Some("voter-b".to_owned()),
+            commit_index: 3,
+            last_applied: 2,
+            highest_fencing_token: (3u64 << 32) | 3,
+            seeded: true,
+            ..PersistedHardState::default()
+        };
+        let commits2 = reopened.persist_step_atomic(&super::RaftStepBatch {
+            truncate_from: None,
+            entries: &entry3,
+            payloads: &payloads2,
+            snapshot: Some(super::AtomicSnapshotWrite {
+                snapshot: &snap,
+                bytes: &snap_bytes,
+                retain_suffix: true,
+            }),
+            hard_state: Some(&hard3),
+        })?;
+        assert_eq!(commits2, 1);
+
+        drop(reopened);
+        let final_store = RedbRaftStore::open(dir.path())?;
+        let final_loaded = final_store.load()?;
+        assert_eq!(final_loaded.hard_state, Some(hard3));
+        assert_eq!(final_loaded.snapshot.as_ref().map(|(s, _)| s.last_included_index), Some(1));
+        assert_eq!(final_loaded.log.iter().map(|e| e.index).collect::<Vec<_>>(), vec![2, 3]);
+        assert!(final_loaded.payloads.get(&ref1).is_none(), "compacted payload for idx 1 must be pruned");
+        assert_eq!(final_loaded.payloads.get(&ref3), Some(&p3));
+        Ok(())
+    }
+
+    #[test]
+    fn atomic_group_commit_rejects_term_regression_double_vote_and_tampered_batches()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let store = RedbRaftStore::in_memory()?;
+        let p1 = b"valid-entry-1".to_vec();
+        let ref1 = content_ref_bytes(&p1);
+        let mut payloads = BTreeMap::new();
+        payloads.insert(ref1.clone(), p1);
+        let entry1 = vec![molten_raft_core::model::ReplicatedEntry {
+            index: 1,
+            term: 5,
+            request_ref: crate::identity::labeled_ref("req", "1"),
+            command_ref: ref1.clone(),
+            command_schema_ref: crate::identity::labeled_ref("schema", "kv.v1"),
+        }];
+        let hard_t5 = PersistedHardState {
+            current_term: 5,
+            voted_for: Some("voter-a".to_owned()),
+            commit_index: 1,
+            last_applied: 0,
+            highest_fencing_token: (5u64 << 32) | 1,
+            term_fencing_token: Some((5u64 << 32) | 1),
+            ..PersistedHardState::default()
+        };
+        let _ = store.persist_step_atomic(&super::RaftStepBatch {
+            truncate_from: None,
+            entries: &entry1,
+            payloads: &payloads,
+            snapshot: None,
+            hard_state: Some(&hard_t5),
+        })?;
+        let baseline_commits = store.commit_count();
+
+        // 1. Reject non-monotonic term regression (term 4 < 5).
+        let regressed_term = PersistedHardState {
+            current_term: 4,
+            ..hard_t5.clone()
+        };
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &[],
+                    payloads: &BTreeMap::new(),
+                    snapshot: None,
+                    hard_state: Some(&regressed_term),
+                })
+                .is_err(),
+            "term regression must fail closed"
+        );
+
+        // 2. Reject conflicting double-vote in same term 5.
+        let double_vote = PersistedHardState {
+            voted_for: Some("voter-b".to_owned()),
+            ..hard_t5.clone()
+        };
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &[],
+                    payloads: &BTreeMap::new(),
+                    snapshot: None,
+                    hard_state: Some(&double_vote),
+                })
+                .is_err(),
+            "same-term double-vote must fail closed"
+        );
+
+        // 3. Reject fencing-token regression (TermFence).
+        let regressed_fence = PersistedHardState {
+            highest_fencing_token: (4u64 << 32) | 1,
+            ..hard_t5.clone()
+        };
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &[],
+                    payloads: &BTreeMap::new(),
+                    snapshot: None,
+                    hard_state: Some(&regressed_fence),
+                })
+                .is_err(),
+            "TermFence regression must fail closed"
+        );
+
+        // 4. Reject commit_index > durable log index (W7 invariant).
+        let over_commit = PersistedHardState {
+            commit_index: 99,
+            ..hard_t5.clone()
+        };
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &[],
+                    payloads: &BTreeMap::new(),
+                    snapshot: None,
+                    hard_state: Some(&over_commit),
+                })
+                .is_err(),
+            "commit_index beyond durable log must fail closed"
+        );
+
+        // 5. Reject tampered command payload digest.
+        let mut tampered_payloads = BTreeMap::new();
+        tampered_payloads.insert(ref1.clone(), b"corrupted-bytes".to_vec());
+        let entry2 = vec![molten_raft_core::model::ReplicatedEntry {
+            index: 2,
+            term: 5,
+            request_ref: crate::identity::labeled_ref("req", "2"),
+            command_ref: ref1.clone(),
+            command_schema_ref: crate::identity::labeled_ref("schema", "kv.v1"),
+        }];
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &entry2,
+                    payloads: &tampered_payloads,
+                    snapshot: None,
+                    hard_state: Some(&hard_t5),
+                })
+                .is_err(),
+            "tampered payload digest must fail closed"
+        );
+
+        // 6. Reject non-monotonic log entry indices in batch.
+        let bad_order = vec![
+            molten_raft_core::model::ReplicatedEntry::leader_noop(3, 5),
+            molten_raft_core::model::ReplicatedEntry::leader_noop(2, 5),
+        ];
+        assert!(
+            store
+                .persist_step_atomic(&super::RaftStepBatch {
+                    truncate_from: None,
+                    entries: &bad_order,
+                    payloads: &BTreeMap::new(),
+                    snapshot: None,
+                    hard_state: Some(&hard_t5),
+                })
+                .is_err(),
+            "non-monotonic log batch must fail closed"
+        );
+
+        // Prior persisted state must remain completely untouched with zero extra commits!
+        assert_eq!(store.commit_count(), baseline_commits);
+        let loaded = store.load()?;
+        assert_eq!(loaded.hard_state, Some(hard_t5));
+        assert_eq!(loaded.log.len(), 1);
         Ok(())
     }
 }

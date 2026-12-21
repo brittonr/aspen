@@ -1,12 +1,74 @@
 use super::*;
 
+/// Fixed byte length of a compact BLAKE3 digest acknowledgement frame (32 bytes).
+pub const COMPACT_DIGEST_ACK_BYTES: usize = blake3::OUT_LEN;
+
+/// Resolve a validated [`molten_transport_fabric::transport::MeshRelayPolicy`] into an
+/// [`iroh::RelayMode`], failing closed on any empty, malformed, or non-HTTPS self-hosted URL.
+pub fn resolve_iroh_relay_mode(
+    policy: &molten_transport_fabric::transport::MeshRelayPolicy,
+) -> molten_node_host::error::Result<iroh::RelayMode> {
+    match policy {
+        molten_transport_fabric::transport::MeshRelayPolicy::Disabled => Ok(iroh::RelayMode::Disabled),
+        molten_transport_fabric::transport::MeshRelayPolicy::SelfHosted { .. } => {
+            let canonical_urls = policy.validate()?;
+            let mut relay_urls = Vec::with_capacity(canonical_urls.len());
+            for raw in canonical_urls {
+                let parsed: iroh::RelayUrl = raw.parse().map_err(error)?;
+                if parsed.scheme() != "https" {
+                    return Err(molten_node_host::error::Failure::invalid_harness(
+                        "self-hosted mesh relay URL must resolve to https scheme",
+                    ));
+                }
+                relay_urls.push(parsed);
+            }
+            Ok(iroh::RelayMode::custom(relay_urls))
+        }
+    }
+}
+
+/// Compute the 32-byte compact BLAKE3 digest acknowledgement for `payload`.
+#[must_use]
+pub(crate) fn compute_compact_digest_ack(payload: &[u8]) -> [u8; COMPACT_DIGEST_ACK_BYTES] {
+    *blake3::hash(payload).as_bytes()
+}
+
+/// Verify a compact BLAKE3 digest acknowledgement in constant time.
+pub(crate) fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> molten_node_host::error::Result<()> {
+    let ack_bytes: [u8; COMPACT_DIGEST_ACK_BYTES] = ack.try_into().map_err(|_| {
+        molten_node_host::error::Failure::invalid_harness("cross-process acknowledgement digest length mismatch")
+    })?;
+    let expected = blake3::hash(payload);
+    if expected != blake3::Hash::from_bytes(ack_bytes) {
+        return Err(molten_node_host::error::Failure::invalid_harness("cross-process acknowledgement digest mismatch"));
+    }
+    Ok(())
+}
+
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(super) async fn bind_explicit_endpoint(
     bind_addr: std::net::SocketAddr,
     capability: EndpointCapability,
     alpn: &[u8],
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
+    bind_explicit_endpoint_with_relay(
+        bind_addr,
+        capability,
+        alpn,
+        &molten_transport_fabric::transport::MeshRelayPolicy::Disabled,
+    )
+    .await
+}
+
+pub(super) async fn bind_explicit_endpoint_with_relay(
+    bind_addr: std::net::SocketAddr,
+    capability: EndpointCapability,
+    alpn: &[u8],
+    relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
+) -> molten_node_host::error::Result<iroh::Endpoint> {
+    let relay_mode = resolve_iroh_relay_mode(relay_policy)?;
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
-        .relay_mode(iroh::RelayMode::Disabled)
+        .relay_mode(relay_mode)
         // Explicit binds (loopback or one admitted unicast IP) never request router port mappings.
         .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()

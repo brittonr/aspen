@@ -97,7 +97,7 @@ impl StageNameSource for SnapshotStageNames {
 /// Publish one snapshot payload under its content-addressed name, returning
 /// how publication ended and, when nothing committed, the primitive failure.
 // r[impl molten.fabric_durability.snapshot_publication]
-fn publish_snapshot_payload(
+pub(super) fn publish_snapshot_payload(
     root: &molten_local_materialization::local_store::DurableStoreRoot,
     source: &PublicationSource,
     content_ref: &str,

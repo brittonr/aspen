@@ -45,10 +45,14 @@ use tokio::sync::oneshot;
 use crate::identity::MoltenRaftIdentity;
 use crate::identity::content_ref_bytes;
 use crate::identity::labeled_ref;
+use crate::store::AtomicSnapshotWrite;
 use crate::store::PersistedHardState;
 use crate::store::PersistedRebuildCause;
+use crate::store::RaftStepBatch;
 use crate::store::RedbRaftStore;
 use crate::transport::IrohRaftTransport;
+use crate::transport::MeshRelayPolicy;
+use crate::transport::PeerPoolLimits;
 use crate::transport::TransportCounters;
 use crate::wire::ClusterKey;
 use crate::wire::GenesisSeedPayload;
@@ -195,6 +199,9 @@ pub struct RaftNodeConfig {
     /// When `true`, an empty Redb store enters `RebuildCause::EmptyStart`
     /// so a wiped disk rebuilds from peers before voting again.
     pub rebuild_on_empty: bool,
+    /// Explicit, validated relay roaming policy (`Disabled` for direct LAN fast-path or
+    /// `SelfHosted { relay_urls }` for NAT/WAN traversal via `mesh-relay-v1`).
+    pub relay_policy: MeshRelayPolicy,
 }
 
 /// Receipt of one committed and locally applied client command.
@@ -515,11 +522,13 @@ impl RaftNode {
         let isolated = Arc::new(AtomicBool::new(false));
         let shutdown = Arc::new(AtomicBool::new(false));
 
-        let (transport, ingress_rx) = IrohRaftTransport::bind(
+        let (transport, ingress_rx) = IrohRaftTransport::bind_with_relay_policy(
             &config.node_id,
             config.listen_addr,
             &config.peers,
             config.key.clone(),
+            &config.relay_policy,
+            PeerPoolLimits::default(),
             Arc::clone(&isolated),
             Arc::clone(&shutdown),
         )
@@ -716,19 +725,7 @@ struct PendingProposal {
 
 trait RaftStorageBackend {
     fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError>;
-    fn persist_entries(
-        &self,
-        truncate_from: Option<u64>,
-        entries: &[ReplicatedEntry],
-        payloads: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<(), RuntimeError>;
-    fn persist_snapshot(
-        &self,
-        snapshot: &ReplicaSnapshot,
-        bytes: &[u8],
-        is_suffix_retained: bool,
-        hard_state: &PersistedHardState,
-    ) -> Result<(), RuntimeError>;
+    fn persist_step_atomic(&self, batch: &RaftStepBatch<'_>) -> Result<(), RuntimeError>;
     fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, RuntimeError>;
     fn load_genesis_seed(&self) -> Result<Option<GenesisSeedPayload>, RuntimeError>;
     fn save_genesis_seed(&self, seed: &GenesisSeedPayload, hard_state: &PersistedHardState)
@@ -748,23 +745,9 @@ impl RaftStorageBackend for RedbRaftStore {
         Self::save_hard_state(self, hard_state)
     }
 
-    fn persist_entries(
-        &self,
-        truncate_from: Option<u64>,
-        entries: &[ReplicatedEntry],
-        payloads: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<(), RuntimeError> {
-        Self::persist_entries(self, truncate_from, entries, payloads)
-    }
-
-    fn persist_snapshot(
-        &self,
-        snapshot: &ReplicaSnapshot,
-        bytes: &[u8],
-        is_suffix_retained: bool,
-        hard_state: &PersistedHardState,
-    ) -> Result<(), RuntimeError> {
-        Self::persist_snapshot(self, snapshot, bytes, is_suffix_retained, hard_state)
+    fn persist_step_atomic(&self, batch: &RaftStepBatch<'_>) -> Result<(), RuntimeError> {
+        let _commits = Self::persist_step_atomic(self, batch)?;
+        Ok(())
     }
 
     fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, RuntimeError> {
@@ -1009,11 +992,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
             apply_replica_event(&self.replica, ReplicaEvent::TransferLeadership { target_id }, &self.identity)
                 .map_err(|err| RuntimeError::Config(format!("transfer leadership denied: {err:?}")))?;
         let (persistence_effects, post_persist_effects) = partition_effects(transition.effects);
-        for effect in persistence_effects {
-            if let Err(err) = self.execute_persistence_effect(&transition.next, effect) {
-                self.halt_on_storage_error(&err);
-                return Err(err);
-            }
+        if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
+            self.halt_on_storage_error(&err);
+            return Err(err);
         }
         self.replica = transition.next;
         self.replica.last_applied = self.verified_last_applied;
@@ -1199,11 +1180,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 // `ReplicaEffect::Send` network frame. Any storage error aborts the step
                 // immediately and fences this replica (`storage_halted`).
                 let (persistence_effects, post_persist_effects) = partition_effects(transition.effects);
-                for effect in persistence_effects {
-                    if let Err(err) = self.execute_persistence_effect(&transition.next, effect) {
-                        self.halt_on_storage_error(&err);
-                        return;
-                    }
+                if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
+                    self.halt_on_storage_error(&err);
+                    return;
                 }
 
                 self.replica = transition.next;
@@ -1235,75 +1214,109 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         }
     }
 
-    fn execute_persistence_effect(
+    fn execute_persistence_batch(
         &mut self,
         next_replica: &ReplicaState,
-        effect: ReplicaEffect,
+        effects: Vec<ReplicaEffect>,
     ) -> Result<(), RuntimeError> {
-        match effect {
-            ReplicaEffect::PersistHardState {
-                term,
-                voted_for,
-                is_recovery_required,
-            } => {
-                let hard = self.hard_state_snapshot_for(next_replica, term, voted_for, is_recovery_required);
-                self.store.save_hard_state(&hard)
+        if effects.is_empty() {
+            return Ok(());
+        }
+        let mut truncate_from: Option<u64> = None;
+        let mut entries: Vec<ReplicatedEntry> = Vec::new();
+        let mut snapshot_effect: Option<(ReplicaSnapshot, bool)> = None;
+        let mut hard_state: Option<PersistedHardState> = None;
+
+        for effect in effects {
+            match effect {
+                ReplicaEffect::PersistEntries {
+                    truncate_from: tf,
+                    entries: batch_entries,
+                } => {
+                    if let Some(idx) = tf {
+                        truncate_from = Some(truncate_from.map_or(idx, |prev| prev.min(idx)));
+                    }
+                    entries.extend(batch_entries);
+                }
+                ReplicaEffect::FlushLog { .. } => {}
+                ReplicaEffect::PersistSnapshot {
+                    snapshot,
+                    is_suffix_retained,
+                } => {
+                    snapshot_effect = Some((snapshot, is_suffix_retained));
+                    hard_state = Some(self.hard_state_snapshot_for(
+                        next_replica,
+                        next_replica.current_term,
+                        next_replica.voted_for.clone(),
+                        matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    ));
+                }
+                ReplicaEffect::PersistHardState {
+                    term,
+                    voted_for,
+                    is_recovery_required,
+                } => {
+                    hard_state =
+                        Some(self.hard_state_snapshot_for(next_replica, term, voted_for, is_recovery_required));
+                }
+                ReplicaEffect::PersistRebuildMarker { .. } | ReplicaEffect::PersistCommit { .. } => {
+                    hard_state = Some(self.hard_state_snapshot_for(
+                        next_replica,
+                        next_replica.current_term,
+                        next_replica.voted_for.clone(),
+                        matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    ));
+                }
+                _ => {}
             }
-            ReplicaEffect::PersistRebuildMarker { .. } => {
-                let hard = self.hard_state_snapshot_for(
-                    next_replica,
-                    next_replica.current_term,
-                    next_replica.voted_for.clone(),
-                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
-                );
-                self.store.save_hard_state(&hard)
-            }
-            ReplicaEffect::PersistEntries { truncate_from, entries } => {
-                self.store.persist_entries(truncate_from, &entries, &self.payloads)
-            }
-            ReplicaEffect::FlushLog { .. } => Ok(()),
-            ReplicaEffect::PersistCommit { .. } => {
-                let hard = self.hard_state_snapshot_for(
-                    next_replica,
-                    next_replica.current_term,
-                    next_replica.voted_for.clone(),
-                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
-                );
-                self.store.save_hard_state(&hard)
-            }
-            ReplicaEffect::PersistSnapshot {
-                snapshot,
-                is_suffix_retained,
-            } => {
-                let loaded_bytes = if self.pending_snapshot_bytes.is_none() {
-                    self.store.load_snapshot_bytes()?
-                } else {
-                    None
-                };
-                let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) else {
+        }
+
+        if truncate_from.is_none() && entries.is_empty() && snapshot_effect.is_none() && hard_state.is_none() {
+            return Ok(());
+        }
+
+        let loaded_snapshot_bytes = if snapshot_effect.is_some() && self.pending_snapshot_bytes.is_none() {
+            self.store.load_snapshot_bytes()?
+        } else {
+            None
+        };
+
+        let snapshot_write = match &snapshot_effect {
+            Some((snapshot, retain_suffix)) => {
+                let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_snapshot_bytes.as_deref()) else {
                     return Err(RuntimeError::Storage(format!(
                         "cannot persist snapshot at index {}: snapshot bytes unavailable",
                         snapshot.last_included_index
                     )));
                 };
-                let hard = self.hard_state_snapshot_for(
-                    next_replica,
-                    next_replica.current_term,
-                    next_replica.voted_for.clone(),
-                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
-                );
-                self.store.persist_snapshot(&snapshot, bytes, is_suffix_retained, &hard)?;
-                let referenced: BTreeSet<String> = next_replica
-                    .log
-                    .iter()
-                    .filter(|entry| !entry.is_leader_noop())
-                    .map(|entry| entry.command_ref.clone())
-                    .collect();
-                self.payloads.retain(|command_ref, _| referenced.contains(command_ref));
-                Ok(())
+                Some(AtomicSnapshotWrite {
+                    snapshot,
+                    bytes,
+                    retain_suffix: *retain_suffix,
+                })
             }
-            _ => Ok(()),
+            None => None,
+        };
+
+        let batch = RaftStepBatch {
+            truncate_from,
+            entries: &entries,
+            payloads: &self.payloads,
+            snapshot: snapshot_write,
+            hard_state: hard_state.as_ref(),
+        };
+        self.store.persist_step_atomic(&batch)?;
+
+        if snapshot_effect.is_some() {
+            let referenced: BTreeSet<String> = next_replica
+                .log
+                .iter()
+                .filter(|entry| !entry.is_leader_noop())
+                .map(|entry| entry.command_ref.clone())
+                .collect();
+            self.payloads.retain(|command_ref, _| referenced.contains(command_ref));
         }
+        Ok(())
     }
 
     fn execute_post_persist_effect(&mut self, effect: ReplicaEffect) {
@@ -2045,30 +2058,22 @@ mod unit_tests {
             Ok(())
         }
 
-        fn persist_entries(
-            &self,
-            _truncate_from: Option<u64>,
-            _entries: &[ReplicatedEntry],
-            _payloads: &BTreeMap<String, Vec<u8>>,
-        ) -> Result<(), super::RuntimeError> {
-            if let Ok(mut guard) = self.op_log.lock() {
-                guard.push("persist_entries");
+        fn persist_step_atomic(&self, batch: &super::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
+            if batch.truncate_from.is_some() || !batch.entries.is_empty() {
+                if let Ok(mut guard) = self.op_log.lock() {
+                    guard.push("persist_entries");
+                }
+                if self.fail_persist_entries.load(std::sync::atomic::Ordering::Acquire) {
+                    return Err(super::RuntimeError::Storage("injected disk failure on persist_entries".to_owned()));
+                }
             }
-            if self.fail_persist_entries.load(std::sync::atomic::Ordering::Acquire) {
-                return Err(super::RuntimeError::Storage("injected disk failure on persist_entries".to_owned()));
-            }
-            Ok(())
-        }
-
-        fn persist_snapshot(
-            &self,
-            _snapshot: &ReplicaSnapshot,
-            _bytes: &[u8],
-            _is_suffix_retained: bool,
-            _hard_state: &PersistedHardState,
-        ) -> Result<(), super::RuntimeError> {
-            if let Ok(mut guard) = self.op_log.lock() {
+            if batch.snapshot.is_some()
+                && let Ok(mut guard) = self.op_log.lock()
+            {
                 guard.push("persist_snapshot");
+            }
+            if let Some(hard_state) = batch.hard_state {
+                self.save_hard_state(hard_state)?;
             }
             Ok(())
         }
@@ -2187,6 +2192,7 @@ mod unit_tests {
             preferred_leader: None,
             bootstrap_mode: super::BootstrapMode::Immediate,
             rebuild_on_empty: false,
+            relay_policy: super::MeshRelayPolicy::Disabled,
         };
         let identity = MoltenRaftIdentity;
         let group_binding_ref = labeled_ref("group", &config.group_name);

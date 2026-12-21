@@ -5,18 +5,38 @@ impl Listener {
     // r[impl molten.fabric_transport.cross_process_session]
     pub async fn bind(input: ListenerInput) -> molten_node_host::error::Result<Self> {
         validate_listener_input(&input)?;
-        Self::bind_admitted(input, None).await
+        Self::bind_admitted_with_relay(input, None, &molten_transport_fabric::transport::MeshRelayPolicy::Disabled)
+            .await
+    }
+
+    /// Bind a cross-process listener with an explicit, validated
+    /// [`molten_transport_fabric::transport::MeshRelayPolicy`] for roaming NAT/WAN traversal.
+    pub async fn bind_with_relay_policy(
+        input: ListenerInput,
+        relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
+    ) -> molten_node_host::error::Result<Self> {
+        validate_listener_input(&input)?;
+        Self::bind_admitted_with_relay(input, None, relay_policy).await
     }
 
     pub(super) async fn bind_admitted(
         input: ListenerInput,
         direct: Option<&DirectStreamBounds>,
     ) -> molten_node_host::error::Result<Self> {
+        Self::bind_admitted_with_relay(input, direct, &molten_transport_fabric::transport::MeshRelayPolicy::Disabled)
+            .await
+    }
+
+    pub(super) async fn bind_admitted_with_relay(
+        input: ListenerInput,
+        direct: Option<&DirectStreamBounds>,
+        relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
+    ) -> molten_node_host::error::Result<Self> {
         let alpn = input.protocol.alpn.as_bytes().to_vec();
         let bind = input.capability.bind_evidence(input.bind_addr);
         let endpoint = match direct {
             Some(bounds) => direct::bind_endpoint(input.bind_addr, input.capability, &alpn, bounds).await?,
-            None => bind_explicit_endpoint(input.bind_addr, input.capability, &alpn).await?,
+            None => bind_explicit_endpoint_with_relay(input.bind_addr, input.capability, &alpn, relay_policy).await?,
         };
         let endpoint_addr = endpoint.addr();
         let locators = endpoint_locators(&endpoint_addr)?;

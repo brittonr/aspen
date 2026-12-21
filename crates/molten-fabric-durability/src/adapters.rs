@@ -23,6 +23,8 @@ use super::*;
 
 #[path = "parts/adapters/codec/driver.rs"]
 mod driver;
+#[path = "parts/adapters/redb/group_commit.rs"]
+mod group_commit;
 #[path = "parts/adapters/codec/logcodec.rs"]
 mod logcodec;
 #[path = "parts/adapters/redb/persist.rs"]
@@ -42,6 +44,9 @@ mod types;
 #[path = "parts/adapters/codec/wire.rs"]
 mod wire;
 
+pub use self::group_commit::DurableHardState;
+pub use self::group_commit::GroupCommitBatch;
+pub use self::group_commit::GroupCommitReceipt;
 use self::logcodec::*;
 use self::persist::*;
 pub use self::publish::PublicationIoFactory;

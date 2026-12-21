@@ -15,6 +15,7 @@ pub(super) const CLIENT_ENDPOINT_REBIND_PAUSE: std::time::Duration = std::time::
 pub struct ClientEndpoint {
     pub(super) bind_addr: std::net::SocketAddr,
     pub(super) capability: EndpointCapability,
+    pub(super) relay_policy: molten_transport_fabric::transport::MeshRelayPolicy,
     pub(super) endpoint: std::sync::Arc<tokio::sync::Mutex<Option<iroh::Endpoint>>>,
 }
 
@@ -24,6 +25,7 @@ impl std::fmt::Debug for ClientEndpoint {
             .debug_struct("IrohClientEndpoint")
             .field("bind_addr", &self.bind_addr)
             .field("capability", &self.capability)
+            .field("relay_policy", &self.relay_policy)
             .field("is_bound", &self.endpoint.try_lock().ok().map(|endpoint| endpoint.is_some()))
             .finish()
     }
@@ -36,7 +38,18 @@ impl ClientEndpoint {
         bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
     ) -> molten_node_host::error::Result<Self> {
+        Self::with_relay_policy(bind_addr, capability, molten_transport_fabric::transport::MeshRelayPolicy::Disabled)
+    }
+
+    /// An unbound client endpoint with an explicit, validated
+    /// [`molten_transport_fabric::transport::MeshRelayPolicy`].
+    pub fn with_relay_policy(
+        bind_addr: std::net::SocketAddr,
+        capability: EndpointCapability,
+        relay_policy: molten_transport_fabric::transport::MeshRelayPolicy,
+    ) -> molten_node_host::error::Result<Self> {
         molten_preserves_shell::validate_content_ref(capability.capability_ref())?;
+        let _validated = relay_policy.validate()?;
         if !capability.permits_client_bind(bind_addr) {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "cross-process Iroh client requires an explicit loopback bind or its admitted unicast bind",
@@ -45,12 +58,18 @@ impl ClientEndpoint {
         Ok(Self {
             bind_addr,
             capability,
+            relay_policy,
             endpoint: std::sync::Arc::new(tokio::sync::Mutex::new(None)),
         })
     }
 
     pub const fn bind_addr(&self) -> std::net::SocketAddr {
         self.bind_addr
+    }
+
+    /// The validated relay roaming policy configured on this client endpoint.
+    pub const fn relay_policy(&self) -> &molten_transport_fabric::transport::MeshRelayPolicy {
+        &self.relay_policy
     }
 
     /// Whether `input` dials from this endpoint's address with this endpoint's capability.
@@ -99,7 +118,7 @@ impl ClientEndpoint {
             return Ok(endpoint.clone());
         }
         *bound = None;
-        let endpoint = bind_client_endpoint(self.bind_addr, &self.capability, timeout).await?;
+        let endpoint = bind_client_endpoint(self.bind_addr, &self.capability, &self.relay_policy, timeout).await?;
         *bound = Some(endpoint.clone());
         Ok(endpoint)
     }
@@ -134,12 +153,13 @@ impl ClientEndpoint {
 pub(super) async fn bind_client_endpoint(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
+    relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
     timeout: std::time::Duration,
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
     let mut last_failure = String::from("the bind deadline passed during the first attempt");
     let attempts = async {
         for attempt in 1..=MAX_CLIENT_ENDPOINT_BINDS {
-            match bind_client_endpoint_once(bind_addr, capability).await {
+            match bind_client_endpoint_once(bind_addr, capability, relay_policy).await {
                 Ok(endpoint) => return Some(endpoint),
                 Err(failure) => last_failure = format!("attempt {attempt}: {failure}"),
             }
@@ -159,9 +179,11 @@ pub(super) async fn bind_client_endpoint(
 pub(super) async fn bind_client_endpoint_once(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
+    relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
+    let relay_mode = resolve_iroh_relay_mode(relay_policy)?;
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
-        .relay_mode(iroh::RelayMode::Disabled)
+        .relay_mode(relay_mode)
         .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(bind_addr)

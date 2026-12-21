@@ -82,7 +82,8 @@ where
     .next;
     let request_ref = derive_request_ref(&payload)?;
     molten_preserves_shell::validate_content_ref(&request_ref)?;
-    write_bounded_frame(&mut send, &payload, session.resources.max_frame_bytes, timeout).await?;
+    let compact_ack = compute_compact_digest_ack(&payload);
+    write_bounded_frame(&mut send, &compact_ack, COMPACT_DIGEST_ACK_BYTES as u64, timeout).await?;
     tokio::time::timeout(timeout, connection.closed())
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("cross-process peer close timed out"))?;
@@ -196,12 +197,8 @@ pub(super) async fn run_client_frame(
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("cross-process stream open timed out"))?
         .map_err(error)?;
     write_bounded_frame(&mut send, payload, session.resources.max_frame_bytes, timeout).await?;
-    let acknowledgement = read_bounded_frame(&mut receive, session.resources.max_frame_bytes, timeout).await?;
-    if acknowledgement != payload {
-        return Err(molten_node_host::error::Failure::invalid_harness(
-            "cross-process acknowledgement payload mismatch",
-        ));
-    }
+    let acknowledgement = read_bounded_frame(&mut receive, COMPACT_DIGEST_ACK_BYTES as u64, timeout).await?;
+    verify_compact_digest_ack(payload, &acknowledgement)?;
     *session = apply_cross_process_session_command(session, &CrossProcessSessionCommand::AcknowledgeFrame {
         payload_bytes,
         callback_generation: generation,
