@@ -87,7 +87,9 @@ pub(super) fn install_snapshot(
         snapshot: snapshot.clone(),
         is_suffix_retained,
     });
-    transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
+    if transition.next.member_role.applies_state_machine() {
+        transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
+    }
     Ok(())
 }
 

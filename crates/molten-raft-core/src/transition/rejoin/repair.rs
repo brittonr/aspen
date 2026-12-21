@@ -208,11 +208,15 @@ fn admit(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
         transition.next.commit_index = commit_index;
         transition.next.last_applied = commit_index;
         record_completed_requests(&mut transition.next, &entries);
-        transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
+        if transition.next.member_role.applies_state_machine() {
+            transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
+        }
     }
     // Persist a self vote as a conservative fence: an older vote may have been lost.
     // The next campaign advances the term before granting any voting authority.
-    transition.next.voted_for = Some(transition.next.node_id.clone());
+    if transition.next.member_role.counts_for_quorum() {
+        transition.next.voted_for = Some(transition.next.node_id.clone());
+    }
     transition.persist_hard_state = true;
     transition.next.rejoin = ReplicaRejoin::VoteFenced {
         through_term: transition.next.current_term,

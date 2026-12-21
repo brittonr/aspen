@@ -1020,7 +1020,7 @@ fn parse_and_validate_npkg_v3_sections<'a>(
     if payload_digest != payload_blake3 {
         return Err(super::invalid("npkg v3 payload_blake3 digest mismatch"));
     }
-    if artifact_blake3 != [0u8; 32] && artifact_blake3 != payload_digest {
+    if artifact_blake3 != payload_digest {
         return Err(super::invalid("npkg v3 artifact_blake3 does not match payload digest"));
     }
     if *blake3::hash(exec_text).as_bytes() != exec_text_blake3 {

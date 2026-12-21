@@ -13,6 +13,14 @@ pub(super) fn validate_replica_state(
     if !matches!(state.rejoin, ReplicaRejoin::Voter) && state.role != ReplicaRole::Follower {
         return Err(crate::denial::ReplicaError::Denied("recovering Raft participant cannot campaign or lead"));
     }
+    if !state.member_role.may_initiate_election() && (state.role != ReplicaRole::Follower || state.pre_vote.is_some()) {
+        return Err(crate::denial::ReplicaError::Denied(
+            "non-voter or witness Raft member must remain Follower without PreVote state",
+        ));
+    }
+    if !state.member_role.counts_for_quorum() && state.voted_for.is_some() {
+        return Err(crate::denial::ReplicaError::Denied("non-voting Raft learner cannot record a vote"));
+    }
     if state.membership.voter_count().is_none() || !state.membership.voters.contains(&state.node_id) {
         return Err(crate::denial::ReplicaError::Denied("Raft state has invalid static membership"));
     }

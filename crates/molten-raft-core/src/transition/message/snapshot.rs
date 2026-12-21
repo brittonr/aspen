@@ -83,7 +83,9 @@ fn install(transition: &mut MessagePlan<'_>, snapshot: ReplicaSnapshot) -> crate
         snapshot: snapshot.clone(),
         is_suffix_retained: has_matching_boundary,
     });
-    transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
+    if transition.next.member_role.applies_state_machine() {
+        transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
+    }
     Ok(())
 }
 

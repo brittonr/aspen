@@ -1048,17 +1048,18 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 if frame_term >= self.replica.current_term {
                     match self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
                         Ok(()) => {
-                            self.seeded = true;
-                            self.snapshots_installed = self.snapshots_installed.saturating_add(1);
-                            self.has_genesis_seed = true;
                             let hard = self.hard_state_snapshot(
                                 self.replica.current_term,
                                 self.replica.voted_for.clone(),
                                 matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
                             );
                             if let Err(err) = self.store.save_genesis_seed(seed, &hard) {
-                                self.last_error = Some(err.to_string());
+                                self.halt_on_storage_error(&err);
+                                return;
                             }
+                            self.seeded = true;
+                            self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            self.has_genesis_seed = true;
                         }
                         Err(err) => {
                             self.last_error = Some(format!("genesis seed install failed: {err}"));
@@ -1279,15 +1280,19 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 } else {
                     None
                 };
-                if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
-                    let hard = self.hard_state_snapshot_for(
-                        next_replica,
-                        next_replica.current_term,
-                        next_replica.voted_for.clone(),
-                        matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
-                    );
-                    self.store.persist_snapshot(&snapshot, bytes, is_suffix_retained, &hard)?;
-                }
+                let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) else {
+                    return Err(RuntimeError::Storage(format!(
+                        "cannot persist snapshot at index {}: snapshot bytes unavailable",
+                        snapshot.last_included_index
+                    )));
+                };
+                let hard = self.hard_state_snapshot_for(
+                    next_replica,
+                    next_replica.current_term,
+                    next_replica.voted_for.clone(),
+                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
+                );
+                self.store.persist_snapshot(&snapshot, bytes, is_suffix_retained, &hard)?;
                 let referenced: BTreeSet<String> = next_replica
                     .log
                     .iter()
@@ -1526,10 +1531,10 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                         &bytes,
                         &hard,
                     ) {
-                        self.last_error = Some(err.to_string());
-                    } else {
-                        self.has_genesis_seed = true;
+                        self.halt_on_storage_error(&err);
+                        return;
                     }
+                    self.has_genesis_seed = true;
                 }
                 self.pending_snapshot_bytes = Some(bytes);
                 self.needs_genesis_snapshot = false;
@@ -1688,19 +1693,29 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
 }
 
 fn partition_effects(effects: Vec<ReplicaEffect>) -> (Vec<ReplicaEffect>, Vec<ReplicaEffect>) {
-    let mut persistence = Vec::with_capacity(effects.len());
+    // Crash-safe durability order:
+    // 1. Log entries & flushes (`PersistEntries`, `FlushLog`) so log indexes exist on disk before any
+    //    commit_index or hard state referencing them is persisted.
+    // 2. Snapshots (`PersistSnapshot`) so compacted prefixes are durable before metadata commits.
+    // 3. Hard state & commit markers (`PersistRebuildMarker`, `PersistHardState`, `PersistCommit`).
+    let mut entries_and_flush = Vec::new();
+    let mut snapshots = Vec::new();
+    let mut hard_state_and_commit = Vec::new();
     let mut post_persist = Vec::with_capacity(effects.len());
     for effect in effects {
         match effect {
-            ReplicaEffect::PersistHardState { .. }
-            | ReplicaEffect::PersistRebuildMarker { .. }
-            | ReplicaEffect::PersistEntries { .. }
-            | ReplicaEffect::FlushLog { .. }
-            | ReplicaEffect::PersistCommit { .. }
-            | ReplicaEffect::PersistSnapshot { .. } => persistence.push(effect),
+            ReplicaEffect::PersistEntries { .. } | ReplicaEffect::FlushLog { .. } => entries_and_flush.push(effect),
+            ReplicaEffect::PersistSnapshot { .. } => snapshots.push(effect),
+            ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistCommit { .. } => hard_state_and_commit.push(effect),
             other => post_persist.push(other),
         }
     }
+    let mut persistence = Vec::with_capacity(entries_and_flush.len() + snapshots.len() + hard_state_and_commit.len());
+    persistence.extend(entries_and_flush);
+    persistence.extend(snapshots);
+    persistence.extend(hard_state_and_commit);
     (persistence, post_persist)
 }
 
@@ -1991,20 +2006,36 @@ mod unit_tests {
 
     struct FaultStore {
         fail_hard_state: std::sync::atomic::AtomicBool,
+        fail_persist_entries: std::sync::atomic::AtomicBool,
         saved_hard_states: Mutex<Vec<PersistedHardState>>,
+        op_log: Mutex<Vec<&'static str>>,
     }
 
     impl FaultStore {
         fn new(fail_hard_state: bool) -> Self {
             Self {
                 fail_hard_state: std::sync::atomic::AtomicBool::new(fail_hard_state),
+                fail_persist_entries: std::sync::atomic::AtomicBool::new(false),
                 saved_hard_states: Mutex::new(Vec::new()),
+                op_log: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn failing_entries() -> Self {
+            Self {
+                fail_hard_state: std::sync::atomic::AtomicBool::new(false),
+                fail_persist_entries: std::sync::atomic::AtomicBool::new(true),
+                saved_hard_states: Mutex::new(Vec::new()),
+                op_log: Mutex::new(Vec::new()),
             }
         }
     }
 
     impl super::RaftStorageBackend for FaultStore {
         fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), super::RuntimeError> {
+            if let Ok(mut guard) = self.op_log.lock() {
+                guard.push("save_hard_state");
+            }
             if self.fail_hard_state.load(std::sync::atomic::Ordering::Acquire) {
                 return Err(super::RuntimeError::Storage("injected disk failure on save_hard_state".to_owned()));
             }
@@ -2020,6 +2051,12 @@ mod unit_tests {
             _entries: &[ReplicatedEntry],
             _payloads: &BTreeMap<String, Vec<u8>>,
         ) -> Result<(), super::RuntimeError> {
+            if let Ok(mut guard) = self.op_log.lock() {
+                guard.push("persist_entries");
+            }
+            if self.fail_persist_entries.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(super::RuntimeError::Storage("injected disk failure on persist_entries".to_owned()));
+            }
             Ok(())
         }
 
@@ -2030,6 +2067,9 @@ mod unit_tests {
             _is_suffix_retained: bool,
             _hard_state: &PersistedHardState,
         ) -> Result<(), super::RuntimeError> {
+            if let Ok(mut guard) = self.op_log.lock() {
+                guard.push("persist_snapshot");
+            }
             Ok(())
         }
 
@@ -2351,6 +2391,94 @@ mod unit_tests {
         assert_eq!(driver_b.applied_commits, 0);
         assert_eq!(driver_b.replica.last_applied, 0);
         assert_eq!(driver_b.verified_last_applied, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn higher_term_append_entries_persists_entries_before_hard_state_and_halts_on_entry_failure() -> Result<(), String>
+    {
+        let payload = b"cmd-ordered".to_vec();
+        let cmd_ref = crate::identity::content_ref_bytes(&payload);
+        let entry = ReplicatedEntry {
+            index: 1,
+            term: 1,
+            request_ref: labeled_ref("req", "ordered-1"),
+            command_ref: cmd_ref.clone(),
+            command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+        };
+
+        // Case A: Higher-term AppendEntries with entries + leader_commit must execute
+        // `persist_entries` strictly BEFORE `save_hard_state` (crash-safe durability order).
+        let store_ok = FaultStore::new(false);
+        let transport_ok = RecordingTransport::new();
+        let sm_ok = std::sync::Arc::new(FaultStateMachine::new(None));
+        let mut driver_ok = test_driver(store_ok, transport_ok, sm_ok)?;
+        driver_ok.payloads.insert(cmd_ref.clone(), payload.clone());
+        let append_ok = molten_raft_core::model::ReplicaMessageEnvelope {
+            group_binding_ref: driver_ok.replica.profile.group_binding_ref.clone(),
+            service_generation: super::SERVICE_GENERATION,
+            from: "node-b".to_owned(),
+            to: "node-a".to_owned(),
+            message: molten_raft_core::model::Message::AppendEntries {
+                term: 1,
+                leader_id: "node-b".to_owned(),
+                prev_log_index: 0,
+                prev_log_term: 0,
+                entries: vec![entry.clone()],
+                leader_commit: 1,
+                config_epoch: super::CONFIG_EPOCH,
+                fencing_epoch: super::FENCING_EPOCH,
+            },
+        };
+        driver_ok.step(molten_raft_core::model::ReplicaEvent::Message { envelope: append_ok });
+        assert!(driver_ok.storage_halted.is_none(), "healthy persist must not halt");
+        let ops = driver_ok.store.op_log.lock().map_err(|_| "op_log lock poisoned".to_owned())?.clone();
+        let entries_pos = ops
+            .iter()
+            .position(|op| *op == "persist_entries")
+            .ok_or_else(|| "expected persist_entries to be called".to_owned())?;
+        let hard_pos = ops
+            .iter()
+            .position(|op| *op == "save_hard_state")
+            .ok_or_else(|| "expected save_hard_state to be called".to_owned())?;
+        assert!(
+            entries_pos < hard_pos,
+            "persist_entries must execute BEFORE save_hard_state (observed op order: {ops:?})"
+        );
+
+        // Case B: Failure in `persist_entries` must abort BEFORE `save_hard_state`, emit ZERO
+        // Send envelopes, leave replica uncommitted, and latch `storage_halted`.
+        let store_fail = FaultStore::failing_entries();
+        let transport_fail = RecordingTransport::new();
+        let sm_fail = std::sync::Arc::new(FaultStateMachine::new(None));
+        let mut driver_fail = test_driver(store_fail, transport_fail, sm_fail)?;
+        driver_fail.payloads.insert(cmd_ref, payload);
+        let append_fail = molten_raft_core::model::ReplicaMessageEnvelope {
+            group_binding_ref: driver_fail.replica.profile.group_binding_ref.clone(),
+            service_generation: super::SERVICE_GENERATION,
+            from: "node-b".to_owned(),
+            to: "node-a".to_owned(),
+            message: molten_raft_core::model::Message::AppendEntries {
+                term: 1,
+                leader_id: "node-b".to_owned(),
+                prev_log_index: 0,
+                prev_log_term: 0,
+                entries: vec![entry],
+                leader_commit: 1,
+                config_epoch: super::CONFIG_EPOCH,
+                fencing_epoch: super::FENCING_EPOCH,
+            },
+        };
+        driver_fail.step(molten_raft_core::model::ReplicaEvent::Message { envelope: append_fail });
+        let saved = driver_fail.store.saved_hard_states.lock().map_err(|_| "saved_hard_states lock".to_owned())?;
+        assert!(
+            saved.is_empty(),
+            "save_hard_state must NOT run when persist_entries fails (preventing commit_index > last_log_index)"
+        );
+        assert_eq!(driver_fail.transport.sent_count(), 0, "must emit zero Send frames on persist_entries failure");
+        assert_eq!(driver_fail.replica.current_term, 0, "term must not advance on persist_entries failure");
+        assert_eq!(driver_fail.replica.commit_index, 0, "commit_index must not advance on persist_entries failure");
+        assert!(driver_fail.storage_halted.is_some(), "driver must latch storage_halted");
         Ok(())
     }
 }

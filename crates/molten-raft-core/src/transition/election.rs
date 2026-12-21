@@ -86,6 +86,11 @@ pub(super) fn handle_timeout(
 /// fresh election timer, which `finish_message` arms because the term changed.
 // r[impl molten.consensus.raft_pre_vote]
 pub(super) fn begin_campaign(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
+    if !transition.next.member_role.may_initiate_election() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "non-voter or witness Raft member cannot initiate an election campaign",
+        ));
+    }
     let next = &mut transition.next;
     next.current_term = next
         .current_term
@@ -285,6 +290,9 @@ pub(super) fn handle_timeout_now(
     term: u64,
     leader_id: String,
 ) -> crate::denial::Result<()> {
+    if !transition.next.member_role.may_initiate_election() {
+        return Ok(());
+    }
     if term != transition.next.current_term || from != leader_id || transition.next.role != ReplicaRole::Follower {
         return Ok(());
     }

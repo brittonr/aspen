@@ -1364,7 +1364,7 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     assert!(err.contains("split-brain"), "expected split-brain diagnostic, got: {err}");
 
     // 2. W^X violation: mark PT_LOAD(PF_X) as also writable (PF_W | PF_X) and reseal hashes.
-    let mut wx_violation = valid;
+    let mut wx_violation = valid.clone();
     let p_flags_off = slice0_abs + 64 + 4;
     wx_violation[p_flags_off..p_flags_off + 4].copy_from_slice(&(1u32 | 2u32 | 4u32).to_le_bytes());
     let new_slice0_b3 = blake3::hash(&wx_violation[slice0_abs..slice0_abs + slice0_len]);
@@ -1375,6 +1375,20 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     reseal_npkg_v3_headers(&mut wx_violation);
     let wx_err = format!("{:?}", super::mantle::validate_npkg_v3_bytes(&wx_violation).expect_err("W^X must fail"));
     assert!(wx_err.contains("W^X"), "expected W^X diagnostic, got: {wx_err}");
+
+    // 3. Zeroed `artifact_blake3` bypass: zero bytes [112..144] and reseal extended header digests so
+    //    all header/proof hashes still pass. MUST fail closed (no all-zero escape hatch).
+    let mut zero_artifact = valid;
+    zero_artifact[112..144].fill(0u8);
+    reseal_npkg_v3_headers(&mut zero_artifact);
+    let zero_err = format!(
+        "{:?}",
+        super::mantle::validate_npkg_v3_bytes(&zero_artifact).expect_err("all-zero artifact_blake3 must fail")
+    );
+    assert!(
+        zero_err.contains("artifact_blake3"),
+        "expected artifact_blake3 mismatch diagnostic, got: {zero_err}"
+    );
 }
 
 #[test]

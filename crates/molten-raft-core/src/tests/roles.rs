@@ -4,6 +4,7 @@
 use super::*;
 use crate::admission::MembershipBinding;
 use crate::admission::initial_state_with_role;
+use crate::identity::ReplicaIdentity;
 use crate::transition::apply_replica_event;
 
 #[test]
@@ -288,5 +289,166 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
     assert!(
         !witness_append.effects.iter().any(|e| matches!(e, ReplicaEffect::ApplyCommitted { .. })),
         "witness must NOT emit ApplyCommitted (zero state-machine weight)"
+    );
+}
+
+#[test]
+fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restore() {
+    let mem = membership();
+    let prof = profile();
+    let learner = initial_state_with_role(
+        "node-c".into(),
+        mem.clone(),
+        prof.clone(),
+        MemberRole::Learner,
+        alloc::collections::BTreeMap::new(),
+        &TestIdentity,
+    )
+    .expect("learner initial state");
+    let witness = initial_state_with_role(
+        "node-c".into(),
+        mem,
+        prof,
+        MemberRole::Witness,
+        alloc::collections::BTreeMap::new(),
+        &TestIdentity,
+    )
+    .expect("witness initial state");
+
+    // Advance both Learner and Witness to term 1 via a leader heartbeat from node-a so
+    // TimeoutNow arrives at current_term (term 1) from the current-term leader.
+    let heartbeat = |state: &ReplicaState| {
+        apply_replica_event(
+            state,
+            ReplicaEvent::Message {
+                envelope: role_envelope(state, "node-a", Message::AppendEntries {
+                    term: 1,
+                    leader_id: "node-a".into(),
+                    prev_log_index: 0,
+                    prev_log_term: 0,
+                    entries: alloc::vec::Vec::new(),
+                    leader_commit: 0,
+                    config_epoch: 1,
+                    fencing_epoch: 1,
+                }),
+            },
+            &TestIdentity,
+        )
+        .expect("heartbeat advances replica to term 1")
+        .next
+    };
+    let learner_t1 = heartbeat(&learner);
+    let witness_t1 = heartbeat(&witness);
+    assert_eq!(learner_t1.current_term, 1);
+    assert_eq!(witness_t1.current_term, 1);
+
+    // TimeoutNow on Learner at current term must be a no-op (stays Follower, term unchanged, zero
+    // Sends).
+    let learner_timeout_now = apply_replica_event(
+        &learner_t1,
+        ReplicaEvent::Message {
+            envelope: role_envelope(&learner_t1, "node-a", Message::TimeoutNow {
+                term: 1,
+                leader_id: "node-a".into(),
+                config_epoch: 1,
+                fencing_epoch: 1,
+            }),
+        },
+        &TestIdentity,
+    )
+    .expect("learner ignores TimeoutNow");
+    assert_eq!(learner_timeout_now.next.role, ReplicaRole::Follower);
+    assert_eq!(learner_timeout_now.next.current_term, 1);
+    assert!(learner_timeout_now.next.voted_for.is_none());
+    assert!(
+        !learner_timeout_now.effects.iter().any(|e| matches!(e, ReplicaEffect::Send { .. })),
+        "learner must emit zero Send effects on TimeoutNow"
+    );
+
+    // TimeoutNow on Witness at current term must also be a no-op (stays Follower, term unchanged, zero
+    // Sends).
+    let witness_timeout_now = apply_replica_event(
+        &witness_t1,
+        ReplicaEvent::Message {
+            envelope: role_envelope(&witness_t1, "node-a", Message::TimeoutNow {
+                term: 1,
+                leader_id: "node-a".into(),
+                config_epoch: 1,
+                fencing_epoch: 1,
+            }),
+        },
+        &TestIdentity,
+    )
+    .expect("witness ignores TimeoutNow");
+    assert_eq!(witness_timeout_now.next.role, ReplicaRole::Follower);
+    assert_eq!(witness_timeout_now.next.current_term, 1);
+    assert!(witness_timeout_now.next.voted_for.is_none());
+    assert!(
+        !witness_timeout_now.effects.iter().any(|e| matches!(e, ReplicaEffect::Send { .. })),
+        "witness must emit zero Send effects on TimeoutNow"
+    );
+
+    // InstallSnapshot on Witness must emit PersistSnapshot WITHOUT RestoreApplicationSnapshot.
+    let mut snapshot = ReplicaSnapshot {
+        snapshot_ref: String::new(),
+        group_binding_ref: witness.profile.group_binding_ref.clone(),
+        last_included_index: 5,
+        last_included_term: 1,
+        application_state_ref: test_ref("app-state-5"),
+        completed_requests: alloc::collections::BTreeMap::new(),
+        membership_ref: witness.membership.membership_ref.clone(),
+        config_epoch: witness.membership.config_epoch,
+        fencing_epoch: witness.profile.fencing_epoch,
+    };
+    snapshot.snapshot_ref = TestIdentity.snapshot_ref(&snapshot).expect("snapshot ref");
+    let witness_snap = apply_replica_event(
+        &witness,
+        ReplicaEvent::Message {
+            envelope: role_envelope(&witness, "node-a", Message::InstallSnapshot {
+                term: 1,
+                leader_id: "node-a".into(),
+                snapshot: alloc::boxed::Box::new(snapshot),
+                config_epoch: 1,
+                fencing_epoch: 1,
+            }),
+        },
+        &TestIdentity,
+    )
+    .expect("witness installs snapshot metadata");
+    assert!(
+        witness_snap.effects.iter().any(|e| matches!(e, ReplicaEffect::PersistSnapshot { .. })),
+        "witness must persist snapshot metadata"
+    );
+    assert!(
+        !witness_snap.effects.iter().any(|e| matches!(e, ReplicaEffect::RestoreApplicationSnapshot { .. })),
+        "witness must NOT emit RestoreApplicationSnapshot (zero state-machine weight)"
+    );
+
+    // State validation invariants fail closed on corrupted Learner/Witness states.
+    let mut bad_learner = learner.clone();
+    bad_learner.voted_for = Some("node-a".into());
+    assert!(
+        apply_replica_event(
+            &bad_learner,
+            ReplicaEvent::ElectionTimeout {
+                timer_ref: bad_learner.active_election_timer_ref.clone(),
+            },
+            &TestIdentity,
+        )
+        .is_err(),
+        "learner with recorded voted_for must fail state validation"
+    );
+    let mut bad_witness = witness;
+    bad_witness.role = ReplicaRole::Candidate;
+    assert!(
+        apply_replica_event(
+            &bad_witness,
+            ReplicaEvent::ElectionTimeout {
+                timer_ref: bad_witness.active_election_timer_ref.clone(),
+            },
+            &TestIdentity,
+        )
+        .is_err(),
+        "witness in Candidate role must fail state validation"
     );
 }
