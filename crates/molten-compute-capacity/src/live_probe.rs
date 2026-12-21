@@ -17,6 +17,7 @@ pub use self::snapshot::AccelDeviceSnapshot;
 pub use self::snapshot::CpuSysfsEntry;
 pub use self::snapshot::DrmCardSnapshot;
 pub use self::snapshot::HostSysfsSnapshot;
+pub use self::snapshot::InfinibandDeviceSnapshot;
 pub use self::snapshot::NetLinkSnapshot;
 pub use self::snapshot::NvidiaGpuSnapshot;
 pub use self::snapshot::TenstorrentChipSnapshot;

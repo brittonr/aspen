@@ -116,6 +116,17 @@ pub mod host_fs {
     /// Uses `cap_std::fs::Dir` so enumeration is explicit and sorted deterministically.
     #[must_use]
     pub fn list_dir_names_sorted(path: &Path, max_entries: usize) -> Vec<String> {
+        list_dir_names_with_prefix_sorted(path, "", max_entries)
+    }
+
+    /// List directory entry names matching `prefix` in lexicographical order, bounded to
+    /// `max_entries`.
+    ///
+    /// Filters by `prefix` BEFORE capping so large directories (such as `/dev` or
+    /// `/sys/devices/system/cpu`) never drop matching entries due to unrelated siblings.
+    #[must_use]
+    pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries: usize) -> Vec<String> {
+        const MAX_DIR_SCAN_ENTRIES: usize = 4_096;
         let cap = max_entries.min(MAX_HOST_PROBE_ENTRIES);
         let Ok(dir) = cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()) else {
             return Vec::new();
@@ -124,15 +135,18 @@ pub mod host_fs {
             return Vec::new();
         };
         let mut names = Vec::new();
-        for entry in iter.flatten() {
-            if names.len() >= cap {
+        for (scanned, entry) in iter.flatten().enumerate() {
+            if scanned >= MAX_DIR_SCAN_ENTRIES {
                 break;
             }
-            if let Some(name) = entry.file_name().to_str() {
+            if let Some(name) = entry.file_name().to_str()
+                && name.starts_with(prefix)
+            {
                 names.push(name.to_string());
             }
         }
         names.sort();
+        names.truncate(cap);
         names
     }
 
@@ -173,12 +187,36 @@ pub mod host_fs {
             && leaf_name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
     }
 
+    /// Verify that `base_dir` and every non-empty ancestor component on disk is a real directory
+    /// and never a symlink.
+    fn validate_no_symlink_ancestors(base_dir: &Path) -> Result<()> {
+        if base_dir.as_os_str().is_empty() {
+            return Err(Failure::invalid_harness("cgroup v2 base path must not be empty"));
+        }
+        for ancestor in base_dir.ancestors() {
+            if ancestor.as_os_str().is_empty() {
+                continue;
+            }
+            let meta = std::fs::symlink_metadata(ancestor).map_err(Failure::from)?;
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(Failure::invalid_harness(format!(
+                    "cgroup v2 path component {} must be a non-symlink directory",
+                    ancestor.display()
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// Materialize a symlink-safe cgroup v2 leaf directory under `base_dir` and write optional
     /// `cpu.max` and `memory.max` controls.
     ///
+    /// Atomically creates the leaf directory (refusing pre-existing leaves to prevent reuse or
+    /// collision) and rolls back the newly created leaf if writing any control file fails.
+    ///
     /// # Errors
-    /// Returns [`Failure`] if `leaf_name` is invalid, `base_dir` is a symlink/non-directory, or
-    /// writing any control file fails.
+    /// Returns [`Failure`] if `leaf_name` is invalid, any ancestor of `base_dir` is a symlink,
+    /// the leaf already exists, or writing any control file fails.
     pub fn materialize_cgroup_v2(
         base_dir: &Path,
         leaf_name: &str,
@@ -188,53 +226,67 @@ pub mod host_fs {
         if !is_valid_cgroup_leaf(leaf_name) {
             return Err(Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
         }
-        let base_meta = std::fs::symlink_metadata(base_dir).map_err(Failure::from)?;
-        if base_meta.file_type().is_symlink() || !base_meta.is_dir() {
-            return Err(Failure::invalid_harness("cgroup v2 base path must be a non-symlink directory"));
-        }
+        validate_no_symlink_ancestors(base_dir)?;
         let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
-        match root.symlink_metadata(leaf_name) {
-            Ok(meta) => {
-                if meta.file_type().is_symlink() || !meta.is_dir() {
-                    return Err(Failure::invalid_harness(format!(
-                        "cgroup v2 leaf {leaf_name} must be a non-symlink directory"
-                    )));
-                }
+        // Atomic create_dir: fail closed if the leaf already exists (no silent reuse).
+        root.create_dir(leaf_name).map_err(|err| {
+            if err.kind() == std::io::ErrorKind::AlreadyExists {
+                Failure::invalid_harness(format!("cgroup v2 leaf {leaf_name} already exists"))
+            } else {
+                Failure::from(err)
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                root.create_dir(leaf_name).map_err(Failure::from)?;
+        })?;
+        let write_result = (|| -> Result<()> {
+            let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(Failure::from)?;
+            if let Some(cpu_quota) = cpu_max {
+                write_cgroup_control(&leaf_dir, "cpu.max", cpu_quota.as_bytes())?;
             }
-            Err(err) => return Err(Failure::from(err)),
-        }
-        let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(Failure::from)?;
-        if let Some(cpu_quota) = cpu_max {
-            write_cgroup_control(&leaf_dir, "cpu.max", cpu_quota.as_bytes())?;
-        }
-        if let Some(mem_bytes) = memory_max_bytes {
-            let mut rendered = String::new();
-            let _ = write!(&mut rendered, "{mem_bytes}");
-            write_cgroup_control(&leaf_dir, "memory.max", rendered.as_bytes())?;
+            if let Some(mem_bytes) = memory_max_bytes {
+                let mut rendered = String::new();
+                let _ = write!(&mut rendered, "{mem_bytes}");
+                write_cgroup_control(&leaf_dir, "memory.max", rendered.as_bytes())?;
+            }
+            Ok(())
+        })();
+        if let Err(err) = write_result {
+            cleanup_new_leaf(&root, leaf_name);
+            return Err(err);
         }
         Ok(base_dir.join(leaf_name))
+    }
+
+    fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) {
+        if let Ok(leaf_dir) = root.open_dir_nofollow(leaf_name) {
+            for control in ["cpu.max", "memory.max"] {
+                if let Ok(meta) = leaf_dir.symlink_metadata(control)
+                    && !meta.file_type().is_symlink()
+                    && meta.is_file()
+                {
+                    let _ = leaf_dir.remove_file(control);
+                }
+            }
+        }
+        let _ = root.remove_dir(leaf_name);
     }
 
     /// Tear down a cgroup v2 leaf directory previously materialized under `base_dir` without
     /// following symlinks.
     ///
+    /// Propagates any error (such as `EBUSY`, `ENOTEMPTY`, or `EACCES`) fail-closed.
+    ///
     /// # Errors
-    /// Returns [`Failure`] if `leaf_name` is invalid or `base_dir` is a symlink.
+    /// Returns [`Failure`] if `leaf_name` is invalid, any ancestor of `base_dir` is a symlink,
+    /// or removing control files or the leaf directory fails.
     pub fn teardown_cgroup_v2(base_dir: &Path, leaf_name: &str) -> Result<bool> {
         if !is_valid_cgroup_leaf(leaf_name) {
             return Err(Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
         }
-        let base_meta = match std::fs::symlink_metadata(base_dir) {
-            Ok(meta) => meta,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(err) => return Err(Failure::from(err)),
-        };
-        if base_meta.file_type().is_symlink() || !base_meta.is_dir() {
-            return Err(Failure::invalid_harness("cgroup v2 base path must be a non-symlink directory"));
+        if let Err(err) = std::fs::symlink_metadata(base_dir)
+            && err.kind() == std::io::ErrorKind::NotFound
+        {
+            return Ok(false);
         }
+        validate_no_symlink_ancestors(base_dir)?;
         let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
         let leaf_meta = match root.symlink_metadata(leaf_name) {
             Ok(meta) => meta,
@@ -246,15 +298,22 @@ pub mod host_fs {
                 "refusing to tear down non-directory cgroup leaf {leaf_name}"
             )));
         }
-        if let Ok(leaf_dir) = root.open_dir_nofollow(leaf_name) {
-            for control in ["cpu.max", "memory.max"] {
-                if let Ok(meta) = leaf_dir.symlink_metadata(control)
-                    && meta.is_file()
-                {
-                    let _ = leaf_dir.remove_file(control);
+        let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(Failure::from)?;
+        for control in ["cpu.max", "memory.max"] {
+            match leaf_dir.symlink_metadata(control) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() || !meta.is_file() {
+                        return Err(Failure::invalid_harness(format!(
+                            "cgroup control {control} in leaf {leaf_name} is not a regular file"
+                        )));
+                    }
+                    leaf_dir.remove_file(control).map_err(Failure::from)?;
                 }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => return Err(Failure::from(err)),
             }
         }
+        drop(leaf_dir);
         match root.remove_dir(leaf_name) {
             Ok(()) => Ok(true),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
@@ -520,6 +579,12 @@ impl ComputeAgent {
         }
 
         let offer = probe_offer(now_secs)?;
+        if offer.host_id != self.config.host_id {
+            return Err(Failure::invalid_harness(format!(
+                "probed offer host_id {} does not match compute agent host_id {}",
+                offer.host_id, self.config.host_id
+            )));
+        }
         let revision = offer.revision;
         let pools = offer.pools.len();
         let views = offer.views.len();
@@ -669,5 +734,48 @@ mod tests {
         assert!(!host_fs::is_valid_cgroup_leaf("a/b"));
         assert!(host_fs::is_valid_cgroup_leaf("aspen-alloc-01"));
         let _ = dir;
+
+        // Materialize, reject duplicate leaf (atomic create_dir), fail closed on non-empty
+        // teardown, then cleanly tear down once emptied.
+        let base = std::env::temp_dir().join(format!("aspen-cg-test-{}", host_fs::now_epoch_millis()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("create test base");
+        let leaf_path = host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", Some("100000 100000"), Some(4096))
+            .expect("materialize cgroup");
+        assert!(leaf_path.join("cpu.max").is_file());
+        assert!(leaf_path.join("memory.max").is_file());
+
+        // Second materialize with identical leaf name MUST fail closed (no silent reuse).
+        assert!(host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", None, None).is_err());
+
+        // Extra child inside leaf causes teardown to fail closed (ENOTEMPTY).
+        std::fs::write(leaf_path.join("cgroup.procs"), b"1234\n").expect("write extra file");
+        assert!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").is_err());
+
+        // Removing extra file allows clean teardown.
+        std::fs::remove_file(leaf_path.join("cgroup.procs")).expect("remove extra");
+        assert_eq!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").expect("teardown"), true);
+        assert!(!leaf_path.exists());
+
+        // Ancestor symlink MUST be rejected fail-closed.
+        #[cfg(unix)]
+        {
+            let real_dir = base.join("real");
+            std::fs::create_dir_all(real_dir.join("child")).expect("create real/child");
+            let link_dir = base.join("link");
+            std::os::unix::fs::symlink(&real_dir, &link_dir).expect("create symlink");
+            assert!(host_fs::materialize_cgroup_v2(&link_dir.join("child"), "aspen-leaf-2", None, None).is_err());
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn compute_agent_rejects_mismatched_offer_host_id() {
+        let mut agent = ComputeAgent::new(ComputeAgentConfig::new("aspen1")).expect("agent");
+        let sink = BufferedTelemetrySink::new(8);
+        let err = agent.tick_publish(1_000, &sink, |now_s| Ok(sample_offer("aspen2", 1, now_s)));
+        assert!(err.is_err());
+        assert_eq!(agent.metrics().offers_published_total, 0);
     }
 }

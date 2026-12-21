@@ -191,7 +191,11 @@ fn fleet_profiles_aspen1_and_aspen2_strix_halo_8060s_with_rdma() {
                     operstate: Some(String::from("up")),
                 },
             ],
-            infiniband_devices: vec![String::from("rocep193s0")],
+            infiniband_devices: vec![InfinibandDeviceSnapshot {
+                name: String::from("rocep193s0"),
+                mtu: Some(4_096),
+                state: Some(String::from("4: ACTIVE")),
+            }],
             ..HostSysfsSnapshot::default()
         };
 
@@ -368,4 +372,89 @@ fn fleet_profile_britton_mac_pro_m2_ultra_pe_banks_amx_g14d_and_avd() {
             .iter()
             .any(|l| l.name == "end0" && l.kind == InterconnectKind::Ethernet && l.mtu == 9_000)
     );
+}
+
+#[test]
+fn probe_fails_closed_on_zero_meminfo_and_does_not_misclassify_apple_drm_or_unreadable_ib() {
+    // 1. Missing/zero MemTotal MUST fail closed instead of fabricating 1 GiB RAM.
+    let zero_mem = HostSysfsSnapshot {
+        host_id: String::from("bad-host"),
+        architecture: String::from("x86_64-linux"),
+        meminfo: String::from("MemTotal: 0 kB\n"),
+        ..HostSysfsSnapshot::default()
+    };
+    assert!(probe_from_snapshot(&zero_mem, &ProbeConfig::new("authority:bad"), 1, 100).is_err());
+
+    // 2. Asahi apple-drm display controller card must NOT be misclassified as a second GPU, unreadable
+    //    InfiniBand device must report unknown/down/0 MTU (never fabricated up/4096), 256-CPU bank must
+    //    round-trip Preserves, and multibyte host_id must stay <= MAX_TEXT bytes.
+    let snap = HostSysfsSnapshot {
+        host_id: "🚀".repeat(100), // 400 bytes -> truncated to <= 256 bytes cleanly
+        architecture: String::from("aarch64-linux"),
+        meminfo: meminfo_gb(192, 160),
+        cpu_entries: (0..256)
+            .map(|id| CpuSysfsEntry {
+                cpu_id: id,
+                cluster_id: Some(0),
+                core_cpus_list: Some(id.to_string()),
+                cpu_capacity: Some(1024),
+                max_freq_khz: Some(3_500_000),
+                midr_el1: None,
+            })
+            .collect(),
+        device_tree_compatible: Some(String::from("apple,j180d apple,t6022 apple,arm-platform")),
+        drm_cards: vec![
+            DrmCardSnapshot {
+                card_name: String::from("card0"),
+                render_node: None,
+                vendor_hex: None,
+                device_hex: None,
+                vram_total_bytes: None,
+                vram_used_bytes: None,
+                gtt_total_bytes: None,
+                gtt_used_bytes: None,
+                driver_name: Some(String::from("apple-drm")),
+                compatible: Some(String::from("apple,display-subsystem")),
+                kfd_gfx_target: None,
+            },
+            DrmCardSnapshot {
+                card_name: String::from("card1"),
+                render_node: Some(String::from("/dev/dri/renderD128")),
+                vendor_hex: None,
+                device_hex: None,
+                vram_total_bytes: None,
+                vram_used_bytes: None,
+                gtt_total_bytes: None,
+                gtt_used_bytes: None,
+                driver_name: Some(String::from("asahi")),
+                compatible: Some(String::from("apple,agx-t6022")),
+                kfd_gfx_target: None,
+            },
+        ],
+        infiniband_devices: vec![InfinibandDeviceSnapshot {
+            name: String::from("ib_unreadable"),
+            mtu: None,
+            state: None,
+        }],
+        ..HostSysfsSnapshot::default()
+    };
+
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:mac"), 1, 500).expect("probe");
+    assert!(probed.inventory.host_id.len() <= molten_core::compute_capacity::MAX_TEXT);
+    assert_eq!(
+        probed.inventory.accelerators.len(),
+        1,
+        "apple-drm display card must not be misclassified as a second GPU"
+    );
+    assert_eq!(probed.inventory.accelerators[0].kind, AcceleratorKind::AppleG14dGpu);
+
+    let ib = probed.inventory.interconnects.iter().find(|l| l.name == "ib_unreadable").expect("ib link");
+    assert_eq!(ib.operstate, "unknown");
+    assert!(!ib.is_up);
+    assert_eq!(ib.mtu, 0);
+
+    // 256-CPU bank must round-trip cleanly through Preserves.
+    let pres = probed.inventory.to_preserves().expect("encode 256 cpus");
+    let decoded = HostAcceleratorInventory::from_preserves(&pres.value).expect("decode 256 cpus");
+    assert_eq!(decoded.cpu.banks[0].cpu_ids.len(), 256);
 }

@@ -1,8 +1,10 @@
-//! Operator commands for live hardware compute offers, reservations, and strictly read-only
+//! Operator commands for live hardware compute offers, durable reservations, and strictly read-only
 //! compute capacity inspection (`molten compute offers`, `molten compute reserve`,
 //! `molten compute top`).
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
+use std::path::Path;
 use std::path::PathBuf;
 
 use molten::compute_capacity::Allocation;
@@ -10,8 +12,11 @@ use molten::compute_capacity::AllocationKind;
 use molten::compute_capacity::Claim;
 use molten::compute_capacity::ComputeBackendPort as _;
 use molten::compute_capacity::EnforcementStrength;
+use molten::compute_capacity::Granularity;
 use molten::compute_capacity::LiveComputeActuator;
 use molten::compute_capacity::LiveHostComputeProbe;
+use molten::compute_capacity::MAX_ITEMS;
+use molten::compute_capacity::MAX_TEXT;
 use molten::compute_capacity::PoolKind;
 use molten::compute_capacity::ProbeConfig;
 use molten::compute_capacity::ProbedHostCapacity;
@@ -20,6 +25,12 @@ use molten::compute_capacity::ReservationStatus;
 
 /// Maximum rendered size of a `molten compute top` report (64 KiB).
 pub const MAX_COMPUTE_TOP_RENDER_BYTES: usize = 65_536;
+/// Maximum allowed reservation lease TTL via operator CLI (24 hours).
+pub const MAX_RESERVATION_TTL_SECS: u64 = 86_400;
+/// Durable compute reservation ledger filename stored under `--state-root`.
+pub const COMPUTE_LEDGER_FILENAME: &str = "compute-reservations.json";
+/// Maximum ledger file size admitted during read/write (1 MiB).
+const MAX_COMPUTE_LEDGER_BYTES: u64 = 1_048_576;
 
 /// Subcommands under `molten compute`.
 #[derive(Debug, clap::Subcommand)]
@@ -61,9 +72,12 @@ pub(crate) struct ComputeReserveArgs {
     /// Optional explicit operation identifier.
     #[arg(long)]
     pub(crate) operation_id: Option<String>,
-    /// Lease duration in seconds (must be >= 1).
+    /// Lease duration in seconds (bounded to `1..=86400`).
     #[arg(long, default_value_t = 60)]
     pub(crate) ttl_secs: u64,
+    /// Optional node state directory for durable cross-invocation reservation enforcement.
+    #[arg(long)]
+    pub(crate) state_root: Option<PathBuf>,
     /// Optional cgroup v2 directory for symlink-safe isolation materialization.
     #[arg(long)]
     pub(crate) cgroup_root: Option<PathBuf>,
@@ -87,6 +101,31 @@ pub(crate) struct ComputeTopArgs {
     /// Emit structured JSON instead of human-readable output.
     #[arg(long)]
     pub(crate) json: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct PersistedClaim {
+    pool_id: String,
+    quantity: u64,
+}
+
+/// Durable reservation record persisted under `<state-root>/compute-reservations.json`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PersistedReservation {
+    pub allocation_id: String,
+    pub host_id: String,
+    pub view_id: String,
+    pub consumer_id: String,
+    pub operation_id: String,
+    pub valid_until: u64,
+    pub backend_ref: String,
+    claims: Vec<PersistedClaim>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct PersistedLedger {
+    schema: String,
+    reservations: Vec<PersistedReservation>,
 }
 
 pub(crate) fn run(command: ComputeCommand) -> molten::failures::Result<()> {
@@ -124,10 +163,27 @@ fn run_offers(args: &ComputeOffersArgs) -> molten::failures::Result<()> {
     Ok(())
 }
 
-fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
-    if args.ttl_secs == 0 {
-        return Err(molten::failures::Failure::invalid_harness("reserve --ttl-secs must be >= 1"));
+fn validate_cli_id(value: &str, field: &str) -> molten::failures::Result<()> {
+    if value.is_empty() || value.len() > MAX_TEXT || value.bytes().any(|b| b.is_ascii_control()) {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "invalid {field}: must be non-empty, <= {MAX_TEXT} bytes, and contain no control characters"
+        )));
     }
+    Ok(())
+}
+
+fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
+    if args.ttl_secs == 0 || args.ttl_secs > MAX_RESERVATION_TTL_SECS {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "reserve --ttl-secs must be within 1..={MAX_RESERVATION_TTL_SECS}"
+        )));
+    }
+    validate_cli_id(&args.view, "--view")?;
+    validate_cli_id(&args.consumer, "--consumer")?;
+    if let Some(op) = args.operation_id.as_deref() {
+        validate_cli_id(op, "--operation-id")?;
+    }
+
     let probed = probe_live_host_readonly(args.host_id.as_deref(), None)?;
     let claims = parse_pool_claims(&args.pools)?;
     let view = probed.offer.views.iter().find(|v| v.id == args.view).ok_or_else(|| {
@@ -139,10 +195,35 @@ fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
         ))
     })?;
 
+    // Validate every claimed pool belongs to the target view, and grouped views claim all backing
+    // pools.
+    for claim in &claims {
+        if !view.backing_pools.contains(&claim.pool_id) {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "pool {} is not a backing pool of view {}",
+                claim.pool_id, view.id
+            )));
+        }
+    }
+    if view.is_grouping_enforced {
+        for required_pool in &view.backing_pools {
+            if !claims.iter().any(|claim| &claim.pool_id == required_pool) {
+                return Err(molten::failures::Failure::invalid_harness(format!(
+                    "grouped view {} requires claiming backing pool {required_pool}",
+                    view.id
+                )));
+            }
+        }
+    }
+
     let now_epoch = probed.offer.observed_at;
-    let valid_until = now_epoch.saturating_add(args.ttl_secs);
+    let valid_until = now_epoch
+        .checked_add(args.ttl_secs)
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("reservation valid_until timestamp overflow"))?;
     let operation_id = args.operation_id.clone().unwrap_or_else(|| format!("op-{}-{}", args.consumer, now_epoch));
-    let allocation_id = format!("alloc-{}", operation_id);
+    validate_cli_id(&operation_id, "operation_id")?;
+    let allocation_id = format!("alloc-{operation_id}");
+    validate_cli_id(&allocation_id, "allocation_id")?;
 
     let mut authority_ids = Vec::new();
     for claim in &claims {
@@ -155,7 +236,7 @@ fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
 
     let allocation = Allocation {
         schema: String::from(RESERVATION_SCHEMA),
-        id: allocation_id,
+        id: allocation_id.clone(),
         host_id: probed.offer.host_id.clone(),
         host_incarnation: probed.offer.host_incarnation.clone(),
         device_incarnation: probed.offer.device_incarnation.clone(),
@@ -168,11 +249,11 @@ fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
         view_id: view.id.clone(),
         granularity: view.granularity,
         consumer_id: args.consumer.clone(),
-        operation_id,
+        operation_id: operation_id.clone(),
         attempt_id: String::from("attempt-1"),
         owner_generation: 1,
         grant_ref: probed.inventory_ref.clone(),
-        claims,
+        claims: claims.clone(),
         serving_allocation_id: None,
         kind: AllocationKind::Execution,
         status: ReservationStatus::Intent,
@@ -180,13 +261,71 @@ fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
         activation_backend_ref: None,
     };
 
-    let mut actuator = LiveComputeActuator::from_probed(&probed, args.cgroup_root.clone(), now_epoch);
+    // Load durable active reservations from --state-root (reaping expired leases first) so
+    // repeated CLI invocations enforce cross-invocation exclusion and capacity ceilings.
+    let mut existing_live = if let Some(state_root) = args.state_root.as_deref() {
+        load_live_reservations_readonly(state_root, now_epoch)?
+    } else {
+        Vec::new()
+    };
+
+    // Replay existing live reservations in an accounting-only actuator first so we do not
+    // recreate already-materialized cgroup directories, then attach cgroup_root only if needed.
+    let mut actuator = LiveComputeActuator::from_probed(&probed, None, now_epoch);
+    for prior in &existing_live {
+        if prior.host_id != probed.offer.host_id {
+            continue;
+        }
+        let prior_alloc = persisted_to_allocation(prior, &probed);
+        let _ = actuator.activate(&prior_alloc);
+    }
+
+    // If cgroup_root is requested, validate isolation via actuator first, materialize cgroup, then
+    // persist durable ledger atomically.
     let evidence = actuator
         .activate(&allocation)
         .map_err(|issue| molten::failures::Failure::invalid_harness(issue.message))?;
-    let plan = actuator
+    let mut plan = actuator
         .active_plan(&allocation.id)
+        .cloned()
         .ok_or_else(|| molten::failures::Failure::invalid_harness("activated reservation missing isolation plan"))?;
+
+    if let Some(cgroup_root) = args.cgroup_root.as_deref() {
+        let materialized = molten_node_host::compute_agent::host_fs::materialize_cgroup_v2(
+            cgroup_root,
+            &plan.cgroup_name,
+            plan.cgroup_cpu_max.as_deref(),
+            plan.cgroup_memory_max_bytes,
+        )?;
+        plan.materialized_cgroup_path = Some(materialized);
+    }
+
+    if let Some(state_root) = args.state_root.as_deref() {
+        if !existing_live.iter().any(|r| r.allocation_id == allocation_id) {
+            if existing_live.len() >= MAX_ITEMS {
+                return Err(molten::failures::Failure::invalid_harness(
+                    "compute reservation ledger reached maximum capacity",
+                ));
+            }
+            existing_live.push(PersistedReservation {
+                allocation_id: allocation_id.clone(),
+                host_id: probed.offer.host_id.clone(),
+                view_id: view.id.clone(),
+                consumer_id: args.consumer.clone(),
+                operation_id,
+                valid_until,
+                backend_ref: evidence.backend_ref.clone(),
+                claims: claims
+                    .iter()
+                    .map(|c| PersistedClaim {
+                        pool_id: c.pool_id.clone(),
+                        quantity: c.quantity,
+                    })
+                    .collect(),
+            });
+        }
+        persist_live_reservations(state_root, existing_live)?;
+    }
 
     if args.json {
         let plan_json: serde_json::Value = serde_json::from_str(&plan.to_json_string())
@@ -225,6 +364,87 @@ fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
     Ok(())
 }
 
+fn persisted_to_allocation(rec: &PersistedReservation, probed: &ProbedHostCapacity) -> Allocation {
+    let granularity = probed
+        .offer
+        .views
+        .iter()
+        .find(|v| v.id == rec.view_id)
+        .map_or(Granularity::Partition, |v| v.granularity);
+    Allocation {
+        schema: String::from(RESERVATION_SCHEMA),
+        id: rec.allocation_id.clone(),
+        host_id: rec.host_id.clone(),
+        host_incarnation: probed.offer.host_incarnation.clone(),
+        device_incarnation: probed.offer.device_incarnation.clone(),
+        offer_revision: probed.offer.revision,
+        topology_generation: probed.offer.topology_generation,
+        charge_cursor: 1,
+        charge_at: probed.offer.observed_at,
+        valid_until: rec.valid_until,
+        authority_ids: vec![probed.offer.host_id.clone()],
+        view_id: rec.view_id.clone(),
+        granularity,
+        consumer_id: rec.consumer_id.clone(),
+        operation_id: rec.operation_id.clone(),
+        attempt_id: String::from("attempt-1"),
+        owner_generation: 1,
+        grant_ref: probed.inventory_ref.clone(),
+        claims: rec
+            .claims
+            .iter()
+            .map(|c| Claim {
+                pool_id: c.pool_id.clone(),
+                quantity: c.quantity,
+            })
+            .collect(),
+        serving_allocation_id: None,
+        kind: AllocationKind::Execution,
+        status: ReservationStatus::Active,
+        enforcement: EnforcementStrength::BackendFenced,
+        activation_backend_ref: Some(rec.backend_ref.clone()),
+    }
+}
+
+/// Strictly read-only load of unexpired reservations from `<state-root>/compute-reservations.json`.
+///
+/// Never creates files, directories, or lockfiles inside `state_root`.
+pub fn load_live_reservations_readonly(
+    state_root: &Path,
+    now_epoch: u64,
+) -> molten::failures::Result<Vec<PersistedReservation>> {
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let rel = molten_node_host::node_state::RelativePath::parse(COMPUTE_LEDGER_FILENAME)?;
+    if !root.try_exists(&rel)? {
+        return Ok(Vec::new());
+    }
+    let bytes = root.read(&rel, MAX_COMPUTE_LEDGER_BYTES)?;
+    let ledger: PersistedLedger = serde_json::from_slice(&bytes)
+        .map_err(|err| molten::failures::Failure::invalid_harness(format!("corrupt compute ledger: {err}")))?;
+    if ledger.reservations.len() > MAX_ITEMS {
+        return Err(molten::failures::Failure::invalid_harness("compute reservation ledger exceeds MAX_ITEMS bound"));
+    }
+    Ok(ledger.reservations.into_iter().filter(|r| r.valid_until > now_epoch).collect())
+}
+
+fn persist_live_reservations(
+    state_root: &Path,
+    reservations: Vec<PersistedReservation>,
+) -> molten::failures::Result<()> {
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let rel = molten_node_host::node_state::RelativePath::parse(COMPUTE_LEDGER_FILENAME)?;
+    let ledger = PersistedLedger {
+        schema: String::from("molten.compute.ledger.v1"),
+        reservations,
+    };
+    let bytes = serde_json::to_vec_pretty(&ledger)
+        .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_COMPUTE_LEDGER_BYTES {
+        return Err(molten::failures::Failure::invalid_harness("serialized compute ledger exceeds maximum size bound"));
+    }
+    root.publish(&rel, &bytes)
+}
+
 fn run_top(args: &ComputeTopArgs) -> molten::failures::Result<()> {
     if let Some(root) = args.state_root.as_deref()
         && !root.is_dir()
@@ -235,7 +455,13 @@ fn run_top(args: &ComputeTopArgs) -> molten::failures::Result<()> {
         )));
     }
     let probed = probe_live_host_readonly(args.host_id.as_deref(), None)?;
-    let has_store_db = args.state_root.as_deref().is_some_and(|root| root.join("compute-capacity.redb").is_file());
+    let (has_store_db, active_reservations) = if let Some(root) = args.state_root.as_deref() {
+        let has_redb = root.join("compute-capacity.redb").is_file();
+        let live = load_live_reservations_readonly(root, probed.offer.observed_at)?;
+        (has_redb || !live.is_empty(), live)
+    } else {
+        (false, Vec::new())
+    };
 
     if args.json {
         let inv_val: serde_json::Value = serde_json::from_str(&probed.inventory.to_json_string())
@@ -249,19 +475,26 @@ fn run_top(args: &ComputeTopArgs) -> molten::failures::Result<()> {
             "pools_count": probed.offer.pools.len(),
             "views_count": probed.offer.views.len(),
             "has_compute_store": has_store_db,
+            "active_reservations": active_reservations,
             "inventory": inv_val,
         });
         let rendered = serde_json::to_string_pretty(&payload)
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         println!("{rendered}");
     } else {
-        print!("{}", render_compute_top(&probed, has_store_db));
+        print!("{}", render_compute_top(&probed, has_store_db, &active_reservations));
     }
     Ok(())
 }
 
 fn parse_pool_claims(raw_specs: &[String]) -> molten::failures::Result<Vec<Claim>> {
+    if raw_specs.is_empty() || raw_specs.len() > MAX_ITEMS {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "pool claims count must be within 1..={MAX_ITEMS}"
+        )));
+    }
     let mut claims = Vec::with_capacity(raw_specs.len());
+    let mut seen = BTreeSet::new();
     for spec in raw_specs {
         let Some((pool_id, qty_str)) = spec.split_once('=') else {
             return Err(molten::failures::Failure::invalid_harness(format!(
@@ -275,6 +508,10 @@ fn parse_pool_claims(raw_specs: &[String]) -> molten::failures::Result<Vec<Claim
             return Err(molten::failures::Failure::invalid_harness(format!(
                 "invalid empty pool id or zero quantity in '{spec}'"
             )));
+        }
+        validate_cli_id(pool_id, "pool_id")?;
+        if !seen.insert(pool_id.to_string()) {
+            return Err(molten::failures::Failure::invalid_harness(format!("duplicate --pool claim for {pool_id}")));
         }
         claims.push(Claim {
             pool_id: pool_id.to_string(),
@@ -391,7 +628,11 @@ pub fn render_offers_text(probed: &ProbedHostCapacity) -> String {
 
 /// Render a crisp, bounded, strictly read-only `molten compute top` dashboard.
 #[must_use]
-pub fn render_compute_top(probed: &ProbedHostCapacity, has_store_db: bool) -> String {
+pub fn render_compute_top(
+    probed: &ProbedHostCapacity,
+    has_store_db: bool,
+    active_reservations: &[PersistedReservation],
+) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
     let _ = writeln!(
@@ -449,6 +690,14 @@ pub fn render_compute_top(probed: &ProbedHostCapacity, has_store_db: bool) -> St
             inv.hardware_encoders.iter().map(|e| format!("{}({})", e.kind.as_str(), e.device_path)).collect();
         let _ = writeln!(&mut out, "ENCODERS          | {}", labels.join(", "));
     }
+    let _ = writeln!(&mut out, "RESERVATIONS      | active={}", active_reservations.len());
+    for res in active_reservations {
+        let _ = writeln!(
+            &mut out,
+            "  - {:<24} view={:<20} consumer={:<16} valid_until={}",
+            res.allocation_id, res.view_id, res.consumer_id, res.valid_until,
+        );
+    }
     if out.len() > MAX_COMPUTE_TOP_RENDER_BYTES {
         let mut end = MAX_COMPUTE_TOP_RENDER_BYTES;
         while end > 0 && !out.is_char_boundary(end) {
@@ -481,7 +730,7 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("parse offers json");
         assert_eq!(parsed["offer"]["schema"], "molten.compute.offer.v1");
 
-        let top_text = render_compute_top(&probed, false);
+        let top_text = render_compute_top(&probed, false, &[]);
         assert!(top_text.contains("ASPEN COMPUTE TOP"));
         assert!(top_text.len() <= MAX_COMPUTE_TOP_RENDER_BYTES);
 
@@ -499,33 +748,82 @@ mod tests {
     }
 
     #[test]
-    fn compute_reserve_activates_host_ram_and_rejects_invalid_claims() {
+    fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() {
+        let state_dir = tempfile::tempdir().expect("state tempdir");
+        let probed = probe_live_host_readonly(None, None).expect("live probe");
+        let ram_pool = probed.offer.pools.iter().find(|p| p.id == "pool:host-ram").expect("host-ram pool");
+        let over_half = (ram_pool.allocatable / 2).saturating_add(1024);
+
+        // First durable reservation claiming >50% of host RAM succeeds and persists to state_root.
         run_reserve(&ComputeReserveArgs {
             view: String::from("view:host-cpu-ram"),
-            pools: vec![String::from("pool:host-ram=1048576")],
+            pools: vec![format!("pool:host-ram={over_half}")],
             consumer: String::from("test-op"),
-            operation_id: Some(String::from("op-cli-test-1")),
-            ttl_secs: 30,
+            operation_id: Some(String::from("op-cli-durable-1")),
+            ttl_secs: 60,
+            state_root: Some(state_dir.path().to_path_buf()),
             cgroup_root: None,
             host_id: None,
             json: true,
         })
-        .expect("valid host-ram reservation");
+        .expect("first durable host-ram reservation");
 
-        // Zero TTL rejected fail-closed.
-        let err = run_reserve(&ComputeReserveArgs {
+        // Strictly read-only top sees the active reservation from state_root.
+        let loaded = load_live_reservations_readonly(state_dir.path(), probed.offer.observed_at).expect("load");
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].allocation_id, "alloc-op-cli-durable-1");
+        let rendered = render_compute_top(&probed, true, &loaded);
+        assert!(rendered.contains("RESERVATIONS      | active=1"));
+        assert!(rendered.contains("alloc-op-cli-durable-1"));
+
+        // Second invocation attempting to reserve >50% again MUST fail closed (cross-invocation
+        // accounting!).
+        let oversub = run_reserve(&ComputeReserveArgs {
             view: String::from("view:host-cpu-ram"),
-            pools: vec![String::from("pool:host-ram=1048576")],
-            consumer: String::from("test-op"),
-            operation_id: None,
-            ttl_secs: 0,
+            pools: vec![format!("pool:host-ram={over_half}")],
+            consumer: String::from("test-op-2"),
+            operation_id: Some(String::from("op-cli-durable-2")),
+            ttl_secs: 60,
+            state_root: Some(state_dir.path().to_path_buf()),
             cgroup_root: None,
             host_id: None,
             json: false,
         });
-        assert!(err.is_err());
+        assert!(oversub.is_err(), "cross-invocation oversubscription must be denied");
 
-        // Malformed pool claim rejected fail-closed.
+        // B1: Duplicate pool claims rejected.
+        assert!(parse_pool_claims(&[String::from("pool:host-ram=1024"), String::from("pool:host-ram=1024"),]).is_err());
+
+        // B6: Pool not belonging to target view rejected fail-closed.
+        let wrong_pool = run_reserve(&ComputeReserveArgs {
+            view: String::from("view:host-cpu-ram"),
+            pools: vec![String::from("pool:nonexistent-gpu=1")],
+            consumer: String::from("test-op"),
+            operation_id: Some(String::from("op-wrong-pool")),
+            ttl_secs: 30,
+            state_root: None,
+            cgroup_root: None,
+            host_id: None,
+            json: false,
+        });
+        assert!(wrong_pool.is_err());
+
+        // B6: Zero TTL, >86400 TTL, and control-character consumer rejected fail-closed.
+        for bad_ttl in [0_u64, MAX_RESERVATION_TTL_SECS + 1] {
+            let err = run_reserve(&ComputeReserveArgs {
+                view: String::from("view:host-cpu-ram"),
+                pools: vec![String::from("pool:host-ram=1048576")],
+                consumer: String::from("test-op"),
+                operation_id: None,
+                ttl_secs: bad_ttl,
+                state_root: None,
+                cgroup_root: None,
+                host_id: None,
+                json: false,
+            });
+            assert!(err.is_err());
+        }
+        assert!(validate_cli_id("bad\nconsumer", "--consumer").is_err());
         assert!(parse_pool_claims(&[String::from("missing_equals")]).is_err());
     }
 }

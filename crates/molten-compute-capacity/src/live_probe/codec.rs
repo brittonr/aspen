@@ -102,7 +102,7 @@ fn decode_bank(value: &Field) -> Result<CpuCoreBank> {
     Ok(CpuCoreBank {
         kind: CpuCoreKind::parse(&text(&f[0], "bank kind")?).ok_or_else(|| invalid("unknown cpu core kind"))?,
         cluster_id: opt(&f[1], |v| num_u32(v, "cluster_id"))?,
-        cpu_ids: seq(&f[2], "cpu_ids", |v| num_u32(v, "cpu_id"))?,
+        cpu_ids: seq_bounded(&f[2], "cpu_ids", super::snapshot::MAX_SCANNED_CPUS, |v| num_u32(v, "cpu_id"))?,
         max_freq_khz: opt(&f[3], |v| num_u64(v, "max_freq_khz"))?,
         capacity: opt(&f[4], |v| num_u32(v, "capacity"))?,
     })
@@ -262,8 +262,12 @@ fn opt_val<T>(value: Option<T>, encode: impl FnOnce(T) -> preserves::IOValue) ->
 }
 
 fn seq<T>(v: &Field, name: &str, parse: impl Fn(&Field) -> Result<T>) -> Result<Vec<T>> {
+    seq_bounded(v, name, molten_core::compute_capacity::MAX_ITEMS, parse)
+}
+
+fn seq_bounded<T>(v: &Field, name: &str, max_len: usize, parse: impl Fn(&Field) -> Result<T>) -> Result<Vec<T>> {
     let items = molten_preserves_shell::required_sequence_field(v, name)?;
-    if items.len() > molten_core::compute_capacity::MAX_ITEMS {
+    if items.len() > max_len {
         return Err(invalid(format!("{name} exceeds capacity bound")));
     }
     items.iter().map(parse).collect()

@@ -28,6 +28,8 @@ mod cli_compute {
     pub(crate) use crate::cli::ops::compute::*;
 }
 pub use crate::cli::ops::compute::MAX_COMPUTE_TOP_RENDER_BYTES;
+pub use crate::cli::ops::compute::PersistedReservation;
+pub use crate::cli::ops::compute::load_live_reservations_readonly;
 pub use crate::cli::ops::compute::probe_live_host_readonly;
 pub use crate::cli::ops::compute::render_compute_top;
 pub use crate::cli::ops::compute::render_offers_json;

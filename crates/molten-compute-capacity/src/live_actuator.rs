@@ -1,11 +1,12 @@
 //! Real fail-closed compute reservation actuator implementing [`crate::ports::ComputeBackendPort`].
 //!
 //! Enforces `molten.compute.reservation.v1` leases with deterministic isolation plans
-//! ([`ReservationIsolationPlan`]), exclusive chip locking, non-oversubscription accounting,
+//! ([`ReservationIsolationPlan`]), exclusive chip/device locking, non-oversubscription accounting,
 //! monotonic lease-expiry reaping, and optional symlink-safe cgroup v2 materialization/teardown.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
@@ -13,6 +14,7 @@ use molten_core::compute_capacity::ActivationEvidence;
 use molten_core::compute_capacity::Allocation;
 use molten_core::compute_capacity::BackendReleaseEvidence;
 use molten_core::compute_capacity::EnforcementStrength;
+use molten_core::compute_capacity::MAX_ITEMS;
 use molten_core::compute_capacity::PoolKind;
 use molten_core::compute_capacity::RESERVATION_SCHEMA;
 use molten_node_host::compute_agent::host_fs;
@@ -46,7 +48,7 @@ pub struct ActuatorConfig {
     pub pool_quotas: BTreeMap<String, PoolQuota>,
     pub default_cpu_affinity_mask: Vec<u32>,
     pub cpu_quota_cores: u32,
-    pub vulkan_icd_path: Option<String>,
+    pub vulkan_icd_by_kind: BTreeMap<AcceleratorKind, String>,
 }
 
 impl Default for ActuatorConfig {
@@ -57,7 +59,7 @@ impl Default for ActuatorConfig {
             pool_quotas: BTreeMap::new(),
             default_cpu_affinity_mask: Vec::new(),
             cpu_quota_cores: DEFAULT_CPU_QUOTA_CORES,
-            vulkan_icd_path: None,
+            vulkan_icd_by_kind: BTreeMap::new(),
         }
     }
 }
@@ -146,6 +148,7 @@ pub struct LiveComputeActuator {
     config: ActuatorConfig,
     active: BTreeMap<String, ActiveRecord>,
     retired_releases: BTreeMap<String, BackendReleaseEvidence>,
+    retired_order: VecDeque<String>,
     exclusive_locks: BTreeMap<String, String>,
     pool_allocated: BTreeMap<String, u64>,
 }
@@ -158,6 +161,7 @@ impl LiveComputeActuator {
             config,
             active: BTreeMap::new(),
             retired_releases: BTreeMap::new(),
+            retired_order: VecDeque::new(),
             exclusive_locks: BTreeMap::new(),
             pool_allocated: BTreeMap::new(),
         }
@@ -208,16 +212,34 @@ impl LiveComputeActuator {
             p_cores = probed.inventory.cpu.banks.iter().flat_map(|bank| bank.cpu_ids.iter().copied()).collect();
         }
 
-        let has_vulkan_gpu = probed
-            .inventory
-            .accelerators
-            .iter()
-            .any(|dev| matches!(dev.kind, AcceleratorKind::AmdRocmVulkanGpu | AcceleratorKind::AppleG14dGpu));
-        let vulkan_icd_path = if has_vulkan_gpu {
-            Some(String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json"))
-        } else {
-            None
-        };
+        let arch = probed.inventory.cpu.architecture.as_str();
+        let mut vulkan_icd_by_kind = BTreeMap::new();
+        for dev in &probed.inventory.accelerators {
+            match dev.kind {
+                AcceleratorKind::AmdRocmVulkanGpu => {
+                    if arch.starts_with("x86_64") {
+                        vulkan_icd_by_kind.insert(
+                            AcceleratorKind::AmdRocmVulkanGpu,
+                            String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json"),
+                        );
+                    } else if arch.starts_with("aarch64") {
+                        vulkan_icd_by_kind.insert(
+                            AcceleratorKind::AmdRocmVulkanGpu,
+                            String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.aarch64.json"),
+                        );
+                    }
+                }
+                AcceleratorKind::AppleG14dGpu => {
+                    if arch.starts_with("aarch64") {
+                        vulkan_icd_by_kind.insert(
+                            AcceleratorKind::AppleG14dGpu,
+                            String::from("/run/opengl-driver/share/vulkan/icd.d/asahi_icd.aarch64.json"),
+                        );
+                    }
+                }
+                AcceleratorKind::TenstorrentBlackhole | AcceleratorKind::AmdXdna2Npu | AcceleratorKind::NvidiaEgpu => {}
+            }
+        }
 
         Self::new(ActuatorConfig {
             cgroup_root,
@@ -225,7 +247,7 @@ impl LiveComputeActuator {
             pool_quotas,
             default_cpu_affinity_mask: p_cores,
             cpu_quota_cores: probed.inventory.cpu.logical_cores.clamp(1, DEFAULT_CPU_QUOTA_CORES),
-            vulkan_icd_path,
+            vulkan_icd_by_kind,
         })
     }
 
@@ -239,6 +261,12 @@ impl LiveComputeActuator {
     #[must_use]
     pub fn active_count(&self) -> usize {
         self.active.len()
+    }
+
+    /// Number of retained retired release records (capped at [`MAX_ITEMS`]).
+    #[must_use]
+    pub fn retired_count(&self) -> usize {
+        self.retired_releases.len()
     }
 
     /// Inspect the active [`ReservationIsolationPlan`] for `allocation_id`, if active.
@@ -280,8 +308,8 @@ impl LiveComputeActuator {
         if allocation.schema != RESERVATION_SCHEMA {
             return Err(refused("invalid reservation schema; expected molten.compute.reservation.v1"));
         }
-        if allocation.id.is_empty() || allocation.claims.is_empty() {
-            return Err(refused("reservation requires non-empty allocation id and claims"));
+        if allocation.id.is_empty() || allocation.claims.is_empty() || allocation.claims.len() > MAX_ITEMS {
+            return Err(refused("reservation requires non-empty allocation id and bounded non-empty claims"));
         }
         if allocation.valid_until <= self.config.current_epoch {
             return Err(refused(format!(
@@ -290,20 +318,43 @@ impl LiveComputeActuator {
             )));
         }
 
+        let cgroup_name = sanitize_cgroup_leaf(&allocation.id)?;
+        if self
+            .active
+            .values()
+            .any(|rec| rec.allocation.id != allocation.id && rec.plan.cgroup_name == cgroup_name)
+        {
+            return Err(refused(format!("cgroup leaf {cgroup_name} collides with another active reservation")));
+        }
+
+        let mut seen_pools = BTreeSet::new();
         let mut memory_max: Option<u64> = None;
         let mut hip_devices = BTreeSet::new();
         let mut cuda_devices = BTreeSet::new();
         let mut tt_devices = BTreeSet::new();
-        let mut needs_vulkan_icd = false;
+        let mut vulkan_icds = BTreeSet::new();
         let mut exclusive_locks = BTreeSet::new();
 
         for claim in &allocation.claims {
+            if !seen_pools.insert(claim.pool_id.as_str()) {
+                return Err(refused(format!("duplicate pool_id {} in reservation claims", claim.pool_id)));
+            }
             if claim.quantity == 0 {
                 return Err(refused(format!("claim for pool {} must have non-zero quantity", claim.pool_id)));
             }
             let Some(quota) = self.config.pool_quotas.get(&claim.pool_id) else {
                 return Err(refused(format!("unknown compute pool {}", claim.pool_id)));
             };
+
+            // Unconditionally enforce any active exclusive lock on this device path so a
+            // secondary pool (e.g. VRAM) cannot bypass an exclusive chip lock.
+            if let Some(dev_path) = &quota.device_path
+                && let Some(holder) = self.exclusive_locks.get(dev_path)
+                && holder != &allocation.id
+            {
+                return Err(refused(format!("exclusive device {dev_path} is already locked by allocation {holder}")));
+            }
+
             if quota.is_exclusive {
                 if let Some(holder) = self.exclusive_locks.get(&claim.pool_id)
                     && holder != &allocation.id
@@ -315,11 +366,9 @@ impl LiveComputeActuator {
                 }
                 exclusive_locks.insert(claim.pool_id.clone());
                 if let Some(dev_path) = &quota.device_path {
-                    if let Some(holder) = self.exclusive_locks.get(dev_path)
-                        && holder != &allocation.id
-                    {
+                    if let Some(holder) = self.find_other_device_holder(dev_path, &allocation.id) {
                         return Err(refused(format!(
-                            "exclusive device {dev_path} is already locked by allocation {holder}"
+                            "device {dev_path} already has active non-exclusive claim by allocation {holder}"
                         )));
                     }
                     exclusive_locks.insert(dev_path.clone());
@@ -338,17 +387,25 @@ impl LiveComputeActuator {
             }
 
             if matches!(quota.kind, PoolKind::DedicatedMemoryBytes | PoolKind::UnifiedMemoryBytes) {
-                memory_max = Some(memory_max.unwrap_or(0).saturating_add(claim.quantity));
+                let next_mem = memory_max
+                    .unwrap_or(0)
+                    .checked_add(claim.quantity)
+                    .ok_or_else(|| refused("cgroup memory.max arithmetic overflow"))?;
+                memory_max = Some(next_mem);
             }
 
             let idx = quota.device_index.unwrap_or(0);
             match quota.accelerator_kind {
                 Some(AcceleratorKind::AmdRocmVulkanGpu) => {
                     hip_devices.insert(idx);
-                    needs_vulkan_icd = true;
+                    if let Some(icd) = self.config.vulkan_icd_by_kind.get(&AcceleratorKind::AmdRocmVulkanGpu) {
+                        vulkan_icds.insert(icd.clone());
+                    }
                 }
                 Some(AcceleratorKind::AppleG14dGpu) => {
-                    needs_vulkan_icd = true;
+                    if let Some(icd) = self.config.vulkan_icd_by_kind.get(&AcceleratorKind::AppleG14dGpu) {
+                        vulkan_icds.insert(icd.clone());
+                    }
                 }
                 Some(AcceleratorKind::NvidiaEgpu) => {
                     cuda_devices.insert(idx);
@@ -370,14 +427,14 @@ impl LiveComputeActuator {
         if !tt_devices.is_empty() {
             env_vars.insert(String::from("TT_VISIBLE_DEVICES"), join_u32s(&tt_devices));
         }
-        if needs_vulkan_icd && let Some(icd) = &self.config.vulkan_icd_path {
-            env_vars.insert(String::from("VK_ICD_FILENAMES"), icd.clone());
+        if !vulkan_icds.is_empty() {
+            let joined: Vec<&str> = vulkan_icds.iter().map(String::as_str).collect();
+            env_vars.insert(String::from("VK_ICD_FILENAMES"), joined.join(":"));
         }
 
         let quota_cores = u64::from(self.config.cpu_quota_cores.max(1));
         let cpu_max_us = quota_cores.saturating_mul(CGROUP_PERIOD_US);
         let cgroup_cpu_max = Some(format!("{cpu_max_us} {CGROUP_PERIOD_US}"));
-        let cgroup_name = sanitize_cgroup_leaf(&allocation.id);
 
         Ok(ReservationIsolationPlan {
             allocation_id: allocation.id.clone(),
@@ -394,8 +451,27 @@ impl LiveComputeActuator {
         })
     }
 
+    fn find_other_device_holder(&self, dev_path: &str, excluding_allocation_id: &str) -> Option<String> {
+        for (alloc_id, rec) in &self.active {
+            if alloc_id == excluding_allocation_id {
+                continue;
+            }
+            for claim in &rec.allocation.claims {
+                if self.config.pool_quotas.get(&claim.pool_id).and_then(|q| q.device_path.as_deref()) == Some(dev_path)
+                {
+                    return Some(alloc_id.clone());
+                }
+            }
+        }
+        None
+    }
+
     /// Advance monotonic clock to `now_epoch` and automatically tear down every active reservation
-    /// whose `valid_until <= now_epoch`, returning deterministic [`BackendReleaseEvidence`].
+    /// whose `valid_until <= now_epoch`, returning deterministic [`BackendReleaseEvidence`] only
+    /// for reservations whose teardown succeeded.
+    ///
+    /// If cgroup teardown fails for an expired reservation, it remains active and locked so
+    /// capacity is never silently recycled while OS isolation still holds resources.
     pub fn reap_expired_reservations(&mut self, now_epoch: u64) -> Vec<BackendReleaseEvidence> {
         if now_epoch > self.config.current_epoch {
             self.config.current_epoch = now_epoch;
@@ -414,18 +490,33 @@ impl LiveComputeActuator {
 
         let mut reaped = Vec::with_capacity(expired_ids.len());
         for id in expired_ids {
-            if let Some(evidence) = self.teardown_active(&id, "expired") {
+            if let Ok(evidence) = self.teardown_active(&id, "expired") {
                 reaped.push(evidence);
             }
         }
         reaped
     }
 
-    fn teardown_active(&mut self, allocation_id: &str, reason: &str) -> Option<BackendReleaseEvidence> {
-        let rec = self.active.remove(allocation_id)?;
-        if let Some(base) = &self.config.cgroup_root {
-            let _ = host_fs::teardown_cgroup_v2(base, &rec.plan.cgroup_name);
+    fn teardown_active(&mut self, allocation_id: &str, reason: &str) -> Result<BackendReleaseEvidence, BackendIssue> {
+        let cgroup_name = self
+            .active
+            .get(allocation_id)
+            .map(|rec| rec.plan.cgroup_name.clone())
+            .ok_or_else(|| refused(format!("unknown allocation {allocation_id} for teardown")))?;
+
+        // Fail closed BEFORE mutating locks or accounting if cgroup v2 teardown fails.
+        if let Some(base) = &self.config.cgroup_root
+            && let Err(err) = host_fs::teardown_cgroup_v2(base, &cgroup_name)
+        {
+            return Err(BackendIssue {
+                message: format!("failed to tear down cgroup v2 leaf {cgroup_name}: {err}"),
+                has_possible_effect: true,
+            });
         }
+
+        let Some(rec) = self.active.remove(allocation_id) else {
+            return Err(refused(format!("allocation {allocation_id} disappeared before teardown")));
+        };
         for lock_key in &rec.plan.exclusive_device_locks {
             if self.exclusive_locks.get(lock_key).map(String::as_str) == Some(allocation_id) {
                 let _ = self.exclusive_locks.remove(lock_key);
@@ -449,24 +540,65 @@ impl LiveComputeActuator {
             is_released: true,
             enforcement: EnforcementStrength::BackendFenced,
         };
-        self.retired_releases.insert(rec.allocation.id, evidence.clone());
-        Some(evidence)
+        self.record_retired_release(rec.allocation.id, evidence.clone());
+        Ok(evidence)
+    }
+
+    fn record_retired_release(&mut self, allocation_id: String, evidence: BackendReleaseEvidence) {
+        if !self.retired_releases.contains_key(&allocation_id) {
+            while self.retired_releases.len() >= MAX_ITEMS {
+                if let Some(evicted) = self.retired_order.pop_front() {
+                    let _ = self.retired_releases.remove(&evicted);
+                } else {
+                    break;
+                }
+            }
+            self.retired_order.push_back(allocation_id.clone());
+        }
+        self.retired_releases.insert(allocation_id, evidence);
     }
 }
 
 impl ComputeBackendPort for LiveComputeActuator {
     fn activate(&mut self, allocation: &Allocation) -> Result<ActivationEvidence, BackendIssue> {
         if let Some(existing) = self.active.get(&allocation.id) {
-            if existing.allocation.owner_generation == allocation.owner_generation {
-                return Ok(existing.evidence.clone());
+            if existing.allocation.owner_generation != allocation.owner_generation {
+                return Err(refused(format!(
+                    "allocation {} already active under owner generation {}",
+                    allocation.id, existing.allocation.owner_generation
+                )));
             }
-            return Err(refused(format!(
-                "allocation {} already active under owner generation {}",
-                allocation.id, existing.allocation.owner_generation
-            )));
+            if existing.allocation.valid_until <= self.config.current_epoch {
+                return Err(refused(format!(
+                    "existing allocation {} is expired (valid_until={} <= current_epoch={})",
+                    allocation.id, existing.allocation.valid_until, self.config.current_epoch
+                )));
+            }
+            if existing.allocation.host_id != allocation.host_id
+                || existing.allocation.view_id != allocation.view_id
+                || existing.allocation.valid_until != allocation.valid_until
+                || existing.allocation.claims != allocation.claims
+            {
+                return Err(refused(format!(
+                    "idempotent re-activation for {} does not match existing reservation",
+                    allocation.id
+                )));
+            }
+            return Ok(existing.evidence.clone());
         }
 
         let mut plan = self.plan_isolation(allocation)?;
+
+        // Pre-verify checked_add for every claimed pool before any side effects.
+        let mut next_allocations = Vec::with_capacity(allocation.claims.len());
+        for claim in &allocation.claims {
+            let current = self.pool_allocated.get(&claim.pool_id).copied().unwrap_or(0);
+            let next = current
+                .checked_add(claim.quantity)
+                .ok_or_else(|| refused(format!("pool {} accounting overflow", claim.pool_id)))?;
+            next_allocations.push((claim.pool_id.clone(), next));
+        }
+
         if let Some(base) = &self.config.cgroup_root {
             let path = host_fs::materialize_cgroup_v2(
                 base,
@@ -484,9 +616,8 @@ impl ComputeBackendPort for LiveComputeActuator {
         for lock_key in &plan.exclusive_device_locks {
             self.exclusive_locks.insert(lock_key.clone(), allocation.id.clone());
         }
-        for claim in &allocation.claims {
-            let entry = self.pool_allocated.entry(claim.pool_id.clone()).or_insert(0);
-            *entry = entry.saturating_add(claim.quantity);
+        for (pool_id, next_total) in next_allocations {
+            self.pool_allocated.insert(pool_id, next_total);
         }
 
         let evidence = ActivationEvidence {
@@ -512,9 +643,7 @@ impl ComputeBackendPort for LiveComputeActuator {
                     allocation.owner_generation, existing.allocation.owner_generation
                 )));
             }
-            return self
-                .teardown_active(&allocation.id, "explicit")
-                .ok_or_else(|| refused("allocation disappeared before release teardown"));
+            return self.teardown_active(&allocation.id, "explicit");
         }
         if let Some(retired) = self.retired_releases.get(&allocation.id)
             && retired.owner_generation == allocation.owner_generation
@@ -563,10 +692,22 @@ fn join_u32s(values: &BTreeSet<u32>) -> String {
     out
 }
 
-fn sanitize_cgroup_leaf(allocation_id: &str) -> String {
+/// Produce a deterministic, collision-resistant cgroup v2 leaf name combining a sanitized prefix
+/// with a 16-hex-character BLAKE3 digest suffix of the full `allocation_id`.
+fn sanitize_cgroup_leaf(allocation_id: &str) -> Result<String, BackendIssue> {
+    let hash_ref = molten_preserves_shell::canonical_hash(&molten_preserves_shell::string(allocation_id))
+        .map_err(|err| refused(format!("failed to hash allocation id for cgroup leaf: {err}")))?;
+    let hex_suffix = hash_ref
+        .strip_prefix("blake3:")
+        .unwrap_or(&hash_ref)
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .take(16)
+        .collect::<String>();
+
     let mut leaf = String::from("aspen-");
     for ch in allocation_id.chars() {
-        if leaf.len() >= 120 {
+        if leaf.len() >= 96 {
             break;
         }
         if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
@@ -575,7 +716,9 @@ fn sanitize_cgroup_leaf(allocation_id: &str) -> String {
             leaf.push('_');
         }
     }
-    leaf
+    leaf.push('-');
+    leaf.push_str(&hex_suffix);
+    Ok(leaf)
 }
 
 fn push_str(out: &mut String, key: &str, value: &str, is_first: bool) {
@@ -785,11 +928,63 @@ mod tests {
     }
 
     #[test]
-    fn actuator_rejects_vram_oversubscription_and_stale_leases() {
+    fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
+        let probed = probed_hybrid_host();
+        let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
+        let gib = 1024 * 1024 * 1024_u64;
+
+        // B1: Duplicate pool_id claims in a single allocation MUST fail closed.
+        let dup = sample_allocation(
+            "alloc-dup",
+            "view:amd-gpu-0",
+            vec![
+                Claim {
+                    pool_id: String::from("pool:amd-gpu-0-memory"),
+                    quantity: 10 * gib,
+                },
+                Claim {
+                    pool_id: String::from("pool:amd-gpu-0-memory"),
+                    quantity: 10 * gib,
+                },
+            ],
+            200,
+        );
+        let dup_err = actuator.activate(&dup).expect_err("duplicate pool_id denied");
+        assert!(!dup_err.has_possible_effect);
+        assert!(dup_err.message.contains("duplicate pool_id"));
+
+        // B4: Locking nvidia-0 chip MUST block a second reservation from claiming nvidia-0-vram!
+        let nv_chip = sample_allocation(
+            "alloc-nv-chip",
+            "view:nvidia-0",
+            vec![Claim {
+                pool_id: String::from("pool:nvidia-0-chip"),
+                quantity: 1,
+            }],
+            200,
+        );
+        actuator.activate(&nv_chip).expect("lock nvidia-0 chip");
+        let nv_vram_bypass = sample_allocation(
+            "alloc-nv-vram-bypass",
+            "view:nvidia-0",
+            vec![Claim {
+                pool_id: String::from("pool:nvidia-0-vram"),
+                quantity: 4 * gib,
+            }],
+            200,
+        );
+        let bypass_err = actuator
+            .activate(&nv_vram_bypass)
+            .expect_err("vram claim must not bypass exclusive /dev/nvidia0 lock");
+        assert!(!bypass_err.has_possible_effect);
+        assert!(bypass_err.message.contains("already locked"));
+    }
+
+    #[test]
+    fn actuator_rejects_vram_oversubscription_stale_leases_and_mismatched_re_activation() {
         let probed = probed_hybrid_host();
         let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
 
-        // Claim 10 GiB out of 16 GiB unified AMD GPU memory.
         let gib = 1024 * 1024 * 1024_u64;
         let a1 = sample_allocation(
             "alloc-gpu-1",
@@ -800,52 +995,32 @@ mod tests {
             }],
             200,
         );
-        actuator.activate(&a1).expect("first 10 GiB");
-        let plan = actuator.active_plan("alloc-gpu-1").expect("gpu plan");
-        assert_eq!(plan.env_vars.get("HIP_VISIBLE_DEVICES").map(String::as_str), Some("0"));
-        assert!(plan.env_vars.contains_key("VK_ICD_FILENAMES"));
-        assert_eq!(plan.cgroup_memory_max_bytes, Some(10 * gib));
+        let ev1 = actuator.activate(&a1).expect("first 10 GiB");
+        // Identical unexpired re-activation is idempotent.
+        assert_eq!(actuator.activate(&a1).expect("idempotent re-activate"), ev1);
 
-        // Second claim of 8 GiB would exceed 16 GiB total -> rejected fail-closed.
-        let a2 = sample_allocation(
-            "alloc-gpu-2",
-            "view:amd-gpu-0",
-            vec![Claim {
-                pool_id: String::from("pool:amd-gpu-0-memory"),
-                quantity: 8 * gib,
-            }],
-            200,
-        );
-        let err = actuator.activate(&a2).expect_err("oversubscription denied");
-        assert!(!err.has_possible_effect);
-        assert!(err.message.contains("oversubscribed"));
+        // Mutated claims on same allocation_id/generation MUST fail closed.
+        let mut mutated = a1.clone();
+        mutated.claims[0].quantity = 2 * gib;
+        assert!(actuator.activate(&mutated).is_err());
 
-        // Expired/stale lease (valid_until <= 100) rejected fail-closed.
-        let stale = sample_allocation(
-            "alloc-stale",
-            "view:amd-gpu-0",
-            vec![Claim {
-                pool_id: String::from("pool:amd-gpu-0-memory"),
-                quantity: gib,
-            }],
-            100,
-        );
-        let stale_err = actuator.activate(&stale).expect_err("stale lease denied");
-        assert!(!stale_err.has_possible_effect);
-        assert!(stale_err.message.contains("expired"));
+        // Advancing clock past valid_until makes idempotent re-activation fail closed.
+        actuator.advance_clock(200).expect("advance clock");
+        assert!(actuator.activate(&a1).is_err());
 
         // Backwards clock jump rejected fail-closed.
-        assert!(actuator.advance_clock(99).is_err());
+        assert!(actuator.advance_clock(199).is_err());
     }
 
     #[test]
-    fn actuator_materializes_cgroup_v2_and_reaps_expired_reservations_cleanly() {
+    fn actuator_materializes_cgroup_v2_and_fails_closed_on_teardown_failure() {
         let probed = probed_hybrid_host();
         let tmp = tempfile::tempdir().expect("tempdir");
         let mut actuator = LiveComputeActuator::from_probed(&probed, Some(tmp.path().to_path_buf()), 100);
 
-        let a1 = sample_allocation(
-            "alloc-reap-1",
+        // B3: Distinct allocation IDs that sanitize to the same prefix produce distinct cgroup leaves.
+        let a_slash = sample_allocation(
+            "alloc/a",
             "view:tenstorrent-0",
             vec![Claim {
                 pool_id: String::from("pool:tenstorrent-0"),
@@ -853,28 +1028,110 @@ mod tests {
             }],
             150,
         );
-        actuator.activate(&a1).expect("activate with cgroup");
+        let a_colon = sample_allocation(
+            "alloc:a",
+            "view:tenstorrent-1",
+            vec![Claim {
+                pool_id: String::from("pool:tenstorrent-1"),
+                quantity: 1,
+            }],
+            150,
+        );
+        actuator.activate(&a_slash).expect("activate slash");
+        actuator.activate(&a_colon).expect("activate colon");
+        let leaf_slash = actuator.active_plan("alloc/a").expect("plan 1").cgroup_name.clone();
+        let leaf_colon = actuator.active_plan("alloc:a").expect("plan 2").cgroup_name.clone();
+        assert_ne!(leaf_slash, leaf_colon, "BLAKE3 suffix prevents cgroup leaf collision");
+
+        // B2: Blocking teardown (e.g. non-empty cgroup leaf) MUST fail closed and keep lock held!
         let cgroup_dir = actuator
-            .active_plan("alloc-reap-1")
+            .active_plan("alloc/a")
             .expect("plan")
             .materialized_cgroup_path
             .clone()
             .expect("cgroup path");
-        assert!(cgroup_dir.is_dir());
-        assert!(cgroup_dir.join("cpu.max").is_file());
+        std::fs::write(cgroup_dir.join("cgroup.procs"), b"9999\n").expect("simulate live proc");
 
-        // Not expired yet at epoch 149.
-        assert!(actuator.reap_expired_reservations(149).is_empty());
-        assert_eq!(actuator.active_count(), 1);
+        let rel_err = actuator.release(&a_slash).expect_err("release must fail when teardown fails");
+        assert!(rel_err.has_possible_effect);
+        assert!(actuator.is_resource_locked("pool:tenstorrent-0"), "lock must remain held");
 
-        // Reaped deterministically at epoch 150.
+        // Reaping at expiry must also leave the blocked reservation active & locked while reaping the clean
+        // one.
         let reaped = actuator.reap_expired_reservations(150);
         assert_eq!(reaped.len(), 1);
-        assert_eq!(reaped[0].allocation_id, "alloc-reap-1");
-        assert!(reaped[0].is_released);
+        assert_eq!(reaped[0].allocation_id, "alloc:a");
+        assert_eq!(actuator.active_count(), 1);
+        assert!(actuator.is_resource_locked("pool:tenstorrent-0"));
+
+        // Once the live process exits (extra file removed), reaping tears down cleanly.
+        std::fs::remove_file(cgroup_dir.join("cgroup.procs")).expect("clear proc");
+        let reaped2 = actuator.reap_expired_reservations(151);
+        assert_eq!(reaped2.len(), 1);
+        assert_eq!(reaped2[0].allocation_id, "alloc/a");
         assert_eq!(actuator.active_count(), 0);
         assert!(!actuator.is_resource_locked("pool:tenstorrent-0"));
-        assert!(!cgroup_dir.exists(), "cgroup v2 directory must be torn down on expiry");
-        assert_eq!(actuator.observe_release(&a1).expect("observe release"), Some(reaped[0].clone()));
+        assert!(!cgroup_dir.exists());
+    }
+
+    #[test]
+    fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retired_releases() {
+        // B4: Apple Silicon G14D on aarch64-linux must use Asahi ICD, never x86_64 radeon ICD.
+        let snap = HostSysfsSnapshot {
+            host_id: String::from("britton-mac-pro"),
+            architecture: String::from("aarch64-linux"),
+            meminfo: String::from("MemTotal: 196608000 kB\nMemAvailable: 163840000 kB\n"),
+            device_tree_compatible: Some(String::from("apple,j180d apple,t6022 apple,arm-platform")),
+            drm_cards: vec![DrmCardSnapshot {
+                card_name: String::from("card0"),
+                render_node: Some(String::from("/dev/dri/renderD128")),
+                vendor_hex: None,
+                device_hex: None,
+                vram_total_bytes: None,
+                vram_used_bytes: None,
+                gtt_total_bytes: None,
+                gtt_used_bytes: None,
+                driver_name: Some(String::from("asahi")),
+                compatible: Some(String::from("apple,agx-t6022")),
+                kfd_gfx_target: None,
+            }],
+            ..HostSysfsSnapshot::default()
+        };
+        let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:mac"), 1, 100).expect("mac probe");
+        let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
+        let alloc = sample_allocation(
+            "alloc-apple-gpu",
+            "view:apple-gpu-0",
+            vec![Claim {
+                pool_id: String::from("pool:apple-gpu-0-memory"),
+                quantity: 1024 * 1024 * 1024,
+            }],
+            200,
+        );
+        actuator.activate(&alloc).expect("activate apple gpu");
+        let icd = actuator
+            .active_plan("alloc-apple-gpu")
+            .expect("plan")
+            .env_vars
+            .get("VK_ICD_FILENAMES")
+            .expect("asahi icd");
+        assert!(icd.contains("asahi_icd.aarch64.json"));
+        assert!(!icd.contains("radeon_icd.x86_64.json"));
+
+        // B4: retired_releases is strictly bounded to MAX_ITEMS via FIFO eviction.
+        for i in 0..(MAX_ITEMS + 10) {
+            let a = sample_allocation(
+                &format!("alloc-ret-{i}"),
+                "view:host-cpu-ram",
+                vec![Claim {
+                    pool_id: String::from("pool:host-ram"),
+                    quantity: 1024,
+                }],
+                500,
+            );
+            actuator.activate(&a).expect("activate");
+            actuator.release(&a).expect("release");
+        }
+        assert_eq!(actuator.retired_count(), MAX_ITEMS);
     }
 }

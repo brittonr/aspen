@@ -34,7 +34,6 @@ use super::snapshot::CpuSysfsEntry;
 use super::snapshot::HostSysfsSnapshot;
 
 const BLACKHOLE_P150A_VRAM_BYTES: u64 = 32 * 1024 * 1024 * 1024;
-const MIN_HOST_RAM_FALLBACK_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Deterministically parse a [`HostSysfsSnapshot`] into a validated canonical
 /// `molten.compute.offer.v1` and [`HostAcceleratorInventory`].
@@ -53,7 +52,7 @@ pub fn probe_from_snapshot(
     }
     let host_id = sanitize_token(&snapshot.host_id, "unknown-host");
     let cpu = parse_cpu_topology(snapshot);
-    let (mut memory, raw_mem_total) = parse_meminfo(&snapshot.meminfo);
+    let (mut memory, raw_mem_total) = parse_meminfo(&snapshot.meminfo)?;
     let (accelerators, mut hardware_encoders) = parse_accelerators(snapshot, raw_mem_total);
     update_unified_memory(&mut memory, &accelerators, raw_mem_total);
     append_video_encoders(snapshot, &mut hardware_encoders);
@@ -263,7 +262,7 @@ fn classify_core_kind(
     CpuCoreKind::Homogeneous
 }
 
-fn parse_meminfo(text: &str) -> (MemoryInventory, u64) {
+fn parse_meminfo(text: &str) -> FabricPortResult<(MemoryInventory, u64)> {
     let mut total_bytes = 0_u64;
     let mut available_bytes = 0_u64;
     let mut free_bytes = 0_u64;
@@ -280,15 +279,17 @@ fn parse_meminfo(text: &str) -> (MemoryInventory, u64) {
             _ => {}
         }
     }
+    if total_bytes == 0 {
+        return Err(FabricPortError::malformed("host /proc/meminfo missing or reported zero MemTotal"));
+    }
     if available_bytes == 0 && free_bytes > 0 {
         available_bytes = free_bytes;
     }
-    let effective_total = total_bytes.max(MIN_HOST_RAM_FALLBACK_BYTES);
-    let effective_avail = available_bytes.min(effective_total);
-    let effective_free = free_bytes.min(effective_total);
-    (
+    let effective_avail = available_bytes.min(total_bytes);
+    let effective_free = free_bytes.min(total_bytes);
+    Ok((
         MemoryInventory {
-            total_bytes: effective_total,
+            total_bytes,
             available_bytes: effective_avail,
             free_bytes: effective_free,
             unified_gpu_total_bytes: 0,
@@ -296,7 +297,7 @@ fn parse_meminfo(text: &str) -> (MemoryInventory, u64) {
             unified_gpu_headroom_bytes: 0,
         },
         total_bytes,
-    )
+    ))
 }
 
 fn parse_accelerators(
@@ -349,11 +350,7 @@ fn parse_accelerators(
                 device_path: card.render_node.clone().unwrap_or(device_path),
                 label: String::from("AMD VCN"),
             });
-        } else if drv_l.contains("asahi")
-            || compat_l.contains("apple,agx")
-            || compat_l.contains("g14")
-            || (snapshot.architecture.starts_with("aarch64") && dt_l.contains("apple,"))
-        {
+        } else if drv_l.contains("asahi") || compat_l.contains("apple,agx") || compat_l.contains("g14") {
             let unified_budget = raw_mem_total.saturating_mul(3) / 4;
             let model = if compat_l.contains("t6022") || dt_l.contains("t6022") || compat_l.contains("g14d") {
                 String::from("Apple G14D GPU (M2 Ultra)")
@@ -544,13 +541,19 @@ fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<InterconnectLink> {
         });
     }
     for ib in &snapshot.infiniband_devices {
-        if seen.insert(ib.clone()) {
+        if seen.insert(ib.name.clone()) {
+            let (operstate, is_up) = match ib.state.as_deref() {
+                Some(raw) if raw.to_ascii_uppercase().contains("ACTIVE") => (String::from("up"), true),
+                Some(raw) if raw.to_ascii_uppercase().contains("DOWN") => (String::from("down"), false),
+                Some(raw) if !raw.trim().is_empty() => (raw.trim().to_ascii_lowercase(), false),
+                _ => (String::from("unknown"), false),
+            };
             links.push(InterconnectLink {
-                name: ib.clone(),
+                name: ib.name.clone(),
                 kind: InterconnectKind::Rdma,
-                mtu: 4096,
-                operstate: String::from("up"),
-                is_up: true,
+                mtu: ib.mtu.unwrap_or(0),
+                operstate,
+                is_up,
             });
         }
     }
@@ -625,7 +628,7 @@ fn build_canonical_offer(
     });
     views.push(View {
         id: String::from("view:host-cpu-ram"),
-        device_id: format!("host:{}", inv.host_id),
+        device_id: sanitize_token(&format!("host:{}", inv.host_id), "host:unknown"),
         partition_id: None,
         granularity: Granularity::Partition,
         backing_pools: vec![String::from("pool:host-ram")],
@@ -824,12 +827,16 @@ fn summarize_compatibility(inv: &HostAcceleratorInventory) -> (String, String) {
 }
 
 fn sanitize_token(raw: &str, fallback: &str) -> String {
-    let cleaned: String = raw
-        .trim()
-        .chars()
-        .filter(|ch| !ch.is_ascii_control())
-        .take(molten_core::compute_capacity::MAX_TEXT)
-        .collect();
+    let mut cleaned = String::new();
+    for ch in raw.trim().chars() {
+        if ch.is_ascii_control() {
+            continue;
+        }
+        if cleaned.len().saturating_add(ch.len_utf8()) > molten_core::compute_capacity::MAX_TEXT {
+            break;
+        }
+        cleaned.push(ch);
+    }
     if cleaned.is_empty() {
         String::from(fallback)
     } else {

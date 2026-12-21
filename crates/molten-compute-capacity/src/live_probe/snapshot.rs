@@ -78,6 +78,15 @@ pub struct NetLinkSnapshot {
     pub operstate: Option<String>,
 }
 
+/// Raw InfiniBand / RDMA device observed from
+/// `/sys/class/infiniband/<dev>/ports/1/{state,active_mtu}`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InfinibandDeviceSnapshot {
+    pub name: String,
+    pub mtu: Option<u32>,
+    pub state: Option<String>,
+}
+
 /// Pure, serializable-free snapshot of host OS hardware files consumed by `probe_from_snapshot`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostSysfsSnapshot {
@@ -95,7 +104,7 @@ pub struct HostSysfsSnapshot {
     pub nvidia_gpus: Vec<NvidiaGpuSnapshot>,
     pub video_devices: Vec<VideoDeviceSnapshot>,
     pub net_links: Vec<NetLinkSnapshot>,
-    pub infiniband_devices: Vec<String>,
+    pub infiniband_devices: Vec<InfinibandDeviceSnapshot>,
 }
 
 /// Collect a live, bounded, symlink-safe [`HostSysfsSnapshot`] from the real running host OS.
@@ -118,7 +127,7 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
     let nvidia_gpus = collect_nvidia_gpus();
     let video_devices = collect_video_devices();
     let net_links = collect_net_links();
-    let infiniband_devices = host_fs::list_dir_names_sorted(Path::new("/sys/class/infiniband"), 64);
+    let infiniband_devices = collect_infiniband_devices();
 
     HostSysfsSnapshot {
         host_id,
@@ -142,7 +151,7 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
 fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
     let mut entries = Vec::new();
     let cpu_root = Path::new("/sys/devices/system/cpu");
-    let names = host_fs::list_dir_names_sorted(cpu_root, MAX_SCANNED_CPUS);
+    let names = host_fs::list_dir_names_with_prefix_sorted(cpu_root, "cpu", MAX_SCANNED_CPUS);
     for name in names {
         let Some(suffix) = name.strip_prefix("cpu") else {
             continue;
@@ -176,27 +185,35 @@ fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
 fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
     let drm_root = Path::new("/sys/class/drm");
     let names = host_fs::list_dir_names_sorted(drm_root, 128);
-    let render_nodes: Vec<String> = host_fs::list_dir_names_sorted(Path::new("/dev/dri"), 64)
-        .into_iter()
-        .filter(|name| name.starts_with("renderD"))
-        .map(|name| format!("/dev/dri/{name}"))
-        .collect();
-    let kfd_targets = collect_kfd_gfx_targets();
+    let kfd_targets_by_minor = collect_kfd_gfx_targets_by_minor();
 
     let mut cards = Vec::new();
     let mut connectors = Vec::new();
     for name in names {
         if let Some(rest) = name.strip_prefix("card") {
             if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
-                let card_idx = rest.parse::<usize>().unwrap_or(0);
                 let dev_dir = drm_root.join(&name).join("device");
                 let driver_name = host_fs::read_symlink_basename(&dev_dir.join("driver"))
                     .or_else(|| parse_uevent_driver(&dev_dir.join("uevent")));
+                let vendor_hex = read_trimmed(&dev_dir.join("vendor"));
                 let compatible = host_fs::read_bounded_nul_separated_text(&dev_dir.join("of_node/compatible"), 1_024);
+                let render_name =
+                    host_fs::list_dir_names_with_prefix_sorted(&dev_dir.join("drm"), "renderD", 8).into_iter().next();
+                let render_minor = render_name
+                    .as_deref()
+                    .and_then(|rn| rn.strip_prefix("renderD"))
+                    .and_then(|digits| digits.parse::<u32>().ok());
+                let is_amd = vendor_hex.as_deref().is_some_and(|v| v.eq_ignore_ascii_case("0x1002"))
+                    || driver_name.as_deref().is_some_and(|d| d.eq_ignore_ascii_case("amdgpu"));
+                let kfd_gfx_target = if is_amd {
+                    render_minor.and_then(|minor| kfd_targets_by_minor.get(&minor).cloned())
+                } else {
+                    None
+                };
                 cards.push(DrmCardSnapshot {
                     card_name: name.clone(),
-                    render_node: render_nodes.get(card_idx).cloned(),
-                    vendor_hex: read_trimmed(&dev_dir.join("vendor")),
+                    render_node: render_name.map(|rn| format!("/dev/dri/{rn}")),
+                    vendor_hex,
                     device_hex: read_trimmed(&dev_dir.join("device")),
                     vram_total_bytes: read_u64(&dev_dir.join("mem_info_vram_total")),
                     vram_used_bytes: read_u64(&dev_dir.join("mem_info_vram_used")),
@@ -204,7 +221,7 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
                     gtt_used_bytes: read_u64(&dev_dir.join("mem_info_gtt_used")),
                     driver_name,
                     compatible,
-                    kfd_gfx_target: kfd_targets.get(card_idx).cloned(),
+                    kfd_gfx_target,
                 });
             } else if rest.contains('-') {
                 let status =
@@ -216,27 +233,31 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
     (cards, connectors)
 }
 
-fn collect_kfd_gfx_targets() -> Vec<String> {
+fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String> {
     let nodes_root = Path::new("/sys/class/kfd/kfd/topology/nodes");
-    let mut targets = Vec::new();
+    let mut targets = std::collections::BTreeMap::new();
     for name in host_fs::list_dir_names_sorted(nodes_root, 64) {
         let props_path = nodes_root.join(&name).join("properties");
         let Some(text) = host_fs::read_bounded_text(&props_path, 16_384) else {
             continue;
         };
         let mut gfx_ver: Option<u64> = None;
+        let mut render_minor: Option<u32> = None;
         for line in text.lines() {
             if let Some(val) = line.strip_prefix("gfx_target_version ") {
                 gfx_ver = val.trim().parse::<u64>().ok();
+            } else if let Some(val) = line.strip_prefix("drm_render_minor ") {
+                render_minor = val.trim().parse::<u32>().ok();
             }
         }
-        if let Some(ver) = gfx_ver
+        if let (Some(minor), Some(ver)) = (render_minor, gfx_ver)
+            && minor > 0
             && ver > 0
         {
             let major = ver / 10_000;
-            let minor = (ver / 100) % 100;
+            let minor_v = (ver / 100) % 100;
             let stepping = ver % 100;
-            targets.push(format!("gfx{major}{minor:x}{stepping:x}"));
+            targets.insert(minor, format!("gfx{major}{minor_v:x}{stepping:x}"));
         }
     }
     targets
@@ -293,7 +314,7 @@ fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
 }
 
 fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
-    let dev_root = Path::new("/dev");
+    const MAX_NVIDIA_INDEX: u32 = 32;
     let proc_gpus = Path::new("/proc/driver/nvidia/gpus");
     let info_texts: Vec<String> = host_fs::list_dir_names_sorted(proc_gpus, 32)
         .into_iter()
@@ -301,29 +322,32 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
         .collect();
 
     let mut gpus = Vec::new();
-    for name in host_fs::list_dir_names_sorted(dev_root, 256) {
-        let Some(suffix) = name.strip_prefix("nvidia") else {
-            continue;
-        };
-        if suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_digit()) {
-            continue;
-        }
-        let Ok(index) = suffix.parse::<u32>() else {
-            continue;
-        };
-        let dev_path = dev_root.join(&name);
-        if !host_fs::is_device_node_present(&dev_path) {
+    for index in 0..MAX_NVIDIA_INDEX {
+        let dev_path_str = format!("/dev/nvidia{index}");
+        if !host_fs::is_device_node_present(Path::new(&dev_path_str)) {
             continue;
         }
         gpus.push(NvidiaGpuSnapshot {
             index,
-            device_path: format!("/dev/nvidia{index}"),
+            device_path: dev_path_str,
             information_text: info_texts.get(index as usize).cloned(),
             vram_total_bytes: None,
         });
     }
-    gpus.sort_by_key(|gpu| gpu.index);
     gpus
+}
+
+fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
+    let ib_root = Path::new("/sys/class/infiniband");
+    let mut devices = Vec::new();
+    for name in host_fs::list_dir_names_sorted(ib_root, 64) {
+        let port_dir = ib_root.join(&name).join("ports/1");
+        let state = read_trimmed(&port_dir.join("state"));
+        let mtu = read_trimmed(&port_dir.join("active_mtu"))
+            .and_then(|raw| raw.split_whitespace().next().and_then(|tok| tok.parse::<u32>().ok()));
+        devices.push(InfinibandDeviceSnapshot { name, mtu, state });
+    }
+    devices
 }
 
 fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
