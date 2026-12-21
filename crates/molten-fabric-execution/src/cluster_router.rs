@@ -222,10 +222,22 @@ impl PortableActorSnapshotV1 {
                 ),
             });
         }
-        if !self.module_blake3.starts_with("blake3:") || self.module_blake3.len() != 71 {
+        if !is_valid_blake3_ref(&self.module_blake3) {
             return Err(ClusterRouterError::PortableSnapshotInvalid {
                 actor_id: expected_actor_id.to_string(),
                 reason: "invalid module_blake3 digest format".into(),
+            });
+        }
+        if !is_valid_blake3_ref(&self.linear_memory_blake3) {
+            return Err(ClusterRouterError::PortableSnapshotInvalid {
+                actor_id: expected_actor_id.to_string(),
+                reason: "invalid linear_memory_blake3 digest format".into(),
+            });
+        }
+        if !is_valid_blake3_ref(&self.snapshot_digest) {
+            return Err(ClusterRouterError::PortableSnapshotInvalid {
+                actor_id: expected_actor_id.to_string(),
+                reason: "invalid snapshot_digest format".into(),
             });
         }
         if let Some(expected_mod) = expected_module_blake3
@@ -747,7 +759,7 @@ impl ClusterActorRouter {
         self.ensure_not_quarantined(actor_id)?;
         let _ = self.require_lease(actor_id)?;
         let digest = module_blake3.into();
-        if !digest.starts_with("blake3:") || digest.len() != 71 {
+        if !is_valid_blake3_ref(&digest) {
             return Err(ClusterRouterError::PortableSnapshotInvalid {
                 actor_id: actor_id.to_string(),
                 reason: "invalid module_blake3 digest format".into(),
@@ -1185,12 +1197,12 @@ impl ClusterActorRouter {
         self.set_node_state(source_node, ClusterNodeState::Draining)?;
         self.node_replicas.remove(&(source_node.to_string(), actor_id.to_string()));
         self.actor_modules.insert(actor_id.to_string(), snapshot.module_blake3.clone());
-        let state_ref = snapshot.linear_memory_blake3.clone();
         let next_state_bytes = if existing_snap.state_bytes.is_empty() {
             snapshot.linear_memory.clone()
         } else {
             existing_snap.state_bytes
         };
+        let state_ref = blake3_ref(&next_state_bytes);
         self.snapshots.insert(actor_id.to_string(), ActorSnapshot {
             actor_id: actor_id.to_string(),
             last_seq: snapshot.committed_seq,
@@ -1611,6 +1623,13 @@ fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> CrossIsaMigratio
 
 fn blake3_ref(bytes: &[u8]) -> String {
     molten_preserves_shell::content_ref_from_bytes(bytes)
+}
+
+fn is_valid_blake3_ref(digest: &str) -> bool {
+    let Some(hex) = digest.strip_prefix("blake3:") else {
+        return false;
+    };
+    hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 #[cfg(test)]
@@ -2066,5 +2085,49 @@ mod tests {
             router.migrate_actor_portable("actor-sec", "aspen1", "britton-mac-pro", valid_snap, 3),
             Err(ClusterRouterError::ActorQuarantined { .. })
         ));
+
+        // 7. N3: Uppercase hex / non-hex blake3 module pin fails closed.
+        router.place_actor("actor-hex", "aspen1", 0u64.to_le_bytes().to_vec(), 0).unwrap();
+        assert!(matches!(
+            router.pin_actor_module("actor-hex", format!("blake3:{}", "A".repeat(64))),
+            Err(ClusterRouterError::PortableSnapshotInvalid { .. })
+        ));
+        assert!(matches!(
+            router.pin_actor_module("actor-hex", format!("blake3:{}", "z".repeat(64))),
+            Err(ClusterRouterError::PortableSnapshotInvalid { .. })
+        ));
+    }
+
+    #[test]
+    fn b4_migrate_actor_portable_followed_by_failover_succeeds_without_false_replay_divergence() {
+        let mut router = ClusterActorRouter::new(10).unwrap();
+        router.register_node_with_arch("aspen1", NodeArch::X86_64Linux);
+        router.register_node_with_arch("britton-mac-pro", NodeArch::Aarch64Linux);
+        router.register_node_with_arch("aspen2", NodeArch::X86_64Linux);
+
+        let module_ref = blake3_ref(b"module-b4");
+        router.place_actor("actor-b4", "aspen1", 10u64.to_le_bytes().to_vec(), 0).unwrap();
+        router.pin_actor_module("actor-b4", &module_ref).unwrap();
+
+        let mut handler = AccumulatorHandler::default();
+        let p5 = 5u64.to_le_bytes();
+        router.execute_on_node(&exec_req("actor-b4", "aspen1", 1, "cmd-1", &p5, 1), &mut handler).unwrap();
+
+        // Cross-ISA live migrate aspen1 (x86_64-linux) -> britton-mac-pro (aarch64-linux).
+        let snap = make_portable_snapshot("actor-b4", NodeArch::X86_64Linux, &module_ref, 1, &["cmd-1"], 15);
+        let migration = router.migrate_actor_portable("actor-b4", "aspen1", "britton-mac-pro", snap, 2).unwrap();
+        assert_eq!(migration.new_epoch, 2);
+
+        // Immediately crash britton-mac-pro and fail over to aspen2 after lease expiry.
+        // ActorSnapshot::state_ref MUST match ActorSnapshot::state_bytes (no false ReplayDivergence!).
+        router.set_node_state("britton-mac-pro", ClusterNodeState::Crashed).unwrap();
+        let mut replay_handler = AccumulatorHandler::default();
+        let failover = router.failover_actor("actor-b4", "aspen2", 12, &mut replay_handler).unwrap();
+        assert_eq!(failover.previous_owner, "britton-mac-pro");
+        assert_eq!(failover.new_owner, "aspen2");
+        assert_eq!(failover.new_epoch, 3);
+        assert_eq!(failover.replayed_entries, 1);
+        assert!(router.quarantines().is_empty());
+        assert_eq!(router.snapshot("actor-b4").unwrap().state_bytes, 15u64.to_le_bytes());
     }
 }

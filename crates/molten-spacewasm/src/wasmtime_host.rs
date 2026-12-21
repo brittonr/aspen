@@ -25,6 +25,15 @@ pub const WASMTIME_HOSTCALL_IMPORT_MODULE: &str = "molten:hostcall";
 pub const WASM_PAGE_SIZE_BYTES: usize = 65_536;
 /// Hard ceiling on portable linear memory pages accepted during snapshot capture/restore.
 pub const MAX_PORTABLE_MEMORY_PAGES: u32 = 256;
+/// Hard ceiling on exported globals accepted in a portable actor snapshot.
+pub const MAX_PORTABLE_GLOBALS: usize = 4_096;
+/// Hard ceiling on idempotency keys accepted in a portable actor snapshot.
+pub const MAX_PORTABLE_IDEMPOTENCY_KEYS: usize = 65_536;
+/// Minimum wire bytes required to encode a single canonical global entry
+/// (4-byte name length + 1-byte mutability + 1-byte value tag + 4-byte scalar payload).
+const MIN_WIRE_GLOBAL_BYTES: usize = 10;
+/// Minimum wire bytes required to encode a single length-prefixed idempotency key.
+const MIN_WIRE_KEY_BYTES: usize = 4;
 /// Default response buffer offset used by the 2-argument `molten:hostcall::effect-request` import.
 const HOSTCALL_RESPONSE_OFFSET: usize = 4096;
 /// Binary wire magic header for canonical little-endian [`PortableActorSnapshotV1`] encoding.
@@ -236,8 +245,14 @@ impl PortableActorSnapshotV1 {
         if self.actor_id.is_empty() {
             return Err(WasmtimeHostError::InvalidSnapshot("empty actor_id".into()));
         }
-        if !self.module_blake3.starts_with("blake3:") || self.module_blake3.len() != 71 {
+        if !is_valid_blake3_ref(&self.module_blake3) {
             return Err(WasmtimeHostError::InvalidSnapshot("invalid module_blake3 digest format".into()));
+        }
+        if !is_valid_blake3_ref(&self.linear_memory_blake3) {
+            return Err(WasmtimeHostError::InvalidSnapshot("invalid linear_memory_blake3 digest format".into()));
+        }
+        if !is_valid_blake3_ref(&self.snapshot_digest) {
+            return Err(WasmtimeHostError::InvalidSnapshot("invalid snapshot_digest format".into()));
         }
         if let Some(expected) = expected_module_blake3
             && self.module_blake3 != expected
@@ -271,6 +286,18 @@ impl PortableActorSnapshotV1 {
                 expected: self.linear_memory_blake3.clone(),
                 actual: computed_mem_ref,
             });
+        }
+        if self.globals_canonical.len() > MAX_PORTABLE_GLOBALS {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "globals_canonical length {} exceeds limit {MAX_PORTABLE_GLOBALS}",
+                self.globals_canonical.len()
+            )));
+        }
+        if self.idempotency_keys.len() > MAX_PORTABLE_IDEMPOTENCY_KEYS {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "idempotency_keys length {} exceeds limit {MAX_PORTABLE_IDEMPOTENCY_KEYS}",
+                self.idempotency_keys.len()
+            )));
         }
         for pair in self.globals_canonical.windows(2) {
             if pair[0].name >= pair[1].name {
@@ -333,9 +360,30 @@ impl PortableActorSnapshotV1 {
         let source_arch = PortableArch::from_tag_byte(cursor.read_u8()?)?;
         let module_blake3 = cursor.read_string()?;
         let linear_memory_pages = cursor.read_u32()?;
-        let linear_memory = cursor.read_bytes()?;
+        let capped_pages = max_memory_pages.min(MAX_PORTABLE_MEMORY_PAGES);
+        if linear_memory_pages == 0 || linear_memory_pages > capped_pages {
+            return Err(WasmtimeHostError::MemoryPagesExceeded {
+                observed: linear_memory_pages,
+                limit: capped_pages,
+            });
+        }
+        let expected_mem_len = (linear_memory_pages as usize)
+            .checked_mul(WASM_PAGE_SIZE_BYTES)
+            .ok_or_else(|| WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
+        let declared_mem_len = cursor.read_u32()? as usize;
+        if declared_mem_len != expected_mem_len {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "declared linear memory length {declared_mem_len} != expected {expected_mem_len} ({linear_memory_pages} pages)"
+            )));
+        }
+        let linear_memory = cursor.read_slice(declared_mem_len)?.to_vec();
         let linear_memory_blake3 = cursor.read_string()?;
         let globals_len = cursor.read_u32()? as usize;
+        if globals_len > MAX_PORTABLE_GLOBALS || globals_len > cursor.remaining() / MIN_WIRE_GLOBAL_BYTES {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "declared globals count {globals_len} exceeds wire/ceiling bounds"
+            )));
+        }
         let mut globals_canonical = Vec::new();
         globals_canonical
             .try_reserve_exact(globals_len)
@@ -355,12 +403,24 @@ impl PortableActorSnapshotV1 {
         }
         let committed_seq = cursor.read_u64()?;
         let keys_len = cursor.read_u32()? as usize;
+        if keys_len > MAX_PORTABLE_IDEMPOTENCY_KEYS || keys_len > cursor.remaining() / MIN_WIRE_KEY_BYTES {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "declared idempotency keys count {keys_len} exceeds wire/ceiling bounds"
+            )));
+        }
         let mut idempotency_keys = BTreeSet::new();
+        let mut prev_key: Option<String> = None;
         for _ in 0..keys_len {
             let key = cursor.read_string()?;
-            if !idempotency_keys.insert(key) {
-                return Err(WasmtimeHostError::InvalidSnapshot("duplicate idempotency key in snapshot".into()));
+            if let Some(prev) = &prev_key
+                && prev >= &key
+            {
+                return Err(WasmtimeHostError::InvalidSnapshot(
+                    "idempotency_keys must be strictly sorted and unique on the wire".into(),
+                ));
             }
+            prev_key = Some(key.clone());
+            idempotency_keys.insert(key);
         }
         let snapshot_digest = cursor.read_string()?;
         if !cursor.is_eof() {
@@ -668,10 +728,16 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             .map_err(|e| WasmtimeHostError::MemoryOutOfBounds(e.to_string()))
     }
 
-    /// Reads bytes directly from guest linear memory with strict bounds checking.
+    /// Reads bytes directly from guest linear memory with strict bounds checking before allocation.
     pub fn read_linear_memory(&mut self, offset: usize, len: usize) -> Result<Vec<u8>, WasmtimeHostError> {
         let memory =
             self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+        let mem_len = memory.data_size(&self.store);
+        if offset.checked_add(len).is_none_or(|end| end > mem_len) {
+            return Err(WasmtimeHostError::MemoryOutOfBounds(format!(
+                "read range {offset}..+{len} exceeds linear memory size {mem_len}"
+            )));
+        }
         let mut buf = vec![0u8; len];
         memory
             .read(&self.store, offset, &mut buf)
@@ -770,6 +836,18 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         }
         target_mem.copy_from_slice(&snapshot.linear_memory);
 
+        let exported_global_count =
+            host.module.exports().filter(|exp| matches!(exp.ty(), wasmtime::ExternType::Global(_))).count();
+        if snapshot.globals_canonical.len() != exported_global_count {
+            return Err(WasmtimeHostError::GlobalRestoreFailed {
+                name: "<exported-globals>".into(),
+                detail: format!(
+                    "snapshot global count {} != module exported global count {exported_global_count}",
+                    snapshot.globals_canonical.len()
+                ),
+            });
+        }
+
         for entry in &snapshot.globals_canonical {
             let Some(global) = host.instance.get_global(&mut host.store, &entry.name) else {
                 return Err(WasmtimeHostError::GlobalRestoreFailed {
@@ -859,8 +937,21 @@ fn link_typed_effect_imports<B: EffectBackend + 'static>(
             WASMTIME_HOSTCALL_IMPORT_MODULE,
             EFFECT_HOSTCALL_NAME,
             |mut caller: wasmtime::Caller<'_, HostStoreData<B>>, req_ptr: i32, req_len: i32| -> wasmtime::Result<i64> {
+                let Some(wasmtime::Extern::Memory(memory)) = caller.get_export("memory") else {
+                    return Err(wasmtime::format_err!("guest module missing exported linear memory"));
+                };
+                let mem_len = memory.data_size(&caller);
+                if HOSTCALL_RESPONSE_OFFSET >= mem_len {
+                    caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+                        requested: 1,
+                        remaining: 0,
+                    });
+                    return Err(wasmtime::format_err!("hostcall response offset out of guest linear memory bounds"));
+                }
                 let max_resp = caller.data().dispatcher.budget().max_payload_bytes;
-                let resp_cap = i32::try_from(max_resp).unwrap_or(i32::MAX);
+                let available = mem_len.saturating_sub(HOSTCALL_RESPONSE_OFFSET);
+                let clamped_cap = max_resp.min(available);
+                let resp_cap = i32::try_from(clamped_cap).unwrap_or(i32::MAX);
                 let resp_ptr = i32::try_from(HOSTCALL_RESPONSE_OFFSET).unwrap_or(4096);
                 let written = handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)?;
                 let packed = ((HOSTCALL_RESPONSE_OFFSET as u64) << 32) | (written as u64);
@@ -898,6 +989,22 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     let Some(wasmtime::Extern::Memory(memory)) = caller.get_export("memory") else {
         return Err(wasmtime::format_err!("guest module missing exported linear memory"));
     };
+    let mem_len = memory.data_size(&*caller);
+    if req_offset.checked_add(req_size).is_none_or(|end| end > mem_len) {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+            requested: req_size,
+            remaining: mem_len.saturating_sub(req_offset),
+        });
+        return Err(wasmtime::format_err!("effect request buffer out of guest linear memory bounds"));
+    }
+    if resp_offset.checked_add(resp_capacity).is_none_or(|end| end > mem_len) {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+            requested: resp_capacity,
+            remaining: mem_len.saturating_sub(resp_offset),
+        });
+        return Err(wasmtime::format_err!("effect response buffer out of guest linear memory bounds"));
+    }
+
     let mut req_bytes = vec![0u8; req_size];
     memory
         .read(&*caller, req_offset, &mut req_bytes)
@@ -923,6 +1030,13 @@ fn handle_effect_import<B: EffectBackend + 'static>(
         .write(&mut *caller, resp_offset, &reply_bytes)
         .map_err(|e| wasmtime::format_err!("effect response memory write failed: {e}"))?;
     i32::try_from(reply_bytes.len()).map_err(|_| wasmtime::format_err!("effect response length exceeds i32"))
+}
+
+fn is_valid_blake3_ref(digest: &str) -> bool {
+    let Some(hex) = digest.strip_prefix("blake3:") else {
+        return false;
+    };
+    hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn hash_len_prefixed(hasher: &mut blake3::Hasher, bytes: &[u8]) {
@@ -954,6 +1068,10 @@ impl<'a> WireCursor<'a> {
 
     const fn is_eof(&self) -> bool {
         self.pos == self.bytes.len()
+    }
+
+    const fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.pos)
     }
 
     fn read_slice(&mut self, len: usize) -> Result<&'a [u8], WasmtimeHostError> {
@@ -1131,5 +1249,216 @@ mod tests {
         let resp_bytes = host.read_linear_memory(resp_ptr, resp_len).unwrap();
         assert_eq!(EffectResponse::decode_canonical(&resp_bytes, 65_536).unwrap(), EffectResponse::Ack);
         assert_eq!(host.receipts().len(), 1);
+    }
+
+    #[test]
+    fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex() {
+        let mem = vec![0u8; WASM_PAGE_SIZE_BYTES];
+        let mem_ref = molten_preserves_shell::content_ref_from_bytes(&mem);
+        let mod_ref = molten_preserves_shell::content_ref_from_bytes(b"mod-b1");
+
+        // B1a: Huge globals_len (u32::MAX) fails closed before any pre-allocation.
+        let mut crafted_globals = Vec::new();
+        crafted_globals.extend_from_slice(SNAPSHOT_WIRE_MAGIC);
+        write_len_str(&mut crafted_globals, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+        write_len_str(&mut crafted_globals, "actor-oom").unwrap();
+        crafted_globals.push(PortableArch::X86_64Linux.tag_byte());
+        write_len_str(&mut crafted_globals, &mod_ref).unwrap();
+        crafted_globals.extend_from_slice(&1u32.to_le_bytes());
+        write_len_bytes(&mut crafted_globals, &mem).unwrap();
+        write_len_str(&mut crafted_globals, &mem_ref).unwrap();
+        crafted_globals.extend_from_slice(&u32::MAX.to_le_bytes());
+        assert!(matches!(
+            PortableActorSnapshotV1::from_canonical_bytes(&crafted_globals, 4),
+            Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("globals count")
+        ));
+
+        // B1b: Huge keys_len (u32::MAX) fails closed before any pre-allocation.
+        let mut crafted_keys = Vec::new();
+        crafted_keys.extend_from_slice(SNAPSHOT_WIRE_MAGIC);
+        write_len_str(&mut crafted_keys, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+        write_len_str(&mut crafted_keys, "actor-oom").unwrap();
+        crafted_keys.push(PortableArch::X86_64Linux.tag_byte());
+        write_len_str(&mut crafted_keys, &mod_ref).unwrap();
+        crafted_keys.extend_from_slice(&1u32.to_le_bytes());
+        write_len_bytes(&mut crafted_keys, &mem).unwrap();
+        write_len_str(&mut crafted_keys, &mem_ref).unwrap();
+        crafted_keys.extend_from_slice(&0u32.to_le_bytes()); // globals_len = 0
+        crafted_keys.extend_from_slice(&0u64.to_le_bytes()); // committed_seq = 0
+        crafted_keys.extend_from_slice(&u32::MAX.to_le_bytes()); // huge keys_len
+        assert!(matches!(
+            PortableActorSnapshotV1::from_canonical_bytes(&crafted_keys, 4),
+            Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("idempotency keys count")
+        ));
+
+        // B1c: Declared linear memory length mismatch or excessive page count fails closed before copy.
+        let mut bad_pages = Vec::new();
+        bad_pages.extend_from_slice(SNAPSHOT_WIRE_MAGIC);
+        write_len_str(&mut bad_pages, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+        write_len_str(&mut bad_pages, "actor-oom").unwrap();
+        bad_pages.push(PortableArch::X86_64Linux.tag_byte());
+        write_len_str(&mut bad_pages, &mod_ref).unwrap();
+        bad_pages.extend_from_slice(&99u32.to_le_bytes()); // > max_memory_pages (4)
+        assert!(matches!(
+            PortableActorSnapshotV1::from_canonical_bytes(&bad_pages, 4),
+            Err(WasmtimeHostError::MemoryPagesExceeded { observed: 99, limit: 4 })
+        ));
+
+        let mut bad_mem_len = Vec::new();
+        bad_mem_len.extend_from_slice(SNAPSHOT_WIRE_MAGIC);
+        write_len_str(&mut bad_mem_len, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+        write_len_str(&mut bad_mem_len, "actor-oom").unwrap();
+        bad_mem_len.push(PortableArch::X86_64Linux.tag_byte());
+        write_len_str(&mut bad_mem_len, &mod_ref).unwrap();
+        bad_mem_len.extend_from_slice(&1u32.to_le_bytes());
+        bad_mem_len.extend_from_slice(&128u32.to_le_bytes()); // != 65536
+        assert!(matches!(
+            PortableActorSnapshotV1::from_canonical_bytes(&bad_mem_len, 4),
+            Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("declared linear memory length")
+        ));
+
+        // N1: Unsorted wire idempotency_keys fail closed.
+        let mut unsorted_keys = Vec::new();
+        unsorted_keys.extend_from_slice(SNAPSHOT_WIRE_MAGIC);
+        write_len_str(&mut unsorted_keys, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+        write_len_str(&mut unsorted_keys, "actor-unsorted").unwrap();
+        unsorted_keys.push(PortableArch::X86_64Linux.tag_byte());
+        write_len_str(&mut unsorted_keys, &mod_ref).unwrap();
+        unsorted_keys.extend_from_slice(&1u32.to_le_bytes());
+        write_len_bytes(&mut unsorted_keys, &mem).unwrap();
+        write_len_str(&mut unsorted_keys, &mem_ref).unwrap();
+        unsorted_keys.extend_from_slice(&0u32.to_le_bytes());
+        unsorted_keys.extend_from_slice(&0u64.to_le_bytes());
+        unsorted_keys.extend_from_slice(&2u32.to_le_bytes());
+        write_len_str(&mut unsorted_keys, "z-key").unwrap();
+        write_len_str(&mut unsorted_keys, "a-key").unwrap();
+        write_len_str(&mut unsorted_keys, &mod_ref).unwrap();
+        assert!(matches!(
+            PortableActorSnapshotV1::from_canonical_bytes(&unsorted_keys, 4),
+            Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("strictly sorted")
+        ));
+
+        // N3: Uppercase hex in blake3 digest fails closed.
+        let upper_ref = format!("blake3:{}", "A".repeat(64));
+        assert!(!is_valid_blake3_ref(&upper_ref));
+        assert!(!is_valid_blake3_ref(&format!("blake3:{}", "g".repeat(64))));
+        let mut bad_hex = PortableActorSnapshotV1 {
+            schema: PORTABLE_SNAPSHOT_SCHEMA_V1.to_string(),
+            actor_id: "actor-hex".into(),
+            source_arch: PortableArch::X86_64Linux,
+            module_blake3: upper_ref,
+            linear_memory_pages: 1,
+            linear_memory: mem,
+            linear_memory_blake3: mem_ref,
+            globals_canonical: Vec::new(),
+            committed_seq: 0,
+            idempotency_keys: BTreeSet::new(),
+            snapshot_digest: String::new(),
+        };
+        bad_hex.snapshot_digest = bad_hex.compute_digest();
+        assert!(matches!(bad_hex.verify(None, 4), Err(WasmtimeHostError::InvalidSnapshot(_))));
+    }
+
+    #[test]
+    fn b2_restore_rejects_truncated_globals_canonical() {
+        let wasm = wat::parse_str(
+            r#"
+            (module
+              (memory (export "memory") 1 2)
+              (global (export "counter") (mut i64) (i64.const 7))
+              (global (export "version") i32 (i32.const 1))
+            )
+            "#,
+        )
+        .unwrap();
+        let mut host = WasmtimeEffectHost::new(
+            "actor-b2",
+            PortableArch::X86_64Linux,
+            &wasm,
+            &[],
+            WasmtimeHostLimits::default(),
+            TestBackend::default(),
+        )
+        .unwrap();
+        let mut truncated = host.snapshot().unwrap();
+        assert_eq!(truncated.globals_canonical.len(), 2);
+        truncated.globals_canonical.clear();
+        truncated.snapshot_digest = truncated.compute_digest();
+
+        let err = WasmtimeEffectHost::restore_from_snapshot(
+            PortableArch::Aarch64Linux,
+            &wasm,
+            &truncated,
+            &[],
+            WasmtimeHostLimits::default(),
+            TestBackend::default(),
+        );
+        assert!(matches!(err, Err(WasmtimeHostError::GlobalRestoreFailed { .. })));
+    }
+
+    #[test]
+    fn b3_n2_oob_effect_buffers_prevent_backend_side_effects_and_oob_read_never_allocates() {
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::atomic::Ordering;
+
+        struct CountingBackend {
+            calls: Arc<AtomicUsize>,
+        }
+        impl EffectBackend for CountingBackend {
+            fn execute_effect(&mut self, _actor_id: &str, _request: &EffectRequest) -> Result<EffectResponse, String> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Ok(EffectResponse::Ack)
+            }
+        }
+
+        let wasm = wat::parse_str(
+            r#"
+            (module
+              (import "molten:effects" "effect-request" (func $eff (param i32 i32 i32 i32) (result i32)))
+              (memory (export "memory") 1 1)
+              ;; Calls effect-request with OOB response buffer (65500 + 256 > 65536).
+              (func (export "oob_resp") (param $req_len i64) (result i64)
+                (i64.extend_i32_s (call $eff (i32.const 1024) (i32.wrap_i64 (local.get $req_len)) (i32.const 65500) (i32.const 256)))
+              )
+              ;; Calls effect-request with OOB request buffer (65530 + req_len > 65536).
+              (func (export "oob_req") (param $req_len i64) (result i64)
+                (i64.extend_i32_s (call $eff (i32.const 65530) (i32.wrap_i64 (local.get $req_len)) (i32.const 4096) (i32.const 256)))
+              )
+            )
+            "#,
+        )
+        .unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut host = WasmtimeEffectHost::new(
+            "actor-b3",
+            PortableArch::X86_64Linux,
+            &wasm,
+            &[EffectCapability::KvWrite],
+            WasmtimeHostLimits::default(),
+            CountingBackend { calls: calls.clone() },
+        )
+        .unwrap();
+        let req = EffectRequest::KvWrite {
+            key: "k".into(),
+            value: b"v".to_vec(),
+        }
+        .encode_canonical()
+        .unwrap();
+        host.write_linear_memory(1024, &req).unwrap();
+
+        // B3: OOB response buffer must fail closed BEFORE any backend side effect executes.
+        let err_resp = host.call_export_i64("oob_resp", req.len() as i64);
+        assert!(matches!(err_resp, Err(WasmtimeHostError::EffectDenied(EffectDispatchError::MemoryExceeded { .. }))));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // B3: OOB request buffer must fail closed BEFORE any backend side effect executes.
+        let err_req = host.call_export_i64("oob_req", req.len() as i64);
+        assert!(matches!(err_req, Err(WasmtimeHostError::EffectDenied(EffectDispatchError::MemoryExceeded { .. }))));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // N2: Huge or OOB read_linear_memory fails closed before allocating.
+        assert!(matches!(host.read_linear_memory(0, usize::MAX), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
+        assert!(matches!(host.read_linear_memory(65_530, 16), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
     }
 }
