@@ -1,4 +1,5 @@
 pub(crate) mod cluster;
+pub(crate) mod dev;
 pub(crate) mod dogfood;
 pub(crate) mod drift;
 pub(crate) mod gateway;
@@ -11,4 +12,5 @@ pub(crate) mod plugin;
 pub(crate) mod prodsoak;
 pub(crate) mod reliability;
 pub(crate) mod sourcebinding;
+pub(crate) mod top;
 pub(crate) mod traceability;

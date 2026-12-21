@@ -11,6 +11,8 @@ pub mod local_personal;
 pub mod local_store;
 #[path = "node/state/mod.rs"]
 pub mod node_state;
+pub mod observability;
+pub mod serve_loop;
 
 pub mod core_api {
     pub use molten_core::*;
@@ -22,4 +24,6 @@ pub mod prelude {
     pub use crate::local_personal::*;
     pub use crate::local_store::*;
     pub use crate::node_state::*;
+    pub use crate::observability::*;
+    pub use crate::serve_loop::*;
 }

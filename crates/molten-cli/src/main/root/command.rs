@@ -8,6 +8,14 @@ pub(super) struct Cli {
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(super) enum Top {
+    /// Progressive local developer commands (`dev up`).
+    Dev {
+        #[command(subcommand)]
+        command: crate::cli_dev::DevCommand,
+    },
+    /// Strictly read-only cluster, Raft, workload, and vault observability view.
+    #[command(name = "top")]
+    Dashboard(crate::cli_top::TopArgs),
     Cluster {
         #[command(subcommand)]
         command: crate::cli_cluster::Command,

@@ -277,3 +277,51 @@ fn world_merge_publish_rejects_missing_capability_root() {
 
     assert!(result.is_err());
 }
+
+#[test]
+fn progressive_operator_commands_parse_dev_up_cluster_join_top_and_continuous_serve() {
+    let dev_up = <super::Cli as clap::Parser>::try_parse_from([
+        "molten",
+        "dev",
+        "up",
+        "--state-root",
+        "/tmp/aspen-dev",
+        "--json",
+    ])
+    .expect("dev up");
+    assert!(matches!(dev_up.command, Some(super::Top::Dev { .. })));
+
+    let cluster_join = <super::Cli as clap::Parser>::try_parse_from([
+        "molten",
+        "cluster",
+        "join",
+        "--state-root",
+        "/tmp/aspen-cluster",
+        "--token-file",
+        "/tmp/join-token.json",
+        "--node-id",
+        "aspen-2",
+        "--cluster-id",
+        "aspen-prod",
+        "--cluster-secret-ref",
+        COMMIT_REF,
+    ])
+    .expect("cluster join");
+    assert!(matches!(cluster_join.command, Some(super::Top::Cluster { .. })));
+
+    let top =
+        <super::Cli as clap::Parser>::try_parse_from(["molten", "top", "--state-root", "/tmp/aspen-cluster", "--json"])
+            .expect("top");
+    assert!(matches!(top.command, Some(super::Top::Dashboard(_))));
+
+    let continuous_serve = <super::Cli as clap::Parser>::try_parse_from([
+        "molten",
+        "node",
+        "serve",
+        "--state-root",
+        "/tmp/aspen-node",
+        "--continuous",
+    ])
+    .expect("node serve --continuous");
+    assert!(matches!(continuous_serve.command, Some(super::Top::Node { .. })));
+}

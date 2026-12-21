@@ -24,6 +24,18 @@ mod cli_chunk {
 mod cli_cluster {
     pub(crate) use crate::cli::ops::cluster::*;
 }
+mod cli_dev {
+    pub(crate) use crate::cli::ops::dev::*;
+}
+mod cli_top {
+    pub(crate) use crate::cli::ops::top::*;
+}
+pub use crate::cli::ops::top::AspenTopSnapshot;
+pub use crate::cli::ops::top::TopClusterMember;
+pub use crate::cli::ops::top::TopMemberRole;
+pub use crate::cli::ops::top::TopVaultStatus;
+pub use crate::cli::ops::top::inspect_state_root_readonly;
+pub use crate::cli::ops::top::render_aspen_top;
 mod cli_coordination {
     pub(crate) use crate::cli::workflow::coordination::*;
 }

@@ -46,6 +46,8 @@ pub mod actions;
 pub mod credential;
 pub mod delegation;
 pub mod denial;
+pub mod hot_rotation;
+pub mod join_token;
 pub mod wire;
 
 #[cfg(test)]

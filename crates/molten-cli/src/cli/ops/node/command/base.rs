@@ -89,6 +89,10 @@ pub(crate) struct Serve {
     pub(crate) topic: String,
     #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_SERVICE_TICKS)]
     pub(crate) max_ticks: u64,
+    /// Run continuously without `--max-ticks` exhaustion until graceful shutdown or
+    /// `--stop-marker`.
+    #[arg(long)]
+    pub(crate) continuous: bool,
     /// Wait between idle ticks in milliseconds (1..=60000); a tick that did work does not wait.
     #[arg(
         long,
