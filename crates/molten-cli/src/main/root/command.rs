@@ -16,6 +16,11 @@ pub(super) enum Top {
     /// Strictly read-only cluster, Raft, workload, and vault observability view.
     #[command(name = "top")]
     Dashboard(crate::cli_top::TopArgs),
+    /// Live hardware compute offers, reservations, and strictly read-only capacity dashboard.
+    Compute {
+        #[command(subcommand)]
+        command: crate::cli_compute::ComputeCommand,
+    },
     Cluster {
         #[command(subcommand)]
         command: crate::cli_cluster::Command,

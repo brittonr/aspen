@@ -6,6 +6,7 @@
 
 #![cfg_attr(unix, feature(peer_credentials_unix_socket))]
 
+pub mod compute_agent;
 pub mod error;
 pub mod local_personal;
 pub mod local_store;
@@ -19,6 +20,7 @@ pub mod core_api {
 }
 
 pub mod prelude {
+    pub use crate::compute_agent::*;
     pub use crate::error::Failure;
     pub use crate::error::Result;
     pub use crate::local_personal::*;

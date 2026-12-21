@@ -278,6 +278,22 @@ pub fn render_prometheus_metrics(
     policy: &ScrapeAuthPolicy,
     now_ms: u64,
 ) -> core::result::Result<String, ScrapeAuthError> {
+    render_prometheus_metrics_with_compute(snapshot, None, capability, policy, now_ms)
+}
+
+/// Render bounded, deterministic Prometheus 0.0.4 text exposition for `snapshot` plus optional
+/// live compute-capacity agent metrics, strictly enforcing fail-closed capability authorization.
+///
+/// # Errors
+/// Returns [`ScrapeAuthError`] if `capability` is missing, unknown, revoked, expired, wrong-scope,
+/// or if rendered output would exceed [`MAX_PROMETHEUS_EXPOSITION_BYTES`].
+pub fn render_prometheus_metrics_with_compute(
+    snapshot: &NodeMetricsSnapshot,
+    compute: Option<&crate::compute_agent::ComputeMetricsSnapshot>,
+    capability: Option<&ScrapeCapability>,
+    policy: &ScrapeAuthPolicy,
+    now_ms: u64,
+) -> core::result::Result<String, ScrapeAuthError> {
     let cap = capability.ok_or(ScrapeAuthError::MissingCapability)?;
     if cap.token_id.is_empty() || !policy.allowed_tokens.contains(&cap.token_id) {
         return Err(ScrapeAuthError::UnauthorizedToken);
@@ -348,6 +364,54 @@ pub fn render_prometheus_metrics(
     let _ = writeln!(&mut out, "# HELP aspen_leases_active Number of active leases.");
     let _ = writeln!(&mut out, "# TYPE aspen_leases_active gauge");
     let _ = writeln!(&mut out, "aspen_leases_active{{node=\"{node_label}\"}} {}", snapshot.leases_active);
+
+    if let Some(compute_metrics) = compute {
+        let _ =
+            writeln!(&mut out, "# HELP aspen_compute_offers_published_total Total periodic compute offers published.");
+        let _ = writeln!(&mut out, "# TYPE aspen_compute_offers_published_total counter");
+        let _ = writeln!(
+            &mut out,
+            "aspen_compute_offers_published_total{{node=\"{node_label}\"}} {}",
+            compute_metrics.offers_published_total
+        );
+
+        let _ = writeln!(&mut out, "# HELP aspen_compute_offer_revision Latest published compute offer revision.");
+        let _ = writeln!(&mut out, "# TYPE aspen_compute_offer_revision gauge");
+        let _ = writeln!(
+            &mut out,
+            "aspen_compute_offer_revision{{node=\"{node_label}\"}} {}",
+            compute_metrics.last_offer_revision
+        );
+
+        let _ =
+            writeln!(&mut out, "# HELP aspen_compute_pools_advertised Number of advertised hardware compute pools.");
+        let _ = writeln!(&mut out, "# TYPE aspen_compute_pools_advertised gauge");
+        let _ = writeln!(
+            &mut out,
+            "aspen_compute_pools_advertised{{node=\"{node_label}\"}} {}",
+            compute_metrics.pools_advertised
+        );
+
+        let _ =
+            writeln!(&mut out, "# HELP aspen_compute_reservations_active Active compute reservations held by node.");
+        let _ = writeln!(&mut out, "# TYPE aspen_compute_reservations_active gauge");
+        let _ = writeln!(
+            &mut out,
+            "aspen_compute_reservations_active{{node=\"{node_label}\"}} {}",
+            compute_metrics.reservations_active
+        );
+
+        let _ = writeln!(
+            &mut out,
+            "# HELP aspen_compute_reservations_reaped_total Total expired compute reservations reaped."
+        );
+        let _ = writeln!(&mut out, "# TYPE aspen_compute_reservations_reaped_total counter");
+        let _ = writeln!(
+            &mut out,
+            "aspen_compute_reservations_reaped_total{{node=\"{node_label}\"}} {}",
+            compute_metrics.reservations_reaped_total
+        );
+    }
 
     if out.len() > MAX_PROMETHEUS_EXPOSITION_BYTES {
         return Err(ScrapeAuthError::PayloadExceedsBound {
@@ -490,5 +554,32 @@ mod tests {
         assert!(lines[0].contains("\"ts_ms\":2000"));
         assert!(lines[1].contains("\"ts_ms\":3000"));
         assert!(lines[1].contains("hello \\\"world\\\"\\nline2"));
+    }
+
+    #[test]
+    fn prometheus_exposition_renders_compute_agent_metrics_when_supplied() {
+        let snap = sample_snapshot();
+        let policy = sample_policy();
+        let cap = ScrapeCapability {
+            token_id: String::from("prom-cap-01"),
+            scope: String::from(DEFAULT_METRICS_SCRAPE_SCOPE),
+            expires_at_ms: 50_000,
+            revoked: false,
+        };
+        let compute = crate::compute_agent::ComputeMetricsSnapshot {
+            offers_published_total: 11,
+            last_offer_revision: 11,
+            pools_advertised: 4,
+            views_advertised: 3,
+            reservations_active: 2,
+            reservations_reaped_total: 1,
+        };
+        let rendered = render_prometheus_metrics_with_compute(&snap, Some(&compute), Some(&cap), &policy, 10_000)
+            .expect("render with compute");
+        assert!(rendered.contains("aspen_compute_offers_published_total{node=\"aspen1\"} 11"));
+        assert!(rendered.contains("aspen_compute_offer_revision{node=\"aspen1\"} 11"));
+        assert!(rendered.contains("aspen_compute_pools_advertised{node=\"aspen1\"} 4"));
+        assert!(rendered.contains("aspen_compute_reservations_active{node=\"aspen1\"} 2"));
+        assert!(rendered.contains("aspen_compute_reservations_reaped_total{node=\"aspen1\"} 1"));
     }
 }

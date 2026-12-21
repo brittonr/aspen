@@ -1,4 +1,5 @@
 pub(crate) mod cluster;
+pub(crate) mod compute;
 pub(crate) mod dev;
 pub(crate) mod dogfood;
 pub(crate) mod drift;

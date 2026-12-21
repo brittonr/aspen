@@ -24,6 +24,14 @@ mod cli_chunk {
 mod cli_cluster {
     pub(crate) use crate::cli::ops::cluster::*;
 }
+mod cli_compute {
+    pub(crate) use crate::cli::ops::compute::*;
+}
+pub use crate::cli::ops::compute::MAX_COMPUTE_TOP_RENDER_BYTES;
+pub use crate::cli::ops::compute::probe_live_host_readonly;
+pub use crate::cli::ops::compute::render_compute_top;
+pub use crate::cli::ops::compute::render_offers_json;
+pub use crate::cli::ops::compute::render_offers_text;
 mod cli_dev {
     pub(crate) use crate::cli::ops::dev::*;
 }

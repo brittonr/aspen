@@ -5,10 +5,14 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod canonical;
+pub mod live_actuator;
+pub mod live_probe;
 pub mod persistence;
 mod ports;
 mod shell;
 
+pub use live_actuator::*;
+pub use live_probe::*;
 pub use molten_core::compute_capacity::*;
 pub use ports::*;
 pub use shell::*;

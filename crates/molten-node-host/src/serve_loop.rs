@@ -332,6 +332,32 @@ impl<'a> ServeLoopController<'a> {
             wal_status,
         })
     }
+
+    /// Run the serve loop while driving a periodic [`crate::compute_agent::ComputeAgent`] offer
+    /// publisher (default 2-second cadence) alongside normal node control ticks.
+    ///
+    /// # Errors
+    /// Propagates any WAL verification, compute offer probe, or tick handler failure.
+    pub fn run_with_compute_agent<W, C, P, F>(
+        &self,
+        wal_check: W,
+        compute_agent: &mut crate::compute_agent::ComputeAgent,
+        mut clock_ms: C,
+        mut probe_offer: P,
+        mut on_tick: F,
+    ) -> crate::error::Result<ServeLoopSummary>
+    where
+        W: FnOnce() -> crate::error::Result<WalRecoveryStatus>,
+        C: FnMut(u64) -> u64,
+        P: FnMut(u64) -> crate::error::Result<molten_core::compute_capacity::Offer>,
+        F: FnMut(u64) -> crate::error::Result<ServeTickOutcome>,
+    {
+        self.run(wal_check, |tick| {
+            let now_ms = clock_ms(tick);
+            let _ = compute_agent.tick_publish(now_ms, self.sink, &mut probe_offer)?;
+            on_tick(tick)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -464,5 +490,85 @@ mod tests {
         // NUL byte corruption -> Corrupted.
         root.write(&wal, b"{\"seq\":1}\n\0bad\n").expect("write corrupt wal");
         assert!(matches!(verify_state_root_wal(&root).expect("corrupt wal"), WalRecoveryStatus::Corrupted { .. }));
+    }
+
+    #[test]
+    fn serve_loop_drives_periodic_2s_compute_offer_publisher() {
+        let (_handle, signal) = ShutdownSignal::pair();
+        let sink = BufferedTelemetrySink::new(64);
+        let controller = ServeLoopController::new(
+            ServeLoopConfig {
+                mode: ServeLoopMode::MaxTicks(5),
+                idle_backoff: Duration::from_millis(1),
+                wal_check_enabled: false,
+            },
+            signal,
+            &sink,
+        );
+        let mut agent =
+            crate::compute_agent::ComputeAgent::new(crate::compute_agent::ComputeAgentConfig::new("aspen1"))
+                .expect("agent");
+        let mut next_rev = 0_u64;
+        let summary = controller
+            .run_with_compute_agent(
+                || Ok(WalRecoveryStatus::Clean { verified_entries: 0 }),
+                &mut agent,
+                |tick| tick * 1_000,
+                |now_secs| {
+                    next_rev += 1;
+                    Ok(molten_core::compute_capacity::Offer {
+                        schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
+                        host_id: String::from("aspen1"),
+                        host_incarnation: String::from("inc-1"),
+                        device_incarnation: String::from("dev-1"),
+                        provider_profile_ref: String::from(
+                            "blake3:0000000000000000000000000000000000000000000000000000000000000001",
+                        ),
+                        source_profile_ref: String::from(
+                            "blake3:0000000000000000000000000000000000000000000000000000000000000002",
+                        ),
+                        revision: next_rev,
+                        topology_generation: 1,
+                        observed_at: now_secs,
+                        observation_charge_cursor: None,
+                        expires_at: now_secs + 10,
+                        health: molten_core::compute_capacity::Health::Healthy,
+                        label_authority: molten_core::fabric_membership::LabelAuthority::Measured,
+                        compatibility: molten_core::compute_capacity::Compatibility {
+                            backend: Some(String::from("rocm-vulkan")),
+                            runtime: Some(String::from("linux-native")),
+                            architecture: Some(String::from("x86_64-linux")),
+                            topology: Some(String::from("strix-halo-unified")),
+                            qualification_refs: vec![String::from(
+                                "blake3:0000000000000000000000000000000000000000000000000000000000000003",
+                            )],
+                        },
+                        pools: vec![molten_core::compute_capacity::Pool {
+                            id: String::from("pool:host-ram"),
+                            kind: molten_core::compute_capacity::PoolKind::UnifiedMemoryBytes,
+                            authority_id: String::from("authority:aspen1"),
+                            total: 128 * 1024 * 1024 * 1024,
+                            allocatable: 96 * 1024 * 1024 * 1024,
+                            observed_used: Some(16 * 1024 * 1024 * 1024),
+                            observed_free: Some(112 * 1024 * 1024 * 1024),
+                            is_observation_debited: false,
+                        }],
+                        views: vec![molten_core::compute_capacity::View {
+                            id: String::from("view:host-cpu-ram"),
+                            device_id: String::from("host:aspen1"),
+                            partition_id: None,
+                            granularity: molten_core::compute_capacity::Granularity::Partition,
+                            backing_pools: vec![String::from("pool:host-ram")],
+                            is_grouping_enforced: true,
+                        }],
+                    })
+                },
+                |_| Ok(ServeTickOutcome::WorkDone { processed: 1 }),
+            )
+            .expect("serve loop with compute");
+        assert_eq!(summary.ticks_executed, 5);
+        // Ticks at 1000ms, 3000ms, 5000ms publish (3 offers on 2s cadence).
+        assert_eq!(agent.metrics().offers_published_total, 3);
+        assert_eq!(agent.metrics().last_offer_revision, 3);
     }
 }
