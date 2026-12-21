@@ -165,8 +165,19 @@ impl ReplicatedSemaphoreState {
         self.holders.values().fold(0u64, |acc, grant| acc.saturating_add(grant.permits))
     }
 
+    pub fn in_use_at(&self, now_tick: u64) -> u64 {
+        self.holders
+            .values()
+            .filter(|grant| grant.lease_expires_tick > now_tick)
+            .fold(0u64, |acc, grant| acc.saturating_add(grant.permits))
+    }
+
     pub fn available(&self) -> u64 {
         self.capacity.saturating_sub(self.in_use())
+    }
+
+    pub fn available_at(&self, now_tick: u64) -> u64 {
+        self.capacity.saturating_sub(self.in_use_at(now_tick))
     }
 }
 
@@ -392,8 +403,12 @@ impl ReplicatedCoordinationState {
         }
     }
 
-    /// Validate that a caller's `presented` fencing token is not stale relative to the monotonic
-    /// high-water mark recorded for `resource_key`.
+    /// Validate that a caller's `presented` fencing token exactly matches the minted monotonic
+    /// high-water mark for `resource_key` AND that the resource currently has a live, non-expired
+    /// holder carrying that exact fence token.
+    ///
+    /// Rejects stale tokens (`presented < highest`), forged future tokens (`presented > highest`),
+    /// and tokens whose lock, election, or semaphore lease has already been released or expired.
     pub fn validate_fence(
         &self,
         resource_key: &str,
@@ -406,11 +421,75 @@ impl ReplicatedCoordinationState {
                 presented,
             });
         };
-        if presented < highest {
+        if presented != highest {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: highest,
                 presented,
+            });
+        }
+        if !self.has_live_holder_with_fence(resource_key, presented) {
+            return Err(ReplicatedCoordinationError::StaleFenceToken {
+                resource: resource_key.to_owned(),
+                expected: highest,
+                presented,
+            });
+        }
+        Ok(())
+    }
+
+    fn has_live_holder_with_fence(&self, resource_key: &str, fence: RaftFenceToken) -> bool {
+        if let Some(lock_key) = resource_key.strip_prefix("lock:") {
+            return self
+                .locks
+                .get(lock_key)
+                .is_some_and(|entry| entry.fence == fence && entry.lease_expires_tick > self.logical_tick);
+        }
+        if let Some(group) = resource_key.strip_prefix("election:") {
+            return self
+                .elections
+                .get(group)
+                .is_some_and(|entry| entry.fence == fence && entry.lease_expires_tick > self.logical_tick);
+        }
+        if resource_key.starts_with("sem:") {
+            return self.semaphores.iter().any(|(key, sem)| {
+                sem.holders.iter().any(|(holder, grant)| {
+                    semaphore_resource_key(key, holder) == resource_key
+                        && grant.fence == fence
+                        && grant.lease_expires_tick > self.logical_tick
+                })
+            });
+        }
+        false
+    }
+
+    fn check_exact_hwm(
+        &self,
+        resource_key: &str,
+        presented: RaftFenceToken,
+    ) -> Result<(), ReplicatedCoordinationError> {
+        let Some(&highest) = self.highest_fence_by_resource.get(resource_key) else {
+            return Err(ReplicatedCoordinationError::StaleFenceToken {
+                resource: resource_key.to_owned(),
+                expected: RaftFenceToken::ZERO,
+                presented,
+            });
+        };
+        if presented != highest {
+            return Err(ReplicatedCoordinationError::StaleFenceToken {
+                resource: resource_key.to_owned(),
+                expected: highest,
+                presented,
+            });
+        }
+        Ok(())
+    }
+
+    fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), ReplicatedCoordinationError> {
+        if now_tick < self.logical_tick {
+            return Err(ReplicatedCoordinationError::TickRegression {
+                current_tick: self.logical_tick,
+                presented_tick: now_tick,
             });
         }
         Ok(())
@@ -469,7 +548,15 @@ impl ReplicatedCoordinationState {
                 permits,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_semaphore(log_index, term, key, holder, permits, lease_ticks, now_tick)?,
+            } => self.apply_acquire_semaphore(SemaphoreAcquireParams {
+                log_index,
+                term,
+                key,
+                holder,
+                permits,
+                lease_ticks,
+                now_tick,
+            })?,
             ReplicatedCoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
                 self.apply_release_semaphore(key, holder, fence)?
             }
@@ -716,23 +803,36 @@ impl ReplicatedCoordinationState {
         if lease_ticks == 0 {
             return Err(ReplicatedCoordinationError::InvalidField("lock.lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
-        self.reap_expired(now_tick);
+        self.check_tick_monotonic(now_tick)?;
+        let lease_expires_tick = now_tick
+            .checked_add(lease_ticks)
+            .ok_or(ReplicatedCoordinationError::InvalidField("lock.lease_ticks"))?;
 
-        if let Some(existing) = self.locks.get(&key) {
+        if let Some(existing) = self.locks.get(&key)
+            && existing.lease_expires_tick > now_tick
+        {
             return Err(ReplicatedCoordinationError::LockHeldByOther {
                 key,
                 holder: existing.owner.clone(),
                 lease_expires_tick: existing.lease_expires_tick,
             });
         }
-        if self.locks.len() >= MAX_REPLICATED_RESOURCES {
+        let live_lock_count = self
+            .locks
+            .iter()
+            .filter(|(k, entry)| k.as_str() != key.as_str() && entry.lease_expires_tick > now_tick)
+            .count();
+        if live_lock_count >= MAX_REPLICATED_RESOURCES {
             return Err(ReplicatedCoordinationError::CapacityExceeded("locks"));
         }
+        let next_seq = self.next_fence_sequence.max(1);
+        next_seq.checked_add(1).ok_or(ReplicatedCoordinationError::SequenceOverflow)?;
+
+        self.logical_tick = now_tick;
+        self.reap_expired(now_tick);
 
         let resource = lock_resource_key(&key);
         let fence = self.mint_fence(&resource, log_index, term)?;
-        let lease_expires_tick = now_tick.saturating_add(lease_ticks);
         self.locks.insert(key.clone(), ReplicatedLockEntry {
             owner: owner.clone(),
             fence,
@@ -759,13 +859,18 @@ impl ReplicatedCoordinationState {
         if lease_ticks == 0 {
             return Err(ReplicatedCoordinationError::InvalidField("lock.lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
-        self.reap_expired(now_tick);
+        self.check_tick_monotonic(now_tick)?;
+        let lease_expires_tick = now_tick
+            .checked_add(lease_ticks)
+            .ok_or(ReplicatedCoordinationError::InvalidField("lock.lease_ticks"))?;
 
         let resource = lock_resource_key(&key);
-        self.validate_fence(&resource, fence)?;
+        self.check_exact_hwm(&resource, fence)?;
 
-        let entry = self.locks.get_mut(&key).ok_or_else(|| ReplicatedCoordinationError::LockNotHeld(key.clone()))?;
+        let entry = self.locks.get(&key).ok_or_else(|| ReplicatedCoordinationError::LockNotHeld(key.clone()))?;
+        if entry.lease_expires_tick <= now_tick {
+            return Err(ReplicatedCoordinationError::LockNotHeld(key));
+        }
         if entry.fence != fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource,
@@ -779,12 +884,17 @@ impl ReplicatedCoordinationState {
                 presented: owner,
             });
         }
-        entry.lease_expires_tick = now_tick.saturating_add(lease_ticks);
+
+        self.logical_tick = now_tick;
+        self.reap_expired(now_tick);
+        if let Some(live) = self.locks.get_mut(&key) {
+            live.lease_expires_tick = lease_expires_tick;
+        }
         Ok(ReplicatedCoordinationOutcome::LockGranted {
             key,
             owner,
             fence,
-            lease_expires_tick: entry.lease_expires_tick,
+            lease_expires_tick,
         })
     }
 
@@ -797,9 +907,12 @@ impl ReplicatedCoordinationState {
         require_non_empty(&key, "lock.key")?;
         require_non_empty(&owner, "lock.owner")?;
         let resource = lock_resource_key(&key);
-        self.validate_fence(&resource, fence)?;
+        self.check_exact_hwm(&resource, fence)?;
 
         let existing = self.locks.get(&key).ok_or_else(|| ReplicatedCoordinationError::LockNotHeld(key.clone()))?;
+        if existing.lease_expires_tick <= self.logical_tick {
+            return Err(ReplicatedCoordinationError::LockNotHeld(key));
+        }
         if existing.fence != fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource,
@@ -838,17 +951,19 @@ impl ReplicatedCoordinationState {
         Ok(ReplicatedCoordinationOutcome::SemaphoreConfigured { key, capacity })
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn apply_acquire_semaphore(
         &mut self,
-        log_index: u64,
-        term: u64,
-        key: String,
-        holder: String,
-        permits: u64,
-        lease_ticks: u64,
-        now_tick: u64,
+        params: SemaphoreAcquireParams,
     ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+        let SemaphoreAcquireParams {
+            log_index,
+            term,
+            key,
+            holder,
+            permits,
+            lease_ticks,
+            now_tick,
+        } = params;
         require_non_empty(&key, "semaphore.key")?;
         require_non_empty(&holder, "semaphore.holder")?;
         if permits == 0 {
@@ -857,14 +972,16 @@ impl ReplicatedCoordinationState {
         if lease_ticks == 0 {
             return Err(ReplicatedCoordinationError::InvalidField("semaphore.lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
-        self.reap_expired(now_tick);
+        self.check_tick_monotonic(now_tick)?;
+        let lease_expires_tick = now_tick
+            .checked_add(lease_ticks)
+            .ok_or(ReplicatedCoordinationError::InvalidField("semaphore.lease_ticks"))?;
 
         let available = self
             .semaphores
             .get(&key)
             .ok_or_else(|| ReplicatedCoordinationError::SemaphoreNotFound(key.clone()))?
-            .available();
+            .available_at(now_tick);
         if permits > available {
             return Err(ReplicatedCoordinationError::InsufficientPermits {
                 key,
@@ -872,10 +989,14 @@ impl ReplicatedCoordinationState {
                 available,
             });
         }
+        let next_seq = self.next_fence_sequence.max(1);
+        next_seq.checked_add(1).ok_or(ReplicatedCoordinationError::SequenceOverflow)?;
+
+        self.logical_tick = now_tick;
+        self.reap_expired(now_tick);
 
         let resource = semaphore_resource_key(&key, &holder);
         let fence = self.mint_fence(&resource, log_index, term)?;
-        let lease_expires_tick = now_tick.saturating_add(lease_ticks);
         if let Some(sem) = self.semaphores.get_mut(&key) {
             let existing_permits = sem.holders.get(&holder).map_or(0, |grant| grant.permits);
             sem.holders.insert(holder.clone(), ReplicatedSemaphoreGrant {
@@ -902,7 +1023,7 @@ impl ReplicatedCoordinationState {
         require_non_empty(&key, "semaphore.key")?;
         require_non_empty(&holder, "semaphore.holder")?;
         let resource = semaphore_resource_key(&key, &holder);
-        self.validate_fence(&resource, fence)?;
+        self.check_exact_hwm(&resource, fence)?;
 
         let sem = self
             .semaphores
@@ -912,6 +1033,9 @@ impl ReplicatedCoordinationState {
             key: key.clone(),
             holder: holder.clone(),
         })?;
+        if grant.lease_expires_tick <= self.logical_tick {
+            return Err(ReplicatedCoordinationError::SemaphoreGrantNotFound { key, holder });
+        }
         if grant.fence != fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource,
@@ -976,23 +1100,36 @@ impl ReplicatedCoordinationState {
         if lease_ticks == 0 {
             return Err(ReplicatedCoordinationError::InvalidField("election.lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
-        self.reap_expired(now_tick);
+        self.check_tick_monotonic(now_tick)?;
+        let lease_expires_tick = now_tick
+            .checked_add(lease_ticks)
+            .ok_or(ReplicatedCoordinationError::InvalidField("election.lease_ticks"))?;
 
-        if let Some(existing) = self.elections.get(&group) {
+        if let Some(existing) = self.elections.get(&group)
+            && existing.lease_expires_tick > now_tick
+        {
             return Err(ReplicatedCoordinationError::LeaderHeldByOther {
                 group,
                 leader: existing.leader.clone(),
                 lease_expires_tick: existing.lease_expires_tick,
             });
         }
-        if self.elections.len() >= MAX_REPLICATED_RESOURCES {
+        let live_elections = self
+            .elections
+            .iter()
+            .filter(|(g, entry)| g.as_str() != group.as_str() && entry.lease_expires_tick > now_tick)
+            .count();
+        if live_elections >= MAX_REPLICATED_RESOURCES {
             return Err(ReplicatedCoordinationError::CapacityExceeded("elections"));
         }
+        let next_seq = self.next_fence_sequence.max(1);
+        next_seq.checked_add(1).ok_or(ReplicatedCoordinationError::SequenceOverflow)?;
+
+        self.logical_tick = now_tick;
+        self.reap_expired(now_tick);
 
         let resource = election_resource_key(&group);
         let fence = self.mint_fence(&resource, log_index, term)?;
-        let lease_expires_tick = now_tick.saturating_add(lease_ticks);
         self.elections.insert(group.clone(), ReplicatedLeaderEntry {
             leader: candidate.clone(),
             fence,
@@ -1019,16 +1156,21 @@ impl ReplicatedCoordinationState {
         if lease_ticks == 0 {
             return Err(ReplicatedCoordinationError::InvalidField("election.lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
-        self.reap_expired(now_tick);
+        self.check_tick_monotonic(now_tick)?;
+        let lease_expires_tick = now_tick
+            .checked_add(lease_ticks)
+            .ok_or(ReplicatedCoordinationError::InvalidField("election.lease_ticks"))?;
 
         let resource = election_resource_key(&group);
-        self.validate_fence(&resource, fence)?;
+        self.check_exact_hwm(&resource, fence)?;
 
         let entry = self
             .elections
-            .get_mut(&group)
+            .get(&group)
             .ok_or_else(|| ReplicatedCoordinationError::LeaderNotHeld(group.clone()))?;
+        if entry.lease_expires_tick <= now_tick {
+            return Err(ReplicatedCoordinationError::LeaderNotHeld(group));
+        }
         if entry.fence != fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource,
@@ -1042,12 +1184,17 @@ impl ReplicatedCoordinationState {
                 presented: leader,
             });
         }
-        entry.lease_expires_tick = now_tick.saturating_add(lease_ticks);
+
+        self.logical_tick = now_tick;
+        self.reap_expired(now_tick);
+        if let Some(live) = self.elections.get_mut(&group) {
+            live.lease_expires_tick = lease_expires_tick;
+        }
         Ok(ReplicatedCoordinationOutcome::LeaderElected {
             group,
             leader,
             fence,
-            lease_expires_tick: entry.lease_expires_tick,
+            lease_expires_tick,
         })
     }
 
@@ -1060,12 +1207,15 @@ impl ReplicatedCoordinationState {
         require_non_empty(&group, "election.group")?;
         require_non_empty(&leader, "election.leader")?;
         let resource = election_resource_key(&group);
-        self.validate_fence(&resource, fence)?;
+        self.check_exact_hwm(&resource, fence)?;
 
         let existing = self
             .elections
             .get(&group)
             .ok_or_else(|| ReplicatedCoordinationError::LeaderNotHeld(group.clone()))?;
+        if existing.lease_expires_tick <= self.logical_tick {
+            return Err(ReplicatedCoordinationError::LeaderNotHeld(group));
+        }
         if existing.fence != fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource,
@@ -1082,6 +1232,16 @@ impl ReplicatedCoordinationState {
         self.elections.remove(&group);
         Ok(ReplicatedCoordinationOutcome::LeaderSteppedDown { group, leader, fence })
     }
+}
+
+struct SemaphoreAcquireParams {
+    log_index: u64,
+    term: u64,
+    key: String,
+    holder: String,
+    permits: u64,
+    lease_ticks: u64,
+    now_tick: u64,
 }
 
 /// Canonical resource-key helper for lock fencing high-water marks.

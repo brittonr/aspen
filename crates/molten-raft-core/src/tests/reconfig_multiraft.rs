@@ -125,8 +125,7 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 fn raft_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_every_step() {
     let mut mem =
         DynamicMembershipState::new_ha(["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()], [], [])
-            .expect("3-voter cluster")
-            .with_require_learner_caught_up(true);
+            .expect("3-voter cluster");
 
     // Planner produces the exact expand-before-shrink single-server sequence.
     let plan = mem.plan_voter_handoff("aspen3", "aspen2").expect("handoff plan");
@@ -144,7 +143,7 @@ fn raft_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_eve
     assert!(mem.quorum_intersects_committed());
     mem.commit(10).expect("commit AddLearner");
 
-    // PromoteVoter before catch-up is rejected when catch-up guard is enabled.
+    // PromoteVoter before catch-up MUST fail closed by default (zero opt-in required).
     assert_eq!(mem.propose(11, 2, plan[1].clone()), Err(ReconfigError::LearnerNotCaughtUp("aspen2".into())));
 
     // Learner catches up to commit index 10.

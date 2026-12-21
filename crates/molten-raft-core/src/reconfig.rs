@@ -314,7 +314,7 @@ impl DynamicMembershipState {
             config_epoch: 1,
             committed_config_epoch: 1,
             min_safe_voters,
-            require_learner_caught_up: false,
+            require_learner_caught_up: true,
             voters: voter_set,
             witnesses: witness_set,
             learners: learner_set,

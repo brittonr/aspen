@@ -258,7 +258,9 @@ pub struct FederatedDataspaceState {
     assertions: BTreeMap<FederatedAssertionKey, FederatedAssertion>,
     observers: BTreeSet<FederatedObserver>,
     tombstones: BTreeMap<RevocationSubject, RevocationTombstone>,
-    peer_min_epoch: BTreeMap<String, u64>,
+    /// Inclusive highest `lease_epoch` retracted on disconnect per peer; every assertion with
+    /// `lease_epoch <= retracted_through` is strictly rejected (including `u64::MAX`).
+    peer_retracted_through_epoch: BTreeMap<String, u64>,
 }
 
 impl FederatedDataspaceState {
@@ -283,7 +285,11 @@ impl FederatedDataspaceState {
     }
 
     pub fn peer_min_epoch(&self, origin_node: &str) -> u64 {
-        self.peer_min_epoch.get(origin_node).copied().unwrap_or(0)
+        self.peer_retracted_through_epoch.get(origin_node).map_or(0, |epoch| epoch.saturating_add(1))
+    }
+
+    pub fn peer_retracted_through_epoch(&self, origin_node: &str) -> Option<u64> {
+        self.peer_retracted_through_epoch.get(origin_node).copied()
     }
 
     /// Apply one [`FederatedOperation`] atomically and return deterministic observer notifications.
@@ -345,11 +351,12 @@ impl FederatedDataspaceState {
                 lease_expires_tick: assertion.lease_expires_tick,
             });
         }
-        let min_epoch = self.peer_min_epoch(&assertion.origin_node);
-        if assertion.lease_epoch < min_epoch {
+        if let Some(retracted_through) = self.peer_retracted_through_epoch(&assertion.origin_node)
+            && assertion.lease_epoch <= retracted_through
+        {
             return Err(FederatedDataspaceError::StaleLeaseEpoch {
                 origin_node: assertion.origin_node,
-                min_epoch,
+                min_epoch: retracted_through.saturating_add(1),
                 presented_epoch: assertion.lease_epoch,
             });
         }
@@ -454,11 +461,12 @@ impl FederatedDataspaceState {
                 lease_expires_tick: new_expires_tick,
             });
         }
-        let min_epoch = self.peer_min_epoch(origin_node);
-        if lease_epoch < min_epoch {
+        if let Some(retracted_through) = self.peer_retracted_through_epoch(origin_node)
+            && lease_epoch <= retracted_through
+        {
             return Err(FederatedDataspaceError::StaleLeaseEpoch {
                 origin_node: origin_node.to_owned(),
-                min_epoch,
+                min_epoch: retracted_through.saturating_add(1),
                 presented_epoch: lease_epoch,
             });
         }
@@ -482,7 +490,7 @@ impl FederatedDataspaceState {
         let keys_to_remove: Vec<FederatedAssertionKey> =
             self.assertions.keys().filter(|key| key.origin_node == origin_node).cloned().collect();
 
-        let mut max_seen_epoch = self.peer_min_epoch(origin_node);
+        let mut max_seen_epoch = self.peer_retracted_through_epoch(origin_node).unwrap_or(0);
         let mut removed = Vec::with_capacity(keys_to_remove.len());
         for key in keys_to_remove {
             if let Some(assertion) = self.assertions.remove(&key) {
@@ -492,7 +500,7 @@ impl FederatedDataspaceState {
                 removed.push(assertion);
             }
         }
-        self.peer_min_epoch.insert(origin_node.to_owned(), max_seen_epoch.saturating_add(1));
+        self.peer_retracted_through_epoch.insert(origin_node.to_owned(), max_seen_epoch);
 
         // Remove observers owned by the disconnected peer before notifying survivors.
         self.observers.retain(|observer| observer.observer_node != origin_node);
@@ -577,12 +585,14 @@ impl FederatedDataspaceState {
     /// Merge a gossip batch of tombstones and assertions deterministically.
     ///
     /// Tombstones are always applied first so stale gossip replays arriving in the same or later
-    /// batches can never resurrect revoked capabilities or assertions.
+    /// batches can never resurrect revoked capabilities or assertions. Any non-stale tombstone
+    /// failure (such as [`FederatedDataspaceError::CapacityExceeded`]) fails the batch closed
+    /// without admitting any assertions.
     pub fn merge_gossip(
         &mut self,
         tombstones: Vec<RevocationTombstone>,
         assertions: Vec<FederatedAssertion>,
-    ) -> GossipMergeReport {
+    ) -> Result<GossipMergeReport, FederatedDataspaceError> {
         let mut report = GossipMergeReport::default();
 
         for tombstone in tombstones {
@@ -594,8 +604,8 @@ impl FederatedDataspaceState {
                 Err(FederatedDataspaceError::StaleRevocationEpoch { .. }) => {
                     report.stale_tombstones_ignored = report.stale_tombstones_ignored.saturating_add(1);
                 }
-                Err(_) => {
-                    report.stale_tombstones_ignored = report.stale_tombstones_ignored.saturating_add(1);
+                Err(fatal) => {
+                    return Err(fatal);
                 }
             }
         }
@@ -613,7 +623,7 @@ impl FederatedDataspaceState {
             }
         }
 
-        report
+        Ok(report)
     }
 
     fn is_value_visible(&self, value: &RuntimeValue) -> bool {
@@ -881,7 +891,7 @@ mod tests {
         // resurrect the revoked capability!
         let mut forged_replay = cap_assertion.clone();
         forged_replay.lease_epoch = 99;
-        let report = ds.merge_gossip(vec![], vec![cap_assertion, forged_replay]);
+        let report = ds.merge_gossip(vec![], vec![cap_assertion, forged_replay]).expect("merge gossip");
         assert_eq!(report.assertions_accepted, 0);
         assert_eq!(report.assertions_rejected.len(), 2);
         assert!(
@@ -891,5 +901,66 @@ mod tests {
                 .all(|(_, err)| matches!(err, FederatedDataspaceError::RevokedByTombstone { .. }))
         );
         assert!(ds.assertions().is_empty());
+    }
+
+    #[test]
+    fn federated_dataspace_blocks_u64_max_replay_after_disconnect_and_fails_closed_on_tombstone_overflow() {
+        let mut ds = FederatedDataspaceState::new();
+        let max_epoch_assertion = FederatedAssertion {
+            origin_node: "aspen3".into(),
+            facet_id: "facet-max".into(),
+            lease_epoch: u64::MAX,
+            lease_expires_tick: 500,
+            capability_id: None,
+            value: service_val("edge-svc", "aspen3"),
+        };
+        ds.apply_assert(max_epoch_assertion.clone()).expect("assert at u64::MAX");
+        let notes = ds.retract_peer_session("aspen3");
+        assert!(notes.is_empty());
+        assert_eq!(ds.peer_retracted_through_epoch("aspen3"), Some(u64::MAX));
+
+        // B8: Replaying the u64::MAX assertion after disconnect MUST be strictly rejected!
+        assert!(matches!(
+            ds.apply_assert(max_epoch_assertion),
+            Err(FederatedDataspaceError::StaleLeaseEpoch {
+                presented_epoch: u64::MAX,
+                ..
+            })
+        ));
+        assert!(ds.assertions().is_empty());
+
+        // B8: Fill tombstone table to MAX_REVOCATION_TOMBSTONES -> merge_gossip MUST fail closed
+        // with CapacityExceeded("tombstones") and NOT admit the batch's revoked assertion!
+        for idx in 0..MAX_REVOCATION_TOMBSTONES {
+            ds.apply_revocation(RevocationTombstone {
+                subject: RevocationSubject::Capability(format!("cap:fill-{idx}")),
+                revocation_epoch: 1,
+                revoked_by_node: "aspen1".into(),
+                revoked_at_tick: 1,
+                reason: "fill".into(),
+            })
+            .expect("fill tombstone");
+        }
+
+        let overflow_tombstone = RevocationTombstone {
+            subject: RevocationSubject::Capability("cap:revoked-overflow".into()),
+            revocation_epoch: 1,
+            revoked_by_node: "aspen1".into(),
+            revoked_at_tick: 2,
+            reason: "compromised".into(),
+        };
+        let revoked_assertion = FederatedAssertion {
+            origin_node: "aspen2".into(),
+            facet_id: "facet-revoked".into(),
+            lease_epoch: 1,
+            lease_expires_tick: 500,
+            capability_id: Some("cap:revoked-overflow".into()),
+            value: service_val("compromised-svc", "aspen2"),
+        };
+        let err = ds
+            .merge_gossip(vec![overflow_tombstone], vec![revoked_assertion])
+            .expect_err("tombstone overflow must fail batch closed");
+        assert_eq!(err, FederatedDataspaceError::CapacityExceeded("tombstones"));
+        assert!(ds.assertions().is_empty(), "batch assertion must NOT be admitted on tombstone overflow");
     }
 }

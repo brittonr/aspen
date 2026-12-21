@@ -156,8 +156,18 @@ impl DeliveryFenceGuard {
         if lease_ticks == 0 {
             return Err(DeliveryFenceError::EmptyField("lease_ticks"));
         }
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
+        let lease_until_tick =
+            now_tick.checked_add(lease_ticks).ok_or(DeliveryFenceError::EmptyField("lease_ticks"))?;
 
+        if fence == DeliveryFenceToken::ZERO {
+            return Err(DeliveryFenceError::StaleFence {
+                queue_id: queue_id.to_owned(),
+                item_ref: item_ref.to_owned(),
+                high_water: DeliveryFenceToken::ZERO,
+                presented: fence,
+            });
+        }
         let key = (queue_id.to_owned(), item_ref.to_owned());
         if let Some(&hwm) = self.high_water.get(&key)
             && fence <= hwm
@@ -180,12 +190,13 @@ impl DeliveryFenceGuard {
             });
         }
 
+        self.logical_tick = now_tick;
         let claim = FencedDeliveryClaim {
             queue_id: queue_id.to_owned(),
             item_ref: item_ref.to_owned(),
             consumer_id: consumer_id.to_owned(),
             fence,
-            lease_until_tick: now_tick.saturating_add(lease_ticks),
+            lease_until_tick,
         };
         self.high_water.insert(key.clone(), fence);
         self.active_claims.insert(key, claim.clone());
@@ -201,7 +212,7 @@ impl DeliveryFenceGuard {
         fence: DeliveryFenceToken,
         now_tick: u64,
     ) -> Result<FencedDeliveryClaim, DeliveryFenceError> {
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
         let key = (queue_id.to_owned(), item_ref.to_owned());
         if let Some(&hwm) = self.high_water.get(&key)
             && fence < hwm
@@ -239,6 +250,7 @@ impl DeliveryFenceGuard {
                 now_tick,
             });
         }
+        self.logical_tick = now_tick;
         self.active_claims.remove(&key).ok_or_else(|| DeliveryFenceError::ClaimNotFound {
             queue_id: queue_id.to_owned(),
             item_ref: item_ref.to_owned(),
@@ -247,7 +259,8 @@ impl DeliveryFenceGuard {
 
     /// Expire all elapsed delivery claims at `now_tick` in deterministic sorted order.
     pub fn expire_claims(&mut self, now_tick: u64) -> Result<Vec<FencedDeliveryClaim>, DeliveryFenceError> {
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
+        self.logical_tick = now_tick;
         let expired_keys: Vec<(String, String)> = self
             .active_claims
             .iter()
@@ -263,14 +276,13 @@ impl DeliveryFenceGuard {
         Ok(expired)
     }
 
-    fn advance_tick(&mut self, now_tick: u64) -> Result<(), DeliveryFenceError> {
+    fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), DeliveryFenceError> {
         if now_tick < self.logical_tick {
             return Err(DeliveryFenceError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
         }
-        self.logical_tick = now_tick;
         Ok(())
     }
 }
@@ -329,5 +341,21 @@ mod tests {
         let done = guard.complete("jobs-q", "item-1", "worker-b", fence2, 135).expect("worker-b completes");
         assert_eq!(done.consumer_id, "worker-b");
         assert!(guard.active_claim("jobs-q", "item-1").is_none());
+
+        // ZERO fence token on first claim, lease overflow, and rejected calls with u64::MAX must
+        // fail closed without poisoning logical_tick.
+        assert!(matches!(
+            guard.claim("jobs-q", "item-2", "worker-c", DeliveryFenceToken::ZERO, 10, 140),
+            Err(DeliveryFenceError::StaleFence { .. })
+        ));
+        assert!(matches!(
+            guard.claim("jobs-q", "item-2", "worker-c", fence1, 10, u64::MAX),
+            Err(DeliveryFenceError::EmptyField("lease_ticks"))
+        ));
+        assert!(matches!(
+            guard.complete("jobs-q", "item-2", "worker-c", fence1, u64::MAX),
+            Err(DeliveryFenceError::ClaimNotFound { .. })
+        ));
+        assert_eq!(guard.logical_tick(), 135);
     }
 }

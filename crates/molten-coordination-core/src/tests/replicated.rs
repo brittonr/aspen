@@ -35,7 +35,8 @@ fn replicated_locks_reject_stale_fences_and_expire_deterministically_by_logical_
         other => panic!("unexpected outcome: {other:?}"),
     };
 
-    // Node B cannot steal the lock while lease is active at tick 149.
+    // Node B cannot steal the lock while lease is active at tick 149, AND logical_tick is NOT
+    // poisoned by the rejected call (remains 100!).
     assert!(matches!(
         state.apply_committed(2, 1, ReplicatedCoordinationCommand::AcquireLock {
             key: "deploy:aspen2".into(),
@@ -45,13 +46,38 @@ fn replicated_locks_reject_stale_fences_and_expire_deterministically_by_logical_
         }),
         Err(ReplicatedCoordinationError::LockHeldByOther { .. })
     ));
+    assert_eq!(state.logical_tick, 100);
+
+    // Rejected RenewLock passing now_tick = u64::MAX MUST NOT poison logical_tick or reap locks.
+    assert!(matches!(
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::RenewLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-b".into(),
+            fence: fence_a,
+            lease_ticks: 50,
+            now_tick: u64::MAX,
+        }),
+        Err(ReplicatedCoordinationError::InvalidField("lock.lease_ticks"))
+    ));
+    assert!(matches!(
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::RenewLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-b".into(),
+            fence: fence_a,
+            lease_ticks: 1,
+            now_tick: u64::MAX - 1,
+        }),
+        Err(ReplicatedCoordinationError::LockNotHeld(_))
+    ));
+    assert_eq!(state.logical_tick, 100);
+    assert!(state.locks.contains_key("deploy:aspen2"));
 
     // Logical tick regression is strictly forbidden.
     assert!(matches!(
-        state.apply_committed(2, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 100 }),
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 99 }),
         Err(ReplicatedCoordinationError::TickRegression {
-            current_tick: 149,
-            presented_tick: 100,
+            current_tick: 100,
+            presented_tick: 99,
         })
     ));
 
@@ -276,6 +302,89 @@ fn replicated_semaphores_counters_elections_and_snapshot_roundtrip_are_byte_iden
             group: "scheduler-leader".into(),
             leader: "aspen1".into(),
             fence: leader_fence,
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken { .. })
+    ));
+}
+
+#[test]
+fn replicated_fencing_rejects_forged_future_tokens_and_released_or_expired_tokens() {
+    let mut state = ReplicatedCoordinationState::new();
+    let grant = state
+        .apply_committed(1, 1, ReplicatedCoordinationCommand::AcquireLock {
+            key: "vault:rotate".into(),
+            owner: "node-a".into(),
+            lease_ticks: 50,
+            now_tick: 100,
+        })
+        .expect("acquire lock");
+    let fence = match grant {
+        ReplicatedCoordinationOutcome::LockGranted { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    let res = lock_resource_key("vault:rotate");
+
+    // 1. Forged future fence token (u64::MAX, ...) MUST be rejected on validate_fence & CounterAdd!
+    let forged = RaftFenceToken {
+        term: u64::MAX,
+        log_index: u64::MAX,
+        sequence: u64::MAX,
+    };
+    assert_eq!(
+        state.validate_fence(&res, forged),
+        Err(ReplicatedCoordinationError::StaleFenceToken {
+            resource: res.clone(),
+            expected: fence,
+            presented: forged,
+        })
+    );
+    assert!(matches!(
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::CounterAdd {
+            key: "rotations".into(),
+            delta: 1,
+            fence_resource: Some((res.clone(), forged)),
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken { .. })
+    ));
+
+    // 2. Release lock -> previously valid fence token MUST now be rejected on fenced CounterAdd!
+    state
+        .apply_committed(2, 1, ReplicatedCoordinationCommand::ReleaseLock {
+            key: "vault:rotate".into(),
+            owner: "node-a".into(),
+            fence,
+        })
+        .expect("release lock");
+    assert!(matches!(
+        state.apply_committed(3, 1, ReplicatedCoordinationCommand::CounterAdd {
+            key: "rotations".into(),
+            delta: 1,
+            fence_resource: Some((res.clone(), fence)),
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken { .. })
+    ));
+
+    // 3. Re-acquire lock, then let it expire via ExpireTick -> dead token MUST fail closed!
+    let grant2 = state
+        .apply_committed(3, 1, ReplicatedCoordinationCommand::AcquireLock {
+            key: "vault:rotate".into(),
+            owner: "node-b".into(),
+            lease_ticks: 20,
+            now_tick: 110,
+        })
+        .expect("re-acquire lock");
+    let fence2 = match grant2 {
+        ReplicatedCoordinationOutcome::LockGranted { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    state
+        .apply_committed(4, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 130 })
+        .expect("expire lock at 130");
+    assert!(matches!(
+        state.apply_committed(5, 1, ReplicatedCoordinationCommand::CounterAdd {
+            key: "rotations".into(),
+            delta: 1,
+            fence_resource: Some((res, fence2)),
         }),
         Err(ReplicatedCoordinationError::StaleFenceToken { .. })
     ));

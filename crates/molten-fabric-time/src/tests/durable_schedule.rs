@@ -175,3 +175,73 @@ fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
     // Tick regression is rejected.
     assert!(matches!(registry.tick(100), Err(DurableScheduleError::TickRegression { .. })));
 }
+
+#[test]
+fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
+    // B2: u64::MAX boundary in count_slots_in_range must not overflow/panic.
+    let cadence = ScheduleCadence::Interval {
+        every_ticks: 1,
+        anchor_tick: 0,
+    };
+    assert_eq!(cadence.count_slots_in_range(0, u64::MAX), u64::MAX);
+
+    // Invalid interval == 0 rejected.
+    assert!(matches!(
+        DurableScheduleV1::new_interval("bad-zero", "job", 0, 100, 10, CatchUpPolicy::SkipMissed),
+        Err(DurableScheduleError::InvalidSchedule(_))
+    ));
+
+    let mut registry = DurableScheduleRegistry::new();
+    registry
+        .register(
+            DurableScheduleV1::new_interval("delayed-latest", "job-x", 60, 100, 100, CatchUpPolicy::RunLatestOnce)
+                .expect("valid schedule"),
+        )
+        .expect("register");
+
+    // now_tick < start_tick emits nothing.
+    assert!(registry.tick(50).expect("tick 50").due_slots.is_empty());
+
+    // Claim slot 100 at tick 100, then complete it late at tick 180 (after slot 160 elapsed).
+    registry.claim_slot("delayed-latest", 100, "aspen1", 1, 1, 100).expect("claim 100");
+    registry
+        .complete_slot("delayed-latest", 100, "aspen1", 1, 1, None, 180)
+        .expect("delayed complete at 180");
+
+    // B6: next_due_tick MUST advance to 160 (NOT 220), so tick(180) surfaces slot 160!
+    assert_eq!(registry.schedule("delayed-latest").expect("sched").next_due_tick, 160);
+    let catchup = registry.tick(180).expect("tick 180");
+    assert_eq!(catchup.due_slots.len(), 1);
+    assert_eq!(catchup.due_slots[0].slot_epoch, 160);
+
+    // B6: Repeated tick() calls do NOT double-count collapsed slots.
+    let jump = registry.tick(340).expect("tick 340");
+    // Missed in [160, 340]: 160, 220, 280, 340 -> 3 collapsed, 340 due.
+    assert_eq!(jump.skipped_missed.get("delayed-latest"), Some(&3));
+    assert_eq!(jump.due_slots[0].slot_epoch, 340);
+    let repeated = registry.tick(340).expect("repeated tick 340");
+    assert_eq!(repeated.skipped_missed.get("delayed-latest"), None);
+    assert_eq!(repeated.due_slots[0].slot_epoch, 340);
+    assert_eq!(repeated.due_slots[0].missed_slots_collapsed, 0);
+
+    // B6: Off-cadence and skipped slots are rejected by claim_slot.
+    assert!(matches!(
+        registry.claim_slot("delayed-latest", 341, "aspen1", 2, 1, 345),
+        Err(DurableScheduleError::InvalidSchedule(_))
+    ));
+    assert!(matches!(
+        registry.claim_slot("delayed-latest", 220, "aspen1", 2, 1, 345),
+        Err(DurableScheduleError::SlotNotDue { .. })
+    ));
+
+    // B4: Rejected calls passing now_tick = u64::MAX must NOT poison logical_tick.
+    assert!(matches!(
+        registry.claim_slot("delayed-latest", 340, "aspen1", 2, 1, u64::MAX),
+        Err(DurableScheduleError::InvalidSchedule(_))
+    ));
+    assert!(matches!(
+        registry.complete_slot("delayed-latest", 340, "aspen1", 2, 1, None, u64::MAX),
+        Err(DurableScheduleError::NoActiveClaim { .. })
+    ));
+    assert_eq!(registry.logical_tick(), 340);
+}

@@ -455,16 +455,27 @@ impl RisingTideSchedule {
     /// projection, validating schema, capability tags, and receipt digests fail-closed.
     pub fn from_durable_schedule_v1(durable: &DurableScheduleV1) -> Result<Self, RisingTideError> {
         durable.validate()?;
-        let required_verify_kvm = durable.required_capabilities.contains("verify_kvm");
+        let mut required_verify_kvm = false;
         let mut required_arch = None;
         for cap in &durable.required_capabilities {
-            if let Some(arch) = cap.strip_prefix("arch:") {
+            if cap == "verify_kvm" {
+                required_verify_kvm = true;
+            } else if let Some(arch) = cap.strip_prefix("arch:") {
+                if arch.trim().is_empty() {
+                    return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+                        "durable schedule arch:<target> capability must specify a non-empty arch",
+                    )));
+                }
                 if required_arch.is_some() {
                     return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
                         "durable schedule must declare at most one arch:<target> capability",
                     )));
                 }
                 required_arch = Some(alloc::string::String::from(arch));
+            } else {
+                return Err(RisingTideError::InvalidSchedule(alloc::format!(
+                    "unrecognized durable schedule capability `{cap}` (fail-closed)"
+                )));
             }
         }
         let schedule = Self {
@@ -2981,5 +2992,19 @@ mod tests {
         };
         assert!(durable.host_is_eligible(&kvm_host, 10_000).is_ok());
         assert!(matches!(durable.host_is_eligible(&kvm_host, 9_999), Err(RisingTideError::ScheduleNotDue { .. })));
+
+        // B7: Unknown or misspelled capability strings MUST fail closed (never silently dropped).
+        let mut unknown_cap = durable.clone();
+        unknown_cap.required_capabilities.insert(alloc::string::String::from("gpu:h100"));
+        assert!(matches!(
+            RisingTideSchedule::from_durable_schedule_v1(&unknown_cap),
+            Err(RisingTideError::InvalidSchedule(_))
+        ));
+        assert!(matches!(unknown_cap.host_is_eligible(&kvm_host, 10_000), Err(RisingTideError::InvalidSchedule(_))));
+
+        let mut misspelled = durable;
+        misspelled.required_capabilities.remove("verify_kvm");
+        misspelled.required_capabilities.insert(alloc::string::String::from("verify-kvm"));
+        assert!(matches!(misspelled.host_is_eligible(&kvm_host, 10_000), Err(RisingTideError::InvalidSchedule(_))));
     }
 }

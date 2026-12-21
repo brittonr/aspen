@@ -189,7 +189,7 @@ impl ScheduleCadence {
                 if every_ticks == 0 {
                     return 0;
                 }
-                last.saturating_sub(first) / every_ticks + 1
+                (last.saturating_sub(first) / every_ticks).saturating_add(1)
             }
             Self::CalendarSlot {
                 slot_width_ticks,
@@ -621,7 +621,10 @@ impl DurableScheduleRegistry {
                         if skipped > 0 {
                             skipped_missed.insert(schedule.schedule_id.clone(), skipped);
                         }
-                        if !self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
+                        if self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
+                            schedule.next_due_tick = next_future;
+                        } else {
+                            schedule.next_due_tick = latest_due;
                             due_slots.push(DueScheduleSlot {
                                 schedule_id: schedule.schedule_id.clone(),
                                 target_job: schedule.target_job.clone(),
@@ -643,7 +646,10 @@ impl DurableScheduleRegistry {
                     if collapsed > 0 {
                         skipped_missed.insert(schedule.schedule_id.clone(), collapsed);
                     }
-                    if !self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
+                    if self.completed_slots.contains_key(&(schedule.schedule_id.clone(), latest_due)) {
+                        schedule.next_due_tick = next_future;
+                    } else {
+                        schedule.next_due_tick = latest_due;
                         due_slots.push(DueScheduleSlot {
                             schedule_id: schedule.schedule_id.clone(),
                             target_job: schedule.target_job.clone(),
@@ -651,8 +657,6 @@ impl DurableScheduleRegistry {
                             is_takeover: false,
                             missed_slots_collapsed: collapsed,
                         });
-                    } else {
-                        schedule.next_due_tick = next_future;
                     }
                 }
             }
@@ -669,6 +673,7 @@ impl DurableScheduleRegistry {
     /// Claim `(schedule_id, slot_epoch)` with monotonic Raft fence `(fence_term, fence_index)`.
     ///
     /// - Rejects duplicate execution if `(schedule_id, slot_epoch)` already completed.
+    /// - Rejects off-cadence or already-skipped slots.
     /// - Rejects stale/equal `(fence_term, fence_index)`.
     /// - Rejects concurrent claim races while an unexpired claim holds the slot.
     /// - Automatically takes over when a previous holder's lease has expired (`<= now_tick`).
@@ -684,7 +689,7 @@ impl DurableScheduleRegistry {
         if holder_node.trim().is_empty() {
             return Err(DurableScheduleError::InvalidSchedule("holder_node must not be empty".into()));
         }
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
 
         if self.completed_slots.contains_key(&(schedule_id.to_owned(), slot_epoch)) {
             return Err(DurableScheduleError::SlotAlreadyCompleted {
@@ -702,11 +707,32 @@ impl DurableScheduleRegistry {
 
         let schedule = self
             .schedules
-            .get_mut(schedule_id)
+            .get(schedule_id)
             .ok_or_else(|| DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
         if !schedule.enabled {
             return Err(DurableScheduleError::ScheduleDisabled(schedule_id.to_owned()));
         }
+        if schedule.cadence.latest_slot_at_or_before(slot_epoch) != Some(slot_epoch) {
+            return Err(DurableScheduleError::InvalidSchedule(format!(
+                "slot {slot_epoch} does not align with cadence for schedule `{schedule_id}`"
+            )));
+        }
+        let is_takeover_slot = schedule.pending_takeover_slot == Some(slot_epoch)
+            || schedule
+                .active_claim
+                .as_ref()
+                .is_some_and(|existing| existing.slot_epoch == slot_epoch && existing.lease_until_tick <= now_tick);
+        if !is_takeover_slot && slot_epoch < schedule.next_due_tick {
+            return Err(DurableScheduleError::SlotNotDue {
+                schedule_id: schedule_id.to_owned(),
+                slot_epoch,
+                now_tick,
+            });
+        }
+
+        let lease_until_tick = now_tick
+            .checked_add(schedule.lease_ttl_ticks)
+            .ok_or_else(|| DurableScheduleError::InvalidSchedule("lease_until_tick overflow".into()))?;
 
         let presented_fence = (fence_term, fence_index);
         let current_fence = (schedule.fence_term, schedule.fence_index);
@@ -735,6 +761,7 @@ impl DurableScheduleRegistry {
             next_attempt = 2;
         }
 
+        self.logical_tick = now_tick;
         let claim = ScheduleTriggerClaim {
             schedule_id: schedule_id.to_owned(),
             slot_epoch,
@@ -742,13 +769,15 @@ impl DurableScheduleRegistry {
             fence_index,
             holder_node: holder_node.to_owned(),
             claimed_at_tick: now_tick,
-            lease_until_tick: now_tick.saturating_add(schedule.lease_ttl_ticks),
+            lease_until_tick,
             attempt: next_attempt,
         };
-        schedule.fence_term = fence_term;
-        schedule.fence_index = fence_index;
-        schedule.active_claim = Some(claim.clone());
-        schedule.pending_takeover_slot = None;
+        if let Some(schedule) = self.schedules.get_mut(schedule_id) {
+            schedule.fence_term = fence_term;
+            schedule.fence_index = fence_index;
+            schedule.active_claim = Some(claim.clone());
+            schedule.pending_takeover_slot = None;
+        }
         Ok(claim)
     }
 
@@ -762,15 +791,26 @@ impl DurableScheduleRegistry {
         fence_index: u64,
         now_tick: u64,
     ) -> Result<ScheduleTriggerClaim, DurableScheduleError> {
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
+        let schedule = self
+            .schedules
+            .get(schedule_id)
+            .ok_or_else(|| DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
+        let lease_until_tick = now_tick
+            .checked_add(schedule.lease_ttl_ticks)
+            .ok_or_else(|| DurableScheduleError::InvalidSchedule("lease_until_tick overflow".into()))?;
+        verify_active_claim(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
+
+        self.logical_tick = now_tick;
         let schedule = self
             .schedules
             .get_mut(schedule_id)
             .ok_or_else(|| DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
-        let ttl = schedule.lease_ttl_ticks;
-        let claim =
-            verify_active_claim_mut(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
-        claim.lease_until_tick = now_tick.saturating_add(ttl);
+        let claim = schedule.active_claim.as_mut().ok_or_else(|| DurableScheduleError::NoActiveClaim {
+            schedule_id: schedule_id.to_owned(),
+            slot_epoch,
+        })?;
+        claim.lease_until_tick = lease_until_tick;
         Ok(claim.clone())
     }
 
@@ -786,7 +826,7 @@ impl DurableScheduleRegistry {
         receipt_ref: Option<String>,
         now_tick: u64,
     ) -> Result<CompletedSlotReceipt, DurableScheduleError> {
-        self.advance_tick(now_tick)?;
+        self.check_tick_monotonic(now_tick)?;
         let key = (schedule_id.to_owned(), slot_epoch);
         if self.completed_slots.contains_key(&key) {
             return Err(DurableScheduleError::SlotAlreadyCompleted {
@@ -797,17 +837,19 @@ impl DurableScheduleRegistry {
 
         let schedule = self
             .schedules
-            .get_mut(schedule_id)
+            .get(schedule_id)
             .ok_or_else(|| DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
-        let _ =
-            verify_active_claim_mut(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
+        verify_active_claim(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
 
-        schedule.active_claim = None;
-        schedule.pending_takeover_slot = None;
-        schedule.last_completed_slot = Some(slot_epoch);
-        schedule.last_receipt_ref = receipt_ref.clone();
-        if let Some(next_slot) = schedule.cadence.next_slot_after(slot_epoch.max(now_tick)) {
-            schedule.next_due_tick = next_slot;
+        self.logical_tick = now_tick;
+        if let Some(schedule) = self.schedules.get_mut(schedule_id) {
+            schedule.active_claim = None;
+            schedule.pending_takeover_slot = None;
+            schedule.last_completed_slot = Some(slot_epoch);
+            schedule.last_receipt_ref = receipt_ref.clone();
+            if let Some(next_slot) = schedule.cadence.next_slot_after(slot_epoch) {
+                schedule.next_due_tick = next_slot;
+            }
         }
 
         let receipt = CompletedSlotReceipt {
@@ -823,27 +865,32 @@ impl DurableScheduleRegistry {
         Ok(receipt)
     }
 
-    fn advance_tick(&mut self, now_tick: u64) -> Result<(), DurableScheduleError> {
+    fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), DurableScheduleError> {
         if now_tick < self.logical_tick {
             return Err(DurableScheduleError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
         }
+        Ok(())
+    }
+
+    fn advance_tick(&mut self, now_tick: u64) -> Result<(), DurableScheduleError> {
+        self.check_tick_monotonic(now_tick)?;
         self.logical_tick = now_tick;
         Ok(())
     }
 }
 
-fn verify_active_claim_mut<'a>(
-    schedule: &'a mut DurableScheduleV1,
+fn verify_active_claim<'a>(
+    schedule: &'a DurableScheduleV1,
     schedule_id: &str,
     slot_epoch: u64,
     holder_node: &str,
     fence_term: u64,
     fence_index: u64,
     now_tick: u64,
-) -> Result<&'a mut ScheduleTriggerClaim, DurableScheduleError> {
+) -> Result<&'a ScheduleTriggerClaim, DurableScheduleError> {
     let required = (schedule.fence_term, schedule.fence_index);
     let presented = (fence_term, fence_index);
     if presented < required {
@@ -853,7 +900,7 @@ fn verify_active_claim_mut<'a>(
             presented,
         });
     }
-    let Some(claim) = schedule.active_claim.as_mut() else {
+    let Some(claim) = schedule.active_claim.as_ref() else {
         return Err(DurableScheduleError::NoActiveClaim {
             schedule_id: schedule_id.to_owned(),
             slot_epoch,
