@@ -41,7 +41,9 @@ pub mod admission;
 pub mod denial;
 pub mod identity;
 pub mod model;
+pub mod multiraft;
 pub mod ports;
+pub mod reconfig;
 pub mod transition;
 
 #[cfg(test)]

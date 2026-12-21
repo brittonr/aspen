@@ -7,6 +7,7 @@ mod bounds;
 mod diskloss;
 mod liveness;
 mod properties;
+mod reconfig_multiraft;
 mod rejoin;
 mod roles;
 mod steps;

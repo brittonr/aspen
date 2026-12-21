@@ -6,6 +6,7 @@ mod harness;
 mod operations;
 // Clock sample admission and basis-change tests live under `clock/`.
 mod rebase;
+mod replicated;
 mod support;
 mod time;
 mod tokens;

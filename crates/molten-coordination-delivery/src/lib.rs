@@ -9,6 +9,7 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+pub mod fenced;
 mod host;
 mod ports;
 mod records;
@@ -16,6 +17,7 @@ mod service;
 mod simulation;
 pub mod store;
 
+pub use fenced::*;
 pub use host::*;
 pub use ports::*;
 pub use records::*;

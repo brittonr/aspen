@@ -1,0 +1,282 @@
+//! Positive and negative tests for `crate::replicated` (Raft-replicated mutex locks, TTL leases,
+//! semaphores, counters, leader elections, stale fence rejection, and deterministic snapshot
+//! roundtrip).
+
+use crate::replicated::RaftFenceToken;
+use crate::replicated::ReplicatedCoordinationCommand;
+use crate::replicated::ReplicatedCoordinationError;
+use crate::replicated::ReplicatedCoordinationOutcome;
+use crate::replicated::ReplicatedCoordinationState;
+use crate::replicated::election_resource_key;
+use crate::replicated::lock_resource_key;
+
+#[test]
+fn replicated_locks_reject_stale_fences_and_expire_deterministically_by_logical_tick() {
+    let mut state = ReplicatedCoordinationState::new();
+
+    // Node A acquires mutex lock at tick 100 with lease 50 (expires at tick 150).
+    let grant_a = state
+        .apply_committed(1, 1, ReplicatedCoordinationCommand::AcquireLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-a".into(),
+            lease_ticks: 50,
+            now_tick: 100,
+        })
+        .expect("node-a acquires lock");
+    let fence_a = match grant_a {
+        ReplicatedCoordinationOutcome::LockGranted {
+            fence,
+            lease_expires_tick,
+            ..
+        } => {
+            assert_eq!(lease_expires_tick, 150);
+            fence
+        }
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+
+    // Node B cannot steal the lock while lease is active at tick 149.
+    assert!(matches!(
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::AcquireLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-b".into(),
+            lease_ticks: 50,
+            now_tick: 149,
+        }),
+        Err(ReplicatedCoordinationError::LockHeldByOther { .. })
+    ));
+
+    // Logical tick regression is strictly forbidden.
+    assert!(matches!(
+        state.apply_committed(2, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 100 }),
+        Err(ReplicatedCoordinationError::TickRegression {
+            current_tick: 149,
+            presented_tick: 100,
+        })
+    ));
+
+    // At tick 150, explicit ExpireTick reaps Node A's lock deterministically.
+    let expired = state
+        .apply_committed(2, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 150 })
+        .expect("expire at tick 150");
+    match expired {
+        ReplicatedCoordinationOutcome::TickExpired(summary) => {
+            assert_eq!(summary.expired_locks, vec!["deploy:aspen2".to_string()]);
+            assert_eq!(summary.total_expired(), 1);
+        }
+        other => panic!("unexpected outcome: {other:?}"),
+    }
+
+    // Node B acquires the lock at term 2, index 3 -> strictly higher monotonic fence token.
+    let grant_b = state
+        .apply_committed(3, 2, ReplicatedCoordinationCommand::AcquireLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-b".into(),
+            lease_ticks: 60,
+            now_tick: 155,
+        })
+        .expect("node-b acquires lock after expiry");
+    let fence_b = match grant_b {
+        ReplicatedCoordinationOutcome::LockGranted { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    assert!(fence_b > fence_a, "new fence must strictly exceed prior fence");
+
+    // Stale Node A attempting to renew, release, or write a fenced counter MUST be rejected!
+    assert_eq!(
+        state.apply_committed(4, 2, ReplicatedCoordinationCommand::RenewLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-a".into(),
+            fence: fence_a,
+            lease_ticks: 50,
+            now_tick: 160,
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken {
+            resource: lock_resource_key("deploy:aspen2"),
+            expected: fence_b,
+            presented: fence_a,
+        })
+    );
+    assert_eq!(
+        state.apply_committed(4, 2, ReplicatedCoordinationCommand::ReleaseLock {
+            key: "deploy:aspen2".into(),
+            owner: "node-a".into(),
+            fence: fence_a,
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken {
+            resource: lock_resource_key("deploy:aspen2"),
+            expected: fence_b,
+            presented: fence_a,
+        })
+    );
+    assert!(matches!(
+        state.apply_committed(4, 2, ReplicatedCoordinationCommand::CounterAdd {
+            key: "deploy-count".into(),
+            delta: 1,
+            fence_resource: Some((lock_resource_key("deploy:aspen2"), fence_a)),
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken { .. })
+    ));
+
+    // Current holder Node B with fence_b succeeds on fenced counter update and release.
+    let updated = state
+        .apply_committed(4, 2, ReplicatedCoordinationCommand::CounterAdd {
+            key: "deploy-count".into(),
+            delta: 1,
+            fence_resource: Some((lock_resource_key("deploy:aspen2"), fence_b)),
+        })
+        .expect("fenced counter write succeeds");
+    assert_eq!(updated, ReplicatedCoordinationOutcome::CounterUpdated {
+        key: "deploy-count".into(),
+        value: 1,
+    });
+
+    // Non-monotonic Raft log index or term regression is strictly rejected.
+    assert!(matches!(
+        state.apply_committed(4, 2, ReplicatedCoordinationCommand::ExpireTick { now_tick: 165 }),
+        Err(ReplicatedCoordinationError::NonMonotonicLogIndex { .. })
+    ));
+    assert!(matches!(
+        state.apply_committed(5, 1, ReplicatedCoordinationCommand::ExpireTick { now_tick: 165 }),
+        Err(ReplicatedCoordinationError::TermRegression { .. })
+    ));
+}
+
+#[test]
+fn replicated_semaphores_counters_elections_and_snapshot_roundtrip_are_byte_identical() {
+    let mut state = ReplicatedCoordinationState::new();
+
+    // Semaphore: capacity 3, two holders take 2 + 1 permits; third holder denied.
+    state
+        .apply_committed(1, 1, ReplicatedCoordinationCommand::CreateSemaphore {
+            key: "gpu-slots".into(),
+            capacity: 3,
+        })
+        .expect("create semaphore");
+    let sem_a = state
+        .apply_committed(2, 1, ReplicatedCoordinationCommand::AcquireSemaphore {
+            key: "gpu-slots".into(),
+            holder: "worker-1".into(),
+            permits: 2,
+            lease_ticks: 40,
+            now_tick: 10,
+        })
+        .expect("worker-1 takes 2 permits");
+    let fence_w1 = match sem_a {
+        ReplicatedCoordinationOutcome::SemaphoreGranted { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    state
+        .apply_committed(3, 1, ReplicatedCoordinationCommand::AcquireSemaphore {
+            key: "gpu-slots".into(),
+            holder: "worker-2".into(),
+            permits: 1,
+            lease_ticks: 100,
+            now_tick: 10,
+        })
+        .expect("worker-2 takes 1 permit");
+    assert_eq!(
+        state.apply_committed(4, 1, ReplicatedCoordinationCommand::AcquireSemaphore {
+            key: "gpu-slots".into(),
+            holder: "worker-3".into(),
+            permits: 1,
+            lease_ticks: 40,
+            now_tick: 20,
+        }),
+        Err(ReplicatedCoordinationError::InsufficientPermits {
+            key: "gpu-slots".into(),
+            requested: 1,
+            available: 0,
+        })
+    );
+
+    // Leader election + CAS counter.
+    let elected = state
+        .apply_committed(4, 1, ReplicatedCoordinationCommand::CampaignLeader {
+            group: "scheduler-leader".into(),
+            candidate: "aspen1".into(),
+            lease_ticks: 30,
+            now_tick: 20,
+        })
+        .expect("aspen1 elected");
+    let leader_fence = match elected {
+        ReplicatedCoordinationOutcome::LeaderElected { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    assert!(state.validate_fence(&election_resource_key("scheduler-leader"), leader_fence).is_ok());
+    assert!(state.validate_fence(&election_resource_key("scheduler-leader"), RaftFenceToken::ZERO).is_err());
+
+    state
+        .apply_committed(5, 1, ReplicatedCoordinationCommand::CounterCompareAndSwap {
+            key: "epoch".into(),
+            expected: 0,
+            next: 7,
+        })
+        .expect("CAS 0 -> 7");
+    assert_eq!(
+        state.apply_committed(6, 1, ReplicatedCoordinationCommand::CounterCompareAndSwap {
+            key: "epoch".into(),
+            expected: 0,
+            next: 8,
+        }),
+        Err(ReplicatedCoordinationError::CompareAndSwapMismatch {
+            key: "epoch".into(),
+            expected: 0,
+            actual: 7,
+        })
+    );
+
+    // Snapshot encode -> decode roundtrip produces byte-identical state and digest.
+    let bytes = state.encode_canonical();
+    let hash_before = state.state_hash();
+    let mut restored = ReplicatedCoordinationState::decode_canonical(&bytes).expect("decode snapshot");
+    assert_eq!(restored, state);
+    assert_eq!(restored.state_hash(), hash_before);
+    assert_eq!(restored.encode_canonical(), bytes);
+
+    // After restore, advancing tick to 50 expires worker-1's semaphore permits and aspen1's leader
+    // lease, allowing worker-3 and aspen2 to take over cleanly!
+    let summary = restored
+        .apply_committed(6, 2, ReplicatedCoordinationCommand::ExpireTick { now_tick: 50 })
+        .expect("expire after restore");
+    match summary {
+        ReplicatedCoordinationOutcome::TickExpired(exp) => {
+            assert_eq!(exp.expired_semaphore_holders, vec![("gpu-slots".into(), "worker-1".into())]);
+            assert_eq!(exp.expired_elections, vec!["scheduler-leader".to_string()]);
+        }
+        other => panic!("unexpected outcome: {other:?}"),
+    }
+
+    // Stale worker-1 cannot release expired semaphore grant.
+    assert!(matches!(
+        restored.apply_committed(7, 2, ReplicatedCoordinationCommand::ReleaseSemaphore {
+            key: "gpu-slots".into(),
+            holder: "worker-1".into(),
+            fence: fence_w1,
+        }),
+        Err(ReplicatedCoordinationError::SemaphoreGrantNotFound { .. })
+    ));
+
+    // New leader aspen2 takes over with a strictly higher fence token; stale aspen1 is rejected.
+    let new_leader = restored
+        .apply_committed(7, 2, ReplicatedCoordinationCommand::CampaignLeader {
+            group: "scheduler-leader".into(),
+            candidate: "aspen2".into(),
+            lease_ticks: 60,
+            now_tick: 55,
+        })
+        .expect("aspen2 takes over");
+    let aspen2_fence = match new_leader {
+        ReplicatedCoordinationOutcome::LeaderElected { fence, .. } => fence,
+        other => panic!("unexpected outcome: {other:?}"),
+    };
+    assert!(aspen2_fence > leader_fence);
+    assert!(matches!(
+        restored.apply_committed(8, 2, ReplicatedCoordinationCommand::StepDownLeader {
+            group: "scheduler-leader".into(),
+            leader: "aspen1".into(),
+            fence: leader_fence,
+        }),
+        Err(ReplicatedCoordinationError::StaleFenceToken { .. })
+    ));
+}

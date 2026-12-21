@@ -49,6 +49,7 @@ pub mod dataspace;
 pub mod datum;
 pub mod denial;
 pub mod fault;
+pub mod federated;
 pub mod ingress;
 #[path = "turn/mod.rs"]
 pub mod journal;

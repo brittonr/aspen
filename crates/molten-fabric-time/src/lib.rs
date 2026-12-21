@@ -13,6 +13,7 @@
 )]
 
 pub mod capacity;
+pub mod durable_schedule;
 
 mod adapters;
 mod canonical;
@@ -26,6 +27,7 @@ mod tests;
 
 pub use adapters::*;
 pub use canonical::*;
+pub use durable_schedule::*;
 pub use fixture::*;
 pub use history::*;
 pub use molten_core::fabric_time::*;

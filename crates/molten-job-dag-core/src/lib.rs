@@ -64,6 +64,7 @@ mod codec;
 pub mod delegation;
 pub mod denial;
 pub mod estimates;
+pub mod fencing;
 pub mod graph;
 pub mod intake;
 pub mod limits;

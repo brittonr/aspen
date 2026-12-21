@@ -67,6 +67,7 @@ pub mod pipeline;
 pub mod projection;
 pub mod refcheck;
 pub mod regime;
+pub mod replicated;
 pub mod roster;
 pub mod scripted;
 pub mod tally;
