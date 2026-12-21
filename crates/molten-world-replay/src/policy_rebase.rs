@@ -34,16 +34,45 @@ pub const MAX_POLICY_REBASE_TEXT_BYTES: usize = 512;
 /// Fail-closed validation and planning errors for policy-rebase early cutoff.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PolicyRebaseError {
-    InvalidDigest { field: &'static str, value: String },
-    InvalidVatId { vat_id: String },
-    InvalidCapabilityEntry { field: &'static str },
-    DuplicateVatId { vat_id: String },
-    VatPolicyHashMismatch { vat_id: String, expected: String, actual: String },
-    BaselineVatMismatch { baseline_vat: String, surface_vat: String },
-    VatLimitExceeded { count: usize, max: usize },
-    CapabilityLimitExceeded { count: usize, max: usize },
-    SurfaceDigestMismatch { vat_id: String, expected: String, actual: String },
-    PlanDigestMismatch { expected: String, actual: String },
+    InvalidDigest {
+        field: &'static str,
+        value: String,
+    },
+    InvalidVatId {
+        vat_id: String,
+    },
+    InvalidCapabilityEntry {
+        field: &'static str,
+    },
+    DuplicateVatId {
+        vat_id: String,
+    },
+    VatPolicyHashMismatch {
+        vat_id: String,
+        expected: String,
+        actual: String,
+    },
+    BaselineVatMismatch {
+        baseline_vat: String,
+        surface_vat: String,
+    },
+    VatLimitExceeded {
+        count: usize,
+        max: usize,
+    },
+    CapabilityLimitExceeded {
+        count: usize,
+        max: usize,
+    },
+    SurfaceDigestMismatch {
+        vat_id: String,
+        expected: String,
+        actual: String,
+    },
+    PlanDigestMismatch {
+        expected: String,
+        actual: String,
+    },
     PlanCountMismatch,
     UnsortedDecisions,
 }
@@ -52,10 +81,7 @@ impl fmt::Display for PolicyRebaseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDigest { field, value } => {
-                write!(
-                    f,
-                    "{field} must be a canonical 64-char lowercase BLAKE3 hex digest, got '{value}'"
-                )
+                write!(f, "{field} must be a canonical 64-char lowercase BLAKE3 hex digest, got '{value}'")
             }
             Self::InvalidVatId { vat_id } => {
                 write!(f, "invalid vat_id '{vat_id}': must be bounded non-empty trimmed ASCII")
@@ -71,19 +97,13 @@ impl fmt::Display for PolicyRebaseError {
                 expected,
                 actual,
             } => {
-                write!(
-                    f,
-                    "vat '{vat_id}' surface policy_tree_hash {actual} does not match expected {expected}"
-                )
+                write!(f, "vat '{vat_id}' surface policy_tree_hash {actual} does not match expected {expected}")
             }
             Self::BaselineVatMismatch {
                 baseline_vat,
                 surface_vat,
             } => {
-                write!(
-                    f,
-                    "baseline vat_id '{baseline_vat}' does not match embedded surface vat_id '{surface_vat}'"
-                )
+                write!(f, "baseline vat_id '{baseline_vat}' does not match embedded surface vat_id '{surface_vat}'")
             }
             Self::VatLimitExceeded { count, max } => {
                 write!(f, "vat count {count} exceeds maximum {max}")
@@ -96,10 +116,7 @@ impl fmt::Display for PolicyRebaseError {
                 expected,
                 actual,
             } => {
-                write!(
-                    f,
-                    "vat '{vat_id}' surface_digest mismatch: expected {expected}, computed {actual}"
-                )
+                write!(f, "vat '{vat_id}' surface_digest mismatch: expected {expected}, computed {actual}")
             }
             Self::PlanDigestMismatch { expected, actual } => {
                 write!(f, "policy rebase plan_digest mismatch: expected {expected}, computed {actual}")
@@ -223,15 +240,10 @@ impl VatCapabilitySurfaceDigest {
     }
 
     /// Recompute `surface_digest` from `entries` and verify exact equality.
-    pub fn verify_against(
-        &self,
-        entries: &[VatCapabilitySliceEntry],
-    ) -> Result<(), PolicyRebaseError> {
+    pub fn verify_against(&self, entries: &[VatCapabilitySliceEntry]) -> Result<(), PolicyRebaseError> {
         self.validate()?;
         let recomputed = Self::compute(&self.vat_id, &self.policy_tree_hash, entries)?;
-        if self.surface_digest != recomputed.surface_digest
-            || self.capability_count != recomputed.capability_count
-        {
+        if self.surface_digest != recomputed.surface_digest || self.capability_count != recomputed.capability_count {
             return Err(PolicyRebaseError::SurfaceDigestMismatch {
                 vat_id: self.vat_id.clone(),
                 expected: self.surface_digest.clone(),
@@ -344,7 +356,8 @@ pub struct PolicyRebasePlan {
 }
 
 impl PolicyRebasePlan {
-    /// Plan per-vat early cutoff vs selective replay across `old_policy_tree_hash -> new_policy_tree_hash`.
+    /// Plan per-vat early cutoff vs selective replay across `old_policy_tree_hash ->
+    /// new_policy_tree_hash`.
     pub fn plan(
         old_policy_tree_hash: impl Into<String>,
         new_policy_tree_hash: impl Into<String>,
@@ -459,9 +472,7 @@ impl PolicyRebasePlan {
     /// Look up the rebase decision for a specific vat.
     #[must_use]
     pub fn decision_for_vat(&self, vat_id: &str) -> Option<&VatRebaseDecision> {
-        self.decisions
-            .iter()
-            .find(|decision| decision.vat_id() == vat_id)
+        self.decisions.iter().find(|decision| decision.vat_id() == vat_id)
     }
 
     /// Return the sorted vat IDs that require effect-log replay.
@@ -550,10 +561,7 @@ impl PolicyRebasePlan {
 /// Returns `true` iff `value` is an exact 64-character lowercase hexadecimal BLAKE3 digest.
 #[must_use]
 pub fn is_canonical_blake3_hex(value: &str) -> bool {
-    value.len() == BLAKE3_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == BLAKE3_HEX_LEN && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), PolicyRebaseError> {
@@ -596,10 +604,7 @@ fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8]) {
     update_part(hasher, value);
 }
 
-fn compute_surface_digest(
-    vat_id: &str,
-    entries: &BTreeSet<&VatCapabilitySliceEntry>,
-) -> String {
+fn compute_surface_digest(vat_id: &str, entries: &BTreeSet<&VatCapabilitySliceEntry>) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(VAT_CAPABILITY_SURFACE_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "vat_id", vat_id.as_bytes());
@@ -609,11 +614,7 @@ fn compute_surface_digest(
         update_field(&mut hasher, "capability_action", entry.capability_action.as_bytes());
         update_field(&mut hasher, "resource_scope", entry.resource_scope.as_bytes());
         update_field(&mut hasher, "policy_rule_digest", entry.policy_rule_digest.as_bytes());
-        update_field(
-            &mut hasher,
-            "revocation_epoch_digest",
-            entry.revocation_epoch_digest.as_bytes(),
-        );
+        update_field(&mut hasher, "revocation_epoch_digest", entry.revocation_epoch_digest.as_bytes());
     }
     hasher.finalize().to_hex().to_string()
 }
@@ -639,11 +640,7 @@ fn compute_plan_digest(
         "replay_required_count",
         &u64::try_from(replay_required_count).unwrap_or(u64::MAX).to_le_bytes(),
     );
-    update_field(
-        &mut hasher,
-        "decision_count",
-        &u64::try_from(decisions.len()).unwrap_or(u64::MAX).to_le_bytes(),
-    );
+    update_field(&mut hasher, "decision_count", &u64::try_from(decisions.len()).unwrap_or(u64::MAX).to_le_bytes());
     for decision in decisions {
         match decision {
             VatRebaseDecision::SkipEarlyCutoff {
@@ -654,11 +651,7 @@ fn compute_plan_digest(
                 update_field(&mut hasher, "kind", b"skip_early_cutoff");
                 update_field(&mut hasher, "vat_id", vat_id.as_bytes());
                 update_field(&mut hasher, "surface_digest", surface_digest.as_bytes());
-                update_field(
-                    &mut hasher,
-                    "reused_final_state_hash",
-                    reused_final_state_hash.as_bytes(),
-                );
+                update_field(&mut hasher, "reused_final_state_hash", reused_final_state_hash.as_bytes());
             }
             VatRebaseDecision::ReplayRequired {
                 vat_id,
@@ -694,8 +687,7 @@ mod tests {
     }
 
     fn slice_entry(action: &str, scope: &str, rule: &str, rev: &str) -> VatCapabilitySliceEntry {
-        VatCapabilitySliceEntry::new(action, scope, hash_of(rule), hash_of(rev))
-            .expect("valid slice entry")
+        VatCapabilitySliceEntry::new(action, scope, hash_of(rule), hash_of(rev)).expect("valid slice entry")
     }
 
     // r[verify derive.aspen.early_cutoff]
@@ -704,26 +696,27 @@ mod tests {
         let e1 = slice_entry("document/read", "did:key:z6Mk/docs/", "rule-read-v1", "rev-0");
         let e2 = slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0");
 
-        let surface_v1 = VatCapabilitySurfaceDigest::compute(
-            "vat-alpha",
-            hash_of("policy-v1"),
-            &[e1.clone(), e2.clone()],
-        )
-        .expect("surface v1");
+        let surface_v1 =
+            VatCapabilitySurfaceDigest::compute("vat-alpha", hash_of("policy-v1"), &[e1.clone(), e2.clone()])
+                .expect("surface v1");
 
         // Reordered + duplicated entry under a different global policy_tree_hash:
         // surface_digest MUST remain identical so early cutoff triggers!
-        let surface_v2 = VatCapabilitySurfaceDigest::compute(
-            "vat-alpha",
-            hash_of("policy-v2"),
-            &[e2.clone(), e1.clone(), e2],
-        )
-        .expect("surface v2");
+        let surface_v2 =
+            VatCapabilitySurfaceDigest::compute("vat-alpha", hash_of("policy-v2"), &[e2.clone(), e1.clone(), e2])
+                .expect("surface v2");
 
         assert_eq!(surface_v1.surface_digest, surface_v2.surface_digest);
         assert_eq!(surface_v1.capability_count, 2);
         assert_eq!(surface_v2.capability_count, 2);
-        assert!(surface_v1.verify_against(&[e1, slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0")]).is_ok());
+        assert!(
+            surface_v1
+                .verify_against(&[
+                    e1,
+                    slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0")
+                ])
+                .is_ok()
+        );
     }
 
     // r[verify derive.aspen.early_cutoff]
@@ -734,7 +727,12 @@ mod tests {
 
         let alpha_entries = vec![slice_entry("ledger/read", "vat://alpha/state", "rule-alpha", "rev-0")];
         let beta_entries_v1 = vec![slice_entry("ledger/write", "vat://beta/state", "rule-beta-v1", "rev-0")];
-        let beta_entries_v2 = vec![slice_entry("ledger/write", "vat://beta/state", "rule-beta-v2-tightened", "rev-1")];
+        let beta_entries_v2 = vec![slice_entry(
+            "ledger/write",
+            "vat://beta/state",
+            "rule-beta-v2-tightened",
+            "rev-1",
+        )];
         let gamma_entries = vec![slice_entry("metrics/emit", "vat://gamma/obs", "rule-gamma", "rev-0")];
 
         let baselines = vec![
@@ -762,8 +760,7 @@ mod tests {
             VatCapabilitySurfaceDigest::compute("vat-alpha", &policy_v2, &alpha_entries).expect("alpha v2"),
         ];
 
-        let plan = PolicyRebasePlan::plan(&policy_v1, &policy_v2, &baselines, &targets)
-            .expect("policy rebase plan");
+        let plan = PolicyRebasePlan::plan(&policy_v1, &policy_v2, &baselines, &targets).expect("policy rebase plan");
         assert!(plan.verify().is_ok());
         assert_eq!(plan.early_cutoff_count, 2);
         assert_eq!(plan.replay_required_count, 1);
@@ -795,8 +792,7 @@ mod tests {
         let policy_v1 = hash_of("policy-v1");
         let policy_v2 = hash_of("policy-v2");
         let delta_entries = vec![slice_entry("vat/spawn", "vat://delta", "rule-delta", "rev-0")];
-        let target = VatCapabilitySurfaceDigest::compute("vat-delta", &policy_v2, &delta_entries)
-            .expect("delta v2");
+        let target = VatCapabilitySurfaceDigest::compute("vat-delta", &policy_v2, &delta_entries).expect("delta v2");
 
         let plan = PolicyRebasePlan::plan(&policy_v1, &policy_v2, &[], std::slice::from_ref(&target))
             .expect("plan with new vat");
@@ -815,10 +811,7 @@ mod tests {
         // Tamper with plan_digest -> fails closed.
         let mut tampered_plan = plan.clone();
         tampered_plan.plan_digest = hash_of("tampered");
-        assert!(matches!(
-            tampered_plan.verify(),
-            Err(PolicyRebaseError::PlanDigestMismatch { .. })
-        ));
+        assert!(matches!(tampered_plan.verify(), Err(PolicyRebaseError::PlanDigestMismatch { .. })));
 
         // Wrong policy_tree_hash on target surface -> fails closed.
         let mismatched_target =
@@ -830,10 +823,8 @@ mod tests {
         ));
 
         // Duplicate vat_id -> fails closed.
-        let dup_a = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries)
-            .expect("dup a");
-        let dup_b = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries)
-            .expect("dup b");
+        let dup_a = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup a");
+        let dup_b = VatCapabilitySurfaceDigest::compute("vat-dup", &policy_v2, &delta_entries).expect("dup b");
         assert!(matches!(
             PolicyRebasePlan::plan(&policy_v1, &policy_v2, &[], &[dup_a, dup_b]),
             Err(PolicyRebaseError::DuplicateVatId { .. })

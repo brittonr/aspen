@@ -1,9 +1,9 @@
 //! History-independent $O(\log N)$ Prolly subtree BLAKE3 early cutoff across live world state.
 //!
 //! Uses [`molten_core::prolly_map::diff_maps`] to compare two validated [`MapSnapshot`] trees,
-//! proving that unchanged subtrees share identical BLAKE3 `NodeRef` digests and are deterministically
-//! skipped (`subtrees_not_traversed > 0`, `reused_subtrees`) without re-hashing or re-traversing
-//! unchanged partitions.
+//! proving that unchanged subtrees share identical BLAKE3 `NodeRef` digests and are
+//! deterministically skipped (`subtrees_not_traversed > 0`, `reused_subtrees`) without re-hashing
+//! or re-traversing unchanged partitions.
 
 use std::collections::BTreeSet;
 
@@ -62,9 +62,7 @@ pub fn plan_prolly_early_cutoff(
 ) -> ProllyServiceResult<ProllyEarlyCutoffReceipt> {
     let diff = diff_maps(profile, prior, next).map_err(ProllyServiceError::Domain)?;
     if !diff.complete {
-        return Err(ProllyServiceError::Receipt(
-            "prolly early cutoff requires a complete structural diff".to_string(),
-        ));
+        return Err(ProllyServiceError::Receipt("prolly early cutoff requires a complete structural diff".to_string()));
     }
 
     let prior_refs: BTreeSet<&str> = prior.blocks.iter().map(|b| b.node_ref.as_str()).collect();
@@ -133,21 +131,15 @@ pub fn verify_prolly_early_cutoff_receipt(receipt: &ProllyEarlyCutoffReceipt) ->
     if receipt.reused_node_refs.len() as u64 != receipt.shared_unchanged_blocks
         || receipt.delta_node_refs.len() as u64 != receipt.changed_blocks_to_sync
     {
-        return Err(ProllyServiceError::Receipt(
-            "node_ref list lengths disagree with block counters".to_string(),
-        ));
+        return Err(ProllyServiceError::Receipt("node_ref list lengths disagree with block counters".to_string()));
     }
     let reused: BTreeSet<&str> = receipt.reused_node_refs.iter().map(String::as_str).collect();
     if receipt.delta_node_refs.iter().any(|node| reused.contains(node.as_str())) {
-        return Err(ProllyServiceError::Receipt(
-            "reused_node_refs and delta_node_refs must be disjoint".to_string(),
-        ));
+        return Err(ProllyServiceError::Receipt("reused_node_refs and delta_node_refs must be disjoint".to_string()));
     }
     let expected = compute_cutoff_receipt_digest(receipt);
     if receipt.receipt_digest != expected {
-        return Err(ProllyServiceError::Receipt(
-            "prolly early cutoff receipt_digest verification failed".to_string(),
-        ));
+        return Err(ProllyServiceError::Receipt("prolly early cutoff receipt_digest verification failed".to_string()));
     }
     Ok(())
 }
@@ -164,11 +156,7 @@ fn compute_cutoff_receipt_digest(receipt: &ProllyEarlyCutoffReceipt) -> String {
     update_u64(&mut hasher, "subtrees_skipped", receipt.subtrees_skipped);
     update_u64(&mut hasher, "diff_nodes_decoded", receipt.diff_nodes_decoded);
     update_u64(&mut hasher, "changed_entry_count", receipt.changed_entry_count);
-    update_u64(
-        &mut hasher,
-        "history_independent_verified",
-        u64::from(receipt.history_independent_verified),
-    );
+    update_u64(&mut hasher, "history_independent_verified", u64::from(receipt.history_independent_verified));
     update_u64(&mut hasher, "reused_len", receipt.reused_node_refs.len() as u64);
     for node_ref in &receipt.reused_node_refs {
         update_text(&mut hasher, "reused", node_ref);
@@ -226,10 +214,7 @@ mod tests {
         let build_v2_from_scratch = build_map(&profile, &entries_v2).expect("build v2 scratch");
 
         // History independence: incremental root MUST equal scratch-built root.
-        assert_eq!(
-            edit_plan.next.snapshot.root.root_ref,
-            build_v2_from_scratch.snapshot.root.root_ref
-        );
+        assert_eq!(edit_plan.next.snapshot.root.root_ref, build_v2_from_scratch.snapshot.root.root_ref);
 
         let receipt = plan_prolly_early_cutoff(&profile, &build_v1.snapshot, &edit_plan.next.snapshot)
             .expect("early cutoff receipt");

@@ -96,11 +96,13 @@ pub fn float_reversible_migration_derivation(
 /// Verify a [`FloatingMigrationDerivation`] inside an isolated shadow cell store prior to live
 /// world promotion:
 /// 1. Reads the baseline cell at `original_schema_ref` and records `original_value_ref`.
-/// 2. Executes the forward migration (`lazy-on-read` via [`get_value_with_migration_and_chunk_store`]
-///    or `explicit` via [`migrate_value_with_chunk_store`]) and validates the forward [`Receipt`].
+/// 2. Executes the forward migration (`lazy-on-read` via
+///    [`get_value_with_migration_and_chunk_store`] or `explicit` via
+///    [`migrate_value_with_chunk_store`]) and validates the forward [`Receipt`].
 /// 3. Executes the inverse rollback recipe via [`migrate_value_with_chunk_store`], validates the
 ///    rollback [`Receipt`], and reads back at `original_schema_ref`.
-/// 4. Proves `restored_value_ref == original_value_ref` and emits a canonical [`ShadowRollbackProof`].
+/// 4. Proves `restored_value_ref == original_value_ref` and emits a canonical
+///    [`ShadowRollbackProof`].
 ///
 /// # Errors
 /// Fails closed if forward migration, receipt parsing, rollback execution, or exact state
@@ -142,9 +144,7 @@ pub fn verify_floating_migration_before_promotion(
             )?;
             let receipt = parse_receipt_value(&loaded.receipt_value, None)?;
             if receipt.decision != "pass" {
-                return Err(MoltenError::invalid_harness(
-                    "shadow lazy-on-read forward migration receipt did not pass",
-                ));
+                return Err(MoltenError::invalid_harness("shadow lazy-on-read forward migration receipt did not pass"));
             }
             (loaded.typed_ref.value_ref, receipt.receipt_ref, true)
         } else {
@@ -158,9 +158,7 @@ pub fn verify_floating_migration_before_promotion(
             )?;
             let receipt = parse_receipt_value(&migrated.receipt_value, None)?;
             if receipt.decision != "pass" || receipt.operation != MIGRATION_OPERATION {
-                return Err(MoltenError::invalid_harness(
-                    "shadow explicit forward migration receipt did not pass",
-                ));
+                return Err(MoltenError::invalid_harness("shadow explicit forward migration receipt did not pass"));
             }
             (migrated.new_value_ref, receipt.receipt_ref, false)
         };
@@ -176,9 +174,7 @@ pub fn verify_floating_migration_before_promotion(
     )?;
     let rollback_receipt = parse_receipt_value(&rolled_back.receipt_value, None)?;
     if rollback_receipt.decision != "pass" || rollback_receipt.operation != MIGRATION_OPERATION {
-        return Err(MoltenError::invalid_harness(
-            "shadow rollback migration receipt did not pass",
-        ));
+        return Err(MoltenError::invalid_harness("shadow rollback migration receipt did not pass"));
     }
 
     // Read back under original schema ref and verify exact value_ref restoration.
@@ -193,14 +189,10 @@ pub fn verify_floating_migration_before_promotion(
         chunk_store,
     })?;
     if restored.typed_ref.schema_ref != original_schema_ref {
-        return Err(MoltenError::invalid_harness(
-            "shadow rollback failed to restore original schema_ref",
-        ));
+        return Err(MoltenError::invalid_harness("shadow rollback failed to restore original schema_ref"));
     }
     if restored.typed_ref.value_ref != original_value_ref {
-        return Err(MoltenError::invalid_harness(
-            "shadow rollback value_ref diverged from original baseline",
-        ));
+        return Err(MoltenError::invalid_harness("shadow rollback value_ref diverged from original baseline"));
     }
 
     let proof_value = build_shadow_proof_value(&ShadowProofBuildInput {
@@ -324,11 +316,7 @@ fn build_shadow_proof_value(input: &ShadowProofBuildInput<'_>) -> IoValue {
         record("restored-value-ref", vec![string(input.restored_value_ref)]),
         record("forward-receipt-ref", vec![string(input.forward_receipt_ref)]),
         record("rollback-receipt-ref", vec![string(input.rollback_receipt_ref)]),
-        record("lazy-read-verified", vec![string(if input.lazy_read_verified {
-            "true"
-        } else {
-            "false"
-        })]),
+        record("lazy-read-verified", vec![string(if input.lazy_read_verified { "true" } else { "false" })]),
         checks_value(&[
             "forward-migration-verified",
             "rollback-migration-verified",

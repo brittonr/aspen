@@ -64,10 +64,7 @@ impl fmt::Display for TraceDerivationError {
                 write!(f, "unsupported Molten trace derivation mode: {mode}")
             }
             Self::InvalidDigest { field, value } => {
-                write!(
-                    f,
-                    "{field} must be a canonical 64-char lowercase BLAKE3 hex digest, got '{value}'"
-                )
+                write!(f, "{field} must be a canonical 64-char lowercase BLAKE3 hex digest, got '{value}'")
             }
             Self::ParentLimitExceeded { count, max } => {
                 write!(f, "parent_tree_ids count {count} exceeds maximum {max}")
@@ -191,21 +188,13 @@ impl MoltenTraceDerivationV1 {
         let policy_tree_hash = strip_content_ref("policy_tree_hash", policy_tree_ref)?;
         let handler_profile_hash = strip_content_ref("handler_profile_hash", handler_profile_ref)?;
         let effect_log_hash = strip_content_ref("effect_log_hash", effect_log_ref)?;
-        Self::new(
-            initial_state_hash,
-            policy_tree_hash,
-            handler_profile_hash,
-            effect_log_hash,
-        )
+        Self::new(initial_state_hash, policy_tree_hash, handler_profile_hash, effect_log_hash)
     }
 
     /// Produce a rebased derivation with `policy_tree_hash` swapped to `new_policy_tree_hash`,
     /// preserving the exact pinned `parent_tree_ids`, `initial_state_hash`, `handler_profile_hash`,
     /// and `effect_log_hash`.
-    pub fn rebased_policy(
-        &self,
-        new_policy_tree_hash: impl Into<String>,
-    ) -> Result<Self, TraceDerivationError> {
+    pub fn rebased_policy(&self, new_policy_tree_hash: impl Into<String>) -> Result<Self, TraceDerivationError> {
         self.validate()?;
         Self::with_parent_tree_ids(
             self.parent_tree_ids.clone(),
@@ -278,38 +267,33 @@ impl MoltenTraceDerivationV1 {
 
     /// Encode this derivation as a canonical Preserves record.
     pub fn to_preserves(&self) -> IoValue {
-        record(
-            "molten-trace-derivation-v1",
-            vec![
-                string(&self.schema_version),
-                record(
-                    "parent-tree-ids",
-                    vec![sequence(self.parent_tree_ids.iter().map(string).collect())],
-                ),
-                record("mode", vec![string(&self.mode)]),
-                record("initial-state-hash", vec![string(&self.initial_state_hash)]),
-                record("policy-tree-hash", vec![string(&self.policy_tree_hash)]),
-                record("handler-profile-hash", vec![string(&self.handler_profile_hash)]),
-                record("effect-log-hash", vec![string(&self.effect_log_hash)]),
-                record("recipe-digest", vec![string(&self.recipe_digest)]),
-                record("tool-closure-digest", vec![string(&self.tool_closure_digest)]),
-                record("derivation-id", vec![string(&self.derivation_id)]),
-            ],
-        )
+        record("molten-trace-derivation-v1", vec![
+            string(&self.schema_version),
+            record("parent-tree-ids", vec![sequence(self.parent_tree_ids.iter().map(string).collect())]),
+            record("mode", vec![string(&self.mode)]),
+            record("initial-state-hash", vec![string(&self.initial_state_hash)]),
+            record("policy-tree-hash", vec![string(&self.policy_tree_hash)]),
+            record("handler-profile-hash", vec![string(&self.handler_profile_hash)]),
+            record("effect-log-hash", vec![string(&self.effect_log_hash)]),
+            record("recipe-digest", vec![string(&self.recipe_digest)]),
+            record("tool-closure-digest", vec![string(&self.tool_closure_digest)]),
+            record("derivation-id", vec![string(&self.derivation_id)]),
+        ])
     }
 
     /// Decode a Preserves record into [`MoltenTraceDerivationV1`] and validate fail-closed.
     pub fn from_preserves(value: &IoValue) -> Result<Self, TraceDerivationError> {
-        let fields = value
-            .collect_simple_record("molten-trace-derivation-v1", Some(10))
-            .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
+        let fields = value.collect_simple_record("molten-trace-derivation-v1", Some(10)).ok_or_else(|| {
+            TraceDerivationError::InvalidPreservesEncoding {
                 message: "expected <molten-trace-derivation-v1 ...> with 10 fields".to_string(),
-            })?;
+            }
+        })?;
 
-        require_schema_value(&fields[0], COMMIT_DERIVATION_SCHEMA_V1, "molten trace derivation")
-            .map_err(|err| TraceDerivationError::InvalidPreservesEncoding {
+        require_schema_value(&fields[0], COMMIT_DERIVATION_SCHEMA_V1, "molten trace derivation").map_err(|err| {
+            TraceDerivationError::InvalidPreservesEncoding {
                 message: err.to_string(),
-            })?;
+            }
+        })?;
 
         let parent_tree_ids = decode_parent_tree_ids(&fields[1])?;
         let mode = decode_record_string(&fields[2], "mode")?;
@@ -368,10 +352,7 @@ impl MoltenTraceDerivationV1 {
 /// Returns `true` iff `value` is an exact 64-character lowercase hexadecimal BLAKE3 digest.
 #[must_use]
 pub fn is_canonical_blake3_hex(value: &str) -> bool {
-    value.len() == BLAKE3_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == BLAKE3_HEX_LEN && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Compute the deterministic BLAKE3 recipe digest pinning initial state, policy tree,
@@ -434,12 +415,10 @@ fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), TraceDeri
 }
 
 fn strip_content_ref(field: &'static str, reference: &str) -> Result<String, TraceDerivationError> {
-    ref_digest(reference)
-        .map(ToString::to_string)
-        .map_err(|_| TraceDerivationError::InvalidDigest {
-            field,
-            value: reference.to_string(),
-        })
+    ref_digest(reference).map(ToString::to_string).map_err(|_| TraceDerivationError::InvalidDigest {
+        field,
+        value: reference.to_string(),
+    })
 }
 
 fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(), TraceDerivationError> {
@@ -453,9 +432,7 @@ fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(), TraceDeriv
     for parent in parent_tree_ids {
         validate_blake3_hex("parent_tree_ids", parent)?;
         if !seen.insert(parent.as_str()) {
-            return Err(TraceDerivationError::DuplicateParentTreeId {
-                digest: parent.clone(),
-            });
+            return Err(TraceDerivationError::DuplicateParentTreeId { digest: parent.clone() });
         }
     }
     let mut previous: Option<&str> = None;
@@ -477,20 +454,16 @@ fn decode_record_string(
     })
 }
 
-fn decode_parent_tree_ids(
-    value: &preserves::Value<IoValue>,
-) -> Result<Vec<String>, TraceDerivationError> {
+fn decode_parent_tree_ids(value: &preserves::Value<IoValue>) -> Result<Vec<String>, TraceDerivationError> {
     let io = value_to_iovalue(value);
-    let fields = io
-        .collect_simple_record("parent-tree-ids", Some(1))
-        .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
+    let fields = io.collect_simple_record("parent-tree-ids", Some(1)).ok_or_else(|| {
+        TraceDerivationError::InvalidPreservesEncoding {
             message: "expected <parent-tree-ids ...>".to_string(),
-        })?;
-    let items = fields[0]
-        .collect_sequence()
-        .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
-            message: "parent-tree-ids must be a sequence".to_string(),
-        })?;
+        }
+    })?;
+    let items = fields[0].collect_sequence().ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
+        message: "parent-tree-ids must be a sequence".to_string(),
+    })?;
     if items.len() > MAX_TRACE_PARENT_TREES {
         return Err(TraceDerivationError::ParentLimitExceeded {
             count: items.len(),
@@ -499,12 +472,12 @@ fn decode_parent_tree_ids(
     }
     let mut parents = Vec::with_capacity(items.len());
     for item in items.iter() {
-        let digest = item
-            .as_string()
-            .map(|s| s.into_owned())
-            .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
-                message: "parent-tree-id entry must be a string".to_string(),
-            })?;
+        let digest =
+            item.as_string()
+                .map(|s| s.into_owned())
+                .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
+                    message: "parent-tree-id entry must be a string".to_string(),
+                })?;
         parents.push(digest);
     }
     Ok(parents)
@@ -640,52 +613,31 @@ mod tests {
 
         let mut bad_drv_id = base.clone();
         bad_drv_id.derivation_id = hex_of('f');
-        assert!(matches!(
-            bad_drv_id.validate(),
-            Err(TraceDerivationError::DerivationIdMismatch { .. })
-        ));
+        assert!(matches!(bad_drv_id.validate(), Err(TraceDerivationError::DerivationIdMismatch { .. })));
 
         let mut bad_policy = base.clone();
         bad_policy.policy_tree_hash = hex_of('e');
-        assert!(matches!(
-            bad_policy.validate(),
-            Err(TraceDerivationError::RecipeDigestMismatch { .. })
-        ));
+        assert!(matches!(bad_policy.validate(), Err(TraceDerivationError::RecipeDigestMismatch { .. })));
 
         let mut bad_effect = base.clone();
         bad_effect.effect_log_hash = hex_of('d');
-        assert!(matches!(
-            bad_effect.validate(),
-            Err(TraceDerivationError::RecipeDigestMismatch { .. })
-        ));
+        assert!(matches!(bad_effect.validate(), Err(TraceDerivationError::RecipeDigestMismatch { .. })));
 
         let mut bad_handler = base.clone();
         bad_handler.handler_profile_hash = hex_of('c');
-        assert!(matches!(
-            bad_handler.validate(),
-            Err(TraceDerivationError::RecipeDigestMismatch { .. })
-        ));
+        assert!(matches!(bad_handler.validate(), Err(TraceDerivationError::RecipeDigestMismatch { .. })));
 
         let mut bad_tool_closure = base.clone();
         bad_tool_closure.tool_closure_digest = hex_of('b');
-        assert!(matches!(
-            bad_tool_closure.validate(),
-            Err(TraceDerivationError::ToolClosureDigestMismatch { .. })
-        ));
+        assert!(matches!(bad_tool_closure.validate(), Err(TraceDerivationError::ToolClosureDigestMismatch { .. })));
 
         let mut bad_schema = base.clone();
         bad_schema.schema_version = "mantle.vcs.commit-derivation.v2".to_string();
-        assert!(matches!(
-            bad_schema.validate(),
-            Err(TraceDerivationError::UnsupportedSchemaVersion { .. })
-        ));
+        assert!(matches!(bad_schema.validate(), Err(TraceDerivationError::UnsupportedSchemaVersion { .. })));
 
         // Uppercase hex rejected fail-closed.
         let upper_err = MoltenTraceDerivationV1::new(hex_of('A'), hex_of('2'), hex_of('3'), hex_of('4'));
-        assert!(matches!(
-            upper_err,
-            Err(TraceDerivationError::InvalidDigest { .. })
-        ));
+        assert!(matches!(upper_err, Err(TraceDerivationError::InvalidDigest { .. })));
 
         // Unsorted and duplicate parent_tree_ids rejected fail-closed.
         let unsorted = MoltenTraceDerivationV1::with_parent_tree_ids(
@@ -704,9 +656,6 @@ mod tests {
             hex_of('3'),
             hex_of('4'),
         );
-        assert!(matches!(
-            duplicate,
-            Err(TraceDerivationError::DuplicateParentTreeId { .. })
-        ));
+        assert!(matches!(duplicate, Err(TraceDerivationError::DuplicateParentTreeId { .. })));
     }
 }

@@ -28,20 +28,62 @@ const BLAKE3_HEX_LEN: usize = 64;
 /// Fail-closed errors returned by the whole-cluster pre-canary replay gate.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClusterPreCanaryError {
-    InvalidDigest { field: &'static str, value: String },
-    InvalidNodeId { node_id: String },
-    DuplicateNodeId { node_id: String },
-    InsufficientClusterNodes { required: usize, observed: usize },
-    ClusterLimitExceeded { count: usize, max: usize },
-    MissingNodeObservation { node_id: String },
-    UnexpectedNodeObservation { node_id: String },
-    NonMonotonicFabricTick { node_id: String, start_tick: u64, end_tick: u64 },
-    EventCountMismatch { node_id: String, recorded: u64, replayed: u64 },
-    ShadowRuntimeUnverified { node_id: String, runtime: &'static str },
-    NodeReplayDivergence { node_id: String, expected_state_hash: String, observed_state_hash: String },
-    SloViolation { node_id: String, metric: &'static str, observed: u64, threshold: u64 },
-    ReportDigestMismatch { expected: String, actual: String },
-    UnsupportedSchema { schema_version: String },
+    InvalidDigest {
+        field: &'static str,
+        value: String,
+    },
+    InvalidNodeId {
+        node_id: String,
+    },
+    DuplicateNodeId {
+        node_id: String,
+    },
+    InsufficientClusterNodes {
+        required: usize,
+        observed: usize,
+    },
+    ClusterLimitExceeded {
+        count: usize,
+        max: usize,
+    },
+    MissingNodeObservation {
+        node_id: String,
+    },
+    UnexpectedNodeObservation {
+        node_id: String,
+    },
+    NonMonotonicFabricTick {
+        node_id: String,
+        start_tick: u64,
+        end_tick: u64,
+    },
+    EventCountMismatch {
+        node_id: String,
+        recorded: u64,
+        replayed: u64,
+    },
+    ShadowRuntimeUnverified {
+        node_id: String,
+        runtime: &'static str,
+    },
+    NodeReplayDivergence {
+        node_id: String,
+        expected_state_hash: String,
+        observed_state_hash: String,
+    },
+    SloViolation {
+        node_id: String,
+        metric: &'static str,
+        observed: u64,
+        threshold: u64,
+    },
+    ReportDigestMismatch {
+        expected: String,
+        actual: String,
+    },
+    UnsupportedSchema {
+        schema_version: String,
+    },
 }
 
 impl fmt::Display for ClusterPreCanaryError {
@@ -57,10 +99,7 @@ impl fmt::Display for ClusterPreCanaryError {
                 write!(f, "duplicate cluster node_id '{node_id}'")
             }
             Self::InsufficientClusterNodes { required, observed } => {
-                write!(
-                    f,
-                    "whole-cluster pre-canary replay requires at least {required} nodes, observed {observed}"
-                )
+                write!(f, "whole-cluster pre-canary replay requires at least {required} nodes, observed {observed}")
             }
             Self::ClusterLimitExceeded { count, max } => {
                 write!(f, "cluster node count {count} exceeds maximum {max}")
@@ -76,20 +115,14 @@ impl fmt::Display for ClusterPreCanaryError {
                 start_tick,
                 end_tick,
             } => {
-                write!(
-                    f,
-                    "node '{node_id}' fabric tick interval [{start_tick}, {end_tick}] is non-monotonic"
-                )
+                write!(f, "node '{node_id}' fabric tick interval [{start_tick}, {end_tick}] is non-monotonic")
             }
             Self::EventCountMismatch {
                 node_id,
                 recorded,
                 replayed,
             } => {
-                write!(
-                    f,
-                    "node '{node_id}' replayed {replayed} events but recorded trace had {recorded}"
-                )
+                write!(f, "node '{node_id}' replayed {replayed} events but recorded trace had {recorded}")
             }
             Self::ShadowRuntimeUnverified { node_id, runtime } => {
                 write!(f, "node '{node_id}' failed shadow runtime verification for '{runtime}'")
@@ -110,10 +143,7 @@ impl fmt::Display for ClusterPreCanaryError {
                 observed,
                 threshold,
             } => {
-                write!(
-                    f,
-                    "node '{node_id}' violated SLO '{metric}': observed {observed}, threshold {threshold}"
-                )
+                write!(f, "node '{node_id}' violated SLO '{metric}': observed {observed}, threshold {threshold}")
             }
             Self::ReportDigestMismatch { expected, actual } => {
                 write!(f, "pre-canary replay report_digest mismatch: expected {expected}, actual {actual}")
@@ -389,9 +419,7 @@ pub fn evaluate_cluster_pre_canary_replay(
 ///
 /// # Errors
 /// Returns [`ClusterPreCanaryError`] on schema drift, insufficient nodes, or digest tampering.
-pub fn verify_cluster_pre_canary_report(
-    report: &ClusterPreCanaryReplayReport,
-) -> Result<(), ClusterPreCanaryError> {
+pub fn verify_cluster_pre_canary_report(report: &ClusterPreCanaryReplayReport) -> Result<(), ClusterPreCanaryError> {
     if report.schema_version != CLUSTER_PRE_CANARY_SCHEMA_V1 {
         return Err(ClusterPreCanaryError::UnsupportedSchema {
             schema_version: report.schema_version.clone(),
@@ -420,31 +448,11 @@ fn compute_report_digest(report: &ClusterPreCanaryReplayReport) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(CLUSTER_PRE_CANARY_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "schema_version", report.schema_version.as_bytes());
-    update_field(
-        &mut hasher,
-        "target_world_commit_digest",
-        report.target_world_commit_digest.as_bytes(),
-    );
-    update_field(
-        &mut hasher,
-        "executable_extent_digest",
-        report.shadow_runtime.executable_extent_digest.as_bytes(),
-    );
-    update_field(
-        &mut hasher,
-        "spacewasm_module_digest",
-        report.shadow_runtime.spacewasm_module_digest.as_bytes(),
-    );
-    update_field(
-        &mut hasher,
-        "wasm_policy_digest",
-        report.shadow_runtime.wasm_policy_digest.as_bytes(),
-    );
-    update_field(
-        &mut hasher,
-        "catalog_upgrade_digest",
-        report.shadow_runtime.catalog_upgrade_digest.as_bytes(),
-    );
+    update_field(&mut hasher, "target_world_commit_digest", report.target_world_commit_digest.as_bytes());
+    update_field(&mut hasher, "executable_extent_digest", report.shadow_runtime.executable_extent_digest.as_bytes());
+    update_field(&mut hasher, "spacewasm_module_digest", report.shadow_runtime.spacewasm_module_digest.as_bytes());
+    update_field(&mut hasher, "wasm_policy_digest", report.shadow_runtime.wasm_policy_digest.as_bytes());
+    update_field(&mut hasher, "catalog_upgrade_digest", report.shadow_runtime.catalog_upgrade_digest.as_bytes());
     update_u64(&mut hasher, "node_count", u64::try_from(report.node_count).unwrap_or(u64::MAX));
     for node_id in &report.node_ids {
         update_field(&mut hasher, "node_id", node_id.as_bytes());
@@ -452,11 +460,7 @@ fn compute_report_digest(report: &ClusterPreCanaryReplayReport) -> String {
     update_u64(&mut hasher, "total_events_replayed", report.total_events_replayed);
     update_u64(&mut hasher, "worst_p99_latency_us", report.worst_p99_latency_us);
     update_u64(&mut hasher, "worst_error_rate_ppm", report.worst_error_rate_ppm);
-    update_u64(
-        &mut hasher,
-        "min_observed_availability_ppm",
-        report.min_observed_availability_ppm,
-    );
+    update_u64(&mut hasher, "min_observed_availability_ppm", report.min_observed_availability_ppm);
     update_u64(&mut hasher, "linearizability_violations", report.linearizability_violations);
     update_u64(&mut hasher, "canary_rollout_admitted", u64::from(report.canary_rollout_admitted));
     hasher.finalize().to_hex().to_string()
@@ -477,9 +481,7 @@ fn update_u64(hasher: &mut blake3::Hasher, label: &str, value: u64) {
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ClusterPreCanaryError> {
     let valid = value.len() == BLAKE3_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if valid {
         Ok(())
     } else {

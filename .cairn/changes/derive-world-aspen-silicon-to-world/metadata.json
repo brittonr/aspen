@@ -4,8 +4,8 @@
     "integrate-molten-onixos-iroh-chaoscontrol"
   ],
   "groups": [
-    "derive-world",
-    "wave-9"
+    "feature:derive-world",
+    "feature:wave-9"
   ],
   "workflow_profile": {
     "id": "spec-driven",

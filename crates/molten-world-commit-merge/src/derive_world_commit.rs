@@ -331,10 +331,7 @@ fn encode_witnessed_commit_value(
         molten_preserves_shell::string(DERIVE_WORLD_COMMIT_SCHEMA_V1),
         molten_preserves_shell::record("commit-ref", vec![molten_preserves_shell::string(commit_ref)]),
         molten_preserves_shell::record("parents", vec![molten_preserves_shell::sequence(
-            parents
-                .iter()
-                .map(|parent| molten_preserves_shell::string(parent.as_str()))
-                .collect(),
+            parents.iter().map(|parent| molten_preserves_shell::string(parent.as_str())).collect(),
         )]),
         molten_preserves_shell::record("derivation", vec![
             molten_preserves_shell::string(&derivation.derivation_id),
@@ -352,12 +349,10 @@ fn encode_witnessed_commit_value(
         molten_preserves_shell::record("prolly-cutoff-digest", vec![molten_preserves_shell::string(
             prolly_cutoff_digest,
         )]),
-        molten_preserves_shell::record("cell-migration-digest", vec![
-            molten_preserves_shell::optional_string_value(cell_migration_digest),
-        ]),
-        molten_preserves_shell::record("promotion-digest", vec![molten_preserves_shell::string(
-            promotion_digest,
+        molten_preserves_shell::record("cell-migration-digest", vec![molten_preserves_shell::optional_string_value(
+            cell_migration_digest,
         )]),
+        molten_preserves_shell::record("promotion-digest", vec![molten_preserves_shell::string(promotion_digest)]),
     ])
 }
 
@@ -420,15 +415,11 @@ fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8]) {
 
 fn validate_hex_64(field: &str, value: &str) -> Result<()> {
     let valid = value.len() == BLAKE3_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if valid {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!(
-            "{field} must be a 64-char lowercase hex BLAKE3 digest"
-        )))
+        Err(Failure::invalid_harness(format!("{field} must be a 64-char lowercase hex BLAKE3 digest")))
     }
 }
 
