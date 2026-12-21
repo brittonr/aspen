@@ -490,6 +490,16 @@ pub struct TypedEffectDispatcher<B: EffectBackend> {
     backend: B,
 }
 
+struct ReceiptRecordInput {
+    effect_id: String,
+    capability: Option<EffectCapability>,
+    request_ref: String,
+    response_ref: Option<String>,
+    fuel_charged: u64,
+    payload_bytes: usize,
+    outcome: EffectAuditOutcome,
+}
+
 impl<B: EffectBackend> TypedEffectDispatcher<B> {
     pub fn new(
         actor_id: impl Into<String>,
@@ -520,28 +530,28 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         let effect_id = request.effect_id().to_string();
 
         let Some(capability) = request.required_capability() else {
-            self.push_receipt(
-                effect_id.clone(),
-                None,
+            self.push_receipt(ReceiptRecordInput {
+                effect_id: effect_id.clone(),
+                capability: None,
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedUndeclared,
-            )?;
+                outcome: EffectAuditOutcome::DeniedUndeclared,
+            })?;
             return Err(EffectDispatchError::UndeclaredEffect { effect_id });
         };
 
         if !self.allowlist.contains(&capability) {
-            self.push_receipt(
+            self.push_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedCapability,
-            )?;
+                outcome: EffectAuditOutcome::DeniedCapability,
+            })?;
             return Err(EffectDispatchError::CapabilityDenied {
                 actor_id: self.actor_id.clone(),
                 capability,
@@ -549,98 +559,143 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         }
 
         if payload_bytes > self.budget.max_payload_bytes {
-            self.push_receipt(
+            self.push_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedPayloadLimit,
-            )?;
+                outcome: EffectAuditOutcome::DeniedPayloadLimit,
+            })?;
             return Err(EffectDispatchError::PayloadLimitExceeded {
                 observed: payload_bytes,
                 limit: self.budget.max_payload_bytes,
             });
         }
 
-        if self.effects_dispatched >= self.budget.max_effects_per_turn {
-            self.push_receipt(
+        let Some(next_effects) = self.effects_dispatched.checked_add(1) else {
+            self.push_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedEffectCount,
-            )?;
+                outcome: EffectAuditOutcome::DeniedEffectCount,
+            })?;
             return Err(EffectDispatchError::EffectCountExceeded {
-                observed: self.effects_dispatched.saturating_add(1),
+                observed: u32::MAX,
+                limit: self.budget.max_effects_per_turn,
+            });
+        };
+        if next_effects > self.budget.max_effects_per_turn {
+            self.push_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedEffectCount,
+            })?;
+            return Err(EffectDispatchError::EffectCountExceeded {
+                observed: next_effects,
                 limit: self.budget.max_effects_per_turn,
             });
         }
 
-        let fuel_cost = self.budget.fuel_per_effect.saturating_add((payload_bytes as u64).div_ceil(64));
-        let fuel_remaining = self.budget.max_fuel.saturating_sub(self.fuel_spent);
-        if fuel_cost > fuel_remaining {
-            self.push_receipt(
+        let payload_fuel = (payload_bytes as u64).div_ceil(64);
+        let fuel_remaining = self.fuel_remaining();
+        let Some(fuel_cost) = self.budget.fuel_per_effect.checked_add(payload_fuel) else {
+            self.push_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedFuelExhausted,
-            )?;
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            })?;
+            return Err(EffectDispatchError::FuelExhausted {
+                requested: u64::MAX,
+                remaining: fuel_remaining,
+            });
+        };
+        let Some(next_fuel_spent) = self.fuel_spent.checked_add(fuel_cost) else {
+            self.push_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            })?;
+            return Err(EffectDispatchError::FuelExhausted {
+                requested: fuel_cost,
+                remaining: fuel_remaining,
+            });
+        };
+        if next_fuel_spent > self.budget.max_fuel {
+            self.push_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            })?;
             return Err(EffectDispatchError::FuelExhausted {
                 requested: fuel_cost,
                 remaining: fuel_remaining,
             });
         }
 
-        self.fuel_spent = self.fuel_spent.saturating_add(fuel_cost);
-        self.effects_dispatched = self.effects_dispatched.saturating_add(1);
+        self.fuel_spent = next_fuel_spent;
+        self.effects_dispatched = next_effects;
 
         match self.backend.execute_effect(&self.actor_id, &request) {
             Ok(response) => {
                 let encoded_resp = response.encode_canonical()?;
                 if encoded_resp.len() > self.budget.max_payload_bytes {
-                    self.push_receipt(
+                    self.push_receipt(ReceiptRecordInput {
                         effect_id,
-                        Some(capability),
+                        capability: Some(capability),
                         request_ref,
-                        None,
-                        fuel_cost,
-                        encoded_resp.len(),
-                        EffectAuditOutcome::DeniedPayloadLimit,
-                    )?;
+                        response_ref: None,
+                        fuel_charged: fuel_cost,
+                        payload_bytes: encoded_resp.len(),
+                        outcome: EffectAuditOutcome::DeniedPayloadLimit,
+                    })?;
                     return Err(EffectDispatchError::PayloadLimitExceeded {
                         observed: encoded_resp.len(),
                         limit: self.budget.max_payload_bytes,
                     });
                 }
                 let response_ref = molten_preserves_shell::content_ref_from_bytes(&encoded_resp);
-                self.push_receipt(
+                self.push_receipt(ReceiptRecordInput {
                     effect_id,
-                    Some(capability),
+                    capability: Some(capability),
                     request_ref,
-                    Some(response_ref),
-                    fuel_cost,
+                    response_ref: Some(response_ref),
+                    fuel_charged: fuel_cost,
                     payload_bytes,
-                    EffectAuditOutcome::Allowed,
-                )?;
+                    outcome: EffectAuditOutcome::Allowed,
+                })?;
                 Ok(response)
             }
             Err(detail) => {
-                self.push_receipt(
-                    effect_id.clone(),
-                    Some(capability),
+                self.push_receipt(ReceiptRecordInput {
+                    effect_id: effect_id.clone(),
+                    capability: Some(capability),
                     request_ref,
-                    None,
-                    fuel_cost,
+                    response_ref: None,
+                    fuel_charged: fuel_cost,
                     payload_bytes,
-                    EffectAuditOutcome::DeniedBackendFailure,
-                )?;
+                    outcome: EffectAuditOutcome::DeniedBackendFailure,
+                })?;
                 Err(EffectDispatchError::BackendFailure { effect_id, detail })
             }
         }
@@ -660,36 +715,35 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         self.fuel_spent
     }
 
+    pub const fn fuel_remaining(&self) -> u64 {
+        match self.budget.max_fuel.checked_sub(self.fuel_spent) {
+            Some(rem) => rem,
+            None => 0,
+        }
+    }
+
     pub const fn budget(&self) -> EffectBudget {
         self.budget
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn push_receipt(
-        &mut self,
-        effect_id: String,
-        capability: Option<EffectCapability>,
-        request_ref: String,
-        response_ref: Option<String>,
-        fuel_charged: u64,
-        payload_bytes: usize,
-        outcome: EffectAuditOutcome,
-    ) -> Result<(), EffectDispatchError> {
+    fn push_receipt(&mut self, input: ReceiptRecordInput) -> Result<(), EffectDispatchError> {
         let sequence = self.next_sequence;
-        self.next_sequence = self.next_sequence.saturating_add(1);
+        if let Some(next) = self.next_sequence.checked_add(1) {
+            self.next_sequence = next;
+        }
         let body = molten_preserves_shell::record(AUDIT_LABEL, vec![
             molten_preserves_shell::string(EFFECT_AUDIT_RECEIPT_SCHEMA),
             molten_preserves_shell::string(EFFECT_PROFILE_ID),
             molten_preserves_shell::string(&self.actor_id),
             molten_preserves_shell::u64_value(self.turn),
             molten_preserves_shell::u64_value(u64::from(sequence)),
-            molten_preserves_shell::string(&effect_id),
-            molten_preserves_shell::string(capability.map_or("undeclared", EffectCapability::as_str)),
-            molten_preserves_shell::string(&request_ref),
-            molten_preserves_shell::string(response_ref.as_deref().unwrap_or("none")),
-            molten_preserves_shell::u64_value(fuel_charged),
-            molten_preserves_shell::u64_value(payload_bytes as u64),
-            molten_preserves_shell::string(outcome.as_str()),
+            molten_preserves_shell::string(&input.effect_id),
+            molten_preserves_shell::string(input.capability.map_or("undeclared", EffectCapability::as_str)),
+            molten_preserves_shell::string(&input.request_ref),
+            molten_preserves_shell::string(input.response_ref.as_deref().unwrap_or("none")),
+            molten_preserves_shell::u64_value(input.fuel_charged),
+            molten_preserves_shell::u64_value(input.payload_bytes as u64),
+            molten_preserves_shell::string(input.outcome.as_str()),
         ]);
         let receipt_ref =
             molten_preserves_shell::canonical_hash(&body).map_err(|e| EffectDispatchError::Codec(e.to_string()))?;
@@ -699,13 +753,13 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             actor_id: self.actor_id.clone(),
             turn: self.turn,
             sequence,
-            effect_id,
-            capability,
-            request_ref,
-            response_ref,
-            fuel_charged,
-            payload_bytes,
-            outcome,
+            effect_id: input.effect_id,
+            capability: input.capability,
+            request_ref: input.request_ref,
+            response_ref: input.response_ref,
+            fuel_charged: input.fuel_charged,
+            payload_bytes: input.payload_bytes,
+            outcome: input.outcome,
             receipt_ref,
         });
         Ok(())
@@ -725,8 +779,12 @@ impl<B: EffectBackend> SpaceWasmEffectPort<B> {
         }
     }
 
-    pub fn receipts(&self) -> Vec<EffectAuditReceipt> {
-        self.dispatcher.borrow().receipts().to_vec()
+    pub fn receipts(&self) -> Result<Vec<EffectAuditReceipt>, continuation::Failure> {
+        let guard = self
+            .dispatcher
+            .try_borrow()
+            .map_err(|_| continuation::Failure::Denied("reentrant-effect-receipt-read".into()))?;
+        Ok(guard.receipts().to_vec())
     }
 }
 
@@ -735,11 +793,11 @@ impl<B: EffectBackend> authority::EffectPort for SpaceWasmEffectPort<B> {
         if name != EFFECT_HOSTCALL_NAME {
             return Err(continuation::Failure::Denied(format!("undeclared-spacewasm-hostcall:{name}")));
         }
-        let reply_bytes = self
+        let mut dispatcher = self
             .dispatcher
-            .borrow_mut()
-            .dispatch_wire(bytes)
-            .map_err(EffectDispatchError::into_spacewasm_failure)?;
+            .try_borrow_mut()
+            .map_err(|_| continuation::Failure::Denied("reentrant-effect-dispatch".into()))?;
+        let reply_bytes = dispatcher.dispatch_wire(bytes).map_err(EffectDispatchError::into_spacewasm_failure)?;
         Ok(host::Reply {
             bytes: reply_bytes,
             pause: false,
@@ -762,14 +820,26 @@ impl<'a, B: EffectBackend> GuestContext<'a, B> {
     }
 
     pub fn reserve_memory(&mut self, bytes: usize) -> Result<(), EffectDispatchError> {
-        let remaining = self.dispatcher.budget().max_memory_bytes.saturating_sub(self.memory_used);
-        if bytes > remaining {
+        let max_mem = self.dispatcher.budget().max_memory_bytes;
+        let Some(remaining) = max_mem.checked_sub(self.memory_used) else {
+            return Err(EffectDispatchError::MemoryExceeded {
+                requested: bytes,
+                remaining: 0,
+            });
+        };
+        let Some(next) = self.memory_used.checked_add(bytes) else {
+            return Err(EffectDispatchError::MemoryExceeded {
+                requested: bytes,
+                remaining,
+            });
+        };
+        if next > max_mem {
             return Err(EffectDispatchError::MemoryExceeded {
                 requested: bytes,
                 remaining,
             });
         }
-        self.memory_used = self.memory_used.saturating_add(bytes);
+        self.memory_used = next;
         Ok(())
     }
 
@@ -952,10 +1022,30 @@ mod tests {
         // Undeclared hostcall name fails closed.
         assert!(matches!(port.perform("ambient-fs", &write_wire), Err(continuation::Failure::Denied(_))));
 
-        let receipts = port.receipts();
+        let receipts = port.receipts().unwrap();
         assert_eq!(receipts.len(), 2);
         assert_eq!(receipts[0].outcome, EffectAuditOutcome::Allowed);
         assert_eq!(receipts[1].outcome, EffectAuditOutcome::DeniedCapability);
+    }
+
+    #[test]
+    fn spacewasm_fuel_cost_overflow_fails_closed() {
+        let budget = EffectBudget {
+            max_fuel: u64::MAX,
+            fuel_per_effect: u64::MAX,
+            max_payload_bytes: 1024,
+            max_effects_per_turn: 4,
+            max_memory_bytes: 1024,
+        };
+        let dispatcher =
+            TypedEffectDispatcher::new("sw-overflow", 2, &[EffectCapability::KvRead], budget, MockBackend::default())
+                .unwrap();
+        let port = SpaceWasmEffectPort::new(dispatcher);
+        let read_wire = EffectRequest::KvRead { key: "k".into() }.encode_canonical().unwrap();
+        assert!(matches!(port.perform(EFFECT_HOSTCALL_NAME, &read_wire), Err(continuation::Failure::TotalFuel)));
+        let receipts = port.receipts().unwrap();
+        assert_eq!(receipts.len(), 1);
+        assert_eq!(receipts[0].outcome, EffectAuditOutcome::DeniedFuelExhausted);
     }
 
     #[test]

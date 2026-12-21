@@ -658,9 +658,10 @@ impl ChaosSim {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
         self.record_trace("place-actor", 1, 1, 0, 0);
         let initial_writes = 3 + self.rng.next_range(3) as usize;
-        // Inject one asymmetric partition between non-owner peers (e.g., node-a -> node-c).
-        let asym_from = 0;
-        let asym_to = self.nodes.len() - 1;
+        // Inject an asymmetric partition from current owner (node-b) to one follower (node-a)
+        // so active replication packets hit the asymmetric link drop while remaining peers keep quorum.
+        let asym_from = 1;
+        let asym_to = 0;
         self.network.block_link(asym_from, asym_to, &mut self.stats);
 
         for i in 0..initial_writes {
@@ -875,20 +876,24 @@ impl ChaosSim {
                 });
             }
         }
-        let owner_store = &self.nodes[self.lease.owner].durable;
-        let actual_state = owner_store.current_value(Self::actor_id());
-        if actual_state != expected_state {
-            return Err(InvariantViolation::LinearizabilityViolation {
-                actor_id: Self::actor_id().to_string(),
-                detail: format!("owner final state {actual_state} != linearizable expected {expected_state}"),
-            });
-        }
-        for ack in &self.acked_writes {
-            if !owner_store.applied_commands.contains(&ack.command_id) {
+        for node in self.nodes.iter().filter(|n| n.alive) {
+            let actual_state = node.durable.current_value(Self::actor_id());
+            if actual_state != expected_state {
                 return Err(InvariantViolation::LinearizabilityViolation {
                     actor_id: Self::actor_id().to_string(),
-                    detail: format!("lost committed write '{}'", ack.command_id),
+                    detail: format!(
+                        "peer '{}' final state {actual_state} != linearizable expected {expected_state}",
+                        node.name
+                    ),
                 });
+            }
+            for ack in &self.acked_writes {
+                if !node.durable.applied_commands.contains(&ack.command_id) {
+                    return Err(InvariantViolation::LinearizabilityViolation {
+                        actor_id: Self::actor_id().to_string(),
+                        detail: format!("peer '{}' lost committed write '{}'", node.name, ack.command_id),
+                    });
+                }
             }
         }
 

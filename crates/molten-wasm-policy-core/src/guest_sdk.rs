@@ -578,40 +578,57 @@ impl BoundedGuestGuard {
         }
     }
 
-    /// Charges deterministic guest fuel, failing closed on exhaustion.
+    /// Charges deterministic guest fuel, failing closed on exhaustion or overflow.
     pub fn charge_fuel(&mut self, amount: u64) -> Result<(), GuestGuardError> {
         let remaining = self.fuel_remaining();
-        if amount > remaining {
+        let Some(next) = self.fuel_spent.checked_add(amount) else {
+            return Err(GuestGuardError::FuelExhausted {
+                requested: amount,
+                remaining,
+            });
+        };
+        if next > self.fuel_limit {
             return Err(GuestGuardError::FuelExhausted {
                 requested: amount,
                 remaining,
             });
         }
-        self.fuel_spent = self.fuel_spent.saturating_add(amount);
+        self.fuel_spent = next;
         Ok(())
     }
 
-    /// Reserves bounded scratch memory in the guest turn accounting.
+    /// Reserves bounded scratch memory in the guest turn accounting, failing closed on overflow.
     pub fn reserve_memory(&mut self, bytes: usize) -> Result<(), GuestGuardError> {
         let remaining = self.memory_remaining();
-        if bytes > remaining {
+        let Some(next) = self.memory_used_bytes.checked_add(bytes) else {
+            return Err(GuestGuardError::MemoryExceeded {
+                requested: bytes,
+                remaining,
+            });
+        };
+        if next > self.memory_limit_bytes {
             return Err(GuestGuardError::MemoryExceeded {
                 requested: bytes,
                 remaining,
             });
         }
-        self.memory_used_bytes = self.memory_used_bytes.saturating_add(bytes);
+        self.memory_used_bytes = next;
         Ok(())
     }
 
-    /// Records one outbound effect invocation against the turn ceiling.
+    /// Records one outbound effect invocation against the turn ceiling, failing closed on overflow.
     pub fn record_effect(&mut self) -> Result<(), GuestGuardError> {
-        if self.effects_used >= self.max_effects {
+        let Some(next) = self.effects_used.checked_add(1) else {
+            return Err(GuestGuardError::EffectLimitExceeded {
+                max_effects: self.max_effects,
+            });
+        };
+        if next > self.max_effects {
             return Err(GuestGuardError::EffectLimitExceeded {
                 max_effects: self.max_effects,
             });
         }
-        self.effects_used = self.effects_used.saturating_add(1);
+        self.effects_used = next;
         Ok(())
     }
 
@@ -620,7 +637,10 @@ impl BoundedGuestGuard {
     }
 
     pub const fn fuel_remaining(&self) -> u64 {
-        self.fuel_limit.saturating_sub(self.fuel_spent)
+        match self.fuel_limit.checked_sub(self.fuel_spent) {
+            Some(rem) => rem,
+            None => 0,
+        }
     }
 
     pub const fn memory_used(&self) -> usize {
@@ -628,7 +648,10 @@ impl BoundedGuestGuard {
     }
 
     pub const fn memory_remaining(&self) -> usize {
-        self.memory_limit_bytes.saturating_sub(self.memory_used_bytes)
+        match self.memory_limit_bytes.checked_sub(self.memory_used_bytes) {
+            Some(rem) => rem,
+            None => 0,
+        }
     }
 
     pub const fn effects_used(&self) -> u32 {
@@ -784,6 +807,16 @@ pub struct TypedEffectDispatcher<B: EffectBackend> {
     backend: B,
 }
 
+struct ReceiptRecordInput {
+    effect_id: String,
+    capability: Option<EffectCapability>,
+    request_ref: String,
+    response_ref: Option<String>,
+    fuel_charged: u64,
+    payload_bytes: usize,
+    outcome: EffectAuditOutcome,
+}
+
 impl<B: EffectBackend> TypedEffectDispatcher<B> {
     /// Constructs a new dispatcher after validating `budget` fail-closed.
     pub fn new(
@@ -815,28 +848,28 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         let effect_id = request.effect_id().to_string();
 
         let Some(capability) = request.required_capability() else {
-            self.record_receipt(
-                effect_id.clone(),
-                None,
+            self.record_receipt(ReceiptRecordInput {
+                effect_id: effect_id.clone(),
+                capability: None,
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedUndeclared,
-            );
+                outcome: EffectAuditOutcome::DeniedUndeclared,
+            });
             return Err(EffectDispatchError::UndeclaredEffect { effect_id });
         };
 
         if !self.allowlist.allows(capability) {
-            self.record_receipt(
+            self.record_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedCapability,
-            );
+                outcome: EffectAuditOutcome::DeniedCapability,
+            });
             return Err(EffectDispatchError::CapabilityDenied {
                 actor_id: self.actor_id.clone(),
                 capability,
@@ -844,99 +877,143 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         }
 
         if payload_bytes > self.budget.max_payload_bytes {
-            self.record_receipt(
+            self.record_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedPayloadLimit,
-            );
+                outcome: EffectAuditOutcome::DeniedPayloadLimit,
+            });
             return Err(EffectDispatchError::PayloadLimitExceeded {
                 observed: payload_bytes,
                 limit: self.budget.max_payload_bytes,
             });
         }
 
-        if self.effects_dispatched >= self.budget.max_effects_per_turn {
-            self.record_receipt(
+        let Some(next_effects) = self.effects_dispatched.checked_add(1) else {
+            self.record_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedEffectCount,
-            );
+                outcome: EffectAuditOutcome::DeniedEffectCount,
+            });
             return Err(EffectDispatchError::EffectCountExceeded {
-                observed: self.effects_dispatched.saturating_add(1),
+                observed: u32::MAX,
+                limit: self.budget.max_effects_per_turn,
+            });
+        };
+        if next_effects > self.budget.max_effects_per_turn {
+            self.record_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedEffectCount,
+            });
+            return Err(EffectDispatchError::EffectCountExceeded {
+                observed: next_effects,
                 limit: self.budget.max_effects_per_turn,
             });
         }
 
         let payload_fuel = (payload_bytes as u64).div_ceil(64);
-        let fuel_cost = self.budget.fuel_per_effect.saturating_add(payload_fuel);
-        let fuel_remaining = self.budget.max_fuel.saturating_sub(self.fuel_spent);
-        if fuel_cost > fuel_remaining {
-            self.record_receipt(
+        let fuel_remaining = self.fuel_remaining();
+        let Some(fuel_cost) = self.budget.fuel_per_effect.checked_add(payload_fuel) else {
+            self.record_receipt(ReceiptRecordInput {
                 effect_id,
-                Some(capability),
+                capability: Some(capability),
                 request_ref,
-                None,
-                0,
+                response_ref: None,
+                fuel_charged: 0,
                 payload_bytes,
-                EffectAuditOutcome::DeniedFuelExhausted,
-            );
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            });
+            return Err(EffectDispatchError::FuelExhausted {
+                requested: u64::MAX,
+                remaining: fuel_remaining,
+            });
+        };
+        let Some(next_fuel_spent) = self.fuel_spent.checked_add(fuel_cost) else {
+            self.record_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            });
+            return Err(EffectDispatchError::FuelExhausted {
+                requested: fuel_cost,
+                remaining: fuel_remaining,
+            });
+        };
+        if next_fuel_spent > self.budget.max_fuel {
+            self.record_receipt(ReceiptRecordInput {
+                effect_id,
+                capability: Some(capability),
+                request_ref,
+                response_ref: None,
+                fuel_charged: 0,
+                payload_bytes,
+                outcome: EffectAuditOutcome::DeniedFuelExhausted,
+            });
             return Err(EffectDispatchError::FuelExhausted {
                 requested: fuel_cost,
                 remaining: fuel_remaining,
             });
         }
 
-        self.fuel_spent = self.fuel_spent.saturating_add(fuel_cost);
-        self.effects_dispatched = self.effects_dispatched.saturating_add(1);
+        self.fuel_spent = next_fuel_spent;
+        self.effects_dispatched = next_effects;
 
         match self.backend.execute_effect(&self.actor_id, &request) {
             Ok(response) => {
                 let encoded_response = response.encode_canonical();
                 if encoded_response.len() > self.budget.max_payload_bytes {
-                    self.record_receipt(
+                    self.record_receipt(ReceiptRecordInput {
                         effect_id,
-                        Some(capability),
+                        capability: Some(capability),
                         request_ref,
-                        None,
-                        fuel_cost,
-                        encoded_response.len(),
-                        EffectAuditOutcome::DeniedPayloadLimit,
-                    );
+                        response_ref: None,
+                        fuel_charged: fuel_cost,
+                        payload_bytes: encoded_response.len(),
+                        outcome: EffectAuditOutcome::DeniedPayloadLimit,
+                    });
                     return Err(EffectDispatchError::PayloadLimitExceeded {
                         observed: encoded_response.len(),
                         limit: self.budget.max_payload_bytes,
                     });
                 }
                 let response_ref = crate::refs::content_ref(&encoded_response);
-                self.record_receipt(
+                self.record_receipt(ReceiptRecordInput {
                     effect_id,
-                    Some(capability),
+                    capability: Some(capability),
                     request_ref,
-                    Some(response_ref),
-                    fuel_cost,
+                    response_ref: Some(response_ref),
+                    fuel_charged: fuel_cost,
                     payload_bytes,
-                    EffectAuditOutcome::Allowed,
-                );
+                    outcome: EffectAuditOutcome::Allowed,
+                });
                 Ok(response)
             }
             Err(detail) => {
-                self.record_receipt(
-                    effect_id.clone(),
-                    Some(capability),
+                self.record_receipt(ReceiptRecordInput {
+                    effect_id: effect_id.clone(),
+                    capability: Some(capability),
                     request_ref,
-                    None,
-                    fuel_cost,
+                    response_ref: None,
+                    fuel_charged: fuel_cost,
                     payload_bytes,
-                    EffectAuditOutcome::DeniedBackendFailure,
-                );
+                    outcome: EffectAuditOutcome::DeniedBackendFailure,
+                });
                 Err(EffectDispatchError::BackendFailure { effect_id, detail })
             }
         }
@@ -967,7 +1044,10 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
     }
 
     pub const fn fuel_remaining(&self) -> u64 {
-        self.budget.max_fuel.saturating_sub(self.fuel_spent)
+        match self.budget.max_fuel.checked_sub(self.fuel_spent) {
+            Some(rem) => rem,
+            None => 0,
+        }
     }
 
     pub const fn effects_dispatched(&self) -> u32 {
@@ -986,32 +1066,24 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         &mut self.backend
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn record_receipt(
-        &mut self,
-        effect_id: String,
-        capability: Option<EffectCapability>,
-        request_ref: String,
-        response_ref: Option<String>,
-        fuel_charged: u64,
-        payload_bytes: usize,
-        outcome: EffectAuditOutcome,
-    ) {
+    fn record_receipt(&mut self, input: ReceiptRecordInput) {
         let sequence = self.next_sequence;
-        self.next_sequence = self.next_sequence.saturating_add(1);
+        if let Some(next) = self.next_sequence.checked_add(1) {
+            self.next_sequence = next;
+        }
         let mut receipt = EffectAuditReceipt {
             schema: EFFECT_AUDIT_RECEIPT_SCHEMA.to_string(),
             profile_id: EFFECT_RUNTIME_PROFILE_ID.to_string(),
             actor_id: self.actor_id.clone(),
             turn: self.turn,
             sequence,
-            effect_id,
-            capability,
-            request_ref,
-            response_ref,
-            fuel_charged,
-            payload_bytes,
-            outcome,
+            effect_id: input.effect_id,
+            capability: input.capability,
+            request_ref: input.request_ref,
+            response_ref: input.response_ref,
+            fuel_charged: input.fuel_charged,
+            payload_bytes: input.payload_bytes,
+            outcome: input.outcome,
             receipt_ref: String::new(),
         };
         receipt.receipt_ref = build::canonical_hash(&receipt.canonical_body());
@@ -1574,5 +1646,34 @@ mod tests {
         }
         .encode_canonical();
         assert!(matches!(dispatcher.dispatch_wire(&bad_wire), Err(EffectDispatchError::UndeclaredEffect { .. })));
+    }
+
+    #[test]
+    fn fuel_cost_overflow_fails_closed_as_fuel_exhausted() {
+        let budget = EffectBudget {
+            max_fuel: u64::MAX,
+            fuel_per_effect: u64::MAX,
+            max_payload_bytes: 1024,
+            max_effects_per_turn: 4,
+            max_memory_bytes: 1024,
+        };
+        let mut dispatcher = TypedEffectDispatcher::new(
+            "actor-overflow",
+            9,
+            ActorCapabilityAllowlist::from_capabilities(&[EffectCapability::KvRead]),
+            budget,
+            InMemoryBackend::default(),
+        )
+        .unwrap();
+        let err = dispatcher.dispatch(EffectRequest::KvRead { key: "k".into() }).unwrap_err();
+        assert!(matches!(err, EffectDispatchError::FuelExhausted { .. }));
+        assert_eq!(dispatcher.effects_dispatched(), 0);
+        assert_eq!(dispatcher.fuel_spent(), 0);
+        assert_eq!(dispatcher.receipts().len(), 1);
+        assert_eq!(dispatcher.receipts()[0].outcome, EffectAuditOutcome::DeniedFuelExhausted);
+
+        let mut guard = BoundedGuestGuard::from_budget(budget);
+        guard.charge_fuel(u64::MAX).unwrap();
+        assert!(matches!(guard.charge_fuel(1), Err(GuestGuardError::FuelExhausted { .. })));
     }
 }

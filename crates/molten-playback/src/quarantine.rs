@@ -68,7 +68,7 @@ pub fn inspect_quarantine_capsule_value(
     let reason_kind = require_non_empty_string(&fields[5], "quarantine.reason_kind")?;
     let reason_detail = require_string(&fields[6], "quarantine.reason_detail")?;
 
-    let expected_state_ref = require_content_ref(&fields[7], "quarantine.expected_state_ref")?;
+    let capsule_expected_state_ref = require_content_ref(&fields[7], "quarantine.expected_state_ref")?;
     let actual_state_ref = require_content_ref(&fields[8], "quarantine.actual_state_ref")?;
     let input_ref = require_content_ref(&fields[9], "quarantine.input_ref")?;
     let effect_request_ref = require_content_ref(&fields[10], "quarantine.effect_request_ref")?;
@@ -78,8 +78,9 @@ pub fn inspect_quarantine_capsule_value(
     let receipt_ref = require_content_ref(&fields[14], "quarantine.receipt_ref")?;
     let output_ref = require_content_ref(&fields[15], "quarantine.output_ref")?;
 
-    let mut expected_parts = parts_from_refs(baseline);
-    expected_parts.after_state_ref = expected_state_ref;
+    // Always compare against the caller's trusted baseline — never let the untrusted capsule
+    // overwrite baseline.after_state_ref.
+    let expected_parts = parts_from_refs(baseline);
 
     let actual_parts = ReplayRunParts {
         identity: string(&baseline.identity_ref),
@@ -99,7 +100,17 @@ pub fn inspect_quarantine_capsule_value(
         effect_log_ref: capsule_ref.clone(),
     };
 
-    let divergence = first_divergence_between_parts(&expected_parts, &actual_parts);
+    let base_divergence = first_divergence_between_parts(&expected_parts, &actual_parts);
+    let divergence = if base_divergence != ReplayDivergenceKind::None {
+        base_divergence
+    } else if capsule_expected_state_ref != baseline.after_state_ref
+        || capsule_expected_state_ref != actual_parts.after_state_ref
+    {
+        ReplayDivergenceKind::StateHash
+    } else {
+        ReplayDivergenceKind::None
+    };
+
     let diagnostic_value = record("deterministic-first-divergence-v1", vec![
         string(DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
         record("capsule-ref", vec![string(&capsule_ref)]),
@@ -109,7 +120,8 @@ pub fn inspect_quarantine_capsule_value(
         record("failed-seq", vec![u64_value(failed_seq)]),
         record("reason-kind", vec![string(&reason_kind)]),
         record("first-divergence", vec![string(divergence.as_str())]),
-        record("expected-state-ref", vec![string(&expected_parts.after_state_ref)]),
+        record("trusted-baseline-state-ref", vec![string(&expected_parts.after_state_ref)]),
+        record("capsule-expected-state-ref", vec![string(&capsule_expected_state_ref)]),
         record("actual-state-ref", vec![string(&actual_parts.after_state_ref)]),
     ]);
     let diagnostic_ref = canonical_hash(&diagnostic_value)?;
@@ -264,5 +276,59 @@ mod tests {
         ]);
         let policy_insp = inspect_quarantine_capsule_value(&policy_capsule, &baseline).unwrap();
         assert_eq!(policy_insp.first_divergence, ReplayDivergenceKind::PolicyDecision);
+    }
+
+    #[test]
+    fn forged_capsule_matching_self_reported_expected_and_actual_still_fails_against_trusted_baseline() {
+        let baseline = sample_baseline();
+        // Forged capsule sets expected_state_ref == actual_state_ref == DEFAULT_TOOL_REF !=
+        // baseline.after_state_ref.
+        let forged = record(QUARANTINE_CAPSULE_RECORD_LABEL, vec![
+            string(QUARANTINE_CAPSULE_SCHEMA_V1),
+            string("actor-forged"),
+            string("node-b"),
+            u64_value(1),
+            u64_value(5),
+            string("replay-divergence"),
+            string("forged-self-consistent"),
+            string(DEFAULT_TOOL_REF),
+            string(DEFAULT_TOOL_REF),
+            string(&baseline.input_ref),
+            string(&baseline.effect_request_ref),
+            string(&baseline.effect_response_ref),
+            string(&baseline.policy_decision_ref),
+            string(&baseline.action_ref),
+            string(&baseline.receipt_ref),
+            string(&baseline.output_ref),
+        ]);
+
+        // Round-trip through canonical wire bytes to match ClusterActorRouter::canonical_value() transport.
+        let wire = canonical_bytes(&forged).unwrap();
+        let decoded = parse_canonical_bytes(&wire).unwrap();
+        let insp = inspect_quarantine_capsule_value(&decoded, &baseline).unwrap();
+        assert_eq!(insp.first_divergence, ReplayDivergenceKind::StateHash);
+        assert_ne!(insp.first_divergence, ReplayDivergenceKind::None);
+
+        // Also catch forged expected_state_ref even when actual_state_ref matches baseline.
+        let forged_expected = record(QUARANTINE_CAPSULE_RECORD_LABEL, vec![
+            string(QUARANTINE_CAPSULE_SCHEMA_V1),
+            string("actor-forged-2"),
+            string("node-c"),
+            u64_value(2),
+            u64_value(6),
+            string("actor-trap"),
+            string("forged-expected"),
+            string(DEFAULT_TOOL_REF),
+            string(&baseline.after_state_ref),
+            string(&baseline.input_ref),
+            string(&baseline.effect_request_ref),
+            string(&baseline.effect_response_ref),
+            string(&baseline.policy_decision_ref),
+            string(&baseline.action_ref),
+            string(&baseline.receipt_ref),
+            string(&baseline.output_ref),
+        ]);
+        let insp2 = inspect_quarantine_capsule_value(&forged_expected, &baseline).unwrap();
+        assert_eq!(insp2.first_divergence, ReplayDivergenceKind::StateHash);
     }
 }
