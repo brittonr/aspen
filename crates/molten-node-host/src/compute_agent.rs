@@ -258,11 +258,49 @@ pub mod host_fs {
                             prefix.display()
                         )));
                     }
+                    #[cfg(unix)]
+                    {
+                        use cap_std::fs::PermissionsExt as _;
+                        let created_dir = cap_std::fs::Dir::open_ambient_dir(&prefix, cap_std::ambient_authority())
+                            .map_err(Failure::from)?;
+                        created_dir
+                            .set_permissions(".", cap_std::fs::Permissions::from_mode(0o755))
+                            .map_err(Failure::from)?;
+                    }
                 }
                 Err(err) => return Err(Failure::from(err)),
             }
         }
         validate_no_symlink_ancestors(parent, "compute offer")
+    }
+
+    const MAX_OFFER_TMP_ATTEMPTS: usize = 16;
+
+    fn create_unique_offer_stage(
+        parent_dir: &cap_std::fs::Dir,
+        file_name: &str,
+        mut next_seq: impl FnMut() -> u64,
+    ) -> Result<(String, cap_std::fs::File)> {
+        let mut opts = cap_std::fs::OpenOptions::new();
+        opts.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt as _;
+            opts.mode(0o644);
+        }
+
+        for _ in 0..MAX_OFFER_TMP_ATTEMPTS {
+            let seq = next_seq();
+            let tmp_name = format!(".{file_name}.tmp-{}-{seq}", std::process::id());
+            match parent_dir.open_with(&tmp_name, &opts) {
+                Ok(file) => return Ok((tmp_name, file)),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(err) => return Err(Failure::from(err)),
+            }
+        }
+        Err(Failure::invalid_harness(format!(
+            "exhausted {MAX_OFFER_TMP_ATTEMPTS} unique temporary filenames while publishing compute offer {file_name}"
+        )))
     }
 
     /// Symlink-safe, bounded (`<= 65,536` bytes), atomic compute-offer file publisher.
@@ -276,7 +314,16 @@ pub mod host_fs {
     /// ancestor or target is a symlink or non-regular file, or filesystem operations fail.
     pub fn publish_compute_offer_atomic(offer_path: &Path, bytes: &[u8]) -> Result<usize> {
         static TMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        publish_compute_offer_atomic_with_seq(offer_path, bytes, || {
+            TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        })
+    }
 
+    pub(super) fn publish_compute_offer_atomic_with_seq(
+        offer_path: &Path,
+        bytes: &[u8],
+        next_seq: impl FnMut() -> u64,
+    ) -> Result<usize> {
         if bytes.is_empty() || bytes.len() > MAX_COMPUTE_OFFER_PUBLISH_BYTES {
             return Err(Failure::invalid_harness(format!(
                 "compute offer payload ({} bytes) must be within 1..={MAX_COMPUTE_OFFER_PUBLISH_BYTES} bytes",
@@ -311,17 +358,10 @@ pub mod host_fs {
             cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority()).map_err(Failure::from)?;
         reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path)?;
 
-        let seq = TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp_name = format!(".{file_name}.tmp-{}-{seq}", std::process::id());
+        // Exclusively create the stage file BEFORE installing any cleanup unlink so a colliding
+        // pre-existing file or symlink is never unlinked on AlreadyExists.
+        let (tmp_name, mut file) = create_unique_offer_stage(&parent_dir, file_name, next_seq)?;
         let write_result = (|| -> Result<()> {
-            let mut opts = cap_std::fs::OpenOptions::new();
-            opts.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
-            #[cfg(unix)]
-            {
-                use cap_std::fs::OpenOptionsExt as _;
-                opts.mode(0o644);
-            }
-            let mut file = parent_dir.open_with(&tmp_name, &opts).map_err(Failure::from)?;
             file.write_all(bytes).map_err(Failure::from)?;
             #[cfg(unix)]
             {
@@ -331,6 +371,7 @@ pub mod host_fs {
             file.sync_all().map_err(Failure::from)?;
             Ok(())
         })();
+        drop(file);
         if let Err(err) = write_result {
             let _ = parent_dir.remove_file(&tmp_name);
             return Err(err);
@@ -959,6 +1000,8 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt as _;
             assert_eq!(meta.permissions().mode() & 0o777, 0o644);
+            let dir_meta = std::fs::symlink_metadata(base.join("run/molten")).expect("parent dir metadata");
+            assert_eq!(dir_meta.permissions().mode() & 0o777, 0o755);
         }
         assert_eq!(std::fs::read(&offer_path).expect("read v1"), payload_v1);
 
@@ -999,6 +1042,75 @@ mod tests {
             let through_link = link_dir.join("nested/compute-offer.v1.json");
             assert!(host_fs::publish_compute_offer_atomic(&through_link, payload_v1).is_err());
             assert!(!real_dir.join("nested/compute-offer.v1.json").exists());
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() {
+        let base = std::env::temp_dir().join(format!(
+            "aspen-offer-collide-test-{}-{}",
+            std::process::id(),
+            host_fs::now_epoch_millis()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("create test base");
+
+        let pid = std::process::id();
+        let offer_path = base.join("compute-offer.v1.json");
+        let payload = br#"{"schema":"molten.compute.offer.v1","revision":7}"#;
+
+        // Pre-populate colliding regular file at seq 0 and colliding symlink at seq 1.
+        let collide_file = base.join(format!(".compute-offer.v1.json.tmp-{pid}-0"));
+        std::fs::write(&collide_file, b"PREEXISTING_FILE").expect("write collide file");
+        let victim = base.join("victim.txt");
+        std::fs::write(&victim, b"UNTOUCHED_VICTIM").expect("write victim");
+        let collide_link = base.join(format!(".compute-offer.v1.json.tmp-{pid}-1"));
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&victim, &collide_link).expect("create collide symlink");
+        #[cfg(not(unix))]
+        std::fs::write(&collide_link, b"PREEXISTING_SECOND").expect("write collide second");
+
+        // Publisher starting at seq 0 must skip seq 0 and seq 1 without unlinking either, then
+        // succeed on seq 2.
+        let mut seq = 0_u64;
+        let written = host_fs::publish_compute_offer_atomic_with_seq(&offer_path, payload, || {
+            let current = seq;
+            seq = seq.saturating_add(1);
+            current
+        })
+        .expect("publish after retrying past collisions");
+        assert_eq!(written, payload.len());
+        assert_eq!(seq, 3);
+        assert_eq!(std::fs::read(&offer_path).expect("read published"), payload);
+        assert_eq!(std::fs::read(&collide_file).expect("preexisting file preserved"), b"PREEXISTING_FILE");
+        #[cfg(unix)]
+        {
+            let link_meta = std::fs::symlink_metadata(&collide_link).expect("preexisting symlink preserved");
+            assert!(link_meta.file_type().is_symlink());
+            assert_eq!(std::fs::read(&victim).expect("victim untouched"), b"UNTOUCHED_VICTIM");
+        }
+
+        // Exhausting all 16 retry slots fails closed AND never unlinks any pre-existing entry.
+        let exhaust_dir = base.join("exhaust");
+        std::fs::create_dir_all(&exhaust_dir).expect("create exhaust dir");
+        let exhaust_offer = exhaust_dir.join("compute-offer.v1.json");
+        for idx in 0..16_u64 {
+            let path = exhaust_dir.join(format!(".compute-offer.v1.json.tmp-{pid}-{idx}"));
+            std::fs::write(&path, format!("KEEP-{idx}")).expect("write collider");
+        }
+        let mut exhaust_seq = 0_u64;
+        let res = host_fs::publish_compute_offer_atomic_with_seq(&exhaust_offer, payload, || {
+            let current = exhaust_seq;
+            exhaust_seq = exhaust_seq.saturating_add(1);
+            current
+        });
+        assert!(res.is_err(), "exhausted colliding stage slots must fail closed");
+        assert!(!exhaust_offer.exists());
+        for idx in 0..16_u64 {
+            let path = exhaust_dir.join(format!(".compute-offer.v1.json.tmp-{pid}-{idx}"));
+            assert_eq!(std::fs::read_to_string(&path).expect("collider preserved"), format!("KEEP-{idx}"));
         }
 
         let _ = std::fs::remove_dir_all(&base);
