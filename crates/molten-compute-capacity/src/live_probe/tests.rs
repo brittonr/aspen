@@ -458,3 +458,313 @@ fn probe_fails_closed_on_zero_meminfo_and_does_not_misclassify_apple_drm_or_unre
     let decoded = HostAcceleratorInventory::from_preserves(&pres.value).expect("decode 256 cpus");
     assert_eq!(decoded.cpu.banks[0].cpu_ids.len(), 256);
 }
+
+#[test]
+fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
+    // 1. Verify all wire enum tags match Kiln's snake_case serde tags 1:1.
+    assert_eq!(FleetAcceleratorKind::AmdRocmGpu.as_str(), "amd_rocm_gpu");
+    assert_eq!(FleetAcceleratorKind::NvidiaCudaGpu.as_str(), "nvidia_cuda_gpu");
+    assert_eq!(FleetAcceleratorKind::TenstorrentBlackhole.as_str(), "tenstorrent_blackhole");
+    assert_eq!(FleetAcceleratorKind::AmdXdnaNpu.as_str(), "amd_xdna_npu");
+    assert_eq!(FleetAcceleratorKind::AppleG14dGpu.as_str(), "apple_g14d_gpu");
+    assert_eq!(FleetAcceleratorKind::AppleAmx.as_str(), "apple_amx");
+    assert_eq!(FleetAcceleratorKind::NvidiaGb10.as_str(), "nvidia_gb10");
+    assert_eq!(FleetAcceleratorKind::AvdMediaEncoder.as_str(), "avd_media_encoder");
+    assert_eq!(FleetHotplugState::Attached.as_str(), "attached");
+    assert_eq!(FleetHotplugState::Detaching.as_str(), "detaching");
+    assert_eq!(FleetHotplugState::Detached.as_str(), "detached");
+    assert_eq!(FleetHotplugState::Faulted.as_str(), "faulted");
+    assert_eq!(FleetInterconnectKind::Thunderbolt.as_str(), "thunderbolt");
+    assert_eq!(FleetInterconnectKind::Rdma.as_str(), "rdma");
+    assert_eq!(FleetInterconnectKind::RoceV2.as_str(), "roce_v2");
+    assert_eq!(FleetInterconnectKind::InfiniBand.as_str(), "infini_band");
+    assert_eq!(FleetInterconnectKind::Ethernet.as_str(), "ethernet");
+
+    // 2. Project a rich hybrid profile covering AMD ROCm, Tenstorrent Blackhole, XDNA NPU, NVIDIA CUDA
+    //    + GB10, Apple G14D + AMX + AVD, and Thunderbolt/IB/Ethernet links.
+    let snap = HostSysfsSnapshot {
+        host_id: String::from("fleet-hybrid-node"),
+        architecture: String::from("aarch64-linux"),
+        meminfo: meminfo_gb(128, 96),
+        cpuinfo: String::from("processor\t: 0\nCPU implementer\t: 0x61\n"),
+        device_tree_compatible: Some(String::from("apple,t6022 apple,arm-platform")),
+        has_kfd: true,
+        drm_cards: vec![
+            DrmCardSnapshot {
+                card_name: String::from("card0"),
+                render_node: Some(String::from("/dev/dri/renderD128")),
+                vendor_hex: Some(String::from("0x1002")),
+                device_hex: Some(String::from("0x1586")),
+                vram_total_bytes: Some(4 * GIB),
+                vram_used_bytes: Some(GIB),
+                gtt_total_bytes: Some(92 * GIB),
+                gtt_used_bytes: Some(2 * GIB),
+                driver_name: Some(String::from("amdgpu")),
+                compatible: None,
+                kfd_gfx_target: Some(String::from("gfx1151")),
+            },
+            DrmCardSnapshot {
+                card_name: String::from("card1"),
+                render_node: Some(String::from("/dev/dri/renderD129")),
+                vendor_hex: None,
+                device_hex: None,
+                vram_total_bytes: None,
+                vram_used_bytes: None,
+                gtt_total_bytes: None,
+                gtt_used_bytes: None,
+                driver_name: Some(String::from("asahi")),
+                compatible: Some(String::from("apple,agx-t6022")),
+                kfd_gfx_target: None,
+            },
+        ],
+        tenstorrent_chips: vec![TenstorrentChipSnapshot {
+            index: 0,
+            device_path: String::from("/dev/tenstorrent/0"),
+            vendor_hex: Some(String::from("0x1e52")),
+            device_hex: Some(String::from("0xb140")),
+            card_type: Some(String::from("p150a")),
+        }],
+        accel_devices: vec![AccelDeviceSnapshot {
+            name: String::from("accel0"),
+            device_path: String::from("/dev/accel/accel0"),
+            driver_name: Some(String::from("amdxdna")),
+        }],
+        nvidia_gpus: vec![
+            NvidiaGpuSnapshot {
+                index: 0,
+                device_path: String::from("/dev/nvidia0"),
+                information_text: Some(String::from("Model: NVIDIA GeForce RTX 5080\n")),
+                vram_total_bytes: None,
+            },
+            NvidiaGpuSnapshot {
+                index: 1,
+                device_path: String::from("/dev/nvidia1"),
+                information_text: Some(String::from("Model: NVIDIA GB10 Grace Blackwell\n")),
+                vram_total_bytes: Some(128 * GIB),
+            },
+        ],
+        video_devices: vec![VideoDeviceSnapshot {
+            device_path: String::from("/dev/video0"),
+            name: String::from("apple-avd-decoder"),
+        }],
+        net_links: vec![
+            NetLinkSnapshot {
+                name: String::from("br-tbt"),
+                mtu: Some(65_520),
+                operstate: Some(String::from("up")),
+            },
+            NetLinkSnapshot {
+                name: String::from("enp13s0"),
+                mtu: Some(1_500),
+                operstate: Some(String::from("up")),
+            },
+            NetLinkSnapshot {
+                name: String::from("docker0"),
+                mtu: Some(1_500),
+                operstate: Some(String::from("down")),
+            },
+        ],
+        infiniband_devices: vec![InfinibandDeviceSnapshot {
+            name: String::from("ib0"),
+            mtu: None, // zero/unknown MTU must be clamped into valid Kiln bounds (576..=65535)
+            state: Some(String::from("4: ACTIVE")),
+        }],
+        ..HostSysfsSnapshot::default()
+    };
+
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:fleet"), 3, 1_700_000_000).expect("probe");
+    let json = to_fleet_gres_offer_json(&probed.inventory, 3, 2, 1_700_000_000_123).expect("fleet gres json");
+    assert!(json.len() <= MAX_FLEET_OFFER_BYTES);
+
+    let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
+    let root = parsed.as_object().expect("root object");
+    let root_keys: std::collections::BTreeSet<&str> = root.keys().map(String::as_str).collect();
+    let expected_root: std::collections::BTreeSet<&str> = [
+        "schema",
+        "host_id",
+        "revision",
+        "topology_generation",
+        "observed_at_ms",
+        "accelerators",
+        "warm_model_digests",
+        "kv_cache_prefixes",
+        "peer_links",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(root_keys, expected_root);
+    assert_eq!(parsed["schema"], FLEET_COMPUTE_OFFER_V1_SCHEMA);
+    assert_eq!(parsed["host_id"], "fleet-hybrid-node");
+    assert_eq!(parsed["revision"], 3);
+    assert_eq!(parsed["topology_generation"], 2);
+    assert_eq!(parsed["observed_at_ms"], 1_700_000_000_123_u64);
+
+    let accels = parsed["accelerators"].as_array().expect("accelerators array");
+    let kinds: std::collections::BTreeSet<&str> = accels.iter().filter_map(|a| a["kind"].as_str()).collect();
+    assert!(kinds.contains("amd_rocm_gpu"));
+    assert!(kinds.contains("apple_g14d_gpu"));
+    assert!(kinds.contains("tenstorrent_blackhole"));
+    assert!(kinds.contains("amd_xdna_npu"));
+    assert!(kinds.contains("nvidia_cuda_gpu"));
+    assert!(kinds.contains("nvidia_gb10"));
+    assert!(kinds.contains("apple_amx"));
+    assert!(kinds.contains("avd_media_encoder"));
+
+    // Verify every accelerator object has ONLY Kiln's strict fields (deny_unknown_fields).
+    let allowed_accel_keys: std::collections::BTreeSet<&str> = [
+        "device_id",
+        "kind",
+        "label",
+        "vram_total_mib",
+        "vram_used_mib",
+        "compute_util_permille",
+        "unified_memory_pool",
+        "hotplug_state",
+        "generation_epoch",
+    ]
+    .into_iter()
+    .collect();
+    for accel in accels {
+        let obj = accel.as_object().expect("accel object");
+        for key in obj.keys() {
+            assert!(allowed_accel_keys.contains(key.as_str()), "unexpected accelerator key: {key}");
+        }
+        assert_eq!(accel["hotplug_state"], "attached");
+        assert_eq!(accel["generation_epoch"], 2);
+    }
+
+    // Verify peer_links omit `Other` (`docker0`), clamp unknown IB MTU >= 576, and match Kiln's keys.
+    let links = parsed["peer_links"].as_array().expect("peer_links array");
+    assert_eq!(links.len(), 3);
+    let expected_link_keys: std::collections::BTreeSet<&str> =
+        ["peer_host", "transport", "mtu_bytes", "bandwidth_gbps", "healthy"].into_iter().collect();
+    for link in links {
+        let obj = link.as_object().expect("link object");
+        let actual: std::collections::BTreeSet<&str> = obj.keys().map(String::as_str).collect();
+        assert_eq!(actual, expected_link_keys);
+        let mtu = link["mtu_bytes"].as_u64().expect("mtu_bytes");
+        assert!((576..=65_535).contains(&mtu));
+        let bw = link["bandwidth_gbps"].as_u64().expect("bandwidth_gbps");
+        assert!((1..=10_000).contains(&bw));
+        assert_ne!(link["peer_host"], parsed["host_id"]);
+    }
+}
+
+#[test]
+fn probe_bumps_topology_generation_only_when_hardware_or_interconnect_topology_changes() {
+    struct FixedClock(u64);
+    impl crate::ports::ComputeTimePort for FixedClock {
+        fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
+            Ok(self.0)
+        }
+    }
+
+    let mut snap = HostSysfsSnapshot {
+        host_id: String::from("topo-host"),
+        architecture: String::from("x86_64-linux"),
+        meminfo: meminfo_gb(64, 48),
+        cpuinfo: String::from("processor\t: 0\nmodel name\t: Test CPU\n"),
+        drm_cards: vec![DrmCardSnapshot {
+            card_name: String::from("card0"),
+            render_node: Some(String::from("/dev/dri/renderD128")),
+            vendor_hex: Some(String::from("0x1002")),
+            device_hex: Some(String::from("0x1586")),
+            vram_total_bytes: Some(4 * GIB),
+            vram_used_bytes: Some(GIB),
+            gtt_total_bytes: Some(32 * GIB),
+            gtt_used_bytes: Some(GIB),
+            driver_name: Some(String::from("amdgpu")),
+            compatible: None,
+            kfd_gfx_target: Some(String::from("gfx1151")),
+        }],
+        net_links: vec![NetLinkSnapshot {
+            name: String::from("enp1s0"),
+            mtu: Some(1_500),
+            operstate: Some(String::from("up")),
+        }],
+        ..HostSysfsSnapshot::default()
+    };
+
+    let mut probe = LiveHostComputeProbe::with_clock(
+        ProbeConfig::new("authority:topo-host"),
+        Some(String::from("topo-host")),
+        FixedClock(1_000),
+    );
+
+    let first = probe.probe_snapshot(&snap).expect("tick 1");
+    assert_eq!(first.offer.revision, 1);
+    assert_eq!(first.offer.topology_generation, 1);
+
+    // Volatile VRAM usage change must bump revision without bumping topology_generation.
+    snap.drm_cards[0].vram_used_bytes = Some(2 * GIB);
+    let second = probe.probe_snapshot(&snap).expect("tick 2");
+    assert_eq!(second.offer.revision, 2);
+    assert_eq!(second.offer.topology_generation, 1);
+
+    // Hot-plugging a Tenstorrent chip MUST bump topology_generation to 2.
+    snap.tenstorrent_chips.push(TenstorrentChipSnapshot {
+        index: 0,
+        device_path: String::from("/dev/tenstorrent/0"),
+        vendor_hex: Some(String::from("0x1e52")),
+        device_hex: Some(String::from("0xb140")),
+        card_type: Some(String::from("p150a")),
+    });
+    let third = probe.probe_snapshot(&snap).expect("tick 3");
+    assert_eq!(third.offer.revision, 3);
+    assert_eq!(third.offer.topology_generation, 2);
+    assert_eq!(probe.topology_generation(), 2);
+}
+
+#[test]
+fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
+    let mut offer = FleetComputeOfferV1 {
+        schema: String::from(FLEET_COMPUTE_OFFER_V1_SCHEMA),
+        host_id: String::from("node-a"),
+        revision: 1,
+        topology_generation: 1,
+        observed_at_ms: 1_000,
+        accelerators: vec![FleetAcceleratorGresDescriptor {
+            device_id: String::from("gpu-0"),
+            kind: FleetAcceleratorKind::AmdRocmGpu,
+            label: None,
+            vram_total_mib: 16_384,
+            vram_used_mib: 1_024,
+            compute_util_permille: 250,
+            unified_memory_pool: true,
+            hotplug_state: FleetHotplugState::Attached,
+            generation_epoch: 1,
+        }],
+        warm_model_digests: std::collections::BTreeSet::from([format!("blake3:{}", "a".repeat(64))]),
+        kv_cache_prefixes: std::collections::BTreeSet::from([String::from("prefix-v1")]),
+        peer_links: vec![FleetInterconnectLink {
+            peer_host: String::from("iface:br-tbt"),
+            transport: FleetInterconnectKind::Thunderbolt,
+            mtu_bytes: 65_520,
+            bandwidth_gbps: 40,
+            healthy: true,
+        }],
+    };
+    // Valid baseline passes and omits `label` when None.
+    let bytes = offer.to_bounded_json_bytes().expect("valid offer");
+    let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+    assert!(parsed["accelerators"][0].get("label").is_none());
+
+    // Zero revision fails closed.
+    let mut bad = offer.clone();
+    bad.revision = 0;
+    assert!(bad.validate().is_err());
+
+    // Self-referential peer_host fails closed.
+    let mut bad_peer = offer.clone();
+    bad_peer.peer_links[0].peer_host = String::from("node-a");
+    assert!(bad_peer.validate().is_err());
+
+    // Invalid Bao digest fails closed.
+    let mut bad_digest = offer.clone();
+    bad_digest.warm_model_digests.insert(String::from("not-hex"));
+    assert!(bad_digest.validate().is_err());
+
+    // vram_used_mib > vram_total_mib fails closed.
+    offer.accelerators[0].vram_used_mib = 32_768;
+    assert!(offer.validate().is_err());
+}

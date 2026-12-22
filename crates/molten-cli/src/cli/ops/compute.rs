@@ -1,6 +1,8 @@
-//! Operator commands for live hardware compute offers, durable reservations, and strictly read-only
-//! compute capacity inspection (`molten compute offers`, `molten compute reserve`,
-//! `molten compute top`).
+//! Operator commands for live hardware compute offers, durable reservations, periodic offer
+//! serving, and strictly read-only compute capacity inspection (`molten compute offers`,
+//! `molten compute reserve`, `molten compute serve`, `molten compute top`).
+
+mod serve;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -22,6 +24,10 @@ use molten::compute_capacity::ProbeConfig;
 use molten::compute_capacity::ProbedHostCapacity;
 use molten::compute_capacity::RESERVATION_SCHEMA;
 use molten::compute_capacity::ReservationStatus;
+use molten::compute_capacity::to_fleet_gres_offer_json;
+
+pub(crate) use self::serve::ComputeServeArgs;
+pub use self::serve::ComputeServeSummary;
 
 /// Maximum rendered size of a `molten compute top` report (64 KiB).
 pub const MAX_COMPUTE_TOP_RENDER_BYTES: usize = 65_536;
@@ -39,8 +45,20 @@ pub(crate) enum ComputeCommand {
     Offers(ComputeOffersArgs),
     /// Reserve host compute capacity and compute a fail-closed isolation plan.
     Reserve(ComputeReserveArgs),
+    /// Periodically probe live host hardware and atomically emit Kiln-compatible offer JSON.
+    Serve(ComputeServeArgs),
     /// Strictly read-only live compute capacity and accelerator dashboard.
     Top(ComputeTopArgs),
+}
+
+/// Output wire format for `molten compute offers`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum ComputeOffersFormat {
+    /// Existing canonical Aspen offer + extended inventory output (100% backward compatible).
+    #[default]
+    Default,
+    /// Kiln-compatible `molten.compute.offer.v1` GRES JSON projection.
+    FleetGres,
 }
 
 /// CLI arguments for `molten compute offers`.
@@ -49,6 +67,9 @@ pub(crate) struct ComputeOffersArgs {
     /// Emit structured JSON instead of human-readable output.
     #[arg(long)]
     pub(crate) json: bool,
+    /// Offer projection format (`default` or `fleet-gres`).
+    #[arg(long, value_enum, default_value_t = ComputeOffersFormat::Default)]
+    pub(crate) format: ComputeOffersFormat,
     /// Optional logical host identifier override.
     #[arg(long)]
     pub(crate) host_id: Option<String>,
@@ -132,6 +153,7 @@ pub(crate) fn run(command: ComputeCommand) -> molten::failures::Result<()> {
     match command {
         ComputeCommand::Offers(args) => run_offers(&args),
         ComputeCommand::Reserve(args) => run_reserve(&args),
+        ComputeCommand::Serve(args) => serve::run_serve(&args),
         ComputeCommand::Top(args) => run_top(&args),
     }
 }
@@ -155,10 +177,24 @@ pub fn probe_live_host_readonly(
 
 fn run_offers(args: &ComputeOffersArgs) -> molten::failures::Result<()> {
     let probed = probe_live_host_readonly(args.host_id.as_deref(), args.authority_id.as_deref())?;
-    if args.json {
-        println!("{}", render_offers_json(&probed)?);
-    } else {
-        print!("{}", render_offers_text(&probed));
+    match args.format {
+        ComputeOffersFormat::FleetGres => {
+            let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
+            let rendered = to_fleet_gres_offer_json(
+                &probed.inventory,
+                probed.offer.revision,
+                probed.offer.topology_generation,
+                observed_at_ms,
+            )?;
+            println!("{rendered}");
+        }
+        ComputeOffersFormat::Default => {
+            if args.json {
+                println!("{}", render_offers_json(&probed)?);
+            } else {
+                print!("{}", render_offers_text(&probed));
+            }
+        }
     }
     Ok(())
 }

@@ -401,7 +401,7 @@ pub(crate) fn push_json_escaped(out: &mut String, raw: &str) {
     }
 }
 
-fn push_kv_str(out: &mut String, key: &str, value: &str, is_first: bool) {
+pub(super) fn push_kv_str(out: &mut String, key: &str, value: &str, is_first: bool) {
     if !is_first {
         out.push(',');
     }
@@ -429,7 +429,7 @@ fn push_kv_opt_str(out: &mut String, key: &str, value: Option<&str>, is_first: b
     }
 }
 
-fn push_kv_u64(out: &mut String, key: &str, value: u64, is_first: bool) {
+pub(super) fn push_kv_u64(out: &mut String, key: &str, value: u64, is_first: bool) {
     if !is_first {
         out.push(',');
     }
@@ -454,7 +454,7 @@ fn push_kv_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bo
     }
 }
 
-fn push_kv_bool(out: &mut String, key: &str, value: bool, is_first: bool) {
+pub(super) fn push_kv_bool(out: &mut String, key: &str, value: bool, is_first: bool) {
     if !is_first {
         out.push(',');
     }

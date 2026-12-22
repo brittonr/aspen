@@ -27,6 +27,7 @@ mod cli_cluster {
 mod cli_compute {
     pub(crate) use crate::cli::ops::compute::*;
 }
+pub use crate::cli::ops::compute::ComputeServeSummary;
 pub use crate::cli::ops::compute::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use crate::cli::ops::compute::PersistedReservation;
 pub use crate::cli::ops::compute::load_live_reservations_readonly;

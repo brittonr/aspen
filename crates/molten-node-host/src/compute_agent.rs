@@ -24,6 +24,15 @@ pub const DEFAULT_OFFER_PUBLISH_INTERVAL: Duration = Duration::from_secs(2);
 pub const DEFAULT_OFFER_PUBLISH_INTERVAL_MS: u64 = 2_000;
 /// Default compute offer validity horizon in seconds.
 pub const DEFAULT_OFFER_TTL_SECS: u64 = 10;
+/// Default live Kiln-compatible compute offer file path emitted by `molten compute serve`.
+pub const DEFAULT_COMPUTE_OFFER_PATH: &str = "/run/molten/compute-offer.v1.json";
+/// Maximum serialized byte size admitted for live compute offer publication (64 KiB, matching
+/// Kiln's `MAX_PRESSURE_PROBE_BYTES`).
+pub const MAX_COMPUTE_OFFER_PUBLISH_BYTES: usize = 65_536;
+/// Minimum allowed periodic publish interval for `molten compute serve` (1 second).
+pub const MIN_SERVE_INTERVAL_SECS: u64 = 1;
+/// Maximum allowed periodic publish interval for `molten compute serve` (1 hour).
+pub const MAX_SERVE_INTERVAL_SECS: u64 = 3_600;
 /// Hard bound on entries returned from one host `/sys` or `/dev` directory scan.
 pub const MAX_HOST_PROBE_ENTRIES: usize = 256;
 /// Hard bound on bytes read from one `/proc` or `/sys` virtual file (256 KiB).
@@ -189,9 +198,9 @@ pub mod host_fs {
 
     /// Verify that `base_dir` and every non-empty ancestor component on disk is a real directory
     /// and never a symlink.
-    fn validate_no_symlink_ancestors(base_dir: &Path) -> Result<()> {
+    fn validate_no_symlink_ancestors(base_dir: &Path, label: &str) -> Result<()> {
         if base_dir.as_os_str().is_empty() {
-            return Err(Failure::invalid_harness("cgroup v2 base path must not be empty"));
+            return Err(Failure::invalid_harness(format!("{label} base path must not be empty")));
         }
         for ancestor in base_dir.ancestors() {
             if ancestor.as_os_str().is_empty() {
@@ -200,12 +209,162 @@ pub mod host_fs {
             let meta = std::fs::symlink_metadata(ancestor).map_err(Failure::from)?;
             if meta.file_type().is_symlink() || !meta.is_dir() {
                 return Err(Failure::invalid_harness(format!(
-                    "cgroup v2 path component {} must be a non-symlink directory",
+                    "{label} path component {} must be a non-symlink directory",
                     ancestor.display()
                 )));
             }
         }
         Ok(())
+    }
+
+    /// Ensure `parent` and every ancestor component on disk is a real non-symlink directory,
+    /// creating missing directory levels fail-closed without traversing symlinks.
+    fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
+        let mut prefix = PathBuf::new();
+        for component in parent.components() {
+            if matches!(component, std::path::Component::ParentDir) {
+                return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+            }
+            prefix.push(component);
+            if matches!(
+                component,
+                std::path::Component::RootDir | std::path::Component::Prefix(_) | std::path::Component::CurDir
+            ) {
+                continue;
+            }
+            match std::fs::symlink_metadata(&prefix) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() || !meta.is_dir() {
+                        return Err(Failure::invalid_harness(format!(
+                            "compute offer ancestor {} must be a non-symlink directory",
+                            prefix.display()
+                        )));
+                    }
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::DirBuilderExt as _;
+                        std::fs::DirBuilder::new().mode(0o755).create(&prefix).map_err(Failure::from)?;
+                    }
+                    #[cfg(not(unix))]
+                    {
+                        std::fs::create_dir(&prefix).map_err(Failure::from)?;
+                    }
+                    let created_meta = std::fs::symlink_metadata(&prefix).map_err(Failure::from)?;
+                    if created_meta.file_type().is_symlink() || !created_meta.is_dir() {
+                        return Err(Failure::invalid_harness(format!(
+                            "created compute offer ancestor {} is not a non-symlink directory",
+                            prefix.display()
+                        )));
+                    }
+                }
+                Err(err) => return Err(Failure::from(err)),
+            }
+        }
+        validate_no_symlink_ancestors(parent, "compute offer")
+    }
+
+    /// Symlink-safe, bounded (`<= 65,536` bytes), atomic compute-offer file publisher.
+    ///
+    /// Walks every ancestor of `offer_path` to reject symlinks, refuses to follow or overwrite a
+    /// symlink or non-regular target, writes to a unique sibling temp file (`0644` permissions on
+    /// Unix) with `sync_all`, and atomically renames over `offer_path`.
+    ///
+    /// # Errors
+    /// Returns [`Failure`] if `bytes` is empty or exceeds [`MAX_COMPUTE_OFFER_PUBLISH_BYTES`], any
+    /// ancestor or target is a symlink or non-regular file, or filesystem operations fail.
+    pub fn publish_compute_offer_atomic(offer_path: &Path, bytes: &[u8]) -> Result<usize> {
+        static TMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+        if bytes.is_empty() || bytes.len() > MAX_COMPUTE_OFFER_PUBLISH_BYTES {
+            return Err(Failure::invalid_harness(format!(
+                "compute offer payload ({} bytes) must be within 1..={MAX_COMPUTE_OFFER_PUBLISH_BYTES} bytes",
+                bytes.len()
+            )));
+        }
+        if offer_path.as_os_str().is_empty() {
+            return Err(Failure::invalid_harness("compute offer path must not be empty"));
+        }
+        if offer_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+            return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+        }
+        let Some(file_name) = offer_path.file_name().and_then(std::ffi::OsStr::to_str) else {
+            return Err(Failure::invalid_harness("compute offer path must end with a valid UTF-8 filename"));
+        };
+        if file_name.is_empty()
+            || file_name == "."
+            || file_name == ".."
+            || file_name.contains('/')
+            || file_name.contains('\\')
+            || file_name.bytes().any(|b| b.is_ascii_control())
+        {
+            return Err(Failure::invalid_harness(format!("invalid compute offer filename: {file_name}")));
+        }
+        let parent = match offer_path.parent() {
+            Some(dir) if !dir.as_os_str().is_empty() => dir,
+            _ => Path::new("."),
+        };
+
+        ensure_no_symlink_parent_dirs(parent)?;
+        let parent_dir =
+            cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority()).map_err(Failure::from)?;
+        reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path)?;
+
+        let seq = TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp_name = format!(".{file_name}.tmp-{}-{seq}", std::process::id());
+        let write_result = (|| -> Result<()> {
+            let mut opts = cap_std::fs::OpenOptions::new();
+            opts.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
+            #[cfg(unix)]
+            {
+                use cap_std::fs::OpenOptionsExt as _;
+                opts.mode(0o644);
+            }
+            let mut file = parent_dir.open_with(&tmp_name, &opts).map_err(Failure::from)?;
+            file.write_all(bytes).map_err(Failure::from)?;
+            #[cfg(unix)]
+            {
+                use cap_std::fs::PermissionsExt as _;
+                file.set_permissions(cap_std::fs::Permissions::from_mode(0o644)).map_err(Failure::from)?;
+            }
+            file.sync_all().map_err(Failure::from)?;
+            Ok(())
+        })();
+        if let Err(err) = write_result {
+            let _ = parent_dir.remove_file(&tmp_name);
+            return Err(err);
+        }
+
+        if let Err(err) = reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path) {
+            let _ = parent_dir.remove_file(&tmp_name);
+            return Err(err);
+        }
+        if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
+            let _ = parent_dir.remove_file(&tmp_name);
+            return Err(Failure::from(err));
+        }
+        Ok(bytes.len())
+    }
+
+    fn reject_symlink_or_non_regular_target(
+        parent_dir: &cap_std::fs::Dir,
+        file_name: &str,
+        offer_path: &Path,
+    ) -> Result<()> {
+        match parent_dir.symlink_metadata(file_name) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.is_file() {
+                    return Err(Failure::invalid_harness(format!(
+                        "refusing to overwrite symlink or non-regular file at compute offer path {}",
+                        offer_path.display()
+                    )));
+                }
+                Ok(())
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(Failure::from(err)),
+        }
     }
 
     /// Materialize a symlink-safe cgroup v2 leaf directory under `base_dir` and write optional
@@ -226,7 +385,7 @@ pub mod host_fs {
         if !is_valid_cgroup_leaf(leaf_name) {
             return Err(Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
         }
-        validate_no_symlink_ancestors(base_dir)?;
+        validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
         let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
         // Atomic create_dir: fail closed if the leaf already exists (no silent reuse).
         root.create_dir(leaf_name).map_err(|err| {
@@ -286,7 +445,7 @@ pub mod host_fs {
         {
             return Ok(false);
         }
-        validate_no_symlink_ancestors(base_dir)?;
+        validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
         let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
         let leaf_meta = match root.symlink_metadata(leaf_name) {
             Ok(meta) => meta,
@@ -777,5 +936,71 @@ mod tests {
         let err = agent.tick_publish(1_000, &sink, |now_s| Ok(sample_offer("aspen2", 1, now_s)));
         assert!(err.is_err());
         assert_eq!(agent.metrics().offers_published_total, 0);
+    }
+
+    #[test]
+    fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_payloads() {
+        let base = std::env::temp_dir().join(format!(
+            "aspen-offer-pub-test-{}-{}",
+            std::process::id(),
+            host_fs::now_epoch_millis()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("create test base");
+
+        // 1. Atomic write into a not-yet-existing nested directory creates regular file with 0644.
+        let offer_path = base.join("run/molten/compute-offer.v1.json");
+        let payload_v1 = br#"{"schema":"molten.compute.offer.v1","revision":1}"#;
+        let written = host_fs::publish_compute_offer_atomic(&offer_path, payload_v1).expect("publish v1");
+        assert_eq!(written, payload_v1.len());
+        let meta = std::fs::symlink_metadata(&offer_path).expect("offer metadata");
+        assert!(meta.is_file() && !meta.file_type().is_symlink());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(meta.permissions().mode() & 0o777, 0o644);
+        }
+        assert_eq!(std::fs::read(&offer_path).expect("read v1"), payload_v1);
+
+        // 2. Overwrite replaces atomically with zero leftover temp files.
+        let payload_v2 = br#"{"schema":"molten.compute.offer.v1","revision":2}"#;
+        host_fs::publish_compute_offer_atomic(&offer_path, payload_v2).expect("publish v2");
+        assert_eq!(std::fs::read(&offer_path).expect("read v2"), payload_v2);
+        let entries: Vec<_> = std::fs::read_dir(base.join("run/molten"))
+            .expect("read dir")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(entries, vec![String::from("compute-offer.v1.json")]);
+
+        // 3. Empty and >65,536 byte payloads are rejected fail-closed.
+        assert!(host_fs::publish_compute_offer_atomic(&offer_path, b"").is_err());
+        let oversized = vec![b' '; MAX_COMPUTE_OFFER_PUBLISH_BYTES + 1];
+        assert!(host_fs::publish_compute_offer_atomic(&offer_path, &oversized).is_err());
+
+        // 4. Parent-dir traversal '..' and directory targets are rejected fail-closed.
+        assert!(host_fs::publish_compute_offer_atomic(&base.join("run/../escape.json"), payload_v1).is_err());
+        assert!(host_fs::publish_compute_offer_atomic(&base.join("run/molten"), payload_v1).is_err());
+
+        // 5. Symlink target and symlink ancestor MUST fail closed without modifying victim.
+        #[cfg(unix)]
+        {
+            let victim = base.join("victim.json");
+            std::fs::write(&victim, b"ORIGINAL_VICTIM").expect("write victim");
+            let sym_target = base.join("offer-symlink.json");
+            std::os::unix::fs::symlink(&victim, &sym_target).expect("symlink target");
+            assert!(host_fs::publish_compute_offer_atomic(&sym_target, payload_v1).is_err());
+            assert_eq!(std::fs::read(&victim).expect("read victim"), b"ORIGINAL_VICTIM");
+
+            let real_dir = base.join("real_dir");
+            std::fs::create_dir_all(&real_dir).expect("create real_dir");
+            let link_dir = base.join("link_dir");
+            std::os::unix::fs::symlink(&real_dir, &link_dir).expect("symlink dir");
+            let through_link = link_dir.join("nested/compute-offer.v1.json");
+            assert!(host_fs::publish_compute_offer_atomic(&through_link, payload_v1).is_err());
+            assert!(!real_dir.join("nested/compute-offer.v1.json").exists());
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -1,4 +1,5 @@
 mod cluster;
+mod compute;
 mod config;
 mod dogfood;
 mod node;

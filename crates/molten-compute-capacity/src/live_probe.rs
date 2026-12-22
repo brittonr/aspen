@@ -5,6 +5,7 @@
 //! [`HostAcceleratorInventory`] records (canonical JSON and Preserves).
 
 mod codec;
+mod fleet_gres;
 mod parser;
 pub mod snapshot;
 
@@ -12,6 +13,7 @@ pub mod snapshot;
 mod tests;
 
 pub(crate) use self::codec::push_json_escaped as codec_escape;
+pub use self::fleet_gres::*;
 pub use self::parser::probe_from_snapshot;
 pub use self::snapshot::AccelDeviceSnapshot;
 pub use self::snapshot::CpuSysfsEntry;
@@ -318,6 +320,7 @@ pub struct LiveHostComputeProbe<T: crate::ports::ComputeTimePort = HostEpochCloc
     host_id_override: Option<String>,
     time: T,
     next_revision: u64,
+    last_topology_digest: Option<String>,
     last_inventory: Option<HostAcceleratorInventory>,
 }
 
@@ -338,6 +341,7 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
             host_id_override,
             time,
             next_revision: 1,
+            last_topology_digest: None,
             last_inventory: None,
         }
     }
@@ -348,14 +352,43 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
         self.last_inventory.as_ref()
     }
 
+    /// Current monotonic topology generation tracked by this probe.
+    #[must_use]
+    pub const fn topology_generation(&self) -> u64 {
+        self.config.topology_generation
+    }
+
+    /// Most recently computed canonical topology digest, if any.
+    #[must_use]
+    pub fn last_topology_digest(&self) -> Option<&str> {
+        self.last_topology_digest.as_deref()
+    }
+
     /// Perform one real live probe of the running host OS and return both canonical offer and
     /// extended [`HostAcceleratorInventory`].
     pub fn probe_now(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<ProbedHostCapacity> {
+        let snapshot = collect_live_host_snapshot(self.host_id_override.as_deref());
+        self.probe_snapshot(&snapshot)
+    }
+
+    /// Deterministically advance revision and topology generation from an explicit
+    /// [`HostSysfsSnapshot`], bumping `topology_generation` whenever the accelerator/interconnect
+    /// topology digest changes.
+    pub fn probe_snapshot(
+        &mut self,
+        snapshot: &HostSysfsSnapshot,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ProbedHostCapacity> {
         let observed_at = self.time.now_ticks()?;
         let revision = self.next_revision;
-        let snapshot = collect_live_host_snapshot(self.host_id_override.as_deref());
-        let probed = probe_from_snapshot(&snapshot, &self.config, revision, observed_at)?;
+        let mut probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
+        let digest = compute_topology_digest(&probed.inventory)
+            .map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
+        if self.last_topology_digest.as_deref().is_some_and(|prev| prev != digest) {
+            self.config.topology_generation = self.config.topology_generation.saturating_add(1);
+            probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
+        }
         self.next_revision = self.next_revision.saturating_add(1);
+        self.last_topology_digest = Some(digest);
         self.last_inventory = Some(probed.inventory.clone());
         Ok(probed)
     }
