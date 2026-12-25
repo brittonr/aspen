@@ -43,6 +43,8 @@ pub mod receipt;
 pub mod replay;
 #[forbid(unsafe_code)]
 pub mod status;
+#[forbid(unsafe_code)]
+pub mod store_path;
 // Implements NASA SpaceWasm's raw-pointer `WasmStream` chunk loan contract.
 pub mod stream;
 #[forbid(unsafe_code)]

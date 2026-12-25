@@ -171,11 +171,14 @@ impl VaultIrohClient {
     }
 }
 
-/// Load a 32-byte raw or 64-character hex Ed25519 Iroh secret key from disk (refusing symlinks).
+/// Load a 32-byte raw or 64-character hex Ed25519 Iroh secret key from disk (refusing symlinks
+/// and immutable store paths).
 ///
 /// # Errors
-/// Returns a diagnostic if the file is missing, a symlink, oversized, or malformed.
+/// Returns a diagnostic if the file is missing, a symlink, inside an immutable store, oversized,
+/// or malformed.
 pub fn load_iroh_secret_key(path: &std::path::Path) -> core::result::Result<::iroh::SecretKey, String> {
+    crate::persist::reject_immutable_store_path(path, "vault Iroh key file")?;
     let mut raw = crate::persist::read_bounded_regular_file(path, MAX_IROH_KEY_FILE_BYTES)
         .map_err(|err| format!("cannot read vault Iroh key file: {err}"))?;
     let parsed = parse_secret_key_bytes(&raw);

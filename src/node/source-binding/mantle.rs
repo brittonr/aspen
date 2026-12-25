@@ -1698,13 +1698,9 @@ fn validate_absolute_clean_path(raw: &str, field: &str) -> crate::failures::Resu
 
 fn validate_store_path(raw: &str, field: &str) -> crate::failures::Result<()> {
     validate_absolute_clean_path(raw, field)?;
-    if !raw.starts_with("/nix/store/") && !raw.starts_with("/mantle/store/") {
-        return Err(super::invalid(format!("mantle source trust {field} must be under /nix/store/ or /mantle/store/")));
-    }
-    let segments = raw.split('/').skip(1).count();
-    if segments < 3 {
-        return Err(super::invalid(format!("mantle source trust {field} must name a store entry")));
-    }
+    molten_core::store_path::validate_canonical_store_subpath(raw).map_err(|reason| {
+        super::invalid(format!("mantle source trust {field} invalid immutable store path: {reason}"))
+    })?;
     Ok(())
 }
 

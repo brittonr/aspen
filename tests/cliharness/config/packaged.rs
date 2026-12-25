@@ -86,7 +86,7 @@ fn packaged_node_startup_outside_repository_denies_without_authenticated_source_
             },
         }))?,
     )?;
-    assert_packaged_startup_denied(&cwd, &root, "immutable Nix store output")
+    assert_packaged_startup_denied(&cwd, &root, "immutable store output")
 }
 
 /// Validates `gate` for the node control gate from `cwd`, returning the process output and the

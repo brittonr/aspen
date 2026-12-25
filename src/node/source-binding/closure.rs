@@ -44,7 +44,7 @@ fn read_graph(
     let text = std::str::from_utf8(&bytes)
         .map_err(|error| super::invalid(format!("source build graph is not UTF-8: {error}")))?;
     let mut paths = std::collections::BTreeSet::new();
-    for path in text.lines().filter(|line| line.starts_with("/nix/store/")) {
+    for path in text.lines().filter(|line| molten_core::store_path::has_canonical_store_prefix(line)) {
         if !molten_core::startup_binding::closure::is_store_root(path) {
             return Err(super::invalid("source build graph contains a non-root store path"));
         }

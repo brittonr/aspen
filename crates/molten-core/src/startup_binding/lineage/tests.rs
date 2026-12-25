@@ -119,3 +119,19 @@ fn output_closure_must_be_exactly_the_runtime_listing_plus_the_output() {
     let without_output = actual(&runtime, &output, &[]).into_iter().filter(|path| path != &output).collect::<Vec<_>>();
     assert_eq!(validate_output_closure(&runtime, &output, &without_output), Err(Issue::InvalidPath));
 }
+
+#[test]
+fn store_root_and_output_closure_admit_mantle_store_and_reject_escapes() {
+    let mantle_runtime = fixture_with(&RUNTIME, &[
+        String::from("/mantle/store/0123456789abcdef0123456789abcdef-glibc"),
+        String::from("/mantle/store/0123456789abcdef0123456789abcdef-molten"),
+    ]);
+    let mantle_output = String::from("/mantle/store/0123456789abcdef0123456789abcdef-onixos-system-aspen2");
+    assert_eq!(
+        validate_output_closure(&mantle_runtime, &mantle_output, &actual(&mantle_runtime, &mantle_output, &[])),
+        Ok(())
+    );
+    assert!(is_store_root(&mantle_output));
+    assert!(!is_store_root("/mantle/store/../etc/shadow"));
+    assert!(!is_store_root("/tmp/fake-output"));
+}

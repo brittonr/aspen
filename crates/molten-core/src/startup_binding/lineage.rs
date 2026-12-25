@@ -191,14 +191,7 @@ pub fn validate_output_closure(closure: &Closure, output: &str, actual: &[alloc:
 }
 
 pub fn is_store_root(path: &str) -> bool {
-    let Some(leaf) = path.strip_prefix("/nix/store/") else {
-        return false;
-    };
-    !leaf.is_empty()
-        && leaf.len() <= 256
-        && leaf != "."
-        && leaf != ".."
-        && !leaf.bytes().any(|byte| byte == b'/' || byte.is_ascii_whitespace() || byte.is_ascii_control())
+    crate::store_path::is_canonical_store_root_entry(path)
 }
 
 #[cfg(test)]

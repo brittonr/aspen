@@ -80,6 +80,7 @@ pub mod release_dependency {
 }
 pub mod stack;
 pub mod startup_binding;
+pub mod store_path;
 pub mod system_extension;
 pub mod world_benchmark;
 #[cfg(feature = "std")]

@@ -335,6 +335,7 @@ fn read_secret_file_b64(path: &std::path::Path) -> core::result::Result<String, 
         }
         buf
     } else {
+        crate::reject_immutable_store_path(path, "secret plaintext file")?;
         crate::read_bounded_regular_file(path, max_bytes)?
     };
     let encoded = base64::engine::general_purpose::STANDARD.encode(&raw);

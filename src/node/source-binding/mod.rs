@@ -275,8 +275,9 @@ pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::
 
 /// Only one exact immutable store output can carry a binding or an attestation.
 fn validate_output_path(output: &std::path::Path) -> crate::failures::Result<()> {
-    if output.parent() != Some(std::path::Path::new("/nix/store")) {
-        return Err(invalid("source binding must name one exact immutable Nix store output"));
+    let is_valid = output.to_str().is_some_and(molten_core::store_path::is_canonical_store_root_entry);
+    if !is_valid {
+        return Err(invalid("source binding must name one exact immutable store output (/mantle/store or /nix/store)"));
     }
     Ok(())
 }

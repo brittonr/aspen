@@ -99,7 +99,7 @@ mod tests {
         let runtime = runtime.to_str().expect("UTF-8 path");
         let command = parse(&arguments("/run/current-system/sw/bin/nix", runtime, out)).expect("command parses");
         let denial = format!("{:?}", super::run(command).expect_err("a non-store runtime output is refused"));
-        assert!(denial.contains("exact immutable Nix store output"), "{denial}");
+        assert!(denial.contains("exact immutable store output"), "{denial}");
         let relative = parse(&arguments("nix", runtime, out)).expect("command parses");
         let denial = format!("{:?}", super::run(relative).expect_err("an ambient verifier is refused"));
         assert!(denial.contains("absolute Nix executable"), "{denial}");

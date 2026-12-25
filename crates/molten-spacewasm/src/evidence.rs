@@ -145,9 +145,13 @@ fn validate_pins(trust: &Trust) -> Result<(), String> {
 }
 
 fn run(tool: &Tool, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    if !tool.path.is_absolute() {
+        return Err("verifier must reside in immutable store (/mantle/store or /nix/store)".into());
+    }
     let resolved = std::fs::canonicalize(&tool.path).map_err(|error| error.to_string())?;
-    if !tool.path.is_absolute() || !resolved.starts_with("/nix/store") {
-        return Err("verifier must reside in immutable Nix store".into());
+    let is_canonical_store = resolved.to_str().is_some_and(crate::store_path::is_canonical_store_subpath);
+    if !is_canonical_store {
+        return Err("verifier must reside in immutable store (/mantle/store or /nix/store)".into());
     }
     let file = std::fs::File::open(&resolved).map_err(|error| error.to_string())?;
     let mut hasher = blake3::Hasher::new();

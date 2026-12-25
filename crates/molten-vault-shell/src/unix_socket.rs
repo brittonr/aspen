@@ -94,12 +94,13 @@ impl PeerCredentialPolicy {
     }
 
     /// Load a JSON UID allowlist (`{ "1000": "aspen1" }` or `{ "allowed_uids": { "1000": "aspen1" }
-    /// }`), refusing symlinks and malformed UIDs or slugs.
+    /// }`), refusing symlinks outside `/mantle/store/` and `/nix/store/` and malformed UIDs or
+    /// slugs.
     ///
     /// # Errors
     /// Returns a diagnostic on I/O, JSON, UID parsing, or slug validation error.
     pub fn load_json_file(path: &std::path::Path) -> core::result::Result<Self, String> {
-        let raw = crate::persist::read_bounded_regular_file(path, MAX_PEER_POLICY_BYTES)?;
+        let raw = crate::persist::read_bounded_declarative_config_file(path, MAX_PEER_POLICY_BYTES)?;
         let value: serde_json::Value = serde_json::from_slice(&raw)
             .map_err(|err| format!("peer allowlist {} is invalid JSON: {err}", path.display()))?;
         let obj = value
@@ -305,6 +306,7 @@ pub fn validate_symlink_safe_socket_path(socket_path: &std::path::Path) -> core:
     if socket_path.as_os_str().is_empty() {
         return Err(String::from("unix_socket_path must not be empty"));
     }
+    crate::persist::reject_immutable_store_path(socket_path, "unix_socket_path")?;
     let parent = socket_path
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())

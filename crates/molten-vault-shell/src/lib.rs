@@ -41,7 +41,9 @@ pub use persist::load_kek_file;
 pub use persist::load_kek_from_shares;
 pub use persist::load_kek_share_file;
 pub use persist::load_uki_policy_file;
+pub use persist::read_bounded_declarative_config_file;
 pub use persist::read_bounded_regular_file;
+pub use persist::reject_immutable_store_path;
 pub use persist::write_kek_shares_dir;
 pub use service::VaultAuthorityService;
 pub use service::VaultFetchRequest;
@@ -148,15 +150,29 @@ impl VaultPeerMap {
     }
 
     /// Load a peer map JSON file (accepts either `{ "<endpoint_id>": "<machine>" }` or
-    /// `{ "peers": { "<endpoint_id>": "<machine>" } }`), refusing symlinks.
+    /// `{ "peers": { "<endpoint_id>": "<machine>" } }`), refusing symlinks outside
+    /// `/mantle/store/` and `/nix/store/`.
     ///
     /// # Errors
     /// Returns a diagnostic if reading, parsing, or validating any endpoint ID or machine slug
     /// fails.
     pub fn load_json_file(path: &std::path::Path) -> core::result::Result<Self, String> {
-        let raw = persist::read_bounded_regular_file(path, MAX_PEER_MAP_BYTES)?;
-        let value: serde_json::Value = serde_json::from_slice(&raw)
-            .map_err(|err| format!("peer map {} is invalid JSON: {err}", path.display()))?;
+        let raw = persist::read_bounded_declarative_config_file(path, MAX_PEER_MAP_BYTES)?;
+        Self::parse_json_bytes(path, &raw)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn load_json_file_with_roots(
+        path: &std::path::Path,
+        allowed_roots: &[&str],
+    ) -> core::result::Result<Self, String> {
+        let raw = persist::read_bounded_declarative_config_file_with_roots(path, MAX_PEER_MAP_BYTES, allowed_roots)?;
+        Self::parse_json_bytes(path, &raw)
+    }
+
+    fn parse_json_bytes(path: &std::path::Path, raw: &[u8]) -> core::result::Result<Self, String> {
+        let value: serde_json::Value =
+            serde_json::from_slice(raw).map_err(|err| format!("peer map {} is invalid JSON: {err}", path.display()))?;
         let obj = value.as_object().ok_or_else(|| format!("peer map {} must be a JSON object", path.display()))?;
         let table = match obj.get("peers") {
             Some(inner) => inner

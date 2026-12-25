@@ -66,6 +66,15 @@ impl VaultStore {
         state_dir: &std::path::Path,
         kek: molten_vault_core::ClusterKek,
     ) -> core::result::Result<Self, String> {
+        crate::persist::reject_immutable_store_path(state_dir, "vault state directory")?;
+        if let Ok(meta) = std::fs::symlink_metadata(state_dir) {
+            if meta.file_type().is_symlink() {
+                return Err(format!("vault state directory {} must not be a symlink", state_dir.display()));
+            }
+            if !meta.file_type().is_dir() {
+                return Err(format!("vault state directory {} must be a directory", state_dir.display()));
+            }
+        }
         std::fs::create_dir_all(state_dir)
             .map_err(|err| format!("cannot create vault state dir {}: {err}", state_dir.display()))?;
         let file_path = state_dir.join(crate::persist::VAULT_CATALOG_FILENAME);

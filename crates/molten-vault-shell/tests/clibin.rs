@@ -45,3 +45,106 @@ fn aspen_vault_split_kek_and_serve_help_expose_threshold_and_uki_flags() -> core
     assert!(serve_stdout.contains("--uki-policy"), "missing --uki-policy in serve help");
     Ok(())
 }
+
+const NARROW_WAIST_STORE_FILES: [&str; 3] = [
+    "crates/molten-vault-core/src/store_path.rs",
+    "crates/molten-core/src/store_path.rs",
+    "crates/molten-spacewasm/src/store_path.rs",
+];
+
+const FORBIDDEN_RAW_NIX_PATTERNS: [&str; 5] = [
+    ".starts_with(\"/nix/store",
+    ".strip_prefix(\"/nix/store",
+    "Path::new(\"/nix/store",
+    "must reside inside /nix/store",
+    "immutable Nix store",
+];
+
+fn is_test_only_rust_file(rel: &str) -> bool {
+    rel.contains("/tests/")
+        || rel.ends_with("/tests.rs")
+        || rel.ends_with("tests.rs")
+        || rel.ends_with("/fixture.rs")
+        || rel.ends_with("/contentselections.rs")
+        || rel.ends_with("/test_support.rs")
+}
+
+fn collect_rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> core::result::Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|err| format!("cannot read dir {}: {err}", dir.display()))?;
+    for entry in entries {
+        let path = entry.map_err(|err| format!("cannot read dir entry: {err}"))?.path();
+        if path.is_dir() {
+            collect_rust_files(&path, out)?;
+        } else if path.extension().and_then(std::ffi::OsStr::to_str) == Some("rs") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn ratchet_no_ad_hoc_nix_store_admission_checks_outside_narrow_waist() -> core::result::Result<(), String> {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let workspace_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .ok_or_else(|| String::from("cannot locate workspace root from CARGO_MANIFEST_DIR"))?;
+
+    // Ensure every declared narrow-waist module exists and admits both /mantle/store and /nix/store.
+    for waist_rel in NARROW_WAIST_STORE_FILES {
+        let waist_path = workspace_root.join(waist_rel);
+        let content = std::fs::read_to_string(&waist_path)
+            .map_err(|err| format!("cannot read narrow-waist file {}: {err}", waist_path.display()))?;
+        assert!(content.contains("/mantle/store/"), "narrow-waist {waist_rel} must admit /mantle/store/");
+        assert!(content.contains("/nix/store/"), "narrow-waist {waist_rel} must admit /nix/store/");
+    }
+
+    let mut files = Vec::new();
+    let crates_dir = workspace_root.join("crates");
+    let crates_entries =
+        std::fs::read_dir(&crates_dir).map_err(|err| format!("cannot read {}: {err}", crates_dir.display()))?;
+    for entry in crates_entries {
+        let crate_src = entry.map_err(|err| format!("cannot read crates entry: {err}"))?.path().join("src");
+        if crate_src.is_dir() {
+            collect_rust_files(&crate_src, &mut files)?;
+        }
+    }
+    let root_src = workspace_root.join("src");
+    if root_src.is_dir() {
+        collect_rust_files(&root_src, &mut files)?;
+    }
+    files.sort();
+
+    let mut violations = Vec::new();
+    for file in files {
+        let rel = file
+            .strip_prefix(workspace_root)
+            .map_err(|err| format!("strip_prefix failed: {err}"))?
+            .to_str()
+            .ok_or_else(|| format!("non-utf8 path {}", file.display()))?
+            .replace('\\', "/");
+        if NARROW_WAIST_STORE_FILES.contains(&rel.as_str()) || is_test_only_rust_file(&rel) {
+            continue;
+        }
+        let content = std::fs::read_to_string(&file).map_err(|err| format!("cannot read {}: {err}", file.display()))?;
+        let prod_portion = content.split("#[cfg(test)]").next().unwrap_or(&content);
+        for (idx, line) in prod_portion.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("//") {
+                continue;
+            }
+            for pattern in FORBIDDEN_RAW_NIX_PATTERNS {
+                if trimmed.contains(pattern) {
+                    violations.push(format!("{rel}:{} matched `{pattern}`: {trimmed}", idx + 1));
+                }
+            }
+        }
+    }
+
+    assert!(
+        violations.is_empty(),
+        "found ad-hoc hardcoded /nix/store admission checks outside narrow-waist store_path modules:\n{}",
+        violations.join("\n")
+    );
+    Ok(())
+}
