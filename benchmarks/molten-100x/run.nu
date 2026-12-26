@@ -6,9 +6,13 @@ def find_nickel [] {
     if not ($direct | is-empty) {
         return $direct
     }
-    let store_bins = (glob "/nix/store/*nickel*/bin/nickel" | sort | reverse)
-    if not ($store_bins | is-empty) {
-        return ($store_bins | first)
+    for root in ["/mantle/store", "/nix/store"] {
+        if ($root | path exists) {
+            let store_bins = (glob ($root | path join "*nickel*/bin/nickel") | sort | reverse)
+            if not ($store_bins | is-empty) {
+                return ($store_bins | first)
+            }
+        }
     }
     ""
 }
@@ -18,7 +22,8 @@ def run_nickel [args: list<string>] {
     if not ($bin | is-empty) {
         ^$bin ...$args | complete
     } else {
-        ^nix develop --option builders "" -c nickel ...$args | complete
+        let mantle_shell = ($env.CURRENT_FILE | path dirname | path dirname | path dirname | path join "scripts" "mantle_shell.nu")
+        ^nu $mantle_shell --exec nickel ...$args | complete
     }
 }
 
