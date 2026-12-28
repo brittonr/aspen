@@ -954,7 +954,7 @@ mod tests {
 
         // Removing extra file allows clean teardown.
         std::fs::remove_file(leaf_path.join("cgroup.procs")).expect("remove extra");
-        assert_eq!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").expect("teardown"), true);
+        assert!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").expect("teardown"));
         assert!(!leaf_path.exists());
 
         // Ancestor symlink MUST be rejected fail-closed.
