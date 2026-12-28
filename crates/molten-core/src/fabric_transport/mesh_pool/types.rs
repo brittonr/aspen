@@ -234,7 +234,7 @@ impl MeshAlpn {
     }
 
     pub fn mesh_pool_v2() -> Self {
-        Self(MESH_POOL_ALPN.to_string())
+        Self(MESH_POOL_V2_ALPN.to_string())
     }
 
     pub fn as_str(&self) -> &str {
@@ -242,7 +242,7 @@ impl MeshAlpn {
     }
 
     pub fn is_mesh_pool_v2(&self) -> bool {
-        self.0 == MESH_POOL_ALPN
+        self.0 == MESH_POOL_V2_ALPN
     }
 }
 

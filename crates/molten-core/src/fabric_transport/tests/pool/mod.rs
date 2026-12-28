@@ -41,7 +41,7 @@ fn mesh_pool_profile() -> TransportProfile {
 
 fn mesh_pool_descriptor(generation: u64) -> ProtocolDescriptor {
     let mut desc = descriptor(generation, false);
-    desc.alpn = MESH_POOL_ALPN.to_string();
+    desc.alpn = MESH_POOL_V2_ALPN.to_string();
     desc.protocol_id = "mesh-pool-v2".to_string();
     desc.version = "v2".to_string();
     desc

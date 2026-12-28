@@ -31,7 +31,7 @@ pub fn validate_mesh_pool_profile(
     protocol: &crate::fabric_transport::ProtocolDescriptor,
     bounds: &MeshPoolBounds,
 ) -> Result<(), MeshPoolIssue> {
-    if profile.profile_id != MESH_POOL_PROFILE_ID || protocol.alpn != MESH_POOL_ALPN {
+    if profile.profile_id != MESH_POOL_PROFILE_ID || protocol.alpn != MESH_POOL_V2_ALPN {
         return Err(MeshPoolIssue::MixedProfileRejected);
     }
     if crate::fabric_transport::validate_transport_profile(profile).is_err()

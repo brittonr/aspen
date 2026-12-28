@@ -24,7 +24,7 @@ pub use receipts::*;
 pub use types::*;
 
 pub const MESH_POOL_PROFILE_ID: &str = "molten-iroh-mesh-pool-v2";
-pub const MESH_POOL_ALPN: &str = "molten/mesh-pool/2";
+pub const MESH_POOL_V2_ALPN: &str = "molten/mesh-pool/2";
 pub const MESH_POOL_SCHEMA: &str = "molten.fabric.transport.mesh-pool.v2";
 pub const LEGACY_ECHO_ALPN: &str = "molten/echo/1";
 
