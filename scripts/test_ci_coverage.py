@@ -642,12 +642,29 @@ class ForbiddenSuppressionsTests(Fixture):
         self.assertEqual(self.check(), (1, ["forbidden-suppression:src/lib.rs:11:numeric_units"]))
 
     def test_lint_flag_overrides_and_non_workspace_crates_are_ignored(self):
-        write(self.root, "src/lib.rs", "#[allow(tigerstyle::no_unwrap)]\npub fn f() {}\n")
+        write(self.root, "src/lib.rs", "#[allow(tigerstyle::ambient_clock)]\npub fn f() {}\n")
         write(self.root, "crates/aspen-stray/src/lib.rs", "#[allow(tigerstyle::no_panic)]\npub fn stray() {}\n")
         self.assertEqual(self.check(), (0, []))
         self.assertEqual(
-            self.check("--lint", "tigerstyle::no_unwrap"),
-            (1, ["forbidden-suppression:src/lib.rs:1:no_unwrap"]),
+            self.check("--lint", "tigerstyle::ambient_clock"),
+            (1, ["forbidden-suppression:src/lib.rs:1:ambient_clock"]),
+        )
+
+    def test_no_unwrap_and_unbounded_collection_growth_banned_by_default(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            "#[allow(tigerstyle::no_unwrap)]\n#[allow(tigerstyle::unbounded_collection_growth)]\npub fn f() {}\n",
+        )
+        self.assertEqual(
+            self.check(),
+            (
+                1,
+                [
+                    "forbidden-suppression:src/lib.rs:1:no_unwrap",
+                    "forbidden-suppression:src/lib.rs:2:unbounded_collection_growth",
+                ],
+            ),
         )
 
 

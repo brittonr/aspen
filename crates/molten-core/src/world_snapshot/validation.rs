@@ -89,9 +89,14 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
         issues.push(SnapshotIssue::ChildBoundExceeded);
     }
     let mut overlays = BTreeSet::new();
+    let mut record = |issue| {
+        if !issues.contains(&issue) {
+            issues.push(issue);
+        }
+    };
     for child in &request.children {
-        if child.parent_ref != request.parent_ref && !issues.contains(&SnapshotIssue::ParentMismatch) {
-            issues.push(SnapshotIssue::ParentMismatch);
+        if child.parent_ref != request.parent_ref {
+            record(SnapshotIssue::ParentMismatch);
         }
         let child_overlays = [
             &child.memory_overlay,
@@ -99,22 +104,17 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
             &child.disk_overlay,
             &child.endpoint_overlay,
         ];
-        if child_overlays.iter().any(|identity| identity.0.is_empty())
-            && !issues.contains(&SnapshotIssue::PartialOverlaySet)
-        {
-            issues.push(SnapshotIssue::PartialOverlaySet);
+        if child_overlays.iter().any(|id| id.0.is_empty()) {
+            record(SnapshotIssue::PartialOverlaySet);
         }
         if child_overlays
             .iter()
-            .any(|identity| identity.0.len() > MAX_OVERLAY_IDENTITY_BYTES || identity.0.chars().any(char::is_control))
-            && !issues.contains(&SnapshotIssue::InvalidOverlayIdentity)
+            .any(|id| id.0.len() > MAX_OVERLAY_IDENTITY_BYTES || id.0.chars().any(char::is_control))
         {
-            issues.push(SnapshotIssue::InvalidOverlayIdentity);
+            record(SnapshotIssue::InvalidOverlayIdentity);
         }
-        for identity in child_overlays {
-            if !overlays.insert(identity.clone()) && !issues.contains(&SnapshotIssue::OverlayCollision) {
-                issues.push(SnapshotIssue::OverlayCollision);
-            }
+        if child_overlays.into_iter().any(|id| !overlays.insert(id.clone())) {
+            record(SnapshotIssue::OverlayCollision);
         }
     }
     issues.sort();
@@ -140,7 +140,7 @@ fn validate_components(descriptor: &SnapshotDescriptor, issues: &mut Vec<Snapsho
         }
         if component.identity.is_empty() {
             issues.push(SnapshotIssue::EmptyIdentity);
-        } else if !valid_content_identity(&component.identity) {
+        } else if !crate::shared::is_canonical_blake3_ref(&component.identity) {
             issues.push(SnapshotIssue::InvalidContentIdentity);
         }
         let expected_owner = match (descriptor.class, component.kind) {
@@ -205,7 +205,7 @@ fn cohort_map<'a>(
     for fact in facts {
         if fact.identity.is_empty() {
             issues.push(SnapshotIssue::EmptyIdentity);
-        } else if !valid_content_identity(&fact.identity) {
+        } else if !crate::shared::is_canonical_blake3_ref(&fact.identity) {
             issues.push(SnapshotIssue::InvalidContentIdentity);
         }
         if !required.contains(&fact.kind) {
@@ -252,7 +252,7 @@ pub fn validate_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<(), Vec<Sn
         receipt.clone_plan_ref.as_deref(),
         receipt.current_admission_ref.as_deref(),
     ];
-    if refs.into_iter().flatten().any(|reference| !valid_content_identity(reference)) {
+    if refs.into_iter().flatten().any(|reference| !crate::shared::is_canonical_blake3_ref(reference)) {
         issues.push(SnapshotIssue::InvalidContentIdentity);
     }
     if receipt.issues.len() > MAX_SNAPSHOT_RECEIPT_ISSUES
@@ -276,14 +276,6 @@ pub fn validate_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<(), Vec<Sn
     issues.sort();
     issues.dedup();
     if issues.is_empty() { Ok(()) } else { Err(issues) }
-}
-
-fn valid_content_identity(value: &str) -> bool {
-    const BLAKE3_PREFIX: &str = "blake3:";
-    const BLAKE3_HEX_LENGTH: usize = 64;
-    value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
-        hex.len() == BLAKE3_HEX_LENGTH && hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
 }
 
 fn verdict(issues: &[SnapshotIssue]) -> CompatibilityVerdict {

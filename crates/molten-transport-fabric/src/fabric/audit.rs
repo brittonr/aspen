@@ -5,7 +5,6 @@
     allow(
         tigerstyle::path_segment_repetition,
         tigerstyle::bool_naming,
-        tigerstyle::unbounded_collection_growth,
         reason = "the bounded architecture auditor reports source-path categories and established Rust file names"
     )
 )]
@@ -49,48 +48,51 @@ const CONCRETE_ADAPTER_TOKENS: &[&str] = &[
 // r[impl molten.modularity.fabric_boundary.enforcement.raw_error]
 // r[impl molten.modularity.fabric_boundary.enforcement.construction]
 pub fn audit_fabric_boundaries(files: &[FabricSource<'_>]) -> Vec<FabricBoundaryIssue> {
-    let mut issues = Vec::new();
-    for file in files {
-        let normalized = file.path.replace('\\', "/");
-        let adapter = normalized.ends_with("/adapters.rs");
-        let port = normalized.ends_with("/ports.rs");
-        let pure_core = normalized.contains("crates/molten-core/") || normalized.contains("/core/");
+    files.iter().flat_map(audit_file_boundaries).collect()
+}
 
-        if adapter && file.text.contains("pub trait ") {
-            issues.push(FabricBoundaryIssue::AdapterOwnsPort {
-                path: normalized.clone(),
-            });
+fn audit_file_boundaries<'a>(file: &'a FabricSource<'a>) -> impl Iterator<Item = FabricBoundaryIssue> + 'a {
+    let normalized = file.path.replace('\\', "/");
+    let adapter = normalized.ends_with("/adapters.rs");
+    let port = normalized.ends_with("/ports.rs");
+    let pure_core = normalized.contains("crates/molten-core/") || normalized.contains("/core/");
+
+    let adapter_owns_port =
+        (adapter && file.text.contains("pub trait ")).then(|| FabricBoundaryIssue::AdapterOwnsPort {
+            path: normalized.clone(),
+        });
+    let raw_port_error = (port && has_raw_string_result(file.text)).then(|| FabricBoundaryIssue::RawPortError {
+        path: normalized.clone(),
+    });
+    let policy_duplicated = (adapter && file.text.contains("fn adapter_policy_decision")).then(|| {
+        FabricBoundaryIssue::PolicyDuplicatedInAdapter {
+            path: normalized.clone(),
         }
-        if port && has_raw_string_result(file.text) {
-            issues.push(FabricBoundaryIssue::RawPortError {
-                path: normalized.clone(),
-            });
-        }
-        if adapter && file.text.contains("fn adapter_policy_decision") {
-            issues.push(FabricBoundaryIssue::PolicyDuplicatedInAdapter {
-                path: normalized.clone(),
-            });
-        }
-        if pure_core {
-            for token in HOST_EFFECT_TOKENS {
-                if file.text.contains(token) {
-                    issues.push(FabricBoundaryIssue::HostEffectInCore {
-                        path: normalized.clone(),
-                        token: (*token).to_string(),
-                    });
-                }
+    });
+    let host_effects = pure_core.then(|| {
+        let path = normalized.clone();
+        HOST_EFFECT_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
+            FabricBoundaryIssue::HostEffectInCore {
+                path: path.clone(),
+                token: (*token).to_string(),
             }
-            for token in CONCRETE_ADAPTER_TOKENS {
-                if file.text.contains(token) {
-                    issues.push(FabricBoundaryIssue::ConcreteAdapterInCore {
-                        path: normalized.clone(),
-                        token: (*token).to_string(),
-                    });
-                }
+        })
+    });
+    let concrete_adapters = pure_core.then(move || {
+        CONCRETE_ADAPTER_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
+            FabricBoundaryIssue::ConcreteAdapterInCore {
+                path: normalized.clone(),
+                token: (*token).to_string(),
             }
-        }
-    }
-    issues
+        })
+    });
+
+    adapter_owns_port
+        .into_iter()
+        .chain(raw_port_error)
+        .chain(policy_duplicated)
+        .chain(host_effects.into_iter().flatten())
+        .chain(concrete_adapters.into_iter().flatten())
 }
 
 fn has_raw_string_result(text: &str) -> bool {

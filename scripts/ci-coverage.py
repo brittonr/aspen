@@ -86,8 +86,7 @@ OCTET_INDEX_LINE = re.compile(
     r"^\s*F\d+\s+(?P<lint>[a-z_]+)\s+(?P<crate>[A-Za-z0-9_-]+)\s+(?P<file>\S+?):(?P<line>\d+)\s*$"
 )
 # Tier 1/2/3 bug-class lints locked at zero suppressions across workspace Rust sources.
-# Keep sorted; append newly burned-down lints (e.g., `no_unwrap`, `unbounded_collection_growth`)
-# once they reach zero across the workspace.
+# Keep sorted; append newly burned-down lints once they reach zero across the workspace.
 FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
     "ambient_env",
     "ambient_random",
@@ -96,11 +95,13 @@ FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
     "foreign_enum_catch_all",
     "ignored_result",
     "no_panic",
+    "no_unwrap",
     "numeric_units",
     "platform_dependent_cast",
     "raw_arithmetic_overflow",
     "sentinel_fallback",
     "state_machine_exhaustiveness",
+    "unbounded_collection_growth",
     "unchecked_narrowing",
     "usize_in_public_api",
 )
