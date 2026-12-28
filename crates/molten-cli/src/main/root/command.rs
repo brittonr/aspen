@@ -15,6 +15,18 @@ pub(super) enum Top {
     /// Strictly read-only cluster, Raft, workload, and vault observability view.
     #[command(name = "top")]
     Dashboard(crate::cli_top::TopArgs),
+    /// Strictly read-only node state-root status via `NodeStateView` (zero writes).
+    Status(crate::cli_status::StatusArgs),
+    /// Flight-recorder capsule capture and offline empty-root time-travel debugger.
+    Trace {
+        #[command(subcommand)]
+        command: crate::cli_trace::TraceCommand,
+    },
+    /// Network and observability configuration verifiers (`verify net`).
+    Verify {
+        #[command(subcommand)]
+        command: crate::cli_verify::VerifyCommand,
+    },
     /// Live hardware compute offers, reservations, and strictly read-only capacity dashboard.
     Compute {
         #[command(subcommand)]

@@ -57,6 +57,9 @@ pub(crate) fn run() -> molten::failures::Result<()> {
         }
         Some(command::Top::Dev { command }) => crate::cli_dev::run(command),
         Some(command::Top::Dashboard(args)) => crate::cli_top::run(args),
+        Some(command::Top::Status(args)) => crate::cli_status::run(args),
+        Some(command::Top::Trace { command }) => crate::cli_trace::run(command),
+        Some(command::Top::Verify { command }) => crate::cli_verify::run(command),
         Some(command::Top::Compute { command }) => crate::cli_compute::run(command),
         Some(command::Top::Cluster { command }) => crate::cli_cluster::run(command),
         Some(command::Top::Test { command }) => run_test_command(command),

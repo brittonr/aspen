@@ -39,6 +39,11 @@ pub use crate::cli::ops::compute::render_offers_text;
 mod cli_dev {
     pub(crate) use crate::cli::ops::dev::*;
 }
+mod cli_status {
+    pub(crate) use crate::cli::ops::status::*;
+}
+pub use crate::cli::ops::status::ReadonlyNodeStatus;
+pub use crate::cli::ops::status::inspect_node_status_readonly;
 mod cli_top {
     pub(crate) use crate::cli::ops::top::*;
 }
@@ -48,6 +53,18 @@ pub use crate::cli::ops::top::TopMemberRole;
 pub use crate::cli::ops::top::TopVaultStatus;
 pub use crate::cli::ops::top::inspect_state_root_readonly;
 pub use crate::cli::ops::top::render_aspen_top;
+mod cli_trace {
+    pub(crate) use crate::cli::ops::trace::*;
+}
+pub use crate::cli::ops::trace::TraceCapsuleKindArg;
+pub use crate::cli::ops::trace::TraceDebugReport;
+pub use crate::cli::ops::trace::run_trace_debug_file;
+pub use crate::cli::ops::trace::seal_recorder_capsule_to_file;
+mod cli_verify {
+    pub(crate) use crate::cli::ops::verify::*;
+}
+pub use crate::cli::ops::verify::VerifyNetReport;
+pub use crate::cli::ops::verify::verify_network_bind;
 mod cli_coordination {
     pub(crate) use crate::cli::workflow::coordination::*;
 }

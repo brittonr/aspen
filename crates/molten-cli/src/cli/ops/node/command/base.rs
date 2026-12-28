@@ -139,6 +139,9 @@ pub(crate) struct Status {
     /// Canonical EACCES-before-open attempt evidence, written outside state_root.
     #[arg(long)]
     pub(crate) failure_receipt_out: Option<std::path::PathBuf>,
+    /// Inspect `state_root` strictly read-only via `NodeStateView` without writing any files.
+    #[arg(long)]
+    pub(crate) read_only: bool,
 }
 
 /// Read the node's control deliveries, pending requests, and processed

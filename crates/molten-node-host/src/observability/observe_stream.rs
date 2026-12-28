@@ -1,0 +1,203 @@
+//! Authenticated read-only `molten/observe/1` subscription hub with delivery-boundary grant
+//! fencing and bounded slow-watcher eviction.
+//!
+//! Every queued frame release verifies grant currentness and revocation atomically IMMEDIATELY
+//! before dequeuing/sending so revoking a grant with observations already buffered emits zero
+//! subsequently authorized releases and terminates the stream fail-closed.
+// r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
+
+use std::collections::BTreeMap;
+use std::collections::VecDeque;
+
+use super::ObserveGrant;
+use super::ObserveGrantFence;
+use super::ObserveStreamError;
+
+/// Canonical ALPN protocol identifier for live read-only Aspen observation streams.
+pub const OBSERVE_PROTOCOL_ALPN: &str = "molten/observe/1";
+/// Required scope for live `cluster top` observation streams.
+pub const SCOPE_CLUSTER_TOP: &str = "observe:cluster-top";
+/// Required scope for live `dataspace watch <pattern>` observation streams.
+pub const SCOPE_DATASPACE_WATCH: &str = "observe:dataspace-watch";
+/// Required scope for live `actor inspect <id>` observation streams.
+pub const SCOPE_ACTOR_INSPECT: &str = "observe:actor-inspect";
+/// Hard upper bound on queued frames per watcher before eviction.
+pub const MAX_WATCHER_QUEUE_FRAMES: usize = 512;
+
+/// Read-only live observation channel kind served over `molten/observe/1`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ObserveStreamKind {
+    ClusterTop,
+    DataspaceWatch { pattern: String },
+    ActorInspect { actor_id: String },
+}
+
+impl ObserveStreamKind {
+    #[must_use]
+    pub const fn required_scope(&self) -> &'static str {
+        match self {
+            Self::ClusterTop => SCOPE_CLUSTER_TOP,
+            Self::DataspaceWatch { .. } => SCOPE_DATASPACE_WATCH,
+            Self::ActorInspect { .. } => SCOPE_ACTOR_INSPECT,
+        }
+    }
+}
+
+/// One read-only observation frame buffered for delivery over `molten/observe/1`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObserveFrame {
+    pub sequence: u64,
+    pub kind: ObserveStreamKind,
+    pub payload: String,
+    pub recorded_at_ms: u64,
+}
+
+#[derive(Debug)]
+struct SubscriberSlot {
+    subscriber_id: u64,
+    kind: ObserveStreamKind,
+    grant: ObserveGrant,
+    queue_limit: usize,
+    queue: VecDeque<ObserveFrame>,
+    evicted: bool,
+    terminated: bool,
+}
+
+/// Publish result reporting deliveries and slow-watcher evictions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublishOutcome {
+    pub delivered_subscribers: u64,
+    pub evicted_subscriber_ids: Vec<u64>,
+}
+
+/// Bounded authenticated `molten/observe/1` stream hub enforcing per-scope admission, slow-watcher
+/// eviction, and delivery-boundary grant fencing on every frame release.
+// r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
+#[derive(Debug)]
+pub struct ObserveStreamHub {
+    fence: ObserveGrantFence,
+    next_subscriber_id: u64,
+    next_frame_sequence: u64,
+    subscribers: BTreeMap<u64, SubscriberSlot>,
+}
+
+impl ObserveStreamHub {
+    #[must_use]
+    pub fn new(fence: ObserveGrantFence) -> Self {
+        Self {
+            fence,
+            next_subscriber_id: 1,
+            next_frame_sequence: 1,
+            subscribers: BTreeMap::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn fence(&self) -> &ObserveGrantFence {
+        &self.fence
+    }
+
+    /// Authenticate and open a bounded read-only observation subscription.
+    ///
+    /// # Errors
+    /// Returns [`ObserveStreamError`] fail-closed if the grant is missing, revoked, stale,
+    /// expired, or lacks the exact scope required by `kind`.
+    pub fn subscribe(
+        &mut self,
+        kind: ObserveStreamKind,
+        grant: Option<&ObserveGrant>,
+        now_ms: u64,
+        queue_limit: usize,
+    ) -> Result<u64, ObserveStreamError> {
+        let grant = grant.ok_or(ObserveStreamError::MissingGrant)?;
+        let _gen = self.fence.verify_grant(grant, kind.required_scope(), now_ms)?;
+        let subscriber_id = self.next_subscriber_id;
+        self.next_subscriber_id = self.next_subscriber_id.saturating_add(1);
+        let bounded_limit = queue_limit.clamp(1, MAX_WATCHER_QUEUE_FRAMES);
+        self.subscribers.insert(subscriber_id, SubscriberSlot {
+            subscriber_id,
+            kind,
+            grant: grant.clone(),
+            queue_limit: bounded_limit,
+            queue: VecDeque::with_capacity(bounded_limit.min(32)),
+            evicted: false,
+            terminated: false,
+        });
+        Ok(subscriber_id)
+    }
+
+    /// Publish an observation frame to all matching active subscribers, cleanly evicting any slow
+    /// subscriber whose bounded queue would overflow.
+    pub fn publish(
+        &mut self,
+        kind: &ObserveStreamKind,
+        payload: impl Into<String>,
+        recorded_at_ms: u64,
+    ) -> PublishOutcome {
+        let sequence = self.next_frame_sequence;
+        self.next_frame_sequence = self.next_frame_sequence.saturating_add(1);
+        let frame = ObserveFrame {
+            sequence,
+            kind: kind.clone(),
+            payload: payload.into(),
+            recorded_at_ms,
+        };
+        let mut delivered = 0_u64;
+        let mut evicted_ids = Vec::new();
+        for slot in self.subscribers.values_mut() {
+            if slot.terminated || slot.evicted || &slot.kind != kind {
+                continue;
+            }
+            if slot.queue.len() >= slot.queue_limit {
+                slot.queue.clear();
+                slot.evicted = true;
+                slot.terminated = true;
+                evicted_ids.push(slot.subscriber_id);
+                continue;
+            }
+            slot.queue.push_back(frame.clone());
+            delivered = delivered.saturating_add(1);
+        }
+        PublishOutcome {
+            delivered_subscribers: delivered,
+            evicted_subscriber_ids: evicted_ids,
+        }
+    }
+
+    /// Release the next queued frame for `subscriber_id`, atomically re-verifying the subscriber's
+    /// grant against [`ObserveGrantFence`] IMMEDIATELY before dequeuing any buffered frame.
+    ///
+    /// # Errors
+    /// Returns [`ObserveStreamError`] on revocation, stale generation, expiry, slow-watcher
+    /// eviction, or unknown/terminated subscriber.
+    pub fn release_next_frame(
+        &mut self,
+        subscriber_id: u64,
+        now_ms: u64,
+    ) -> Result<Option<ObserveFrame>, ObserveStreamError> {
+        let slot = self
+            .subscribers
+            .get_mut(&subscriber_id)
+            .ok_or(ObserveStreamError::UnknownSubscriber(subscriber_id))?;
+        if slot.evicted {
+            return Err(ObserveStreamError::SlowWatcherEvicted {
+                subscriber_id,
+                queue_limit: slot.queue_limit,
+            });
+        }
+        if slot.terminated {
+            return Err(ObserveStreamError::StreamTerminated);
+        }
+        if let Err(error) = self.fence.verify_grant(&slot.grant, slot.kind.required_scope(), now_ms) {
+            slot.queue.clear();
+            slot.terminated = true;
+            return Err(error);
+        }
+        Ok(slot.queue.pop_front())
+    }
+
+    #[must_use]
+    pub fn queued_len(&self, subscriber_id: u64) -> usize {
+        self.subscribers.get(&subscriber_id).map_or(0, |slot| slot.queue.len())
+    }
+}

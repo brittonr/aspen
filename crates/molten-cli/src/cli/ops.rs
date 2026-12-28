@@ -13,5 +13,8 @@ pub(crate) mod plugin;
 pub(crate) mod prodsoak;
 pub(crate) mod reliability;
 pub(crate) mod sourcebinding;
+pub(crate) mod status;
 pub(crate) mod top;
+pub(crate) mod trace;
 pub(crate) mod traceability;
+pub(crate) mod verify;

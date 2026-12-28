@@ -79,7 +79,14 @@ pub(crate) fn status(input: super::command::base::Status) -> molten::failures::R
         health_out,
         receipt_out,
         failure_receipt_out,
+        read_only,
     } = input;
+    if read_only {
+        return crate::cli_status::run(crate::cli_status::StatusArgs {
+            state_root,
+            json: false,
+        });
+    }
     let status = match molten::daemon_core::status_local(&molten::daemon_core::StatusInput {
         state_root: &state_root,
     }) {

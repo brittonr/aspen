@@ -4,13 +4,28 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+pub mod hot_reload;
 pub mod nominal;
+pub mod nonce_store;
 #[cfg(test)]
 mod parity;
+pub mod state_view;
 #[cfg(test)]
 mod tests;
 
+pub use hot_reload::ActiveOperationalGrantSet;
+pub use hot_reload::OperationalGrantHub;
+pub use hot_reload::OperationalGrantWatcher;
+pub use hot_reload::StartupProductionDecision;
+pub use hot_reload::StartupProductionDecisionInput;
+pub use hot_reload::StartupProductionOutcome;
 pub use molten_actions::authority_kernel_failure;
+pub use nonce_store::DurableNonceStore;
+pub use nonce_store::NonceStoreError;
+pub use state_view::NamespaceReadView;
+pub use state_view::NodeStateSummary;
+pub use state_view::NodeStateView;
+pub use state_view::ReadonlyEntrySummary;
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
