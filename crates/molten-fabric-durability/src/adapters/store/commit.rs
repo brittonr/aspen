@@ -6,10 +6,23 @@
 //! (snapshot payload synchronized to disk before metadata/hard-state commit) and rejecting
 //! non-monotonic term/fencing-token regressions fail-closed.
 
+// r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
+
 mod apply;
+#[cfg(test)]
+mod batchtests;
+mod bounds;
+mod group;
 #[cfg(test)]
 mod tests;
 
+pub use self::bounds::MAX_DURABLE_STEP_APPENDS;
+pub use self::bounds::MAX_DURABLE_STEP_BYTES;
+pub use self::bounds::MAX_DURABLE_STEP_MUTATIONS;
+pub use self::bounds::validate_durable_step_batch;
+pub use self::group::ConsensusRoundDurability;
+pub use self::group::DurableStepBatch;
+pub use self::group::coalesce_step_batches;
 use crate::adapters::*;
 
 /// Persisted Raft-compatible consensus hard state and monotonic fencing boundary.

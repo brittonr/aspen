@@ -6,9 +6,16 @@ mod reopen;
 mod storage;
 mod types;
 
+pub use self::commit::ConsensusRoundDurability;
 pub use self::commit::DurableHardState;
+pub use self::commit::DurableStepBatch;
 pub use self::commit::GroupCommitBatch;
 pub use self::commit::GroupCommitReceipt;
+pub use self::commit::MAX_DURABLE_STEP_APPENDS;
+pub use self::commit::MAX_DURABLE_STEP_BYTES;
+pub use self::commit::MAX_DURABLE_STEP_MUTATIONS;
+pub use self::commit::coalesce_step_batches;
+pub use self::commit::validate_durable_step_batch;
 pub(in crate::adapters) use self::encoding::*;
 pub(in crate::adapters) use self::persist::*;
 pub use self::reconcile::DatabaseSource;

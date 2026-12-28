@@ -19,6 +19,7 @@ mod address;
 mod canonical;
 mod consumer;
 pub mod cross_process;
+pub mod mesh_shell;
 mod ports;
 mod shell;
 

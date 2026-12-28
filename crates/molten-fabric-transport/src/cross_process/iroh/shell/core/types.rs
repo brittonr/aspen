@@ -18,7 +18,7 @@ pub(in crate::cross_process::iroh) const CLEANUP_DOMAIN: &str = "molten.fabric.t
 /// its one admitted unicast IP, so the default cross-process profile stays loopback-only.
 #[derive(Clone)]
 pub struct EndpointCapability {
-    pub(in crate::cross_process::iroh) secret_key: iroh::SecretKey,
+    pub(crate) secret_key: iroh::SecretKey,
     pub(in crate::cross_process::iroh) capability_ref: String,
     pub(in crate::cross_process::iroh) unicast_bind: Option<UnicastBind>,
 }
