@@ -10,16 +10,24 @@ use crate::no_std_prelude::*;
 mod aggregation;
 mod audit;
 mod ebpf;
+mod limits;
 mod model;
+mod recorder;
 mod relay;
+mod scrubbing;
+mod stepper;
 mod validation;
 mod vitals;
 
 pub use aggregation::*;
 pub use audit::*;
 pub use ebpf::*;
+pub use limits::*;
 pub use model::*;
+pub use recorder::*;
 pub use relay::*;
+pub use scrubbing::*;
+pub use stepper::*;
 pub use validation::*;
 pub use vitals::*;
 

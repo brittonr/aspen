@@ -6,7 +6,9 @@ use super::*;
 use crate::no_std_prelude::*;
 
 mod exporting;
+mod replay;
 mod sweeps;
+mod telemetry;
 
 const SYNTHETIC_REF_CHUNK_HEX_CHARS: usize = 16;
 const SYNTHETIC_REF_CHUNK_REPETITIONS: usize = 4;

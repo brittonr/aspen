@@ -131,6 +131,27 @@ impl RuntimeEvent {
     pub fn event_ref(&self) -> String {
         canonical_hash(&self.to_value())
     }
+
+    /// Project a committed turn event into a deterministic causal index entry.
+    // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
+    pub fn causal_turn_entry(&self) -> Option<CausalTurnEntry> {
+        let RuntimeEvent::TurnCommitted {
+            actor,
+            cause,
+            event_refs,
+        } = self
+        else {
+            return None;
+        };
+        Some(CausalTurnEntry {
+            turn_ref: self.event_ref(),
+            actor: actor.clone(),
+            cause_kind: cause.as_str().to_string(),
+            actor_incarnation: cause.actor_incarnation().cloned(),
+            causal_parent_ref: cause.causal_parent_ref(),
+            event_refs: event_refs.clone(),
+        })
+    }
 }
 
 /// The facet, effect, admission and turn-boundary records.
@@ -160,11 +181,7 @@ fn lifecycle_value(event: &RuntimeEvent) -> PackedValue {
             actor,
             cause,
             event_refs,
-        } => record("runtime-event-turn-committed-v1", vec![
-            string(actor),
-            cause.to_value(),
-            record("event-refs", vec![refs_sequence(event_refs)]),
-        ]),
+        } => turn_committed_value(actor, cause, event_refs),
         RuntimeEvent::EffectRequest {
             effect,
             actor,
@@ -208,6 +225,21 @@ struct EffectRecord<'a> {
     sequence: u64,
     upper: Option<u64>,
     value: Option<u64>,
+}
+
+fn turn_committed_value(actor: &str, cause: &RuntimeTurnCause, event_refs: &[String]) -> PackedValue {
+    let mut fields = vec![
+        string(actor),
+        cause.to_value(),
+        record("event-refs", vec![refs_sequence(event_refs)]),
+    ];
+    if let Some(incarnation) = cause.actor_incarnation() {
+        fields.push(incarnation.to_value());
+    }
+    if let Some(parent_ref) = cause.causal_parent_ref() {
+        fields.push(parent_ref.to_value());
+    }
+    record("runtime-event-turn-committed-v1", fields)
 }
 
 /// The effect request and response records, which carry `upper` and `value` only when present.

@@ -7,6 +7,7 @@ pub mod causality;
 #[doc(hidden)]
 pub mod command;
 pub mod events;
+pub mod provenance;
 pub mod records;
 
 pub use causality::RuntimeCauseIssue;
@@ -14,6 +15,13 @@ pub use causality::RuntimeTurnCause;
 pub use causality::TaskReleaseReason;
 pub use command::RuntimeStep;
 pub use events::RuntimeEvent;
+pub use provenance::ActorIncarnation;
+pub use provenance::CAUSAL_PARENT_REF_BYTES;
+pub use provenance::CausalParentRef;
+pub use provenance::CausalTurnEntry;
+pub use provenance::IndexedTurnCause;
+pub use provenance::MAX_ACTOR_INCARNATION_BYTES;
+pub use provenance::TurnCausalIndex;
 pub use records::RuntimeAssertion;
 pub use records::RuntimeFacet;
 pub use records::RuntimeMessage;
@@ -107,3 +115,6 @@ pub enum TurnAction {
     FacetCreate(RuntimeFacet),
     FacetStop(String),
 }
+
+#[cfg(test)]
+mod tests;

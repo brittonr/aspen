@@ -6,6 +6,7 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
+use super::provenance::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -46,10 +47,20 @@ pub enum RuntimeCauseIssue {
     UnknownCause(String),
     UnknownReleaseReason(String),
     DescriptionTooLong { actual: usize, maximum: usize },
+    EmptyActorIncarnation,
+    ActorIncarnationTooLong { maximum: u32 },
+    MalformedActorIncarnation(String),
+    InvalidCausalParentRefLength { expected: u32 },
+    MalformedCausalParentRef(String),
+    ZeroCausalParentRef,
+    EmptyCausalIndex,
+    NestedCausalIndex,
+    InvalidW3cTraceParent,
 }
 
 /// The closed cause vocabulary of a committed turn.
 // r[impl molten.runtime_spine.turn_causality]
+// r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeTurnCause {
     /// The turn that released this work, by turn ref.
@@ -70,18 +81,13 @@ pub enum RuntimeTurnCause {
     },
     /// An input outside the runtime model, with a bounded description.
     External { description: String },
+    /// Any closed turn cause bound to an actor incarnation and/or cross-node `CausalParentRef`.
+    Indexed(Box<IndexedTurnCause>),
 }
 
 impl RuntimeTurnCause {
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::PriorTurn { .. } => "prior-turn",
-            Self::Cleanup => "cleanup",
-            Self::LinkedTaskRelease { .. } => "linked-task-release",
-            Self::PeriodicActivation { .. } => "periodic-activation",
-            Self::Delay { .. } => "delay",
-            Self::External { .. } => "external",
-        }
+    pub fn as_str(&self) -> &'static str {
+        base_cause_str(self.base_cause())
     }
 
     /// The external cause for an input outside the runtime model.
@@ -91,25 +97,77 @@ impl RuntimeTurnCause {
         }
     }
 
+    /// Bind optional actor incarnation and cross-node causal parent metadata onto this cause.
+    pub fn with_causal_index(
+        self,
+        actor_incarnation: Option<ActorIncarnation>,
+        causal_parent_ref: Option<CausalParentRef>,
+    ) -> Result<Self, RuntimeCauseIssue> {
+        let base = match self {
+            Self::Indexed(indexed) => indexed.base_cause().clone(),
+            other => other,
+        };
+        let index = TurnCausalIndex {
+            actor_incarnation,
+            causal_parent_ref,
+        };
+        if index.is_empty() {
+            return Ok(base);
+        }
+        Ok(Self::Indexed(Box::new(IndexedTurnCause::new(base, index)?)))
+    }
+
+    /// Attach or replace the actor incarnation identity on this cause.
+    pub fn with_actor_incarnation(self, actor_incarnation: ActorIncarnation) -> Result<Self, RuntimeCauseIssue> {
+        let existing_parent = self.causal_parent_ref();
+        self.with_causal_index(Some(actor_incarnation), existing_parent)
+    }
+
+    /// Attach or replace the cross-node causal parent ref on this cause.
+    pub fn with_causal_parent_ref(self, causal_parent_ref: CausalParentRef) -> Result<Self, RuntimeCauseIssue> {
+        let existing_incarnation = self.actor_incarnation().cloned();
+        self.with_causal_index(existing_incarnation, Some(causal_parent_ref))
+    }
+
+    /// Underlying closed cause without causal index metadata.
+    pub fn base_cause(&self) -> &Self {
+        match self {
+            Self::Indexed(indexed) => indexed.base_cause(),
+            other => other,
+        }
+    }
+
+    /// Optional actor incarnation bound to this cause.
+    pub fn actor_incarnation(&self) -> Option<&ActorIncarnation> {
+        self.causal_index().and_then(|index| index.actor_incarnation.as_ref())
+    }
+
+    /// Optional cross-node 32-byte causal parent reference bound to this cause.
+    pub fn causal_parent_ref(&self) -> Option<CausalParentRef> {
+        self.causal_index().and_then(|index| index.causal_parent_ref)
+    }
+
+    /// Optional causal index bundle attached to this cause.
+    pub fn causal_index(&self) -> Option<&TurnCausalIndex> {
+        match self {
+            Self::Indexed(indexed) => Some(indexed.index()),
+            Self::PriorTurn { .. }
+            | Self::Cleanup
+            | Self::LinkedTaskRelease { .. }
+            | Self::PeriodicActivation { .. }
+            | Self::Delay { .. }
+            | Self::External { .. } => None,
+        }
+    }
+
     /// The canonical cause record.
     pub fn to_value(&self) -> PackedValue {
-        let mut fields = vec![string(self.as_str())];
-        match self {
-            Self::PriorTurn { turn_ref } => fields.push(string(turn_ref)),
-            Self::Cleanup => {}
-            Self::LinkedTaskRelease { task_ref, reason } => {
-                fields.push(string(task_ref));
-                fields.push(string(reason.as_str()));
-            }
-            Self::PeriodicActivation { period_ticks } => fields.push(u64_value(*period_ticks)),
-            Self::Delay {
-                causing_turn_ref,
-                amount_ticks,
-            } => {
-                fields.push(string(causing_turn_ref));
-                fields.push(u64_value(*amount_ticks));
-            }
-            Self::External { description } => fields.push(string(description)),
+        let mut fields = base_cause_fields(self.base_cause());
+        if let Some(incarnation) = self.actor_incarnation() {
+            fields.push(incarnation.to_value());
+        }
+        if let Some(parent_ref) = self.causal_parent_ref() {
+            fields.push(parent_ref.to_value());
         }
         record(CAUSE_LABEL, fields)
     }
@@ -123,14 +181,53 @@ impl RuntimeTurnCause {
             .and_then(PackedValue::as_str)
             .ok_or_else(|| malformed("the turn cause kind is unreadable"))?;
         let arity = cause_arity(kind)?;
-        if fields.len() != arity {
+        if fields.len() < arity {
             let field_count = fields.len();
             return Err(RuntimeCauseIssue::MalformedCause(format!(
                 "the {kind} cause has {field_count} fields, expected {arity}"
             )));
         }
-        decode_cause(kind, fields)
+        let base = decode_cause(kind, &fields[..arity])?;
+        if fields.len() == arity {
+            return Ok(base);
+        }
+        let index = decode_trailing_causal_index(&fields[arity..])?;
+        Ok(Self::Indexed(Box::new(IndexedTurnCause::new(base, index)?)))
     }
+}
+
+fn base_cause_str(cause: &RuntimeTurnCause) -> &'static str {
+    match cause {
+        RuntimeTurnCause::PriorTurn { .. } => "prior-turn",
+        RuntimeTurnCause::Cleanup => "cleanup",
+        RuntimeTurnCause::LinkedTaskRelease { .. } => "linked-task-release",
+        RuntimeTurnCause::PeriodicActivation { .. } => "periodic-activation",
+        RuntimeTurnCause::Delay { .. } => "delay",
+        RuntimeTurnCause::External { .. } | RuntimeTurnCause::Indexed(_) => "external",
+    }
+}
+
+fn base_cause_fields(cause: &RuntimeTurnCause) -> Vec<PackedValue> {
+    let mut fields = vec![string(base_cause_str(cause))];
+    match cause {
+        RuntimeTurnCause::PriorTurn { turn_ref } => fields.push(string(turn_ref)),
+        RuntimeTurnCause::Cleanup => {}
+        RuntimeTurnCause::LinkedTaskRelease { task_ref, reason } => {
+            fields.push(string(task_ref));
+            fields.push(string(reason.as_str()));
+        }
+        RuntimeTurnCause::PeriodicActivation { period_ticks } => fields.push(u64_value(*period_ticks)),
+        RuntimeTurnCause::Delay {
+            causing_turn_ref,
+            amount_ticks,
+        } => {
+            fields.push(string(causing_turn_ref));
+            fields.push(u64_value(*amount_ticks));
+        }
+        RuntimeTurnCause::External { description } => fields.push(string(description)),
+        RuntimeTurnCause::Indexed(_) => {}
+    }
+    fields
 }
 
 fn malformed(message: &str) -> RuntimeCauseIssue {
