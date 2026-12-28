@@ -427,6 +427,8 @@ molten-spacewasm = { overflow-checks = true }
 molten-transport-fabric = { overflow-checks = true }
 molten-vault-core = { overflow-checks = true }
 molten-vault-shell = { overflow-checks = true }
+molten-vcs-core = { overflow-checks = true }
+molten-vcs-shell = { overflow-checks = true }
 molten-wasm-policy-core = { overflow-checks = true }
 molten-world-commit-merge = { overflow-checks = true }
 molten-world-head = { overflow-checks = true }
