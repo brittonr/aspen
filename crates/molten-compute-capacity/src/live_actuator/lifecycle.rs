@@ -1,0 +1,220 @@
+//! Reservation activation, release, observation, and lease-expiry reaping for
+//! [`super::LiveComputeActuator`].
+
+use molten_core::compute_capacity::ActivationEvidence;
+use molten_core::compute_capacity::Allocation;
+use molten_core::compute_capacity::BackendReleaseEvidence;
+use molten_core::compute_capacity::EnforcementStrength;
+use molten_core::compute_capacity::MAX_ITEMS;
+use molten_node_host::compute_agent::host_fs;
+
+use super::LiveComputeActuator;
+use super::refused;
+use super::types::ActiveRecord;
+use crate::ports::BackendIssue;
+use crate::ports::ComputeBackendPort;
+
+impl LiveComputeActuator {
+    /// Advance monotonic clock to `now_epoch` and automatically tear down every active reservation
+    /// whose `valid_until <= now_epoch`, returning deterministic [`BackendReleaseEvidence`] only
+    /// for reservations whose teardown succeeded.
+    ///
+    /// If cgroup teardown fails for an expired reservation, it remains active and locked so
+    /// capacity is never silently recycled while OS isolation still holds resources.
+    pub fn reap_expired_reservations(&mut self, now_epoch: u64) -> Vec<BackendReleaseEvidence> {
+        if now_epoch > self.config.current_epoch {
+            self.config.current_epoch = now_epoch;
+        }
+        let expired_ids: Vec<String> = self
+            .active
+            .iter()
+            .filter_map(|(id, rec)| {
+                if rec.allocation.valid_until <= self.config.current_epoch {
+                    Some(id.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        let mut reaped = Vec::with_capacity(expired_ids.len());
+        for id in expired_ids {
+            if let Ok(evidence) = self.teardown_active(&id, "expired") {
+                reaped.push(evidence);
+            }
+        }
+        reaped
+    }
+
+    fn teardown_active(&mut self, allocation_id: &str, reason: &str) -> Result<BackendReleaseEvidence, BackendIssue> {
+        let cgroup_name = self
+            .active
+            .get(allocation_id)
+            .map(|rec| rec.plan.cgroup_name.clone())
+            .ok_or_else(|| refused(format!("unknown allocation {allocation_id} for teardown")))?;
+
+        // Fail closed BEFORE mutating locks or accounting if cgroup v2 teardown fails.
+        if let Some(base) = &self.config.cgroup_root
+            && let Err(err) = host_fs::teardown_cgroup_v2(base, &cgroup_name)
+        {
+            return Err(BackendIssue {
+                message: format!("failed to tear down cgroup v2 leaf {cgroup_name}: {err}"),
+                has_possible_effect: true,
+            });
+        }
+
+        let Some(rec) = self.active.remove(allocation_id) else {
+            return Err(refused(format!("allocation {allocation_id} disappeared before teardown")));
+        };
+        for lock_key in &rec.plan.exclusive_device_locks {
+            if self.exclusive_locks.get(lock_key).map(String::as_str) == Some(allocation_id) {
+                let _ = self.exclusive_locks.remove(lock_key);
+            }
+        }
+        for claim in &rec.allocation.claims {
+            if let Some(used) = self.pool_allocated.get_mut(&claim.pool_id) {
+                *used = used.saturating_sub(claim.quantity);
+                if *used == 0 {
+                    let _ = self.pool_allocated.remove(&claim.pool_id);
+                }
+            }
+        }
+        let evidence = BackendReleaseEvidence {
+            allocation_id: rec.allocation.id.clone(),
+            owner_generation: rec.allocation.owner_generation,
+            backend_ref: format!(
+                "live-actuator:rel:{reason}:{}:g{}",
+                rec.allocation.id, rec.allocation.owner_generation
+            ),
+            is_released: true,
+            enforcement: EnforcementStrength::BackendFenced,
+        };
+        self.record_retired_release(rec.allocation.id, evidence.clone());
+        Ok(evidence)
+    }
+
+    fn record_retired_release(&mut self, allocation_id: String, evidence: BackendReleaseEvidence) {
+        if !self.retired_releases.contains_key(&allocation_id) {
+            while self.retired_releases.len() >= MAX_ITEMS {
+                if let Some(evicted) = self.retired_order.pop_front() {
+                    let _ = self.retired_releases.remove(&evicted);
+                } else {
+                    break;
+                }
+            }
+            self.retired_order.push_back(allocation_id.clone());
+        }
+        self.retired_releases.insert(allocation_id, evidence);
+    }
+}
+
+impl ComputeBackendPort for LiveComputeActuator {
+    fn activate(&mut self, allocation: &Allocation) -> Result<ActivationEvidence, BackendIssue> {
+        if let Some(existing) = self.active.get(&allocation.id) {
+            if existing.allocation.owner_generation != allocation.owner_generation {
+                return Err(refused(format!(
+                    "allocation {} already active under owner generation {}",
+                    allocation.id, existing.allocation.owner_generation
+                )));
+            }
+            if existing.allocation.valid_until <= self.config.current_epoch {
+                return Err(refused(format!(
+                    "existing allocation {} is expired (valid_until={} <= current_epoch={})",
+                    allocation.id, existing.allocation.valid_until, self.config.current_epoch
+                )));
+            }
+            if existing.allocation.host_id != allocation.host_id
+                || existing.allocation.view_id != allocation.view_id
+                || existing.allocation.valid_until != allocation.valid_until
+                || existing.allocation.claims != allocation.claims
+            {
+                return Err(refused(format!(
+                    "idempotent re-activation for {} does not match existing reservation",
+                    allocation.id
+                )));
+            }
+            return Ok(existing.evidence.clone());
+        }
+
+        let mut plan = self.plan_isolation(allocation)?;
+
+        // Pre-verify checked_add for every claimed pool before any side effects.
+        let mut next_allocations = Vec::with_capacity(allocation.claims.len());
+        for claim in &allocation.claims {
+            let current = self.pool_allocated.get(&claim.pool_id).copied().unwrap_or(0);
+            let next = current
+                .checked_add(claim.quantity)
+                .ok_or_else(|| refused(format!("pool {} accounting overflow", claim.pool_id)))?;
+            next_allocations.push((claim.pool_id.clone(), next));
+        }
+
+        if let Some(base) = &self.config.cgroup_root {
+            let path = host_fs::materialize_cgroup_v2(
+                base,
+                &plan.cgroup_name,
+                plan.cgroup_cpu_max.as_deref(),
+                plan.cgroup_memory_max_bytes,
+            )
+            .map_err(|err| BackendIssue {
+                message: format!("failed to materialize cgroup v2 directory: {err}"),
+                has_possible_effect: false,
+            })?;
+            plan.materialized_cgroup_path = Some(path);
+        }
+
+        for lock_key in &plan.exclusive_device_locks {
+            self.exclusive_locks.insert(lock_key.clone(), allocation.id.clone());
+        }
+        for (pool_id, next_total) in next_allocations {
+            self.pool_allocated.insert(pool_id, next_total);
+        }
+
+        let evidence = ActivationEvidence {
+            allocation_id: allocation.id.clone(),
+            owner_generation: allocation.owner_generation,
+            backend_ref: format!("live-actuator:act:{}:g{}", allocation.id, allocation.owner_generation),
+            is_active: true,
+            enforcement: EnforcementStrength::BackendFenced,
+        };
+        self.active.insert(allocation.id.clone(), ActiveRecord {
+            allocation: allocation.clone(),
+            evidence: evidence.clone(),
+            plan,
+        });
+        Ok(evidence)
+    }
+
+    fn release(&mut self, allocation: &Allocation) -> Result<BackendReleaseEvidence, BackendIssue> {
+        if let Some(existing) = self.active.get(&allocation.id) {
+            if existing.allocation.owner_generation != allocation.owner_generation {
+                return Err(refused(format!(
+                    "release owner_generation {} does not match active generation {}",
+                    allocation.owner_generation, existing.allocation.owner_generation
+                )));
+            }
+            return self.teardown_active(&allocation.id, "explicit");
+        }
+        if let Some(retired) = self.retired_releases.get(&allocation.id)
+            && retired.owner_generation == allocation.owner_generation
+        {
+            return Ok(retired.clone());
+        }
+        Err(refused(format!("unknown allocation {} for release", allocation.id)))
+    }
+
+    fn observe_activation(&mut self, allocation: &Allocation) -> Result<Option<ActivationEvidence>, BackendIssue> {
+        Ok(self
+            .active
+            .get(&allocation.id)
+            .filter(|rec| rec.allocation.owner_generation == allocation.owner_generation)
+            .map(|rec| rec.evidence.clone()))
+    }
+
+    fn observe_release(&mut self, allocation: &Allocation) -> Result<Option<BackendReleaseEvidence>, BackendIssue> {
+        Ok(self
+            .retired_releases
+            .get(&allocation.id)
+            .filter(|ev| ev.owner_generation == allocation.owner_generation)
+            .cloned())
+    }
+}

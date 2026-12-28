@@ -1,0 +1,202 @@
+//! Symlink-safe, bounded atomic compute-offer file publication.
+
+use std::io::Write as _;
+use std::path::Path;
+use std::path::PathBuf;
+
+use cap_fs_ext::OpenOptionsFollowExt as _;
+
+use super::MAX_COMPUTE_OFFER_PUBLISH_BYTES;
+use super::probe::validate_no_symlink_ancestors;
+use crate::error::Failure;
+use crate::error::Result;
+
+const MAX_OFFER_TMP_ATTEMPTS: usize = 16;
+
+/// Ensure `parent` and every ancestor component on disk is a real non-symlink directory,
+/// creating missing directory levels fail-closed without traversing symlinks.
+fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
+    let mut prefix = PathBuf::new();
+    for component in parent.components() {
+        if matches!(component, std::path::Component::ParentDir) {
+            return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+        }
+        prefix.push(component);
+        if matches!(
+            component,
+            std::path::Component::RootDir | std::path::Component::Prefix(_) | std::path::Component::CurDir
+        ) {
+            continue;
+        }
+        match std::fs::symlink_metadata(&prefix) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.is_dir() {
+                    return Err(Failure::invalid_harness(format!(
+                        "compute offer ancestor {} must be a non-symlink directory",
+                        prefix.display()
+                    )));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt as _;
+                    std::fs::DirBuilder::new().mode(0o755).create(&prefix).map_err(Failure::from)?;
+                }
+                #[cfg(not(unix))]
+                {
+                    std::fs::create_dir(&prefix).map_err(Failure::from)?;
+                }
+                let created_meta = std::fs::symlink_metadata(&prefix).map_err(Failure::from)?;
+                if created_meta.file_type().is_symlink() || !created_meta.is_dir() {
+                    return Err(Failure::invalid_harness(format!(
+                        "created compute offer ancestor {} is not a non-symlink directory",
+                        prefix.display()
+                    )));
+                }
+                #[cfg(unix)]
+                {
+                    use cap_std::fs::PermissionsExt as _;
+                    let created_dir = cap_std::fs::Dir::open_ambient_dir(&prefix, cap_std::ambient_authority())
+                        .map_err(Failure::from)?;
+                    created_dir
+                        .set_permissions(".", cap_std::fs::Permissions::from_mode(0o755))
+                        .map_err(Failure::from)?;
+                }
+            }
+            Err(err) => return Err(Failure::from(err)),
+        }
+    }
+    validate_no_symlink_ancestors(parent, "compute offer")
+}
+
+fn create_unique_offer_stage(
+    parent_dir: &cap_std::fs::Dir,
+    file_name: &str,
+    mut next_seq: impl FnMut() -> u64,
+) -> Result<(String, cap_std::fs::File)> {
+    let mut opts = cap_std::fs::OpenOptions::new();
+    opts.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
+    #[cfg(unix)]
+    {
+        use cap_std::fs::OpenOptionsExt as _;
+        opts.mode(0o644);
+    }
+
+    for _ in 0..MAX_OFFER_TMP_ATTEMPTS {
+        let seq = next_seq();
+        let tmp_name = format!(".{file_name}.tmp-{}-{seq}", std::process::id());
+        match parent_dir.open_with(&tmp_name, &opts) {
+            Ok(file) => return Ok((tmp_name, file)),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(Failure::from(err)),
+        }
+    }
+    Err(Failure::invalid_harness(format!(
+        "exhausted {MAX_OFFER_TMP_ATTEMPTS} unique temporary filenames while publishing compute offer {file_name}"
+    )))
+}
+
+/// Symlink-safe, bounded (`<= 65,536` bytes), atomic compute-offer file publisher.
+///
+/// Walks every ancestor of `offer_path` to reject symlinks, refuses to follow or overwrite a
+/// symlink or non-regular target, writes to a unique sibling temp file (`0644` permissions on
+/// Unix) with `sync_all`, and atomically renames over `offer_path`.
+///
+/// # Errors
+/// Returns [`Failure`] if `bytes` is empty or exceeds [`MAX_COMPUTE_OFFER_PUBLISH_BYTES`], any
+/// ancestor or target is a symlink or non-regular file, or filesystem operations fail.
+pub fn publish_compute_offer_atomic(offer_path: &Path, bytes: &[u8]) -> Result<usize> {
+    static TMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    publish_compute_offer_atomic_with_seq(offer_path, bytes, || {
+        TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    })
+}
+
+pub(super) fn publish_compute_offer_atomic_with_seq(
+    offer_path: &Path,
+    bytes: &[u8],
+    next_seq: impl FnMut() -> u64,
+) -> Result<usize> {
+    if bytes.is_empty() || bytes.len() > MAX_COMPUTE_OFFER_PUBLISH_BYTES {
+        return Err(Failure::invalid_harness(format!(
+            "compute offer payload ({} bytes) must be within 1..={MAX_COMPUTE_OFFER_PUBLISH_BYTES} bytes",
+            bytes.len()
+        )));
+    }
+    if offer_path.as_os_str().is_empty() {
+        return Err(Failure::invalid_harness("compute offer path must not be empty"));
+    }
+    if offer_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+    }
+    let Some(file_name) = offer_path.file_name().and_then(std::ffi::OsStr::to_str) else {
+        return Err(Failure::invalid_harness("compute offer path must end with a valid UTF-8 filename"));
+    };
+    if file_name.is_empty()
+        || file_name == "."
+        || file_name == ".."
+        || file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.bytes().any(|b| b.is_ascii_control())
+    {
+        return Err(Failure::invalid_harness(format!("invalid compute offer filename: {file_name}")));
+    }
+    let parent = match offer_path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+
+    ensure_no_symlink_parent_dirs(parent)?;
+    let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority()).map_err(Failure::from)?;
+    reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path)?;
+
+    // Exclusively create the stage file BEFORE installing any cleanup unlink so a colliding
+    // pre-existing file or symlink is never unlinked on AlreadyExists.
+    let (tmp_name, mut file) = create_unique_offer_stage(&parent_dir, file_name, next_seq)?;
+    let write_result = (|| -> Result<()> {
+        file.write_all(bytes).map_err(Failure::from)?;
+        #[cfg(unix)]
+        {
+            use cap_std::fs::PermissionsExt as _;
+            file.set_permissions(cap_std::fs::Permissions::from_mode(0o644)).map_err(Failure::from)?;
+        }
+        file.sync_all().map_err(Failure::from)?;
+        Ok(())
+    })();
+    drop(file);
+    if let Err(err) = write_result {
+        let _ = parent_dir.remove_file(&tmp_name);
+        return Err(err);
+    }
+
+    if let Err(err) = reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path) {
+        let _ = parent_dir.remove_file(&tmp_name);
+        return Err(err);
+    }
+    if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
+        let _ = parent_dir.remove_file(&tmp_name);
+        return Err(Failure::from(err));
+    }
+    Ok(bytes.len())
+}
+
+fn reject_symlink_or_non_regular_target(
+    parent_dir: &cap_std::fs::Dir,
+    file_name: &str,
+    offer_path: &Path,
+) -> Result<()> {
+    match parent_dir.symlink_metadata(file_name) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(Failure::invalid_harness(format!(
+                    "refusing to overwrite symlink or non-regular file at compute offer path {}",
+                    offer_path.display()
+                )));
+            }
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(Failure::from(err)),
+    }
+}
