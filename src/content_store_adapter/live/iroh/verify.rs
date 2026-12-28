@@ -1,5 +1,4 @@
 use molten_core::content_store_adapter::*;
-use n0_future::StreamExt;
 
 use super::*;
 
@@ -33,11 +32,14 @@ pub(super) async fn verify_located_chunk<'a>(
         };
     let bytes = match tokio::time::timeout(
         timeout,
-        receive_bounded_blob(connection, locator.ticket.hash(), profile.bounds.max_chunk_bytes),
+        super::client::receive_bao_verified_blob(connection, locator.ticket.hash(), profile.bounds.max_chunk_bytes),
     )
     .await
     {
         Ok(Ok(bytes)) => bytes,
+        Ok(Err(BlobTransferError::IntegrityViolation(_))) => {
+            return Ok(Err((ContentFailure::CorruptChunk, Some(descriptor.chunk_ref.clone()))));
+        }
         Ok(Err(_)) => return Ok(Err((ContentFailure::StaleTicket, Some(descriptor.chunk_ref.clone())))),
         Err(_) => return Ok(Err((ContentFailure::Timeout, Some(descriptor.chunk_ref.clone())))),
     };
@@ -120,46 +122,6 @@ fn verification_failure(issues: &[ContentIssue]) -> ContentFailure {
 
 pub(super) fn transition_error(issue: ContentIssue) -> crate::failures::Failure {
     crate::failures::Failure::invalid_harness(format!("live Iroh transition denied: {issue:?}"))
-}
-
-async fn receive_bounded_blob(
-    connection: iroh::endpoint::Connection,
-    hash: iroh_blobs::Hash,
-    maximum_bytes: u64,
-) -> crate::failures::Result<Vec<u8>> {
-    let maximum = usize::try_from(maximum_bytes)
-        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh receive bound does not fit usize"))?;
-    let mut bytes = Vec::new();
-    let mut progress = iroh_blobs::get::request::get_blob(connection, hash);
-    loop {
-        match progress.next().await {
-            Some(iroh_blobs::get::request::GetBlobItem::Item(bao_tree::io::BaoContentItem::Leaf(leaf))) => {
-                let next_length = bytes
-                    .len()
-                    .checked_add(leaf.data.len())
-                    .ok_or_else(|| crate::failures::Failure::invalid_harness("live Iroh receive length overflow"))?;
-                if next_length > maximum {
-                    return Err(crate::failures::Failure::invalid_harness(
-                        "live Iroh blob exceeds admitted chunk bound",
-                    ));
-                }
-                bytes.extend_from_slice(&leaf.data);
-            }
-            Some(iroh_blobs::get::request::GetBlobItem::Item(bao_tree::io::BaoContentItem::Parent(_))) => {}
-            Some(iroh_blobs::get::request::GetBlobItem::Done(_)) => break,
-            Some(iroh_blobs::get::request::GetBlobItem::Error(error)) => {
-                return Err(crate::failures::Failure::invalid_harness(format!(
-                    "live Iroh blob stream failed: {error}"
-                )));
-            }
-            None => {
-                return Err(crate::failures::Failure::invalid_harness(
-                    "live Iroh blob stream ended without terminal item",
-                ));
-            }
-        }
-    }
-    Ok(bytes)
 }
 
 fn next_sequence(state: &ContentPartialState) -> crate::failures::Result<u64> {

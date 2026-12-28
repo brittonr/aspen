@@ -18,7 +18,7 @@ pub struct Identity<'a> {
 
 pub struct Publication {
     router: iroh::protocol::Router,
-    _store: iroh_blobs::store::mem::MemStore,
+    _store: std::sync::Arc<crate::blocks::PersistentBlobStore>,
     pub(super) manifest: ContentManifestDescriptor,
     pub(super) locators: Vec<ChunkLocator>,
     pub(super) backend_hint_ref: String,
@@ -59,6 +59,7 @@ impl Publication {
     }
 }
 
+// r[impl molten.content_store.durable_iroh_blobs_streaming]
 // r[impl molten.content_store_adapter.identity_boundary]
 // r[impl molten.content_store_adapter.verify_before_available]
 #[cfg_attr(
@@ -98,30 +99,24 @@ pub async fn publish_chunks(
         identity.handle_ref,
         identity.backend_ref,
     )?;
+    let blob_root = crate::node_state::DirectoryRoot::from_dir(root.root().try_clone_dir()?).chunk_store()?;
+    let store = std::sync::Arc::new(crate::blocks::PersistentBlobStore::from_root(
+        blob_root,
+        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+    )?);
     let endpoint = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .secret_key(secret_key)
         .relay_mode(iroh::RelayMode::Disabled)
         .bind()
         .await
         .map_err(error)?;
-    let store = iroh_blobs::store::mem::MemStore::new();
-    let mut locators = Vec::with_capacity(source_manifest.chunks.len());
-    for (position, chunk) in source_manifest.chunks.iter().enumerate() {
-        let manifest_chunk_size = usize::try_from(source_manifest.chunk_size).map_err(|_| {
-            crate::failures::Failure::invalid_harness("live Iroh manifest chunk size does not fit usize")
-        })?;
-        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size)?;
-        let tag = store.blobs().add_bytes(bytes).await.map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("live Iroh blob import failed: {error}"))
-        })?;
-        locators.push(ChunkLocator {
-            chunk_ref: chunk.chunk_ref.clone(),
-            position,
-            ticket: iroh_blobs::ticket::BlobTicket::new(endpoint.addr(), tag.hash, iroh_blobs::BlobFormat::Raw),
-        });
-    }
-    let blobs = iroh_blobs::BlobsProtocol::new(&store, None);
-    let router = iroh::protocol::Router::builder(endpoint).accept(iroh_blobs::ALPN, blobs).spawn();
+    let (locators, allowed_hashes) = publish_verified_locators(root, &source_manifest, &store, endpoint.addr())?;
+    let handler = DurableBlobProtocolHandler::new(
+        std::sync::Arc::clone(&store),
+        ProviderAccessGate::scoped_hashes(allowed_hashes),
+        BulkStreamPathPolicy::DirectOnly,
+    );
+    let router = iroh::protocol::Router::builder(endpoint).accept(iroh_blobs::ALPN, handler).spawn();
     let backend_hint_ref = backend_hint_ref(
         ContentAdapterClass::IrohBlobs,
         &format!("{}\0{}", identity.endpoint_id, identity.backend_ref),
@@ -133,6 +128,33 @@ pub async fn publish_chunks(
         locators,
         backend_hint_ref,
     })
+}
+
+fn publish_verified_locators(
+    root: &crate::blocks::CapabilityChunkRoot,
+    source_manifest: &crate::blocks::ChunkManifest,
+    store: &crate::blocks::PersistentBlobStore,
+    endpoint_addr: iroh::EndpointAddr,
+) -> crate::failures::Result<(Vec<ChunkLocator>, std::collections::BTreeSet<iroh_blobs::Hash>)> {
+    let manifest_chunk_size = usize::try_from(source_manifest.chunk_size)
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh manifest chunk size does not fit usize"))?;
+    let mut locators = Vec::with_capacity(source_manifest.chunks.len());
+    let mut allowed_hashes = std::collections::BTreeSet::new();
+    for (position, chunk) in source_manifest.chunks.iter().enumerate() {
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size)?;
+        let outcome = store.put_verified(None, &bytes)?;
+        allowed_hashes.insert(outcome.iroh_hash);
+        locators.push(ChunkLocator {
+            chunk_ref: chunk.chunk_ref.clone(),
+            position,
+            ticket: iroh_blobs::ticket::BlobTicket::new(
+                endpoint_addr.clone(),
+                outcome.iroh_hash,
+                iroh_blobs::BlobFormat::Raw,
+            ),
+        });
+    }
+    Ok((locators, allowed_hashes))
 }
 
 /// The profile, publication, command, generation, retained state, and timeout of one live Iroh

@@ -9,6 +9,7 @@
 mod conformance;
 mod coordinator;
 mod erasure;
+mod live_mesh;
 mod model;
 mod multiprocess;
 mod operator;
@@ -19,6 +20,7 @@ mod service;
 pub use conformance::*;
 pub use coordinator::*;
 pub use erasure::*;
+pub use live_mesh::*;
 pub use model::*;
 pub use multiprocess::*;
 pub use operator::*;
