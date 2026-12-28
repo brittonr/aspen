@@ -1,0 +1,224 @@
+//! Core data model, witness port seam, and validators for witnessed functional world commits.
+
+use molten_core::world_commit::WorldCommitRef;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
+use preserves::IOValue;
+
+use super::MANTLE_DERIVATION_SCHEMA_V1;
+use super::REQUIRED_UKI_THRESHOLD_STATUS_LINE;
+use crate::world_commit::CanonicalWorldCommit;
+
+const MANTLE_DERIVATION_DOMAIN_V1: &str = "mantle.vcs.commit-derivation.v1";
+const BLAKE3_HEX_LEN: usize = 64;
+const MAX_BRANCH_ID_BYTES: usize = 256;
+
+/// Code and policy derivation from `mantle-vcs` bound into a promoted Aspen world commit.
+#[derive(Debug)]
+#[derive(Clone)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+pub struct MantleCodePolicyDerivation {
+    pub schema_version: String,
+    pub code_tree_hash: String,
+    pub policy_tree_hash: String,
+    pub recipe_digest: String,
+    pub tool_closure_digest: String,
+    pub uki_threshold_status: String,
+    pub derivation_id: String,
+}
+
+impl MantleCodePolicyDerivation {
+    /// Construct and seal a deterministic `mantle-vcs` code/policy derivation.
+    ///
+    /// # Errors
+    /// Returns [`Failure`] if any digest is malformed or `uki_threshold_status` is invalid.
+    pub fn seal(
+        code_tree_hash: impl Into<String>,
+        policy_tree_hash: impl Into<String>,
+        recipe_digest: impl Into<String>,
+        tool_closure_digest: impl Into<String>,
+        uki_threshold_status: impl Into<String>,
+    ) -> Result<Self> {
+        let mut derivation = Self {
+            schema_version: MANTLE_DERIVATION_SCHEMA_V1.to_string(),
+            code_tree_hash: code_tree_hash.into(),
+            policy_tree_hash: policy_tree_hash.into(),
+            recipe_digest: recipe_digest.into(),
+            tool_closure_digest: tool_closure_digest.into(),
+            uki_threshold_status: uki_threshold_status.into(),
+            derivation_id: String::new(),
+        };
+        validate_hex_64("code_tree_hash", &derivation.code_tree_hash)?;
+        validate_hex_64("policy_tree_hash", &derivation.policy_tree_hash)?;
+        validate_hex_64("recipe_digest", &derivation.recipe_digest)?;
+        validate_hex_64("tool_closure_digest", &derivation.tool_closure_digest)?;
+        derivation.derivation_id = compute_derivation_id(&derivation);
+        derivation.validate()?;
+        Ok(derivation)
+    }
+
+    /// Validate schema, digests, hardware-rooted UKI status, and canonical `derivation_id`.
+    ///
+    /// # Errors
+    /// Fails closed on any schema drift, unattested UKI status, malformed digest, or tampering.
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != MANTLE_DERIVATION_SCHEMA_V1 {
+            return Err(Failure::invalid_harness(format!(
+                "unsupported mantle derivation schema `{}`",
+                self.schema_version
+            )));
+        }
+        if self.uki_threshold_status != REQUIRED_UKI_THRESHOLD_STATUS_LINE {
+            return Err(Failure::invalid_harness(format!(
+                "world promotion requires `{REQUIRED_UKI_THRESHOLD_STATUS_LINE}`, got `{}`",
+                self.uki_threshold_status
+            )));
+        }
+        validate_hex_64("code_tree_hash", &self.code_tree_hash)?;
+        validate_hex_64("policy_tree_hash", &self.policy_tree_hash)?;
+        validate_hex_64("recipe_digest", &self.recipe_digest)?;
+        validate_hex_64("tool_closure_digest", &self.tool_closure_digest)?;
+        validate_hex_64("derivation_id", &self.derivation_id)?;
+        let expected = compute_derivation_id(self);
+        if self.derivation_id != expected {
+            return Err(Failure::invalid_harness(format!(
+                "mantle derivation_id mismatch: expected {expected}, got {}",
+                self.derivation_id
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Independently rechecked `FreshAdmission` witness (Basalt/UCAN live branch authority).
+///
+/// A provider response is never trusted as branch authority: [`Self::rechecked_independently`]
+/// MUST be `true` and all policy/authority/authentication content references MUST validate.
+#[derive(Debug)]
+#[derive(Clone)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+pub struct FreshAdmissionWitness {
+    pub branch_id: String,
+    pub witness_policy_ref: String,
+    pub authority_ref: String,
+    pub authentication_ref: String,
+    pub observed_head_commit: Option<WorldCommitRef>,
+    pub rechecked_independently: bool,
+    pub witnessed_at_tick: u64,
+}
+
+impl FreshAdmissionWitness {
+    /// Validate all fields and enforce independent live branch recheck.
+    ///
+    /// # Errors
+    /// Fails closed if `rechecked_independently` is `false`, `branch_id` is invalid, or any
+    /// witness/authority content ref is malformed.
+    pub fn validate(&self) -> Result<()> {
+        validate_branch_id(&self.branch_id)?;
+        if !self.rechecked_independently {
+            return Err(Failure::invalid_harness(
+                "FreshAdmission witness denied: provider response is never trusted without independent recheck",
+            ));
+        }
+        molten_preserves_shell::require_content_ref_field(&self.witness_policy_ref, "witness_policy_ref")?;
+        molten_preserves_shell::require_content_ref_field(&self.authority_ref, "authority_ref")?;
+        molten_preserves_shell::require_content_ref_field(&self.authentication_ref, "authentication_ref")?;
+        if self.witnessed_at_tick == 0 {
+            return Err(Failure::invalid_harness("FreshAdmission witness requires witnessed_at_tick > 0"));
+        }
+        Ok(())
+    }
+}
+
+/// Port seam allowing callers to supply a live `FreshAdmission` Basalt/UCAN witness callback.
+pub trait FreshAdmissionPort {
+    /// Independently authenticate the world commit and live Basalt/UCAN branch authority.
+    ///
+    /// # Errors
+    /// Returns [`Failure`] if live branch authority denies admission.
+    fn recheck_fresh_admission(
+        &mut self,
+        commit: &CanonicalWorldCommit,
+        derivation: &MantleCodePolicyDerivation,
+    ) -> Result<FreshAdmissionWitness>;
+}
+
+/// Input bundle for building a [`WitnessedFunctionalWorldCommit`].
+pub struct WitnessedWorldPromotionInput<'a> {
+    pub commit: &'a CanonicalWorldCommit,
+    pub derivation: &'a MantleCodePolicyDerivation,
+    pub witness: &'a FreshAdmissionWitness,
+    pub prolly_cutoff_digest: &'a str,
+    pub cell_migration_digest: Option<&'a str>,
+}
+
+/// Canonical witnessed functional world commit linking Silicon/Mantle derivations, Prolly early
+/// cutoff, optional floating Cell migration proof, and `FreshAdmission` branch authority.
+#[derive(Debug)]
+#[derive(Clone)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+pub struct WitnessedFunctionalWorldCommit {
+    pub schema: String,
+    pub commit_ref: WorldCommitRef,
+    pub parent_commits: Vec<WorldCommitRef>,
+    pub derivation_id: String,
+    pub code_tree_hash: String,
+    pub policy_tree_hash: String,
+    pub branch_id: String,
+    pub witness_policy_ref: String,
+    pub authority_ref: String,
+    pub authentication_ref: String,
+    pub prolly_cutoff_digest: String,
+    pub cell_migration_digest: Option<String>,
+    pub witnessed_at_tick: u64,
+    pub promotion_digest: String,
+    pub record_ref: String,
+    pub value: IOValue,
+    pub bytes: Vec<u8>,
+}
+
+fn compute_derivation_id(derivation: &MantleCodePolicyDerivation) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(MANTLE_DERIVATION_DOMAIN_V1.as_bytes());
+    update_field(&mut hasher, "schema_version", derivation.schema_version.as_bytes());
+    update_field(&mut hasher, "code_tree_hash", derivation.code_tree_hash.as_bytes());
+    update_field(&mut hasher, "policy_tree_hash", derivation.policy_tree_hash.as_bytes());
+    update_field(&mut hasher, "recipe_digest", derivation.recipe_digest.as_bytes());
+    update_field(&mut hasher, "tool_closure_digest", derivation.tool_closure_digest.as_bytes());
+    update_field(&mut hasher, "uki_threshold_status", derivation.uki_threshold_status.as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
+pub(super) fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8]) {
+    let label_len = u64::try_from(label.len()).unwrap_or(u64::MAX);
+    hasher.update(&label_len.to_le_bytes());
+    hasher.update(label.as_bytes());
+    let val_len = u64::try_from(value.len()).unwrap_or(u64::MAX);
+    hasher.update(&val_len.to_le_bytes());
+    hasher.update(value);
+}
+
+pub(super) fn validate_hex_64(field: &str, value: &str) -> Result<()> {
+    let valid = value.len() == BLAKE3_HEX_LEN
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+    if valid {
+        Ok(())
+    } else {
+        Err(Failure::invalid_harness(format!("{field} must be a 64-char lowercase hex BLAKE3 digest")))
+    }
+}
+
+fn validate_branch_id(branch_id: &str) -> Result<()> {
+    if branch_id.is_empty()
+        || branch_id.len() > MAX_BRANCH_ID_BYTES
+        || !branch_id.is_ascii()
+        || branch_id.trim() != branch_id
+        || branch_id.bytes().any(|b| b.is_ascii_control())
+    {
+        return Err(Failure::invalid_harness("FreshAdmission branch_id must be bounded non-empty ASCII"));
+    }
+    Ok(())
+}
