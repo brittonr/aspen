@@ -4,7 +4,7 @@
 
 const NODE_ROOT_ENV: &str = "MOLTEN_RELIABILITY_HARNESS_NODE_ROOT";
 const OUTCOME_ENV: &str = "MOLTEN_RELIABILITY_HARNESS_OUTCOME";
-const ENTRY: &str = "live_reliability::service::harness::process::host_child_entry";
+const ENTRY: &str = "live_reliability::service::harness::support::process::host_child_entry";
 const EXIT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 const OUTCOME_STOPPED: &str = "stopped";
 
