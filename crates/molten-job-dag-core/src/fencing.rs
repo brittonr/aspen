@@ -402,7 +402,7 @@ impl FencedJobOwnershipRegistry {
     pub fn reclaim_expired(&mut self, now_tick: u64) -> Result<Vec<String>, JobFenceError> {
         self.check_tick_monotonic(now_tick)?;
         self.logical_tick = now_tick;
-        let mut reclaimed = Vec::new();
+        let mut reclaimed = Vec::with_capacity(self.jobs.len());
         for (job_ref, entry) in &mut self.jobs {
             if matches!(entry.phase, JobOwnershipPhase::Claimed | JobOwnershipPhase::Running)
                 && entry.lease_until_tick <= now_tick

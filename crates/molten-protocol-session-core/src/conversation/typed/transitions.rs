@@ -1,8 +1,6 @@
 //! Sans-I/O facade transitions: the same endpoint transition the session operations use, bound
 //! into a canonical facade transition record with its explicit receipt inputs.
 
-use molten_preserves_core::bounded::VecSink;
-
 use super::super::wire::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -14,8 +12,8 @@ type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 type ProtocolMessage = super::super::kinds::ProtocolMessage;
 type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
 type TransitionInput<'a> = super::super::kinds::ProtocolEndpointTransitionInput<'a>;
-/// The candidate message and next state a facade transition yields.
-type Outcome = (Option<ProtocolMessage>, Option<ProtocolSessionState>);
+/// The candidate message, next state, and diagnostics a facade transition yields.
+type Outcome = (Option<ProtocolMessage>, Option<ProtocolSessionState>, Vec<String>);
 
 const PROTOCOL_FACADE_TRANSITION_SCHEMA: &str = "molten.protocol.facade-transition.v1";
 const FACADE_REF_CAPACITY_OVERFLOW: &str = "protocol facade receipt input ref capacity overflow";
@@ -60,15 +58,14 @@ pub fn evaluate_protocol_facade_transition(input: ProtocolFacadeTransitionInput)
     let state = super::super::admit::parse_protocol_session_state(&input.state)?;
     let mut diagnostics = super::super::steps::admission_diagnostics(&input.authority_refs, &input.resource_refs)?;
     let (message_descriptor, next_state) = if diagnostics.is_empty() {
-        match input.operation.as_str() {
-            "send" => facade_send(&input, &state, &mut diagnostics)?,
-            "receive" => facade_receive(&input, &state, &mut diagnostics)?,
-            "branch" | "offer" => (None, facade_branch(&input, &state, &mut diagnostics)?),
-            _ => {
-                diagnostics.push(super::super::PROTOCOL_TRANSITION_UNSUPPORTED_OPERATION.to_string());
-                (None, None)
-            }
-        }
+        let (message_descriptor, next_state, step_diagnostics) = match input.operation.as_str() {
+            "send" => facade_send(&input, &state)?,
+            "receive" => facade_receive(&input, &state)?,
+            "branch" | "offer" => facade_branch(&input, &state)?,
+            _ => (None, None, vec![super::super::PROTOCOL_TRANSITION_UNSUPPORTED_OPERATION.to_string()]),
+        };
+        diagnostics.extend(step_diagnostics);
+        (message_descriptor, next_state)
     } else {
         (None, None)
     };
@@ -138,22 +135,15 @@ fn transition_value(input: &TransitionRecord<'_>) -> Result<Value> {
     ]))
 }
 
-fn facade_send(
-    input: &ProtocolFacadeTransitionInput,
-    state: &ProtocolSessionState,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<Outcome> {
+fn facade_send(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
     let Some(peer) = input.peer.as_deref() else {
-        diagnostics.push_item("protocol facade send requires a peer".to_string());
-        return Ok((None, None));
+        return Ok((None, None, vec!["protocol facade send requires a peer".to_string()]));
     };
     let Some(payload_tag) = input.payload_tag.as_deref() else {
-        diagnostics.push_item("protocol facade send requires a payload tag".to_string());
-        return Ok((None, None));
+        return Ok((None, None, vec!["protocol facade send requires a payload tag".to_string()]));
     };
     let Some(body_or_ref) = input.body_or_ref.clone() else {
-        diagnostics.push_item("protocol facade send requires a body or content ref".to_string());
-        return Ok((None, None));
+        return Ok((None, None, vec!["protocol facade send requires a body or content ref".to_string()]));
     };
     let message_value = super::super::steps::protocol_message_value(&super::super::kinds::ProtocolMessageInput {
         protocol_ref: state.protocol_ref.clone(),
@@ -176,17 +166,12 @@ fn facade_send(
         message: Some(&candidate),
         next: None,
     })?;
-    advance(state, transition, Some(candidate), diagnostics)
+    advance(state, transition, Some(candidate))
 }
 
-fn facade_receive(
-    input: &ProtocolFacadeTransitionInput,
-    state: &ProtocolSessionState,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<Outcome> {
+fn facade_receive(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
     let Some(message_value) = input.message.as_ref() else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_MESSAGE_MISSING.to_string());
-        return Ok((None, None));
+        return Ok((None, None, vec![super::super::PROTOCOL_TRANSITION_MESSAGE_MISSING.to_string()]));
     };
     let candidate = super::super::steps::parse_protocol_message(message_value)?;
     let transition = super::super::steps::evaluate_protocol_endpoint_transition(TransitionInput {
@@ -198,14 +183,10 @@ fn facade_receive(
         message: Some(&candidate),
         next: None,
     })?;
-    advance(state, transition, Some(candidate), diagnostics)
+    advance(state, transition, Some(candidate))
 }
 
-fn facade_branch(
-    input: &ProtocolFacadeTransitionInput,
-    state: &ProtocolSessionState,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<Option<ProtocolSessionState>> {
+fn facade_branch(input: &ProtocolFacadeTransitionInput, state: &ProtocolSessionState) -> Result<Outcome> {
     let transition = super::super::steps::evaluate_protocol_endpoint_transition(TransitionInput {
         operation: &input.operation,
         prior: state,
@@ -215,23 +196,21 @@ fn facade_branch(
         message: None,
         next: None,
     })?;
-    Ok(advance(state, transition, None, diagnostics)?.1)
+    advance(state, transition, None)
 }
 
-/// The candidate and next state of a passing transition; a denied one only adds its diagnostics.
+/// The candidate and next state of a passing transition; a denied one returns its diagnostics.
 fn advance(
     state: &ProtocolSessionState,
     transition: super::super::kinds::ProtocolEndpointTransitionDecision,
     candidate: Option<ProtocolMessage>,
-    diagnostics: &mut impl VecSink<String>,
 ) -> Result<Outcome> {
     if transition.decision != "pass" {
-        diagnostics.extend_items(transition.diagnostics);
-        return Ok((None, None));
+        return Ok((None, None, transition.diagnostics));
     }
     let next =
         super::super::steps::advance_from(state, transition, "protocol facade transition missing next local state")?;
-    Ok((candidate, Some(next)))
+    Ok((candidate, Some(next), Vec::new()))
 }
 
 /// The caller's evidence refs followed by the authority and resource refs.

@@ -15,7 +15,6 @@ mod transfer;
 pub use compute::*;
 pub use ledger::*;
 pub use model::*;
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 pub use pressure::*;
 pub use receipts::*;
@@ -51,10 +50,8 @@ fn bounded_positive_count(count: u64, maximum: u64, label: &'static str) -> Resu
     usize::try_from(normalized).map_err(|_| ResourceError::Count(CountError::Conversion { label, target: "usize" }))
 }
 
-/// Push `value`, denying before growth past the resource sequence bound.
-fn push_bounded<T>(values: &mut impl VecSink<T>, value: T, label: &'static str) -> Result<()> {
-    let total = values.item_count().checked_add(1).ok_or(ResourceError::Count(CountError::Overflow { label }))?;
-    ensure_within_bound(count_to_u64(total, label)?, MAX_RESOURCE_SEQUENCE_ITEMS_U64, label)?;
-    values.push_item(value);
-    Ok(())
+/// Deny before growth past the resource sequence bound.
+fn check_sequence_addition(current_len: usize, label: &'static str) -> Result<()> {
+    let total = current_len.checked_add(1).ok_or(ResourceError::Count(CountError::Overflow { label }))?;
+    ensure_within_bound(count_to_u64(total, label)?, MAX_RESOURCE_SEQUENCE_ITEMS_U64, label)
 }

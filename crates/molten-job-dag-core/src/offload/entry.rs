@@ -3,7 +3,6 @@
 //! provenance, source-gate and resource evidence are all admitted locally. Transport delivery is
 //! never authority.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
@@ -146,91 +145,112 @@ fn remote_execution_admission_diagnostics(
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if plan.root_artifact_ref != request.root_artifact_ref {
-        push_remote_execution_static_diagnostic(&mut diagnostics, "closure plan root does not match request")?;
+        push_bounded(
+            &mut diagnostics,
+            remote_execution_static_diagnostic("closure plan root does not match request"),
+            MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+            DIAGNOSTICS_LABEL,
+        )?;
     }
     extend_cloned_bounded(&mut diagnostics, &plan.diagnostics, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
-    push_remote_execution_fetch_diagnostics(&mut diagnostics, plan, input)?;
-    push_remote_execution_binding_diagnostics(&mut diagnostics, request, input)?;
-    push_remote_execution_evidence_diagnostics(&mut diagnostics, input)?;
+    for batch in [
+        remote_execution_fetch_diagnostics(plan, input)?,
+        remote_execution_binding_diagnostics(request, input)?,
+        remote_execution_evidence_diagnostics(input)?,
+    ] {
+        extend_cloned_bounded(&mut diagnostics, &batch, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
+    }
     Ok(diagnostics)
 }
 
-fn push_remote_execution_fetch_diagnostics(
-    diagnostics: &mut impl VecSink<String>,
+fn remote_execution_fetch_diagnostics(
     plan: &RemoteExecutionClosurePlan,
     input: &RemoteExecutionAdmissionInput,
-) -> Result<()> {
+) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
     for missing_ref in &plan.missing_refs {
         if !input.fetched_refs.contains(missing_ref) {
-            push_remote_execution_diagnostic(diagnostics, "missing dependency was not fetched", missing_ref)?;
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_diagnostic("missing dependency was not fetched", missing_ref),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
         }
     }
     for fetched_ref in &input.fetched_refs {
         if !plan.selected_fetch_refs.contains(fetched_ref) {
-            push_remote_execution_diagnostic(diagnostics, "fetched ref was not receiver-selected", fetched_ref)?;
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_diagnostic("fetched ref was not receiver-selected", fetched_ref),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
         }
         if !input.verified_artifact_refs.contains(fetched_ref) {
-            push_remote_execution_diagnostic(diagnostics, "fetched ref lacks hash verification", fetched_ref)?;
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_diagnostic("fetched ref lacks hash verification", fetched_ref),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
         }
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
-fn push_remote_execution_binding_diagnostics(
-    diagnostics: &mut impl VecSink<String>,
+fn remote_execution_binding_diagnostics(
     request: &RemoteExecutionRequest,
     input: &RemoteExecutionAdmissionInput,
-) -> Result<()> {
+) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
     for capability_ref in &request.capability_refs {
         if !input.admitted_capability_refs.contains(capability_ref) {
-            push_remote_execution_diagnostic(diagnostics, "missing admitted capability", capability_ref)?;
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_diagnostic("missing admitted capability", capability_ref),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
         }
     }
     for policy_ref in &request.policy_refs {
         if !input.local_policy_refs.contains(policy_ref) {
-            push_remote_execution_diagnostic(diagnostics, "local policy did not admit policy ref", policy_ref)?;
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_diagnostic("local policy did not admit policy ref", policy_ref),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
         }
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
-fn push_remote_execution_evidence_diagnostics(
-    diagnostics: &mut impl VecSink<String>,
-    input: &RemoteExecutionAdmissionInput,
-) -> Result<()> {
-    if input.handler_profile_admission_ref.is_empty() {
-        push_remote_execution_static_diagnostic(diagnostics, "missing handler profile admission ref")?;
+fn remote_execution_evidence_diagnostics(input: &RemoteExecutionAdmissionInput) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
+    for (is_missing, reason) in [
+        (input.handler_profile_admission_ref.is_empty(), "missing handler profile admission ref"),
+        (input.provenance_receipt_refs.is_empty(), "missing provenance admission evidence"),
+        (input.source_gate_receipt_refs.is_empty(), "missing source-gate evidence"),
+        (input.resource_receipt_refs.is_empty(), "missing resource admission evidence"),
+    ] {
+        if is_missing {
+            push_bounded(
+                &mut diagnostics,
+                remote_execution_static_diagnostic(reason),
+                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
+                DIAGNOSTICS_LABEL,
+            )?;
+        }
     }
-    if input.provenance_receipt_refs.is_empty() {
-        push_remote_execution_static_diagnostic(diagnostics, "missing provenance admission evidence")?;
-    }
-    if input.source_gate_receipt_refs.is_empty() {
-        push_remote_execution_static_diagnostic(diagnostics, "missing source-gate evidence")?;
-    }
-    if input.resource_receipt_refs.is_empty() {
-        push_remote_execution_static_diagnostic(diagnostics, "missing resource admission evidence")?;
-    }
-    Ok(())
+    Ok(diagnostics)
 }
 
-fn push_remote_execution_diagnostic(
-    diagnostics: &mut impl VecSink<String>,
-    reason: &str,
-    reference: &str,
-) -> Result<()> {
-    push_bounded(
-        diagnostics,
-        format!("remote execution {reason}: {reference}"),
-        MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-        DIAGNOSTICS_LABEL,
-    )
+fn remote_execution_diagnostic(reason: &str, reference: &str) -> String {
+    format!("remote execution {reason}: {reference}")
 }
 
-fn push_remote_execution_static_diagnostic(diagnostics: &mut impl VecSink<String>, reason: &str) -> Result<()> {
-    push_bounded(
-        diagnostics,
-        format!("remote execution {reason}"),
-        MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-        DIAGNOSTICS_LABEL,
-    )
+fn remote_execution_static_diagnostic(reason: &str) -> String {
+    format!("remote execution {reason}")
 }

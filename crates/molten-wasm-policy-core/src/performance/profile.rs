@@ -80,51 +80,42 @@ pub fn admit_export(exported: super::model::ProfileExport) -> super::model::Resu
 
 pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
     let mut blockers = alloc::vec::Vec::new();
-    require_equal(&mut blockers, "profile id", &profile.profile_id, PERFORMANCE_PROFILE_ID);
+    blockers.extend(check_equal("profile id", &profile.profile_id, PERFORMANCE_PROFILE_ID));
     if profile.evidence_role != super::model::EvidenceRole::RecordedOnly {
         blockers.push("performance profile evidence role must remain recorded-only".to_string());
     }
-    require_equal(
-        &mut blockers,
+    blockers.extend(check_equal(
         "component profile id",
         &profile.component_profile_id,
         PERFORMANCE_COMPONENT_PROFILE_ID,
-    );
-    require_equal(&mut blockers, "Sightglass revision", &profile.sightglass.revision, SIGHTGLASS_REVISION);
-    require_equal(&mut blockers, "Sightglass runner", &profile.sightglass.runner, SIGHTGLASS_RUNNER);
-    require_equal(&mut blockers, "Sightglass raw schema", &profile.sightglass.raw_schema, SIGHTGLASS_RAW_SCHEMA);
+    ));
+    blockers.extend(check_equal("Sightglass revision", &profile.sightglass.revision, SIGHTGLASS_REVISION));
+    blockers.extend(check_equal("Sightglass runner", &profile.sightglass.runner, SIGHTGLASS_RUNNER));
+    blockers.extend(check_equal("Sightglass raw schema", &profile.sightglass.raw_schema, SIGHTGLASS_RAW_SCHEMA));
     if profile.phases != super::model::Phase::ALL {
         blockers.push(
             "performance profile must retain separate compilation, instantiation, and execution phases".to_string(),
         );
     }
-    validate_suite(
-        &profile.fast,
-        SuiteExpectation {
-            lane: super::model::BenchmarkLane::Fast,
-            suite_id: FAST_SUITE_ID,
-            bundle_refs: FAST_BUNDLE_REFS,
-            workload_refs: &[ACTOR_WORKLOAD_REF],
-            processes: FAST_PROCESSES,
-            iterations: FAST_ITERATIONS,
-            max_samples: FAST_MAX_SAMPLES,
-        },
-        &mut blockers,
-    );
-    validate_suite(
-        &profile.deep,
-        SuiteExpectation {
-            lane: super::model::BenchmarkLane::Deep,
-            suite_id: DEEP_SUITE_ID,
-            bundle_refs: DEEP_BUNDLE_REFS,
-            workload_refs: &[ACTOR_WORKLOAD_REF, SYSTEM_EXTENSION_WORKLOAD_REF],
-            processes: DEEP_PROCESSES,
-            iterations: DEEP_ITERATIONS,
-            max_samples: DEEP_MAX_SAMPLES,
-        },
-        &mut blockers,
-    );
-    validate_reviewed_limits(profile, &mut blockers);
+    blockers.extend(validate_suite(&profile.fast, SuiteExpectation {
+        lane: super::model::BenchmarkLane::Fast,
+        suite_id: FAST_SUITE_ID,
+        bundle_refs: FAST_BUNDLE_REFS,
+        workload_refs: &[ACTOR_WORKLOAD_REF],
+        processes: FAST_PROCESSES,
+        iterations: FAST_ITERATIONS,
+        max_samples: FAST_MAX_SAMPLES,
+    }));
+    blockers.extend(validate_suite(&profile.deep, SuiteExpectation {
+        lane: super::model::BenchmarkLane::Deep,
+        suite_id: DEEP_SUITE_ID,
+        bundle_refs: DEEP_BUNDLE_REFS,
+        workload_refs: &[ACTOR_WORKLOAD_REF, SYSTEM_EXTENSION_WORKLOAD_REF],
+        processes: DEEP_PROCESSES,
+        iterations: DEEP_ITERATIONS,
+        max_samples: DEEP_MAX_SAMPLES,
+    }));
+    blockers.extend(validate_reviewed_limits(profile));
     if !profile.non_claims.iter().eq(PERFORMANCE_NON_CLAIMS) {
         blockers.push("performance profile changes the required recorded-only non-claims".to_string());
     }
@@ -136,10 +127,8 @@ pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
 }
 
 /// The comparison constants and optimization caps must equal the reviewed deterministic profile.
-fn validate_reviewed_limits(
-    profile: &super::model::Profile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+fn validate_reviewed_limits(profile: &super::model::Profile) -> alloc::vec::Vec<alloc::string::String> {
+    let mut blockers = alloc::vec::Vec::new();
     let comparison = &profile.comparison;
     if comparison.parts_per_million != PARTS_PER_MILLION
         || comparison.basis_points != BASIS_POINTS
@@ -157,15 +146,16 @@ fn validate_reviewed_limits(
     if !super::optimization::limits_match_reviewed_caps(&profile.optimization_limits) {
         blockers.push("performance optimization limits differ from the reviewed hard caps".to_string());
     }
+    blockers
 }
 
 fn validate_export(exported: &super::model::ProfileExport) -> super::model::Result<()> {
     let mut blockers = alloc::vec::Vec::new();
-    require_equal(&mut blockers, "schema id", &exported.schema_id, PERFORMANCE_PROFILE_SCHEMA);
+    blockers.extend(check_equal("schema id", &exported.schema_id, PERFORMANCE_PROFILE_SCHEMA));
     if exported.schema_version != PERFORMANCE_PROFILE_SCHEMA_VERSION {
         blockers.push("performance profile schema version is unsupported".to_string());
     }
-    require_equal(&mut blockers, "source language", &exported.source_language, PERFORMANCE_PROFILE_SOURCE_LANGUAGE);
+    blockers.extend(check_equal("source language", &exported.source_language, PERFORMANCE_PROFILE_SOURCE_LANGUAGE));
     if !blockers.is_empty() {
         return Err(super::model::Denial::from_blockers(blockers));
     }
@@ -185,8 +175,8 @@ struct SuiteExpectation<'a> {
 fn validate_suite(
     suite: &super::model::BenchmarkSuite,
     expected: SuiteExpectation<'_>,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+) -> alloc::vec::Vec<alloc::string::String> {
+    let mut blockers = alloc::vec::Vec::new();
     if suite.lane != expected.lane || suite.suite_id != expected.suite_id {
         blockers.push(alloc::format!("{} performance suite identity is stale", expected.lane.as_str()));
     }
@@ -229,15 +219,9 @@ fn validate_suite(
     {
         blockers.push(alloc::format!("{} performance suite sampling plan is unsupported", expected.lane.as_str()));
     }
+    blockers
 }
 
-fn require_equal(
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-    label: &str,
-    actual: &str,
-    expected: &str,
-) {
-    if actual != expected {
-        blockers.push(alloc::format!("performance profile {label} must equal {expected}"));
-    }
+fn check_equal(label: &str, actual: &str, expected: &str) -> Option<alloc::string::String> {
+    (actual != expected).then(|| alloc::format!("performance profile {label} must equal {expected}"))
 }

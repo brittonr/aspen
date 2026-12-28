@@ -14,8 +14,7 @@ pub fn admit_runtime_limits(input: RuntimeLimitAdmissionInput<'_>) -> Result<Run
     validate_runtime_profile(input.profile)?;
     validate_hard_caps(*input.hard_caps)?;
     let limits = apply_limit_overrides(input)?;
-    let mut diagnostics = Vec::new();
-    collect_limit_diagnostics(input, limits, &mut diagnostics)?;
+    let diagnostics = collect_limit_diagnostics(input, limits)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let profile_ref = canonical_hash(&runtime_limit_profile_value(input.profile));
     let value = runtime_limit_admission_value(&decision, &profile_ref, limits, &diagnostics);

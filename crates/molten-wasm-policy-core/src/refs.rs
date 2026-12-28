@@ -26,14 +26,3 @@ pub fn sorted_unique(values: &[alloc::string::String]) -> alloc::vec::Vec<alloc:
     values.dedup();
     values
 }
-
-/// A growable blocker collection; validators push findings into any sink rather than a `Vec`.
-pub trait VecSink<T> {
-    fn push(&mut self, value: T);
-}
-
-impl<T> VecSink<T> for alloc::vec::Vec<T> {
-    fn push(&mut self, value: T) {
-        alloc::vec::Vec::push(self, value);
-    }
-}

@@ -96,11 +96,17 @@ pub fn generate(admitted: &crate::profile::Admitted) -> Result<OperationPlan, Pl
     let profile = admitted.profile();
     let mut state = profile.seed;
     let choices: alloc::vec::Vec<Choice> = (0..profile.operations)
-        .map(|index| Choice {
-            operation: index,
-            function_draw: draw(&mut state),
-            value_draw: draw(&mut state),
-            endpoint_draw: draw(&mut state),
+        .map(|index| {
+            let (next_state, function_draw) = draw(state);
+            let (next_state, value_draw) = draw(next_state);
+            let (next_state, endpoint_draw) = draw(next_state);
+            state = next_state;
+            Choice {
+                operation: index,
+                function_draw,
+                value_draw,
+                endpoint_draw,
+            }
         })
         .collect();
     let operations = choices
@@ -178,10 +184,10 @@ fn pick<T>(items: &[T], draw: u64) -> Result<&T, PlanIssue> {
 }
 
 // SplitMix64: explicit wrapping arithmetic, including seed zero; no ambient RNG state.
-fn draw(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9e3779b97f4a7c15);
-    let mut value = *state;
+fn draw(state: u64) -> (u64, u64) {
+    let next_state = state.wrapping_add(0x9e3779b97f4a7c15);
+    let mut value = next_state;
     value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
     value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
-    value ^ (value >> 31)
+    (next_state, value ^ (value >> 31))
 }

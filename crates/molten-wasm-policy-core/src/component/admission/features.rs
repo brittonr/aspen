@@ -3,11 +3,9 @@ use alloc::string::ToString;
 pub(super) fn validate(
     profile: &crate::component::model::RuntimeProfile,
     facts: &super::ArtifactFacts,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+) -> alloc::vec::Vec<alloc::string::String> {
     if crate::component::model::sorted_unique(&facts.enabled_features) != facts.enabled_features {
-        blockers.push("component feature facts must be sorted and unique".to_string());
-        return;
+        return alloc::vec!["component feature facts must be sorted and unique".to_string()];
     }
     let feature_posture = [
         ("bulk-memory", profile.features.bulk_memory),
@@ -34,6 +32,8 @@ pub(super) fn validate(
         .map(|(name, _)| (*name).to_string())
         .collect::<alloc::vec::Vec<_>>();
     if facts.enabled_features != expected {
-        blockers.push("component artifact feature posture differs from the admitted profile".to_string());
+        alloc::vec!["component artifact feature posture differs from the admitted profile".to_string()]
+    } else {
+        alloc::vec::Vec::new()
     }
 }

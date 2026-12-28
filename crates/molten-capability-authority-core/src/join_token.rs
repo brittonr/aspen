@@ -193,8 +193,8 @@ impl JoinTokenLedger {
 
     /// Number of single-use join tokens already redeemed.
     #[must_use]
-    pub fn redeemed_count(&self) -> usize {
-        self.redeemed_by_id.len()
+    pub fn redeemed_count(&self) -> u64 {
+        self.redeemed_by_id.len() as u64
     }
 
     /// True if `token_id` has already been redeemed.
@@ -312,21 +312,29 @@ fn compute_join_token_digest(
     issuer_ref: &str,
     cluster_secret_ref: &str,
 ) -> String {
-    let mut bytes = Vec::new();
-    append_len_prefixed(&mut bytes, token_id.as_bytes());
-    append_len_prefixed(&mut bytes, cluster_id.as_bytes());
-    append_len_prefixed(&mut bytes, role.as_str().as_bytes());
+    let head = [token_id.as_bytes(), cluster_id.as_bytes(), role.as_str().as_bytes()];
+    let tail = [
+        nonce_blake3.as_bytes(),
+        issuer_ref.as_bytes(),
+        cluster_secret_ref.as_bytes(),
+    ];
+    let capacity = head
+        .iter()
+        .chain(tail.iter())
+        .map(|field| field.len().saturating_add(8))
+        .sum::<usize>()
+        .saturating_add(8);
+    let mut bytes = Vec::with_capacity(capacity);
+    for field in head {
+        bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(field);
+    }
     bytes.extend_from_slice(&expires_at_epoch.to_le_bytes());
-    append_len_prefixed(&mut bytes, nonce_blake3.as_bytes());
-    append_len_prefixed(&mut bytes, issuer_ref.as_bytes());
-    append_len_prefixed(&mut bytes, cluster_secret_ref.as_bytes());
+    for field in tail {
+        bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(field);
+    }
     domain_ref(CLUSTER_JOIN_TOKEN_DOMAIN, &bytes).into_string()
-}
-
-fn append_len_prefixed(out: &mut Vec<u8>, slice: &[u8]) {
-    let len = slice.len() as u64;
-    out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(slice);
 }
 
 fn ct_eq_str(a: &str, b: &str) -> bool {

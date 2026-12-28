@@ -131,17 +131,12 @@ pub fn missing_admission_execution_receipt_value(
     ])
 }
 
-/// Record check `name` as `pass` when `is_ok`, otherwise as `fail` with `diagnostic`.
-fn record_check(
-    checks: &mut impl molten_preserves_core::bounded::VecSink<(&'static str, &'static str)>,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+/// Evaluate check `name` as `pass` when `is_ok`, otherwise as `fail` with `diagnostic`.
+fn evaluate_check(
     (name, is_ok): (&'static str, bool),
     diagnostic: impl FnOnce() -> String,
-) {
-    checks.push_item((name, status(is_ok)));
-    if !is_ok {
-        diagnostics.push_item(diagnostic());
-    }
+) -> ((&'static str, &'static str), Option<String>) {
+    ((name, status(is_ok)), (!is_ok).then(diagnostic))
 }
 
 /// Check that the admission receipt is the one the execution request names, passed, and admits the
@@ -153,28 +148,32 @@ pub fn check_receipt_bindings<R, A>(
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     checks: &mut impl molten_preserves_core::bounded::VecSink<(&'static str, &'static str)>,
 ) {
-    let has_matching_admission_ref = admission.receipt_ref == request.admission_ref;
-    record_check(checks, diagnostics, ("admission-ref-binding", has_matching_admission_ref), || {
-        format!(
-            "job execution request admission ref {} does not match receipt {}",
-            request.admission_ref, admission.receipt_ref
-        )
-    });
-    let is_admission_pass = admission.decision == "pass";
-    record_check(checks, diagnostics, ("admission-pass", is_admission_pass), || {
-        format!("job execution admission decision is {}", admission.decision)
-    });
-    let has_matching_job_ref = admission.job_ref == request.job_ref;
-    record_check(checks, diagnostics, ("job-ref-binding", has_matching_job_ref), || {
-        format!("job execution request job {} does not match admission job {}", request.job_ref, admission.job_ref)
-    });
-    let has_matching_target_peer = admission.target_peer == request.target_peer;
-    record_check(checks, diagnostics, ("target-peer-binding", has_matching_target_peer), || {
-        format!(
-            "job execution target peer {} does not match admission target peer {}",
-            request.target_peer, admission.target_peer
-        )
-    });
+    let entries = [
+        evaluate_check(("admission-ref-binding", admission.receipt_ref == request.admission_ref), || {
+            format!(
+                "job execution request admission ref {} does not match receipt {}",
+                request.admission_ref, admission.receipt_ref
+            )
+        }),
+        evaluate_check(("admission-pass", admission.decision == "pass"), || {
+            format!("job execution admission decision is {}", admission.decision)
+        }),
+        evaluate_check(("job-ref-binding", admission.job_ref == request.job_ref), || {
+            format!("job execution request job {} does not match admission job {}", request.job_ref, admission.job_ref)
+        }),
+        evaluate_check(("target-peer-binding", admission.target_peer == request.target_peer), || {
+            format!(
+                "job execution target peer {} does not match admission target peer {}",
+                request.target_peer, admission.target_peer
+            )
+        }),
+    ];
+    for (check, diagnostic) in entries {
+        checks.push_item(check);
+        if let Some(diagnostic) = diagnostic {
+            diagnostics.push_item(diagnostic);
+        }
+    }
 }
 
 /// Check that the admission receipt carries every required target-side check, at least one
@@ -188,15 +187,21 @@ pub fn check_admission_readiness<V>(
     let has_required_admission_checks = REQUIRED_ADMISSION_CHECKS
         .iter()
         .all(|required| admission.checks.iter().any(|check| check == *required));
-    record_check(checks, diagnostics, ("admission-checkset", has_required_admission_checks), || {
-        "job execution admission receipt is missing required target-side checks".to_string()
-    });
-    let has_authority_receipts = !admission.authority_receipt_refs.is_empty();
-    record_check(checks, diagnostics, ("authority-receipt-binding", has_authority_receipts), || {
-        "job execution admission has no authority receipt refs".to_string()
-    });
-    let has_resource_profile = admission.resource_verdict == "pass";
-    record_check(checks, diagnostics, ("resource-profile-binding", has_resource_profile), || {
-        format!("job execution resource verdict is {}", admission.resource_verdict)
-    });
+    let entries = [
+        evaluate_check(("admission-checkset", has_required_admission_checks), || {
+            "job execution admission receipt is missing required target-side checks".to_string()
+        }),
+        evaluate_check(("authority-receipt-binding", !admission.authority_receipt_refs.is_empty()), || {
+            "job execution admission has no authority receipt refs".to_string()
+        }),
+        evaluate_check(("resource-profile-binding", admission.resource_verdict == "pass"), || {
+            format!("job execution resource verdict is {}", admission.resource_verdict)
+        }),
+    ];
+    for (check, diagnostic) in entries {
+        checks.push_item(check);
+        if let Some(diagnostic) = diagnostic {
+            diagnostics.push_item(diagnostic);
+        }
+    }
 }

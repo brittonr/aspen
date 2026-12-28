@@ -83,16 +83,15 @@ where
 {
     super::profile::validate_runtime(profile)?;
     admit_declared_surface(profile, &materialization, facts)?;
-    let mut blockers = alloc::vec::Vec::new();
-    validate_identity(profile, &materialization, facts, &mut blockers);
-    features::validate(profile, facts, &mut blockers);
-    validate_resources(profile, facts, &mut blockers);
+    let mut blockers = validate_identity(profile, &materialization, facts);
+    blockers.extend(features::validate(profile, facts));
+    blockers.extend(validate_resources(profile, facts));
     if !blockers.is_empty() {
         return Err(super::model::Denial::from_blockers(blockers));
     }
-    let grant_plan = validate_imports(profile, facts, grants, &mut blockers);
-    if !blockers.is_empty() {
-        return Err(super::model::Denial::from_blockers(blockers));
+    let (grant_plan, import_blockers) = validate_imports(profile, facts, grants);
+    if !import_blockers.is_empty() {
+        return Err(super::model::Denial::from_blockers(import_blockers));
     }
     let runtime_configuration_ref = identity::runtime_configuration_ref(profile, facts, &materialization, &grant_plan);
     Ok(ExecutionPlan {
@@ -141,8 +140,8 @@ fn validate_identity(
     profile: &super::model::RuntimeProfile,
     materialization: &super::materialization::Admission,
     facts: &ArtifactFacts,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+) -> alloc::vec::Vec<alloc::string::String> {
+    let mut blockers = alloc::vec::Vec::new();
     if facts.artifact_kind != super::model::ArtifactKind::Component {
         blockers.push("component execution plan received a core module".to_string());
     }
@@ -169,15 +168,15 @@ fn validate_identity(
     if super::model::sorted_unique(&facts.exports) != facts.exports {
         blockers.push("component export facts must be sorted and unique".to_string());
     }
+    blockers
 }
 
 fn validate_resources(
     profile: &super::model::RuntimeProfile,
     facts: &ArtifactFacts,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    validate_fixed_growth("memory", &facts.memory, profile.resources.max_memory_bytes, blockers);
-    validate_fixed_growth("table", &facts.table, profile.resources.max_table_elements, blockers);
+) -> alloc::vec::Vec<alloc::string::String> {
+    let mut blockers = validate_fixed_growth("memory", &facts.memory, profile.resources.max_memory_bytes);
+    blockers.extend(validate_fixed_growth("table", &facts.table, profile.resources.max_table_elements));
     for (label, actual, maximum) in [
         ("instances", facts.instances, profile.resources.max_instances),
         ("memories", facts.memories, profile.resources.max_memories),
@@ -187,43 +186,36 @@ fn validate_resources(
             blockers.push(alloc::format!("component artifact {label} exceed the admitted resource bound"));
         }
     }
-    validate_collection_bound("imports", facts.imports.len(), profile.resources.max_imports, blockers);
-    validate_collection_bound("exports", facts.exports.len(), profile.resources.max_exports, blockers);
+    blockers.extend(validate_collection_bound("imports", facts.imports.len(), profile.resources.max_imports));
+    blockers.extend(validate_collection_bound("exports", facts.exports.len(), profile.resources.max_exports));
+    blockers
 }
 
-fn validate_collection_bound(
-    label: &str,
-    actual: usize,
-    maximum: u64,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+fn validate_collection_bound(label: &str, actual: usize, maximum: u64) -> Option<alloc::string::String> {
     match u64::try_from(actual) {
-        Ok(actual) if actual <= maximum => {}
-        Ok(_) => blockers.push(alloc::format!("component artifact {label} exceed the admitted resource bound")),
-        Err(error) => blockers.push(alloc::format!("component artifact {label} count is unsupported: {error}")),
+        Ok(actual) if actual <= maximum => None,
+        Ok(_) => Some(alloc::format!("component artifact {label} exceed the admitted resource bound")),
+        Err(error) => Some(alloc::format!("component artifact {label} count is unsupported: {error}")),
     }
 }
 
-fn validate_fixed_growth(
-    label: &str,
-    facts: &GrowthFacts,
-    maximum: u64,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+fn validate_fixed_growth(label: &str, facts: &GrowthFacts, maximum: u64) -> alloc::vec::Vec<alloc::string::String> {
+    let mut blockers = alloc::vec::Vec::new();
     if facts.strategy != super::model::GrowthStrategy::Fixed || facts.maximum != Some(facts.initial) {
         blockers.push(alloc::format!("component {label} growth is not fixed up front"));
     }
     if facts.initial > maximum {
         blockers.push(alloc::format!("component {label} declaration exceeds the admitted resource bound"));
     }
+    blockers
 }
 
 fn validate_imports(
     profile: &super::model::RuntimeProfile,
     facts: &ArtifactFacts,
     grants: &[ImportGrant],
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) -> GrantPlan {
+) -> (GrantPlan, alloc::vec::Vec<alloc::string::String>) {
+    let mut blockers = alloc::vec::Vec::with_capacity(facts.imports.len().saturating_mul(4).saturating_add(2));
     let mut plan = GrantPlan::with_capacity(facts.imports.len());
     if super::model::sorted_unique(&facts.imports) != facts.imports {
         blockers.push("component import facts must be sorted and unique".to_string());
@@ -280,7 +272,7 @@ fn validate_imports(
     plan.authority_refs = super::model::sorted_unique(&plan.authority_refs);
     plan.resource_refs = super::model::sorted_unique(&plan.resource_refs);
     plan.recorded_effect_refs = super::model::sorted_unique(&plan.recorded_effect_refs);
-    plan
+    (plan, blockers)
 }
 
 fn merge_refs(

@@ -15,33 +15,27 @@ struct Blockers {
 // r[impl molten.lifecycle.gc_cleanup_gates.bounded_facts]
 pub fn evaluate_deletion_gate(input: &DeletionGateInput) -> Result<DeletionDecision> {
     validate_deletion_gate_facts(input)?;
-    let mut blockers = Blockers {
-        cleared: Vec::with_capacity(
-            input.owner_refs.len() + input.finalizers.len() + input.deletion_authority_refs.len(),
-        ),
-        unresolved: Vec::with_capacity(
-            input.owner_refs.len()
-                + input.finalizers.len()
-                + input.pin_refs.len()
-                + input.retention_policy_refs.len()
-                + 1,
-        ),
-    };
-    collect_owner_blockers(input, &mut blockers);
-    collect_finalizer_blockers(input, &mut blockers);
-    collect_hold_blockers(input, &mut blockers);
-    collect_authority_blockers(input, &mut blockers);
-    let is_ready = blockers.unresolved.is_empty();
+    let mut cleared =
+        Vec::with_capacity(input.owner_refs.len() + input.finalizers.len() + input.deletion_authority_refs.len());
+    let mut unresolved = Vec::with_capacity(
+        input.owner_refs.len() + input.finalizers.len() + input.pin_refs.len() + input.retention_policy_refs.len() + 1,
+    );
+    for section in [
+        collect_owner_blockers(input),
+        collect_finalizer_blockers(input),
+        collect_hold_blockers(input),
+        collect_authority_blockers(input),
+    ] {
+        cleared.extend(section.cleared);
+        unresolved.extend(section.unresolved);
+    }
+    let is_ready = unresolved.is_empty();
     let decision = if is_ready { "deletion-ready" } else { "blocked" };
     Ok(DeletionDecision {
         decision: decision.to_string(),
-        diagnostics: if is_ready {
-            blockers.cleared.clone()
-        } else {
-            blockers.unresolved.clone()
-        },
-        cleared_blockers: blockers.cleared,
-        unresolved_blockers: blockers.unresolved,
+        diagnostics: if is_ready { cleared.clone() } else { unresolved.clone() },
+        cleared_blockers: cleared,
+        unresolved_blockers: unresolved,
     })
 }
 
@@ -83,44 +77,60 @@ fn validate_deletion_gate_facts(input: &DeletionGateInput) -> Result<()> {
     Ok(())
 }
 
-fn collect_owner_blockers(input: &DeletionGateInput, blockers: &mut Blockers) {
+fn collect_owner_blockers(input: &DeletionGateInput) -> Blockers {
+    let mut cleared = Vec::with_capacity(input.owner_refs.len());
+    let mut unresolved = Vec::with_capacity(input.owner_refs.len());
     for owner_ref in &input.owner_refs {
         if input.live_owner_refs.contains(&owner_ref.resource_ref) {
-            blockers
-                .unresolved
-                .push(format!("live owner ref: {} (type: {})", owner_ref.resource_ref, owner_ref.resource_type));
+            unresolved.push(format!("live owner ref: {} (type: {})", owner_ref.resource_ref, owner_ref.resource_type));
         } else {
-            blockers.cleared.push(format!("owner ref: {}", owner_ref.resource_ref));
+            cleared.push(format!("owner ref: {}", owner_ref.resource_ref));
         }
     }
+    Blockers { cleared, unresolved }
 }
 
-fn collect_finalizer_blockers(input: &DeletionGateInput, blockers: &mut Blockers) {
+fn collect_finalizer_blockers(input: &DeletionGateInput) -> Blockers {
+    let mut cleared = Vec::with_capacity(input.finalizers.len());
+    let mut unresolved = Vec::with_capacity(input.finalizers.len());
     for finalizer in &input.finalizers {
         let has_cleanup = input.finalizer_cleanup_receipts.iter().any(|receipt| receipt.contains(finalizer.as_str()));
         if has_cleanup {
-            blockers.cleared.push(format!("finalizer cleanup: {finalizer}"));
+            cleared.push(format!("finalizer cleanup: {finalizer}"));
         } else {
-            blockers.unresolved.push(format!("unresolved finalizer: {finalizer}"));
+            unresolved.push(format!("unresolved finalizer: {finalizer}"));
         }
     }
+    Blockers { cleared, unresolved }
 }
 
-fn collect_hold_blockers(input: &DeletionGateInput, blockers: &mut Blockers) {
-    for pin_ref in &input.pin_refs {
-        blockers.unresolved.push(format!("active pin: {pin_ref}"));
-    }
-    for retention_ref in &input.retention_policy_refs {
-        blockers.unresolved.push(format!("retention hold: {retention_ref}"));
+fn collect_hold_blockers(input: &DeletionGateInput) -> Blockers {
+    let unresolved = input
+        .pin_refs
+        .iter()
+        .map(|pin_ref| format!("active pin: {pin_ref}"))
+        .chain(input.retention_policy_refs.iter().map(|retention_ref| format!("retention hold: {retention_ref}")))
+        .collect();
+    Blockers {
+        cleared: Vec::new(),
+        unresolved,
     }
 }
 
-fn collect_authority_blockers(input: &DeletionGateInput, blockers: &mut Blockers) {
+fn collect_authority_blockers(input: &DeletionGateInput) -> Blockers {
     if input.deletion_authority_refs.is_empty() {
-        blockers.unresolved.push("missing deletion authority evidence".to_string());
-        return;
+        return Blockers {
+            cleared: Vec::new(),
+            unresolved: vec!["missing deletion authority evidence".to_string()],
+        };
     }
-    for auth_ref in &input.deletion_authority_refs {
-        blockers.cleared.push(format!("deletion authority: {auth_ref}"));
+    let cleared = input
+        .deletion_authority_refs
+        .iter()
+        .map(|auth_ref| format!("deletion authority: {auth_ref}"))
+        .collect();
+    Blockers {
+        cleared,
+        unresolved: Vec::new(),
     }
 }

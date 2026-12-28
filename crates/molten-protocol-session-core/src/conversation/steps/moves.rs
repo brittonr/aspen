@@ -13,8 +13,8 @@ type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
 type ProtocolLocalTerminal = crate::choreography::endpoint::ProtocolLocalTerminal;
 type ProtocolMessage = super::super::kinds::ProtocolMessage;
 type ProtocolSessionState = super::super::kinds::ProtocolSessionState;
-/// The next local state, when the transition passes, and the seen-message refs after it.
-type Moved = (Option<ProtocolLocalState>, Vec<String>);
+/// The next local state (when the transition passes), seen-message refs, and any diagnostics.
+type Moved = (Option<ProtocolLocalState>, Vec<String>, Vec<String>);
 
 /// Decides one endpoint transition against the prior state's projected actions, and checks a
 /// proposed next state against the state the transition derives.
@@ -28,19 +28,15 @@ pub fn evaluate_protocol_endpoint_transition(input: Input<'_>) -> Result<Decisio
     if let Some(payload_tag) = input.payload_tag {
         crate::rules::validate_name(payload_tag, "protocol endpoint transition payload tag")?;
     }
-    let mut diagnostics = Vec::new();
-    let (next_local_state, seen_message_refs) = match input.operation {
-        "send" => transition_send(input, &mut diagnostics)?,
-        "receive" => transition_receive(input, &mut diagnostics),
-        "branch" => transition_branch(input, &mut diagnostics),
-        "offer" => transition_offer(input, &mut diagnostics),
-        _ => {
-            diagnostics.push(super::super::PROTOCOL_TRANSITION_UNSUPPORTED_OPERATION.to_string());
-            (None, input.prior.seen_message_refs.clone())
-        }
+    let (next_local_state, seen_message_refs, mut diagnostics) = match input.operation {
+        "send" => transition_send(input)?,
+        "receive" => transition_receive(input),
+        "branch" => transition_branch(input),
+        "offer" => transition_offer(input),
+        _ => denied(input, super::super::PROTOCOL_TRANSITION_UNSUPPORTED_OPERATION.to_string()),
     };
     if let (Some(next), Some(expected_local_state)) = (input.next, next_local_state.as_ref()) {
-        validate_transition_next_state(input.prior, next, expected_local_state, &seen_message_refs, &mut diagnostics);
+        diagnostics.extend(validate_transition_next_state(input.prior, next, expected_local_state, &seen_message_refs));
     }
     let decision = if diagnostics.is_empty() && next_local_state.is_some() {
         "pass"
@@ -55,17 +51,13 @@ pub fn evaluate_protocol_endpoint_transition(input: Input<'_>) -> Result<Decisio
     })
 }
 
-fn unchanged(input: Input<'_>) -> Moved {
-    (None, input.prior.seen_message_refs.clone())
+fn denied(input: Input<'_>, diagnostic: String) -> Moved {
+    (None, input.prior.seen_message_refs.clone(), vec![diagnostic])
 }
 
-fn transition_send(
-    input: Input<'_>,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> Result<Moved> {
+fn transition_send(input: Input<'_>) -> Result<Moved> {
     let Some(action) = input.prior.local_state.actions.first() else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_SEND_EXPECTED.to_string());
-        return Ok(unchanged(input));
+        return Ok(denied(input, super::super::PROTOCOL_TRANSITION_SEND_EXPECTED.to_string()));
     };
     let peer = input.peer.unwrap_or_default();
     let payload_tag = input.payload_tag.unwrap_or_default();
@@ -74,32 +66,33 @@ fn transition_send(
         || action.label != input.label
         || action.payload_tag != payload_tag
     {
-        diagnostics.push_item(format!("{} label={}", super::super::PROTOCOL_TRANSITION_SEND_MISMATCH, action.label));
-        return Ok(unchanged(input));
+        return Ok(denied(
+            input,
+            format!("{} label={}", super::super::PROTOCOL_TRANSITION_SEND_MISMATCH, action.label),
+        ));
     }
+    let mut diagnostics = Vec::new();
     if let Some(message) = input.message
         && !send_matches(input.prior, message, peer, input.label, payload_tag)
     {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_SEND_MISMATCH.to_string());
+        diagnostics.push(super::super::PROTOCOL_TRANSITION_SEND_MISMATCH.to_string());
     }
-    Ok((Some(consume_first_action(&input.prior.local_state)?), input.prior.seen_message_refs.clone()))
+    Ok((
+        Some(consume_first_action(&input.prior.local_state)?),
+        input.prior.seen_message_refs.clone(),
+        diagnostics,
+    ))
 }
 
-fn transition_receive(
-    input: Input<'_>,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> Moved {
+fn transition_receive(input: Input<'_>) -> Moved {
     let Some(message) = input.message else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_MESSAGE_MISSING.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_MESSAGE_MISSING.to_string());
     };
     if input.prior.seen_message_refs.iter().any(|reference| reference == &message.message_ref) {
-        diagnostics.push_item("duplicate protocol message replay".to_string());
-        return unchanged(input);
+        return denied(input, "duplicate protocol message replay".to_string());
     }
     let Some(action) = input.prior.local_state.actions.first() else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_RECEIVE_EXPECTED.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_RECEIVE_EXPECTED.to_string());
     };
     let is_expected = action.direction == "recv"
         && message.protocol_ref == input.prior.protocol_ref
@@ -110,8 +103,7 @@ fn transition_receive(
         && message.payload_tag == action.payload_tag
         && message.sequence == input.prior.sequence;
     if !is_expected {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_RECEIVE_MISMATCH.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_RECEIVE_MISMATCH.to_string());
     }
     let mut seen = Vec::with_capacity(input.prior.seen_message_refs.len().saturating_add(1));
     seen.extend(input.prior.seen_message_refs.iter().cloned());
@@ -120,38 +112,30 @@ fn transition_receive(
         actions: input.prior.local_state.actions[1..].to_vec(),
         terminal: input.prior.local_state.terminal.clone(),
     };
-    (Some(next), seen)
+    (Some(next), seen, Vec::new())
 }
 
-fn transition_branch(
-    input: Input<'_>,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> Moved {
+fn transition_branch(input: Input<'_>) -> Moved {
     let ProtocolLocalTerminal::InternalChoice(branches) = &input.prior.local_state.terminal else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_BRANCH_EXPECTED.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_BRANCH_EXPECTED.to_string());
     };
     let Some(branch) = branch_for_label(branches, input.label) else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_BRANCH_MISSING.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_BRANCH_MISSING.to_string());
     };
-    (Some(branch_state(branch)), input.prior.seen_message_refs.clone())
+    (Some(branch_state(branch)), input.prior.seen_message_refs.clone(), Vec::new())
 }
 
-fn transition_offer(input: Input<'_>, diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>) -> Moved {
+fn transition_offer(input: Input<'_>) -> Moved {
     let ProtocolLocalTerminal::Offer { from_role, branches } = &input.prior.local_state.terminal else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_OFFER_EXPECTED.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_OFFER_EXPECTED.to_string());
     };
     if input.peer.is_some_and(|peer| peer != from_role) {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_OFFER_EXPECTED.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_OFFER_EXPECTED.to_string());
     }
     let Some(branch) = branch_for_label(branches, input.label) else {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_OFFER_MISSING.to_string());
-        return unchanged(input);
+        return denied(input, super::super::PROTOCOL_TRANSITION_OFFER_MISSING.to_string());
     };
-    (Some(branch_state(branch)), input.prior.seen_message_refs.clone())
+    (Some(branch_state(branch)), input.prior.seen_message_refs.clone(), Vec::new())
 }
 
 fn send_matches(
@@ -175,20 +159,21 @@ fn validate_transition_next_state(
     next: &ProtocolSessionState,
     expected_local_state: &ProtocolLocalState,
     seen_message_refs: &[String],
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) {
+) -> Vec<String> {
+    let mut diagnostics = Vec::new();
     if next.protocol_ref != prior.protocol_ref || next.session_id != prior.session_id || next.role != prior.role {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_NEXT_BINDING.to_string());
+        diagnostics.push(super::super::PROTOCOL_TRANSITION_NEXT_BINDING.to_string());
     }
     if next.sequence != prior.sequence.saturating_add(1) {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_NEXT_SEQUENCE.to_string());
+        diagnostics.push(super::super::PROTOCOL_TRANSITION_NEXT_SEQUENCE.to_string());
     }
     if &next.local_state != expected_local_state {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_NEXT_STATE.to_string());
+        diagnostics.push(super::super::PROTOCOL_TRANSITION_NEXT_STATE.to_string());
     }
     if next.seen_message_refs != seen_message_refs {
-        diagnostics.push_item(super::super::PROTOCOL_TRANSITION_SEEN_MESSAGES.to_string());
+        diagnostics.push(super::super::PROTOCOL_TRANSITION_SEEN_MESSAGES.to_string());
     }
+    diagnostics
 }
 
 fn consume_first_action(local_state: &ProtocolLocalState) -> Result<ProtocolLocalState> {

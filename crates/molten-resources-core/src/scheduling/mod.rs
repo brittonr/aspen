@@ -13,7 +13,6 @@ mod sizing;
 
 pub use constraints::*;
 pub use model::*;
-use molten_preserves_core::bounded::VecSink;
 pub use sizing::*;
 
 use crate::checks::*;

@@ -1,7 +1,6 @@
 //! Replay of a local worker schedule receipt against its request, result, and the stage order,
 //! outputs and diagnostics a replay expects.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
@@ -23,19 +22,43 @@ pub fn validate_worker_schedule_replay<V>(
     validate_node_ids(input.expected_stage_order)?;
     let mut diagnostics = Vec::new();
     if input.schedule.job_ref != input.request.job_ref {
-        push_replay_diagnostic(&mut diagnostics, "job worker schedule job ref does not match request")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule job ref does not match request".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
     if input.schedule.request_ref != input.request.request_ref {
-        push_replay_diagnostic(&mut diagnostics, "job worker schedule request ref does not match request")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule request ref does not match request".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
     if input.schedule.diagnostics != input.expected_diagnostics {
-        push_replay_diagnostic(&mut diagnostics, "job worker schedule diagnostics diverge from replay expectation")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule diagnostics diverge from replay expectation".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
     let completed_indices = match input.result {
-        Some(result) => result_completion(&input, result, &mut diagnostics)?,
+        Some(result) => {
+            let (completed_indices, result_diagnostics) = result_completion(&input, result)?;
+            extend_cloned_bounded(&mut diagnostics, &result_diagnostics, MAX_JOB_REFS, REPLAY_DIAGNOSTICS_LABEL)?;
+            completed_indices
+        }
         None => {
             if input.schedule.decision == "pass" {
-                push_replay_diagnostic(&mut diagnostics, "passing job worker schedule replay requires worker result")?;
+                push_bounded(
+                    &mut diagnostics,
+                    "passing job worker schedule replay requires worker result".to_string(),
+                    MAX_JOB_REFS,
+                    REPLAY_DIAGNOSTICS_LABEL,
+                )?;
             }
             Vec::new()
         }
@@ -51,15 +74,20 @@ pub fn validate_worker_schedule_replay<V>(
     })
 }
 
-/// The completed stage indices of `result`, recording its result-ref, stage-order and output
-/// mismatches against the schedule and the replay expectation.
+/// The completed stage indices and mismatch diagnostics of `result` against the schedule and the
+/// replay expectation.
 fn result_completion<V>(
     input: &JobWorkerScheduleReplayInput<'_, V>,
     result: &JobWorkerResult<V>,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<Vec<u64>> {
+) -> Result<(Vec<u64>, Vec<String>)> {
+    let mut diagnostics = Vec::new();
     if input.schedule.result_ref.as_deref() != Some(result.result_ref.as_str()) {
-        push_replay_diagnostic(diagnostics, "job worker schedule result ref does not match worker result")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule result ref does not match worker result".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
     let actual_stage_order = result.stage_receipt_refs.iter().map(|(stage_id, _)| stage_id.clone()).collect::<Vec<_>>();
     let mut completed_indices = Vec::new();
@@ -72,16 +100,22 @@ fn result_completion<V>(
         )?;
     }
     if actual_stage_order != input.expected_stage_order {
-        push_replay_diagnostic(diagnostics, "job worker schedule stage order does not match replay expectation")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule stage order does not match replay expectation".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
     if result.output_refs != input.expected_output_refs {
-        push_replay_diagnostic(diagnostics, "job worker schedule output refs do not match replay expectation")?;
+        push_bounded(
+            &mut diagnostics,
+            "job worker schedule output refs do not match replay expectation".to_string(),
+            MAX_JOB_REFS,
+            REPLAY_DIAGNOSTICS_LABEL,
+        )?;
     }
-    Ok(completed_indices)
-}
-
-fn push_replay_diagnostic(diagnostics: &mut impl VecSink<String>, diagnostic: &str) -> Result<()> {
-    push_bounded(diagnostics, diagnostic.to_string(), MAX_JOB_REFS, REPLAY_DIAGNOSTICS_LABEL)
+    Ok((completed_indices, diagnostics))
 }
 
 fn replay_value<V>(

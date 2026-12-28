@@ -13,7 +13,6 @@ mod values;
 pub use defaults::*;
 use guards::*;
 pub use model::*;
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 pub use selection::*;
 use values::*;

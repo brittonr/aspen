@@ -69,9 +69,9 @@ where
 
 pub(super) fn validate_event<'a>(
     context: &Context<'a>,
-    state: &mut ValidationState<'a>,
+    mut state: ValidationState<'a>,
     indexed: (usize, &super::Event),
-) -> Result<(), super::Issue> {
+) -> Result<ValidationState<'a>, super::Issue> {
     let (index, event) = indexed;
     let (event_index, time) = event_clock(event);
     if event_index != index as u64 || time < state.time {
@@ -96,7 +96,7 @@ pub(super) fn validate_event<'a>(
             object_key,
             input,
             source_artifact,
-        })?,
+        }),
         super::Event::Complete {
             attempt_id,
             outcome,
@@ -118,20 +118,21 @@ pub(super) fn validate_event<'a>(
             }
             *previous = Some(*outcome);
             state.active.remove(&operation.process);
+            Ok(state)
         }
         super::Event::Fault {
             fault_attempt_id,
             phase,
             effect_record_ref,
             ..
-        } => validate_fault(state, fault_attempt_id, phase, effect_record_ref)?,
+        } => validate_fault(state, fault_attempt_id, phase, effect_record_ref),
         super::Event::Lifecycle { phase, .. } => {
             if phase.is_empty() || phase.len() > 128 {
                 return Err(super::Issue::Identity);
             }
+            Ok(state)
         }
     }
-    Ok(())
 }
 
 /// Producer-recorded `(event_index, controller_time_ns)` of any event kind.
@@ -162,9 +163,9 @@ fn event_clock(event: &super::Event) -> (u64, u64) {
 
 fn validate_invoke<'a>(
     context: &Context<'a>,
-    state: &mut ValidationState<'a>,
+    mut state: ValidationState<'a>,
     invocation: &Invocation<'_>,
-) -> Result<(), super::Issue> {
+) -> Result<ValidationState<'a>, super::Issue> {
     let operation = context
         .plan
         .operations
@@ -203,15 +204,15 @@ fn validate_invoke<'a>(
     state.logical.insert(invocation.logical_operation_id.clone(), ordinal + 1);
     state.active.insert(invocation.process.clone(), invocation.id.clone());
     state.attempts.insert(invocation.id.clone(), (operation, None));
-    Ok(())
+    Ok(state)
 }
 
-fn validate_fault(
-    state: &mut ValidationState<'_>,
+fn validate_fault<'a>(
+    mut state: ValidationState<'a>,
     id: &str,
     phase: &str,
     reference: &Option<alloc::string::String>,
-) -> Result<(), super::Issue> {
+) -> Result<ValidationState<'a>, super::Issue> {
     if id.is_empty() || id.len() > 512 {
         return Err(super::Issue::Identity);
     }
@@ -234,5 +235,5 @@ fn validate_fault(
         state.observed += 1;
     }
     state.faults.insert(id.into(), stage);
-    Ok(())
+    Ok(state)
 }

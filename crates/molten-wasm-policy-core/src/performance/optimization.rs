@@ -35,7 +35,7 @@ pub fn validate_profile(
     if !super::model::valid_content_ref(&optimization.deterministic_conformance_ref) {
         blockers.push("Wasm optimization profile lacks a deterministic conformance receipt".to_string());
     }
-    validate_named_shape(optimization, &mut blockers);
+    blockers.extend(validate_named_shape(optimization));
     if blockers.is_empty() {
         Ok(())
     } else {
@@ -165,10 +165,7 @@ pub fn admit_capacity(
     }
 }
 
-fn validate_named_shape(
-    optimization: &super::model::OptimizationProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
+fn validate_named_shape(optimization: &super::model::OptimizationProfile) -> Option<alloc::string::String> {
     let is_shape_matches_name = match optimization.profile_id.as_str() {
         BASELINE_OPTIMIZATION_PROFILE_ID => {
             !optimization.pooling_allocator
@@ -196,9 +193,7 @@ fn validate_named_shape(
         }
         _ => true,
     };
-    if !is_shape_matches_name {
-        blockers.push("Wasm optimization profile name and enabled knobs disagree".to_string());
-    }
+    (!is_shape_matches_name).then(|| "Wasm optimization profile name and enabled knobs disagree".to_string())
 }
 
 /// Whether the optimization limits equal the reviewed hard caps and reviewed optimization profile

@@ -16,7 +16,8 @@ pub fn apply_mailbox_backpressure(queue: &[String], message_ref: &str, max_slots
     let mut next = queue.to_vec();
     let is_accepted = queue_len < max_slots;
     let overflow = if is_accepted {
-        push_bounded(&mut next, message_ref.to_string(), "mailbox queue")?;
+        check_sequence_addition(next.len(), "mailbox queue")?;
+        next.push(message_ref.to_string());
         None
     } else {
         Some(message_ref.to_string())
@@ -93,7 +94,8 @@ pub fn deterministic_schedule(tasks: &[SchedulerTask], quantum: u64) -> Result<P
         for queue in queues.values_mut() {
             let turn = queue.len().min(quantum_steps);
             for task in queue.drain(..turn) {
-                push_bounded(&mut order, scheduled_value(task), "scheduler order")?;
+                check_sequence_addition(order.len(), "scheduler order")?;
+                order.push(scheduled_value(task));
             }
         }
     }
@@ -160,7 +162,8 @@ pub fn plan_job_stages(stages: &[(&str, u64)], available_slots: u64) -> Result<V
             }
             None => format!("defer:{stage}:{required}"),
         };
-        push_bounded(&mut plan, placement, "job stage placements")?;
+        check_sequence_addition(plan.len(), "job stage placements")?;
+        plan.push(placement);
     }
     Ok(plan)
 }

@@ -253,10 +253,9 @@ where
         plan,
         history,
     };
-    let mut state = audit::ValidationState::default();
-    for (index, event) in history.events.iter().enumerate() {
-        audit::validate_event(&context, &mut state, (index, event))?;
-    }
+    let state = history.events.iter().enumerate().try_fold(audit::ValidationState::default(), |state, indexed| {
+        audit::validate_event(&context, state, indexed)
+    })?;
     let invocations = state.attempts.len() as u64;
     let completions = state.attempts.values().filter(|(_, outcome)| outcome.is_some()).count() as u64;
     let pending = invocations - completions;

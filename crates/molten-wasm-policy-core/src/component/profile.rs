@@ -3,7 +3,9 @@
 //! The reviewed profile data arrives as a decoded [`ProfileExport`]; the shell embeds and decodes
 //! the generated Nickel exports under `config/wasm-component-runtime/generated/`.
 
-use alloc::string::ToString;
+mod checks;
+
+pub use checks::validate_runtime;
 
 pub const COMPONENT_PROFILE_SCHEMA: &str = "molten.wasm-component-profile.v1";
 pub const COMPONENT_PROFILE_SCHEMA_VERSION: u32 = 1;
@@ -59,7 +61,7 @@ pub const COMPONENT_PROFILE_RECORD_LABEL: &str = "wasm-component-runtime-profile
 /// Admits one decoded profile export: schema header first, then the full runtime cohort.
 // r[impl molten.wasm_component_adoption.patched_engine]
 pub fn admit_export(exported: super::model::ProfileExport) -> super::model::Result<super::model::RuntimeProfile> {
-    validate_export(&exported)?;
+    checks::validate_export(&exported)?;
     Ok(exported.profile)
 }
 
@@ -289,204 +291,4 @@ fn bool_field(label: &str, value: bool) -> molten_preserves_core::model::PackedV
 
 fn u64_field(label: &str, value: u64) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::u64_value(value)])
-}
-
-pub fn validate_runtime(profile: &super::model::RuntimeProfile) -> super::model::Result<()> {
-    let mut blockers = alloc::vec::Vec::new();
-    let is_base_profile = profile.profile_id == COMPONENT_PROFILE_ID;
-    let is_time_sliced_profile = profile.profile_id == TIME_SLICED_PROFILE_ID;
-    let is_effect_profile = profile.profile_id == HOST_PROFILE_ID;
-    if let Err(denial) = super::retired::reject_rpc_profile(&profile.profile_id) {
-        blockers.extend(denial.blockers);
-    } else if !is_base_profile && !is_time_sliced_profile && !is_effect_profile {
-        blockers.push(alloc::format!("component profile id {} is not admitted", profile.profile_id));
-    }
-    validate_slicing(profile, is_time_sliced_profile, &mut blockers);
-    if profile.evidence_scope != super::model::EvidenceScope::Production {
-        blockers.push("component profile evidence scope must be production".to_string());
-    }
-    require_equal(&mut blockers, "runtime strategy", &profile.runtime_strategy, COMPONENT_RUNTIME_STRATEGY);
-    validate_toolchain(profile, &mut blockers);
-    validate_wit(profile, &mut blockers);
-    validate_features(profile, &mut blockers);
-    validate_determinism(profile, &mut blockers);
-    validate_resources(profile, &mut blockers);
-    let is_imports_admitted = if is_effect_profile {
-        profile.allowed_imports == [HOST_REQUEST_IMPORT]
-    } else {
-        profile.allowed_imports.is_empty()
-    };
-    if !is_imports_admitted || !profile.allowed_wasi_interfaces.is_empty() {
-        blockers.push("component cohort differs from its closed no-WASI import set".to_string());
-    }
-    let expected_non_claims =
-        COMPONENT_NON_CLAIMS.iter().map(|value| (*value).to_string()).collect::<alloc::vec::Vec<_>>();
-    if profile.non_claims != expected_non_claims {
-        blockers.push("component profile non-claims do not match the reviewed set".to_string());
-    }
-    if blockers.is_empty() {
-        Ok(())
-    } else {
-        Err(super::model::Denial::from_blockers(blockers))
-    }
-}
-
-// r[impl molten.wasm_component.execution_quantum]
-fn validate_slicing(
-    profile: &super::model::RuntimeProfile,
-    is_time_sliced: bool,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    match (is_time_sliced, profile.slicing) {
-        (true, Some(slicing)) => {
-            if slicing.quantum_fuel == 0 {
-                blockers.push("the time-sliced profile must bind a positive scheduling quantum".to_string());
-            }
-            if slicing.total_budget_fuel == 0 {
-                blockers.push("the time-sliced profile must bind a positive total execution budget".to_string());
-            }
-            if slicing.quantum_fuel > 0
-                && slicing.total_budget_fuel > 0
-                && slicing.total_budget_fuel < slicing.quantum_fuel
-            {
-                blockers.push("the time-sliced total execution budget must cover at least one quantum".to_string());
-            }
-        }
-        (true, None) => {
-            blockers.push(
-                "the time-sliced profile must bind a scheduling quantum and a total execution budget".to_string(),
-            );
-        }
-        (false, Some(_)) => {
-            blockers.push("the synchronous component profile must not bind a slicing profile".to_string());
-        }
-        (false, None) => {}
-    }
-}
-
-fn validate_export(exported: &super::model::ProfileExport) -> super::model::Result<()> {
-    let mut blockers = alloc::vec::Vec::new();
-    require_equal(&mut blockers, "schema id", &exported.schema_id, COMPONENT_PROFILE_SCHEMA);
-    if exported.schema_version != COMPONENT_PROFILE_SCHEMA_VERSION {
-        blockers.push("component profile schema version is unsupported".to_string());
-    }
-    require_equal(&mut blockers, "source language", &exported.source_language, COMPONENT_PROFILE_SOURCE_LANGUAGE);
-    if !blockers.is_empty() {
-        return Err(super::model::Denial::from_blockers(blockers));
-    }
-    validate_runtime(&exported.profile)
-}
-
-fn validate_toolchain(
-    profile: &super::model::RuntimeProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    for (label, actual, expected) in [
-        ("wasmtime", profile.toolchain.wasmtime.as_str(), COMPONENT_WASMTIME_VERSION),
-        ("wasm-tools", profile.toolchain.wasm_tools.as_str(), COMPONENT_WASM_TOOLS_VERSION),
-        ("wasmparser", profile.toolchain.wasmparser.as_str(), COMPONENT_WASMPARSER_VERSION),
-        ("wit-bindgen", profile.toolchain.wit_bindgen.as_str(), COMPONENT_WIT_BINDGEN_VERSION),
-        ("wasmtime-wasi", profile.toolchain.wasmtime_wasi.as_str(), COMPONENT_WASMTIME_WASI_VERSION),
-        ("WASI package", profile.toolchain.wasi_package.as_str(), COMPONENT_WASI_PACKAGE_VERSION),
-    ] {
-        require_equal(blockers, label, actual, expected);
-    }
-}
-
-fn validate_wit(
-    profile: &super::model::RuntimeProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    let (package, world, reference) = if profile.profile_id == HOST_PROFILE_ID {
-        (HOST_WIT_PACKAGE, HOST_WIT_WORLD, HOST_WIT_SOURCE_REF)
-    } else {
-        (COMPONENT_WIT_PACKAGE, COMPONENT_WIT_WORLD, COMPONENT_WIT_SOURCE_REF)
-    };
-    require_equal(blockers, "WIT package", &profile.wit.package, package);
-    require_equal(blockers, "WIT world", &profile.wit.world, world);
-    require_equal(blockers, "WIT source ref", &profile.wit.source_ref, reference);
-}
-
-fn validate_features(
-    profile: &super::model::RuntimeProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    let features = &profile.features;
-    if !(features.component_model
-        && features.multi_value
-        && features.bulk_memory
-        && features.reference_types
-        && features.simd)
-    {
-        blockers.push("component profile omits a required Wasm feature".to_string());
-    }
-    let unsupported = [
-        features.relaxed_simd,
-        features.threads,
-        features.tail_call,
-        features.multi_memory,
-        features.exceptions,
-        features.gc,
-        features.memory64,
-        features.extended_const,
-        features.function_references,
-        features.custom_page_sizes,
-        features.wide_arithmetic,
-        features.component_async,
-    ];
-    if unsupported.into_iter().any(|enabled| enabled) {
-        blockers.push("component profile enables an unsupported Wasm feature".to_string());
-    }
-}
-
-fn validate_determinism(
-    profile: &super::model::RuntimeProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    let determinism = &profile.determinism;
-    if !(determinism.fuel_interruption && determinism.nan_canonicalization && determinism.relaxed_simd_deterministic) {
-        blockers.push("component deterministic runtime controls are incomplete".to_string());
-    }
-    require_equal(blockers, "memory growth", &determinism.memory_growth, COMPONENT_FIXED_GROWTH);
-    require_equal(blockers, "table growth", &determinism.table_growth, COMPONENT_FIXED_GROWTH);
-    require_equal(blockers, "host inputs", &determinism.host_inputs, COMPONENT_RECORDED_HOST_INPUTS);
-}
-
-fn validate_resources(
-    profile: &super::model::RuntimeProfile,
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-) {
-    let actual = &profile.resources;
-    let expected = [
-        ("fuel", actual.fuel, COMPONENT_FUEL_LIMIT),
-        ("component bytes", actual.max_component_bytes, COMPONENT_MAX_BYTES),
-        ("WIT bytes", actual.max_wit_bytes, COMPONENT_MAX_WIT_BYTES),
-        ("memory bytes", actual.max_memory_bytes, COMPONENT_MAX_MEMORY_BYTES),
-        ("table elements", actual.max_table_elements, COMPONENT_MAX_TABLE_ELEMENTS),
-        ("instances", actual.max_instances, COMPONENT_MAX_INSTANCES),
-        ("memories", actual.max_memories, COMPONENT_MAX_MEMORIES),
-        ("tables", actual.max_tables, COMPONENT_MAX_TABLES),
-        ("stack bytes", actual.max_stack_bytes, COMPONENT_MAX_STACK_BYTES),
-        ("hostcall bytes", actual.max_hostcall_bytes, COMPONENT_MAX_HOSTCALL_BYTES),
-        ("result bytes", actual.max_result_bytes, COMPONENT_MAX_RESULT_BYTES),
-        ("concurrency", actual.max_concurrency, COMPONENT_MAX_CONCURRENCY),
-        ("imports", actual.max_imports, COMPONENT_MAX_IMPORTS),
-        ("exports", actual.max_exports, COMPONENT_MAX_EXPORTS),
-    ];
-    for (label, actual, expected) in expected {
-        if actual != expected {
-            blockers.push(alloc::format!("component profile {label} limit is unsupported"));
-        }
-    }
-}
-
-fn require_equal(
-    blockers: &mut impl crate::refs::VecSink<alloc::string::String>,
-    label: &str,
-    actual: &str,
-    expected: &str,
-) {
-    if actual != expected {
-        blockers.push(alloc::format!("component profile {label} must be {expected}, got {actual}"));
-    }
 }

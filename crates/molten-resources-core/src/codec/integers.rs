@@ -41,18 +41,21 @@ fn negated(bytes: &[u8]) -> Vec<u16> {
 fn magnitude_digits(mut magnitude: Vec<u16>) -> String {
     let mut digits = Vec::with_capacity(magnitude.len().saturating_mul(3));
     while magnitude.iter().any(|limb| *limb != 0) {
-        digits.push(DECIMAL_DIGITS[usize::from(divide_by_ten(&mut magnitude))]);
+        let (quotient, remainder) = divide_by_ten(&magnitude);
+        magnitude = quotient;
+        digits.push(DECIMAL_DIGITS[usize::from(remainder)]);
     }
     digits.iter().rev().collect()
 }
 
-/// Divide the base-256 `magnitude` by ten in place, returning the remainder.
-fn divide_by_ten(magnitude: &mut [u16]) -> u16 {
+/// Divide the base-256 `magnitude` by ten, returning `(quotient, remainder)`.
+fn divide_by_ten(magnitude: &[u16]) -> (Vec<u16>, u16) {
+    let mut quotient = Vec::with_capacity(magnitude.len());
     let mut remainder = 0;
-    for limb in magnitude.iter_mut() {
-        let current = remainder * BYTE_RADIX + *limb;
-        *limb = current / DECIMAL_RADIX;
+    for &limb in magnitude {
+        let current = remainder * BYTE_RADIX + limb;
+        quotient.push(current / DECIMAL_RADIX);
         remainder = current % DECIMAL_RADIX;
     }
-    remainder
+    (quotient, remainder)
 }

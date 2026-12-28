@@ -18,9 +18,11 @@ pub fn evaluate_placement(
     }
     let mut diagnostics = Vec::with_capacity(request.constraints.len());
     for constraint in &request.constraints {
-        let is_satisfied = constraint_is_satisfied(constraint, explicit_target_properties, &mut diagnostics);
-        if !is_satisfied && constraint.kind == ConstraintKind::Required {
-            return denied(diagnostics);
+        if let Some(diagnostic) = constraint_violation(constraint, explicit_target_properties) {
+            diagnostics.push(diagnostic);
+            if constraint.kind == ConstraintKind::Required {
+                return denied(diagnostics);
+            }
         }
     }
     if !hard_taints_tolerated(&request.tolerations, explicit_target_properties) {
@@ -46,24 +48,24 @@ fn denied(diagnostics: Vec<String>) -> PlacementDecision {
 
 /// Required and anti-affinity constraints need a matching target property; preferred
 /// constraints never deny.
-fn constraint_is_satisfied(
+fn constraint_violation(
     constraint: &PlacementConstraint,
     explicit_target_properties: &[(String, String)],
-    diagnostics: &mut impl VecSink<String>,
-) -> bool {
+) -> Option<String> {
     if constraint.kind == ConstraintKind::Preferred {
-        return true;
+        return None;
     }
     let is_found = explicit_target_properties
         .iter()
         .any(|(key, value)| key == &constraint.key && constraint.values.contains(value));
-    if !is_found {
-        diagnostics.push_item(format!(
+    if is_found {
+        None
+    } else {
+        Some(format!(
             "required constraint not satisfied: {} {:?} {:?}",
             constraint.key, constraint.operator, constraint.values,
-        ));
+        ))
     }
-    is_found
 }
 
 /// Hard taints come from the target's `taint.no-schedule` / `taint.no-execute` properties.
