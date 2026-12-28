@@ -1,0 +1,130 @@
+//! Wasmtime hostcall import linking and bounds-checked typed effect dispatch bridging.
+
+use super::WASMTIME_EFFECT_IMPORT_MODULE;
+use super::WASMTIME_HOSTCALL_IMPORT_MODULE;
+use super::WasmtimeHostError;
+use super::host::HostStoreData;
+use crate::guest_sdk::EFFECT_HOSTCALL_NAME;
+use crate::guest_sdk::EffectBackend;
+use crate::guest_sdk::EffectDispatchError;
+
+/// Default response buffer offset used by the 2-argument `molten:hostcall::effect-request` import.
+pub(super) const HOSTCALL_RESPONSE_OFFSET: usize = 4096;
+
+pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
+    linker: &mut wasmtime::Linker<HostStoreData<B>>,
+) -> Result<(), WasmtimeHostError> {
+    linker
+        .func_wrap(
+            WASMTIME_EFFECT_IMPORT_MODULE,
+            EFFECT_HOSTCALL_NAME,
+            |mut caller: wasmtime::Caller<'_, HostStoreData<B>>,
+             req_ptr: i32,
+             req_len: i32,
+             resp_ptr: i32,
+             resp_cap: i32|
+             -> wasmtime::Result<i32> {
+                handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)
+            },
+        )
+        .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+
+    linker
+        .func_wrap(
+            WASMTIME_HOSTCALL_IMPORT_MODULE,
+            EFFECT_HOSTCALL_NAME,
+            |mut caller: wasmtime::Caller<'_, HostStoreData<B>>, req_ptr: i32, req_len: i32| -> wasmtime::Result<i64> {
+                let Some(wasmtime::Extern::Memory(memory)) = caller.get_export("memory") else {
+                    return Err(wasmtime::format_err!("guest module missing exported linear memory"));
+                };
+                let mem_len = memory.data_size(&caller);
+                if HOSTCALL_RESPONSE_OFFSET >= mem_len {
+                    caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+                        requested: 1,
+                        remaining: 0,
+                    });
+                    return Err(wasmtime::format_err!("hostcall response offset out of guest linear memory bounds"));
+                }
+                let max_resp = caller.data().dispatcher.budget().max_payload_bytes;
+                let available = mem_len.saturating_sub(HOSTCALL_RESPONSE_OFFSET);
+                let clamped_cap = max_resp.min(available);
+                let resp_cap = i32::try_from(clamped_cap).unwrap_or(i32::MAX);
+                let resp_ptr = i32::try_from(HOSTCALL_RESPONSE_OFFSET).unwrap_or(4096);
+                let written = handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)?;
+                let packed = ((HOSTCALL_RESPONSE_OFFSET as u64) << 32) | (written as u64);
+                Ok(packed as i64)
+            },
+        )
+        .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+    Ok(())
+}
+
+fn handle_effect_import<B: EffectBackend + 'static>(
+    caller: &mut wasmtime::Caller<'_, HostStoreData<B>>,
+    req_ptr: i32,
+    req_len: i32,
+    resp_ptr: i32,
+    resp_cap: i32,
+) -> wasmtime::Result<i32> {
+    if req_ptr < 0 || req_len < 0 || resp_ptr < 0 || resp_cap < 0 {
+        return Err(wasmtime::format_err!("negative pointer or length in typed effect hostcall"));
+    }
+    let req_offset = req_ptr as usize;
+    let req_size = req_len as usize;
+    let resp_offset = resp_ptr as usize;
+    let resp_capacity = resp_cap as usize;
+
+    let max_payload = caller.data().dispatcher.budget().max_payload_bytes;
+    if req_size > max_payload {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::PayloadLimitExceeded {
+            observed: req_size,
+            limit: max_payload,
+        });
+        return Err(wasmtime::format_err!("typed effect request exceeds max_payload_bytes"));
+    }
+
+    let Some(wasmtime::Extern::Memory(memory)) = caller.get_export("memory") else {
+        return Err(wasmtime::format_err!("guest module missing exported linear memory"));
+    };
+    let mem_len = memory.data_size(&*caller);
+    if req_offset.checked_add(req_size).is_none_or(|end| end > mem_len) {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+            requested: req_size,
+            remaining: mem_len.saturating_sub(req_offset),
+        });
+        return Err(wasmtime::format_err!("effect request buffer out of guest linear memory bounds"));
+    }
+    if resp_offset.checked_add(resp_capacity).is_none_or(|end| end > mem_len) {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+            requested: resp_capacity,
+            remaining: mem_len.saturating_sub(resp_offset),
+        });
+        return Err(wasmtime::format_err!("effect response buffer out of guest linear memory bounds"));
+    }
+
+    let mut req_bytes = vec![0u8; req_size];
+    memory
+        .read(&*caller, req_offset, &mut req_bytes)
+        .map_err(|e| wasmtime::format_err!("effect request memory read failed: {e}"))?;
+
+    let reply_bytes = match caller.data_mut().dispatcher.dispatch_wire(&req_bytes) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            let msg = format!("typed effect denied: {err:?}");
+            caller.data_mut().last_effect_error = Some(err);
+            return Err(wasmtime::format_err!("{msg}"));
+        }
+    };
+
+    if reply_bytes.len() > resp_capacity {
+        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+            requested: reply_bytes.len(),
+            remaining: resp_capacity,
+        });
+        return Err(wasmtime::format_err!("typed effect response exceeds guest buffer capacity"));
+    }
+    memory
+        .write(&mut *caller, resp_offset, &reply_bytes)
+        .map_err(|e| wasmtime::format_err!("effect response memory write failed: {e}"))?;
+    i32::try_from(reply_bytes.len()).map_err(|_| wasmtime::format_err!("effect response length exceeds i32"))
+}

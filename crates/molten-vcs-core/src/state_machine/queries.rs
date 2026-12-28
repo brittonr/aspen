@@ -1,0 +1,108 @@
+//! Read-only ancestry, ref, op-head, COB, and set-reconciliation queries for [`VcsStateMachine`].
+
+use alloc::collections::BTreeSet;
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use super::CobRecord;
+use super::MAX_ANCESTRY_WALK_STEPS;
+use super::MissingObjectsDelta;
+use super::RefRecord;
+use super::VcsStateMachine;
+use crate::model::VcsDigest;
+
+impl VcsStateMachine {
+    /// Returns `true` if `ancestor` is reachable from `descendant` via `commit_parents`.
+    #[must_use]
+    pub fn is_ancestor(&self, ancestor: &VcsDigest, descendant: &VcsDigest) -> bool {
+        if ancestor == descendant {
+            return true;
+        }
+        let mut visited = BTreeSet::new();
+        let mut stack = vec![descendant.clone()];
+        let mut steps = 0usize;
+        while let Some(current) = stack.pop() {
+            if steps >= MAX_ANCESTRY_WALK_STEPS {
+                return false;
+            }
+            steps += 1;
+            if !visited.insert(current.clone()) {
+                continue;
+            }
+            if let Some(parents) = self.commit_parents.get(&current) {
+                for parent in parents {
+                    if parent == ancestor {
+                        return true;
+                    }
+                    if !visited.contains(parent) {
+                        stack.push(parent.clone());
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Looks up a ref record by `(repo, ref_name)`.
+    #[must_use]
+    pub fn get_ref(&self, repo: &str, ref_name: &str) -> Option<&RefRecord> {
+        self.refs.get(&(repo.to_string(), ref_name.to_string()))
+    }
+
+    /// Returns the conflict-free `jj` op heads set for `repo`.
+    #[must_use]
+    pub fn jj_op_heads(&self, repo: &str) -> BTreeSet<VcsDigest> {
+        self.jj_ops.get(repo).map(|state| state.op_heads.clone()).unwrap_or_default()
+    }
+
+    /// Looks up a COB record by `(repo, cob_type, object_id)`.
+    #[must_use]
+    pub fn get_cob(&self, repo: &str, cob_type: &str, object_id: &str) -> Option<&CobRecord> {
+        self.cobs.get(&(repo.to_string(), cob_type.to_string(), object_id.to_string()))
+    }
+
+    /// Lists all COBs for `repo` (optionally filtered by `cob_type`).
+    #[must_use]
+    pub fn list_cobs(&self, repo: &str, cob_type: Option<&str>) -> Vec<&CobRecord> {
+        self.cobs
+            .values()
+            .filter(|rec| rec.repo == repo && cob_type.is_none_or(|t| rec.cob_type == t))
+            .collect()
+    }
+
+    /// Returns all known content-addressed object digests referenced by this state machine.
+    #[must_use]
+    pub fn known_object_digests(&self) -> BTreeSet<VcsDigest> {
+        let mut all = self.known_objects.clone();
+        for rec in self.refs.values() {
+            all.insert(rec.commit_digest.clone());
+        }
+        for (commit, tree) in &self.commit_trees {
+            all.insert(commit.clone());
+            all.insert(tree.clone());
+        }
+        for log in self.jj_ops.values() {
+            for op in log.operations.values() {
+                all.insert(op.view_digest.clone());
+                all.insert(op.working_copy_commit.clone());
+            }
+        }
+        for cob in self.cobs.values() {
+            all.insert(cob.payload_digest.clone());
+        }
+        all
+    }
+
+    /// Computes bidirectional set-reconciliation missing object deltas against `remote_digests`.
+    #[must_use]
+    pub fn compute_missing_objects(&self, remote_digests: &BTreeSet<VcsDigest>) -> MissingObjectsDelta {
+        let local = self.known_object_digests();
+        let missing_locally = remote_digests.difference(&local).cloned().collect();
+        let missing_remotely = local.difference(remote_digests).cloned().collect();
+        MissingObjectsDelta {
+            missing_locally,
+            missing_remotely,
+        }
+    }
+}

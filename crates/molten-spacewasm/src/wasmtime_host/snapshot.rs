@@ -1,0 +1,237 @@
+//! Architecture-neutral portable Wasm actor snapshot model, digest, and fail-closed verification.
+
+use std::collections::BTreeSet;
+
+use super::MAX_PORTABLE_GLOBALS;
+use super::MAX_PORTABLE_IDEMPOTENCY_KEYS;
+use super::MAX_PORTABLE_MEMORY_PAGES;
+use super::PORTABLE_SNAPSHOT_SCHEMA_V1;
+use super::PortableArch;
+use super::WASM_PAGE_SIZE_BYTES;
+use super::WasmtimeHostError;
+use super::wire::WireCursor;
+
+/// Canonical ISA-independent scalar global value stored in little-endian bit representation.
+#[derive(Clone)]
+#[derive(Copy)]
+#[derive(Debug)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+pub enum CanonicalGlobalValue {
+    I32(i32),
+    I64(i64),
+    F32Bits(u32),
+    F64Bits(u64),
+}
+
+impl CanonicalGlobalValue {
+    pub(super) fn from_wasmtime_val(val: wasmtime::Val) -> Result<Self, WasmtimeHostError> {
+        match val {
+            wasmtime::Val::I32(v) => Ok(Self::I32(v)),
+            wasmtime::Val::I64(v) => Ok(Self::I64(v)),
+            wasmtime::Val::F32(bits) => Ok(Self::F32Bits(bits)),
+            wasmtime::Val::F64(bits) => Ok(Self::F64Bits(bits)),
+            other => Err(WasmtimeHostError::UnsupportedGlobalType(format!("{other:?}"))),
+        }
+    }
+
+    pub(super) const fn to_wasmtime_val(self) -> wasmtime::Val {
+        match self {
+            Self::I32(v) => wasmtime::Val::I32(v),
+            Self::I64(v) => wasmtime::Val::I64(v),
+            Self::F32Bits(bits) => wasmtime::Val::F32(bits),
+            Self::F64Bits(bits) => wasmtime::Val::F64(bits),
+        }
+    }
+
+    pub(super) fn encode_le(&self, out: &mut Vec<u8>) {
+        match self {
+            Self::I32(v) => {
+                out.push(1);
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Self::I64(v) => {
+                out.push(2);
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Self::F32Bits(bits) => {
+                out.push(3);
+                out.extend_from_slice(&bits.to_le_bytes());
+            }
+            Self::F64Bits(bits) => {
+                out.push(4);
+                out.extend_from_slice(&bits.to_le_bytes());
+            }
+        }
+    }
+
+    pub(super) fn decode_le(cursor: &mut WireCursor<'_>) -> Result<Self, WasmtimeHostError> {
+        let tag = cursor.read_u8()?;
+        match tag {
+            1 => Ok(Self::I32(i32::from_le_bytes(cursor.read_array::<4>()?))),
+            2 => Ok(Self::I64(i64::from_le_bytes(cursor.read_array::<8>()?))),
+            3 => Ok(Self::F32Bits(u32::from_le_bytes(cursor.read_array::<4>()?))),
+            4 => Ok(Self::F64Bits(u64::from_le_bytes(cursor.read_array::<8>()?))),
+            other => Err(WasmtimeHostError::InvalidSnapshot(format!("unknown global value tag {other}"))),
+        }
+    }
+}
+
+/// Named exported Wasm global captured in canonical sorted order.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+pub struct CanonicalGlobalEntry {
+    pub name: String,
+    pub mutable: bool,
+    pub value: CanonicalGlobalValue,
+}
+
+/// Architecture-neutral portable Wasm actor state snapshot (`x86_64-linux <-> aarch64-linux`).
+///
+/// Serializes linear memory, canonical scalar globals, and idempotency metadata in
+/// deterministic little-endian form sealed by BLAKE3 digests verified fail-closed before restore.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+pub struct PortableActorSnapshotV1 {
+    pub schema: String,
+    pub actor_id: String,
+    pub source_arch: PortableArch,
+    pub module_blake3: String,
+    pub linear_memory_pages: u32,
+    pub linear_memory: Vec<u8>,
+    pub linear_memory_blake3: String,
+    pub globals_canonical: Vec<CanonicalGlobalEntry>,
+    pub committed_seq: u64,
+    pub idempotency_keys: BTreeSet<String>,
+    pub snapshot_digest: String,
+}
+
+impl PortableActorSnapshotV1 {
+    /// Computes the canonical little-endian domain-separated BLAKE3 digest of all snapshot fields.
+    pub fn compute_digest(&self) -> String {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(b"molten.wasm.portable-actor-snapshot.v1\0");
+        hash_len_prefixed(&mut hasher, self.schema.as_bytes());
+        hash_len_prefixed(&mut hasher, self.actor_id.as_bytes());
+        hash_len_prefixed(&mut hasher, self.source_arch.as_str().as_bytes());
+        hash_len_prefixed(&mut hasher, self.module_blake3.as_bytes());
+        hasher.update(&self.linear_memory_pages.to_le_bytes());
+        hash_len_prefixed(&mut hasher, self.linear_memory_blake3.as_bytes());
+        hasher.update(&(self.globals_canonical.len() as u64).to_le_bytes());
+        for global in &self.globals_canonical {
+            hash_len_prefixed(&mut hasher, global.name.as_bytes());
+            hasher.update(&[u8::from(global.mutable)]);
+            let mut val_buf = Vec::with_capacity(9);
+            global.value.encode_le(&mut val_buf);
+            hasher.update(&val_buf);
+        }
+        hasher.update(&self.committed_seq.to_le_bytes());
+        hasher.update(&(self.idempotency_keys.len() as u64).to_le_bytes());
+        for key in &self.idempotency_keys {
+            hash_len_prefixed(&mut hasher, key.as_bytes());
+        }
+        format!("blake3:{}", hasher.finalize().to_hex())
+    }
+
+    /// Verifies schema, memory page bounds, `module_blake3` parity, `linear_memory_blake3`,
+    /// canonical global ordering, and `snapshot_digest` fail-closed.
+    pub fn verify(&self, expected_module_blake3: Option<&str>, max_memory_pages: u32) -> Result<(), WasmtimeHostError> {
+        if self.schema != PORTABLE_SNAPSHOT_SCHEMA_V1 {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!("unsupported snapshot schema '{}'", self.schema)));
+        }
+        if self.actor_id.is_empty() {
+            return Err(WasmtimeHostError::InvalidSnapshot("empty actor_id".into()));
+        }
+        if !is_valid_blake3_ref(&self.module_blake3) {
+            return Err(WasmtimeHostError::InvalidSnapshot("invalid module_blake3 digest format".into()));
+        }
+        if !is_valid_blake3_ref(&self.linear_memory_blake3) {
+            return Err(WasmtimeHostError::InvalidSnapshot("invalid linear_memory_blake3 digest format".into()));
+        }
+        if !is_valid_blake3_ref(&self.snapshot_digest) {
+            return Err(WasmtimeHostError::InvalidSnapshot("invalid snapshot_digest format".into()));
+        }
+        if let Some(expected) = expected_module_blake3
+            && self.module_blake3 != expected
+        {
+            return Err(WasmtimeHostError::ModuleDigestMismatch {
+                expected: expected.to_string(),
+                actual: self.module_blake3.clone(),
+            });
+        }
+        let capped_pages = max_memory_pages.min(MAX_PORTABLE_MEMORY_PAGES);
+        if self.linear_memory_pages == 0 || self.linear_memory_pages > capped_pages {
+            return Err(WasmtimeHostError::MemoryPagesExceeded {
+                observed: self.linear_memory_pages,
+                limit: capped_pages,
+            });
+        }
+        let expected_len = (self.linear_memory_pages as usize)
+            .checked_mul(WASM_PAGE_SIZE_BYTES)
+            .ok_or_else(|| WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
+        if self.linear_memory.len() != expected_len {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "linear memory length {} != expected {} ({} pages)",
+                self.linear_memory.len(),
+                expected_len,
+                self.linear_memory_pages
+            )));
+        }
+        let computed_mem_ref = molten_preserves_shell::content_ref_from_bytes(&self.linear_memory);
+        if computed_mem_ref != self.linear_memory_blake3 {
+            return Err(WasmtimeHostError::LinearMemoryDigestMismatch {
+                expected: self.linear_memory_blake3.clone(),
+                actual: computed_mem_ref,
+            });
+        }
+        if self.globals_canonical.len() > MAX_PORTABLE_GLOBALS {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "globals_canonical length {} exceeds limit {MAX_PORTABLE_GLOBALS}",
+                self.globals_canonical.len()
+            )));
+        }
+        if self.idempotency_keys.len() > MAX_PORTABLE_IDEMPOTENCY_KEYS {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "idempotency_keys length {} exceeds limit {MAX_PORTABLE_IDEMPOTENCY_KEYS}",
+                self.idempotency_keys.len()
+            )));
+        }
+        for pair in self.globals_canonical.windows(2) {
+            if pair[0].name >= pair[1].name {
+                return Err(WasmtimeHostError::InvalidSnapshot(
+                    "globals_canonical must be strictly sorted with unique names".into(),
+                ));
+            }
+        }
+        let computed_digest = self.compute_digest();
+        if computed_digest != self.snapshot_digest {
+            return Err(WasmtimeHostError::SnapshotDigestMismatch {
+                expected: self.snapshot_digest.clone(),
+                actual: computed_digest,
+            });
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn is_valid_blake3_ref(digest: &str) -> bool {
+    let Some(hex) = digest.strip_prefix("blake3:") else {
+        return false;
+    };
+    hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn hash_len_prefixed(hasher: &mut blake3::Hasher, bytes: &[u8]) {
+    hasher.update(&(bytes.len() as u64).to_le_bytes());
+    hasher.update(bytes);
+}

@@ -1,0 +1,154 @@
+//! Cross-ISA actor mobility snapshot capture and fail-closed restore for [`WasmtimeEffectHost`].
+
+use super::CanonicalGlobalEntry;
+use super::CanonicalGlobalValue;
+use super::PORTABLE_SNAPSHOT_SCHEMA_V1;
+use super::PortableActorSnapshotV1;
+use super::PortableArch;
+use super::WasmtimeEffectHost;
+use super::WasmtimeHostError;
+use super::WasmtimeHostLimits;
+use crate::guest_sdk::EffectBackend;
+use crate::guest_sdk::EffectCapability;
+
+impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
+    /// Captures an architecture-neutral [`PortableActorSnapshotV1`] sealed with BLAKE3 digests.
+    pub fn snapshot(&mut self) -> Result<PortableActorSnapshotV1, WasmtimeHostError> {
+        let memory =
+            self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+        let pages = u32::try_from(memory.size(&self.store))
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("linear memory pages exceed u32".into()))?;
+        if pages == 0 || pages > self.limits.max_memory_pages {
+            return Err(WasmtimeHostError::MemoryPagesExceeded {
+                observed: pages,
+                limit: self.limits.max_memory_pages,
+            });
+        }
+        let linear_memory = memory.data(&self.store).to_vec();
+        let linear_memory_blake3 = molten_preserves_shell::content_ref_from_bytes(&linear_memory);
+
+        let global_names: Vec<String> = self
+            .module
+            .exports()
+            .filter_map(|exp| matches!(exp.ty(), wasmtime::ExternType::Global(_)).then(|| exp.name().to_string()))
+            .collect();
+        let mut globals_canonical = Vec::with_capacity(global_names.len());
+        for name in global_names {
+            if let Some(global) = self.instance.get_global(&mut self.store, &name) {
+                let mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
+                let raw_val = global.get(&mut self.store);
+                let value = CanonicalGlobalValue::from_wasmtime_val(raw_val)?;
+                globals_canonical.push(CanonicalGlobalEntry { name, mutable, value });
+            }
+        }
+        globals_canonical.sort_by(|a, b| a.name.cmp(&b.name));
+
+        let mut snapshot = PortableActorSnapshotV1 {
+            schema: PORTABLE_SNAPSHOT_SCHEMA_V1.to_string(),
+            actor_id: self.actor_id.clone(),
+            source_arch: self.host_arch,
+            module_blake3: self.module_blake3.clone(),
+            linear_memory_pages: pages,
+            linear_memory,
+            linear_memory_blake3,
+            globals_canonical,
+            committed_seq: self.committed_seq,
+            idempotency_keys: self.idempotency_keys.clone(),
+            snapshot_digest: String::new(),
+        };
+        snapshot.snapshot_digest = snapshot.compute_digest();
+        snapshot.verify(Some(&self.module_blake3), self.limits.max_memory_pages)?;
+        Ok(snapshot)
+    }
+
+    /// Verifies `snapshot` fail-closed and restores it into a brand-new Wasmtime 49
+    /// [`wasmtime::Engine`] and [`wasmtime::Store`] tagged with `target_arch`.
+    pub fn restore_from_snapshot(
+        target_arch: PortableArch,
+        wasm_bytes: &[u8],
+        snapshot: &PortableActorSnapshotV1,
+        allowed_capabilities: &[EffectCapability],
+        limits: WasmtimeHostLimits,
+        backend: B,
+    ) -> Result<Self, WasmtimeHostError> {
+        limits.validate()?;
+        let module_blake3 = molten_preserves_shell::content_ref_from_bytes(wasm_bytes);
+        snapshot.verify(Some(&module_blake3), limits.max_memory_pages)?;
+
+        let mut host =
+            Self::new(snapshot.actor_id.clone(), target_arch, wasm_bytes, allowed_capabilities, limits, backend)?;
+        let memory =
+            host.instance.get_memory(&mut host.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+        let current_pages = u32::try_from(memory.size(&host.store))
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("instance pages exceed u32".into()))?;
+        if current_pages > snapshot.linear_memory_pages {
+            return Err(WasmtimeHostError::MemorySizeMismatch {
+                instance_pages: current_pages,
+                snapshot_pages: snapshot.linear_memory_pages,
+            });
+        }
+        if current_pages < snapshot.linear_memory_pages {
+            let delta = u64::from(snapshot.linear_memory_pages - current_pages);
+            memory
+                .grow(&mut host.store, delta)
+                .map_err(|e| WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
+        }
+        let target_mem = memory.data_mut(&mut host.store);
+        if target_mem.len() != snapshot.linear_memory.len() {
+            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                "restored linear memory size {} != snapshot size {}",
+                target_mem.len(),
+                snapshot.linear_memory.len()
+            )));
+        }
+        target_mem.copy_from_slice(&snapshot.linear_memory);
+
+        let exported_global_count =
+            host.module.exports().filter(|exp| matches!(exp.ty(), wasmtime::ExternType::Global(_))).count();
+        if snapshot.globals_canonical.len() != exported_global_count {
+            return Err(WasmtimeHostError::GlobalRestoreFailed {
+                name: "<exported-globals>".into(),
+                detail: format!(
+                    "snapshot global count {} != module exported global count {exported_global_count}",
+                    snapshot.globals_canonical.len()
+                ),
+            });
+        }
+
+        for entry in &snapshot.globals_canonical {
+            let Some(global) = host.instance.get_global(&mut host.store, &entry.name) else {
+                return Err(WasmtimeHostError::GlobalRestoreFailed {
+                    name: entry.name.clone(),
+                    detail: "missing exported global in target module".into(),
+                });
+            };
+            let target_mutable = matches!(global.ty(&host.store).mutability(), wasmtime::Mutability::Var);
+            if target_mutable != entry.mutable {
+                return Err(WasmtimeHostError::GlobalRestoreFailed {
+                    name: entry.name.clone(),
+                    detail: "mutability mismatch between snapshot and target module".into(),
+                });
+            }
+            if entry.mutable {
+                global.set(&mut host.store, entry.value.to_wasmtime_val()).map_err(|e| {
+                    WasmtimeHostError::GlobalRestoreFailed {
+                        name: entry.name.clone(),
+                        detail: e.to_string(),
+                    }
+                })?;
+            } else {
+                let current_val = CanonicalGlobalValue::from_wasmtime_val(global.get(&mut host.store))?;
+                if current_val != entry.value {
+                    return Err(WasmtimeHostError::GlobalRestoreFailed {
+                        name: entry.name.clone(),
+                        detail: "immutable global value mismatch".into(),
+                    });
+                }
+            }
+        }
+
+        host.committed_seq = snapshot.committed_seq;
+        host.idempotency_keys = snapshot.idempotency_keys.clone();
+        Ok(host)
+    }
+}
