@@ -3,8 +3,6 @@
 //! and the deciding node runs the startup source binding the policy names. Anything missing or
 //! mismatched denies.
 
-use molten_preserves_core::bounded::VecSink;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -18,11 +16,10 @@ const DECISION_LABEL: &str = "consensus-engine-production-admission-decision-v2"
 
 // r[impl molten.fabric_consistency.production_admission_decision]
 pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate::roster::denial::Result<Decision> {
-    let mut diagnostics = Vec::new();
-    descriptor_diagnostics(input.descriptor, input.environment, &mut diagnostics);
+    let mut diagnostics = descriptor_diagnostics(input.descriptor, input.environment);
     match input.policy {
         Some(policy) => {
-            policy_diagnostics(input.descriptor, input.environment, policy, &mut diagnostics);
+            diagnostics.extend(policy_diagnostics(input.descriptor, input.environment, policy));
             diagnostics.extend(source_binding_diagnostic(policy, input.source_binding_ref));
         }
         None => diagnostics.push(format!(
@@ -49,40 +46,38 @@ pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate:
     })
 }
 
-fn descriptor_diagnostics(descriptor: &Descriptor, environment: &str, diagnostics: &mut impl VecSink<String>) {
+fn descriptor_diagnostics(descriptor: &Descriptor, environment: &str) -> Vec<String> {
     let implementation = &descriptor.implementation_id;
+    let mut diagnostics = Vec::new();
     if !descriptor.enabled {
-        diagnostics.push_item(format!("consensus engine {implementation} is disabled"));
+        diagnostics.push(format!("consensus engine {implementation} is disabled"));
     }
     if descriptor.production_admission_status != crate::roster::PRODUCTION_STATUS_POLICY_GATED {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "consensus engine {implementation} status {} cannot be production-admitted by policy",
             descriptor.production_admission_status
         ));
     }
     if environment.is_empty() || environment == super::CONSENSUS_ENVIRONMENT_MODEL {
-        diagnostics.push_item(format!("production admission requires a declared environment, not {environment:?}"));
+        diagnostics.push(format!("production admission requires a declared environment, not {environment:?}"));
     }
     // r[impl molten.fabric_consistency.production_admission_decision]
     if environment == super::CONSENSUS_ENVIRONMENT_PRODUCTION {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "production admission is never decided for the reserved {environment:?} scope, only for a declared \
              environment"
         ));
     }
+    diagnostics
 }
 
-fn policy_diagnostics(
-    descriptor: &Descriptor,
-    environment: &str,
-    policy: &Policy,
-    diagnostics: &mut impl VecSink<String>,
-) {
+fn policy_diagnostics(descriptor: &Descriptor, environment: &str, policy: &Policy) -> Vec<String> {
+    let mut diagnostics = Vec::new();
     let is_exact_engine = policy.algorithm_profile == descriptor.profile_id
         && policy.profile_version == descriptor.profile_version
         && policy.implementation_id == descriptor.implementation_id;
     if !is_exact_engine {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "production policy {} names {}/{}/{}, not the exact engine {}/{}/{}",
             policy.policy_id,
             policy.algorithm_profile,
@@ -94,20 +89,21 @@ fn policy_diagnostics(
         ));
     }
     if policy.environment != environment {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "production policy {} is scoped to environment {}, not {environment}",
             policy.policy_id, policy.environment
         ));
     }
-    diagnostics.extend_items(
+    diagnostics.extend(
         super::PRODUCTION_EVIDENCE_CLASSES
             .iter()
             .filter(|class| !policy.evidence.contains_key(**class))
             .map(|class| format!("production policy {} binds no accepted {class} evidence", policy.policy_id)),
     );
     if !super::SUPPORTED_SWITCHOVER_ROLLBACK_POSTURES.contains(&policy.rollback_posture.as_str()) {
-        diagnostics.push_item(format!("unsupported production rollback posture {}", policy.rollback_posture));
+        diagnostics.push(format!("unsupported production rollback posture {}", policy.rollback_posture));
     }
+    diagnostics
 }
 
 /// The policy admits only the runtime its evidence was gathered on: the deciding node's own

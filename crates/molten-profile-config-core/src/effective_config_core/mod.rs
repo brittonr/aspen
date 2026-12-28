@@ -91,10 +91,12 @@ pub fn build_readback(input: &Input) -> Result<Readback> {
     ensure_source_bound(input.sources.len(), "effective config sources")?;
     let mut diagnostics = input.diagnostics.clone();
     for profile_ref in &input.profile_refs {
-        validate_ref_with_diagnostics(profile_ref, "effective config profile", &mut diagnostics);
+        diagnostics.extend(stale_ref_diagnostic(profile_ref, "effective config profile"));
     }
-    let grouped = group_sources(input, &mut diagnostics)?;
-    let fields = select_fields(&grouped, input.release_mode, &mut diagnostics)?;
+    let (grouped, group_diagnostics) = group_sources(input)?;
+    diagnostics.extend(group_diagnostics);
+    let (fields, field_diagnostics) = select_fields(&grouped, input.release_mode)?;
+    diagnostics.extend(field_diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -188,9 +190,9 @@ pub fn evaluate_readback_authorization_use(
     validate_ref(readback_ref, "effective config readback")?;
     validate_text("requested gate", requested_gate)?;
     ensure_ref_bound(subsystem_evidence_refs.len(), "subsystem evidence refs")?;
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = Vec::with_capacity(subsystem_evidence_refs.len().saturating_add(2));
     for reference in subsystem_evidence_refs {
-        validate_ref_with_diagnostics(reference, "subsystem evidence", &mut diagnostics);
+        diagnostics.extend(stale_ref_diagnostic(reference, "subsystem evidence"));
     }
     diagnostics.push("effective-config-readback-is-evidence-only".to_string());
     if subsystem_evidence_refs.is_empty() {
@@ -214,45 +216,47 @@ pub fn evaluate_readback_authorization_use(
     })
 }
 
-fn group_sources(
-    input: &Input,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<OrderedMap<String, Vec<SourceInput>>> {
+type GroupedSources = OrderedMap<String, Vec<SourceInput>>;
+
+fn group_sources(input: &Input) -> Result<(GroupedSources, Vec<String>)> {
     let mut grouped = OrderedMap::<String, Vec<SourceInput>>::new();
+    let mut diagnostics = Vec::with_capacity(input.sources.len());
     for source in &input.sources {
-        validate_source(source, diagnostics)?;
+        diagnostics.extend(validate_source(source)?);
         grouped.entry(source.field.clone()).or_default().push(source.clone());
     }
-    Ok(grouped)
+    Ok((grouped, diagnostics))
 }
 
-fn validate_source(source: &SourceInput, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+fn validate_source(source: &SourceInput) -> Result<Vec<String>> {
     validate_text("effective config field", &source.field)?;
     validate_text("effective config value", &source.value)?;
-    validate_source_class(&source.source_class, diagnostics)?;
+    let mut diagnostics = Vec::new();
+    diagnostics.extend(validate_source_class(&source.source_class));
     if let Some(source_ref) = source.source_ref.as_ref() {
-        validate_ref_with_diagnostics(source_ref, &source.source_class, diagnostics);
+        diagnostics.extend(stale_ref_diagnostic(source_ref, &source.source_class));
     } else if source.source_class != "default" {
-        diagnostics.push_item(format!("missing-source-ref:{}:{}", source.field, source.source_class));
+        diagnostics.push(format!("missing-source-ref:{}:{}", source.field, source.source_class));
     }
     ensure_caveat_bound(source.caveats.len(), "effective config source caveats")?;
     for caveat in &source.caveats {
         validate_text("effective config caveat", caveat)?;
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
 fn select_fields(
     grouped: &OrderedMap<String, Vec<SourceInput>>,
     release_mode: bool,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<Vec<Field>> {
+) -> Result<(Vec<Field>, Vec<String>)> {
     ensure_field_bound(grouped.len(), "effective config fields")?;
     let mut fields = Vec::with_capacity(grouped.len());
+    let mut diagnostics = Vec::with_capacity(grouped.len());
     for (field, sources) in grouped {
-        let selected = select_source(field, sources, diagnostics)?;
+        let (selected, source_diagnostics) = select_source(field, sources)?;
+        diagnostics.extend(source_diagnostics);
         if release_mode && selected.source_class == "default" {
-            diagnostics.push_item(format!("fixture-default-in-release:{field}"));
+            diagnostics.push(format!("fixture-default-in-release:{field}"));
         }
         let caveats = merged_caveats(sources)?;
         fields.push(Field {
@@ -264,5 +268,5 @@ fn select_fields(
             traces: sources.clone(),
         });
     }
-    Ok(fields)
+    Ok((fields, diagnostics))
 }

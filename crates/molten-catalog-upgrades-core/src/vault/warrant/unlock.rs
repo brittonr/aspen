@@ -70,7 +70,6 @@ fn validate_input(input: &DecryptReceiptInput) -> Result<()> {
 }
 
 fn decrypt_diagnostics(input: &DecryptReceiptInput) -> Result<Vec<String>> {
-    let mut diagnostics = Vec::new();
     let evidence = GateEvidence {
         authority_refs: &input.authority_refs,
         policy_refs: &input.policy_refs,
@@ -79,16 +78,15 @@ fn decrypt_diagnostics(input: &DecryptReceiptInput) -> Result<Vec<String>> {
         revocation_refs: &[],
         operation: "decrypt",
     };
-    collect_gate_diagnostics(evidence, &mut diagnostics)?;
+    let mut diagnostics = gate_diagnostics(evidence)?;
     if !input.has_reveal_authority || input.reveal_receipt_ref.is_none() {
-        let diagnostic = "decrypt requires a passing reveal receipt; encrypted refs alone are not authority";
-        push_diagnostic(&mut diagnostics, diagnostic.to_string(), "decrypt diagnostics")?;
+        diagnostics
+            .push("decrypt requires a passing reveal receipt; encrypted refs alone are not authority".to_string());
     }
     if input.commitment_ref != input.expected_commitment_ref {
-        let diagnostic = "decrypt commitment does not match encrypted ref commitment";
-        push_diagnostic(&mut diagnostics, diagnostic.to_string(), "decrypt diagnostics")?;
+        diagnostics.push("decrypt commitment does not match encrypted ref commitment".to_string());
     }
-    Ok(diagnostics)
+    bounded_diagnostics(diagnostics, "decrypt diagnostics")
 }
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]

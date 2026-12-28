@@ -60,10 +60,8 @@ pub fn apply_transition(input: &TransitionInput) -> Result<TransitionReceipt> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn transition_decision(input: &TransitionInput) -> Result<TransitionDecision> {
     let view = transition_view(input);
-    let mut diagnostics = Vec::new();
-    let mut guard_refs = Vec::new();
-    collect_transition_guard_refs(view, &mut guard_refs)?;
-    collect_transition_diagnostics(view, &mut diagnostics)?;
+    let guard_refs = transition_guard_refs(view)?;
+    let diagnostics = transition_diagnostics(view)?;
     let is_pass = diagnostics.is_empty();
     let next_state = if is_pass { input.target } else { input.prior.state };
     let mut session = input.prior.clone();

@@ -117,8 +117,7 @@ pub fn traversal_descriptor_value(descriptor: &TraversalDescriptor) -> Result<Io
 }
 
 pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInventorySummary) -> Result<TraversalPlan> {
-    let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
-    collect_traversal_descriptor_diagnostics(descriptor, &mut diagnostics)?;
+    let diagnostics = traversal_descriptor_diagnostics(descriptor)?;
     validate_inventory_summary(inventory)?;
     let selected_refs = selected_traversal_refs(descriptor);
     let present = inventory_ref_set(inventory);
@@ -255,7 +254,7 @@ pub fn external_digest_for(algorithm: &str, bytes: &[u8]) -> String {
 }
 
 fn validate_traversal_descriptor(descriptor: &TraversalDescriptor) -> Result<()> {
-    collect_traversal_descriptor_diagnostics(descriptor, &mut Vec::new()).and_then(|()| {
+    traversal_descriptor_diagnostics(descriptor).and_then(|_| {
         validate_traversal_refs(&descriptor.root_refs, "traversal root ref")?;
         validate_traversal_refs(&descriptor.visited_refs, "traversal visited ref")?;
         validate_traversal_refs(&descriptor.policy_refs, "traversal policy ref")?;
@@ -263,10 +262,8 @@ fn validate_traversal_descriptor(descriptor: &TraversalDescriptor) -> Result<()>
     })
 }
 
-fn collect_traversal_descriptor_diagnostics(
-    descriptor: &TraversalDescriptor,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<()> {
+fn traversal_descriptor_diagnostics(descriptor: &TraversalDescriptor) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
     if !matches!(
         descriptor.traversal_kind.as_str(),
         TRAVERSAL_ARTIFACT_CLOSURE
@@ -275,28 +272,28 @@ fn collect_traversal_descriptor_diagnostics(
             | TRAVERSAL_SEQUENCE
             | TRAVERSAL_POLICY_DEFINED
     ) {
-        diagnostics.push_item(format!("unsupported traversal kind {}", descriptor.traversal_kind));
+        diagnostics.push(format!("unsupported traversal kind {}", descriptor.traversal_kind));
     }
     if descriptor.root_refs.is_empty() {
-        diagnostics.push_item("traversal descriptor requires at least one root ref".to_string());
+        diagnostics.push("traversal descriptor requires at least one root ref".to_string());
     }
     validate_traversal_refs(&descriptor.root_refs, "traversal root ref")?;
     validate_traversal_refs(&descriptor.visited_refs, "traversal visited ref")?;
     if descriptor.order != TRAVERSAL_ORDER_LEXICOGRAPHIC {
-        diagnostics.push_item(format!("traversal order {} is not deterministic", descriptor.order));
+        diagnostics.push(format!("traversal order {} is not deterministic", descriptor.order));
     }
     if !matches!(
         descriptor.inline_policy.as_str(),
         INLINE_POLICY_METADATA_ONLY | INLINE_POLICY_NONE | INLINE_POLICY_ALL | INLINE_POLICY_STEM_ONLY
     ) {
-        diagnostics.push_item(format!("unsupported traversal inline policy {}", descriptor.inline_policy));
+        diagnostics.push(format!("unsupported traversal inline policy {}", descriptor.inline_policy));
     }
     if descriptor.resource_bound < MIN_TRAVERSAL_BOUND || descriptor.replay_bound < MIN_TRAVERSAL_BOUND {
-        diagnostics.push_item("traversal resource and replay bounds must be positive".to_string());
+        diagnostics.push("traversal resource and replay bounds must be positive".to_string());
     }
     validate_traversal_refs(&descriptor.policy_refs, "traversal policy ref")?;
     validate_traversal_refs(&descriptor.evidence_refs, "traversal evidence ref")?;
-    Ok(())
+    Ok(diagnostics)
 }
 
 fn validate_inventory_summary(inventory: &LocalInventorySummary) -> Result<()> {

@@ -72,14 +72,17 @@ impl PackedInteger {
             return value.to_string();
         }
         let is_negative = self.is_negative();
-        let mut magnitude = self.0.clone();
-        if is_negative {
-            negate_twos_complement(&mut magnitude);
-        }
+        let mut magnitude = if is_negative {
+            negate_twos_complement(&self.0)
+        } else {
+            self.0.clone()
+        };
         let bound = magnitude.len().saturating_mul(3).saturating_add(1);
         let mut digits = alloc::vec::Vec::with_capacity(bound);
         while magnitude.iter().any(|byte| *byte != 0) {
-            digits.push(char::from(b'0' + divide_by_ten(&mut magnitude)));
+            let (quotient, remainder) = divide_by_ten(&magnitude);
+            magnitude = quotient;
+            digits.push(char::from(b'0' + remainder));
         }
         if is_negative {
             digits.push('-');
@@ -88,28 +91,31 @@ impl PackedInteger {
     }
 }
 
-/// Two's-complement negation in place: invert every bit, then add one.
-fn negate_twos_complement(bytes: &mut [u8]) {
+/// Two's-complement negation: invert every bit, then add one.
+fn negate_twos_complement(bytes: &[u8]) -> alloc::vec::Vec<u8> {
+    let mut out = bytes.to_vec();
     let mut has_carry = true;
-    for byte in bytes.iter_mut().rev() {
+    for byte in out.iter_mut().rev() {
         let (sum, is_overflow) = (!*byte).overflowing_add(u8::from(has_carry));
         *byte = sum;
         has_carry = is_overflow;
     }
+    out
 }
 
-/// Divides a big-endian unsigned magnitude by ten in place and returns the remainder (`0..10`).
-fn divide_by_ten(bytes: &mut [u8]) -> u8 {
+/// Divides a big-endian unsigned magnitude by ten and returns `(quotient, remainder)` (`0..10`).
+fn divide_by_ten(bytes: &[u8]) -> (alloc::vec::Vec<u8>, u8) {
+    let mut quotient_bytes = alloc::vec::Vec::with_capacity(bytes.len());
     let mut remainder = 0_u16;
-    for byte in bytes.iter_mut() {
+    for &byte in bytes {
         // `remainder < 10`, so `current < 2560` and `current / 10 < 256`: the low byte is exact.
-        let current = (remainder << 8) | u16::from(*byte);
+        let current = (remainder << 8) | u16::from(byte);
         let [_, quotient] = (current / 10).to_be_bytes();
-        *byte = quotient;
+        quotient_bytes.push(quotient);
         remainder = current % 10;
     }
     let [_, digit] = remainder.to_be_bytes();
-    digit
+    (quotient_bytes, digit)
 }
 
 impl From<i128> for PackedInteger {

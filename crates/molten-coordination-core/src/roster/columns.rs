@@ -192,3 +192,43 @@ pub(crate) fn required_u64(
         .ok_or(super::denial::RegistryError::ExpectedU64 { field })?
         .map_err(|issue| super::denial::RegistryError::U64OutOfRange { field, issue })
 }
+
+pub(crate) struct ReceiptEnvelopeSpec {
+    pub(crate) label: &'static str,
+    pub(crate) arity: u64,
+    pub(crate) shape_error: &'static str,
+    pub(crate) schema: &'static str,
+    pub(crate) schema_field: &'static str,
+    pub(crate) checks_index: usize,
+    pub(crate) required_check: &'static str,
+    pub(crate) check_context: &'static str,
+    pub(crate) diagnostics_index: usize,
+}
+
+pub(crate) struct ParsedReceiptEnvelope<T> {
+    pub(crate) receipt_ref: String,
+    pub(crate) decision: String,
+    pub(crate) extra: T,
+    pub(crate) diagnostics: Vec<String>,
+    pub(crate) value: molten_preserves_core::model::PackedValue,
+}
+
+pub(crate) fn parse_receipt_envelope<T>(
+    value: &molten_preserves_core::model::PackedValue,
+    spec: &ReceiptEnvelopeSpec,
+    parse_extra: impl FnOnce(&[molten_preserves_core::model::PackedValue]) -> super::denial::Result<T>,
+) -> super::denial::Result<ParsedReceiptEnvelope<T>> {
+    let fields = record_fields_or(value, spec.label, spec.arity, spec.shape_error)?;
+    require_schema(&fields[0], spec.schema, spec.schema_field)?;
+    require_check(&parse_checks(&fields[spec.checks_index])?, spec.required_check, spec.check_context)?;
+    let decision = record_string(&fields[1], "decision")?;
+    let extra = parse_extra(fields)?;
+    let diagnostics = parse_string_sequence(&fields[spec.diagnostics_index], "diagnostics")?;
+    Ok(ParsedReceiptEnvelope {
+        receipt_ref: molten_preserves_core::build::canonical_hash(value),
+        decision,
+        extra,
+        diagnostics,
+        value: value.clone(),
+    })
+}

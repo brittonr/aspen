@@ -48,33 +48,33 @@ struct ExpiredLease {
 }
 
 fn take_lease(
-    state: &mut crate::committed::CoordinationState,
+    mut state: crate::committed::CoordinationState,
     request: &crate::petition::CoordinationRequest,
-) -> crate::denial::Result<ExpiredLease> {
+) -> crate::denial::Result<(crate::committed::CoordinationState, ExpiredLease)> {
     match request.service.as_str() {
         crate::vocab::SERVICE_LOCK => {
             let lock = state
                 .locks
                 .remove(&request.key)
                 .ok_or(crate::denial::CoordinationError::Denied("coordination lock is not held"))?;
-            Ok(ExpiredLease {
+            Ok((state, ExpiredLease {
                 holder: lock.owner,
                 token: lock.token,
                 expires_at: lock.lease_expires_at,
                 label: "lock-expired",
-            })
+            }))
         }
         crate::vocab::SERVICE_ELECTION => {
             let election = state
                 .elections
                 .remove(&request.key)
                 .ok_or(crate::denial::CoordinationError::Denied("coordination election has no leader"))?;
-            Ok(ExpiredLease {
+            Ok((state, ExpiredLease {
                 holder: election.leader,
                 token: election.token,
                 expires_at: election.lease_expires_at,
                 label: "leader-expired",
-            })
+            }))
         }
         other => Err(invalid!("coordination service {other} has no lease")),
     }
@@ -95,8 +95,7 @@ pub(super) fn prepare_lease_expiry(
             "coordination expire takes no payload; time comes only from the coordination clock",
         ));
     }
-    let mut state = committed.state.clone();
-    let lease = take_lease(&mut state, request)?;
+    let (state, lease) = take_lease(committed.state.clone(), request)?;
     if now < lease.expires_at {
         return Err(invalid!(
             "coordination {} lease for {} held by {} is unexpired: expires at clock tick {}, coordination clock reads {now}",

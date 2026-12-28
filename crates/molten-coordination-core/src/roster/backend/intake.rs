@@ -1,7 +1,5 @@
 //! Fail-closed engine admission against the registry, and resolving the registry's own engine.
 
-use molten_preserves_core::bounded::VecSink;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -16,11 +14,10 @@ pub fn admit_consensus_engine(
         .entries
         .iter()
         .find(|entry| entry.profile_id == input.algorithm_profile && entry.profile_version == input.profile_version);
-    let mut diagnostics = Vec::new();
-    match descriptor {
-        Some(descriptor) => collect_engine_admission_diagnostics(descriptor, input, &mut diagnostics)?,
-        None => diagnostics.push(unresolved_engine_diagnostic(registry, input)),
-    }
+    let diagnostics = match descriptor {
+        Some(descriptor) => engine_admission_diagnostics(descriptor, input)?,
+        None => vec![unresolved_engine_diagnostic(registry, input)],
+    };
     crate::roster::screening::ensure_count_at_most(
         diagnostics.len(),
         crate::roster::MAX_RAFT_DIAGNOSTICS,
@@ -48,38 +45,38 @@ fn unresolved_engine_diagnostic(
     format!("unsupported consensus engine profile {profile} version {version}")
 }
 
-fn collect_engine_admission_diagnostics(
+fn engine_admission_diagnostics(
     descriptor: &super::types::ConsensusEngineDescriptor,
     input: &super::types::ConsensusEngineAdmissionInput,
-    diagnostics: &mut impl VecSink<String>,
-) -> crate::roster::denial::Result<()> {
+) -> crate::roster::denial::Result<Vec<String>> {
     let profile = &descriptor.profile_id;
+    let mut diagnostics = Vec::new();
     if !descriptor.enabled {
-        diagnostics.push_item(format!("consensus engine {profile} is disabled"));
+        diagnostics.push(format!("consensus engine {profile} is disabled"));
     }
     // r[impl molten.consensus.algorithm_profile_manifest]
     // r[impl molten.fabric_consistency.production_admission]
     if input.requested_environment == super::CONSENSUS_ENVIRONMENT_PRODUCTION
         && descriptor.production_admission_status != crate::roster::PRODUCTION_STATUS_ADMITTED
     {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "consensus engine {profile} is not admitted for production runtime; status {}",
             descriptor.production_admission_status
         ));
     }
     if descriptor.required_evidence_refs.is_empty() {
-        diagnostics.push_item(format!("consensus engine {profile} missing proof/model evidence"));
+        diagnostics.push(format!("consensus engine {profile} missing proof/model evidence"));
     }
     if descriptor.conformance_receipt_refs.is_empty() {
-        diagnostics.push_item(format!("consensus engine {profile} missing conformance refs"));
+        diagnostics.push(format!("consensus engine {profile} missing conformance refs"));
     }
     if !descriptor.supported_read_consistency_modes.contains(&input.requested_read_consistency) {
-        diagnostics.push_item(format!(
+        diagnostics.push(format!(
             "unsupported read consistency mode {} for consensus engine {profile}",
             input.requested_read_consistency
         ));
     }
-    diagnostics.extend_items(
+    diagnostics.extend(
         input
             .required_capabilities
             .iter()
@@ -90,7 +87,8 @@ fn collect_engine_admission_diagnostics(
         input.required_capabilities.len(),
         crate::roster::MAX_RAFT_REFS,
         "consensus engine required capabilities",
-    )
+    )?;
+    Ok(diagnostics)
 }
 
 fn consensus_engine_admission_receipt_value(
@@ -142,31 +140,29 @@ fn consensus_engine_admission_receipt_value(
     ]))
 }
 
+const ENGINE_ADMISSION_RECEIPT_SPEC: crate::roster::columns::ReceiptEnvelopeSpec =
+    crate::roster::columns::ReceiptEnvelopeSpec {
+        label: "consensus-engine-admission-receipt-v1",
+        arity: super::CONSENSUS_ENGINE_ADMISSION_FIELD_COUNT,
+        shape_error: "expected <consensus-engine-admission-receipt-v1 ...>",
+        schema: super::CONSENSUS_ENGINE_ADMISSION_RECEIPT_SCHEMA,
+        schema_field: "consensus engine admission schema",
+        checks_index: 11,
+        required_check: "engine-registry-resolved",
+        check_context: "consensus engine admission",
+        diagnostics_index: 10,
+    };
+
 pub fn parse_consensus_engine_admission_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineAdmissionReceipt> {
-    let fields = crate::roster::columns::record_fields_or(
-        value,
-        "consensus-engine-admission-receipt-v1",
-        super::CONSENSUS_ENGINE_ADMISSION_FIELD_COUNT,
-        "expected <consensus-engine-admission-receipt-v1 ...>",
-    )?;
-    crate::roster::columns::require_schema(
-        &fields[0],
-        super::CONSENSUS_ENGINE_ADMISSION_RECEIPT_SCHEMA,
-        "consensus engine admission schema",
-    )?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[11])?,
-        "engine-registry-resolved",
-        "consensus engine admission",
-    )?;
+    let parsed = crate::roster::columns::parse_receipt_envelope(value, &ENGINE_ADMISSION_RECEIPT_SPEC, |_| Ok(()))?;
     Ok(super::types::ConsensusEngineAdmissionReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
-        decision: crate::roster::columns::record_string(&fields[1], "decision")?,
+        receipt_ref: parsed.receipt_ref,
+        decision: parsed.decision,
         descriptor: None,
-        diagnostics: crate::roster::columns::parse_string_sequence(&fields[10], "diagnostics")?,
-        value: value.clone(),
+        diagnostics: parsed.diagnostics,
+        value: parsed.value,
     })
 }
 

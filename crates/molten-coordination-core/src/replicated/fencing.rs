@@ -21,24 +21,11 @@ impl ReplicatedCoordinationState {
         resource_key: &str,
         presented: RaftFenceToken,
     ) -> Result<(), ReplicatedCoordinationError> {
-        let Some(&highest) = self.highest_fence_by_resource.get(resource_key) else {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
-                resource: resource_key.to_owned(),
-                expected: RaftFenceToken::ZERO,
-                presented,
-            });
-        };
-        if presented != highest {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
-                resource: resource_key.to_owned(),
-                expected: highest,
-                presented,
-            });
-        }
+        self.check_exact_hwm(resource_key, presented)?;
         if !self.has_live_holder_with_fence(resource_key, presented) {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
                 resource: resource_key.to_owned(),
-                expected: highest,
+                expected: presented,
                 presented,
             });
         }

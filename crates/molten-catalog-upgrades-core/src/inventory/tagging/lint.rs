@@ -78,7 +78,7 @@ fn warning_baseline_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
     let total = record_u64(&burn_down[0], "total")?;
     let target_next = record_u64(&burn_down[1], "target-next")?;
     let deadline = record_string(&burn_down[2], "deadline")?;
-    let mut labels = vec![
+    let labels = vec![
         "octet-baseline:warning-quarantine".to_string(),
         format!("octet-baseline-findings:{finding_count}"),
         format!("octet-baseline-critical:{critical_count}"),
@@ -87,8 +87,7 @@ fn warning_baseline_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
         format!("octet-baseline-burn-down-target-next:{target_next}"),
         format!("octet-baseline-burn-down-deadline:{deadline}"),
     ];
-    push_each(&mut labels, "octet-review-ref", &review_refs, OCTET_BOUND)?;
-    Ok(labels)
+    with_each(labels, "octet-review-ref", &review_refs, OCTET_BOUND)
 }
 
 fn baseline_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<String>> {
@@ -98,7 +97,7 @@ fn baseline_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
     let unchanged_count = record_sequence_len(&fields[6], "unchanged-findings")?;
     let critical_unreviewed = record_sequence_len(&fields[7], "critical-unreviewed")?;
     let review_refs = record_string_sequence(&fields[8], "review-refs")?;
-    let mut labels = vec![
+    let labels = vec![
         "octet-baseline-receipt:quarantine-check".to_string(),
         format!("octet-baseline-decision:{decision}"),
         format!("octet-baseline-new-findings:{new_count}"),
@@ -106,8 +105,7 @@ fn baseline_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
         format!("octet-baseline-unchanged-findings:{unchanged_count}"),
         format!("octet-baseline-critical-unreviewed:{critical_unreviewed}"),
     ];
-    push_each(&mut labels, "octet-review-ref", &review_refs, OCTET_BOUND)?;
-    Ok(labels)
+    with_each(labels, "octet-review-ref", &review_refs, OCTET_BOUND)
 }
 
 /// Octet gate policies and receipts, and source-gate requirements and validations.

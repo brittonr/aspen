@@ -71,13 +71,13 @@ pub fn validate(input: &Input) -> Result<Validation> {
     ensure_hash_bound(input.accepted_valence_policy_hashes.len(), "accepted valence policy hashes")?;
     ensure_caveat_bound(input.caveats.len(), "release profile caveats")?;
     let mut diagnostics = Vec::new();
-    validate_tier(&input.tier, &mut diagnostics)?;
+    diagnostics.extend(validate_tier(&input.tier));
     validate_caveats(&input.caveats)?;
-    validate_candidate_ref(input, &mut diagnostics);
-    validate_refs(input, &mut diagnostics);
-    validate_stack_provenance(input, &mut diagnostics);
-    validate_freshness(input, &mut diagnostics);
-    validate_valence_policy_hashes(input, &mut diagnostics)?;
+    diagnostics.extend(validate_candidate_ref(input));
+    diagnostics.extend(validate_refs(input));
+    diagnostics.extend(validate_stack_provenance(input));
+    diagnostics.extend(validate_freshness(input));
+    diagnostics.extend(validate_valence_policy_hashes(input)?);
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -96,97 +96,105 @@ pub fn validate(input: &Input) -> Result<Validation> {
     })
 }
 
-fn validate_tier(tier: &str, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+fn validate_tier(tier: &str) -> Option<String> {
     match tier {
-        "development" | "pilot" | "release" => Ok(()),
-        other => {
-            diagnostics.push_item(format!("unsupported-release-profile-tier:{other}"));
-            Ok(())
-        }
+        "development" | "pilot" | "release" => None,
+        other => Some(format!("unsupported-release-profile-tier:{other}")),
     }
 }
 
-fn validate_candidate_ref(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) {
+fn validate_candidate_ref(input: &Input) -> Vec<String> {
     if input.tier != "release" {
-        return;
+        return Vec::new();
     }
+    let mut diagnostics = Vec::new();
     match input.candidate_ref.as_ref() {
         Some(candidate_ref) => {
-            validate_ref_with_diagnostics("candidate", candidate_ref, diagnostics);
+            diagnostics.extend(stale_release_ref_diagnostic("candidate", candidate_ref));
             if is_placeholder_ref(candidate_ref) {
-                diagnostics.push_item("placeholder-release-candidate-ref".to_string());
+                diagnostics.push("placeholder-release-candidate-ref".to_string());
             }
         }
-        None => diagnostics.push_item("missing-release-candidate-ref".to_string()),
+        None => diagnostics.push("missing-release-candidate-ref".to_string()),
     }
+    diagnostics
 }
 
-fn validate_refs(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) {
+fn validate_refs(input: &Input) -> Vec<String> {
     let is_release = input.tier == "release";
-    for (field, reference) in evidence_ref_pairs(&input.evidence_refs) {
+    let pairs = evidence_ref_pairs(&input.evidence_refs);
+    let mut diagnostics = Vec::with_capacity(pairs.len().saturating_mul(2));
+    for (field, reference) in pairs {
         match reference {
             Some(reference) => {
-                validate_ref_with_diagnostics(field, reference, diagnostics);
+                diagnostics.extend(stale_release_ref_diagnostic(field, reference));
                 if is_release && is_placeholder_ref(reference) {
-                    diagnostics.push_item(format!("placeholder-release-ref:{field}"));
+                    diagnostics.push(format!("placeholder-release-ref:{field}"));
                 }
             }
-            None if is_release => diagnostics.push_item(format!("missing-release-ref:{field}")),
+            None if is_release => diagnostics.push(format!("missing-release-ref:{field}")),
             None => {}
         }
     }
+    diagnostics
 }
 
-fn validate_stack_provenance(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) {
+fn validate_stack_provenance(input: &Input) -> Vec<String> {
     if input.tier != "release" {
-        return;
+        return Vec::new();
     }
+    let mut diagnostics = Vec::new();
     if !input.stack_provenance_required {
-        diagnostics.push_item("release-stack-provenance-optional".to_string());
+        diagnostics.push("release-stack-provenance-optional".to_string());
     }
     if input.evidence_refs.stack_provenance_ref.is_none() {
-        diagnostics.push_item("missing-release-stack-provenance".to_string());
+        diagnostics.push("missing-release-stack-provenance".to_string());
     }
+    diagnostics
 }
 
-fn validate_freshness(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) {
+fn validate_freshness(input: &Input) -> Vec<String> {
     if input.tier != "release" {
-        return;
+        return Vec::new();
     }
+    let mut diagnostics = Vec::new();
     match (
         input.freshness.expected_generated_export_ref.as_ref(),
         input.freshness.actual_generated_export_ref.as_ref(),
     ) {
         (Some(expected), Some(actual)) => {
-            validate_ref_with_diagnostics("expected-generated-export", expected, diagnostics);
-            validate_ref_with_diagnostics("actual-generated-export", actual, diagnostics);
+            diagnostics.extend(stale_release_ref_diagnostic("expected-generated-export", expected));
+            diagnostics.extend(stale_release_ref_diagnostic("actual-generated-export", actual));
             if expected != actual {
-                diagnostics.push_item(format!("stale-generated-profile:expected={expected}:actual={actual}"));
+                diagnostics.push(format!("stale-generated-profile:expected={expected}:actual={actual}"));
             }
             if is_placeholder_ref(expected) || is_placeholder_ref(actual) {
-                diagnostics.push_item("placeholder-generated-profile-ref".to_string());
+                diagnostics.push("placeholder-generated-profile-ref".to_string());
             }
         }
-        (None, _) => diagnostics.push_item("missing-expected-generated-export-ref".to_string()),
-        (_, None) => diagnostics.push_item("missing-actual-generated-export-ref".to_string()),
+        (None, _) => diagnostics.push("missing-expected-generated-export-ref".to_string()),
+        (_, None) => diagnostics.push("missing-actual-generated-export-ref".to_string()),
     }
+    diagnostics
 }
 
-fn validate_valence_policy_hashes(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+fn validate_valence_policy_hashes(input: &Input) -> Result<Vec<String>> {
     let mut seen = OrderedSet::new();
+    let mut diagnostics =
+        Vec::with_capacity(input.accepted_valence_policy_hashes.len().saturating_mul(2).saturating_add(1));
     if input.tier == "release" && input.accepted_valence_policy_hashes.is_empty() {
-        diagnostics.push_item("missing-valence-policy-hash".to_string());
+        diagnostics.push("missing-valence-policy-hash".to_string());
     }
     for hash in &input.accepted_valence_policy_hashes {
         validate_text("valence policy hash", hash)?;
         if !seen.insert(hash.clone()) {
-            diagnostics.push_item(format!("duplicate-valence-policy-hash:{hash}"));
+            diagnostics.push(format!("duplicate-valence-policy-hash:{hash}"));
         }
         if is_placeholder_hash(hash) {
-            diagnostics.push_item(format!("placeholder-valence-policy-hash:{hash}"));
+            diagnostics.push(format!("placeholder-valence-policy-hash:{hash}"));
         }
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
 fn validate_caveats(caveats: &[String]) -> Result<()> {
@@ -236,10 +244,10 @@ fn contains_placeholder_marker(value: &str) -> bool {
     lower.contains(FIXTURE_MARKER) || lower.contains(PLACEHOLDER_MARKER)
 }
 
-fn validate_ref_with_diagnostics(label: &str, reference: &str, diagnostics: &mut impl crate::bounded::VecSink<String>) {
-    if let Err(error) = validate_ref(reference, label) {
-        diagnostics.push_item(format!("stale-release-ref:{label}:{reference}:{error}"));
-    }
+fn stale_release_ref_diagnostic(label: &str, reference: &str) -> Option<String> {
+    validate_ref(reference, label)
+        .err()
+        .map(|error| format!("stale-release-ref:{label}:{reference}:{error}"))
 }
 
 fn value(input: &Input, decision: &str, diagnostics: &[String]) -> Result<IoValue> {

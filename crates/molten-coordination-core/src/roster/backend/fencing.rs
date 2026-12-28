@@ -96,29 +96,27 @@ fn consensus_engine_epoch_gate_value(
     ])
 }
 
+const ENGINE_EPOCH_GATE_SPEC: crate::roster::columns::ReceiptEnvelopeSpec =
+    crate::roster::columns::ReceiptEnvelopeSpec {
+        label: "consensus-engine-epoch-gate-v1",
+        arity: super::CONSENSUS_ENGINE_EPOCH_GATE_FIELD_COUNT,
+        shape_error: "expected <consensus-engine-epoch-gate-v1 ...>",
+        schema: super::CONSENSUS_ENGINE_EPOCH_GATE_SCHEMA,
+        schema_field: "consensus engine epoch gate schema",
+        checks_index: 9,
+        required_check: "active-engine-epoch-bound",
+        check_context: "consensus engine epoch gate",
+        diagnostics_index: 8,
+    };
+
 pub fn parse_consensus_engine_epoch_gate(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineEpochGateReceipt> {
-    let fields = crate::roster::columns::record_fields_or(
-        value,
-        "consensus-engine-epoch-gate-v1",
-        super::CONSENSUS_ENGINE_EPOCH_GATE_FIELD_COUNT,
-        "expected <consensus-engine-epoch-gate-v1 ...>",
-    )?;
-    crate::roster::columns::require_schema(
-        &fields[0],
-        super::CONSENSUS_ENGINE_EPOCH_GATE_SCHEMA,
-        "consensus engine epoch gate schema",
-    )?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[9])?,
-        "active-engine-epoch-bound",
-        "consensus engine epoch gate",
-    )?;
+    let parsed = crate::roster::columns::parse_receipt_envelope(value, &ENGINE_EPOCH_GATE_SPEC, |_| Ok(()))?;
     Ok(super::types::ConsensusEngineEpochGateReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
-        decision: crate::roster::columns::record_string(&fields[1], "decision")?,
-        diagnostics: crate::roster::columns::parse_string_sequence(&fields[8], "diagnostics")?,
-        value: value.clone(),
+        receipt_ref: parsed.receipt_ref,
+        decision: parsed.decision,
+        diagnostics: parsed.diagnostics,
+        value: parsed.value,
     })
 }

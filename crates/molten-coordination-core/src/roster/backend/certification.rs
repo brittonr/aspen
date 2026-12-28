@@ -110,30 +110,30 @@ fn consensus_engine_conformance_receipt_value(
     ])
 }
 
+const ENGINE_CONFORMANCE_RECEIPT_SPEC: crate::roster::columns::ReceiptEnvelopeSpec =
+    crate::roster::columns::ReceiptEnvelopeSpec {
+        label: "consensus-engine-conformance-receipt-v1",
+        arity: super::CONSENSUS_ENGINE_CONFORMANCE_FIELD_COUNT,
+        shape_error: "expected <consensus-engine-conformance-receipt-v1 ...>",
+        schema: super::CONSENSUS_ENGINE_CONFORMANCE_RECEIPT_SCHEMA,
+        schema_field: "consensus conformance schema",
+        checks_index: 10,
+        required_check: "deterministic-engine-conformance",
+        check_context: "consensus conformance receipt",
+        diagnostics_index: 9,
+    };
+
 pub fn parse_consensus_engine_conformance_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineConformanceReceipt> {
-    let fields = crate::roster::columns::record_fields_or(
-        value,
-        "consensus-engine-conformance-receipt-v1",
-        super::CONSENSUS_ENGINE_CONFORMANCE_FIELD_COUNT,
-        "expected <consensus-engine-conformance-receipt-v1 ...>",
-    )?;
-    crate::roster::columns::require_schema(
-        &fields[0],
-        super::CONSENSUS_ENGINE_CONFORMANCE_RECEIPT_SCHEMA,
-        "consensus conformance schema",
-    )?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[10])?,
-        "deterministic-engine-conformance",
-        "consensus conformance receipt",
-    )?;
+    let parsed = crate::roster::columns::parse_receipt_envelope(value, &ENGINE_CONFORMANCE_RECEIPT_SPEC, |fields| {
+        crate::roster::columns::record_string(&fields[4], "fixture")
+    })?;
     Ok(super::types::ConsensusEngineConformanceReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
-        decision: crate::roster::columns::record_string(&fields[1], "decision")?,
-        fixture_id: crate::roster::columns::record_string(&fields[4], "fixture")?,
-        diagnostics: crate::roster::columns::parse_string_sequence(&fields[9], "diagnostics")?,
-        value: value.clone(),
+        receipt_ref: parsed.receipt_ref,
+        decision: parsed.decision,
+        fixture_id: parsed.extra,
+        diagnostics: parsed.diagnostics,
+        value: parsed.value,
     })
 }

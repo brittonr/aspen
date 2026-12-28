@@ -1,25 +1,23 @@
 use super::*;
 
-pub(super) fn validate_required_refs(
-    requirements: &OperationRequirements,
-    refs: &RefSet,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) {
+pub(super) fn required_ref_diagnostics(requirements: &OperationRequirements, refs: &RefSet) -> Vec<String> {
+    let mut diagnostics = Vec::new();
     if requirements.require_policy && refs.policy_refs.is_empty() {
-        diagnostics.push_item(format!("missing-required-policy:{}", requirements.operation));
+        diagnostics.push(format!("missing-required-policy:{}", requirements.operation));
     }
     if requirements.require_authority && refs.authority_refs.is_empty() {
-        diagnostics.push_item(format!("missing-required-authority:{}", requirements.operation));
+        diagnostics.push(format!("missing-required-authority:{}", requirements.operation));
     }
     if requirements.require_resource && refs.resource_refs.is_empty() {
-        diagnostics.push_item(format!("missing-required-resource:{}", requirements.operation));
+        diagnostics.push(format!("missing-required-resource:{}", requirements.operation));
     }
     if requirements.require_evidence && refs.evidence_refs.is_empty() {
-        diagnostics.push_item(format!("missing-required-evidence:{}", requirements.operation));
+        diagnostics.push(format!("missing-required-evidence:{}", requirements.operation));
     }
     if requirements.require_retention && refs.retention_refs.is_empty() {
-        diagnostics.push_item(format!("missing-required-retention:{}", requirements.operation));
+        diagnostics.push(format!("missing-required-retention:{}", requirements.operation));
     }
+    diagnostics
 }
 
 pub(super) fn value(input: &Input, decision: &str, diagnostics: &[String]) -> Result<IoValue> {
@@ -144,18 +142,15 @@ pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_ref_list_with_diagnostics(
-    label: &str,
-    refs: &[String],
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<()> {
+pub(super) fn ref_list_diagnostics(label: &str, refs: &[String]) -> Result<Vec<String>> {
     ensure_ref_bound(refs.len(), label)?;
+    let mut diagnostics = Vec::with_capacity(refs.len());
     for reference in refs {
         if let Err(error) = validate_ref(reference, label) {
-            diagnostics.push_item(format!("stale-ref:{label}:{reference}:{error}"));
+            diagnostics.push(format!("stale-ref:{label}:{reference}:{error}"));
         }
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {

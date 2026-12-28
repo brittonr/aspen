@@ -57,12 +57,13 @@ pub struct Report {
 pub fn build_report(input: &Input) -> Result<Report> {
     ensure_file_bound(input.files.len())?;
     ensure_source_pin_bound(input.source_pins.len())?;
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = Vec::with_capacity(input.files.len().saturating_add(input.source_pins.len()));
     for file in &input.files {
         validate_file_record(file)?;
-        lint_file(file, &mut diagnostics);
+        diagnostics.extend(lint_file(file));
     }
-    let compared_source_pins = lint_source_pins(&input.source_pins, &mut diagnostics)?;
+    let (compared_source_pins, pin_diagnostics) = lint_source_pins(&input.source_pins)?;
+    diagnostics.extend(pin_diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -87,19 +88,21 @@ fn validate_file_record(file: &FileRecord) -> Result<()> {
     validate_text("config file contents", &file.contents)
 }
 
-fn lint_file(file: &FileRecord, diagnostics: &mut impl crate::bounded::VecSink<String>) {
+fn lint_file(file: &FileRecord) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(file.contents.lines().count());
     for (line_index, line) in file.contents.lines().enumerate() {
         let line_number = line_index + 1;
         if has_user_home_path(line) {
-            diagnostics.push_item(format!("user-home-path:{}:{line_number}", file.path));
+            diagnostics.push(format!("user-home-path:{}:{line_number}", file.path));
         }
         if line.contains(FLOATING_NIGHTLY_DOUBLE_QUOTED) || line.contains(FLOATING_NIGHTLY_SINGLE_QUOTED) {
-            diagnostics.push_item(format!("floating-release-toolchain:{}:{line_number}", file.path));
+            diagnostics.push(format!("floating-release-toolchain:{}:{line_number}", file.path));
         }
         if file.release_scoped && has_placeholder_release_ref(line) {
-            diagnostics.push_item(format!("placeholder-release-ref:{}:{line_number}", file.path));
+            diagnostics.push(format!("placeholder-release-ref:{}:{line_number}", file.path));
         }
     }
+    diagnostics
 }
 
 fn has_user_home_path(line: &str) -> bool {
@@ -113,16 +116,14 @@ fn has_placeholder_release_ref(line: &str) -> bool {
         || (line.contains(RELEASE_SCOPE_MARKER) && line.contains(TODO_MARKER))
 }
 
-fn lint_source_pins(
-    pins: &[SourcePinRecord],
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<Vec<String>> {
+fn lint_source_pins(pins: &[SourcePinRecord]) -> Result<(Vec<String>, Vec<String>)> {
     let mut compared = OrderedSet::new();
     let mut seen = OrderedMap::new();
+    let mut diagnostics = Vec::with_capacity(pins.len().saturating_mul(2));
     for pin in pins {
         validate_source_pin(pin)?;
         if pin.cargo_revision != pin.nix_revision {
-            diagnostics.push_item(format!(
+            diagnostics.push(format!(
                 "source-pin-drift:{}:cargo={}:nix={}",
                 pin.dependency, pin.cargo_revision, pin.nix_revision
             ));
@@ -131,13 +132,11 @@ fn lint_source_pins(
         if let Some(previous) = seen.insert(pin.dependency.clone(), pin.cargo_revision.clone())
             && previous != pin.cargo_revision
         {
-            diagnostics.push_item(format!(
-                "conflicting-cargo-source-pin:{}:{}:{}",
-                pin.dependency, previous, pin.cargo_revision
-            ));
+            diagnostics
+                .push(format!("conflicting-cargo-source-pin:{}:{}:{}", pin.dependency, previous, pin.cargo_revision));
         }
     }
-    Ok(compared.into_iter().collect())
+    Ok((compared.into_iter().collect(), diagnostics))
 }
 
 fn validate_source_pin(pin: &SourcePinRecord) -> Result<()> {

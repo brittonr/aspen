@@ -37,16 +37,21 @@ pub struct DecisionReceipt {
 }
 
 pub fn validate_decision(input: &DecisionInput) -> Result<DecisionReceipt> {
-    let mut diagnostics = Vec::new();
-    require_non_empty(&mut diagnostics, "allowed workload", &input.scope.allowed_workloads);
-    require_non_empty(&mut diagnostics, "host identity", &input.scope.host_identity_refs);
-    require_non_empty(&mut diagnostics, "rollback trigger", &input.scope.rollback_triggers);
-    require_non_empty(&mut diagnostics, "stop condition", &input.scope.stop_conditions);
-    require_non_empty(&mut diagnostics, "child evidence", &input.child_evidence_refs);
-    require_non_empty(&mut diagnostics, "replay evidence", &input.replay_refs);
-    require_non_empty(&mut diagnostics, "network diagnostics", &input.network_diagnostic_refs);
-    require_non_empty(&mut diagnostics, "resource envelope", &input.resource_envelope_refs);
-    require_non_empty(&mut diagnostics, "retention readback", &input.retention_review_refs);
+    let required = [
+        ("allowed workload", input.scope.allowed_workloads.as_slice()),
+        ("host identity", input.scope.host_identity_refs.as_slice()),
+        ("rollback trigger", input.scope.rollback_triggers.as_slice()),
+        ("stop condition", input.scope.stop_conditions.as_slice()),
+        ("child evidence", input.child_evidence_refs.as_slice()),
+        ("replay evidence", input.replay_refs.as_slice()),
+        ("network diagnostics", input.network_diagnostic_refs.as_slice()),
+        ("resource envelope", input.resource_envelope_refs.as_slice()),
+        ("retention readback", input.retention_review_refs.as_slice()),
+    ];
+    let mut diagnostics = Vec::with_capacity(required.len().saturating_add(4));
+    for (label, values) in required {
+        diagnostics.extend(missing_required_diagnostic(label, values));
+    }
     if input.freshness_tick > input.max_freshness_tick {
         diagnostics.push("pilot evidence is stale".to_string());
     }
@@ -84,10 +89,8 @@ pub fn evidence_bundle_members() -> &'static [&'static str] {
     ]
 }
 
-fn require_non_empty(diagnostics: &mut impl crate::bounded::VecSink<String>, label: &str, values: &[String]) {
-    if values.is_empty() {
-        diagnostics.push_item(format!("missing {label}"));
-    }
+fn missing_required_diagnostic(label: &str, values: &[String]) -> Option<String> {
+    values.is_empty().then(|| format!("missing {label}"))
 }
 
 fn receipt_value(decision: &str, diagnostics: &[String], input: &DecisionInput) -> IoValue {

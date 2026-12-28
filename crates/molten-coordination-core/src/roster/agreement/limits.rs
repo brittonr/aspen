@@ -58,31 +58,31 @@ pub fn consensus_claim_boundary_receipt(
     })
 }
 
+const CLAIM_BOUNDARY_RECEIPT_SPEC: crate::roster::columns::ReceiptEnvelopeSpec =
+    crate::roster::columns::ReceiptEnvelopeSpec {
+        label: "consensus-non-claim-receipt-v1",
+        arity: super::CONSENSUS_NON_CLAIM_FIELD_COUNT,
+        shape_error: "expected <consensus-non-claim-receipt-v1 ...>",
+        schema: super::CONSENSUS_NON_CLAIM_RECEIPT_SCHEMA,
+        schema_field: "consensus non-claim schema",
+        checks_index: 7,
+        required_check: "claim-boundary-evaluated",
+        check_context: "consensus non-claim receipt",
+        diagnostics_index: 5,
+    };
+
 pub fn parse_consensus_claim_boundary_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::ConsensusClaimBoundaryReceipt> {
-    let fields = crate::roster::columns::record_fields_or(
-        value,
-        "consensus-non-claim-receipt-v1",
-        super::CONSENSUS_NON_CLAIM_FIELD_COUNT,
-        "expected <consensus-non-claim-receipt-v1 ...>",
-    )?;
-    crate::roster::columns::require_schema(
-        &fields[0],
-        super::CONSENSUS_NON_CLAIM_RECEIPT_SCHEMA,
-        "consensus non-claim schema",
-    )?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[7])?,
-        "claim-boundary-evaluated",
-        "consensus non-claim receipt",
-    )?;
+    let parsed = crate::roster::columns::parse_receipt_envelope(value, &CLAIM_BOUNDARY_RECEIPT_SPEC, |fields| {
+        crate::roster::columns::record_string(&fields[3], "claim")
+    })?;
     Ok(super::ConsensusClaimBoundaryReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
-        decision: crate::roster::columns::record_string(&fields[1], "decision")?,
-        claim: crate::roster::columns::record_string(&fields[3], "claim")?,
-        diagnostics: crate::roster::columns::parse_string_sequence(&fields[5], "diagnostics")?,
-        value: value.clone(),
+        receipt_ref: parsed.receipt_ref,
+        decision: parsed.decision,
+        claim: parsed.extra,
+        diagnostics: parsed.diagnostics,
+        value: parsed.value,
     })
 }
 

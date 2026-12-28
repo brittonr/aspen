@@ -1,7 +1,5 @@
 //! Bootstrap input, handshake, offer, and join validation.
 
-use molten_preserves_core::bounded::VecSink;
-
 use super::*;
 use crate::failure::*;
 #[cfg(not(test))]
@@ -69,16 +67,6 @@ pub(super) fn ensure_at_most(actual: usize, maximum: usize, label: &str) -> Resu
         return Ok(());
     }
     Err(KernelError::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
-}
-
-pub(super) fn push_bounded<T>(values: &mut impl VecSink<T>, value: T, maximum: usize, label: &str) -> Result<()> {
-    let total = values
-        .item_count()
-        .checked_add(1)
-        .ok_or_else(|| KernelError::invalid_harness(format!("{label} count overflow")))?;
-    ensure_at_most(total, maximum, label)?;
-    values.push_item(value);
-    Ok(())
 }
 
 fn validate_non_empty(value: &str, field: &str) -> Result<()> {

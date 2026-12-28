@@ -96,8 +96,10 @@ pub fn retention_plan_apply_labels(value: &PackedValue) -> Labels {
     .labels();
     labels.push(format!("retention-gc-plan:{}", apply.plan_ref));
     labels.push(format!("retention-gc-apply:{}", apply.apply_ref));
-    push_optional(&mut labels, "retention-gc-receipt", apply.retention_receipt_ref.as_deref())?;
-    push_optional(&mut labels, "retention-gc-tombstone", apply.tombstone_ref.as_deref())?;
+    let labels = with_optional_refs(labels, [
+        ("retention-gc-receipt", apply.retention_receipt_ref.as_deref()),
+        ("retention-gc-tombstone", apply.tombstone_ref.as_deref()),
+    ])?;
     Ok(Some(labels))
 }
 
@@ -147,9 +149,10 @@ fn execution_labels(
 ) -> crate::failure::Result<Vec<String>> {
     let mut labels = stage.labels();
     labels.push(format!("retention-gc-execution:{execution_ref}"));
-    push_optional(&mut labels, "retention-gc-plan", plan)?;
-    push_optional(&mut labels, "retention-gc-apply", apply)?;
-    push_optional(&mut labels, "retention-gc-receipt", receipt)?;
-    push_optional(&mut labels, "retention-gc-tombstone", tombstone)?;
-    Ok(labels)
+    with_optional_refs(labels, [
+        ("retention-gc-plan", plan),
+        ("retention-gc-apply", apply),
+        ("retention-gc-receipt", receipt),
+        ("retention-gc-tombstone", tombstone),
+    ])
 }

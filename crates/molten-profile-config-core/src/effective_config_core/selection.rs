@@ -1,13 +1,10 @@
 use super::*;
 
-pub(super) fn select_source<'a>(
-    field: &str,
-    sources: &'a [SourceInput],
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<&'a SourceInput> {
+pub(super) fn select_source<'a>(field: &str, sources: &'a [SourceInput]) -> Result<(&'a SourceInput, Vec<String>)> {
     let mut selected = sources
         .first()
         .ok_or_else(|| MoltenError::invalid_harness(format!("field {field} has no sources")))?;
+    let mut diagnostics = Vec::with_capacity(sources.len());
     for source in sources.iter().skip(1) {
         let selected_precedence = source_precedence(&selected.source_class);
         let source_precedence = source_precedence(&source.source_class);
@@ -16,14 +13,13 @@ pub(super) fn select_source<'a>(
             continue;
         }
         if source_precedence == selected_precedence && source.value != selected.value {
-            diagnostics
-                .push_item(format!("conflicting-sources:{field}:{}:{}", selected.source_class, source.source_class));
+            diagnostics.push(format!("conflicting-sources:{field}:{}:{}", selected.source_class, source.source_class));
         }
     }
     if selected.source_class == "cli-override" && !selected.admitted_override {
-        diagnostics.push_item(format!("unadmitted-cli-override:{field}"));
+        diagnostics.push(format!("unadmitted-cli-override:{field}"));
     }
-    Ok(selected)
+    Ok((selected, diagnostics))
 }
 
 pub(super) fn merged_caveats(sources: &[SourceInput]) -> Result<Vec<String>> {
@@ -48,16 +44,10 @@ fn source_precedence(source_class: &str) -> u8 {
     }
 }
 
-pub(super) fn validate_source_class(
-    source_class: &str,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<()> {
+pub(super) fn validate_source_class(source_class: &str) -> Option<String> {
     match source_class {
-        "profile" | "cli-override" | "default" | "environment" | "ledger" => Ok(()),
-        other => {
-            diagnostics.push_item(format!("unsupported-source-class:{other}"));
-            Ok(())
-        }
+        "profile" | "cli-override" | "default" | "environment" | "ledger" => None,
+        other => Some(format!("unsupported-source-class:{other}")),
     }
 }
 
@@ -156,14 +146,8 @@ pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
         .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
 }
 
-pub(super) fn validate_ref_with_diagnostics(
-    reference: &str,
-    label: &str,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) {
-    if let Err(error) = validate_ref(reference, label) {
-        diagnostics.push_item(format!("stale-ref:{label}:{reference}:{error}"));
-    }
+pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<String> {
+    validate_ref(reference, label).err().map(|error| format!("stale-ref:{label}:{reference}:{error}"))
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {

@@ -1,6 +1,5 @@
 //! Read-only peer subscription grants and projection admission receipts.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
@@ -91,7 +90,7 @@ pub fn validate_subscription_projection(
     request: &ProjectionRequest,
 ) -> Result<ProjectionReceipt> {
     let mut diagnostics = request_diagnostics(grant, request);
-    membership_diagnostics(grant, request, &mut diagnostics);
+    diagnostics.extend(membership_diagnostics(grant, request));
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, grant, request);
     Ok(ProjectionReceipt {
@@ -123,24 +122,24 @@ fn request_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -
     diagnostics
 }
 
-fn membership_diagnostics(
-    grant: &SubscriptionGrant,
-    request: &ProjectionRequest,
-    diagnostics: &mut impl VecSink<String>,
-) {
-    require_member(diagnostics, "read authority", &request.required_authority_ref, &grant.read_authority_refs);
-    require_member(diagnostics, "policy", &request.required_policy_ref, &grant.policy_refs);
-    require_member(diagnostics, "resource", &request.required_resource_ref, &grant.resource_refs);
-    require_member(diagnostics, "scope", &request.requested_scope, &grant.scopes);
+fn membership_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -> Vec<String> {
+    let mut diagnostics = Vec::new();
+    diagnostics.extend(missing_member_diagnostic(
+        "read authority",
+        &request.required_authority_ref,
+        &grant.read_authority_refs,
+    ));
+    diagnostics.extend(missing_member_diagnostic("policy", &request.required_policy_ref, &grant.policy_refs));
+    diagnostics.extend(missing_member_diagnostic("resource", &request.required_resource_ref, &grant.resource_refs));
+    diagnostics.extend(missing_member_diagnostic("scope", &request.requested_scope, &grant.scopes));
     if matches!(request.operation.as_str(), "relay" | "republish" | "sync-import") {
-        require_member(diagnostics, "attenuated relay scope", &request.operation, &grant.scopes);
+        diagnostics.extend(missing_member_diagnostic("attenuated relay scope", &request.operation, &grant.scopes));
     }
+    diagnostics
 }
 
-fn require_member(diagnostics: &mut impl VecSink<String>, label: &str, required: &str, available: &[String]) {
-    if !available.iter().any(|value| value == required) {
-        diagnostics.push_item(format!("missing {label} {required}"));
-    }
+fn missing_member_diagnostic(label: &str, required: &str, available: &[String]) -> Option<String> {
+    (!available.iter().any(|value| value == required)).then(|| format!("missing {label} {required}"))
 }
 
 fn receipt_value(

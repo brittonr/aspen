@@ -44,10 +44,7 @@ pub(super) fn transition_view(input: &TransitionInput) -> TransitionView<'_> {
 }
 
 /// Every guard the transition fails, in the reviewed order.
-pub(super) fn collect_transition_diagnostics(
-    input: TransitionView<'_>,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<()> {
+pub(super) fn transition_diagnostics(input: TransitionView<'_>) -> Result<Vec<String>> {
     let failed = [
         (input.observed_topic != input.prior_topic, "wrong topic for peer session"),
         (
@@ -80,26 +77,30 @@ pub(super) fn collect_transition_diagnostics(
             "recovery transition requires recovery evidence",
         ),
     ];
-    failed
+    let diagnostics: Vec<String> = failed
         .iter()
         .filter(|(is_failed, _)| *is_failed)
-        .try_for_each(|(_, diagnostic)| push_diagnostic(diagnostics, diagnostic))
+        .map(|(_, diagnostic)| (*diagnostic).to_string())
+        .collect();
+    ensure_count_at_most(diagnostics.len(), MAX_PEER_SESSION_DIAGNOSTICS, "peer session diagnostics")?;
+    Ok(diagnostics)
 }
 
 /// The supplied guard references, each a canonical content reference.
-pub(super) fn collect_transition_guard_refs(
-    input: TransitionView<'_>,
-    guard_refs: &mut impl VecSink<String>,
-) -> Result<()> {
-    [
+pub(super) fn transition_guard_refs(input: TransitionView<'_>) -> Result<Vec<String>> {
+    let refs = [
         input.required_bootstrap_ref,
         input.required_authority_ref,
         input.required_recovery_ref,
         input.revocation_ref,
-    ]
-    .into_iter()
-    .flatten()
-    .try_for_each(|reference| push_guard_ref(guard_refs, reference))
+    ];
+    let mut guard_refs = Vec::with_capacity(refs.len());
+    for reference in refs.into_iter().flatten() {
+        validate_ref(reference)?;
+        guard_refs.push(reference.to_string());
+    }
+    ensure_count_at_most(guard_refs.len(), MAX_PEER_SESSION_GUARD_REFS, "peer session guard refs")?;
+    Ok(guard_refs)
 }
 
 fn transition_allowed(prior: StateKind, event: EventKind, target: StateKind) -> bool {
@@ -124,13 +125,4 @@ fn is_terminal_or_quarantined(state: StateKind) -> bool {
 
 fn missing(required: Option<&String>, available: &[String]) -> bool {
     required.is_some_and(|reference| !available.iter().any(|value| value == reference))
-}
-
-fn push_diagnostic(diagnostics: &mut impl VecSink<String>, diagnostic: &str) -> Result<()> {
-    Ok(push(diagnostics, diagnostic.to_string(), MAX_PEER_SESSION_DIAGNOSTICS, "peer session diagnostics")?)
-}
-
-fn push_guard_ref(guard_refs: &mut impl VecSink<String>, reference: &str) -> Result<()> {
-    validate_ref(reference)?;
-    Ok(push(guard_refs, reference.to_string(), MAX_PEER_SESSION_GUARD_REFS, "peer session guard refs")?)
 }

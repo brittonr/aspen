@@ -54,16 +54,20 @@ pub fn preflight_raft_membership(input: &RaftMembershipRequest) -> Result<Receip
             diagnostics.push(format!("membership {label} ref is not a canonical BLAKE3 content ref"));
         }
     }
-    require_non_empty(&mut diagnostics, "authority", &input.authority_refs);
-    require_non_empty(&mut diagnostics, "policy", &input.policy_refs);
-    require_non_empty(&mut diagnostics, "resource", &input.resource_refs);
-    require_non_empty(&mut diagnostics, "source-gate", &input.source_gate_refs);
-    require_non_empty(&mut diagnostics, "provenance", &input.provenance_refs);
-    require_non_empty(&mut diagnostics, "state-machine compatibility", &input.compatibility_refs);
-    require_non_empty(&mut diagnostics, "snapshot readiness", &input.snapshot_refs);
-    require_non_empty(&mut diagnostics, "replay readiness", &input.replay_refs);
-    require_non_empty(&mut diagnostics, "quorum safety", &input.quorum_safety_refs);
-    require_non_empty(&mut diagnostics, "operator evidence", &input.operator_evidence_refs);
+    for (label, refs) in [
+        ("authority", input.authority_refs.as_slice()),
+        ("policy", input.policy_refs.as_slice()),
+        ("resource", input.resource_refs.as_slice()),
+        ("source-gate", input.source_gate_refs.as_slice()),
+        ("provenance", input.provenance_refs.as_slice()),
+        ("state-machine compatibility", input.compatibility_refs.as_slice()),
+        ("snapshot readiness", input.snapshot_refs.as_slice()),
+        ("replay readiness", input.replay_refs.as_slice()),
+        ("quorum safety", input.quorum_safety_refs.as_slice()),
+        ("operator evidence", input.operator_evidence_refs.as_slice()),
+    ] {
+        diagnostics.extend(missing_evidence_diagnostic(label, refs));
+    }
     if !matches!(input.requested_role.as_str(), "voter" | "non-voter" | "learner") {
         diagnostics.push(format!("unsupported membership role {}", input.requested_role));
     }
@@ -95,7 +99,7 @@ pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Rece
     if expected.decision != "pass" {
         diagnostics.push("membership request does not pass preflight".to_string());
     }
-    push_binding_diagnostics(&mut diagnostics, &preflight.value, &expected.value);
+    diagnostics.extend(binding_diagnostics(&preflight.value, &expected.value));
     if preflight.value != expected.value || preflight.receipt_ref != expected.receipt_ref {
         diagnostics.push("preflight receipt does not bind this exact membership request".to_string());
     }
@@ -110,19 +114,13 @@ pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Rece
     })
 }
 
-fn require_non_empty(diagnostics: &mut impl crate::bounded::VecSink<String>, label: &str, refs: &[String]) {
-    if refs.is_empty() {
-        diagnostics.push_item(format!("missing {label} evidence"));
-    }
+fn missing_evidence_diagnostic(label: &str, refs: &[String]) -> Option<String> {
+    refs.is_empty().then(|| format!("missing {label} evidence"))
 }
 
 /// Field-level diagnostics naming which bound request field a supplied preflight receipt disagrees
 /// on.
-fn push_binding_diagnostics(
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-    supplied: &IoValue,
-    expected: &IoValue,
-) {
+fn binding_diagnostics(supplied: &IoValue, expected: &IoValue) -> Vec<String> {
     const RECEIPT_FIELDS: usize = 11;
     const BOUND_FIELDS: [(usize, &str); 8] = [
         (0, "schema"),
@@ -138,24 +136,21 @@ fn push_binding_diagnostics(
         .collect_simple_record(RAFT_MEMBERSHIP_RECEIPT_V1_LABEL, Some(RAFT_MEMBERSHIP_RECEIPT_V1_FIELDS))
         .is_some()
     {
-        diagnostics.push_item("preflight receipt v1 lacks a request digest; re-run preflight".to_string());
-        return;
+        return vec!["preflight receipt v1 lacks a request digest; re-run preflight".to_string()];
     }
     let Some(supplied_fields) = supplied.collect_simple_record(RAFT_MEMBERSHIP_RECEIPT_LABEL, Some(RECEIPT_FIELDS))
     else {
-        diagnostics.push_item("preflight receipt is not a raft membership receipt".to_string());
-        return;
+        return vec!["preflight receipt is not a raft membership receipt".to_string()];
     };
     let Some(expected_fields) = expected.collect_simple_record(RAFT_MEMBERSHIP_RECEIPT_LABEL, Some(RECEIPT_FIELDS))
     else {
-        diagnostics.push_item("expected preflight receipt is malformed".to_string());
-        return;
+        return vec!["expected preflight receipt is malformed".to_string()];
     };
-    for (index, label) in BOUND_FIELDS {
-        if supplied_fields[index] != expected_fields[index] {
-            diagnostics.push_item(format!("preflight receipt {label} does not match the membership request"));
-        }
-    }
+    BOUND_FIELDS
+        .into_iter()
+        .filter(|(index, _)| supplied_fields[*index] != expected_fields[*index])
+        .map(|(_, label)| format!("preflight receipt {label} does not match the membership request"))
+        .collect()
 }
 
 /// Canonical digest of every request field, including all evidence categories, so a receipt binds

@@ -6,8 +6,6 @@
 //! release and dogfood records), in one fixed order; the first `Some` wins and an error empties
 //! the classification, as before the extraction.
 
-use molten_preserves_core::bounded::VecSink;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -37,33 +35,37 @@ pub type Labels = crate::failure::Result<Option<Vec<String>>>;
 /// A kernel classification probe.
 pub type Probe = fn(&molten_preserves_core::model::PackedValue) -> Labels;
 
-/// Appends `{prefix}:{value}` when `value` is present.
-fn push_optional(labels: &mut impl VecSink<String>, prefix: &str, value: Option<&str>) -> crate::failure::Result<()> {
-    if let Some(value) = value {
-        push_label(labels, format!("{prefix}:{value}"), "catalog classifications")?;
-    }
-    Ok(())
+fn extend_bounded(
+    mut labels: Vec<String>,
+    extra: impl IntoIterator<Item = String>,
+    bound: &str,
+) -> crate::failure::Result<Vec<String>> {
+    labels.extend(extra);
+    molten_preserves_core::bounded::ensure_count_at_most(labels.len(), crate::inventory::MAX_CATALOG_REFS, bound)?;
+    Ok(labels)
 }
 
-fn push_label(labels: &mut impl VecSink<String>, label: String, bound: &str) -> crate::failure::Result<()> {
-    Ok(molten_preserves_core::bounded::push(labels, label, crate::inventory::MAX_CATALOG_REFS, bound)?)
+/// Appends `{prefix}:{value}` for every present `(prefix, value)` pair with borrowed values.
+fn with_optional_refs<'a>(
+    labels: Vec<String>,
+    entries: impl IntoIterator<Item = (&'static str, Option<&'a str>)>,
+) -> crate::failure::Result<Vec<String>> {
+    let extra = entries.into_iter().filter_map(|(prefix, value)| value.map(|value| format!("{prefix}:{value}")));
+    extend_bounded(labels, extra, "catalog classifications")
 }
 
 /// Appends `{prefix}:{value}` for every value.
-fn push_each(
-    labels: &mut impl VecSink<String>,
-    prefix: &str,
-    values: &[String],
-    bound: &str,
-) -> crate::failure::Result<()> {
-    values.iter().try_for_each(|value| push_label(labels, format!("{prefix}:{value}"), bound))
+fn with_each(labels: Vec<String>, prefix: &str, values: &[String], bound: &str) -> crate::failure::Result<Vec<String>> {
+    extend_bounded(labels, values.iter().map(|value| format!("{prefix}:{value}")), bound)
 }
 
 /// Appends the optional kind, class, action and subsystem labels retention candidates carry.
-fn push_candidate_scope(labels: &mut impl VecSink<String>, scope: [Option<&str>; 4]) -> crate::failure::Result<()> {
+fn with_candidate_scope(labels: Vec<String>, scope: [Option<&str>; 4]) -> crate::failure::Result<Vec<String>> {
     let [kind, class, action, subsystem] = scope;
-    push_optional(labels, "retention-kind", kind)?;
-    push_optional(labels, "retention-class", class)?;
-    push_optional(labels, "retention-action", action)?;
-    push_optional(labels, "retention-subsystem", subsystem)
+    with_optional_refs(labels, [
+        ("retention-kind", kind),
+        ("retention-class", class),
+        ("retention-action", action),
+        ("retention-subsystem", subsystem),
+    ])
 }

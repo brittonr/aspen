@@ -1,6 +1,5 @@
 //! Deterministic feature selection and join admission between two handshakes.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
@@ -28,8 +27,7 @@ pub fn negotiate_peers(
 ) -> Result<PeerAgreement> {
     let local = parse_handshake(local_value)?;
     let remote = parse_handshake(remote_value)?;
-    let mut diagnostics = Vec::new();
-    let selected_features = select_features(&local.features, &remote.features, policy, &mut diagnostics)?;
+    let (selected_features, diagnostics) = select_features(&local.features, &remote.features, policy)?;
     let resource_limits = bound_limits(&local.resource_limits, &remote.resource_limits, policy);
     ensure_at_most(remote.requested_joins.len(), MAX_PEER_JOIN_REQUESTS, "remote requested joins")?;
     let accepted_capabilities = remote.capability_offers.clone();
@@ -90,9 +88,11 @@ fn split_joins(requested: &[JoinRequest], offers: &[CapabilityOffer]) -> Result<
     let mut denied = Vec::with_capacity(requested.len());
     for join in requested {
         if join_admitted(join, offers) {
-            push_bounded(&mut admitted, join.clone(), MAX_PEER_JOIN_REQUESTS, "admitted joins")?;
+            ensure_at_most(admitted.len().saturating_add(1), MAX_PEER_JOIN_REQUESTS, "admitted joins")?;
+            admitted.push(join.clone());
         } else {
-            push_bounded(&mut denied, join.clone(), MAX_PEER_JOIN_REQUESTS, "denied joins")?;
+            ensure_at_most(denied.len().saturating_add(1), MAX_PEER_JOIN_REQUESTS, "denied joins")?;
+            denied.push(join.clone());
         }
     }
     Ok(JoinSplit { admitted, denied })
@@ -102,8 +102,7 @@ fn select_features(
     local: &FeatureVector,
     remote: &FeatureVector,
     policy: &NegotiationPolicy,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<FeatureVector> {
+) -> Result<(FeatureVector, Vec<String>)> {
     let runtime_versions =
         select_required(&local.runtime_versions, &remote.runtime_versions, &policy.mandatory_runtime);
     let schema_identities =
@@ -114,22 +113,27 @@ fn select_features(
         &policy.mandatory_preserves_boundary,
     );
     let is_downgrade = runtime_versions.is_empty() || schema_identities.is_empty() || preserves_boundaries.is_empty();
-    if is_downgrade && !policy.allow_security_downgrade {
-        diagnostics.push_item("unsafe-downgrade".to_string());
-    }
+    let diagnostics = if is_downgrade && !policy.allow_security_downgrade {
+        vec!["unsafe-downgrade".to_string()]
+    } else {
+        Vec::new()
+    };
     let transports = intersection_all(&local.transports, &remote.transports);
     if transports.is_empty() {
         return Err(KernelError::invalid_harness("peer negotiation requires at least one common transport"));
     }
-    Ok(FeatureVector {
-        runtime_versions,
-        registry_protocols: intersection_highest(&local.registry_protocols, &remote.registry_protocols),
-        schema_identities,
-        preserves_boundaries,
-        handler_profiles: intersection_all(&local.handler_profiles, &remote.handler_profiles),
-        transports,
-        replay: local.replay && remote.replay,
-    })
+    Ok((
+        FeatureVector {
+            runtime_versions,
+            registry_protocols: intersection_highest(&local.registry_protocols, &remote.registry_protocols),
+            schema_identities,
+            preserves_boundaries,
+            handler_profiles: intersection_all(&local.handler_profiles, &remote.handler_profiles),
+            transports,
+            replay: local.replay && remote.replay,
+        },
+        diagnostics,
+    ))
 }
 
 fn select_required(local: &[String], remote: &[String], required: &str) -> Vec<String> {

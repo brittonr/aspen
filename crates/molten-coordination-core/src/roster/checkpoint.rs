@@ -1,7 +1,5 @@
 //! Snapshots of the committed registry state and recovery from a snapshot plus a log suffix.
 
-use molten_preserves_core::bounded::VecSink;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -83,7 +81,8 @@ pub fn recover_control_registry(
     if snapshot.group_ref != input.group_ref {
         diagnostics.push("snapshot group does not match recovery group".to_owned());
     }
-    let replayed = replay_log_suffix(input, &snapshot, &mut diagnostics)?;
+    let (replayed, suffix_diagnostics) = replay_log_suffix(input, &snapshot)?;
+    diagnostics.extend(suffix_diagnostics);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let restored_state_ref = (decision == "pass").then(|| snapshot.state.state_ref.clone());
     let predicate = restore_predicate_ref(input, &snapshot, decision)?;
@@ -121,19 +120,19 @@ pub fn recover_control_registry(
 fn replay_log_suffix(
     input: &super::types::RaftRecoveryInput,
     snapshot: &super::types::RaftSnapshot,
-    diagnostics: &mut impl VecSink<String>,
-) -> super::denial::Result<Vec<String>> {
+) -> super::denial::Result<(Vec<String>, Vec<String>)> {
     let mut expected_index = snapshot.index.saturating_add(1);
     let mut replayed = Vec::with_capacity(input.log_entries.len());
+    let mut diagnostics = Vec::with_capacity(input.log_entries.len());
     for entry_value in &input.log_entries {
         let entry = super::decoding::parse_raft_log_entry(entry_value)?;
         if entry.index != expected_index {
-            diagnostics.push_item(format!("log gap at index {}; expected {expected_index}", entry.index));
+            diagnostics.push(format!("log gap at index {}; expected {expected_index}", entry.index));
         }
         expected_index = entry.index.saturating_add(1);
         replayed.push(entry.entry_ref);
     }
-    Ok(replayed)
+    Ok((replayed, diagnostics))
 }
 
 /// A passing recovery binds the snapshot and its state through a `registry-snapshot-restore`

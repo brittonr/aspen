@@ -1,6 +1,5 @@
 //! Deterministic replay rollup and index labels, in their identity-bearing and legacy arities.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
 
@@ -67,8 +66,8 @@ pub(super) fn rollup_labels(value: &PackedValue) -> Labels {
         format!("replay-rollup-pass:{pass}"),
         format!("replay-rollup-deny:{deny}"),
     ];
-    push_identity_refs(&mut labels, fields, layout, "replay-rollup-identity")?;
-    push_divergences(&mut labels, &fields[layout.divergence], "replay-rollup-divergence")?;
+    labels.extend(identity_ref_labels(fields, layout, "replay-rollup-identity")?);
+    labels.extend(divergence_labels(&fields[layout.divergence], "replay-rollup-divergence")?);
     Ok(Some(labels))
 }
 
@@ -91,12 +90,16 @@ pub(super) fn index_labels(value: &PackedValue) -> Labels {
         format!("replay-index-raw-receipts:{raw_receipt_count}"),
         format!("replay-index-rollups:{rollup_count}"),
     ];
-    push_divergences(&mut labels, &fields[layout.divergence], "replay-index-divergence")?;
-    push_refs(&mut labels, &fields[7], "receipt-refs", "replay-index-receipt")?;
-    push_refs(&mut labels, &fields[8], "rollup-refs", "replay-index-rollup")?;
-    push_identity_refs(&mut labels, fields, layout, "replay-index-identity")?;
-    push_refs(&mut labels, &fields[layout.report_refs], "report-refs", "replay-index-report")?;
-    push_refs(&mut labels, &fields[layout.final_state_refs], "final-state-refs", "replay-index-final-state")?;
+    labels.extend(divergence_labels(&fields[layout.divergence], "replay-index-divergence")?);
+    labels.extend(prefixed_ref_labels(&fields[7], "receipt-refs", "replay-index-receipt")?);
+    labels.extend(prefixed_ref_labels(&fields[8], "rollup-refs", "replay-index-rollup")?);
+    labels.extend(identity_ref_labels(fields, layout, "replay-index-identity")?);
+    labels.extend(prefixed_ref_labels(&fields[layout.report_refs], "report-refs", "replay-index-report")?);
+    labels.extend(prefixed_ref_labels(
+        &fields[layout.final_state_refs],
+        "final-state-refs",
+        "replay-index-final-state",
+    )?);
     Ok(Some(labels))
 }
 
@@ -119,43 +122,32 @@ fn counts(fields: &[PackedValue]) -> crate::failure::Result<[u64; 3]> {
     ])
 }
 
-fn push_identity_refs(
-    labels: &mut impl VecSink<String>,
-    fields: &[PackedValue],
-    layout: &Layout,
-    prefix: &str,
-) -> crate::failure::Result<()> {
+fn identity_ref_labels(fields: &[PackedValue], layout: &Layout, prefix: &str) -> crate::failure::Result<Vec<String>> {
     let Some(index) = layout.identity_refs else {
-        return Ok(());
+        return Ok(Vec::new());
     };
-    for reference in record_ref_sequence(&fields[index], "identity-refs")? {
-        labels.push_item(format!("replay-identity-ref:{reference}"));
-        labels.push_item(format!("{prefix}:{reference}"));
+    let refs = record_ref_sequence(&fields[index], "identity-refs")?;
+    let mut labels = Vec::with_capacity(refs.len().saturating_mul(2));
+    for reference in refs {
+        labels.push(format!("replay-identity-ref:{reference}"));
+        labels.push(format!("{prefix}:{reference}"));
     }
-    Ok(())
+    Ok(labels)
 }
 
-fn push_refs(
-    labels: &mut impl VecSink<String>,
-    field: &PackedValue,
-    label: &str,
-    prefix: &str,
-) -> crate::failure::Result<()> {
+fn prefixed_ref_labels(field: &PackedValue, label: &str, prefix: &str) -> crate::failure::Result<Vec<String>> {
     let refs = record_ref_sequence(field, label)?;
-    labels.extend_items(refs.into_iter().map(|reference| format!("{prefix}:{reference}")));
-    Ok(())
+    Ok(refs.into_iter().map(|reference| format!("{prefix}:{reference}")).collect())
 }
 
-fn push_divergences(
-    labels: &mut impl VecSink<String>,
-    field: &PackedValue,
-    prefix: &str,
-) -> crate::failure::Result<()> {
+fn divergence_labels(field: &PackedValue, prefix: &str) -> crate::failure::Result<Vec<String>> {
     let count_fields = simple_record(field, "divergence-counts", 1)?;
-    for item in required_sequence(&count_fields[0], "divergence-counts")? {
+    let items = required_sequence(&count_fields[0], "divergence-counts")?;
+    let mut labels = Vec::with_capacity(items.len());
+    for item in items {
         let count = simple_record(item, "divergence-count", 2)?;
         let kind = required_string(&count[0], "divergence kind")?;
-        labels.push_item(format!("{prefix}:{kind}"));
+        labels.push(format!("{prefix}:{kind}"));
     }
-    Ok(())
+    Ok(labels)
 }

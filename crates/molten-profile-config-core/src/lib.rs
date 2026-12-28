@@ -6,8 +6,6 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub(crate) mod bounded {
-    pub(crate) use molten_preserves_core::bounded::VecSink;
-
     pub(crate) fn ensure_count_at_most(
         count: usize,
         maximum: usize,

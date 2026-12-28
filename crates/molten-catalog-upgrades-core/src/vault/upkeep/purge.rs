@@ -1,7 +1,6 @@
 //! Secret cleanup: admitted only with authority, policy, and a passing private-secret retention
 //! receipt whose tombstone is the one the cleanup names.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
@@ -79,19 +78,15 @@ fn validate_input(input: &SecretCleanupInput) -> Result<()> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn evaluate_secret_cleanup_admission(input: &SecretCleanupInput) -> Result<SecretStateDecision> {
     validate_input(input)?;
-    let mut diagnostics = Vec::new();
-    retention_diagnostics(input, &mut diagnostics)?;
+    let mut diagnostics = retention_diagnostics(input)?;
     if input.authority_refs.is_empty() {
-        push_cleanup(&mut diagnostics, "secret cleanup requires authority evidence")?;
+        diagnostics.push("secret cleanup requires authority evidence".to_string());
     }
     if input.policy_refs.is_empty() {
-        push_cleanup(&mut diagnostics, "secret cleanup requires policy evidence")?;
+        diagnostics.push("secret cleanup requires policy evidence".to_string());
     }
+    let diagnostics = bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)?;
     Ok(settle(diagnostics, false, false, true))
-}
-
-fn push_cleanup(diagnostics: &mut impl VecSink<String>, diagnostic: &str) -> Result<()> {
-    push_diagnostic(diagnostics, diagnostic.to_string(), DIAGNOSTICS_LABEL)
 }
 
 fn is_cleanup_pass(receipt: &Receipt, secret_ref: &str) -> bool {
@@ -107,24 +102,26 @@ fn is_cleanup_pass(receipt: &Receipt, secret_ref: &str) -> bool {
         && is_cleanup_action
 }
 
-fn retention_evidence(input: &SecretCleanupInput, diagnostics: &mut impl VecSink<String>) -> Result<RetentionEvidence> {
+fn retention_evidence(input: &SecretCleanupInput) -> Result<(RetentionEvidence, Vec<String>)> {
     let mut evidence = RetentionEvidence {
         actual_refs: RefSet::new(),
         matching_pass_refs: RefSet::new(),
         tombstone_receipt_refs: RefSet::new(),
     };
+    let mut diagnostics =
+        Vec::with_capacity(input.retention_tombstones.len().saturating_add(input.retention_receipts.len()));
     for tombstone_value in &input.retention_tombstones {
         match molten_retention_core::holds::verdict::parse_tombstone(tombstone_value) {
             Ok(tombstone) if tombstone.tombstone_ref == input.tombstone_ref => {
                 evidence.tombstone_receipt_refs.insert(tombstone.receipt_ref);
             }
             Ok(_) => {}
-            Err(_) => push_cleanup(diagnostics, "secret cleanup retention tombstone invalid")?,
+            Err(_) => diagnostics.push("secret cleanup retention tombstone invalid".to_string()),
         }
     }
     for receipt_value in &input.retention_receipts {
         let Ok(receipt) = molten_retention_core::holds::verdict::parse_receipt(receipt_value) else {
-            push_cleanup(diagnostics, "secret cleanup retention receipt invalid")?;
+            diagnostics.push("secret cleanup retention receipt invalid".to_string());
             continue;
         };
         if is_cleanup_pass(&receipt, &input.secret_ref) {
@@ -132,28 +129,29 @@ fn retention_evidence(input: &SecretCleanupInput, diagnostics: &mut impl VecSink
         }
         evidence.actual_refs.insert(receipt.receipt_ref);
     }
-    Ok(evidence)
+    let diagnostics = bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)?;
+    Ok((evidence, diagnostics))
 }
 
-fn retention_diagnostics(input: &SecretCleanupInput, diagnostics: &mut impl VecSink<String>) -> Result<()> {
-    let evidence = retention_evidence(input, diagnostics)?;
+fn retention_diagnostics(input: &SecretCleanupInput) -> Result<Vec<String>> {
+    let (evidence, mut diagnostics) = retention_evidence(input)?;
     let expected_refs = input.retention_refs.iter().cloned().collect::<RefSet>();
     let has_matching_tombstone = evidence
         .matching_pass_refs
         .iter()
         .any(|receipt_ref| evidence.tombstone_receipt_refs.contains(receipt_ref));
     if input.retention_receipts.is_empty() {
-        push_cleanup(diagnostics, "secret cleanup requires retention receipt evidence")?;
+        diagnostics.push("secret cleanup requires retention receipt evidence".to_string());
     }
     if expected_refs != evidence.actual_refs {
-        push_cleanup(diagnostics, "secret cleanup retention receipt refs mismatch")?;
+        diagnostics.push("secret cleanup retention receipt refs mismatch".to_string());
     }
     if evidence.matching_pass_refs.is_empty() {
-        push_cleanup(diagnostics, "secret cleanup requires passing private-secret retention receipt")?;
+        diagnostics.push("secret cleanup requires passing private-secret retention receipt".to_string());
     } else if !has_matching_tombstone {
-        push_cleanup(diagnostics, "secret cleanup retention tombstone mismatch")?;
+        diagnostics.push("secret cleanup retention tombstone mismatch".to_string());
     }
-    Ok(())
+    bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)
 }
 
 pub fn secret_cleanup_receipt_value(input: &SecretCleanupInput) -> Result<PackedValue> {

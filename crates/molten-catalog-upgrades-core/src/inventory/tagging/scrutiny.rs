@@ -16,7 +16,7 @@ use crate::prelude::*;
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn candidate_labels(value: &PackedValue) -> Labels {
     if let Ok(explain) = parse_candidate_explain(value) {
-        let mut labels = vec![
+        let labels = vec![
             "retention:explain".to_string(),
             "retention-candidate:explain".to_string(),
             format!("retention-object:{}", explain.object_ref),
@@ -34,13 +34,12 @@ pub fn candidate_labels(value: &PackedValue) -> Labels {
             &explain.action,
             &explain.subsystem,
         ];
-        push_candidate_scope(&mut labels, scope.map(Option::as_deref))?;
-        return Ok(Some(labels));
+        return with_candidate_scope(labels, scope.map(Option::as_deref)).map(Some);
     }
     let Ok(bundle) = parse_candidate_bundle(value) else {
         return Ok(None);
     };
-    let mut labels = vec![
+    let labels = vec![
         "retention:bundle".to_string(),
         "retention-candidate:bundle".to_string(),
         format!("retention-object:{}", bundle.object_ref),
@@ -56,8 +55,7 @@ pub fn candidate_labels(value: &PackedValue) -> Labels {
         &bundle.action,
         &bundle.subsystem,
     ];
-    push_candidate_scope(&mut labels, scope.map(Option::as_deref))?;
-    Ok(Some(labels))
+    with_candidate_scope(labels, scope.map(Option::as_deref)).map(Some)
 }
 
 /// Retention candidate bundle profiles and verifications, receipts, and tombstones.
@@ -73,7 +71,7 @@ pub fn retention_tail_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(verify) = parse_candidate_bundle_verify(value) {
-        let mut labels = vec![
+        let labels = vec![
             "retention:bundle-verify".to_string(),
             "retention-candidate:bundle-verify".to_string(),
             format!("retention-bundle-decision:{}", verify.decision),
@@ -89,8 +87,7 @@ pub fn retention_tail_labels(value: &PackedValue) -> Labels {
             &verify.action,
             &verify.subsystem,
         ];
-        push_candidate_scope(&mut labels, scope.map(Option::as_deref))?;
-        return Ok(Some(labels));
+        return with_candidate_scope(labels, scope.map(Option::as_deref)).map(Some);
     }
     Ok(verdict_labels(value))
 }

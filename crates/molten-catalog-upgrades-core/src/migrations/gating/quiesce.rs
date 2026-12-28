@@ -2,7 +2,6 @@
 //! the bound protocol, with the task's refs bound to the plan. A drained gate is evidence, never
 //! authority.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::model::*;
 
 use super::*;
@@ -86,18 +85,22 @@ pub fn evaluate_upgrade_drain_readiness(
     tethers::validate_drain_input(input)?;
     let mut diagnostics = Vec::new();
     if input.evidence_refs.is_empty() {
-        let missing =
-            "drain-sessions task requires a protocol-session-gate-receipt-v1 precondition or postcondition ref";
-        tethers::push_drain_diagnostic(&mut diagnostics, missing.to_string())?;
+        diagnostics.push(
+            "drain-sessions task requires a protocol-session-gate-receipt-v1 precondition or postcondition ref"
+                .to_string(),
+        );
     }
     let expected_refs = tethers::expected_protocol_refs(input)?;
-    let has_affected_binding = tethers::note_affected_ref_binding(input, &mut diagnostics)?;
-    let has_compatibility_binding = tethers::note_compatibility_ref_binding(input, &mut diagnostics)?;
-    let findings = inspect_gates(input.gate_evidence, &expected_refs, &mut diagnostics)?;
+    let (has_affected_binding, affected_diagnostics) = tethers::affected_ref_binding(input);
+    diagnostics.extend(affected_diagnostics);
+    let (has_compatibility_binding, compatibility_diagnostics) = tethers::compatibility_ref_binding(input);
+    diagnostics.extend(compatibility_diagnostics);
+    let (findings, gate_diagnostics) = inspect_gates(input.gate_evidence, &expected_refs)?;
+    diagnostics.extend(gate_diagnostics);
     if !input.evidence_refs.is_empty() && !findings.has_gate {
-        let unread = "drain-sessions task did not bind any readable protocol session gate receipts";
-        tethers::push_drain_diagnostic(&mut diagnostics, unread.to_string())?;
+        diagnostics.push("drain-sessions task did not bind any readable protocol session gate receipts".to_string());
     }
+    let diagnostics = tethers::bounded_drain_diagnostics(diagnostics)?;
     let is_ready = diagnostics.is_empty()
         && !findings.terminal_state_refs.is_empty()
         && has_affected_binding
@@ -121,12 +124,9 @@ pub fn evaluate_upgrade_drain_readiness(
 
 /// Diagnoses every gate that denied, binds no terminal state, or is for another protocol; collects
 /// the terminal state refs of the gates that drained.
-fn inspect_gates(
-    gates: &[ProtocolDrainGateEvidence],
-    expected_refs: &[String],
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<GateFindings> {
+fn inspect_gates(gates: &[ProtocolDrainGateEvidence], expected_refs: &[String]) -> Result<(GateFindings, Vec<String>)> {
     let mut findings = GateFindings::default();
+    let mut diagnostics = Vec::with_capacity(gates.len().saturating_mul(3));
     for gate in gates {
         let is_decision_pass = gate.decision == "pass";
         let is_terminal = !gate.session_ids.is_empty() && !gate.terminal_state_refs.is_empty();
@@ -151,9 +151,7 @@ fn inspect_gates(
                 ),
             ),
         ];
-        for (_, diagnostic) in gate_diagnostics.into_iter().filter(|(holds, _)| !holds) {
-            tethers::push_drain_diagnostic(diagnostics, diagnostic)?;
-        }
+        diagnostics.extend(gate_diagnostics.into_iter().filter(|(holds, _)| !holds).map(|(_, diagnostic)| diagnostic));
         if is_decision_pass && is_terminal && is_protocol_match {
             for terminal_state_ref in &gate.terminal_state_refs {
                 let label = "upgrade protocol drain terminal state refs";
@@ -161,7 +159,7 @@ fn inspect_gates(
             }
         }
     }
-    Ok(findings)
+    Ok((findings, diagnostics))
 }
 
 /// The drain task outcome: the readiness decision over the readable gates, denied whenever the
@@ -184,9 +182,8 @@ pub fn drain_outcome<V>(
         evidence_refs,
         gate_evidence,
     })?;
-    for diagnostic in readiness.diagnostics {
-        tethers::push_drain_diagnostic(&mut unread_diagnostics, diagnostic)?;
-    }
+    unread_diagnostics.extend(readiness.diagnostics);
+    let unread_diagnostics = tethers::bounded_drain_diagnostics(unread_diagnostics)?;
     let is_drained = unread_diagnostics.is_empty() && !readiness.terminal_state_refs.is_empty();
     Ok(TaskOutcome {
         decision: if is_drained { readiness.decision } else { "deny" },

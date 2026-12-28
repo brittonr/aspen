@@ -37,32 +37,35 @@ pub fn run_consensus_simulation(
     })
 }
 
+const SIMULATION_RECEIPT_SPEC: crate::roster::columns::ReceiptEnvelopeSpec =
+    crate::roster::columns::ReceiptEnvelopeSpec {
+        label: "consensus-simulation-receipt-v1",
+        arity: super::CONSENSUS_SIMULATION_FIELD_COUNT,
+        shape_error: "expected <consensus-simulation-receipt-v1 ...>",
+        schema: super::CONSENSUS_SIMULATION_RECEIPT_SCHEMA,
+        schema_field: "consensus simulation schema",
+        checks_index: 12,
+        required_check: "deterministic-scheduler",
+        check_context: "consensus simulation receipt",
+        diagnostics_index: 11,
+    };
+
 pub fn parse_consensus_simulation_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::ConsensusSimulationReceipt> {
-    let fields = crate::roster::columns::record_fields_or(
-        value,
-        "consensus-simulation-receipt-v1",
-        super::CONSENSUS_SIMULATION_FIELD_COUNT,
-        "expected <consensus-simulation-receipt-v1 ...>",
-    )?;
-    crate::roster::columns::require_schema(
-        &fields[0],
-        super::CONSENSUS_SIMULATION_RECEIPT_SCHEMA,
-        "consensus simulation schema",
-    )?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[12])?,
-        "deterministic-scheduler",
-        "consensus simulation receipt",
-    )?;
+    let parsed = crate::roster::columns::parse_receipt_envelope(value, &SIMULATION_RECEIPT_SPEC, |fields| {
+        Ok((
+            crate::roster::columns::record_string(&fields[2], "scenario")?,
+            crate::roster::columns::record_optional_ref(&fields[10], "final-state")?,
+        ))
+    })?;
     Ok(super::ConsensusSimulationReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
-        decision: crate::roster::columns::record_string(&fields[1], "decision")?,
-        scenario: crate::roster::columns::record_string(&fields[2], "scenario")?,
-        final_state_ref: crate::roster::columns::record_optional_ref(&fields[10], "final-state")?,
-        diagnostics: crate::roster::columns::parse_string_sequence(&fields[11], "diagnostics")?,
-        value: value.clone(),
+        receipt_ref: parsed.receipt_ref,
+        decision: parsed.decision,
+        scenario: parsed.extra.0,
+        final_state_ref: parsed.extra.1,
+        diagnostics: parsed.diagnostics,
+        value: parsed.value,
     })
 }
 

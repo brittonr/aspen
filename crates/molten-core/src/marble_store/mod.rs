@@ -10,14 +10,6 @@
 //! spike decision record. Files, threads, clocks, and the marble and art
 //! crates stay in the shell.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::concrete_construction_in_core,
-        reason = "the pure core constructs bounded plans, caches, and local collections, never infrastructure adapters"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

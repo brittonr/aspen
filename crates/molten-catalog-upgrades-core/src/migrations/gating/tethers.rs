@@ -3,8 +3,6 @@
 
 use alloc::collections::*;
 
-use molten_preserves_core::bounded::VecSink;
-
 use crate::failure::*;
 use crate::migrations::*;
 #[cfg(not(test))]
@@ -43,36 +41,31 @@ pub(crate) fn expected_protocol_refs(input: &UpgradeDrainReadinessInput<'_>) -> 
     Ok(refs)
 }
 
-pub(crate) fn push_drain_diagnostic(diagnostics: &mut impl VecSink<String>, diagnostic: String) -> Result<()> {
-    codec::push(diagnostics, diagnostic, MAX_UPGRADE_DIAGNOSTICS, "upgrade protocol drain diagnostics")
+pub(crate) fn bounded_drain_diagnostics(diagnostics: Vec<String>) -> Result<Vec<String>> {
+    codec::ensure_count_at_most(diagnostics.len(), MAX_UPGRADE_DIAGNOSTICS, "upgrade protocol drain diagnostics")?;
+    Ok(diagnostics)
 }
 
-/// Whether the task's from and to refs are among the plan's affected refs; diagnoses each one that
-/// is not.
-pub(crate) fn note_affected_ref_binding(
-    input: &UpgradeDrainReadinessInput<'_>,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<bool> {
+/// Whether the task's from and to refs are among the plan's affected refs; returns `(is_bound,
+/// diagnostics)` naming each unbound ref.
+pub(crate) fn affected_ref_binding(input: &UpgradeDrainReadinessInput<'_>) -> (bool, Vec<String>) {
     let bindings = [
         (input.from_ref, "from", input.affected_refs),
         (input.to_ref, "to", input.affected_refs),
     ];
-    note_bindings(input.task_id, &bindings, diagnostics, |task_id, side, value_ref| {
+    check_bindings(input.task_id, &bindings, |task_id, side, value_ref| {
         format!("upgrade drain task {task_id} {side} ref {value_ref} is not in affected refs")
     })
 }
 
 /// Whether the task's from ref is a compatibility old ref and its to ref a compatibility new ref;
-/// diagnoses each stale binding.
-pub(crate) fn note_compatibility_ref_binding(
-    input: &UpgradeDrainReadinessInput<'_>,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<bool> {
+/// returns `(is_bound, diagnostics)` naming each stale binding.
+pub(crate) fn compatibility_ref_binding(input: &UpgradeDrainReadinessInput<'_>) -> (bool, Vec<String>) {
     let bindings = [
         (input.from_ref, "from", input.compatibility_old_refs),
         (input.to_ref, "to", input.compatibility_new_refs),
     ];
-    note_bindings(input.task_id, &bindings, diagnostics, |task_id, side, value_ref| {
+    check_bindings(input.task_id, &bindings, |task_id, side, value_ref| {
         let window = if side == "from" { "old" } else { "new" };
         format!(
             "stale compatibility ref: upgrade drain task {task_id} {side} ref {value_ref} is not in compatibility {window} refs"
@@ -81,23 +74,23 @@ pub(crate) fn note_compatibility_ref_binding(
 }
 
 /// Checks each `(ref, side, admitted refs)` binding, diagnosing an unbound ref with `message`.
-fn note_bindings(
+fn check_bindings(
     task_id: &str,
     bindings: &[(Option<&str>, &str, &[String])],
-    diagnostics: &mut impl VecSink<String>,
     message: impl Fn(&str, &str, &str) -> String,
-) -> Result<bool> {
+) -> (bool, Vec<String>) {
     let mut is_bound = true;
+    let mut diagnostics = Vec::with_capacity(bindings.len());
     for (value_ref, side, admitted) in bindings {
         let Some(value_ref) = value_ref else {
             continue;
         };
         if !admitted.iter().any(|admitted_ref| admitted_ref == value_ref) {
-            push_drain_diagnostic(diagnostics, message(task_id, side, value_ref))?;
+            diagnostics.push(message(task_id, side, value_ref));
             is_bound = false;
         }
     }
-    Ok(is_bound)
+    (is_bound, diagnostics)
 }
 
 pub(crate) fn validate_drain_input(input: &UpgradeDrainReadinessInput<'_>) -> Result<()> {

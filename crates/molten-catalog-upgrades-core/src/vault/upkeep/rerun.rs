@@ -50,14 +50,12 @@ fn replay_checks(decision: &str, is_plaintext_required: bool) -> [&'static str; 
 fn replay_diagnostics(input: &CommitmentReplayInput) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if input.expected_commitment_ref != input.actual_commitment_ref {
-        let diagnostic = "secret commitment mismatch during replay";
-        push_diagnostic(&mut diagnostics, diagnostic.to_string(), DIAGNOSTICS_LABEL)?;
+        diagnostics.push("secret commitment mismatch during replay".to_string());
     }
     if input.is_plaintext_required && input.reveal_receipt_ref.is_none() {
-        let diagnostic = "plaintext-required replay needs recorded effect response or reveal receipt";
-        push_diagnostic(&mut diagnostics, diagnostic.to_string(), DIAGNOSTICS_LABEL)?;
+        diagnostics.push("plaintext-required replay needs recorded effect response or reveal receipt".to_string());
     }
-    Ok(diagnostics)
+    bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)
 }
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]

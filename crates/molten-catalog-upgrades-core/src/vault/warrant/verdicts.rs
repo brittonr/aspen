@@ -1,8 +1,6 @@
 //! Decision cores: whether a reveal and decrypt bind exactly to one secret, and whether a
 //! redaction transform preserves the evidence a gate needs.
 
-use molten_preserves_core::bounded::VecSink;
-
 use crate::failure::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -31,43 +29,33 @@ pub struct SecretRedactionGateInput<'a> {
     pub requires_gate_preserving: bool,
 }
 
-/// Pushes `diagnostic` when `is_violated`.
-fn flag(diagnostics: &mut impl VecSink<String>, is_violated: bool, diagnostic: &str, label: &str) -> Result<()> {
-    if is_violated {
-        push_diagnostic(diagnostics, diagnostic.to_string(), label)?;
-    }
-    Ok(())
-}
-
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn evaluate_secret_access_binding(input: SecretAccessBindingInput<'_>) -> Result<SecretStateDecision> {
     if let Some(expected_plaintext_ref) = input.expected_plaintext_ref {
         validate_ref(expected_plaintext_ref, "secret access expected plaintext ref")?;
     }
-    let mut diagnostics = Vec::new();
     let Some(reveal) = input.reveal else {
-        push_diagnostic(&mut diagnostics, SECRET_ACCESS_REVEAL_MISSING.to_string(), ACCESS_LABEL)?;
+        let diagnostics = bounded_diagnostics(vec![SECRET_ACCESS_REVEAL_MISSING.to_string()], ACCESS_LABEL)?;
         return Ok(settle(diagnostics, false, false, false));
     };
-    reveal_binding_diagnostics(input, reveal, &mut diagnostics)?;
+    let mut diagnostics = reveal_binding_diagnostics(input, reveal);
     if let Some(decrypt) = input.decrypt {
-        decrypt_binding_diagnostics(input, reveal, decrypt, &mut diagnostics)?;
+        diagnostics.extend(decrypt_binding_diagnostics(input, reveal, decrypt));
     }
     if let Some(expected_plaintext_ref) = input.expected_plaintext_ref {
         let decrypt_plaintext = input.decrypt.and_then(|decrypt| decrypt.plaintext_ref.as_deref());
         let is_decrypt_plaintext_mismatch = decrypt_plaintext.is_some_and(|actual| actual != expected_plaintext_ref);
         let is_mismatch =
             reveal.plaintext_ref.as_deref() != Some(expected_plaintext_ref) || is_decrypt_plaintext_mismatch;
-        flag(&mut diagnostics, is_mismatch, SECRET_ACCESS_PLAINTEXT_MISMATCH, ACCESS_LABEL)?;
+        if is_mismatch {
+            diagnostics.push(SECRET_ACCESS_PLAINTEXT_MISMATCH.to_string());
+        }
     }
+    let diagnostics = bounded_diagnostics(diagnostics, ACCESS_LABEL)?;
     Ok(settle(diagnostics, true, false, false))
 }
 
-fn reveal_binding_diagnostics(
-    input: SecretAccessBindingInput<'_>,
-    reveal: &RevealReceipt,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<()> {
+fn reveal_binding_diagnostics(input: SecretAccessBindingInput<'_>, reveal: &RevealReceipt) -> Vec<String> {
     let encrypted_ref = Some(input.encrypted.encrypted_ref.as_str());
     let is_commitment_mismatch =
         reveal.commitment_ref != input.secret.commitment_ref || reveal.commitment_ref != input.encrypted.commitment_ref;
@@ -79,15 +67,16 @@ fn reveal_binding_diagnostics(
     ];
     checks
         .into_iter()
-        .try_for_each(|(is_violated, diagnostic)| flag(diagnostics, is_violated, diagnostic, ACCESS_LABEL))
+        .filter(|(is_violated, _)| *is_violated)
+        .map(|(_, diagnostic)| diagnostic.to_string())
+        .collect()
 }
 
 fn decrypt_binding_diagnostics(
     input: SecretAccessBindingInput<'_>,
     reveal: &RevealReceipt,
     decrypt: &DecryptReceipt,
-    diagnostics: &mut impl VecSink<String>,
-) -> Result<()> {
+) -> Vec<String> {
     let is_commitment_mismatch = decrypt.commitment_ref != input.encrypted.commitment_ref
         || decrypt.commitment_ref != input.secret.commitment_ref;
     let checks = [
@@ -102,7 +91,9 @@ fn decrypt_binding_diagnostics(
     ];
     checks
         .into_iter()
-        .try_for_each(|(is_violated, diagnostic)| flag(diagnostics, is_violated, diagnostic, ACCESS_LABEL))
+        .filter(|(is_violated, _)| *is_violated)
+        .map(|(_, diagnostic)| diagnostic.to_string())
+        .collect()
 }
 
 pub fn evaluate_secret_redaction_gate(input: SecretRedactionGateInput<'_>) -> Result<SecretStateDecision> {
@@ -113,17 +104,16 @@ pub fn evaluate_secret_redaction_gate(input: SecretRedactionGateInput<'_>) -> Re
     let is_transform_mismatch = transform.decision != "pass"
         || transform.source_ref != input.required_source_ref
         || transform.output_ref != input.required_output_ref;
-    flag(
-        &mut diagnostics,
-        is_transform_mismatch,
-        SECRET_REDACTION_PROFILE_TRANSFORM_MISMATCH,
-        REDACTION_LABEL,
-    )?;
+    if is_transform_mismatch {
+        diagnostics.push(SECRET_REDACTION_PROFILE_TRANSFORM_MISMATCH.to_string());
+    }
     let is_bundle_gate_preserving = input
         .private_bundle
         .is_none_or(|profile| profile.is_gate_preserving && profile.transform_receipt_ref == transform.receipt_ref);
     let is_gate_preserving = transform.is_gate_preserving && is_bundle_gate_preserving;
-    let is_violated = input.requires_gate_preserving && !is_gate_preserving;
-    flag(&mut diagnostics, is_violated, SECRET_REDACTION_PROFILE_DIAGNOSTIC_ONLY, REDACTION_LABEL)?;
+    if input.requires_gate_preserving && !is_gate_preserving {
+        diagnostics.push(SECRET_REDACTION_PROFILE_DIAGNOSTIC_ONLY.to_string());
+    }
+    let diagnostics = bounded_diagnostics(diagnostics, REDACTION_LABEL)?;
     Ok(settle(diagnostics, false, is_gate_preserving, false))
 }

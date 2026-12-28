@@ -5,19 +5,21 @@
 //! logical fabric tick (zero wall-clock nondeterminism), semaphores, atomic counters, and leader
 //! elections, with canonical Preserves snapshot/restore roundtrip.
 
-mod elections;
 mod error;
 mod fencing;
-mod locks;
+mod lease;
 mod semaphores;
 mod snapshot;
 mod types;
 
 use alloc::collections::BTreeMap;
 
-pub use elections::election_resource_key;
 pub use error::ReplicatedCoordinationError;
-pub use locks::lock_resource_key;
+use lease::ExclusiveLeaseAcquire;
+use lease::ExclusiveLeaseKind;
+use lease::ExclusiveLeaseRenew;
+pub use lease::election_resource_key;
+pub use lease::lock_resource_key;
 pub use semaphores::semaphore_resource_key;
 pub use snapshot::REPLICATED_COORDINATION_SNAPSHOT_SCHEMA;
 pub use types::ExpiredLeasesSummary;
@@ -89,16 +91,29 @@ impl ReplicatedCoordinationState {
                 owner,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_lock(log_index, term, key, owner, lease_ticks, now_tick)?,
+            } => self.apply_acquire_exclusive_lease(ExclusiveLeaseKind::Lock, ExclusiveLeaseAcquire {
+                log_index,
+                term,
+                key,
+                holder: owner,
+                lease_ticks,
+                now_tick,
+            })?,
             ReplicatedCoordinationCommand::RenewLock {
                 key,
                 owner,
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_lock(key, owner, fence, lease_ticks, now_tick)?,
+            } => self.apply_renew_exclusive_lease(ExclusiveLeaseKind::Lock, ExclusiveLeaseRenew {
+                key,
+                holder: owner,
+                fence,
+                lease_ticks,
+                now_tick,
+            })?,
             ReplicatedCoordinationCommand::ReleaseLock { key, owner, fence } => {
-                self.apply_release_lock(key, owner, fence)?
+                self.apply_release_exclusive_lease(ExclusiveLeaseKind::Lock, key, owner, fence)?
             }
             ReplicatedCoordinationCommand::ExpireTick { now_tick } => {
                 self.advance_tick(now_tick)?;
@@ -138,16 +153,29 @@ impl ReplicatedCoordinationState {
                 candidate,
                 lease_ticks,
                 now_tick,
-            } => self.apply_campaign_leader(log_index, term, group, candidate, lease_ticks, now_tick)?,
+            } => self.apply_acquire_exclusive_lease(ExclusiveLeaseKind::Election, ExclusiveLeaseAcquire {
+                log_index,
+                term,
+                key: group,
+                holder: candidate,
+                lease_ticks,
+                now_tick,
+            })?,
             ReplicatedCoordinationCommand::RenewLeader {
                 group,
                 leader,
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_leader(group, leader, fence, lease_ticks, now_tick)?,
+            } => self.apply_renew_exclusive_lease(ExclusiveLeaseKind::Election, ExclusiveLeaseRenew {
+                key: group,
+                holder: leader,
+                fence,
+                lease_ticks,
+                now_tick,
+            })?,
             ReplicatedCoordinationCommand::StepDownLeader { group, leader, fence } => {
-                self.apply_step_down_leader(group, leader, fence)?
+                self.apply_release_exclusive_lease(ExclusiveLeaseKind::Election, group, leader, fence)?
             }
         };
 

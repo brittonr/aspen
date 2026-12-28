@@ -1,6 +1,5 @@
 //! Peer role promotion preflight and demotion receipts.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
@@ -62,7 +61,7 @@ pub fn preflight_peer(input: &PeerRequest) -> Result<PeerReceipt> {
     let mut diagnostics = grant_diagnostics(input);
     diagnostics.reserve(input.requested_roles.len().saturating_mul(DIAGNOSTICS_PER_REQUESTED_ROLE));
     for role in &input.requested_roles {
-        role_diagnostics(input, role, &mut diagnostics);
+        diagnostics.extend(role_diagnostics(input, role));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let admitted_roles = if decision == "pass" {
@@ -120,22 +119,22 @@ fn grant_diagnostics(input: &PeerRequest) -> Vec<String> {
         .collect()
 }
 
-fn role_diagnostics(input: &PeerRequest, role: &str, diagnostics: &mut impl VecSink<String>) {
+fn role_diagnostics(input: &PeerRequest, role: &str) -> Vec<String> {
+    let mut diagnostics = Vec::new();
     if is_raft_role(role) {
-        diagnostics.push_item(format!("Raft role {role} requires separate membership admission"));
+        diagnostics.push(format!("Raft role {role} requires separate membership admission"));
     }
     if role == "publisher" && input.current_roles.iter().any(|current| current == "subscriber") {
-        require_approval(diagnostics, "subscriber-write-upgrade", &input.approval_refs);
+        diagnostics.extend(missing_approval_diagnostic("subscriber-write-upgrade", &input.approval_refs));
     }
     if !role.starts_with(&input.scope) && input.scope != "global" {
-        diagnostics.push_item(format!("requested role {role} outside scope {}", input.scope));
+        diagnostics.push(format!("requested role {role} outside scope {}", input.scope));
     }
+    diagnostics
 }
 
-fn require_approval(diagnostics: &mut impl VecSink<String>, required: &str, approvals: &[String]) {
-    if !approvals.iter().any(|approval| approval == required) {
-        diagnostics.push_item(format!("missing approval {required}"));
-    }
+fn missing_approval_diagnostic(required: &str, approvals: &[String]) -> Option<String> {
+    (!approvals.iter().any(|approval| approval == required)).then(|| format!("missing approval {required}"))
 }
 
 fn is_raft_role(role: &str) -> bool {

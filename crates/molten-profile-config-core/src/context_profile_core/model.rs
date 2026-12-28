@@ -85,8 +85,7 @@ pub struct AuthorizationUse {
 // r[impl molten.operator_workflow.context_profile.overrides]
 // r[impl molten.operator_workflow.context_profile.evidence_only]
 pub fn build_artifact(input: &Input) -> Result<Artifact> {
-    let mut diagnostics = Vec::new();
-    validate(input, &mut diagnostics)?;
+    let mut diagnostics = validate(input)?;
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -109,12 +108,13 @@ pub fn expand(profile: &Input, requirements: &OperationRequirements, overrides: 
     let profile_artifact = build_artifact(profile)?;
     let mut diagnostics = profile_artifact.diagnostics.clone();
     validate_requirements(requirements)?;
-    validate_overrides(overrides, &mut diagnostics)?;
+    diagnostics.extend(validate_overrides(overrides)?);
     if !profile.allowed_operations.iter().any(|operation| operation == &requirements.operation) {
         diagnostics.push(format!("unsupported-operation-scope:{}", requirements.operation));
     }
-    let expanded_refs = merge_refs(profile, overrides, &mut diagnostics)?;
-    validate_required_refs(requirements, &expanded_refs, &mut diagnostics);
+    let (expanded_refs, merge_diagnostics) = merge_refs(profile, overrides)?;
+    diagnostics.extend(merge_diagnostics);
+    diagnostics.extend(required_ref_diagnostics(requirements, &expanded_refs));
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -170,79 +170,85 @@ pub fn evaluate_authorization_use(
     })
 }
 
-pub(super) fn validate(input: &Input, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+pub(super) fn validate(input: &Input) -> Result<Vec<String>> {
     validate_text("context profile id", &input.profile_id)?;
-    validate_tier(&input.profile_tier, diagnostics)?;
-    validate_ref_set(&input.refs, diagnostics)?;
+    let mut diagnostics = Vec::with_capacity(input.allowed_operations.len().saturating_add(1));
+    diagnostics.extend(validate_tier(&input.profile_tier));
+    diagnostics.extend(validate_ref_set(&input.refs)?);
     ensure_scope_bound(input.allowed_operations.len(), "allowed operations")?;
     let mut seen = OrderedSet::new();
     for operation in &input.allowed_operations {
         validate_text("allowed operation", operation)?;
         if !seen.insert(operation.clone()) {
-            diagnostics.push_item(format!("duplicate-operation-scope:{operation}"));
+            diagnostics.push(format!("duplicate-operation-scope:{operation}"));
         }
     }
     ensure_caveat_bound(input.caveats.len(), "context caveats")?;
     for caveat in &input.caveats {
         validate_text("context caveat", caveat)?;
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
-pub(super) fn validate_tier(tier: &str, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+pub(super) fn validate_tier(tier: &str) -> Option<String> {
     match tier {
-        "local" | "pilot" | "release" => Ok(()),
-        other => {
-            diagnostics.push_item(format!("unsupported-profile-tier:{other}"));
-            Ok(())
-        }
+        "local" | "pilot" | "release" => None,
+        other => Some(format!("unsupported-profile-tier:{other}")),
     }
 }
 
-pub(super) fn validate_ref_set(refs: &RefSet, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
-    validate_ref_list_with_diagnostics("policy", &refs.policy_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("capability", &refs.capability_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("authority", &refs.authority_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("resource", &refs.resource_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("evidence", &refs.evidence_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("redaction", &refs.redaction_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("retention", &refs.retention_refs, diagnostics)
+pub(super) fn validate_ref_set(refs: &RefSet) -> Result<Vec<String>> {
+    let lists = [
+        ("policy", refs.policy_refs.as_slice()),
+        ("capability", refs.capability_refs.as_slice()),
+        ("authority", refs.authority_refs.as_slice()),
+        ("resource", refs.resource_refs.as_slice()),
+        ("evidence", refs.evidence_refs.as_slice()),
+        ("redaction", refs.redaction_refs.as_slice()),
+        ("retention", refs.retention_refs.as_slice()),
+    ];
+    let mut diagnostics = Vec::with_capacity(lists.len());
+    for (label, list) in lists {
+        diagnostics.extend(ref_list_diagnostics(label, list)?);
+    }
+    Ok(diagnostics)
 }
 
 pub(super) fn validate_requirements(requirements: &OperationRequirements) -> Result<()> {
     validate_text("operation", &requirements.operation)
 }
 
-pub(super) fn validate_overrides(
-    overrides: &OverrideInput,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<()> {
-    validate_ref_list_with_diagnostics("override policy", &overrides.policy_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("override authority", &overrides.authority_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("override resource", &overrides.resource_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("override evidence", &overrides.evidence_refs, diagnostics)?;
-    validate_ref_list_with_diagnostics("override retention", &overrides.retention_refs, diagnostics)
+pub(super) fn validate_overrides(overrides: &OverrideInput) -> Result<Vec<String>> {
+    let lists = [
+        ("override policy", overrides.policy_refs.as_slice()),
+        ("override authority", overrides.authority_refs.as_slice()),
+        ("override resource", overrides.resource_refs.as_slice()),
+        ("override evidence", overrides.evidence_refs.as_slice()),
+        ("override retention", overrides.retention_refs.as_slice()),
+    ];
+    let mut diagnostics = Vec::with_capacity(lists.len());
+    for (label, list) in lists {
+        diagnostics.extend(ref_list_diagnostics(label, list)?);
+    }
+    Ok(diagnostics)
 }
 
-pub(super) fn merge_refs(
-    profile: &Input,
-    overrides: &OverrideInput,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> Result<RefSet> {
+pub(super) fn merge_refs(profile: &Input, overrides: &OverrideInput) -> Result<(RefSet, Vec<String>)> {
+    let mut diagnostics = Vec::new();
     if !overrides.policy_refs.is_empty() && !same_ref_set(&profile.refs.policy_refs, &overrides.policy_refs) {
-        diagnostics.push_item("conflicting-policy-override".to_string());
+        diagnostics.push("conflicting-policy-override".to_string());
     }
     if !overrides.authority_refs.is_empty() && !same_ref_set(&profile.refs.authority_refs, &overrides.authority_refs) {
-        diagnostics.push_item("conflicting-authority-override".to_string());
+        diagnostics.push("conflicting-authority-override".to_string());
     }
     if !overrides.resource_refs.is_empty() && !same_ref_set(&profile.refs.resource_refs, &overrides.resource_refs) {
-        diagnostics.push_item("conflicting-resource-override".to_string());
+        diagnostics.push("conflicting-resource-override".to_string());
     }
     // r[impl molten.runtime_spine.admission_and_capability_hardening]
     if !overrides.retention_refs.is_empty() && !same_ref_set(&profile.refs.retention_refs, &overrides.retention_refs) {
-        diagnostics.push_item("conflicting-retention-override".to_string());
+        diagnostics.push("conflicting-retention-override".to_string());
     }
-    Ok(RefSet {
+    let merged = RefSet {
         policy_refs: merge_same_or(&profile.refs.policy_refs, &overrides.policy_refs),
         capability_refs: profile.refs.capability_refs.clone(),
         authority_refs: merge_same_or(&profile.refs.authority_refs, &overrides.authority_refs),
@@ -250,7 +256,8 @@ pub(super) fn merge_refs(
         evidence_refs: merge_additive(&profile.refs.evidence_refs, &overrides.evidence_refs),
         redaction_refs: profile.refs.redaction_refs.clone(),
         retention_refs: merge_same_or(&profile.refs.retention_refs, &overrides.retention_refs),
-    })
+    };
+    Ok((merged, diagnostics))
 }
 
 pub(super) fn merge_same_or(profile_refs: &[String], override_refs: &[String]) -> Vec<String> {

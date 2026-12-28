@@ -1,6 +1,5 @@
 //! Input validation and the evidence gate shared by the secret receipt builders.
 
-use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::model::*;
 
 use crate::failure::*;
@@ -19,8 +18,8 @@ pub(super) struct GateEvidence<'a> {
     pub(super) operation: &'a str,
 }
 
-/// Appends one diagnostic per missing kind of evidence, and one when the secret is revoked.
-pub(super) fn collect_gate_diagnostics(input: GateEvidence<'_>, diagnostics: &mut impl VecSink<String>) -> Result<()> {
+/// Returns one diagnostic per missing kind of evidence, and one when the secret is revoked.
+pub(super) fn gate_diagnostics(input: GateEvidence<'_>) -> Result<Vec<String>> {
     let operation = input.operation;
     let missing = [
         (input.authority_refs.is_empty(), "authority"),
@@ -28,18 +27,21 @@ pub(super) fn collect_gate_diagnostics(input: GateEvidence<'_>, diagnostics: &mu
         (input.resource_refs.is_empty(), "resource"),
         (input.effect_handle_refs.is_empty(), "effect-handle"),
     ];
-    for (_, kind) in missing.iter().filter(|(is_missing, _)| *is_missing) {
-        push_diagnostic(diagnostics, format!("{operation} requires {kind} evidence"), "secrets diagnostics")?;
-    }
+    let mut diagnostics: Vec<String> = missing
+        .iter()
+        .filter(|(is_missing, _)| *is_missing)
+        .map(|(_, kind)| format!("{operation} requires {kind} evidence"))
+        .collect();
     if !input.revocation_refs.is_empty() {
-        let diagnostic = format!("{operation} denied because secret has revocation refs");
-        push_diagnostic(diagnostics, diagnostic, "secrets diagnostics")?;
+        diagnostics.push(format!("{operation} denied because secret has revocation refs"));
     }
-    Ok(())
+    validate_diagnostics(&diagnostics, "secrets diagnostics")?;
+    Ok(diagnostics)
 }
 
-pub(super) fn push_diagnostic(diagnostics: &mut impl VecSink<String>, diagnostic: String, label: &str) -> Result<()> {
-    Ok(molten_preserves_core::bounded::push(diagnostics, diagnostic, MAX_SECRET_DIAGNOSTICS, label)?)
+pub(super) fn bounded_diagnostics(diagnostics: Vec<String>, label: &str) -> Result<Vec<String>> {
+    validate_diagnostics(&diagnostics, label)?;
+    Ok(diagnostics)
 }
 
 /// `pass` without diagnostics, `deny` otherwise.

@@ -79,7 +79,6 @@ fn reveal_checks(decision: &str, has_encrypted_ref: bool) -> Vec<(&'static str, 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn reveal_receipt_value(input: &RevealReceiptInput) -> Result<PackedValue> {
     validate_input(input)?;
-    let mut diagnostics = Vec::new();
     let evidence = GateEvidence {
         authority_refs: &input.authority_refs,
         policy_refs: &input.policy_refs,
@@ -88,7 +87,7 @@ pub fn reveal_receipt_value(input: &RevealReceiptInput) -> Result<PackedValue> {
         revocation_refs: &input.revocation_refs,
         operation: "reveal",
     };
-    collect_gate_diagnostics(evidence, &mut diagnostics)?;
+    let diagnostics = gate_diagnostics(evidence)?;
     let decision = decision_of(&diagnostics);
     let plaintext_ref = input.plaintext_ref.as_deref().filter(|_| decision == "pass");
     Ok(record(LABEL, vec![
