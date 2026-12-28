@@ -125,14 +125,16 @@ pub(in super::super) fn loopback_sender_endpoint_secret(
     Ok(iroh::SecretKey::from_bytes(derived.as_bytes()))
 }
 
-/// Returns the canonical `iroh:<EndpointId>` of the node's unforgeable loopback sender keypair.
-pub fn loopback_sender_endpoint_id(state_root: &std::path::Path) -> crate::failures::Result<String> {
-    let root = crate::node_state::DirectoryRoot::open(state_root)?;
+/// Returns the canonical `iroh:<EndpointId>` of the node's unforgeable loopback sender keypair
+/// using an already-opened node-state capability root.
+pub(in super::super) fn loopback_sender_endpoint_id_with_root(
+    root: &crate::node_state::DirectoryRoot,
+) -> crate::failures::Result<String> {
     let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
-        &root,
+        root,
         &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
     )?)?;
-    let secret = loopback_sender_endpoint_secret(&root, &identity)?;
+    let secret = loopback_sender_endpoint_secret(root, &identity)?;
     Ok(format!("iroh:{}", secret.public()))
 }
 

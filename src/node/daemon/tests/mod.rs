@@ -87,7 +87,7 @@ fn test_live_peer_bootstrap_refs(
         policy_refs,
         evidence_refs: &[],
     })?;
-    let loopback_endpoint = super::endpoints::loopback_sender_endpoint_id(state_root)?;
+    let loopback_endpoint = super::listening::loopback_sender_endpoint_id(state_root)?;
     let admission = super::peering::admit_control_live_peer(&super::offers::ControlLivePeerAdmitInput {
         state_root,
         ticket_value: &ticket.value,

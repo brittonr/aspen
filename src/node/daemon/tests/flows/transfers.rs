@@ -125,7 +125,7 @@ pub(in super::super) fn send_material(
     let resource_refs =
         vec![super::super::super::storage::local_ref("node-control-resource", "live-send").expect("resource ref")];
     let loopback_endpoint =
-        super::super::super::endpoints::loopback_sender_endpoint_id(root).expect("loopback sender endpoint");
+        super::super::super::listening::loopback_sender_endpoint_id(root).expect("loopback sender endpoint");
     let admission = super::super::super::peering::admit_control_live_peer(
         &super::super::super::offers::ControlLivePeerAdmitInput {
             state_root: root,

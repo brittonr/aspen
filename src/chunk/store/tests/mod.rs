@@ -1,4 +1,5 @@
 mod basics;
+mod blob_store;
 mod fanout;
 mod indexing;
 mod sealing;

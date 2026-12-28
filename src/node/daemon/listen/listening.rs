@@ -6,6 +6,12 @@ const LOOPBACK_LISTENER_MAX_EVENTS: u64 = 4;
 
 const LOOPBACK_LISTENER_TIMEOUT_MS: u64 = 1_000;
 
+/// Returns the canonical `iroh:<EndpointId>` of the node's unforgeable loopback sender keypair.
+pub fn loopback_sender_endpoint_id(state_root: &std::path::Path) -> crate::failures::Result<String> {
+    let root = crate::node_state::DirectoryRoot::open(state_root)?;
+    super::endpoints::loopback_sender_endpoint_id_with_root(&root)
+}
+
 /// Bind the live listener, then serve it until its event bound or timeout.
 pub async fn serve_control_live_listener(
     input: &super::super::requests::ControlLiveServeInput<'_>,

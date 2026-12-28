@@ -58,6 +58,8 @@ package	crates/molten-spacewasm/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-transport-fabric/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-vault-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-vault-shell/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-vcs-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-vcs-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-wasm-policy-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-commit-merge/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-head/Cargo.toml	AGPL-3.0-or-later
