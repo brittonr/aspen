@@ -11,6 +11,8 @@
 //! - Content-addressed command and snapshot payload replication verified against BLAKE3 hashes
 //!   before state-machine application.
 
+#![forbid(unsafe_code)]
+
 pub mod identity;
 pub mod node;
 pub mod store;

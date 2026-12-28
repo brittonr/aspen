@@ -690,5 +690,79 @@ class ForbiddenSuppressionsTests(Fixture):
         )
 
 
+class ForbidUnsafeTests(Fixture):
+    def check(self) -> tuple[int, list[str]]:
+        return run("--root", str(self.root), "forbid-unsafe")
+
+    def test_exempt_set_and_crate_declaring_forbid_unsafe_pass(self):
+        self.assertEqual(coverage.UNSAFE_FORBID_EXEMPT_CRATES, frozenset({"molten-spacewasm"}))
+        write(
+            self.root,
+            "crates/molten-core/src/lib.rs",
+            """\
+            //! Pure core crate.
+            #![cfg_attr(not(test), no_std)]
+            #![forbid(unsafe_code)]
+            pub fn ok() {}
+            """,
+        )
+        self.assertEqual(self.check(), (0, []))
+        write(
+            self.root,
+            "crates/molten-core/src/lib.rs",
+            """\
+            #![forbid(
+                clippy::all,
+                unsafe_code,
+            )]
+            pub fn ok() {}
+            """,
+        )
+        self.assertEqual(self.check(), (0, []))
+
+    def test_missing_forbid_unsafe_denies(self):
+        write(self.root, "crates/molten-core/src/lib.rs", "pub fn missing() {}\n")
+        self.assertEqual(
+            self.check(),
+            (1, ["forbid-unsafe-missing:molten-core:crates/molten-core/src/lib.rs"]),
+        )
+
+    def test_exempt_crate_is_allowed_without_crate_level_forbid(self):
+        write(
+            self.root,
+            "Cargo.toml",
+            '[workspace]\nmembers = [".", "crates/molten-*"]\n[package]\nname = "molten"\n',
+        )
+        write(self.root, "crates/molten-core/src/lib.rs", "#![forbid(unsafe_code)]\npub fn core_fn() {}\n")
+        write(self.root, "crates/molten-spacewasm/Cargo.toml", '[package]\nname = "molten-spacewasm"\n')
+        write(
+            self.root,
+            "crates/molten-spacewasm/src/lib.rs",
+            "#[forbid(unsafe_code)]\npub mod admission;\npub mod allocation;\n",
+        )
+        self.assertEqual(self.check(), (0, []))
+
+    def test_comments_strings_outer_cfg_and_nested_mod_do_not_satisfy(self):
+        expected = (1, ["forbid-unsafe-missing:molten-core:crates/molten-core/src/lib.rs"])
+        cases = (
+            "// #![forbid(unsafe_code)]\n/* #![forbid(unsafe_code)] */\npub fn commented() {}\n",
+            'pub const S: &str = "#![forbid(unsafe_code)]";\n',
+            "#[forbid(unsafe_code)]\npub mod outer_only {}\n",
+            "#![cfg_attr(not(test), forbid(unsafe_code))]\npub fn conditional() {}\n",
+            "pub mod nested {\n    #![forbid(unsafe_code)]\n}\n",
+        )
+        for source in cases:
+            with self.subTest(source=source):
+                write(self.root, "crates/molten-core/src/lib.rs", source)
+                self.assertEqual(self.check(), expected)
+
+    def test_non_workspace_crates_and_root_crate_are_ignored(self):
+        write(self.root, "src/lib.rs", "pub fn root_crate() {}\n")
+        write(self.root, "crates/molten-core/src/lib.rs", "#![forbid(unsafe_code)]\npub fn ok() {}\n")
+        write(self.root, "crates/aspen-stray/Cargo.toml", '[package]\nname = "aspen-stray"\n')
+        write(self.root, "crates/aspen-stray/src/lib.rs", "pub fn stray() {}\n")
+        self.assertEqual(self.check(), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@
 //! not own CLI parsing, operator presentation, release policy, workload
 //! semantics, or test harness orchestration.
 
+#![forbid(unsafe_code)]
 #![cfg_attr(unix, feature(peer_credentials_unix_socket))]
 
 pub mod compute_agent;

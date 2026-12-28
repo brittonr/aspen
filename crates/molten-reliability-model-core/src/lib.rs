@@ -1,4 +1,5 @@
 #![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
 
 //! Pure live-reliability models for Aspen's bounded service-registry register.
 //!

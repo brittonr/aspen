@@ -2,6 +2,7 @@
 // Library builds without the `std` feature are `#![no_std]` + `alloc`; the unit-test harness keeps
 // the standard library so test-only helpers stay unchanged across both feature profiles.
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![forbid(unsafe_code)]
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items that the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles and the
 // standalone Octet consumers that mount these modules keep compiling against `std`.

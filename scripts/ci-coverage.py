@@ -28,6 +28,8 @@ Subcommands (each exits 1 with one diagnostic per line on stderr when it denies)
   forbidden-suppressions Workspace Rust sources contain no `#[allow(...)]`/`#![allow(...)]`/
                          `#[expect(...)]`/`#![expect(...)]` attribute suppressing a bug-class lint locked at
                          zero across the workspace.
+  forbid-unsafe          Every workspace member under `crates/*/src/lib.rs` declares
+                         `#![forbid(unsafe_code)]`, except crates in the reviewed exemption set.
 
 r[impl molten.testing.ci_workspace_member_coverage]
 r[impl molten.testing.feature_and_ignore_ci_accounting]
@@ -108,6 +110,9 @@ FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
     "usize_in_public_api",
 )
 SUPPRESSION_LINT_PREFIXES = ("tigerstyle", "octet")
+# Reviewed crates exempt from crate-level `#![forbid(unsafe_code)]` because they host narrow FFI
+# boundaries while enforcing per-module `#[forbid(unsafe_code)]` on all non-FFI modules.
+UNSAFE_FORBID_EXEMPT_CRATES: frozenset[str] = frozenset({"molten-spacewasm"})
 RUST_TOKEN = re.compile(
     r"(?P<ws>[ \t\r\n]+)"
     r"|(?P<line_comment>//[^\n]*)"
@@ -957,6 +962,80 @@ def forbidden_suppressions(root: Path, lints: list[str] | None = None) -> list[s
     return diagnostics
 
 
+def declares_crate_forbid_unsafe(text: str) -> bool:
+    """True when `text` contains a top-level `#![forbid(...unsafe_code...)]` inner attribute."""
+    tokens = rust_tokens(text)
+    index, total, brace_depth = 0, len(tokens), 0
+    while index < total:
+        kind = tokens[index][0]
+        if kind == "{":
+            brace_depth += 1
+            index += 1
+            continue
+        if kind == "}":
+            brace_depth = max(0, brace_depth - 1)
+            index += 1
+            continue
+        if (
+            brace_depth == 0
+            and kind == "#"
+            and index + 2 < total
+            and tokens[index + 1][0] == "!"
+            and tokens[index + 2][0] == "["
+        ):
+            start = index + 3
+            depth = 1
+            cursor = start
+            while cursor < total and depth > 0:
+                inner_kind = tokens[cursor][0]
+                if inner_kind in ("[", "(", "{"):
+                    depth += 1
+                elif inner_kind in ("]", ")", "}"):
+                    depth -= 1
+                cursor += 1
+            if depth == 0:
+                meta = tokens[start : cursor - 1]
+                if meta and meta[0][0] == "ident" and meta[0][1] == "forbid" and has_balanced_outer_parens(meta):
+                    for item in split_top_level(meta[2:-1]):
+                        if len(item) == 1 and item[0][0] == "ident" and item[0][1] == "unsafe_code":
+                            return True
+                index = cursor
+                continue
+        index += 1
+    return False
+
+
+def workspace_crate_libs(root: Path) -> list[tuple[str, Path]]:
+    """Sorted `(package_name, lib_rs)` for every workspace member under `crates/*/src/lib.rs`."""
+    manifest = tomllib.loads((root / "Cargo.toml").read_text())
+    crates_dir = (root / "crates").resolve()
+    entries: dict[str, Path] = {}
+    for member in manifest["workspace"]["members"]:
+        directories = sorted(root.glob(member)) if any(mark in member for mark in "*?[") else [root / member]
+        for directory in directories:
+            cargo_toml = directory / "Cargo.toml"
+            if not cargo_toml.is_file() or directory.resolve().parent != crates_dir:
+                continue
+            lib_path = directory / "src/lib.rs"
+            if not lib_path.is_file():
+                continue
+            name = tomllib.loads(cargo_toml.read_text())["package"]["name"]
+            entries[name] = lib_path
+    return sorted(entries.items())
+
+
+def forbid_unsafe(root: Path) -> list[str]:
+    """Diagnose `forbid-unsafe-missing:<crate>:<relpath>` for non-exempt workspace crates under `crates/`."""
+    diagnostics: list[str] = []
+    for member, lib_path in workspace_crate_libs(root):
+        if member in UNSAFE_FORBID_EXEMPT_CRATES:
+            continue
+        if not declares_crate_forbid_unsafe(lib_path.read_text(errors="replace")):
+            relative = lib_path.relative_to(root).as_posix()
+            diagnostics.append(f"forbid-unsafe-missing:{member}:{relative}")
+    return diagnostics
+
+
 def parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -991,6 +1070,7 @@ def parser() -> argparse.ArgumentParser:
         action="append",
         help="lint name(s) to check (repeatable or comma-separated); defaults to FORBIDDEN_SUPPRESSIONS",
     )
+    commands.add_parser("forbid-unsafe")
     return parser
 
 
@@ -1013,6 +1093,8 @@ def main(argv: list[str]) -> int:
         return fail(hegel_coverage(root, arguments.junit))
     if arguments.command == "forbidden-suppressions":
         return fail(forbidden_suppressions(root, arguments.lint))
+    if arguments.command == "forbid-unsafe":
+        return fail(forbid_unsafe(root))
     scope = [member for member in arguments.scope.split(",") if member]
     return fail(octet_clean(root, arguments.artifacts, scope))
 

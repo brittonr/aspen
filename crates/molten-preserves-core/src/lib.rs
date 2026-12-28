@@ -1,4 +1,5 @@
 #![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
 
 //! Canonical packed Preserves: the byte-level identity kernel of Aspen.
 //!

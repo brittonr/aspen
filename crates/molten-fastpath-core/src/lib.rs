@@ -1,4 +1,5 @@
 #![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
 
 //! Pure bounded design model of Aspen's blocked consensus fast-path acceleration, and the pure
 //! descriptor, compatibility, conflict-contract, and dual-path identity kernels of its
