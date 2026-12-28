@@ -89,8 +89,5 @@ pub(super) fn identify_plan(input: &PlanIdentityInput<'_>) -> Result<DagPlanRef,
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), DagSyncIssue> {
-    let length = u64::try_from(value.len()).map_err(|_| DagSyncIssue::StepBoundExceeded)?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
+    crate::shared::hash_be_len_prefixed_text(hasher, value).ok_or(DagSyncIssue::StepBoundExceeded)
 }

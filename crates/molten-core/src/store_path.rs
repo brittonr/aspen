@@ -105,17 +105,31 @@ pub fn is_immutable_store_path(path: &str) -> bool {
     if !path.starts_with('/') {
         return false;
     }
-    let mut components: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
+    let mut first: Option<&str> = None;
+    let mut second: Option<&str> = None;
+    let mut depth: usize = 0;
     for segment in path.split('/') {
         match segment {
             "" | "." => {}
             ".." => {
-                let _popped = components.pop();
+                if depth == 2 {
+                    second = None;
+                } else if depth == 1 {
+                    first = None;
+                }
+                depth = depth.saturating_sub(1);
             }
-            normal => components.push(normal),
+            normal => {
+                if depth == 0 {
+                    first = Some(normal);
+                } else if depth == 1 {
+                    second = Some(normal);
+                }
+                depth = depth.saturating_add(1);
+            }
         }
     }
-    matches!(components.as_slice(), ["mantle", "store", ..] | ["nix", "store", ..])
+    matches!((first, second), (Some("mantle" | "nix"), Some("store")))
 }
 
 #[cfg(test)]
@@ -159,6 +173,33 @@ mod tests {
         ] {
             assert!(!is_canonical_store_subpath(bad), "expected rejection for `{bad:?}`");
             assert!(!is_canonical_store_root_entry(bad), "expected root rejection for `{bad:?}`");
+        }
+    }
+
+    #[test]
+    fn immutable_store_path_normalizes_traversals_without_allocating() {
+        for inside in [
+            "/mantle/store",
+            "/mantle/store/",
+            "/nix/store",
+            "/nix/store/pkg",
+            "/mantle/store/a/b/../../c",
+            "/foo/../nix/./store//bar",
+            "/../../mantle/store",
+        ] {
+            assert!(is_immutable_store_path(inside), "expected immutable store match for `{inside:?}`");
+        }
+        for outside in [
+            "",
+            "mantle/store",
+            "/mantle",
+            "/mantle/store/..",
+            "/mantle/store/../etc/shadow",
+            "/mantle/store/a/../../other",
+            "/nix/store-evil/pkg",
+            "/tmp/pkg",
+        ] {
+            assert!(!is_immutable_store_path(outside), "expected non-store match for `{outside:?}`");
         }
     }
 }

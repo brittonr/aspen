@@ -107,8 +107,5 @@ pub fn identify_plan(
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Issue> {
-    let length = u64::try_from(value.len()).map_err(|_| Issue::InvalidReference)?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
+    crate::shared::hash_be_len_prefixed_text(hasher, value).ok_or(Issue::InvalidReference)
 }

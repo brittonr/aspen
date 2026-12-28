@@ -741,7 +741,7 @@ mod tests {
             available_chunks: [d4.chunk_ref.clone()].into_iter().collect(),
         }];
         let err = runner
-            .run_pull(&store, TransferPlanConfig::default(), &[d4.clone()], &bad_inv, &mut bad_transport)
+            .run_pull(&store, TransferPlanConfig::default(), std::slice::from_ref(&d4), &bad_inv, &mut bad_transport)
             .expect_err("all-corrupt pull must fail closed");
         assert!(err.to_string().contains("DigestMismatch"), "unexpected error: {err}");
         assert!(!store.contains_verified(&d4.chunk_ref).expect("contains d4"), "corrupt chunk must not commit");

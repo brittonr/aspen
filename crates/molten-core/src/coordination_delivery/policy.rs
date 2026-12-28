@@ -23,8 +23,6 @@ use alloc::collections::BTreeSet;
 
 use super::*;
 
-const BLAKE3_REF_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_LENGTH: usize = 64;
 const MAX_VALIDATION_ISSUES: usize = 64;
 
 pub fn validate_delivery_policy(policy: &DeliveryPolicy) -> Result<(), Vec<DeliveryIssue>> {
@@ -189,13 +187,7 @@ pub(crate) fn valid_delivery_id(value: &str) -> bool {
 }
 
 pub(crate) fn valid_delivery_ref(value: &str) -> bool {
-    if value.len() > MAX_DELIVERY_REF_BYTES {
-        return false;
-    }
-    let Some(hex) = value.strip_prefix(BLAKE3_REF_PREFIX) else {
-        return false;
-    };
-    hex.len() == BLAKE3_HEX_LENGTH && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    value.len() <= MAX_DELIVERY_REF_BYTES && crate::shared::is_canonical_blake3_ref(value)
 }
 
 pub(crate) fn valid_failure_class(value: &str) -> bool {

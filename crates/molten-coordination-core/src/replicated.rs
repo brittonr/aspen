@@ -199,11 +199,11 @@ pub struct ExpiredLeasesSummary {
 }
 
 impl ExpiredLeasesSummary {
-    pub fn total_expired(&self) -> usize {
-        self.expired_locks
-            .len()
-            .saturating_add(self.expired_semaphore_holders.len())
-            .saturating_add(self.expired_elections.len())
+    pub fn total_expired(&self) -> u64 {
+        let locks = u64::try_from(self.expired_locks.len()).unwrap_or(u64::MAX);
+        let holders = u64::try_from(self.expired_semaphore_holders.len()).unwrap_or(u64::MAX);
+        let elections = u64::try_from(self.expired_elections.len()).unwrap_or(u64::MAX);
+        locks.saturating_add(holders).saturating_add(elections)
     }
 }
 
@@ -1300,97 +1300,104 @@ fn read_seq<'a>(value: &'a PackedValue, field: &str) -> Result<&'a [PackedValue]
 }
 
 fn decode_locks(value: &PackedValue) -> Result<BTreeMap<String, ReplicatedLockEntry>, ReplicatedCoordinationError> {
-    let mut locks = BTreeMap::new();
-    for item in read_seq(value, "locks")? {
-        let fields = item
-            .symbol_record_fields("lock-entry", 4)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <lock-entry ...>".into()))?;
-        let key = read_str(&fields[0], "lock.key")?;
-        let owner = read_str(&fields[1], "lock.owner")?;
-        let fence = RaftFenceToken::from_packed_value(&fields[2])?;
-        let lease_expires_tick = read_u64(&fields[3], "lock.lease_expires_tick")?;
-        locks.insert(key, ReplicatedLockEntry {
-            owner,
-            fence,
-            lease_expires_tick,
-        });
-    }
-    Ok(locks)
+    read_seq(value, "locks")?
+        .iter()
+        .map(|item| {
+            let fields = item
+                .symbol_record_fields("lock-entry", 4)
+                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <lock-entry ...>".into()))?;
+            let key = read_str(&fields[0], "lock.key")?;
+            let owner = read_str(&fields[1], "lock.owner")?;
+            let fence = RaftFenceToken::from_packed_value(&fields[2])?;
+            let lease_expires_tick = read_u64(&fields[3], "lock.lease_expires_tick")?;
+            Ok((key, ReplicatedLockEntry {
+                owner,
+                fence,
+                lease_expires_tick,
+            }))
+        })
+        .collect()
 }
 
 fn decode_semaphores(
     value: &PackedValue,
 ) -> Result<BTreeMap<String, ReplicatedSemaphoreState>, ReplicatedCoordinationError> {
-    let mut semaphores = BTreeMap::new();
-    for item in read_seq(value, "semaphores")? {
-        let fields = item
-            .symbol_record_fields("semaphore-entry", 3)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <semaphore-entry ...>".into()))?;
-        let key = read_str(&fields[0], "semaphore.key")?;
-        let capacity = read_u64(&fields[1], "semaphore.capacity")?;
-        let mut holders = BTreeMap::new();
-        for holder_val in read_seq(&fields[2], "semaphore.holders")? {
-            let hfields = holder_val
-                .symbol_record_fields("sem-holder", 4)
-                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <sem-holder ...>".into()))?;
-            let holder = read_str(&hfields[0], "sem_holder.id")?;
-            let permits = read_u64(&hfields[1], "sem_holder.permits")?;
-            let fence = RaftFenceToken::from_packed_value(&hfields[2])?;
-            let lease_expires_tick = read_u64(&hfields[3], "sem_holder.lease_expires_tick")?;
-            holders.insert(holder, ReplicatedSemaphoreGrant {
-                permits,
-                fence,
-                lease_expires_tick,
-            });
-        }
-        semaphores.insert(key, ReplicatedSemaphoreState { capacity, holders });
-    }
-    Ok(semaphores)
+    read_seq(value, "semaphores")?
+        .iter()
+        .map(|item| {
+            let fields = item
+                .symbol_record_fields("semaphore-entry", 3)
+                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <semaphore-entry ...>".into()))?;
+            let key = read_str(&fields[0], "semaphore.key")?;
+            let capacity = read_u64(&fields[1], "semaphore.capacity")?;
+            let holders = read_seq(&fields[2], "semaphore.holders")?
+                .iter()
+                .map(|holder_val| {
+                    let hfields = holder_val.symbol_record_fields("sem-holder", 4).ok_or_else(|| {
+                        ReplicatedCoordinationError::SnapshotDecode("expected <sem-holder ...>".into())
+                    })?;
+                    let holder = read_str(&hfields[0], "sem_holder.id")?;
+                    let permits = read_u64(&hfields[1], "sem_holder.permits")?;
+                    let fence = RaftFenceToken::from_packed_value(&hfields[2])?;
+                    let lease_expires_tick = read_u64(&hfields[3], "sem_holder.lease_expires_tick")?;
+                    Ok((holder, ReplicatedSemaphoreGrant {
+                        permits,
+                        fence,
+                        lease_expires_tick,
+                    }))
+                })
+                .collect::<Result<BTreeMap<_, _>, ReplicatedCoordinationError>>()?;
+            Ok((key, ReplicatedSemaphoreState { capacity, holders }))
+        })
+        .collect()
 }
 
 fn decode_counters(value: &PackedValue) -> Result<BTreeMap<String, i64>, ReplicatedCoordinationError> {
-    let mut counters = BTreeMap::new();
-    for item in read_seq(value, "counters")? {
-        let fields = item
-            .symbol_record_fields("counter-entry", 2)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <counter-entry ...>".into()))?;
-        let key = read_str(&fields[0], "counter.key")?;
-        let val = read_i64(&fields[1], "counter.value")?;
-        counters.insert(key, val);
-    }
-    Ok(counters)
+    read_seq(value, "counters")?
+        .iter()
+        .map(|item| {
+            let fields = item
+                .symbol_record_fields("counter-entry", 2)
+                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <counter-entry ...>".into()))?;
+            let key = read_str(&fields[0], "counter.key")?;
+            let val = read_i64(&fields[1], "counter.value")?;
+            Ok((key, val))
+        })
+        .collect()
 }
 
 fn decode_elections(
     value: &PackedValue,
 ) -> Result<BTreeMap<String, ReplicatedLeaderEntry>, ReplicatedCoordinationError> {
-    let mut elections = BTreeMap::new();
-    for item in read_seq(value, "elections")? {
-        let fields = item
-            .symbol_record_fields("election-entry", 4)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <election-entry ...>".into()))?;
-        let group = read_str(&fields[0], "election.group")?;
-        let leader = read_str(&fields[1], "election.leader")?;
-        let fence = RaftFenceToken::from_packed_value(&fields[2])?;
-        let lease_expires_tick = read_u64(&fields[3], "election.lease_expires_tick")?;
-        elections.insert(group, ReplicatedLeaderEntry {
-            leader,
-            fence,
-            lease_expires_tick,
-        });
-    }
-    Ok(elections)
+    read_seq(value, "elections")?
+        .iter()
+        .map(|item| {
+            let fields = item
+                .symbol_record_fields("election-entry", 4)
+                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <election-entry ...>".into()))?;
+            let group = read_str(&fields[0], "election.group")?;
+            let leader = read_str(&fields[1], "election.leader")?;
+            let fence = RaftFenceToken::from_packed_value(&fields[2])?;
+            let lease_expires_tick = read_u64(&fields[3], "election.lease_expires_tick")?;
+            Ok((group, ReplicatedLeaderEntry {
+                leader,
+                fence,
+                lease_expires_tick,
+            }))
+        })
+        .collect()
 }
 
 fn decode_fence_hwm(value: &PackedValue) -> Result<BTreeMap<String, RaftFenceToken>, ReplicatedCoordinationError> {
-    let mut fences = BTreeMap::new();
-    for item in read_seq(value, "highest_fence_by_resource")? {
-        let fields = item
-            .symbol_record_fields("fence-hwm", 2)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <fence-hwm ...>".into()))?;
-        let resource = read_str(&fields[0], "fence_hwm.resource")?;
-        let fence = RaftFenceToken::from_packed_value(&fields[1])?;
-        fences.insert(resource, fence);
-    }
-    Ok(fences)
+    read_seq(value, "highest_fence_by_resource")?
+        .iter()
+        .map(|item| {
+            let fields = item
+                .symbol_record_fields("fence-hwm", 2)
+                .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <fence-hwm ...>".into()))?;
+            let resource = read_str(&fields[0], "fence_hwm.resource")?;
+            let fence = RaftFenceToken::from_packed_value(&fields[1])?;
+            Ok((resource, fence))
+        })
+        .collect()
 }

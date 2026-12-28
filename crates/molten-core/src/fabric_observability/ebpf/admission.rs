@@ -61,7 +61,9 @@ pub fn validate_ebpf_binding(binding: &EbpfBinding) -> Result<(), EbpfIssue> {
     {
         return Err(EbpfIssue::Binding);
     }
-    if !role_ref(&binding.pack, "onix:blake3:bpf-pack:") || !role_ref(&binding.kernel, "onix:blake3:kernel-build:") {
+    if !crate::shared::is_prefixed_blake3_hex(&binding.pack, "onix:blake3:bpf-pack:")
+        || !crate::shared::is_prefixed_blake3_hex(&binding.kernel, "onix:blake3:kernel-build:")
+    {
         return Err(EbpfIssue::Binding);
     }
     let refs = [
@@ -87,10 +89,4 @@ pub fn admit_ebpf_window(adapter: &EbpfProfile, window: &EbpfWindow, epoch: u64,
     }
     super::aggregate(adapter, window)?;
     super::accounting_complete(window)
-}
-
-fn role_ref(value: &str, prefix: &str) -> bool {
-    value.strip_prefix(prefix).is_some_and(|digest| {
-        digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
-    })
 }

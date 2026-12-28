@@ -189,48 +189,48 @@ pub(in super::super) fn parse_nickel_contract_evidence(
     })
 }
 
-fn parse_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
+pub(in super::super) struct ContractEnvelopeExpectation<'a> {
+    pub(in super::super) label: &'a str,
+    pub(in super::super) preflight_label: &'a str,
+    pub(in super::super) normalized_ref_label: &'a str,
+    pub(in super::super) contract_id: &'a str,
+    pub(in super::super) contract_version: &'a str,
+    pub(in super::super) input_schema: &'a str,
+    pub(in super::super) output_schema: &'a str,
+    pub(in super::super) receipt_schema_version: &'a str,
+}
+
+const POLICY_ENVELOPE_EXPECTATION: ContractEnvelopeExpectation<'static> = ContractEnvelopeExpectation {
+    label: "policy contract",
+    preflight_label: "policy preflight",
+    normalized_ref_label: "policy contract normalized source ref",
+    contract_id: POLICY_CONTRACT_ID,
+    contract_version: POLICY_CONTRACT_VERSION,
+    input_schema: POLICY_INPUT_ID,
+    output_schema: crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA,
+    receipt_schema_version: crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA,
+};
+
+pub(in super::super) fn parse_expected_contract_envelope(
+    value: &preserves::IOValue,
+    expected: &ContractEnvelopeExpectation<'_>,
+) -> crate::failures::Result<basalt::ContractEnvelope> {
     let envelope = super::super::fields::simple_record(value, "contract-envelope", 7)?;
-    let backend = super::super::fields::required_string(&envelope[0], "policy contract backend")?;
+    let label = expected.label;
+    let backend = super::super::fields::required_string(&envelope[0], &format!("{label} backend"))?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "policy preflight requires Nickel backend, got {backend}"
+            "{} requires Nickel backend, got {backend}",
+            expected.preflight_label
         )));
     }
-    let contract_id = super::super::fields::required_string(&envelope[1], "policy contract id")?;
-    if contract_id != POLICY_CONTRACT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported policy contract id {contract_id}; expected {POLICY_CONTRACT_ID}"
-        )));
-    }
-    let contract_version = super::super::fields::required_string(&envelope[2], "policy contract version")?;
-    if contract_version != POLICY_CONTRACT_VERSION {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported policy contract version {contract_version}; expected {POLICY_CONTRACT_VERSION}"
-        )));
-    }
-    let normalized_source_hash =
-        super::super::fields::required_hash(&envelope[3], "policy contract normalized source ref")?;
-    let input_schema = super::super::fields::required_string(&envelope[4], "policy contract input schema")?;
-    if input_schema != POLICY_INPUT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported policy contract input schema {input_schema}; expected {POLICY_INPUT_ID}"
-        )));
-    }
-    let output_schema = super::super::fields::required_string(&envelope[5], "policy contract output schema")?;
-    if output_schema != crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported policy contract output schema {output_schema}; expected {}",
-            crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA
-        )));
-    }
-    let receipt_schema_version = super::super::fields::required_string(&envelope[6], "policy contract receipt schema")?;
-    if receipt_schema_version != crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported policy contract receipt schema {receipt_schema_version}; expected {}",
-            crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA
-        )));
-    }
+    let contract_id = expect_envelope_field(&envelope[1], label, "id", expected.contract_id)?;
+    let contract_version = expect_envelope_field(&envelope[2], label, "version", expected.contract_version)?;
+    let normalized_source_hash = super::super::fields::required_hash(&envelope[3], expected.normalized_ref_label)?;
+    let input_schema = expect_envelope_field(&envelope[4], label, "input schema", expected.input_schema)?;
+    let output_schema = expect_envelope_field(&envelope[5], label, "output schema", expected.output_schema)?;
+    let receipt_schema_version =
+        expect_envelope_field(&envelope[6], label, "receipt schema", expected.receipt_schema_version)?;
     Ok(basalt::ContractEnvelope::new(
         backend,
         contract_id,
@@ -240,6 +240,25 @@ fn parse_contract_envelope(value: &preserves::IOValue) -> crate::failures::Resul
         output_schema,
         receipt_schema_version,
     ))
+}
+
+fn expect_envelope_field(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+    field: &str,
+    expected: &str,
+) -> crate::failures::Result<String> {
+    let actual = super::super::fields::required_string(value, &format!("{label} {field}"))?;
+    if actual != expected {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "unsupported {label} {field} {actual}; expected {expected}"
+        )));
+    }
+    Ok(actual)
+}
+
+fn parse_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
+    parse_expected_contract_envelope(value, &POLICY_ENVELOPE_EXPECTATION)
 }
 
 pub(in super::super) fn parse_basalt_policy_preflight_evidence(

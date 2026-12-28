@@ -113,58 +113,20 @@ pub(in super::super) fn parse_authority_contract_evidence(
     })
 }
 
+const CAPABILITY_ENVELOPE_EXPECTATION: super::super::covenant::ContractEnvelopeExpectation<'static> =
+    super::super::covenant::ContractEnvelopeExpectation {
+        label: "capability contract",
+        preflight_label: "capability authority preflight",
+        normalized_ref_label: "capability contract normalized context ref",
+        contract_id: CAPABILITY_CONTRACT_ID,
+        contract_version: CAPABILITY_CONTRACT_VERSION,
+        input_schema: CAPABILITY_INPUT_ID,
+        output_schema: crate::codec::RUNTIME_CAPABILITY_AUTHORIZATION_SCHEMA,
+        receipt_schema_version: crate::codec::HARNESS_BASALT_AUTHORITY_PREFLIGHT_SCHEMA,
+    };
+
 fn parse_capability_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
-    let envelope = super::super::fields::simple_record(value, "contract-envelope", 7)?;
-    let backend = super::super::fields::required_string(&envelope[0], "capability contract backend")?;
-    if backend != "nickel" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "capability authority preflight requires Nickel backend, got {backend}"
-        )));
-    }
-    let contract_id = super::super::fields::required_string(&envelope[1], "capability contract id")?;
-    if contract_id != CAPABILITY_CONTRACT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported capability contract id {contract_id}; expected {CAPABILITY_CONTRACT_ID}"
-        )));
-    }
-    let contract_version = super::super::fields::required_string(&envelope[2], "capability contract version")?;
-    if contract_version != CAPABILITY_CONTRACT_VERSION {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported capability contract version {contract_version}; expected {CAPABILITY_CONTRACT_VERSION}"
-        )));
-    }
-    let normalized_source_hash =
-        super::super::fields::required_hash(&envelope[3], "capability contract normalized context ref")?;
-    let input_schema = super::super::fields::required_string(&envelope[4], "capability contract input schema")?;
-    if input_schema != CAPABILITY_INPUT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported capability contract input schema {input_schema}; expected {CAPABILITY_INPUT_ID}"
-        )));
-    }
-    let output_schema = super::super::fields::required_string(&envelope[5], "capability contract output schema")?;
-    if output_schema != crate::codec::RUNTIME_CAPABILITY_AUTHORIZATION_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported capability contract output schema {output_schema}; expected {}",
-            crate::codec::RUNTIME_CAPABILITY_AUTHORIZATION_SCHEMA
-        )));
-    }
-    let receipt_schema_version =
-        super::super::fields::required_string(&envelope[6], "capability contract receipt schema")?;
-    if receipt_schema_version != crate::codec::HARNESS_BASALT_AUTHORITY_PREFLIGHT_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported capability contract receipt schema {receipt_schema_version}; expected {}",
-            crate::codec::HARNESS_BASALT_AUTHORITY_PREFLIGHT_SCHEMA
-        )));
-    }
-    Ok(basalt::ContractEnvelope::new(
-        backend,
-        contract_id,
-        contract_version,
-        normalized_source_hash,
-        input_schema,
-        output_schema,
-        receipt_schema_version,
-    ))
+    super::super::covenant::parse_expected_contract_envelope(value, &CAPABILITY_ENVELOPE_EXPECTATION)
 }
 
 pub(in super::super) fn parse_basalt_authority_preflight_evidence(

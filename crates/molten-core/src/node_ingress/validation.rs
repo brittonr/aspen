@@ -1,13 +1,11 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-const BLAKE3_REF_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_CHAR_COUNT: usize = 64;
 const MAX_OPERATION_CHARS: usize = 256;
 
 pub(super) fn has_valid_identity(input: &super::ReconcileInput<'_>) -> bool {
-    is_canonical_ref(input.operation_ref)
-        && is_canonical_ref(input.request_ref)
+    crate::shared::is_canonical_blake3_ref(input.operation_ref)
+        && crate::shared::is_canonical_blake3_ref(input.request_ref)
         && is_valid_operation(input.operation)
         && input
             .intent
@@ -31,14 +29,6 @@ pub(super) fn has_unavailable_observation(input: &super::ReconcileInput<'_>) -> 
         | super::PublicationObservation::Bound { .. }
         | super::PublicationObservation::Conflict => false,
     })
-}
-
-// Follow the fabric boundary's lowercase BLAKE3 reference and bounded token rules.
-fn is_canonical_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix(BLAKE3_REF_PREFIX) else {
-        return false;
-    };
-    hex.len() == BLAKE3_HEX_CHAR_COUNT && hex.chars().all(|character| matches!(character, '0'..='9' | 'a'..='f'))
 }
 
 fn is_valid_operation(value: &str) -> bool {

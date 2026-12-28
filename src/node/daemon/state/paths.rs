@@ -20,101 +20,68 @@ pub(in super::super) fn control_inbox_path(
 pub(in super::super) fn queue_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_INBOX_DIR,
-        &format!("{}.queue-receipt.preserves", ref_file_stem(request_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_INBOX_DIR, request_ref, "queue-receipt")
 }
 
 pub(in super::super) fn dispatch_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.dispatch-receipt.preserves", ref_file_stem(request_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, request_ref, "dispatch-receipt")
 }
 
 pub(in super::super) fn control_outbox_request_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.request.preserves", ref_file_stem(request_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, request_ref, "request")
 }
 
 pub(in super::super) fn control_outbox_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.control-receipt.preserves", ref_file_stem(request_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, request_ref, "control-receipt")
 }
 
 pub(in super::super) fn control_operation_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.operation-receipt.preserves", ref_file_stem(request_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, request_ref, "operation-receipt")
 }
 
 pub(in super::super) fn control_operation_subreceipt_path(
     request_ref: &str,
     label: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.{}.preserves", ref_file_stem(request_ref), label),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, request_ref, label)
 }
 
 pub(in super::super) fn control_heartbeat_receipt_path(
     heartbeat_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.heartbeat-receipt.preserves", ref_file_stem(heartbeat_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, heartbeat_ref, "heartbeat-receipt")
 }
 
 pub(in super::super) fn control_loop_receipt_path(
     loop_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_OUTBOX_DIR,
-        &format!("{}.loop-receipt.preserves", ref_file_stem(loop_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_OUTBOX_DIR, loop_ref, "loop-receipt")
 }
 
 pub(in super::super) fn control_service_heartbeat_path(
     heartbeat_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_SERVICE_DIR,
-        &format!("{}.service-heartbeat.preserves", ref_file_stem(heartbeat_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_SERVICE_DIR, heartbeat_ref, "service-heartbeat")
 }
 
 pub(in super::super) fn control_service_run_receipt_path(
     service_run_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_SERVICE_DIR,
-        &format!("{}.service-run-receipt.preserves", ref_file_stem(service_run_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_SERVICE_DIR, service_run_ref, "service-run-receipt")
 }
 
 pub(in super::super) fn control_supervisor_receipt_path(
     receipt_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_SERVICE_DIR,
-        &format!("{}.supervisor-receipt.preserves", ref_file_stem(receipt_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_SERVICE_DIR, receipt_ref, "supervisor-receipt")
 }
 
 pub(in super::super) fn control_ingress_envelope_path(
@@ -130,61 +97,64 @@ pub(in super::super) fn control_ingress_receipt_path(
     envelope_ref: &str,
     phase: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    super::super::storage::fixed_node_path(super::super::settings::CONTROL_INGRESS_DIR)?
-        .join("receipts")?
-        .join_segment(&format!("{}.{}.receipt.preserves", ref_file_stem(envelope_ref), phase))
+    ingress_ref_receipt_path(envelope_ref, &format!("{phase}.receipt"))
 }
 
 pub(in super::super) fn control_live_transport_receipt_path(
     envelope_ref: &str,
     operation: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.live-{}.receipt.preserves", ref_file_stem(envelope_ref), operation))
+    ingress_ref_receipt_path(envelope_ref, &format!("live-{operation}.receipt"))
 }
 
 pub(in super::super) fn control_live_send_receipt_path(
     send_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.live-send.receipt.preserves", ref_file_stem(send_ref)))
+    ingress_ref_receipt_path(send_ref, "live-send.receipt")
 }
 
 pub(in super::super) fn control_live_send_retry_receipt_path(
     retry_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.live-send-retry.receipt.preserves", ref_file_stem(retry_ref)))
+    ingress_ref_receipt_path(retry_ref, "live-send-retry.receipt")
 }
 
 pub(in super::super) fn control_live_send_duplicate_receipt_path(
     duplicate_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.live-send-duplicate.receipt.preserves", ref_file_stem(duplicate_ref)))
+    ingress_ref_receipt_path(duplicate_ref, "live-send-duplicate.receipt")
 }
 
 pub(in super::super) fn control_live_workflow_receipt_path(
     workflow_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.live-workflow.receipt.preserves", ref_file_stem(workflow_ref)))
+    ingress_ref_receipt_path(workflow_ref, "live-workflow.receipt")
 }
 
 pub(in super::super) fn control_live_listener_receipt_path(
     listener_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(
-        super::super::settings::CONTROL_SERVICE_DIR,
-        &format!("{}.live-listener-receipt.preserves", ref_file_stem(listener_ref)),
-    )
+    ref_leaf_path(super::super::settings::CONTROL_SERVICE_DIR, listener_ref, "live-listener-receipt")
 }
 
 pub(in super::super) fn control_authority_receipt_path(
     envelope_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_receipt_leaf(&format!("{}.authority-receipt.preserves", ref_file_stem(envelope_ref)))
+    ingress_ref_receipt_path(envelope_ref, "authority-receipt")
 }
 
-fn ingress_receipt_leaf(leaf: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
+fn ref_leaf_path(
+    base: &str,
+    value_ref: &str,
+    suffix: &str,
+) -> crate::failures::Result<crate::node_state::RelativePath> {
+    node_leaf_path(base, &format!("{}.{suffix}.preserves", ref_file_stem(value_ref)))
+}
+
+fn ingress_ref_receipt_path(value_ref: &str, suffix: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
     super::super::storage::fixed_node_path(super::super::settings::CONTROL_INGRESS_DIR)?
         .join("receipts")?
-        .join_segment(leaf)
+        .join_segment(&format!("{}.{suffix}.preserves", ref_file_stem(value_ref)))
 }
 
 pub(in super::super) fn ref_file_stem(value_ref: &str) -> String {

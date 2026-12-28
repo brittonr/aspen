@@ -80,9 +80,7 @@ pub fn domain_ref(domain: &str, bytes: &[u8]) -> String {
 
 /// Whether a value is a `blake3:` ref with 64 lowercase hexadecimal digits.
 pub fn is_content_ref(value: &str) -> bool {
-    value.strip_prefix("blake3:").is_some_and(|hex| {
-        hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 /// One pending encoder step: a value to open, or the end tag that closes a record or sequence.

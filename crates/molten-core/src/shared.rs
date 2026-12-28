@@ -65,11 +65,26 @@ pub(crate) fn hash_framed_text(hasher: &mut blake3::Hasher, label: &str, value: 
     hash_framed_bytes(hasher, label, value.as_bytes());
 }
 
-/// Returns whether `value` is a canonical lowercase `blake3:<64 hex chars>` reference.
-pub fn is_canonical_blake3_ref(value: &str) -> bool {
-    value.strip_prefix(BLAKE3_REF_PREFIX).is_some_and(|hex| {
+/// Appends a big-endian `u64` byte-length prefix followed by `value` UTF-8 bytes to `hasher`.
+///
+/// Returns `None` if `value.len()` exceeds `u64::MAX`.
+pub(crate) fn hash_be_len_prefixed_text(hasher: &mut blake3::Hasher, value: &str) -> Option<()> {
+    let length = u64::try_from(value.len()).ok()?;
+    hasher.update(&length.to_be_bytes());
+    hasher.update(value.as_bytes());
+    Some(())
+}
+
+/// Returns whether `value` begins with `prefix` followed by 64 lowercase hexadecimal characters.
+pub(crate) fn is_prefixed_blake3_hex(value: &str, prefix: &str) -> bool {
+    value.strip_prefix(prefix).is_some_and(|hex| {
         hex.len() == BLAKE3_HEX_LEN && hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     })
+}
+
+/// Returns whether `value` is a canonical lowercase `blake3:<64 hex chars>` reference.
+pub fn is_canonical_blake3_ref(value: &str) -> bool {
+    is_prefixed_blake3_hex(value, BLAKE3_REF_PREFIX)
 }
 
 /// Returns whether `values` contains any duplicate item.

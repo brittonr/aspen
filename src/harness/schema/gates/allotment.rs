@@ -177,58 +177,20 @@ pub(in super::super) fn parse_resource_contract_evidence(
     })
 }
 
+const BUDGET_ENVELOPE_EXPECTATION: super::super::covenant::ContractEnvelopeExpectation<'static> =
+    super::super::covenant::ContractEnvelopeExpectation {
+        label: "budget contract",
+        preflight_label: "resource preflight",
+        normalized_ref_label: "budget contract normalized source ref",
+        contract_id: BUDGET_CONTRACT_ID,
+        contract_version: BUDGET_CONTRACT_VERSION,
+        input_schema: crate::codec::HARNESS_BUDGET_SCHEMA,
+        output_schema: crate::codec::HARNESS_BUDGET_USAGE_SCHEMA,
+        receipt_schema_version: crate::codec::HARNESS_BASALT_RESOURCE_PREFLIGHT_SCHEMA,
+    };
+
 fn parse_budget_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
-    let envelope = super::super::fields::simple_record(value, "contract-envelope", 7)?;
-    let backend = super::super::fields::required_string(&envelope[0], "budget contract backend")?;
-    if backend != "nickel" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "resource preflight requires Nickel backend, got {backend}"
-        )));
-    }
-    let contract_id = super::super::fields::required_string(&envelope[1], "budget contract id")?;
-    if contract_id != BUDGET_CONTRACT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported budget contract id {contract_id}; expected {BUDGET_CONTRACT_ID}"
-        )));
-    }
-    let contract_version = super::super::fields::required_string(&envelope[2], "budget contract version")?;
-    if contract_version != BUDGET_CONTRACT_VERSION {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported budget contract version {contract_version}; expected {BUDGET_CONTRACT_VERSION}"
-        )));
-    }
-    let normalized_source_hash =
-        super::super::fields::required_hash(&envelope[3], "budget contract normalized source ref")?;
-    let input_schema = super::super::fields::required_string(&envelope[4], "budget contract input schema")?;
-    if input_schema != crate::codec::HARNESS_BUDGET_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported budget contract input schema {input_schema}; expected {}",
-            crate::codec::HARNESS_BUDGET_SCHEMA
-        )));
-    }
-    let output_schema = super::super::fields::required_string(&envelope[5], "budget contract output schema")?;
-    if output_schema != crate::codec::HARNESS_BUDGET_USAGE_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported budget contract output schema {output_schema}; expected {}",
-            crate::codec::HARNESS_BUDGET_USAGE_SCHEMA
-        )));
-    }
-    let receipt_schema_version = super::super::fields::required_string(&envelope[6], "budget contract receipt schema")?;
-    if receipt_schema_version != crate::codec::HARNESS_BASALT_RESOURCE_PREFLIGHT_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported budget contract receipt schema {receipt_schema_version}; expected {}",
-            crate::codec::HARNESS_BASALT_RESOURCE_PREFLIGHT_SCHEMA
-        )));
-    }
-    Ok(basalt::ContractEnvelope::new(
-        backend,
-        contract_id,
-        contract_version,
-        normalized_source_hash,
-        input_schema,
-        output_schema,
-        receipt_schema_version,
-    ))
+    super::super::covenant::parse_expected_contract_envelope(value, &BUDGET_ENVELOPE_EXPECTATION)
 }
 
 pub(in super::super) fn parse_basalt_resource_preflight_evidence(

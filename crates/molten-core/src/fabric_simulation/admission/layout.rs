@@ -4,8 +4,6 @@ use crate::accumulate::VecSink;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-const BLAKE3_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_BYTES: usize = 64;
 const MINIMUM_POSITIVE_BOUND: u64 = 1;
 
 pub(super) fn validate_world_identity(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
@@ -220,10 +218,7 @@ pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl V
 
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 pub(crate) fn valid_ref(value: &str) -> bool {
-    value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
-        hex.len() == BLAKE3_HEX_BYTES
-            && hex.chars().all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase())
-    })
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 pub(super) fn validate_identifier(field: &'static str, value: &str, issues: &mut impl VecSink<WorldIssue>) {

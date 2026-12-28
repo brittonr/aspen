@@ -108,10 +108,7 @@ pub(crate) fn identity_issue(error: IdentityError) -> ProllyIssue {
 }
 
 pub(crate) fn is_content_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix("blake3:") else {
-        return false;
-    };
-    hex.len() == blake3::OUT_LEN * 2 && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 fn update_bounds(hasher: &mut IdentityHasher, profile: &ProllyProfile) {
