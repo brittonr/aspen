@@ -77,6 +77,8 @@ default_scope = [
   "-p", "molten-service-fsm-core",
   "-p", "molten-vault-core",
   "-p", "molten-vault-shell",
+  "-p", "molten-vcs-core",
+  "-p", "molten-vcs-shell",
   "-p", "molten-wasm-policy-core",
 ]
 cargo_check_args = ["--all-targets"]

@@ -9,7 +9,7 @@
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "b8d3f978d9040d7a3fd583570f3710b4afbb912eb166a0964ecd5b336dcae2e5",
-  "inputsHash": "4999b3f13687fb90e4dd2b708839edeade25cc4e1cf8a9f29b59c9a7f5506649",
+  "inputsHash": "4915f5497228fe74baff4057f33d8472a74b53280f23e73874d541db40bd9bb8",
   "crates": {
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",

@@ -11,7 +11,7 @@
     "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0"
   },
   "cargoLockHash": "b8d3f978d9040d7a3fd583570f3710b4afbb912eb166a0964ecd5b336dcae2e5",
-  "inputsHash": "9d7cbb9909aa7a009b0d72e337257f30d819b17f579a1121c5b15ae940951a46",
+  "inputsHash": "ecbb45c159440ab963d8d7e4f7ba53c52aad24b73ce7ef4e9d25715ff4c99cc8",
   "crates": {
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",
