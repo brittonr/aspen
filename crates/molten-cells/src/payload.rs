@@ -269,26 +269,27 @@ pub(super) fn validate_operations(operations: &[String]) -> Result<()> {
 }
 
 pub(super) fn validate_operation(operation: &str) -> Result<()> {
-    if !matches!(operation, "put" | "get" | "verify" | "migrate") {
-        return Err(MoltenError::invalid_harness(format!("unsupported typed storage operation {operation}")));
-    }
-    Ok(())
+    molten_preserves_shell::validate_vocabulary(
+        operation,
+        &["put", "get", "verify", "migrate"],
+        "typed storage operation",
+    )
 }
 
 pub(super) fn validate_transformer_kind(kind: &str) -> Result<()> {
-    if !matches!(kind, "identity" | "schema-rename") {
-        return Err(MoltenError::invalid_harness(format!(
-            "unsupported typed storage migration transformer kind {kind}"
-        )));
-    }
-    Ok(())
+    molten_preserves_shell::validate_vocabulary(
+        kind,
+        &["identity", "schema-rename"],
+        "typed storage migration transformer kind",
+    )
 }
 
 pub(super) fn validate_migration_mode(mode: &str) -> Result<()> {
-    if !matches!(mode, "explicit" | "lazy-on-read" | "batch") {
-        return Err(MoltenError::invalid_harness(format!("unsupported typed storage migration mode {mode}")));
-    }
-    Ok(())
+    molten_preserves_shell::validate_vocabulary(
+        mode,
+        &["explicit", "lazy-on-read", "batch"],
+        "typed storage migration mode",
+    )
 }
 
 pub(super) fn push_bounded<T>(
@@ -297,5 +298,5 @@ pub(super) fn push_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    Ok(molten_preserves_core::bounded::push(values, value, maximum, label)?)
+    molten_preserves_shell::push_bounded(values, value, maximum, label)
 }

@@ -134,7 +134,7 @@ pub fn search_registry_by_fingerprint_with_chunk_store(
         if let Ok(identity) = parse_identity(&payload)
             && identity.structural_fingerprint == fingerprint
         {
-            push_bounded(&mut matches, identity, MAX_SEARCH_MATCHES, "schema search matches")?;
+            molten_preserves_shell::push_bounded(&mut matches, identity, MAX_SEARCH_MATCHES, "schema search matches")?;
         }
     }
     matches.sort_by(|left, right| left.identity_ref.cmp(&right.identity_ref));
@@ -237,41 +237,27 @@ fn parse_compatibility_identity(value: &Value<IoValue>, label: &str) -> Result<(
 }
 
 pub(super) fn validate_mode(mode: &str) -> Result<()> {
-    if matches!(mode, MODE_STRUCTURAL | MODE_UNIQUE | MODE_BRANDED_STRUCTURAL) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
-            "unsupported schema identity mode {mode}; expected structural, unique, or branded-structural"
-        )))
-    }
+    molten_preserves_shell::require_allowed_value(
+        mode,
+        &[MODE_STRUCTURAL, MODE_UNIQUE, MODE_BRANDED_STRUCTURAL],
+        "schema identity mode",
+    )
 }
 
 pub(super) fn validate_alias_scope(scope: &str) -> Result<()> {
-    if matches!(scope, "storage" | "effect" | "protocol" | "policy" | "global-local-fixture") {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
-            "unsupported schema alias scope {scope}; expected storage, effect, protocol, policy, or global-local-fixture"
-        )))
-    }
+    molten_preserves_shell::require_allowed_value(
+        scope,
+        &["storage", "effect", "protocol", "policy", "global-local-fixture"],
+        "schema alias scope",
+    )
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    sequence(refs.iter().map(string).collect())
+    molten_preserves_shell::refs_sequence(refs)
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     molten_preserves_shell::optional_ref_value(value)
-}
-
-fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    if let Some(fields) = value.collect_simple_record("some", Some(1)) {
-        return required_ref(&fields[0], "optional ref").map(Some);
-    }
-    required_ref(value, "optional ref").map(Some)
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -287,7 +273,11 @@ pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> 
 pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    parse_optional_ref_value(&record[0])
+    molten_preserves_shell::parse_optional_ref_styled(
+        &record[0],
+        "optional ref",
+        molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalWithValue,
+    )
 }
 
 pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {

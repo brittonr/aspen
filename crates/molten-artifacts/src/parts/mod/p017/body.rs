@@ -12,13 +12,7 @@ pub(super) fn validate_kind(kind: &str) -> Result<()> {
 }
 
 pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
-    if matches!(kind, "name" | "alias" | "tag" | "channel") {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
-            "unsupported artifact pointer kind {kind}; expected name, alias, tag, or channel"
-        )))
-    }
+    molten_preserves_shell::require_allowed_value(kind, &["name", "alias", "tag", "channel"], "artifact pointer kind")
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
@@ -27,10 +21,11 @@ pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
-    validate_non_empty(value_ref, field)?;
-    molten_preserves_shell::validate_content_ref(value_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{field} must be a canonical blake3 content ref: {error}"))
-    })
+    molten_preserves_shell::validate_content_ref_styled(
+        value_ref,
+        field,
+        molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalBlake3,
+    )
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
@@ -63,9 +58,7 @@ pub(super) fn push_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    checked_count_sum(values.item_count(), 1, maximum, label)?;
-    values.push_item(value);
-    Ok(())
+    molten_preserves_shell::push_bounded(values, value, maximum, label)
 }
 
 pub(super) fn extend_cloned_bounded<T: Clone>(

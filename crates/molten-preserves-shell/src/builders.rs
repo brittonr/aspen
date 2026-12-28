@@ -31,6 +31,15 @@ pub fn content_ref_from_bytes(bytes: &[u8]) -> String {
     molten_preserves_core::identity::ContentRef::of_bytes(bytes).into_string()
 }
 
+pub fn push_bounded<T>(
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
+    value: T,
+    maximum: impl molten_preserves_core::bounded::Count,
+    label: &str,
+) -> Result<()> {
+    Ok(molten_preserves_core::bounded::push(values, value, maximum, label)?)
+}
+
 pub fn content_ref_from_blake3_hash(hash: blake3::Hash) -> String {
     molten_preserves_core::identity::ContentRef::from_hash(hash).into_string()
 }
@@ -118,37 +127,82 @@ pub fn required_u64_field(value: &Value<IoValue>, field: &str) -> Result<u64> {
         .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
 }
 
-pub fn require_schema_field(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    let actual = required_string_field(value, context)?;
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
-    }
-}
-
-pub fn require_expected_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+fn require_schema_with(
+    value: &Value<IoValue>,
+    expected: &str,
+    field: &str,
+    format_mismatch: impl FnOnce(&str) -> String,
+) -> Result<()> {
     let actual = required_string_field(value, field)?;
     if actual == expected {
         Ok(())
     } else {
-        Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")))
+        Err(MoltenError::invalid_harness(format_mismatch(&actual)))
+    }
+}
+
+pub fn require_schema_field(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+    require_schema_with(value, expected, context, |actual| {
+        format!("unsupported {context} schema {actual}; expected {expected}")
+    })
+}
+
+pub fn require_expected_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+    require_schema_with(value, expected, field, |actual| format!("expected {field} {expected}, got {actual}"))
+}
+
+pub fn require_schema_mismatch(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
+    require_schema_with(value, expected, label, |actual| {
+        format!("{label} schema mismatch: got {actual}, expected {expected}")
+    })
+}
+
+enum BlanknessCheck {
+    NonEmpty,
+    NonBlank,
+}
+
+fn check_text_presence(value: &str, field: &str, mode: BlanknessCheck) -> Result<()> {
+    let (missing, message) = match mode {
+        BlanknessCheck::NonEmpty => (value.is_empty(), "cannot be empty"),
+        BlanknessCheck::NonBlank => (value.trim().is_empty(), "must not be empty"),
+    };
+    if missing {
+        Err(MoltenError::invalid_harness(format!("{field} {message}")))
+    } else {
+        Ok(())
     }
 }
 
 pub fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
-    } else {
-        Ok(())
-    }
+    check_text_presence(value, field, BlanknessCheck::NonEmpty)
 }
 
 pub fn validate_non_blank(value: &str, field: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
-    } else {
+    check_text_presence(value, field, BlanknessCheck::NonBlank)
+}
+
+pub fn validate_vocabulary(value: &str, allowed: &[&str], label: &str) -> Result<()> {
+    if allowed.contains(&value) {
         Ok(())
+    } else {
+        Err(MoltenError::invalid_harness(format!("unsupported {label} {value}")))
+    }
+}
+
+pub fn require_allowed_value(value: &str, allowed: &[&str], label: &str) -> Result<()> {
+    validate_vocabulary(value, allowed, label).map_err(|_| {
+        let expected = format_allowed_vocabulary(allowed);
+        MoltenError::invalid_harness(format!("unsupported {label} {value}; expected {expected}"))
+    })
+}
+
+fn format_allowed_vocabulary(allowed: &[&str]) -> String {
+    match allowed {
+        [] => String::new(),
+        [single] => (*single).to_string(),
+        [first, second] => format!("{first} or {second}"),
+        [prefix @ .., last] => format!("{}, or {last}", prefix.join(", ")),
     }
 }
 

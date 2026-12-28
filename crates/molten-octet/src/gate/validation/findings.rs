@@ -288,24 +288,13 @@ pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &s
 }
 
 pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    let actual = required_string(value, label)?;
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{label} schema mismatch: got {actual}, expected {expected}")))
-    }
+    molten_preserves_shell::require_schema_mismatch(value, expected, label)
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    molten_preserves_shell::required_string_field(value, field)
 }
 
 pub(in super::super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    molten_preserves_shell::required_u64_field(value, field)
 }

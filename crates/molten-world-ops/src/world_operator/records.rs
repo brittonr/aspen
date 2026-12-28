@@ -195,11 +195,8 @@ fn canonical(identity_kind: &str, record_kind: &'static str, value: IOValue) -> 
         return Err(Failure::invalid_harness("world workflow canonical record exceeds the byte bound"));
     }
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OPERATOR_RECORD_CONTEXT);
-    update(&mut hasher, identity_kind)?;
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| Failure::invalid_harness("world workflow canonical length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(&bytes);
+    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, identity_kind, "world workflow identity field")?;
+    molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "world workflow canonical length")?;
     Ok(CanonicalWorldOperatorRecord {
         kind: record_kind,
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
@@ -220,20 +217,12 @@ fn core_issue(issue: WorldWorkflowIssue) -> Failure {
     Failure::invalid_harness(format!("world workflow identity denied: {issue:?}"))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| Failure::invalid_harness("world workflow identity field exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
-}
-
 fn non_claims_value(non_claims: &[String]) -> IOValue {
     field("non-claims", sequence(non_claims.iter().map(string).collect()))
 }
 
 fn optional_ref(reference: Option<&str>) -> IOValue {
-    reference.map_or_else(|| record("none", Vec::new()), |reference| record("some", vec![string(reference)]))
+    molten_preserves_shell::optional_ref_value(reference)
 }
 
 fn boolean(value: bool) -> IOValue {

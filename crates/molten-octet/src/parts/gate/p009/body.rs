@@ -31,7 +31,7 @@ pub(super) fn checks_value(checks: &[Check]) -> IoValue {
 }
 
 pub(super) fn optional_ref(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {

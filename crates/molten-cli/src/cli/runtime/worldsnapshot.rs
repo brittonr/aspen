@@ -283,18 +283,14 @@ fn clone_child(descriptor: &SnapshotDescriptor, index: u32) -> Result<CloneChild
 
 fn overlay(descriptor: &SnapshotDescriptor, index: u32, surface: &str) -> Result<OverlayIdentity> {
     let mut hasher = blake3::Hasher::new_derive_key(OVERLAY_DOMAIN);
-    update_text(&mut hasher, descriptor.commit_ref.as_str())?;
+    molten::codec::hash_length_prefixed_le_str(
+        &mut hasher,
+        descriptor.commit_ref.as_str(),
+        "world snapshot CLI value",
+    )?;
     hasher.update(&index.to_le_bytes());
-    update_text(&mut hasher, surface)?;
+    molten::codec::hash_length_prefixed_le_str(&mut hasher, surface, "world snapshot CLI value")?;
     Ok(OverlayIdentity(format!("blake3:{}", hasher.finalize().to_hex())))
-}
-
-fn update_text(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length =
-        u64::try_from(value.len()).map_err(|_| Failure::invalid_harness("world snapshot CLI value exceeds u64"))?;
-    hasher.update(&length.to_le_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
 }
 
 fn write_optional(path: Option<&Path>, bytes: &[u8]) -> Result<()> {

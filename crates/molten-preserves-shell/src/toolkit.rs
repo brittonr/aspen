@@ -172,9 +172,7 @@ pub fn require_passing_check(checks: &[(String, String)], expected: &str, contex
 }
 
 pub fn require_content_ref_field(reference: &str, field: &str) -> Result<()> {
-    validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
-    })
+    validate_content_ref_styled(reference, field, ContentRefErrorStyle::ExpectedForField)
 }
 
 pub fn validate_content_ref_fields(refs: &[String], field: &str) -> Result<()> {

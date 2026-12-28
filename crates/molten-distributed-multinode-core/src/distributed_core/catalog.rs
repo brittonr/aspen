@@ -234,17 +234,19 @@ pub(super) fn validate_profile(profile: &CiProfile, diagnostics: &mut impl Diagn
 }
 
 pub(super) fn validate_cost_class(value: &str) -> Result<()> {
-    match value {
-        COST_FAST | COST_MEDIUM | COST_HEAVY => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported distributed profile cost class {other}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(
+        value,
+        &[COST_FAST, COST_MEDIUM, COST_HEAVY],
+        "distributed profile cost class",
+    )
 }
 
 pub(super) fn validate_release_status(value: &str) -> Result<()> {
-    match value {
-        RELEASE_REQUIRED | RELEASE_REQUIRED_WHEN_SUPPORTED | RELEASE_PILOT_SCOPE => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported distributed profile release status {other}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(
+        value,
+        &[RELEASE_REQUIRED, RELEASE_REQUIRED_WHEN_SUPPORTED, RELEASE_PILOT_SCOPE],
+        "distributed profile release status",
+    )
 }
 
 pub(super) fn required_profile_ids() -> [&'static str; REQUIRED_DISTRIBUTED_PROFILE_COUNT] {

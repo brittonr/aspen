@@ -216,14 +216,11 @@ pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
-    sequence(values.iter().map(string).collect())
+    molten_preserves_shell::refs_sequence(values)
 }
 
 pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
-    match reference {
-        Some(reference) => record("some", vec![string(reference)]),
-        None => record("none", Vec::new()),
-    }
+    molten_preserves_shell::optional_ref_value(reference)
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {

@@ -106,17 +106,15 @@ pub(super) fn store_error(error: impl std::fmt::Display) -> MoltenError {
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
-    molten_preserves_shell::sequence(values.iter().map(string).collect())
+    molten_preserves_shell::refs_sequence(values)
 }
 
 pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
-    reference.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    molten_preserves_shell::optional_ref_value(reference)
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
-    record("checks", vec![molten_preserves_shell::sequence(
-        checks.iter().map(|(name, status)| record("check", vec![string(name), string(status)])).collect(),
-    )])
+    molten_preserves_shell::checks_value(checks)
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
@@ -209,17 +207,9 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    let actual = required_string(value, label)?;
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("expected {label} {expected}, got {actual}")))
-    }
+    molten_preserves_shell::require_expected_schema(value, expected, label)
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {label}")))
+    molten_preserves_shell::required_string_field(value, label)
 }

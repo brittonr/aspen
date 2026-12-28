@@ -150,3 +150,106 @@ pub fn strict_canonical_decode(bytes: &[u8]) -> Result<StrictCanonicalDecode> {
 pub(super) fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> MoltenError {
     MoltenError::from_kernel(molten_preserves_core::reader::failure::StrictDecodeError(error))
 }
+
+fn hash_length_prefixed(
+    hasher: &mut blake3::Hasher,
+    bytes: &[u8],
+    encode_length: fn(u64) -> [u8; 8],
+    label: &str,
+) -> Result<()> {
+    let length =
+        u64::try_from(bytes.len()).map_err(|_| MoltenError::invalid_harness(format!("{label} exceeds u64")))?;
+    hasher.update(&encode_length(length));
+    hasher.update(bytes);
+    Ok(())
+}
+
+pub fn hash_length_prefixed_be_bytes(hasher: &mut blake3::Hasher, bytes: &[u8], label: &str) -> Result<()> {
+    hash_length_prefixed(hasher, bytes, u64::to_be_bytes, label)
+}
+
+pub fn hash_length_prefixed_be_str(hasher: &mut blake3::Hasher, value: &str, label: &str) -> Result<()> {
+    hash_length_prefixed(hasher, value.as_bytes(), u64::to_be_bytes, label)
+}
+
+pub fn hash_length_prefixed_le_str(hasher: &mut blake3::Hasher, value: &str, label: &str) -> Result<()> {
+    hash_length_prefixed(hasher, value.as_bytes(), u64::to_le_bytes, label)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentRefErrorStyle {
+    ExpectedForField,
+    UnsupportedField,
+    MustBeCanonicalBlake3,
+    MustBeCanonicalWithValue,
+    InvalidNamedRef,
+}
+
+pub fn validate_content_ref_styled(reference: &str, field: &str, style: ContentRefErrorStyle) -> Result<()> {
+    validate_content_ref_styled_with(reference, field, style, validate_content_ref)
+}
+
+pub fn validate_content_ref_styled_with(
+    reference: &str,
+    field: &str,
+    style: ContentRefErrorStyle,
+    validate: fn(&str) -> Result<()>,
+) -> Result<()> {
+    if matches!(style, ContentRefErrorStyle::MustBeCanonicalBlake3 | ContentRefErrorStyle::MustBeCanonicalWithValue) {
+        validate_non_empty(reference, field)?;
+    }
+    validate(reference).map_err(|error| {
+        let message = match style {
+            ContentRefErrorStyle::ExpectedForField => {
+                format!("expected canonical content ref for {field}, got {reference}: {error}")
+            }
+            ContentRefErrorStyle::UnsupportedField => {
+                format!("unsupported {field} {reference}; expected canonical content ref: {error}")
+            }
+            ContentRefErrorStyle::MustBeCanonicalBlake3 => {
+                format!("{field} must be a canonical blake3 content ref: {error}")
+            }
+            ContentRefErrorStyle::MustBeCanonicalWithValue => {
+                format!("{field} must be a canonical content ref, got {reference}: {error}")
+            }
+            ContentRefErrorStyle::InvalidNamedRef => {
+                format!("invalid {field} ref {reference}: {error}")
+            }
+        };
+        MoltenError::invalid_harness(message)
+    })
+}
+
+/// Decodes an optional Preserves field encoded as `<none>`, `<some value>`, or a bare `value`,
+/// delegating the inner element to `parse_some`.
+///
+/// Prefer [`optional_content_ref`] / [`optional_content_ref_string`] for strict canonical
+/// boundaries that reject bare strings.
+pub fn parse_optional_record_value<T>(
+    value: &Value<IoValue>,
+    parse_some: impl FnOnce(&Value<IoValue>) -> Result<T>,
+) -> Result<Option<T>> {
+    if value.collect_simple_record(molten_preserves_core::identity::NONE_LABEL, Some(0)).is_some() {
+        return Ok(None);
+    }
+    if let Some(fields) = value.collect_simple_record(molten_preserves_core::identity::SOME_LABEL, Some(1)) {
+        return parse_some(&fields[0]).map(Some);
+    }
+    parse_some(value).map(Some)
+}
+
+pub fn parse_optional_string_value(value: &Value<IoValue>, field: &str) -> Result<Option<String>> {
+    parse_optional_record_value(value, |item| required_string_field(item, field))
+}
+
+pub fn parse_optional_ref_styled(
+    value: &Value<IoValue>,
+    field: &str,
+    style: ContentRefErrorStyle,
+) -> Result<Option<String>> {
+    parse_optional_record_value(value, |item| {
+        let reference = required_string_field(item, field)?;
+        validate_content_ref_styled(&reference, field, style)?;
+        Ok(reference)
+    })
+}

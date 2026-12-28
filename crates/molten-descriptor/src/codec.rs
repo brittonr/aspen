@@ -58,20 +58,13 @@ pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String
     Ok(value)
 }
 
-pub(super) fn push_bounded<T>(
-    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
-    value: T,
-    maximum: usize,
-    label: &str,
-) -> Result<()> {
-    Ok(molten_preserves_core::bounded::push(values, value, maximum, label)?)
-}
-
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
-    validate_non_empty(value_ref, field)?;
-    validate_content_ref(value_ref).map_err(|error| {
-        MoltenError::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
-    })
+    molten_preserves_shell::validate_content_ref_styled_with(
+        value_ref,
+        field,
+        molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalWithValue,
+        validate_content_ref,
+    )
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {

@@ -60,13 +60,7 @@ pub(in super::super) fn parse_optional_ref_value(value: &RailValue) -> Result<Op
 }
 
 pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    if let Some(some) = value.collect_simple_record("some", Some(1)) {
-        return required_string(&some[0], "optional string").map(Some);
-    }
-    required_string(value, "optional string").map(Some)
+    molten_preserves_shell::parse_optional_string_value(value, "optional string")
 }
 
 pub(in super::super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
@@ -210,12 +204,11 @@ pub(in super::super) fn validate_name_view_update_authority(input: &ArtifactName
 }
 
 pub(in super::super) fn validate_name_view_target_kind(kind: &str) -> Result<()> {
-    match kind {
-        "artifact-ref" | "artifact-set-ref" => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!(
-            "unsupported artifact name view target kind {kind}; expected artifact-ref or artifact-set-ref"
-        ))),
-    }
+    molten_preserves_shell::require_allowed_value(
+        kind,
+        &["artifact-ref", "artifact-set-ref"],
+        "artifact name view target kind",
+    )
 }
 
 pub(in super::super) fn validate_name_resolution_input(input: &ArtifactNameResolutionInput) -> Result<()> {

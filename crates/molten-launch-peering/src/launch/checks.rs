@@ -5,33 +5,35 @@ pub(super) fn is_pass(decision: &str) -> bool {
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
-    match decision {
-        "pass" | "deny" | "unavailable" | "skipped" | "degraded" => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!(
-            "unsupported production readiness decision {other}; expected pass, deny, degraded, unavailable, or skipped"
-        ))),
-    }
+    molten_preserves_shell::require_allowed_value(
+        decision,
+        &["pass", "deny", "degraded", "unavailable", "skipped"],
+        "production readiness decision",
+    )
 }
 
 pub(super) fn validate_source_gate_status(status: &str) -> Result<()> {
-    match status {
-        SOURCE_REMEDIATED_ZERO_STATUS | CONFIGURATION_CLEAN_CAVEAT_STATUS | "stale" | "missing" | "failed" => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!(
-            "unsupported production source gate status {other}; expected source-remediated-zero, configuration-clean-caveat, stale, missing, or failed"
-        ))),
-    }
+    molten_preserves_shell::require_allowed_value(
+        status,
+        &[
+            SOURCE_REMEDIATED_ZERO_STATUS,
+            CONFIGURATION_CLEAN_CAVEAT_STATUS,
+            "stale",
+            "missing",
+            "failed",
+        ],
+        "production source gate status",
+    )
 }
 
 pub(super) fn validate_allowed_text(label: &str, value: &str, allowed: &[&str]) -> Result<()> {
     validate_text_field(label, value)?;
-    if allowed.contains(&value) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
+    molten_preserves_shell::validate_vocabulary(value, allowed, &format!("production {label}")).map_err(|_| {
+        MoltenError::invalid_harness(format!(
             "unsupported production {label} {value}; expected one of {}",
             allowed.join(", ")
-        )))
-    }
+        ))
+    })
 }
 
 pub(super) fn validate_profile_metadata(input: &DeploymentProfileInput<'_>) -> Result<()> {
@@ -62,11 +64,7 @@ pub(super) fn validate_profile_metadata(input: &DeploymentProfileInput<'_>) -> R
 }
 
 pub(super) fn validate_text_field(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("production readiness {label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    molten_preserves_shell::validate_non_blank(value, &format!("production readiness {label}"))
 }
 
 pub(super) fn validate_text_slice(label: &str, values: &[String]) -> Result<()> {

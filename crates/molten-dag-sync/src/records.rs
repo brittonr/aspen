@@ -193,24 +193,13 @@ fn object_value(object: &DagObjectRef) -> IOValue {
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalDagRecord> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(DAG_RECORD_IDENTITY_CONTEXT);
-    update(&mut hasher, kind)?;
-    let length =
-        u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("DAG record byte length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(&bytes);
+    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, kind, "DAG record field length")?;
+    molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "DAG record byte length")?;
     Ok(CanonicalDagRecord {
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         value,
         bytes,
     })
-}
-
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length =
-        u64::try_from(value.len()).map_err(|_| Failure::invalid_harness("DAG record field length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
 }
 
 fn non_claims() -> IOValue {

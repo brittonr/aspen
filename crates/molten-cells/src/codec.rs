@@ -44,23 +44,15 @@ pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
 }
 
 pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    if let Some(some) = value.collect_simple_record("some", Some(1)) {
-        return required_ref(&some[0], "optional ref").map(Some);
-    }
-    required_ref(value, "optional ref").map(Some)
+    molten_preserves_shell::parse_optional_ref_styled(
+        value,
+        "optional ref",
+        molten_preserves_shell::ContentRefErrorStyle::ExpectedForField,
+    )
 }
 
 pub(super) fn parse_optional_string_value(value: &Value<IoValue>) -> Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    if let Some(some) = value.collect_simple_record("some", Some(1)) {
-        return required_string(&some[0], "optional string").map(Some);
-    }
-    required_string(value, "optional string").map(Some)
+    molten_preserves_shell::parse_optional_string_value(value, "optional string")
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -135,11 +127,11 @@ pub(super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
 }
 
 pub(super) fn validate_handler_profile(profile: &str) -> Result<()> {
-    if profile == STORAGE_HANDLER_PROFILE_REDB {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported typed storage handler profile {profile}")))
-    }
+    molten_preserves_shell::validate_vocabulary(
+        profile,
+        &[STORAGE_HANDLER_PROFILE_REDB],
+        "typed storage handler profile",
+    )
 }
 
 pub(super) fn validate_schema_identity_mode(mode: &str) -> Result<()> {

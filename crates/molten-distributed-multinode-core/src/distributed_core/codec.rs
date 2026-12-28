@@ -25,36 +25,33 @@ pub(super) fn validate_commands(topology: &Topology, commands: &[SimulationComma
 }
 
 pub(super) fn validate_fault_kind(kind: &str) -> Result<()> {
-    match kind {
-        FAULT_DELAY
-        | FAULT_DROP
-        | FAULT_DUPLICATE
-        | FAULT_REORDER
-        | FAULT_PARTITION
-        | FAULT_REJOIN
-        | FAULT_CRASH
-        | FAULT_RESTART
-        | FAULT_RESOURCE_PRESSURE
-        | FAULT_STALE_EVIDENCE
-        | FAULT_AMBIENT_STATE_DRIFT
-        | FAULT_CORRUPTED_RECEIPT
-        | FAULT_UNAUTHORIZED_TRANSPORT => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported distributed fault kind {other}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(
+        kind,
+        &[
+            FAULT_DELAY,
+            FAULT_DROP,
+            FAULT_DUPLICATE,
+            FAULT_REORDER,
+            FAULT_PARTITION,
+            FAULT_REJOIN,
+            FAULT_CRASH,
+            FAULT_RESTART,
+            FAULT_RESOURCE_PRESSURE,
+            FAULT_STALE_EVIDENCE,
+            FAULT_AMBIENT_STATE_DRIFT,
+            FAULT_CORRUPTED_RECEIPT,
+            FAULT_UNAUTHORIZED_TRANSPORT,
+        ],
+        "distributed fault kind",
+    )
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
-    match decision {
-        PASS_DECISION | DENY_DECISION => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported distributed decision {other}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(decision, &[PASS_DECISION, DENY_DECISION], "distributed decision")
 }
 
 pub(super) fn validate_event_decision(decision: &str) -> Result<()> {
-    match decision {
-        PASS_DECISION | DENY_DECISION => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported simulation event decision {other}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(decision, &[PASS_DECISION, DENY_DECISION], "simulation event decision")
 }
 
 pub(super) fn command_tick(index: usize) -> Result<u64> {
@@ -105,8 +102,11 @@ pub(super) fn fault_event_values(events: &[FaultEvent]) -> Result<Vec<IoValue>> 
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference)
-        .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
+    molten_preserves_shell::validate_content_ref_styled(
+        reference,
+        label,
+        molten_preserves_shell::ContentRefErrorStyle::InvalidNamedRef,
+    )
 }
 
 pub(super) fn validate_optional_ref(reference: Option<&str>, label: &str) -> Result<()> {
@@ -125,10 +125,7 @@ pub(super) fn validate_ref_slice(label: &str, refs: &[String]) -> Result<()> {
 }
 
 pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        return Err(MoltenError::invalid_harness(format!("{label} must not be empty")));
-    }
-    Ok(())
+    molten_preserves_shell::validate_non_blank(value, label)
 }
 
 pub(super) fn validate_strings(label: &str, values: &[String], maximum: usize) -> Result<()> {
@@ -230,10 +227,7 @@ pub(super) fn require_schema(value: &preserves::Value<IoValue>, expected: &str, 
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    match value {
-        Some(value) => record("some", vec![string(value)]),
-        None => record("none", Vec::new()),
-    }
+    molten_preserves_shell::optional_string_value(value)
 }
 
 pub(super) fn value_to_iovalue(value: &preserves::Value<IoValue>) -> IoValue {

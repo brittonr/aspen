@@ -128,10 +128,7 @@ fn store_replay_manifest(
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    match value {
-        Some(value) => record("some", vec![string(value)]),
-        None => record("none", Vec::new()),
-    }
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 pub fn verify_fixture_value(variant: ReplayFixtureVariant) -> Result<ReplayVerifyReceipt> {

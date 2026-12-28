@@ -133,19 +133,24 @@ pub(super) fn validate_operation(operation: &str) -> Result<()> {
 }
 
 pub(super) fn validate_tier(tier: &str) -> Result<()> {
-    if matches!(tier, TIER_PURE | TIER_SIMULATED | TIER_POLICY_CURRENT | TIER_PRODUCTION_TRACE_ONLY) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported eval cache tier {tier}")))
-    }
+    molten_preserves_shell::validate_vocabulary(
+        tier,
+        &[
+            TIER_PURE,
+            TIER_SIMULATED,
+            TIER_POLICY_CURRENT,
+            TIER_PRODUCTION_TRACE_ONLY,
+        ],
+        "eval cache tier",
+    )
 }
 
 pub(super) fn validate_status(status: &str) -> Result<()> {
-    if matches!(status, STATUS_PASS | STATUS_DENY | STATUS_ERROR | STATUS_TRACE_ONLY) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported eval cache status {status}")))
-    }
+    molten_preserves_shell::validate_vocabulary(
+        status,
+        &[STATUS_PASS, STATUS_DENY, STATUS_ERROR, STATUS_TRACE_ONLY],
+        "eval cache status",
+    )
 }
 
 pub(super) fn output_ref_value(output: &OutputRef) -> IoValue {
@@ -248,7 +253,7 @@ pub(super) fn index_path(root: &Path) -> PathBuf {
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    sequence(refs.iter().map(string).collect())
+    molten_preserves_shell::refs_sequence(refs)
 }
 
 pub(super) fn sorted_unique(refs: &[String]) -> Vec<String> {
@@ -256,23 +261,19 @@ pub(super) fn sorted_unique(refs: &[String]) -> Vec<String> {
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 pub(super) fn parse_optional_ref_value(value: &PreservesValue<IoValue>) -> Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    if let Some(fields) = value.collect_simple_record("some", Some(1)) {
-        return required_ref(&fields[0], "optional ref").map(Some);
-    }
-    required_ref(value, "optional ref").map(Some)
+    molten_preserves_shell::parse_optional_ref_styled(
+        value,
+        "optional ref",
+        molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalWithValue,
+    )
 }
 
 pub(super) fn record_string(value: &PreservesValue<IoValue>, label: &str) -> Result<String> {
-    let value = value_to_iovalue(value);
-    let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], label)
+    molten_preserves_shell::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &PreservesValue<IoValue>, label: &str) -> Result<String> {

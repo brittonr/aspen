@@ -234,29 +234,30 @@ pub(super) fn validate_operation_input(input: &OperationIdInput) -> Result<()> {
 }
 
 pub(super) fn validate_scope_profile(profile: &str) -> Result<()> {
-    match profile {
-        SCOPE_ACTOR_TURN
-        | SCOPE_SERVICE_LIFECYCLE
-        | SCOPE_PROTOCOL_SESSION
-        | SCOPE_REMOTE_TOPIC
-        | SCOPE_JOB_WORKER
-        | SCOPE_CONTROL_COMMAND => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported delivery scope profile {profile}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(
+        profile,
+        &[
+            SCOPE_ACTOR_TURN,
+            SCOPE_SERVICE_LIFECYCLE,
+            SCOPE_PROTOCOL_SESSION,
+            SCOPE_REMOTE_TOPIC,
+            SCOPE_JOB_WORKER,
+            SCOPE_CONTROL_COMMAND,
+        ],
+        "delivery scope profile",
+    )
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
-    match decision {
-        "first" | "duplicate" | "conflict" | "stale" | "gap" | "retry" | "deny" => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported idempotency decision {decision}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(
+        decision,
+        &["first", "duplicate", "conflict", "stale", "gap", "retry", "deny"],
+        "idempotency decision",
+    )
 }
 
 pub(super) fn validate_side_effect(side_effect: &str) -> Result<()> {
-    match side_effect {
-        "commit" | "suppress" => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported delivery side effect {side_effect}"))),
-    }
+    molten_preserves_shell::validate_vocabulary(side_effect, &["commit", "suppress"], "delivery side effect")
 }
 
 pub(super) fn validate_diagnostics(diagnostics: &[String]) -> Result<()> {
@@ -283,11 +284,11 @@ pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
 }
 
 pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!(
-            "unsupported {label} {reference}; expected canonical content ref: {error}"
-        ))
-    })
+    molten_preserves_shell::validate_content_ref_styled(
+        reference,
+        label,
+        molten_preserves_shell::ContentRefErrorStyle::UnsupportedField,
+    )
 }
 
 pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {

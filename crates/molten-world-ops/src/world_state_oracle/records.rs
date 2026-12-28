@@ -123,11 +123,8 @@ fn canonical(kind: &str, value: IOValue) -> Result<CanonicalOracleRecord> {
         return Err(Failure::invalid_harness("oracle record exceeds its canonical byte bound"));
     }
     let mut hasher = blake3::Hasher::new_derive_key(ORACLE_RECORD_CONTEXT);
-    update(&mut hasher, kind)?;
-    let byte_length =
-        u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("oracle record length exceeds u64"))?;
-    hasher.update(&byte_length.to_be_bytes());
-    hasher.update(&bytes);
+    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, kind, "oracle identity field")?;
+    molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "oracle record length")?;
     Ok(CanonicalOracleRecord {
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         value,
@@ -160,16 +157,8 @@ fn decision_name(decision: ComparisonDecision) -> &'static str {
     }
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length =
-        u64::try_from(value.len()).map_err(|_| Failure::invalid_harness("oracle identity field exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
-}
-
 fn optional_string(value: Option<&str>) -> IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    molten_preserves_shell::optional_string_value(value)
 }
 
 fn usize_value(value: usize) -> Result<IOValue> {

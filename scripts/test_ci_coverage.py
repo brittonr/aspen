@@ -667,6 +667,17 @@ class ForbiddenSuppressionsTests(Fixture):
             ),
         )
 
+    def test_explicit_defaults_banned_by_default(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            "#[allow(tigerstyle::explicit_defaults)]\npub fn f() {}\n",
+        )
+        self.assertEqual(
+            self.check(),
+            (1, ["forbidden-suppression:src/lib.rs:1:explicit_defaults"]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
