@@ -1,12 +1,8 @@
 use super::*;
 
-#[path = "parts/canonical/events.rs"]
 mod events;
-#[path = "parts/canonical/manifest.rs"]
 mod manifest;
-#[path = "parts/canonical/readback.rs"]
 mod readback;
-#[path = "parts/canonical/receipts.rs"]
 mod receipts;
 
 pub(crate) use self::events::CallbackEventInput;

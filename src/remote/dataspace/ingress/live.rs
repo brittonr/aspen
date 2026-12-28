@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 // Live Iroh gossip publication and delivery.
 

@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_delivery_log_entry(value: &Value<IoValue>) -> Result<Delivery> {
+pub(in super::super) fn parse_delivery_log_entry(value: &Value<IoValue>) -> Result<Delivery> {
     let value = value_to_iovalue(value);
     let (fields, has_operation_ref, has_idempotency_receipt) =
         if let Some(fields) = value.collect_simple_record("entry", Some(5)) {
@@ -43,7 +43,7 @@ pub(super) fn parse_delivery_log_entry(value: &Value<IoValue>) -> Result<Deliver
     })
 }
 
-pub(super) fn record_iovalue(value: &Value<IoValue>, label: &str) -> Result<IoValue> {
+pub(in super::super) fn record_iovalue(value: &Value<IoValue>, label: &str) -> Result<IoValue> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -51,7 +51,7 @@ pub(super) fn record_iovalue(value: &Value<IoValue>, label: &str) -> Result<IoVa
     Ok(value_to_iovalue(&fields[0]))
 }
 
-pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
+pub(in super::super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -61,7 +61,7 @@ pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected bool for {label}")))
 }
 
-pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
+pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -72,7 +72,7 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
         .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {label}: {error}")))
 }
 
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -80,11 +80,11 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
     required_string(&fields[0], label)
 }
 
-pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     field_sequence(value, label)?.iter().map(|value| required_string(value, label)).collect()
 }
 
-pub(super) fn field_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<Value<IoValue>>> {
+pub(in super::super) fn field_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<Value<IoValue>>> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -95,7 +95,7 @@ pub(super) fn field_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<
     Ok(values.iter().cloned().collect())
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
     let actual = required_string(value, field)?;
     if actual != expected {
         return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
@@ -103,7 +103,7 @@ pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str
     Ok(())
 }
 
-pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())

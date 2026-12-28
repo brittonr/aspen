@@ -2,9 +2,9 @@
 mod checks;
 #[path = "identity/lifecycle.rs"]
 mod lifecycle;
-#[path = "parts/identity/p001/body.rs"]
+#[path = "identity/outcomes.rs"]
 mod outcomes;
-#[path = "parts/identity/p004/body.rs"]
+#[path = "identity/storage.rs"]
 mod storage;
 #[path = "identity/types.rs"]
 mod types;

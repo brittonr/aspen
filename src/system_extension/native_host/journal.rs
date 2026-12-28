@@ -1,8 +1,6 @@
 use super::super::*;
 
-#[path = "parts/journal/decode.rs"]
 mod decode;
-#[path = "parts/journal/store.rs"]
 mod store;
 
 use self::decode::*;

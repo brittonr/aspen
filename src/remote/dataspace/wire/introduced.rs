@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 // The reference introduction rule.
 //
@@ -104,7 +104,7 @@ pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
     }
 }
 
-pub(super) fn message_references(payload: &IoValue, content_refs: &[String]) -> Result<Vec<String>> {
+pub(in super::super) fn message_references(payload: &IoValue, content_refs: &[String]) -> Result<Vec<String>> {
     let mut refs: std::collections::BTreeSet<String> = semantic_payload_references(payload)?.into_iter().collect();
     refs.extend(content_refs.iter().cloned());
     Ok(refs.into_iter().collect())

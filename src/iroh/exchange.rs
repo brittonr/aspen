@@ -7,19 +7,22 @@ fn write_explicit_bundle_output(out: &std::path::Path, bundle: &preserves::IOVal
     std::fs::write(out, crate::codec::to_text(bundle)?).map_err(crate::failures::Failure::from)
 }
 
-#[path = "parts/exchange/p004/body.rs"]
-mod bundle_parts;
-#[path = "parts/exchange/p001/body.rs"]
+#[path = "exchange/bundleparts.rs"]
+mod bundleparts;
+#[path = "exchange/chain.rs"]
 mod chain;
-#[path = "parts/exchange/p000/body.rs"]
+#[path = "exchange/receipts.rs"]
+mod receipts;
+#[path = "exchange/repro.rs"]
 mod repro;
-#[path = "parts/exchange/p002/body.rs"]
+#[path = "exchange/verify.rs"]
 mod verify;
-#[path = "parts/exchange/p003/body.rs"]
+#[path = "exchange/wire.rs"]
 mod wire;
 
-use self::bundle_parts::*;
+use self::bundleparts::*;
 pub use self::chain::*;
+use self::receipts::*;
 pub use self::repro::*;
 use self::verify::*;
 use self::wire::*;

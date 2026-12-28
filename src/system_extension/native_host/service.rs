@@ -1,12 +1,8 @@
 use super::super::*;
 
-#[path = "parts/service/ingress.rs"]
 mod ingress;
-#[path = "parts/service/material.rs"]
 mod material;
-#[path = "parts/service/supervisor.rs"]
 mod supervisor;
-#[path = "parts/service/types.rs"]
 mod types;
 
 use self::ingress::*;

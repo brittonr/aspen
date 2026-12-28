@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
     let (fields, has_operation_ref) =

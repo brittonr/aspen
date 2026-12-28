@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 // Outbound envelope construction and reference-introduction rechecks.
 
@@ -147,7 +147,10 @@ pub fn outbound_envelope_denial(
     }))
 }
 
-pub(super) fn require_outbound_envelope(envelope: &Envelope, session: Option<&SenderSessionView<'_>>) -> Result<()> {
+pub(in super::super) fn require_outbound_envelope(
+    envelope: &Envelope,
+    session: Option<&SenderSessionView<'_>>,
+) -> Result<()> {
     if let Some(receipt) = outbound_envelope_denial(envelope, session)? {
         return Err(MoltenError::invalid_harness(format!(
             "remote envelope publication denied: {}",

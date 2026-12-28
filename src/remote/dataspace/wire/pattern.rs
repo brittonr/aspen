@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 // The service-ready subscription the two-peer harness consumer uses.
 //
