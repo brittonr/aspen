@@ -12,7 +12,7 @@ pub(super) const SUBSCRIBER_PUBLISHED_REVISION: u64 = 2;
 pub(super) const SUBSCRIBER_PUBLISHED_TICK: u64 = 2;
 
 pub fn validate_committed_subscriber_case(case: &CommittedSubscriberCase) -> Vec<WorldFaultIssue> {
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(6);
     for (field, is_invalid) in [
         ("case-id", case.case_id.is_empty()),
         ("phase", case.phase != FaultPhase::BeforeResponse),

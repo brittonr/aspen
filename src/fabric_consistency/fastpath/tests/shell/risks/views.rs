@@ -37,8 +37,9 @@ fn follower_acks(trio: &mut super::super::solo::Trio, operation: &super::super::
     trio.is_holding_frames = true;
     trio.submit(operation, key);
     trio.is_holding_frames = false;
-    let mut acks = Vec::new();
-    for accept in std::mem::take(&mut trio.held) {
+    let held = std::mem::take(&mut trio.held);
+    let mut acks = Vec::with_capacity(held.len());
+    for accept in held {
         let to = accept.to.clone();
         trio.node_mut(&to).on_frame(accept).expect("accept");
         acks.extend(sent(trio.node_mut(&to).drain_effects()));
@@ -135,7 +136,7 @@ fn positions_count_commands_and_skip_the_election_no_op_and_the_marker() {
         super::super::operation("session-a", 1),
         super::super::operation("session-a", 2),
     ];
-    let mut positions = Vec::new();
+    let mut positions = Vec::with_capacity(operations.len().saturating_mul(2));
     for (operation, key) in operations.iter().zip(["k1", "k2"]) {
         let acks = follower_acks(&mut trio, operation, key);
         positions.extend(acks.iter().filter_map(acknowledged_position));

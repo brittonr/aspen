@@ -26,13 +26,6 @@
         reason = "bounded encoders and validators mutate preallocated byte and diagnostic vectors"
     )
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "closed inventory and validated profile limits bound every map, set, byte vector, diagnostic, and result collection"
-    )
-)]
 
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]

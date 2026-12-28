@@ -139,7 +139,7 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
     /// Collect every node's effects and deliver its frames until the group is quiet.
     pub(super) fn route(&mut self) {
         for _ in 0..MAX_ROUTING_ROUNDS {
-            let mut frames = Vec::new();
+            let mut frames = Vec::with_capacity(self.nodes.len());
             for (id, node) in &mut self.nodes {
                 for effect in node.drain_effects() {
                     if let Effect::Send(frame) = &effect {

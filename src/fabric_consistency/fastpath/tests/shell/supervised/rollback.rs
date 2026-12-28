@@ -246,7 +246,7 @@ molten_fastpath_core::with_loopback_harness! {
         let mut mesh = super::super::mesh::Mesh::start(&decision, &descriptor, |_| super::super::gauges::router(Missing::OriginalOnly));
         mesh.settle().await;
         let step = std::time::Duration::from_millis(2);
-        let mut reasons = Vec::new();
+        let mut reasons = Vec::with_capacity(4);
         for sequence in 1..=4 {
             let operation = super::super::rig::submission(mesh.leader_state(), "session-a", sequence, &format!("k{sequence}"));
             assert_eq!(mesh.submit(operation, step).await, Outcome::Committed);

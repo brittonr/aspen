@@ -22,13 +22,6 @@
         reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
     )
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "synthetic scenario logs grow only over bounded routing rounds and fixed workloads"
-    )
-)]
 
 // The per-risk test files live under `shell/risks/` and the supervised-service tests and their
 // fixtures under `shell/supervised/`; the fixtures (`cluster`, `solo`) and the wire, ALPN,

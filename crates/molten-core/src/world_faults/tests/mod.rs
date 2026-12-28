@@ -145,16 +145,15 @@ fn concurrent_observation(
 }
 
 fn all_schedule_choices(schedule: &ConcurrentSchedule) -> Vec<crate::fabric_simulation::EligibleChoice> {
-    let mut choices = Vec::new();
-    for position in [
+    [
         WORLD_FAULT_SCHEDULE_FIRST_POSITION,
         WORLD_FAULT_SCHEDULE_SECOND_POSITION,
         WORLD_FAULT_SCHEDULE_THIRD_POSITION,
         WORLD_FAULT_SCHEDULE_FOURTH_POSITION,
-    ] {
-        choices.extend(eligible_world_fault_choices(schedule, position));
-    }
-    choices
+    ]
+    .into_iter()
+    .flat_map(|position| eligible_world_fault_choices(schedule, position))
+    .collect()
 }
 
 fn scheduler_world() -> AdmittedSimulatedWorld {

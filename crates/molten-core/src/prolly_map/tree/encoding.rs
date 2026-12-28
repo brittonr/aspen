@@ -69,26 +69,46 @@ pub fn decode_block(profile: &ProllyProfile, block: &EncodedBlock) -> Result<Pro
 }
 
 pub fn validate_entries(profile: &ProllyProfile, entries: &[SemanticEntry]) -> Vec<ProllyIssue> {
-    let mut issues = Vec::new();
+    let mut has_empty_key = false;
+    let mut has_key_limit_exceeded = false;
+    let mut has_value_limit_exceeded = false;
+    let mut has_duplicate_key = false;
+    let mut has_unsorted_entries = false;
     let mut prior: Option<&[u8]> = None;
     for entry in entries {
         if entry.key.is_empty() {
-            issues.push(ProllyIssue::EmptyKey);
+            has_empty_key = true;
         }
         if length_exceeds(entry.key.len(), profile.limits.max_key_bytes) {
-            issues.push(ProllyIssue::KeyLimitExceeded);
+            has_key_limit_exceeded = true;
         }
         if length_exceeds(entry.value.len(), profile.limits.max_value_bytes) {
-            issues.push(ProllyIssue::ValueLimitExceeded);
+            has_value_limit_exceeded = true;
         }
         if prior.is_some_and(|key| key >= entry.key.as_slice()) {
-            issues.push(if prior == Some(entry.key.as_slice()) {
-                ProllyIssue::DuplicateKey
+            if prior == Some(entry.key.as_slice()) {
+                has_duplicate_key = true;
             } else {
-                ProllyIssue::EntriesNotStrictlySorted
-            });
+                has_unsorted_entries = true;
+            }
         }
         prior = Some(&entry.key);
+    }
+    let mut issues = Vec::with_capacity(5);
+    if has_empty_key {
+        issues.push(ProllyIssue::EmptyKey);
+    }
+    if has_key_limit_exceeded {
+        issues.push(ProllyIssue::KeyLimitExceeded);
+    }
+    if has_value_limit_exceeded {
+        issues.push(ProllyIssue::ValueLimitExceeded);
+    }
+    if has_duplicate_key {
+        issues.push(ProllyIssue::DuplicateKey);
+    }
+    if has_unsorted_entries {
+        issues.push(ProllyIssue::EntriesNotStrictlySorted);
     }
     issues.sort();
     issues.dedup();
@@ -210,22 +230,30 @@ fn decode_internal(
 }
 
 fn validate_children(profile: &ProllyProfile, children: &[ChildRange]) -> Vec<ProllyIssue> {
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(4);
     if children.is_empty() {
         issues.push(ProllyIssue::EmptyInternalNode);
     }
     if children.len() > usize::from(profile.max_fanout) {
         issues.push(ProllyIssue::InternalFanoutExceeded);
     }
+    let mut has_invalid_range = false;
+    let mut has_overlap = false;
     let mut prior_max: Option<&[u8]> = None;
     for child in children {
         if child.min_key.is_empty() || child.min_key > child.max_key || !is_content_ref(child.node_ref.as_str()) {
-            issues.push(ProllyIssue::ChildRangeInvalid);
+            has_invalid_range = true;
         }
         if prior_max.is_some_and(|prior| prior >= child.min_key.as_slice()) {
-            issues.push(ProllyIssue::ChildRangeOverlap);
+            has_overlap = true;
         }
         prior_max = Some(&child.max_key);
+    }
+    if has_invalid_range {
+        issues.push(ProllyIssue::ChildRangeInvalid);
+    }
+    if has_overlap {
+        issues.push(ProllyIssue::ChildRangeOverlap);
     }
     issues.sort();
     issues.dedup();

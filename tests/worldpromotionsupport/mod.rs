@@ -22,14 +22,26 @@ pub use molten_node_host::node_state::NamespaceKind;
 pub use molten_node_host::node_state::RelativePath;
 pub use signed::fixtures;
 
+pub type TestResult<T = ()> = Result<T, String>;
+
+pub fn fail(context: &str, error: impl std::fmt::Debug) -> String {
+    format!("{context}: {error:?}")
+}
+
+pub fn path_str(path: &Path) -> TestResult<&str> {
+    path.to_str().ok_or_else(|| format!("non-utf8 path: {}", path.display()))
+}
+
 pub fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub fn write(path: &Path, value: serde_json::Value) {
-    std::fs::write(path, serde_json::to_vec(&value).expect("json")).expect("write");
+pub fn write(path: &Path, value: serde_json::Value) -> TestResult {
+    let bytes = serde_json::to_vec(&value).map_err(|err| fail("json", err))?;
+    std::fs::write(path, bytes).map_err(|err| fail("write", err))
 }
 
-pub fn read(path: &Path) -> serde_json::Value {
-    serde_json::from_slice(&std::fs::read(path).expect("read fixture")).expect("json")
+pub fn read(path: &Path) -> TestResult<serde_json::Value> {
+    let bytes = std::fs::read(path).map_err(|err| fail("read fixture", err))?;
+    serde_json::from_slice(&bytes).map_err(|err| fail("json", err))
 }

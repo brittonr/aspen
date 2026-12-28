@@ -51,7 +51,7 @@ pub fn project_oracle_evidence(
 }
 
 pub fn validate_oracle_projection(projection: &OracleEvidenceProjection) -> Vec<OracleIssue> {
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(7);
     if projection.schema != ORACLE_PROJECTION_SCHEMA {
         issues.push(OracleIssue::SchemaMismatch);
     }

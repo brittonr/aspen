@@ -6,25 +6,24 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "request validation bounds every ordered map and set by MAX_WORLD_OPERATOR_OPERATIONS; BTreeMap has no reservation API"
-    )
-)]
 pub(super) fn order_operations(
     request: &WorldWorkflowRequest,
 ) -> Result<Vec<WorldOperationRequest>, Vec<WorldWorkflowIssue>> {
     if request.operations.len() > MAX_WORLD_OPERATOR_OPERATIONS {
         return Err(vec![WorldWorkflowIssue::OperationLimitExceeded]);
     }
-    let mut operations = BTreeMap::new();
-    let mut incoming = BTreeMap::new();
+    let operations = request
+        .operations
+        .iter()
+        .map(|operation| (operation.operation_id.clone(), operation.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let mut incoming = request
+        .operations
+        .iter()
+        .map(|operation| (operation.operation_id.clone(), operation.dependencies.len()))
+        .collect::<BTreeMap<_, _>>();
     let mut outgoing = BTreeMap::<String, Vec<String>>::new();
     for operation in &request.operations {
-        operations.insert(operation.operation_id.clone(), operation.clone());
-        incoming.insert(operation.operation_id.clone(), operation.dependencies.len());
         for dependency in &operation.dependencies {
             outgoing.entry(dependency.clone()).or_default().push(operation.operation_id.clone());
         }

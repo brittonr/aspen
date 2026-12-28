@@ -11,7 +11,9 @@ use molten::world_promotion::canonical_intent_closure;
 use molten::world_promotion::canonical_promotion_grant;
 use serde_json::json;
 
+use super::TestResult;
 use super::WorldHeadPolicyRef;
+use super::fail;
 use super::publish_intent;
 use super::read;
 use super::reference;
@@ -30,32 +32,35 @@ pub fn nonce(label: &str) -> String {
 }
 
 /// Signs the canonical record of `authority`'s typed grant with the trusted operator key.
-pub fn sign_authority(authority: &mut SignedPromotionAuthority) {
-    let grant = authority.grant().expect("typed grant");
-    let canonical = canonical_promotion_grant(&grant).expect("canonical grant");
+pub fn sign_authority(authority: &mut SignedPromotionAuthority) -> TestResult {
+    let grant = authority.grant().map_err(|err| fail("typed grant", err))?;
+    let canonical = canonical_promotion_grant(&grant).map_err(|err| fail("canonical grant", err))?;
     authority.signer = hex::encode(signing_key().verifying_key().to_bytes());
     authority.signature = hex::encode(signing_key().sign(&canonical.bytes).to_bytes());
+    Ok(())
 }
 
-fn sign_closure(closure: &mut SignedIntentClosure) {
-    let canonical = canonical_intent_closure(closure).expect("canonical closure");
+fn sign_closure(closure: &mut SignedIntentClosure) -> TestResult {
+    let canonical = canonical_intent_closure(closure).map_err(|err| fail("canonical closure", err))?;
     closure.signer = hex::encode(signing_key().verifying_key().to_bytes());
     closure.signature = hex::encode(signing_key().sign(&canonical.bytes).to_bytes());
+    Ok(())
 }
 
-fn write_authority(path: &Path, authority: &SignedPromotionAuthority) {
-    write(path, serde_json::to_value(authority).expect("authority json"));
+fn write_authority(path: &Path, authority: &SignedPromotionAuthority) -> TestResult {
+    let value = serde_json::to_value(authority).map_err(|err| fail("authority json", err))?;
+    write(path, value)
 }
 
-fn read_authority(path: &Path) -> SignedPromotionAuthority {
-    serde_json::from_value(read(path)).expect("authority document")
+fn read_authority(path: &Path) -> TestResult<SignedPromotionAuthority> {
+    serde_json::from_value(read(path)?).map_err(|err| fail("authority document", err))
 }
 
 /// Signed promotion fixtures whose intent material is published.
-pub fn fixtures(root: &Path, policy_ref: &WorldHeadPolicyRef) -> (String, PathBuf, PathBuf, PathBuf) {
-    let fixtures = fixtures_naming_material(root, policy_ref, "adapter");
-    publish_intent(root, "adapter");
-    fixtures
+pub fn fixtures(root: &Path, policy_ref: &WorldHeadPolicyRef) -> TestResult<(String, PathBuf, PathBuf, PathBuf)> {
+    let fixtures = fixtures_naming_material(root, policy_ref, "adapter")?;
+    publish_intent(root, "adapter")?;
+    Ok(fixtures)
 }
 
 /// Signed promotion fixtures whose request declares adapter `adapter` for the
@@ -65,11 +70,11 @@ pub fn fixtures_naming_material(
     root: &Path,
     policy_ref: &WorldHeadPolicyRef,
     material_adapter: &str,
-) -> (String, PathBuf, PathBuf, PathBuf) {
+) -> TestResult<(String, PathBuf, PathBuf, PathBuf)> {
     let signer_hex = hex::encode(signing_key().verifying_key().to_bytes());
     let authority_ref = reference("authority");
     let operation_ref = reference("operation");
-    let intent_ref = reference_for_adapter(material_adapter);
+    let intent_ref = reference_for_adapter(material_adapter)?;
     let candidate = reference("candidate");
     let mut authority = SignedPromotionAuthority {
         schema: WORLD_PROMOTION_GRANT_SCHEMA.to_string(),
@@ -87,7 +92,7 @@ pub fn fixtures_naming_material(
         signer: String::new(),
         signature: String::new(),
     };
-    sign_authority(&mut authority);
+    sign_authority(&mut authority)?;
     let mut closure = SignedIntentClosure {
         schema: WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA.to_string(),
         operation_ref: operation_ref.clone(),
@@ -99,7 +104,7 @@ pub fn fixtures_naming_material(
         signer: String::new(),
         signature: String::new(),
     };
-    sign_closure(&mut closure);
+    sign_closure(&mut closure)?;
     let request = json!({
         "operation_ref": operation_ref,
         "branch_id": "release",
@@ -122,26 +127,27 @@ pub fn fixtures_naming_material(
     let request_path = root.join("request.json");
     let authority_path = root.join("authority.json");
     let closure_path = root.join("closure.json");
-    write(&request_path, request);
-    write_authority(&authority_path, &authority);
-    write(&closure_path, serde_json::to_value(&closure).expect("closure json"));
-    (signer_hex, request_path, authority_path, closure_path)
+    write(&request_path, request)?;
+    write_authority(&authority_path, &authority)?;
+    let closure_value = serde_json::to_value(&closure).map_err(|err| fail("closure json", err))?;
+    write(&closure_path, closure_value)?;
+    Ok((signer_hex, request_path, authority_path, closure_path))
 }
 
 /// Re-signs the grant at `path` with `admitted`.
-pub fn resign_authority(path: &Path, admitted: bool) {
-    let mut authority = read_authority(path);
+pub fn resign_authority(path: &Path, admitted: bool) -> TestResult {
+    let mut authority = read_authority(path)?;
     authority.admitted = admitted;
-    sign_authority(&mut authority);
-    write_authority(path, &authority);
+    sign_authority(&mut authority)?;
+    write_authority(path, &authority)
 }
 
 /// Edits the grant at `path` with `edit`, re-signs it, and writes it back.
-pub fn edit_authority(path: &Path, edit: impl FnOnce(&mut SignedPromotionAuthority)) {
-    let mut authority = read_authority(path);
+pub fn edit_authority(path: &Path, edit: impl FnOnce(&mut SignedPromotionAuthority)) -> TestResult {
+    let mut authority = read_authority(path)?;
     edit(&mut authority);
-    sign_authority(&mut authority);
-    write_authority(path, &authority);
+    sign_authority(&mut authority)?;
+    write_authority(path, &authority)
 }
 
 /// One operator grant derived from the promotion grant: its action, exact target, generation,
@@ -157,8 +163,8 @@ pub struct OperatorGrant<'a> {
 
 /// Writes to `target` the grant at `source` re-issued and re-signed by the trusted operator key
 /// as `grant`.
-pub fn write_operator_authority(source: &Path, target: &Path, grant: &OperatorGrant<'_>) {
-    let mut authority = read_authority(source);
+pub fn write_operator_authority(source: &Path, target: &Path, grant: &OperatorGrant<'_>) -> TestResult {
+    let mut authority = read_authority(source)?;
     authority.action = grant.action.to_string();
     authority.candidate_head = None;
     authority.reservation_ref = Some(grant.reservation_ref.to_string());
@@ -166,13 +172,15 @@ pub fn write_operator_authority(source: &Path, target: &Path, grant: &OperatorGr
     authority.generation = grant.generation;
     authority.admitted = grant.admitted;
     authority.nonce = nonce(grant.nonce_label);
-    sign_authority(&mut authority);
-    write_authority(target, &authority);
+    sign_authority(&mut authority)?;
+    write_authority(target, &authority)
 }
 
-pub fn resign_closure(path: &Path, complete: bool) {
-    let mut closure: SignedIntentClosure = serde_json::from_value(read(path)).expect("closure document");
+pub fn resign_closure(path: &Path, complete: bool) -> TestResult {
+    let mut closure: SignedIntentClosure =
+        serde_json::from_value(read(path)?).map_err(|err| fail("closure document", err))?;
     closure.complete = complete;
-    sign_closure(&mut closure);
-    write(path, serde_json::to_value(&closure).expect("closure json"));
+    sign_closure(&mut closure)?;
+    let value = serde_json::to_value(&closure).map_err(|err| fail("closure json", err))?;
+    write(path, value)
 }

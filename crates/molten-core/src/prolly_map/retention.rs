@@ -33,7 +33,8 @@ pub fn plan_gc(
     }
     let mut reachable = BTreeSet::new();
     let mut pending = roots.iter().chain(pins).cloned().collect::<Vec<_>>();
-    let mut diagnostics = Vec::new();
+    let diagnostic_capacity = all_nodes.len().saturating_add(roots.len()).saturating_add(pins.len());
+    let mut diagnostics = Vec::with_capacity(diagnostic_capacity);
     let mut is_complete = true;
     while let Some(node_ref) = pending.pop() {
         if !reachable.insert(node_ref.as_str().to_string()) {
@@ -77,7 +78,8 @@ pub fn facts_from_snapshot(
 }
 
 fn validate_refs(all_nodes: &[NodeRef], roots: &[NodeRef], pins: &[NodeRef]) -> Vec<ProllyIssue> {
-    let mut issues = Vec::new();
+    let capacity = all_nodes.len().saturating_add(roots.len()).saturating_add(pins.len());
+    let mut issues = Vec::with_capacity(capacity);
     for node_ref in all_nodes.iter().chain(roots).chain(pins) {
         if !is_content_ref(node_ref.as_str()) {
             issues.push(ProllyIssue::MalformedReference(node_ref.as_str().to_string()));

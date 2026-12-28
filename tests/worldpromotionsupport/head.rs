@@ -14,17 +14,17 @@ use molten_core::world_head::WorldHeadTransitionPlan;
 
 use super::*;
 
-pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) {
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage");
-    let mut heads = LocalWorldHeadStore::open(&storage).expect("head store");
+pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) -> TestResult {
+    let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
+    let mut heads = LocalWorldHeadStore::open(&storage).map_err(|err| fail("head store", err))?;
     let state = WorldHeadState {
-        branch_id: WorldBranchId::new("release").expect("branch"),
+        branch_id: WorldBranchId::new("release").map_err(|err| fail("branch", err))?,
         branch_class: WorldBranchClass::Candidate,
-        head: WorldCommitRef::new(reference("active")).expect("head"),
+        head: WorldCommitRef::new(reference("active")).map_err(|err| fail("head", err))?,
         generation: 1,
         policy_ref: policy_ref.clone(),
     };
-    let claim_ref = WorldHeadClaimRef::new(reference("seed-claim")).expect("claim");
+    let claim_ref = WorldHeadClaimRef::new(reference("seed-claim")).map_err(|err| fail("claim", err))?;
     let plan = WorldHeadTransitionPlan {
         claim_ref: claim_ref.clone(),
         before: None,
@@ -33,7 +33,8 @@ pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) {
         choregraph_after_identity: reference("seed-choregraph"),
         currentness: WorldHeadCurrentnessClass::RelativeToObservedStore,
     };
-    let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement");
+    let statement_ref =
+        WorldHeadStatementRef::new(reference("seed-statement")).map_err(|err| fail("statement", err))?;
     let receipt = canonical_world_head_transition_receipt(&WorldHeadTransitionReceiptInput {
         decision: "admitted",
         plan: Some(&plan),
@@ -43,33 +44,39 @@ pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) {
         authority_ref: &reference("seed-authority"),
         issue_codes: &[],
     })
-    .expect("receipt");
+    .map_err(|err| fail("receipt", err))?;
+    let seed_authority = molten_core::world_head::WorldHeadAuthorityRef::new(reference("seed-authority"))
+        .map_err(|err| fail("authority", err))?;
     heads
         .apply_transition(&plan, &receipt, |_observed| {
             Ok(WorldHeadFreshAdmission {
                 authentication_passed: true,
                 authority: WorldHeadAuthorityObservation {
-                    authority_ref: molten_core::world_head::WorldHeadAuthorityRef::new(reference("seed-authority"))
-                        .expect("authority"),
+                    authority_ref: seed_authority.clone(),
                     policy_ref: policy_ref.clone(),
                     admitted: true,
                     observed_generation: 0,
                 },
             })
         })
-        .expect("seed");
+        .map_err(|err| fail("seed", err))?;
+    Ok(())
 }
 
-pub fn assert_unchanged(root: &DirectoryRoot) {
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage");
-    let store = LocalWorldPromotionStore::open(&storage).expect("store");
-    assert!(store.list_reservations().expect("reservations").is_empty());
-    let head = store.read_head(&WorldBranchId::new("release").expect("branch")).expect("head").expect("head");
+pub fn assert_unchanged(root: &DirectoryRoot) -> TestResult {
+    let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
+    let store = LocalWorldPromotionStore::open(&storage).map_err(|err| fail("store", err))?;
+    assert!(store.list_reservations().map_err(|err| fail("reservations", err))?.is_empty());
+    let branch = WorldBranchId::new("release").map_err(|err| fail("branch", err))?;
+    let head = store
+        .read_head(&branch)
+        .map_err(|err| fail("head", err))?
+        .ok_or_else(|| "missing head".to_string())?;
     assert_eq!(head.head.as_str(), reference("active"));
-    assert!(
-        storage
-            .existing_subdir(&RelativePath::parse("world-promotion/receipts").expect("path"))
-            .expect("dir")
-            .is_none_or(|dir| dir.list_entries().expect("entries").is_empty())
-    );
+    let receipts_path = RelativePath::parse("world-promotion/receipts").map_err(|err| fail("path", err))?;
+    let receipts_dir = storage.existing_subdir(&receipts_path).map_err(|err| fail("dir", err))?;
+    if let Some(dir) = receipts_dir {
+        assert!(dir.list_entries().map_err(|err| fail("entries", err))?.is_empty());
+    }
+    Ok(())
 }

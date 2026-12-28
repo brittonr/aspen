@@ -12,8 +12,7 @@
     molten_nightly,
     allow(
         tigerstyle::borrowed_argument_types,
-        tigerstyle::unbounded_collection_growth,
-        reason = "validated source, row, and diagnostic bounds constrain every mutable collection"
+        reason = "validated source and row validators borrow slice and vector views directly"
     )
 )]
 

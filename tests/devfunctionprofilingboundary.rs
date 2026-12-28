@@ -9,16 +9,8 @@
     reason = "the test walks a finite repository source tree without following links"
 )]
 #![allow(
-    tigerstyle::no_unwrap,
-    reason = "repository test setup failures must stop the test with their local context"
-)]
-#![allow(
     tigerstyle::non_trait_imports,
     reason = "filesystem and path modules are explicit test-shell dependencies"
-)]
-#![allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "the repository source tree and diagnostic sets bound these test-only vectors"
 )]
 
 use std::fs;
@@ -26,6 +18,7 @@ use std::path::Path;
 
 const FLUX_REVISION: &str = "2a1916465ae6649aebef3758233cfea98e5d33db";
 const PROFILER_TOKENS: &[&str] = &["flux_profiler", "flux-profiler", "#[timed", "enable_profiler"];
+const MAX_CORE_SOURCE_FILES: usize = 4_096;
 
 fn dependency_issues(cargo_manifest: &str, flake: &str) -> Vec<&'static str> {
     let required_cargo_fragments = [
@@ -36,7 +29,7 @@ fn dependency_issues(cargo_manifest: &str, flake: &str) -> Vec<&'static str> {
         "features = [\"disable-profiling\"]",
         FLUX_REVISION,
     ];
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(2);
     if required_cargo_fragments.iter().any(|fragment| !cargo_manifest.contains(fragment)) {
         issues.push("Cargo dependency is not pinned and optional");
     }
@@ -47,15 +40,15 @@ fn dependency_issues(cargo_manifest: &str, flake: &str) -> Vec<&'static str> {
 }
 
 fn core_placement_issues(files: &[(&str, &str)]) -> Vec<String> {
-    let mut issues = Vec::new();
-    for (path, source) in files {
-        for token in PROFILER_TOKENS {
-            if source.contains(token) {
-                issues.push(format!("{path} contains forbidden profiler token {token}"));
-            }
-        }
-    }
-    issues
+    files
+        .iter()
+        .flat_map(|(path, source)| {
+            PROFILER_TOKENS
+                .iter()
+                .filter(move |token| source.contains(**token))
+                .map(move |token| format!("{path} contains forbidden profiler token {token}"))
+        })
+        .collect()
 }
 
 fn capture_command_issues(document: &str) -> Vec<String> {
@@ -68,29 +61,34 @@ fn capture_command_issues(document: &str) -> Vec<String> {
         .collect()
 }
 
-fn collect_rust_files(root: &Path, files: &mut Vec<(String, String)>) {
+fn collect_rust_files(root: &Path, files: &mut Vec<(String, String)>) -> std::io::Result<()> {
     if !root.exists() {
-        return;
+        return Ok(());
     }
-    for entry in fs::read_dir(root).expect("read core directory") {
-        let path = entry.expect("read core entry").path();
+    for entry in fs::read_dir(root)? {
+        let path = entry?.path();
         if path.is_dir() {
-            collect_rust_files(&path, files);
+            collect_rust_files(&path, files)?;
         } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
-            files.push((path.display().to_string(), fs::read_to_string(&path).expect("read core source")));
+            if files.len() >= MAX_CORE_SOURCE_FILES {
+                return Err(std::io::Error::other("core source file limit exceeded"));
+            }
+            files.push((path.display().to_string(), fs::read_to_string(&path)?));
         }
     }
+    Ok(())
 }
 
 // r[verify dev_profiling.dependency]
 // r[verify dev_profiling.platform]
 // r[verify dev_profiling.verification]
 #[test]
-fn repository_uses_one_pinned_profiler_revision() {
+fn repository_uses_one_pinned_profiler_revision() -> std::io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cargo_manifest = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo manifest");
-    let flake = fs::read_to_string(root.join("flake.nix")).expect("read flake");
+    let cargo_manifest = fs::read_to_string(root.join("Cargo.toml"))?;
+    let flake = fs::read_to_string(root.join("flake.nix"))?;
     assert_eq!(dependency_issues(&cargo_manifest, &flake), Vec::<&str>::new());
+    Ok(())
 }
 
 // r[verify dev_profiling.dependency]
@@ -105,13 +103,14 @@ fn unpinned_or_mismatched_dependency_is_denied() {
 // r[verify dev_profiling.placement]
 // r[verify dev_profiling.verification]
 #[test]
-fn pure_cores_have_no_profiler_side_effects() {
+fn pure_cores_have_no_profiler_side_effects() -> std::io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut owned_files = Vec::new();
-    collect_rust_files(&root.join("crates/molten-core"), &mut owned_files);
-    collect_rust_files(&root.join("crates/aspen-core"), &mut owned_files);
+    let mut owned_files = Vec::with_capacity(MAX_CORE_SOURCE_FILES);
+    collect_rust_files(&root.join("crates/molten-core"), &mut owned_files)?;
+    collect_rust_files(&root.join("crates/aspen-core"), &mut owned_files)?;
     let borrowed_files: Vec<_> = owned_files.iter().map(|(path, source)| (path.as_str(), source.as_str())).collect();
     assert_eq!(core_placement_issues(&borrowed_files), Vec::<String>::new());
+    Ok(())
 }
 
 // r[verify dev_profiling.placement]
@@ -125,11 +124,11 @@ fn profiler_reference_in_a_pure_core_is_denied() {
 // r[verify dev_profiling.capture]
 // r[verify dev_profiling.verification]
 #[test]
-fn documented_capture_is_bounded() {
+fn documented_capture_is_bounded() -> std::io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let document =
-        fs::read_to_string(root.join("docs/development-function-profiling.md")).expect("read profiling guide");
+    let document = fs::read_to_string(root.join("docs/development-function-profiling.md"))?;
     assert_eq!(capture_command_issues(&document), Vec::<String>::new());
+    Ok(())
 }
 
 // r[verify dev_profiling.capture]

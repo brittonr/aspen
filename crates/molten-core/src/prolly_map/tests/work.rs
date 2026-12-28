@@ -38,9 +38,9 @@ fn small_build(profile: &ProllyProfile) -> MapBuild {
 }
 
 fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<MapEdit> {
-    let mut edits = Vec::new();
-    let mut touched = std::collections::BTreeSet::new();
     let count = 1 + generator.below(3);
+    let mut edits = Vec::with_capacity(count);
+    let mut touched = std::collections::BTreeSet::new();
     for _ in 0..count {
         let fill = b'b' + u8::try_from(generator.below(20)).expect("fill");
         let length = 1 + generator.below(SMALL_VALUE_BYTES * 2);

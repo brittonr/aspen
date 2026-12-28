@@ -52,8 +52,7 @@ pub fn classify_transactional_recovery(decision: PersistenceDecision) -> Recover
     molten_nightly,
     allow(
         tigerstyle::function_length,
-        tigerstyle::unbounded_collection_growth,
-        reason = "validated profile limits bound every map, set, result, schedule, and unsupported row in this assembly"
+        reason = "world fault conformance receipt assembly keeps structural validation and result aggregation in one pass"
     )
 )]
 pub fn build_world_fault_conformance_receipt(

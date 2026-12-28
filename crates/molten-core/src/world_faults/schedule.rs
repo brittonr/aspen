@@ -37,8 +37,7 @@ pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32
     molten_nightly,
     allow(
         tigerstyle::function_length,
-        tigerstyle::unbounded_collection_growth,
-        reason = "validated schedules bound maps, sets, diagnostics, and observations by WORLD_FAULT_STEPS_PER_SCHEDULE"
+        reason = "concurrent schedule evaluation validates observations and linearizations in one linear pass"
     )
 )]
 pub fn evaluate_concurrent_schedule(

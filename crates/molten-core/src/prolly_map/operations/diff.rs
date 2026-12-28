@@ -84,7 +84,9 @@ pub fn diff_maps_reference(
             selects_merge_winner: false,
         });
     }
-    let mut records = Vec::new();
+    let max_records = left_read.entries.len().saturating_add(right_read.entries.len());
+    let capacity = usize::try_from(profile.limits.max_diff_records).map_or(max_records, |limit| limit.min(max_records));
+    let mut records = Vec::with_capacity(capacity);
     let mut left_index = 0_usize;
     let mut right_index = 0_usize;
     while left_index < left_read.entries.len() || right_index < right_read.entries.len() {

@@ -81,7 +81,7 @@ pub fn admit_semantic_merge(class: SnapshotClass, roots_equal: bool) -> Result<(
 }
 
 pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<SnapshotIssue>> {
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(6);
     if request.children.is_empty() {
         issues.push(SnapshotIssue::EmptyClonePlan);
     }
@@ -90,7 +90,7 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
     }
     let mut overlays = BTreeSet::new();
     for child in &request.children {
-        if child.parent_ref != request.parent_ref {
+        if child.parent_ref != request.parent_ref && !issues.contains(&SnapshotIssue::ParentMismatch) {
             issues.push(SnapshotIssue::ParentMismatch);
         }
         let child_overlays = [
@@ -99,23 +99,25 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
             &child.disk_overlay,
             &child.endpoint_overlay,
         ];
-        if child_overlays.iter().any(|identity| identity.0.is_empty()) {
+        if child_overlays.iter().any(|identity| identity.0.is_empty())
+            && !issues.contains(&SnapshotIssue::PartialOverlaySet)
+        {
             issues.push(SnapshotIssue::PartialOverlaySet);
         }
         if child_overlays
             .iter()
             .any(|identity| identity.0.len() > MAX_OVERLAY_IDENTITY_BYTES || identity.0.chars().any(char::is_control))
+            && !issues.contains(&SnapshotIssue::InvalidOverlayIdentity)
         {
             issues.push(SnapshotIssue::InvalidOverlayIdentity);
         }
         for identity in child_overlays {
-            if !overlays.insert(identity.clone()) {
+            if !overlays.insert(identity.clone()) && !issues.contains(&SnapshotIssue::OverlayCollision) {
                 issues.push(SnapshotIssue::OverlayCollision);
             }
         }
     }
     issues.sort();
-    issues.dedup();
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 

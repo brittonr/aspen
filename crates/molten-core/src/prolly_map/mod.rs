@@ -8,13 +8,6 @@
         reason = "domain-qualified map and evidence types keep profile, node, oracle, and benchmark ownership explicit"
     )
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "validated profile limits bound entries, nodes, graph facts, diffs, and every collection-producing loop"
-    )
-)]
 
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]

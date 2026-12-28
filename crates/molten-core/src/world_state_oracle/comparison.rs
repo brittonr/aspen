@@ -52,7 +52,7 @@ pub fn compare_oracle_observations(
 }
 
 pub fn validate_oracle_comparison(comparison: &OracleComparison) -> Vec<OracleIssue> {
-    let mut issues = Vec::new();
+    let mut issues = Vec::with_capacity(5);
     if comparison.schema != ORACLE_COMPARISON_SCHEMA {
         issues.push(OracleIssue::SchemaMismatch);
     }

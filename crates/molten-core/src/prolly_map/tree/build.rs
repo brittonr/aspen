@@ -35,14 +35,16 @@ pub fn build_map(profile: &ProllyProfile, entries: &[SemanticEntry]) -> Result<M
     }
 
     let leaf_chunks = chunk_entries(profile, entries).map_err(|issue| vec![issue])?;
-    let mut blocks = BTreeMap::<String, EncodedBlock>::new();
     let mut level = Vec::with_capacity(leaf_chunks.len());
     for chunk in leaf_chunks {
         let block = encode_leaf(profile, &chunk)?;
         let range = range_for_entries(&chunk, &block)?;
-        blocks.insert(block.node_ref.as_str().to_string(), block.clone());
         level.push(LevelNode { range, block });
     }
+    let blocks = level
+        .iter()
+        .map(|node| (node.block.node_ref.as_str().to_string(), node.block.clone()))
+        .collect::<BTreeMap<_, _>>();
     finish_build(profile, entries, level, blocks)
 }
 
@@ -132,7 +134,7 @@ fn chunk_entries(profile: &ProllyProfile, entries: &[SemanticEntry]) -> Result<V
     if entries.is_empty() {
         return Ok(vec![Vec::new()]);
     }
-    let mut chunks = Vec::new();
+    let mut chunks = Vec::with_capacity(entries.len());
     let mut current = Vec::new();
     for entry in entries {
         let mut candidate = current.clone();
@@ -176,7 +178,7 @@ fn build_internal_level(
 }
 
 fn chunk_children(profile: &ProllyProfile, children: Vec<ChildRange>) -> Result<Vec<Vec<ChildRange>>, ProllyIssue> {
-    let mut groups = Vec::new();
+    let mut groups = Vec::with_capacity(children.len());
     let mut current = Vec::new();
     for child in children {
         let mut candidate = current.clone();

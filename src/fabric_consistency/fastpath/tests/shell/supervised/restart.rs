@@ -93,7 +93,9 @@ molten_fastpath_core::with_loopback_harness! {
         let (descriptor, decision) = loopback(&cluster);
         let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         wire.set_failing(true);
-        let mut phases = vec![supervisor.tick(&mut cluster.leader).await];
+        let max_phases = usize::try_from(super::super::rig::MAX_RESTARTS).map_or(1, |count| count.saturating_add(1));
+        let mut phases = Vec::with_capacity(max_phases);
+        phases.push(supervisor.tick(&mut cluster.leader).await);
         for _ in 0..super::super::rig::MAX_RESTARTS {
             super::super::rig::advance(super::super::rig::RESTART_WINDOW / 20);
             phases.push(supervisor.tick(&mut cluster.leader).await);

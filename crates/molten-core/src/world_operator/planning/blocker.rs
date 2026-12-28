@@ -9,13 +9,6 @@ const MAX_REQUIRED_OBSERVATIONS_PER_OPERATION: usize = 7;
 
 type ObservationRequirement = (WorldExpectedObservationKind, String, WorldWorkflowBlockerCode);
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "the blocked-id set is bounded by the validated MAX_WORLD_OPERATOR_OPERATIONS request limit"
-    )
-)]
 pub(super) fn plan_operations(
     request: &WorldWorkflowRequest,
     ordered: Vec<WorldOperationRequest>,

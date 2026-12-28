@@ -25,13 +25,6 @@ pub fn registered_world_mutation_names() -> Vec<String> {
 }
 
 // r[impl molten.world_faults.inventory]
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "the closed row and product-name sets are bounded by REQUIRED_WORLD_MUTATION_COUNT"
-    )
-)]
 pub fn validate_world_mutation_inventory(
     inventory: &WorldMutationInventory,
     product_mutations: &[String],
@@ -80,13 +73,6 @@ pub fn validate_world_mutation_inventory(
     issues
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::unbounded_collection_growth,
-        reason = "phase and negative-case loops are bounded by closed enum inventories"
-    )
-)]
 fn validate_required_contract(row: &WorldMutationContract, issues: &mut Vec<WorldFaultIssue>) {
     for phase in FaultPhase::ALL {
         if !row.required_phases.contains(&phase) {
