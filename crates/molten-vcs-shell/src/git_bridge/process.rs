@@ -1,0 +1,118 @@
+use std::io::Read;
+use std::path::Path;
+use std::path::PathBuf;
+use std::process::Command;
+use std::process::Stdio;
+
+use molten_vcs_core::validate_git_oid;
+
+use crate::store::VcsStoreError;
+use crate::store::reject_if_symlink;
+
+pub(super) const MAX_GIT_META_BYTES: usize = 16 * 1024 * 1024;
+const MAX_STDERR_BYTES: usize = 64 * 1024;
+
+pub(super) fn peel_tag_to_commit(git_dir: &Path, tag_oid: &str) -> Result<String, VcsStoreError> {
+    let peeled_spec = format!("{tag_oid}^{{commit}}");
+    let out = run_git(git_dir, &["rev-parse", "--verify", &peeled_spec], 256)?;
+    let oid = String::from_utf8_lossy(&out).trim().to_string();
+    validate_git_oid(&oid)?;
+    Ok(oid)
+}
+
+pub(super) fn resolve_git_dir(path: &Path) -> Result<PathBuf, VcsStoreError> {
+    reject_if_symlink(path)?;
+    let dot_git = path.join(".git");
+    if dot_git.is_dir() {
+        reject_if_symlink(&dot_git)?;
+        return Ok(dot_git);
+    }
+    if path.join("HEAD").is_file() && path.join("objects").is_dir() {
+        return Ok(path.to_path_buf());
+    }
+    Err(VcsStoreError::InvalidData {
+        context: format!("resolve git dir {}", path.display()),
+        message: "path is neither a Git working tree nor a bare Git repository".to_string(),
+    })
+}
+
+/// Executes `git` safely without shell interpolation and with bounded stdout/stderr reads.
+pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u8>, VcsStoreError> {
+    let mut cmd = Command::new("git");
+    cmd.env("GIT_TERMINAL_PROMPT", "0")
+        .arg("--git-dir")
+        .arg(git_dir)
+        .arg("--no-replace-objects")
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = cmd.spawn().map_err(|err| VcsStoreError::Io {
+        context: format!("spawn git {args:?}"),
+        message: err.to_string(),
+    })?;
+
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+
+    let (stdout_res, stderr_buf): (Result<Vec<u8>, VcsStoreError>, Vec<u8>) = std::thread::scope(|scope| {
+        let stderr_handle = scope.spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut stderr) = stderr_pipe {
+                // Drain up to MAX_STDERR_BYTES into `buf`, then discard any excess bytes so
+                // the child process can never block on a full stderr pipe.
+                let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
+                let _ = limited.read_to_end(&mut buf);
+                let mut sink = std::io::sink();
+                let _ = std::io::copy(&mut stderr, &mut sink);
+            }
+            buf
+        });
+
+        let stdout_res = (|| -> Result<Vec<u8>, VcsStoreError> {
+            let mut stdout_buf = Vec::new();
+            if let Some(stdout) = stdout_pipe {
+                let mut limited = stdout.take((max_stdout as u64).saturating_add(1));
+                limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
+                    context: format!("read git stdout {args:?}"),
+                    message: err.to_string(),
+                })?;
+                if stdout_buf.len() > max_stdout {
+                    let _ = child.kill();
+                    return Err(VcsStoreError::OutputLimitExceeded {
+                        program: "git",
+                        limit_bytes: max_stdout,
+                    });
+                }
+            }
+            Ok(stdout_buf)
+        })();
+
+        let stderr_buf = stderr_handle.join().unwrap_or_default();
+        (stdout_res, stderr_buf)
+    });
+
+    let stdout_buf = match stdout_res {
+        Ok(buf) => buf,
+        Err(err) => {
+            let _ = child.wait();
+            return Err(err);
+        }
+    };
+
+    let status = child.wait().map_err(|err| VcsStoreError::Io {
+        context: format!("wait git {args:?}"),
+        message: err.to_string(),
+    })?;
+
+    if !status.success() {
+        return Err(VcsStoreError::SubprocessFailed {
+            program: "git",
+            args: args.iter().map(|s| (*s).to_string()).collect(),
+            status: status.code(),
+            stderr: String::from_utf8_lossy(&stderr_buf).trim().to_string(),
+        });
+    }
+    Ok(stdout_buf)
+}

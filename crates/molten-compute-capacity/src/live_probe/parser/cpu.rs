@@ -1,0 +1,189 @@
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use super::super::CpuCoreBank;
+use super::super::CpuCoreKind;
+use super::super::CpuTopology;
+use super::super::snapshot::CpuSysfsEntry;
+use super::super::snapshot::HostSysfsSnapshot;
+use super::sanitize_token;
+
+pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
+    let architecture = sanitize_token(&snapshot.architecture, "unknown-linux");
+    let (cpuinfo_procs, cpuinfo_model, cpuinfo_flags, cpuinfo_parts, is_apple_impl) = parse_cpuinfo(&snapshot.cpuinfo);
+    let logical_cores = u32::try_from(snapshot.cpu_entries.len()).unwrap_or(u32::MAX).max(cpuinfo_procs).max(1);
+    let physical_cores = count_physical_cores(&snapshot.cpu_entries, logical_cores);
+    let dt_compat = snapshot.device_tree_compatible.as_deref().unwrap_or("");
+    let is_apple_silicon = is_apple_impl || dt_compat.to_ascii_lowercase().contains("apple,");
+    let model_name = resolve_cpu_model(&cpuinfo_model, dt_compat, &architecture);
+    let has_amx = detect_amx(&architecture, &cpuinfo_flags, is_apple_silicon);
+    let banks = build_cpu_banks(&snapshot.cpu_entries, &cpuinfo_parts, logical_cores);
+
+    CpuTopology {
+        architecture,
+        logical_cores,
+        physical_cores,
+        model_name,
+        banks,
+        has_amx,
+    }
+}
+
+fn parse_cpuinfo(text: &str) -> (u32, String, BTreeSet<String>, BTreeMap<u32, String>, bool) {
+    let mut processors = 0_u32;
+    let mut current_proc: Option<u32> = None;
+    let mut model = String::new();
+    let mut flags = BTreeSet::new();
+    let mut parts = BTreeMap::new();
+    let mut is_apple_impl = false;
+
+    for line in text.lines() {
+        let Some((raw_key, raw_val)) = line.split_once(':') else {
+            continue;
+        };
+        let key = raw_key.trim();
+        let val = raw_val.trim();
+        match key {
+            "processor" => {
+                processors = processors.saturating_add(1);
+                current_proc = val.parse::<u32>().ok();
+            }
+            "model name" | "Model" | "Hardware" if model.is_empty() && !val.is_empty() => {
+                model = val.to_string();
+            }
+            "flags" | "Features" => {
+                for tok in val.split_whitespace() {
+                    flags.insert(tok.to_ascii_lowercase());
+                }
+            }
+            "CPU implementer" if val.eq_ignore_ascii_case("0x61") => {
+                is_apple_impl = true;
+            }
+            "CPU part" => {
+                if let Some(pid) = current_proc {
+                    parts.insert(pid, val.to_ascii_lowercase());
+                }
+            }
+            _ => {}
+        }
+    }
+    (processors, model, flags, parts, is_apple_impl)
+}
+
+fn count_physical_cores(entries: &[CpuSysfsEntry], logical_cores: u32) -> u32 {
+    let mut distinct_cores = BTreeSet::new();
+    for entry in entries {
+        if let Some(list) = entry.core_cpus_list.as_deref()
+            && !list.is_empty()
+        {
+            distinct_cores.insert(list);
+        }
+    }
+    if distinct_cores.is_empty() {
+        logical_cores
+    } else {
+        u32::try_from(distinct_cores.len()).unwrap_or(logical_cores)
+    }
+}
+
+fn resolve_cpu_model(cpuinfo_model: &str, dt_compat: &str, arch: &str) -> String {
+    if !cpuinfo_model.is_empty() {
+        return cpuinfo_model.to_string();
+    }
+    let dt_lower = dt_compat.to_ascii_lowercase();
+    if dt_lower.contains("t6022") || dt_lower.contains("m2-ultra") {
+        return String::from("Apple M2 Ultra");
+    }
+    if dt_lower.contains("apple,") {
+        return String::from("Apple Silicon");
+    }
+    format!("Generic {arch} CPU")
+}
+
+fn detect_amx(arch: &str, flags: &BTreeSet<String>, is_apple_silicon: bool) -> bool {
+    if flags.contains("amx_tile") || flags.contains("amx_bf16") || flags.contains("amx_int8") || flags.contains("amx") {
+        return true;
+    }
+    arch.starts_with("aarch64") && is_apple_silicon
+}
+
+fn build_cpu_banks(
+    entries: &[CpuSysfsEntry],
+    cpuinfo_parts: &BTreeMap<u32, String>,
+    logical_cores: u32,
+) -> Vec<CpuCoreBank> {
+    if entries.is_empty() {
+        return vec![CpuCoreBank {
+            kind: CpuCoreKind::Homogeneous,
+            cluster_id: Some(0),
+            cpu_ids: (0..logical_cores).collect(),
+            max_freq_khz: None,
+            capacity: None,
+        }];
+    }
+
+    let max_cap = entries.iter().filter_map(|e| e.cpu_capacity).max();
+    let min_cap = entries.iter().filter_map(|e| e.cpu_capacity).min();
+    let has_asymmetric_cap = matches!((min_cap, max_cap), (Some(lo), Some(hi)) if lo < hi);
+
+    let max_freq = entries.iter().filter_map(|e| e.max_freq_khz).max();
+    let min_freq = entries.iter().filter_map(|e| e.max_freq_khz).min();
+    let has_asymmetric_freq = matches!((min_freq, max_freq), (Some(lo), Some(hi)) if lo < hi);
+
+    let mut banks: Vec<CpuCoreBank> = Vec::new();
+    for entry in entries {
+        let kind = classify_core_kind(entry, cpuinfo_parts, has_asymmetric_cap, max_cap, has_asymmetric_freq, max_freq);
+        let should_merge = banks.last().is_some_and(|prev| {
+            prev.kind == kind
+                && prev.cluster_id == entry.cluster_id
+                && prev.cpu_ids.last().is_some_and(|&last_id| last_id.saturating_add(1) == entry.cpu_id)
+        });
+        if should_merge {
+            if let Some(prev) = banks.last_mut() {
+                prev.cpu_ids.push(entry.cpu_id);
+            }
+        } else {
+            banks.push(CpuCoreBank {
+                kind,
+                cluster_id: entry.cluster_id,
+                cpu_ids: vec![entry.cpu_id],
+                max_freq_khz: entry.max_freq_khz,
+                capacity: entry.cpu_capacity,
+            });
+        }
+    }
+    banks
+}
+
+fn classify_core_kind(
+    entry: &CpuSysfsEntry,
+    cpuinfo_parts: &BTreeMap<u32, String>,
+    has_asymmetric_cap: bool,
+    max_cap: Option<u32>,
+    has_asymmetric_freq: bool,
+    max_freq: Option<u64>,
+) -> CpuCoreKind {
+    if has_asymmetric_cap && let (Some(cap), Some(hi)) = (entry.cpu_capacity, max_cap) {
+        return if cap < hi {
+            CpuCoreKind::Efficiency
+        } else {
+            CpuCoreKind::Performance
+        };
+    }
+    if has_asymmetric_freq && let (Some(freq), Some(hi)) = (entry.max_freq_khz, max_freq) {
+        return if freq < hi {
+            CpuCoreKind::Efficiency
+        } else {
+            CpuCoreKind::Performance
+        };
+    }
+    if let Some(part) = cpuinfo_parts.get(&entry.cpu_id) {
+        if matches!(part.as_str(), "0x022" | "0x024" | "0x028" | "0x032" | "0x038" | "0x048") {
+            return CpuCoreKind::Efficiency;
+        }
+        if matches!(part.as_str(), "0x023" | "0x025" | "0x029" | "0x033" | "0x039" | "0x049") {
+            return CpuCoreKind::Performance;
+        }
+    }
+    CpuCoreKind::Homogeneous
+}
