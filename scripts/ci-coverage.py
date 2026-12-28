@@ -93,23 +93,30 @@ FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
     "ambient_env",
     "ambient_random",
     "ambiguous_params",
+    "bool_naming",
     "catch_all_on_enum",
     "concrete_construction_in_core",
     "explicit_defaults",
     "foreign_enum_catch_all",
+    "function_length",
     "ignored_result",
+    "large_enum_variant",
     "no_panic",
     "no_unwrap",
     "numeric_units",
+    "owned_cow",
     "platform_dependent_cast",
     "raw_arithmetic_overflow",
+    "renamed_imports",
     "sentinel_fallback",
     "state_machine_exhaustiveness",
+    "too_many_arguments",
+    "too_many_parameters",
     "unbounded_collection_growth",
     "unchecked_narrowing",
     "usize_in_public_api",
 )
-SUPPRESSION_LINT_PREFIXES = ("tigerstyle", "octet")
+SUPPRESSION_LINT_PREFIXES = ("tigerstyle", "octet", "clippy")
 # Reviewed crates exempt from crate-level `#![forbid(unsafe_code)]` because they host narrow FFI
 # boundaries while enforcing per-module `#[forbid(unsafe_code)]` on all non-FFI modules.
 UNSAFE_FORBID_EXEMPT_CRATES: frozenset[str] = frozenset({"molten-spacewasm"})

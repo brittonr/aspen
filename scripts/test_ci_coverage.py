@@ -689,6 +689,37 @@ class ForbiddenSuppressionsTests(Fixture):
             (1, ["forbidden-suppression:src/lib.rs:1:concrete_construction_in_core"]),
         )
 
+    def test_wave5_tigerstyle_and_clippy_lints_banned_by_default(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            (
+                "#[allow(tigerstyle::bool_naming)]\n"
+                "#[allow(tigerstyle::function_length)]\n"
+                "#[allow(tigerstyle::renamed_imports)]\n"
+                "#[allow(tigerstyle::too_many_parameters)]\n"
+                "#[allow(clippy::large_enum_variant)]\n"
+                "#[allow(clippy::owned_cow)]\n"
+                "#[allow(clippy::too_many_arguments)]\n"
+                "pub fn f() {}\n"
+            ),
+        )
+        self.assertEqual(
+            self.check(),
+            (
+                1,
+                [
+                    "forbidden-suppression:src/lib.rs:1:bool_naming",
+                    "forbidden-suppression:src/lib.rs:2:function_length",
+                    "forbidden-suppression:src/lib.rs:3:renamed_imports",
+                    "forbidden-suppression:src/lib.rs:4:too_many_parameters",
+                    "forbidden-suppression:src/lib.rs:5:large_enum_variant",
+                    "forbidden-suppression:src/lib.rs:6:owned_cow",
+                    "forbidden-suppression:src/lib.rs:7:too_many_arguments",
+                ],
+            ),
+        )
+
 
 class ForbidUnsafeTests(Fixture):
     def check(self) -> tuple[int, list[str]]:
