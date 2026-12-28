@@ -33,6 +33,7 @@
         python3 scripts/ci-coverage.py hegel-coverage
         python3 scripts/ci-coverage.py nextest-scope
         python3 scripts/ci-coverage.py release-overflow
+        python3 scripts/ci-coverage.py forbidden-suppressions
         python3 scripts/test_safety_suppressions.py
         python3 scripts/safety-suppressions.py --source-snapshot
         touch "$out"

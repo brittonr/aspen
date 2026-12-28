@@ -1,3 +1,7 @@
 [octet]
 disabled_lints = []
 nominal_domain_mode = "deny"
+core_source_scopes = [
+  "crates/molten-composition-core/src",
+  "crates/molten-runtime-admission-core/src",
+]

@@ -25,6 +25,9 @@ Subcommands (each exits 1 with one diagnostic per line on stderr when it denies)
                          finding. Every workspace member must also be in `[workspace.metadata.octet]
                          default_scope`, which plain `cargo octet check`, the strict source gate and the
                          startup binding read.
+  forbidden-suppressions Workspace Rust sources contain no `#[allow(...)]`/`#![allow(...)]`/
+                         `#[expect(...)]`/`#![expect(...)]` attribute suppressing a bug-class lint locked at
+                         zero across the workspace.
 
 r[impl molten.testing.ci_workspace_member_coverage]
 r[impl molten.testing.feature_and_ignore_ci_accounting]
@@ -81,6 +84,40 @@ FEATURE_CRATE_CFG = re.compile(r"^\s*#!\[cfg\((?!not\()(?P<predicate>[^\]]*\bfea
 FEATURE_DISPOSITIONS = ("ignored-inventory", "environment-blocked")
 OCTET_INDEX_LINE = re.compile(
     r"^\s*F\d+\s+(?P<lint>[a-z_]+)\s+(?P<crate>[A-Za-z0-9_-]+)\s+(?P<file>\S+?):(?P<line>\d+)\s*$"
+)
+# Tier 1/2/3 bug-class lints locked at zero suppressions across workspace Rust sources.
+# Keep sorted; append newly burned-down lints (e.g., `no_unwrap`, `unbounded_collection_growth`)
+# once they reach zero across the workspace.
+FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
+    "ambient_env",
+    "ambient_random",
+    "ambiguous_params",
+    "catch_all_on_enum",
+    "foreign_enum_catch_all",
+    "ignored_result",
+    "no_panic",
+    "numeric_units",
+    "platform_dependent_cast",
+    "raw_arithmetic_overflow",
+    "sentinel_fallback",
+    "state_machine_exhaustiveness",
+    "unchecked_narrowing",
+    "usize_in_public_api",
+)
+SUPPRESSION_LINT_PREFIXES = ("tigerstyle", "octet")
+RUST_TOKEN = re.compile(
+    r"(?P<ws>[ \t\r\n]+)"
+    r"|(?P<line_comment>//[^\n]*)"
+    r"|(?P<block_comment>/\*)"
+    r'|(?P<raw_str>(?:b|c)?r(?P<hashes>#*)")'
+    r'|(?P<str_start>(?:b|c)?")'
+    r"|(?P<char>b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]+\}|.)|[^'\\])')"
+    r"|(?P<lifetime>'[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<raw_ident>r#[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<ident>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<coloncolon>::)"
+    r"|(?P<punct>[#!\[\](){},=]|.)",
+    re.DOTALL,
 )
 
 
@@ -667,6 +704,256 @@ def octet_clean(root: Path, artifacts: Path, scope: list[str]) -> list[str]:
     return diagnostics + [f"octet-finding:{finding}" for finding in findings]
 
 
+def workspace_rust_files(root: Path) -> list[Path]:
+    """All workspace Rust source files (`src/`, `tests/`, and `[workspace] members` crates)."""
+    manifest_path = root / "Cargo.toml"
+    if not manifest_path.is_file():
+        return list(rust_files(root))
+    members = tomllib.loads(manifest_path.read_text()).get("workspace", {}).get("members")
+    if not members:
+        return list(rust_files(root))
+    resolved_root = root.resolve()
+    files: set[Path] = set()
+    for member in members:
+        directories = sorted(root.glob(member)) if any(mark in member for mark in "*?[") else [root / member]
+        for directory in directories:
+            if not (directory / "Cargo.toml").is_file():
+                continue
+            if directory.resolve() == resolved_root:
+                for top in ("src", "tests"):
+                    base = root / top
+                    if base.is_dir():
+                        files.update(path for path in base.rglob("*.rs") if "target" not in path.parts)
+            else:
+                files.update(path for path in directory.rglob("*.rs") if "target" not in path.parts)
+    return sorted(files, key=lambda path: path.relative_to(root).as_posix())
+
+
+def rust_tokens(text: str) -> list[tuple[str, str, int]]:
+    """Tokenize Rust source into `(kind, value, 1-based line)`, skipping comments and preserving literals."""
+    tokens: list[tuple[str, str, int]] = []
+    index, length, line = 0, len(text), 1
+    while index < length:
+        match = RUST_TOKEN.match(text, index)
+        if match is None:
+            if text[index] == "\n":
+                line += 1
+            index += 1
+            continue
+        kind = match.lastgroup
+        value = match.group(0)
+        if kind == "ws":
+            line += value.count("\n")
+            index = match.end()
+        elif kind == "line_comment":
+            index = match.end()
+        elif kind == "block_comment":
+            depth = 1
+            pos = match.end()
+            while pos < length and depth > 0:
+                if text.startswith("/*", pos):
+                    depth += 1
+                    pos += 2
+                elif text.startswith("*/", pos):
+                    depth -= 1
+                    pos += 2
+                else:
+                    if text[pos] == "\n":
+                        line += 1
+                    pos += 1
+            index = pos
+        elif kind == "raw_str":
+            closing = '"' + "#" * len(match.group("hashes"))
+            end = text.find(closing, match.end())
+            end = length if end < 0 else end + len(closing)
+            tokens.append(("str", text[index:end], line))
+            line += text.count("\n", index, end)
+            index = end
+        elif kind == "str_start":
+            pos = match.end()
+            start_line = line
+            while pos < length:
+                ch = text[pos]
+                if ch == "\\":
+                    if pos + 1 < length and text[pos + 1] == "\n":
+                        line += 1
+                    pos += 2
+                elif ch == '"':
+                    pos += 1
+                    break
+                else:
+                    if ch == "\n":
+                        line += 1
+                    pos += 1
+            tokens.append(("str", text[index:pos], start_line))
+            index = pos
+        elif kind in ("char", "lifetime"):
+            line += value.count("\n")
+            index = match.end()
+        elif kind == "raw_ident":
+            tokens.append(("ident", value.removeprefix("r#"), line))
+            index = match.end()
+        elif kind == "ident":
+            tokens.append(("ident", value, line))
+            index = match.end()
+        elif kind == "coloncolon":
+            tokens.append(("coloncolon", "::", line))
+            index = match.end()
+        else:
+            if value == "\n":
+                line += 1
+            elif value in "#![](){},=":
+                tokens.append((value, value, line))
+            index = match.end()
+    return tokens
+
+
+def split_top_level(tokens: list[tuple[str, str, int]], separator: str = ",") -> list[list[tuple[str, str, int]]]:
+    """Split `tokens` on `separator` outside nested `(...)`, `[...]`, `{...}`."""
+    parts: list[list[tuple[str, str, int]]] = []
+    current: list[tuple[str, str, int]] = []
+    depth = 0
+    for token in tokens:
+        kind = token[0]
+        if kind in ("(", "[", "{"):
+            depth += 1
+        elif kind in (")", "]", "}"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and kind == separator:
+            parts.append(current)
+            current = []
+            continue
+        current.append(token)
+    if current:
+        parts.append(current)
+    return parts
+
+
+def has_balanced_outer_parens(tokens: list[tuple[str, str, int]]) -> bool:
+    """True when `tokens[1]` is `(` and its matching `)` is the final token `tokens[-1]`."""
+    if len(tokens) < 3 or tokens[1][0] != "(" or tokens[-1][0] != ")":
+        return False
+    depth = 0
+    for index in range(1, len(tokens)):
+        kind = tokens[index][0]
+        if kind in ("(", "[", "{"):
+            depth += 1
+        elif kind in (")", "]", "}"):
+            depth -= 1
+            if depth == 0:
+                return index == len(tokens) - 1
+    return False
+
+
+def parse_suppression_lint(tokens: list[tuple[str, str, int]]) -> tuple[int, str] | None:
+    """Return `(line, lint_name)` for `lint` or `tigerstyle::lint`/`octet::lint`, skipping `key = value`."""
+    if not tokens or any(kind == "=" for kind, _, _ in tokens):
+        return None
+    index = 1 if tokens[0][0] == "coloncolon" else 0
+    segments: list[tuple[str, int]] = []
+    while index < len(tokens):
+        kind, value, line = tokens[index]
+        if kind != "ident":
+            return None
+        segments.append((value, line))
+        index += 1
+        if index < len(tokens):
+            if tokens[index][0] != "coloncolon":
+                return None
+            index += 1
+            if index == len(tokens):
+                return None
+    if len(segments) == 1:
+        return segments[0][1], segments[0][0]
+    if len(segments) == 2 and segments[0][0] in SUPPRESSION_LINT_PREFIXES:
+        return segments[1][1], segments[1][0]
+    return None
+
+
+def extract_attribute_suppressions(meta: list[tuple[str, str, int]]) -> list[tuple[int, str]]:
+    """Extract `(line, lint_name)` from `allow(...)`, `expect(...)`, and nested `cfg_attr(..., ...)`."""
+    if not meta or meta[0][0] != "ident" or not has_balanced_outer_parens(meta):
+        return []
+    head = meta[0][1]
+    inner = meta[2:-1]
+    if head in ("allow", "expect"):
+        found: list[tuple[int, str]] = []
+        for item in split_top_level(inner):
+            parsed = parse_suppression_lint(item)
+            if parsed is not None:
+                found.append(parsed)
+        return found
+    if head == "cfg_attr":
+        found = []
+        for argument in split_top_level(inner)[1:]:
+            found.extend(extract_attribute_suppressions(argument))
+        return found
+    return []
+
+
+def find_suppressions(text: str) -> list[tuple[int, str]]:
+    """Return `(line, lint_name)` for every `#[allow]`/`#![allow]`/`#[expect]`/`#![expect]` in Rust `text`."""
+    tokens = rust_tokens(text)
+    found: list[tuple[int, str]] = []
+    index, total = 0, len(tokens)
+    while index < total:
+        if tokens[index][0] != "#":
+            index += 1
+            continue
+        cursor = index + 1
+        if cursor < total and tokens[cursor][0] == "!":
+            cursor += 1
+        if cursor >= total or tokens[cursor][0] != "[":
+            index += 1
+            continue
+        start = cursor + 1
+        depth = 1
+        cursor = start
+        while cursor < total and depth > 0:
+            kind = tokens[cursor][0]
+            if kind in ("[", "(", "{"):
+                depth += 1
+            elif kind in ("]", ")", "}"):
+                depth -= 1
+            cursor += 1
+        if depth == 0:
+            found.extend(extract_attribute_suppressions(tokens[start : cursor - 1]))
+            index = cursor
+        else:
+            index += 1
+    return found
+
+
+def normalize_forbidden_lints(lints: list[str] | None) -> tuple[str, ...]:
+    if not lints:
+        return FORBIDDEN_SUPPRESSIONS
+    selected: list[str] = []
+    for raw in lints:
+        for item in raw.split(","):
+            name = item.strip()
+            if not name:
+                continue
+            for prefix in SUPPRESSION_LINT_PREFIXES:
+                name = name.removeprefix(f"{prefix}::")
+            selected.append(name)
+    return tuple(sorted(set(selected))) if selected else FORBIDDEN_SUPPRESSIONS
+
+
+def forbidden_suppressions(root: Path, lints: list[str] | None = None) -> list[str]:
+    """Diagnose `forbidden-suppression:<relpath>:<line>:<lint>` across workspace Rust sources."""
+    banned = set(normalize_forbidden_lints(lints))
+    diagnostics: list[str] = []
+    for path in workspace_rust_files(root):
+        text = path.read_text(errors="replace")
+        if not any(lint in text for lint in banned):
+            continue
+        relative = path.relative_to(root).as_posix()
+        for line, lint in find_suppressions(text):
+            if lint in banned:
+                diagnostics.append(f"forbidden-suppression:{relative}:{line}:{lint}")
+    return diagnostics
+
+
 def parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -695,6 +982,12 @@ def parser() -> argparse.ArgumentParser:
     octet = commands.add_parser("octet-clean")
     octet.add_argument("--artifacts", type=Path, required=True)
     octet.add_argument("--scope", default="", help="comma-separated packages the run must select with -p")
+    suppressions = commands.add_parser("forbidden-suppressions")
+    suppressions.add_argument(
+        "--lint",
+        action="append",
+        help="lint name(s) to check (repeatable or comma-separated); defaults to FORBIDDEN_SUPPRESSIONS",
+    )
     return parser
 
 
@@ -715,6 +1008,8 @@ def main(argv: list[str]) -> int:
         return fail(feature_tests(arguments))
     if arguments.command == "hegel-coverage":
         return fail(hegel_coverage(root, arguments.junit))
+    if arguments.command == "forbidden-suppressions":
+        return fail(forbidden_suppressions(root, arguments.lint))
     scope = [member for member in arguments.scope.split(",") if member]
     return fail(octet_clean(root, arguments.artifacts, scope))
 

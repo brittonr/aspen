@@ -513,5 +513,143 @@ class OctetCleanTests(Fixture):
             self.check(artifacts)
 
 
+class ForbiddenSuppressionsTests(Fixture):
+    def check(self, *extra: str) -> tuple[int, list[str]]:
+        return run("--root", str(self.root), "forbidden-suppressions", *extra)
+
+    def test_forbidden_list_is_sorted_and_clean_fixture_passes(self):
+        self.assertEqual(coverage.FORBIDDEN_SUPPRESSIONS, tuple(sorted(coverage.FORBIDDEN_SUPPRESSIONS)))
+        self.assertGreater(len(coverage.FORBIDDEN_SUPPRESSIONS), 0)
+        write(self.root, "src/lib.rs", "#![allow(dead_code)]\npub fn clean() -> u32 { 1 }\n")
+        write(self.root, "crates/molten-core/src/lib.rs", "#[allow(unused_variables)]\npub fn core_fn() {}\n")
+        write(self.root, "tests/smoke.rs", "#[test]\nfn ok() {}\n")
+        self.assertEqual(self.check(), (0, []))
+
+    def test_single_line_allow_denies(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            "#[allow(tigerstyle::sentinel_fallback)]\npub fn fallback() -> u32 { 0 }\n",
+        )
+        self.assertEqual(self.check(), (1, ["forbidden-suppression:src/lib.rs:1:sentinel_fallback"]))
+
+    def test_multiline_inner_allow_with_reason_denies(self):
+        write(
+            self.root,
+            "crates/molten-core/src/lib.rs",
+            """\
+            #![allow(
+                tigerstyle::ignored_result,
+                reason = "excuse"
+            )]
+            pub fn f() {}
+            """,
+        )
+        self.assertEqual(
+            self.check(), (1, ["forbidden-suppression:crates/molten-core/src/lib.rs:2:ignored_result"])
+        )
+
+    def test_expect_octet_prefix_and_bare_lint_names_deny(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            """\
+            #[expect(tigerstyle::no_panic)]
+            pub fn a() {}
+            #[allow(octet::catch_all_on_enum)]
+            pub fn b() {}
+            #[allow(raw_arithmetic_overflow)]
+            pub fn c() {}
+            #![expect(
+                foreign_enum_catch_all,
+                reason = "temporary"
+            )]
+            """,
+        )
+        self.assertEqual(
+            self.check(),
+            (
+                1,
+                [
+                    "forbidden-suppression:src/lib.rs:1:no_panic",
+                    "forbidden-suppression:src/lib.rs:3:catch_all_on_enum",
+                    "forbidden-suppression:src/lib.rs:5:raw_arithmetic_overflow",
+                    "forbidden-suppression:src/lib.rs:8:foreign_enum_catch_all",
+                ],
+            ),
+        )
+
+    def test_cfg_attr_and_multi_lint_attributes_deny(self):
+        write(
+            self.root,
+            "tests/integration.rs",
+            """\
+            #[cfg_attr(test, allow(tigerstyle::ambient_env))]
+            #[allow(dead_code, tigerstyle::unchecked_narrowing, reason = "still forbidden")]
+            fn helper() {}
+            """,
+        )
+        self.assertEqual(
+            self.check(),
+            (
+                1,
+                [
+                    "forbidden-suppression:tests/integration.rs:1:ambient_env",
+                    "forbidden-suppression:tests/integration.rs:2:unchecked_narrowing",
+                ],
+            ),
+        )
+
+    def test_comments_strings_and_char_literals_do_not_false_positive(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            """\
+            // #[allow(tigerstyle::no_panic)]
+            /// #[expect(tigerstyle::sentinel_fallback)]
+            /* outer /* inner #[allow(raw_arithmetic_overflow)] */ #[allow(tigerstyle::ignored_result)] */
+            #[allow(dead_code, reason = "not #[allow(tigerstyle::no_panic)]")]
+            pub fn literals<'a>(_x: &'a str) -> (&'static str, &'static str, char, char) {
+                let s = "#[allow(tigerstyle::no_panic)]";
+                let r = r#"#[expect(octet::catch_all_on_enum)]"#;
+                let _b = br##"#[allow(tigerstyle::ambient_random)]"##;
+                (s, r, '#', '"')
+            }
+            """,
+        )
+        self.assertEqual(self.check(), (0, []))
+
+    def test_suppression_after_comments_strings_and_lifetimes_is_still_caught(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            """\
+            pub fn first<'a>(x: &'a str) -> char {
+                let _s = "quote \\" #[allow(tigerstyle::no_panic)]";
+                let _r = r#"#[allow(tigerstyle::no_panic)]"#;
+                let _c = '"';
+                let _h = '#';
+                x.chars().next().unwrap_or('a')
+            }
+            /* nested /* comment */ still comment */
+            #[allow(
+                // comment mentioning tigerstyle::no_panic
+                tigerstyle::numeric_units,
+            )]
+            pub fn second() {}
+            """,
+        )
+        self.assertEqual(self.check(), (1, ["forbidden-suppression:src/lib.rs:11:numeric_units"]))
+
+    def test_lint_flag_overrides_and_non_workspace_crates_are_ignored(self):
+        write(self.root, "src/lib.rs", "#[allow(tigerstyle::no_unwrap)]\npub fn f() {}\n")
+        write(self.root, "crates/aspen-stray/src/lib.rs", "#[allow(tigerstyle::no_panic)]\npub fn stray() {}\n")
+        self.assertEqual(self.check(), (0, []))
+        self.assertEqual(
+            self.check("--lint", "tigerstyle::no_unwrap"),
+            (1, ["forbidden-suppression:src/lib.rs:1:no_unwrap"]),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
