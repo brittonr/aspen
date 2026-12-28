@@ -42,7 +42,7 @@ repos:
 
       - id: cargo-octet-check
         name: cargo octet check
-        entry: sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
+        entry: nix develop --no-write-lock-file --command sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
         language: system
         pass_filenames: false
         stages:
