@@ -1512,7 +1512,7 @@ dependencies = [
 [[package]]
 name = "crunch-wasm-component-core"
 version = "0.1.0"
-source = "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#dd2bebab894688d07e7a29c75c1437f4ecc120df"
+source = "git+https://github.com/OnixResearch/mantle.git?rev=e051ce408dc06629d8eb819c3696eaf38faff90f#e051ce408dc06629d8eb819c3696eaf38faff90f"
 dependencies = [
  "blake3",
  "serde",
@@ -4337,7 +4337,7 @@ dependencies = [
 [[package]]
 name = "mantle-wasm-consumer-verifier"
 version = "0.1.0"
-source = "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#dd2bebab894688d07e7a29c75c1437f4ecc120df"
+source = "git+https://github.com/OnixResearch/mantle.git?rev=e051ce408dc06629d8eb819c3696eaf38faff90f#e051ce408dc06629d8eb819c3696eaf38faff90f"
 dependencies = [
  "blake3",
  "bounded-tree-cap",

@@ -224,7 +224,7 @@ hmac = { version = "=0.12.1", optional = true }
 time = { version = "=0.3.47", features = ["formatting", "macros"], optional = true }
 hardened-wasmtime-runtime = { git = "https://seed.radicle.garden/z3hRCegTsS8jpJVgxYfb9psEzxHpG.git", rev = "57c834dfd0da2f092e2cbbd0e48bb60b61e2d06e", version = "0.1.0" }
 hardened-wasmtime-shell = { git = "https://seed.radicle.garden/z3hRCegTsS8jpJVgxYfb9psEzxHpG.git", rev = "57c834dfd0da2f092e2cbbd0e48bb60b61e2d06e", version = "0.1.0" }
-mantle-wasm-consumer-verifier = { git = "https://github.com/OnixResearch/mantle.git", rev = "dd2bebab894688d07e7a29c75c1437f4ecc120df", version = "0.1.0" }
+mantle-wasm-consumer-verifier = { git = "https://github.com/OnixResearch/mantle.git", rev = "e051ce408dc06629d8eb819c3696eaf38faff90f", version = "0.1.0" }
 molten-core = { path = "crates/molten-core" }
 molten-node-host = { path = "crates/molten-node-host" }
 molten-preserves-core = { path = "crates/molten-preserves-core" }
