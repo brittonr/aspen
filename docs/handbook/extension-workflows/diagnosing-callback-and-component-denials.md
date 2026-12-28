@@ -69,7 +69,7 @@ For invalid output, investigate the canonical payload producer. For fuel exhaust
 - [Native host contract](../../native-system-extension-host.md)
 - [Component runtime contract](../../wasm-component-runtime.md)
 - [Pure callback dispatch](../../../crates/molten-core/src/system_extension/routing.rs)
-- [Native result admission](../../../src/system_extension/native_host/parts/executor/admit.rs)
+- [Native result admission](../../../src/system_extension/native_host/executor/admit.rs)
 - [Independent callback producer](../../../src/bin/molten-native-extension-fixture.rs)
 - [Native wire and publication tests](../../../src/system_extension/native_host/tests/mod.rs)
 - [Provider-output and process failure cases](../../../tests/nativesystemextension/outputgate.rs)

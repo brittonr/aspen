@@ -366,13 +366,13 @@ in
           tools/ast-grep/runtime-authority/fixtures/negative/tests/adversarial_store_setup.rs \
           > "$TMPDIR/negative.json"
         ast-grep scan --rule "$rule" --json=compact \
-          crates/molten-artifacts/src/parts/mod \
+          crates/molten-artifacts/src/bounds.rs \
           src/chunk/store.rs \
           src/chunk/store \
           src/retention \
           crates/molten-retention-core/src \
-          src/remote/parts/dataspace \
-          src/iroh/parts/exchange \
+          src/remote/dataspace \
+          src/iroh/exchange \
           > "$TMPDIR/converted.json"
         touch "$out"
       '';
@@ -397,17 +397,17 @@ in
           > "$TMPDIR/negative.json"
         ast-grep scan --rule "$rule" --json=compact \
           src/test/support.rs \
-          src/test/parts/support/p000/body.rs \
-          src/test/parts/support/p001/body.rs \
-          src/test/parts/support/p002/body.rs \
+          src/test/workspace.rs \
+          src/test/bridge.rs \
+          src/test/tests.rs \
           crates/molten-cli/src/main/tests/ops/helpers.rs \
           crates/molten-local-materialization/src/local_store/tests.rs \
           src/chunk/store/tests/mod.rs \
           src/retention/tests/verdicts.rs \
           src/retention/tests/screening/forgery.rs \
-          src/remote/parts/dataspace/tests/m000/p001/body.rs \
-          src/iroh/parts/exchange/tests/m000/p001/body.rs \
-          src/evidence/parts/chain/tests/m000/p003/body.rs \
+          src/remote/dataspace/tests/workspace.rs \
+          src/iroh/exchange/tests/support.rs \
+          src/evidence/chain/tests/support.rs \
           src/node/daemon/tests/lifecycle/startup.rs \
           src/node/daemon/tests/lifecycle/mailbox.rs \
           src/node/daemon/tests/lifecycle/looping.rs \
@@ -449,8 +449,8 @@ in
         guard="$src/scripts/check-test-fixture-callers.sh"
         bash "$guard" "$src"
         planted="$TMPDIR/planted"
-        mkdir -p "$planted/crates/molten-octet/src/parts/gate/p002" "$planted/src/rewrites" "$planted/tests"
-        cp "$src/crates/molten-octet/src/parts/gate/p002/body.rs" "$planted/crates/molten-octet/src/parts/gate/p002/body.rs"
+        mkdir -p "$planted/crates/molten-octet/src/gate" "$planted/src/rewrites" "$planted/tests"
+        cp "$src/crates/molten-octet/src/gate/evaluate.rs" "$planted/crates/molten-octet/src/gate/evaluate.rs"
         printf '%s\n' 'fn t() { molten::quality::synthetic_clean_octet_gate_receipt_for_tests(); }' \
           > "$planted/tests/allowed.rs"
         bash "$guard" "$planted"
@@ -571,8 +571,8 @@ in
           src/node/daemon.rs \
           src/node/daemon \
           src/node/ingress \
-          src/node/parts/identity/p001/body.rs \
-          src/node/parts/identity/p004/body.rs \
+          src/node/identity/outcomes.rs \
+          src/node/identity/storage.rs \
           src/job/dag/admission/gatekeeping.rs \
           src/job/dag/execution/launches.rs \
           src/job/dag/execution/targeting.rs \
@@ -585,8 +585,8 @@ in
         ast-grep scan --rule "$reacquisition_rule" --json=compact \
           src/node/daemon \
           src/node/ingress \
-          src/node/parts/identity/p001/body.rs \
-          src/node/parts/identity/p004/body.rs \
+          src/node/identity/outcomes.rs \
+          src/node/identity/storage.rs \
           src/job/dag/admission/gatekeeping.rs \
           src/job/dag/execution/launches.rs \
           src/job/dag/execution/targeting.rs \
@@ -624,8 +624,8 @@ in
           src/retention/rehearsal.rs \
           crates/molten-cli/src/cli/ops/dogfood/archive.rs \
           crates/molten-cli/src/cli/ops/dogfood/io.rs \
-          src/operator/parts/dogfood/p008/body.rs \
-          src/operator/parts/dogfood/p021/body.rs \
+          src/operator/dogfood/storage.rs \
+          src/operator/dogfood/staging.rs \
           > "$TMPDIR/converted.json"
         touch "$out"
       '';
@@ -646,11 +646,11 @@ in
         adapters=(
           crates/molten-fabric-membership/src/adapters.rs
           crates/molten-fabric-time/src/adapters.rs
-          crates/molten-fabric-time/src/parts/adapters
+          crates/molten-fabric-time/src/adapters
           crates/molten-fabric-transport/src/adapters.rs
-          crates/molten-fabric-transport/src/parts/adapters
+          crates/molten-fabric-transport/src/adapters
           crates/molten-fabric-durability/src/adapters.rs
-          crates/molten-fabric-durability/src/parts/adapters
+          crates/molten-fabric-durability/src/adapters
         )
         ports=(
           crates/molten-fabric-membership/src/ports.rs

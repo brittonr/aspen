@@ -82,7 +82,7 @@ owning port; it is a locator, not transferable authority. Concrete delivery reje
 a token unless the same occurrence is currently Ready with committed active/Ready
 accounting. A cancelled, blocked, selected or reused slot cannot consume an old token.
 
-[`ThreadSchedulerWakeAdapter`](../crates/molten-fabric-time/src/parts/adapters/p003/body.rs) prepares
+[`ThreadSchedulerWakeAdapter`](../crates/molten-fabric-time/src/adapters/schedulers.rs) prepares
 the exact occurrence-qualified target and checks the committed token before unpark.
 `SimulationSchedulerWakeAdapter` independently buffers bounded tokens. `drain_next`
 returns a token; consumers call `SchedulerRuntime::resolve_wake` against current

@@ -8,7 +8,7 @@ The [pure module boundary](../../../crates/molten-core/src/fabric_transport/mod.
 
 The core can determine that a scoped handle belongs to the wrong generation, that a deadline has been reached, or that a session prevents listener cleanup. It cannot dial an endpoint, verify that a process actually terminated, or discover whether a remote application durably committed a message. Those observations require shell mechanisms and, where applicable, additional evidence contracts.
 
-Both the deterministic adapter and the Iroh adapter invoke this command algebra and canonicalize its result before installing the next state. The [adapter implementation](../../../crates/molten-fabric-transport/src/parts/adapters/p000/body.rs) also exposes explicit fault injection in the deterministic shell. That establishes a shared transition vocabulary; it does not establish that simulation reproduces every timing, buffering, or failure mode of live Iroh.
+Both the deterministic adapter and the Iroh adapter invoke this command algebra and canonicalize its result before installing the next state. The [adapter implementation](../../../crates/molten-fabric-transport/src/adapters/sim.rs) also exposes explicit fault injection in the deterministic shell. That establishes a shared transition vocabulary; it does not establish that simulation reproduces every timing, buffering, or failure mode of live Iroh.
 
 ## Readiness is composed before publication
 
@@ -49,6 +49,6 @@ No automatic retry, consensus, durable delivery, or exactly-once semantics emerg
 - [Iroh ALPN routing registry](../../iroh-alpn-routing-registry.md)
 - [Pure transport module boundary](../../../crates/molten-core/src/fabric_transport/mod.rs)
 - [Drain and cleanup transition laws](../../../crates/molten-core/src/fabric_transport/transition/registry.rs)
-- [Deterministic adapter and fault observations](../../../crates/molten-fabric-transport/src/parts/adapters/p000/body.rs)
+- [Deterministic adapter and fault observations](../../../crates/molten-fabric-transport/src/adapters/sim.rs)
 - [Cross-process listener readiness and close](../../../crates/molten-fabric-transport/src/cross_process/iroh/shell/core/listener.rs)
 - [Transport drain tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

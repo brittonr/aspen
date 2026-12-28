@@ -10,8 +10,8 @@ files:
   - src/node/daemon.rs
   - src/node/daemon/**/*.rs
   - src/node/ingress/*.rs
-  - src/node/parts/identity/p001/body.rs
-  - src/node/parts/identity/p004/body.rs
+  - src/node/identity/outcomes.rs
+  - src/node/identity/storage.rs
   - src/job/dag/admission/gatekeeping.rs
   - src/job/dag/execution/launches.rs
   - src/job/dag/execution/targeting.rs

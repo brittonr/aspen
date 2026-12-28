@@ -8,17 +8,17 @@ metadata:
   non_claim: structural-test-isolation-only
 files:
   - src/test/support.rs
-  - src/test/parts/support/p000/body.rs
-  - src/test/parts/support/p001/body.rs
-  - src/test/parts/support/p002/body.rs
+  - src/test/workspace.rs
+  - src/test/bridge.rs
+  - src/test/tests.rs
   - crates/molten-cli/src/main/tests/ops/helpers.rs
   - crates/molten-local-materialization/src/local_store/tests.rs
   - src/chunk/store/tests/mod.rs
   - src/retention/tests/verdicts.rs
   - src/retention/tests/screening/forgery.rs
-  - src/remote/parts/dataspace/tests/m000/p001/body.rs
-  - src/iroh/parts/exchange/tests/m000/p001/body.rs
-  - src/evidence/parts/chain/tests/m000/p003/body.rs
+  - src/remote/dataspace/tests/workspace.rs
+  - src/iroh/exchange/tests/support.rs
+  - src/evidence/chain/tests/support.rs
   - src/node/daemon/tests/lifecycle/startup.rs
   - src/node/daemon/tests/lifecycle/mailbox.rs
   - src/node/daemon/tests/lifecycle/looping.rs

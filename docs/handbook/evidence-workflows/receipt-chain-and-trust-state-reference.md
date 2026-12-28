@@ -66,7 +66,7 @@ Chain segment verification defaults to rejecting unexpected forks; the diagnosti
 - [Handbook](../README.md)
 - [Evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
 - [Proof workflow](../../proof-workflow.md)
-- [Ledger public operations](../../../src/ledger/parts/mod/p000/body.rs)
+- [Ledger public operations](../../../src/ledger/store.rs)
 - [Chain types](../../../crates/molten-evidence-proof-core/src/chain/model/terms.rs)
 - [Chain verification effects](../../../crates/molten-evidence-proof-core/src/chain/inspection/audit.rs)
 - [Provenance types](../../../crates/molten-evidence-proof-core/src/origin/model.rs)

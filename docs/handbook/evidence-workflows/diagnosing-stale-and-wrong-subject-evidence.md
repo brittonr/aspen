@@ -57,7 +57,7 @@ Listing reads and rehashes recognized content files; corruption can stop the inv
 - [Handbook](../README.md)
 - [Proof workflow](../../proof-workflow.md)
 - [Evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Ledger negative tests](../../../src/ledger/parts/mod/tests/m000/p000/body.rs)
+- [Ledger negative tests](../../../src/ledger/tests/core.rs)
 - [Wrong-subject provenance fixture](../../../src/lineage_meta/tests/evaluation.rs)
 - [Provenance matching](../../../crates/molten-evidence-proof-core/src/origin/admission.rs)
 - [Build binding and thresholds](../../../crates/molten-evidence-proof-core/src/origin/linkage.rs)

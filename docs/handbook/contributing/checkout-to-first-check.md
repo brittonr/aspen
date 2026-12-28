@@ -2,7 +2,7 @@
 
 Mode: Walkthrough
 
-This walkthrough follows one real source path: the asynchronous workspace-export test in `src/test/parts/support/p002/body.rs`. It is a modest first contribution exercise because its inputs, filesystem effects, assertions, and cleanup owner can all be inspected. It does not start a node, require operator authority, or turn fixture bytes into production evidence. Return to the [Handbook](../README.md).
+This walkthrough follows one real source path: the asynchronous workspace-export test in `src/test/tests.rs`. It is a modest first contribution exercise because its inputs, filesystem effects, assertions, and cleanup owner can all be inspected. It does not start a node, require operator authority, or turn fixture bytes into production evidence. Return to the [Handbook](../README.md).
 
 **Execution status:** the commands below are source-checked, not executed for this guide. A prior Nix shell attempt in the authoring environment failed on an unsupported `git+rad` input. That is an environment blocker, not a failing workspace test; no passing runtime result is claimed.
 
@@ -24,7 +24,7 @@ The observable boundary is successful shell initialization. If input evaluation 
 
 The library declares a test-only `test_support` module with `#[path = "test/support.rs"]`. That file includes three source parts. Construction and export live in `p000`; bridge and validation helpers live in `p001`; behavior tests live in `p002`.
 
-Find `async_workspace_survives_yield_and_exports_selected_artifact` in the [checked-in tests](../../../src/test/parts/support/p002/body.rs). This is the concrete exercise, not a proposed test. Reading the include chain matters: a physical directory named `test/parts/support` is not itself the Rust test-name prefix.
+Find `async_workspace_survives_yield_and_exports_selected_artifact` in the [checked-in tests](../../../src/test/tests.rs). This is the concrete exercise, not a proposed test. Reading the include chain matters: a physical directory named `test/parts/support` is not itself the Rust test-name prefix.
 
 The test creates two independent workspaces with logical labels `async_source` and `async_destination`. The first provides a state root; the second provides an output root. Neither caller chooses a predictable host temporary directory.
 
@@ -38,7 +38,7 @@ Its returned `ArtifactExportReceipt` contains logical paths and a BLAKE3 referen
 
 ## 4. Select only this behavior
 
-After the environment prerequisite succeeds, run the focused library test. Source provenance: the package/library declarations in [Cargo.toml](../../../Cargo.toml), test-only module in [src/lib.rs](../../../src/lib.rs), [include chain](../../../src/test/support.rs), and the exact function in [the test source](../../../src/test/parts/support/p002/body.rs). Cargo test is the documented [development fallback](../../../README.md#development). Not executed here:
+After the environment prerequisite succeeds, run the focused library test. Source provenance: the package/library declarations in [Cargo.toml](../../../Cargo.toml), test-only module in [src/lib.rs](../../../src/lib.rs), [include chain](../../../src/test/support.rs), and the exact function in [the test source](../../../src/test/tests.rs). Cargo test is the documented [development fallback](../../../README.md#development). Not executed here:
 
 ```sh
 cargo test -p molten --lib async_workspace_survives_yield_and_exports_selected_artifact
@@ -58,6 +58,6 @@ For a useful first-check note, record the checkout identity, toolchain, exact co
 - [Development instructions](../../../README.md#development)
 - [Test workspace authority](../../test-workspace-authority.md)
 - [Workspace lifetime theory](../../technical/engineering/test-workspace-lifetime-and-authority.md)
-- [Workspace construction and export implementation](../../../src/test/parts/support/p000/body.rs)
-- [Workspace behavior tests](../../../src/test/parts/support/p002/body.rs)
+- [Workspace construction and export implementation](../../../src/test/workspace.rs)
+- [Workspace behavior tests](../../../src/test/tests.rs)
 - [Reproducible dependency policy](../../reproducible-dependencies.md)

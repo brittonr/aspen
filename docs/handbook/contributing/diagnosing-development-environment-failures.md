@@ -38,7 +38,7 @@ Classify the earliest failing boundary before changing the checkout. A fetch fai
 
 **Symptom:** a successful exit or profile report is offered as proof for behavior that is absent from the selected tests.
 
-**Discriminating evidence:** inspect package and target selection, then the test-name filter. `fast-core` selects matching names inside `package(molten)`, not every member of the workspace. The export test in the [workspace test source](../../../src/test/parts/support/p002/body.rs) is not selected merely because its helper is foundational.
+**Discriminating evidence:** inspect package and target selection, then the test-name filter. `fast-core` selects matching names inside `package(molten)`, not every member of the workspace. The export test in the [workspace test source](../../../src/test/tests.rs) is not selected merely because its helper is foundational.
 
 **Safe next action:** use the exact package, library target, and existing test name from [the focused-test guide](choosing-a-focused-test.md). Observe selection as well as completion. A feature-gated integration test additionally requires its declared feature; do not assume it participated in a default run.
 
@@ -48,7 +48,7 @@ Classify the earliest failing boundary before changing the checkout. A fetch fai
 
 **Symptom:** the test fails before its meaningful input is written, or the child-process bridge reports an I/O error.
 
-**Discriminating evidence:** [construction](../../../src/test/parts/support/p000/body.rs) obtains a capability temporary directory and immediately derives a diagnostic host path. The [Unix implementation](../../../src/test/parts/support/p001/body.rs) reads `/proc/self/fd/<descriptor>`; non-Unix explicitly returns `Unsupported`. On Unix without a usable descriptor path, the actual filesystem error propagates. This is a source-review qualification to the governing document's broader unsupported-host wording, not a reproduced portability bug.
+**Discriminating evidence:** [construction](../../../src/test/workspace.rs) obtains a capability temporary directory and immediately derives a diagnostic host path. The [Unix implementation](../../../src/test/bridge.rs) reads `/proc/self/fd/<descriptor>`; non-Unix explicitly returns `Unsupported`. On Unix without a usable descriptor path, the actual filesystem error propagates. This is a source-review qualification to the governing document's broader unsupported-host wording, not a reproduced portability bug.
 
 **Safe next action:** distinguish workspace construction from source ownership rejection. Keep the host/environment failure separate from the test's intended behavioral assertion. For a substituted source root, `PermissionDenied` is instead the expected boundary exercised by `wrong_workspace_and_invalid_export_are_denied`.
 
@@ -67,6 +67,6 @@ Read the denial as a consistency failure, not a request to bypass the validator.
 - [Dependency cohort companion](../../technical/engineering/dependency-cohorts-and-reproducible-builds.md)
 - [Workspace authority](../../test-workspace-authority.md)
 - [Workspace lifetime companion](../../technical/engineering/test-workspace-lifetime-and-authority.md)
-- [Host bridge implementation](../../../src/test/parts/support/p001/body.rs)
+- [Host bridge implementation](../../../src/test/bridge.rs)
 - [Toolchain file](../../../rust-toolchain.toml)
 - [Nextest configuration](../../../.config/nextest.toml)

@@ -316,18 +316,18 @@ in
         type_path='(?:[A-Za-z_][A-Za-z0-9_]*::)*'
         test "$(rg -l 'pub trait NativeCallbackValuePort' src/system_extension/native_host | wc -l)" -eq 1
         require_literal 'NativeCallbackValuePort' src/system_extension/native_host/materialization.rs
-        require_literal '.materialize(' src/system_extension/native_host/executor.rs src/system_extension/native_host/parts/executor
-        require_literal '.publish(' src/system_extension/native_host/executor.rs src/system_extension/native_host/parts/executor
+        require_literal '.materialize(' src/system_extension/native_host/executor.rs src/system_extension/native_host/executor
+        require_literal '.publish(' src/system_extension/native_host/executor.rs src/system_extension/native_host/executor
         # r[verify molten.system_extension.native_host.effect_completion_value]
         if ! rg -Pq "\bmaterialized_output\s*:\s*Option\s*<\s*$type_path""NativeCallbackValue\s*>" \
-          src/system_extension/canonical.rs src/system_extension/parts/canonical; then
+          src/system_extension/canonical.rs src/system_extension/canonical; then
           echo 'canonical effect completion no longer carries an optional materialized NativeCallbackValue' >&2
           exit 1
         fi
         require_literal 'molten.system-extension.effect-completion.v2' crates/molten-core/src/system_extension/mod.rs
-        require_literal 'admit_materialized_effect_output' src/system_extension/native_host/service.rs src/system_extension/native_host/parts/service
-        require_literal 'ExecutionFabricPort' src/system_extension/native_host/executor.rs src/system_extension/native_host/parts/executor
-        require_literal 'NativeHostJournal' src/system_extension/native_host/journal.rs src/system_extension/native_host/parts/journal
+        require_literal 'admit_materialized_effect_output' src/system_extension/native_host/service.rs src/system_extension/native_host/service
+        require_literal 'ExecutionFabricPort' src/system_extension/native_host/executor.rs src/system_extension/native_host/executor
+        require_literal 'NativeHostJournal' src/system_extension/native_host/journal.rs src/system_extension/native_host/journal
         require_literal 'molten-native-extension-fixture' Cargo.toml
         touch "$out"
       '';
@@ -2052,7 +2052,7 @@ in
           --node-evidence "$vm/node-evidence.preserves" --test-run "$vm/test-run.preserves" \
           --log "$vm/run.txt" --caveat 'synthetic negative input' --out "$vm/shard.preserves" \
           > runs/boundary-negative.log 2>&1 || status=$?
-        receipt "$boundary" negative src/nixos/vm/parts/validation/p008/body.rs "$status" runs/boundary-negative.log \
+        receipt "$boundary" negative src/nixos/vm/validation/shardrun.rs "$status" runs/boundary-negative.log \
           "$vm/shard.preserves" boundary-negative --argv shard-run
         status=0
         molten test nixos-vm aggregate --topology-ref "$(file_ref "$vm/topology.preserves")" \
@@ -2060,7 +2060,7 @@ in
           --required-shard-id nixos-vm-synthetic --shard "$vm/shard.preserves" \
           --caveat 'synthetic negative input' --out "$vm/aggregate.preserves" \
           > runs/aggregate-negative.log 2>&1 || status=$?
-        receipt "$aggregate" negative src/nixos/vm/parts/validation/p009/body.rs "$status" runs/aggregate-negative.log \
+        receipt "$aggregate" negative src/nixos/vm/validation/aggregate.rs "$status" runs/aggregate-negative.log \
           "$vm/aggregate.preserves" aggregate-negative --argv aggregate
 
         molten test traceability scan --root source --requirement "$boundary" --requirement "$aggregate" \

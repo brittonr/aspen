@@ -20,7 +20,7 @@ Use [Cargo.toml](../../../Cargo.toml) to identify the package and target. A root
 
 For the workspace example, [src/lib.rs](../../../src/lib.rs) maps `test_support` to [src/test/support.rs](../../../src/test/support.rs), which includes the behavior tests. That route distinguishes a Rust test from the application's separate `molten test` command family. No application CLI command is required for this example.
 
-Source provenance: [root library target](../../../Cargo.toml), [exact negative test](../../../src/test/parts/support/p002/body.rs), and the [Cargo test fallback](../../../README.md#development). Not executed here:
+Source provenance: [root library target](../../../Cargo.toml), [exact negative test](../../../src/test/tests.rs), and the [Cargo test fallback](../../../README.md#development). Not executed here:
 
 ```sh
 cargo test -p molten --lib wrong_workspace_and_invalid_export_are_denied
@@ -32,7 +32,7 @@ The observable acceptance is not simply a successful process exit. Confirm that 
 
 If ownership validation changes, retain a positive control that exports from the legitimate source into a separately owned output root. Otherwise a change that rejects all exports could satisfy the denial test while breaking consumers.
 
-Source provenance: [the positive export test](../../../src/test/parts/support/p002/body.rs), [package target](../../../Cargo.toml), and [development runner guidance](../../../README.md#development). Not executed here:
+Source provenance: [the positive export test](../../../src/test/tests.rs), [package target](../../../Cargo.toml), and [development runner guidance](../../../README.md#development). Not executed here:
 
 ```sh
 cargo test -p molten --lib async_workspace_survives_yield_and_exports_selected_artifact
@@ -65,4 +65,4 @@ For proof-affecting work, follow [proof workflow](../../proof-workflow.md): stat
 - [Workspace lifetime companion](../../technical/engineering/test-workspace-lifetime-and-authority.md)
 - [Proof workflow](../../proof-workflow.md)
 - [Nextest configuration](../../../.config/nextest.toml)
-- [Concrete workspace tests](../../../src/test/parts/support/p002/body.rs)
+- [Concrete workspace tests](../../../src/test/tests.rs)

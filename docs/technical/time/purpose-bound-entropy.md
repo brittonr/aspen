@@ -22,7 +22,7 @@ This property concerns output bytes, not identical evidence histories. The two-r
 
 Production admission forbids both deterministic seed fields. `consume_production_entropy` accepts externally supplied secret bytes, verifies their exact requested count, and advances the same position accounting. The pure core neither opens a device nor judges the cryptographic quality of supplied bytes.
 
-The Unix `OperatingSystemEntropySource` opens `/dev/urandom` and uses `read_exact`; failures propagate. The non-Unix branch reports that no admitted source is available. There is no deterministic fallback in this adapter ([production adapter](../../../crates/molten-fabric-time/src/parts/adapters/p002/body.rs)). This is a specific implementation path, not a claim about every possible `CryptographicEntropySource` implementation.
+The Unix `OperatingSystemEntropySource` opens `/dev/urandom` and uses `read_exact`; failures propagate. The non-Unix branch reports that no admitted source is available. There is no deterministic fallback in this adapter ([production adapter](../../../crates/molten-fabric-time/src/adapters/faults.rs)). This is a specific implementation path, not a claim about every possible `CryptographicEntropySource` implementation.
 
 Ordering matters when assessing resource behavior: `ProductionEntropyAdapter::draw` allocates and fills the requested buffer before invoking core consumption validation. Consequently, core rejection does not itself prove that no shell allocation or entropy read happened. The extension request-admission boundary is relevant to an end-to-end review; it should not be mentally replaced by the later pure validation step.
 
@@ -45,7 +45,7 @@ Suggested checks include split draws across eight-byte boundaries, exhaustion by
 - [Entropy admission and metadata](../../../crates/molten-core/src/fabric_time/randomness/mod.rs)
 - [Entropy draws and stream generation](../../../crates/molten-core/src/fabric_time/randomness/sampling.rs)
 - [System-extension capability and byte-envelope checks](../../../crates/molten-fabric-time/src/shell.rs)
-- [Production entropy shell](../../../crates/molten-fabric-time/src/parts/adapters/p002/body.rs)
+- [Production entropy shell](../../../crates/molten-fabric-time/src/adapters/faults.rs)
 - [Canonical entropy event](../../../crates/molten-fabric-time/src/canonical/events.rs)
 - [Entropy regression tests](../../../crates/molten-core/src/fabric_time/tests/seeding.rs)
 - [Technical companion](../README.md)

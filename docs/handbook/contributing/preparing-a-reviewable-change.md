@@ -47,7 +47,7 @@ The governing migration is scoped. Do not claim every historical helper has alre
 
 ## Worked review case: export ownership
 
-Suppose a patch changes the source ownership check in `export_selected`. A reviewable submission points to the [implementation](../../../src/test/parts/support/p000/body.rs), the positive asynchronous export test, and `wrong_workspace_and_invalid_export_are_denied` in [the tests](../../../src/test/parts/support/p002/body.rs). It explains that the positive fixture copies literal `receipt` bytes to a separate workspace's output, while the negative case rejects a foreign source with `PermissionDenied`.
+Suppose a patch changes the source ownership check in `export_selected`. A reviewable submission points to the [implementation](../../../src/test/workspace.rs), the positive asynchronous export test, and `wrong_workspace_and_invalid_export_are_denied` in [the tests](../../../src/test/tests.rs). It explains that the positive fixture copies literal `receipt` bytes to a separate workspace's output, while the negative case rejects a foreign source with `PermissionDenied`.
 
 The review should reject “canonical receipt verified” as a description of that fixture: the payload is not a canonical Preserves receipt. The test checks a BLAKE3 prefix, not an independently recomputed digest. This narrower, accurate claim is more useful than overstating a passing assertion.
 
@@ -67,6 +67,6 @@ Canonical Preserves plus BLAKE3 define relevant product identities, not Rust lay
 - [Reproducible dependencies](../../reproducible-dependencies.md)
 - [Test workspace authority](../../test-workspace-authority.md)
 - [Workspace lifetime companion](../../technical/engineering/test-workspace-lifetime-and-authority.md)
-- [Export implementation](../../../src/test/parts/support/p000/body.rs)
-- [Workspace behavior tests](../../../src/test/parts/support/p002/body.rs)
+- [Export implementation](../../../src/test/workspace.rs)
+- [Workspace behavior tests](../../../src/test/tests.rs)
 - [Nextest profiles](../../../.config/nextest.toml)

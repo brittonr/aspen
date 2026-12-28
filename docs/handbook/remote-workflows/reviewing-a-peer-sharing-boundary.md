@@ -9,7 +9,7 @@ This document is source-checked, not a runtime verification report. No commands 
 ## Identify the actual boundary
 
 - [ ] Is the reviewed path reproduction-bundle exchange, chain-segment exchange, gossip delivery, inventory pull, locator admission, or DAG synchronization? Attach its entry function and caller. Reject a review that silently substitutes the local exchange fixture for a live deployment.
-- [ ] Are pure validation, local filesystem effects, and live transport effects labeled separately? The [local bundle helper](../../../src/iroh/parts/exchange/p000/body.rs) performs storage effects even though no live peer participates.
+- [ ] Are pure validation, local filesystem effects, and live transport effects labeled separately? The [local bundle helper](../../../src/iroh/exchange/repro.rs) performs storage effects even though no live peer participates.
 - [ ] Does the integration name who owns destination paths, expected references, trust context, and receiver policy? A peer's announcement must not choose these implicitly for the receiver.
 - [ ] Are claimed outcomes scoped to availability, admission, or application separately? A receipt is evidence, not execution, installation, publication, membership, or merge authority.
 
@@ -31,7 +31,7 @@ This document is source-checked, not a runtime verification report. No commands 
 
 ## Check receiving-session lifetimes
 
-- [ ] Does the caller choose an open session whose receiver and topic match the delivery context? The [session admission function](../../../src/remote/parts/dataspace/p006/body.rs) checks declared-owner existence/state, but does not itself compare those context fields with the envelope.
+- [ ] Does the caller choose an open session whose receiver and topic match the delivery context? The [session admission function](../../../src/remote/dataspace/session.rs) checks declared-owner existence/state, but does not itself compare those context fields with the envelope.
 - [ ] Are evidence lists backed by resolved, substantively admitted artifacts? Nonempty canonical references and membership checks do not prove every referenced capability or policy is valid now.
 - [ ] Does an admitted assertion identify its receiving owner in both evidence and runtime state? Use the [session fixture](../../../src/remote/dataspace/tests/sessions.rs) as the concrete evidence shape.
 - [ ] Is actual disconnect handling connected to closure? The live gossip event helper ignores neighbor notifications as deliveries; that alone neither invokes nor proves cleanup.
@@ -64,4 +64,4 @@ List missing integration evidence explicitly. Reference-list validators do not p
 - [Federation policy fields](../../../src/federation/fixture/model.rs)
 - [Federation signature implementation](../../../src/federation/fixture/codec.rs)
 - [Traversal reference selection](../../../crates/molten-distributed-multinode-core/src/remote_traversal/helpers.rs)
-- [Session closure and replay](../../../src/remote/parts/dataspace/p007/body.rs)
+- [Session closure and replay](../../../src/remote/dataspace/close.rs)

@@ -58,6 +58,6 @@ Record the entry point, source class, platform permission result, public endpoin
 - [CLI initialization declarations](../../../crates/molten-cli/src/cli/ops/node/command/base.rs)
 - [Pure source selection](../../../src/node/identity/types.rs)
 - [Shell resolution and rotation observation](../../../src/node/identity/lifecycle.rs)
-- [Permission and bounded-read helpers](../../../src/node/parts/identity/p004/body.rs)
-- [Receipt field construction](../../../src/node/parts/identity/p001/body.rs)
+- [Permission and bounded-read helpers](../../../src/node/identity/storage.rs)
+- [Receipt field construction](../../../src/node/identity/outcomes.rs)
 - [Continuity and backend regression sources](../../../src/node/identity/checks.rs)

@@ -13,8 +13,8 @@ files:
   - src/retention/rehearsal.rs
   - crates/molten-cli/src/cli/ops/dogfood/archive.rs
   - crates/molten-cli/src/cli/ops/dogfood/io.rs
-  - src/operator/parts/dogfood/p008/body.rs
-  - src/operator/parts/dogfood/p021/body.rs
+  - src/operator/dogfood/storage.rs
+  - src/operator/dogfood/staging.rs
   - tools/ast-grep/runtime-authority/fixtures/positive/materialization_ambient_output.rs
   - tools/ast-grep/runtime-authority/fixtures/negative/materialization_capability_shell.rs
 rule:

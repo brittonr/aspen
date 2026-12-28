@@ -92,6 +92,7 @@ FORBIDDEN_SUPPRESSIONS: tuple[str, ...] = (
     "ambient_random",
     "ambiguous_params",
     "catch_all_on_enum",
+    "concrete_construction_in_core",
     "explicit_defaults",
     "foreign_enum_catch_all",
     "ignored_result",

@@ -16,7 +16,7 @@ Use this page to classify a result before deciding what to do with it. Artifact 
 | `PublishChainSegmentInput` | `iroh_root`, `ledger_root`, `chain`, `anchor_ref`, `expected_head`, `node`, `fork_policy` | Publisher supplies chain scope and explicit fork policy. |
 | `FetchChainSegmentInput` | `iroh_root`, `ticket`, `expected_bundle_ref`, `peer`, `ledger_root`, `fork_policy` | Receiver supplies destination and its own fork policy. |
 
-The [exchange definitions](../../../src/iroh/parts/exchange/p000/body.rs) also bound chain bundles at 100,000 artifacts and 10,000 checkpoints. These are separate dimensions, not a byte budget. The reproduction-bundle helper shown there uses `iroh-local:` tickets and local capability-rooted reads and writes. An `out` destination receives textual Preserves; the stored blob uses canonical bytes. Do not compare a text-file hash with a canonical bundle reference without applying the canonical encoding rules.
+The [exchange definitions](../../../src/iroh/exchange/repro.rs) also bound chain bundles at 100,000 artifacts and 10,000 checkpoints. These are separate dimensions, not a byte budget. The reproduction-bundle helper shown there uses `iroh-local:` tickets and local capability-rooted reads and writes. An `out` destination receives textual Preserves; the stored blob uses canonical bytes. Do not compare a text-file hash with a canonical bundle reference without applying the canonical encoding rules.
 
 ## Dataspace evidence and ownership
 
@@ -86,8 +86,8 @@ produced by the corresponding runnable fixtures before making those claims.
 - [Governing architecture](../../architecture.md)
 - [DAG synchronization contract](../../dag-sync.md)
 - [Bounded DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
-- [Exchange types and reproduction-bundle path](../../../src/iroh/parts/exchange/p000/body.rs)
-- [Dataspace envelope and evidence types](../../../src/remote/parts/dataspace/p000/body.rs)
+- [Exchange types and reproduction-bundle path](../../../src/iroh/exchange/repro.rs)
+- [Dataspace envelope and evidence types](../../../src/remote/dataspace/types.rs)
 - [Receiver decision core](../../../crates/molten-core/src/federation/planner.rs)
 - [Production signed network records](../../../src/federation/envelope/network.rs)
 - [Supervised pull execution](../../../src/federation/transfer/execution.rs)

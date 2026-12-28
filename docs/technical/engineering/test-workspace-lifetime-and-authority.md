@@ -4,11 +4,11 @@ Temporary test storage is both a lifetime problem and an authority problem. A un
 
 ## Acquisition and retention are distinct
 
-`Workspace::new` validates a logical label, acquires a `cap_tempfile` temporary directory at the reviewed ambient bootstrap, derives a diagnostic host path, and creates seven role directories. The [construction implementation](../../../src/test/parts/support/p000/body.rs) places the temporary directory inside `WorkspaceInner`, held by `Arc`. Both `Workspace` and individual `Root<R>` values retain that shared owner.
+`Workspace::new` validates a logical label, acquires a `cap_tempfile` temporary directory at the reviewed ambient bootstrap, derives a diagnostic host path, and creates seven role directories. The [construction implementation](../../../src/test/workspace.rs) places the temporary directory inside `WorkspaceInner`, held by `Arc`. Both `Workspace` and individual `Root<R>` values retain that shared owner.
 
 Consequently, the outer workspace variable is not the only lifetime guard. A role root retained across asynchronous work also retains the underlying workspace. Cleanup follows the final owner rather than a process identifier, counter, or directory prefix. This prevents a common illustrative mistake: deleting a shared temporary directory when one concurrent task finishes while another still holds a role root.
 
-This is normal-drop behavior, not crash recovery. The governing guide explicitly allows residue after abrupt termination. A filename that resembles a Molten workspace does not confer deletion authority on another test process. The old shared stale-prefix cleanup function is an intentional no-op in the [compatibility implementation](../../../src/test/parts/support/p001/body.rs), not a residual broad cleanup mechanism.
+This is normal-drop behavior, not crash recovery. The governing guide explicitly allows residue after abrupt termination. A filename that resembles a Molten workspace does not confer deletion authority on another test process. The old shared stale-prefix cleanup function is an intentional no-op in the [compatibility implementation](../../../src/test/bridge.rs), not a residual broad cleanup mechanism.
 
 ## Role and locator carry different information
 
@@ -28,7 +28,7 @@ The Unix helper resolves `/proc/self/fd/<descriptor>` with `std::fs::read_link`;
 
 ## Worked export and substitution scenario
 
-Suppose, illustratively, workspace A creates `state/receipts/run.preserves`, and workspace B supplies an output root for selected artifacts. Export is allowed because `export_selected` verifies that the source root belongs to A, reads the selected relative source, and writes through the separately supplied output capability. It returns logical source and destination paths plus a BLAKE3 content reference. The [async export test](../../../src/test/parts/support/p002/body.rs) exercises this cross-workspace destination arrangement.
+Suppose, illustratively, workspace A creates `state/receipts/run.preserves`, and workspace B supplies an output root for selected artifacts. Export is allowed because `export_selected` verifies that the source root belongs to A, reads the selected relative source, and writes through the separately supplied output capability. It returns logical source and destination paths plus a BLAKE3 content reference. The [async export test](../../../src/test/tests.rs) exercises this cross-workspace destination arrangement.
 
 Now substitute B's state root as A's source. Ownership validation rejects that source before reading it. This is not a prohibition on all cross-workspace transfer: an explicit destination is intentionally permitted, while pretending another workspace's source belongs to A is denied. Keeping that asymmetry visible avoids weakening export review into a vague “same workspace everywhere” rule.
 
@@ -44,7 +44,7 @@ The conversion is scoped, not a claim that every historical module-local helper 
 
 - [Test workspace authority](../../test-workspace-authority.md)
 - [Runtime-authority audits](../../ast-grep-runtime-authority-audits.md)
-- [Workspace construction and export](../../../src/test/parts/support/p000/body.rs)
-- [Bridge lifetime, path validation, and host handling](../../../src/test/parts/support/p001/body.rs)
-- [Workspace behavior tests](../../../src/test/parts/support/p002/body.rs)
+- [Workspace construction and export](../../../src/test/workspace.rs)
+- [Bridge lifetime, path validation, and host handling](../../../src/test/bridge.rs)
+- [Workspace behavior tests](../../../src/test/tests.rs)
 - [Technical companion](../README.md)

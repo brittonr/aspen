@@ -678,6 +678,17 @@ class ForbiddenSuppressionsTests(Fixture):
             (1, ["forbidden-suppression:src/lib.rs:1:explicit_defaults"]),
         )
 
+    def test_concrete_construction_in_core_banned_by_default(self):
+        write(
+            self.root,
+            "src/lib.rs",
+            "#[allow(tigerstyle::concrete_construction_in_core)]\npub fn f() {}\n",
+        )
+        self.assertEqual(
+            self.check(),
+            (1, ["forbidden-suppression:src/lib.rs:1:concrete_construction_in_core"]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

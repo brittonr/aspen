@@ -24,7 +24,7 @@ Inspect these calls as separate stages. The report describes the harness run; se
 
 ## 3. Trace local publication
 
-In [the exchange implementation](../../../src/iroh/parts/exchange/p000/body.rs), `publish_bundle_with_root` first obtains a reproduction verification receipt, computes the canonical bundle hash, and serializes canonical bytes. It separately computes a content reference from those bytes and rejects a mismatch with the bundle reference.
+In [the exchange implementation](../../../src/iroh/exchange/repro.rs), `publish_bundle_with_root` first obtains a reproduction verification receipt, computes the canonical bundle hash, and serializes canonical bytes. It separately computes a content reference from those bytes and rejects a mismatch with the bundle reference.
 
 Only after those operations does it write the bytes through the capability root. It builds the ticket by prefixing the actual bundle reference with `iroh-local:`. Its returned `Repro` carries `ticket`, `bundle_ref`, and `receipt_value`; the publish receipt also refers to the verification receipt by its canonical hash.
 
@@ -58,6 +58,6 @@ A useful handoff records the exact fixture, canonical bundle reference, enabled 
 - [Architecture: canonical identity and admitted effects](../../architecture.md)
 - [Bounded DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
 - [Concrete local exchange and chain fixtures](../../../src/iroh/exchange/tests/cases.rs)
-- [Publish and fetch implementation](../../../src/iroh/parts/exchange/p000/body.rs)
+- [Publish and fetch implementation](../../../src/iroh/exchange/repro.rs)
 - [Explicit output helper and include map](../../../src/iroh/exchange.rs)
 - [Governing DAG synchronization contract](../../dag-sync.md)

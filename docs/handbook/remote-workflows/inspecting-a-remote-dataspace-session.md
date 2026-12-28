@@ -16,7 +16,7 @@ If your evidence came from `apply_delivered_envelope` rather than the session-aw
 
 ## 2. Match the receiving identity
 
-Read the [session model](../../../src/remote/parts/dataspace/p006/body.rs). A session contains `session_ref`, `owner`, `receiver_peer`, `topic`, `generation`, and `state`. Its canonical reference binds receiver, topic, and generation. The readable owner string is derived separately as `session:{receiver_peer}/{topic}:{generation}`.
+Read the [session model](../../../src/remote/dataspace/session.rs). A session contains `session_ref`, `owner`, `receiver_peer`, `topic`, `generation`, and `state`. Its canonical reference binds receiver, topic, and generation. The readable owner string is derived separately as `session:{receiver_peer}/{topic}:{generation}`.
 
 Compare all three identity inputs with the receiving context. An unchanged peer name does not mean an unchanged session after reconnect. Reopening a recorded identity is rejected, including after closure; a new generation produces a different owner and reference.
 
@@ -24,9 +24,9 @@ The inspected admission helper checks whether the declared session exists and is
 
 ## 3. Separate transport checks from admission evidence
 
-For live delivery, [the transport helper](../../../src/remote/parts/dataspace/p001/body.rs) checks the subscribed topic, receiver or wildcard target, and locally available content bytes against their references. Neighbor changes and lag notifications return no delivery from this helper. A `NeighborDown` observation alone is not evidence that session cleanup ran.
+For live delivery, [the transport helper](../../../src/remote/dataspace/ingress/publish.rs) checks the subscribed topic, receiver or wildcard target, and locally available content bytes against their references. Neighbor changes and lag notifications return no delivery from this helper. A `NeighborDown` observation alone is not evidence that session cleanup ran.
 
-Next inspect `DeliveryEvidence`: peer-bootstrap, capability, policy, resource, and authority reference lists. [Evidence validation](../../../src/remote/parts/dataspace/p003/body.rs) requires each category to be nonempty and syntactically valid. It also checks that envelope-declared capabilities and evidence references are represented in the appropriate supplied lists.
+Next inspect `DeliveryEvidence`: peer-bootstrap, capability, policy, resource, and authority reference lists. [Evidence validation](../../../src/remote/dataspace/ingress/evidence.rs) requires each category to be nonempty and syntactically valid. It also checks that envelope-declared capabilities and evidence references are represented in the appropriate supplied lists.
 
 Those are concrete checks, not a complete verification of every referenced policy or authority artifact. Keep the caller's substantive admission decision and artifact resolution evidence alongside the receipt. Never manufacture reference-shaped strings to satisfy missing categories.
 
@@ -38,7 +38,7 @@ The checked-in [ownership fixture](../../../src/remote/dataspace/tests/sessions.
 
 ## 5. Decide whether closure completed
 
-Follow [session closure](../../../src/remote/parts/dataspace/p007/body.rs). It gathers session-owned assertions, applies explicit retractions, cleans the actor scope, marks the registry entry closed, and constructs lifecycle cleanup evidence. Useful outputs include `retraction_events`, `cleanup`, `cleanup_decision`, `cleanup_receipt_ref`, and before/after state references.
+Follow [session closure](../../../src/remote/dataspace/close.rs). It gathers session-owned assertions, applies explicit retractions, cleans the actor scope, marks the registry entry closed, and constructs lifecycle cleanup evidence. Useful outputs include `retraction_events`, `cleanup`, `cleanup_decision`, `cleanup_receipt_ref`, and before/after state references.
 
 Require two observations: no remaining assertion owned by the closed session, and the relevant observer retraction events when those observers existed. A changed state hash alone does not explain which facts disappeared. Equal payloads maintained by another owner may legitimately remain visible.
 
@@ -55,7 +55,7 @@ Stop if the only proposed recovery is deleting the registry, reusing the old ide
 - [Handbook](../README.md)
 - [Architecture and maintained assertions](../../architecture.md)
 - [Assertion lifetimes and cleanup companion](../../technical/dataspaces/assertion-lifetimes-and-cleanup.md)
-- [Session identity and admission](../../../src/remote/parts/dataspace/p006/body.rs)
-- [Closure and session-aware replay](../../../src/remote/parts/dataspace/p007/body.rs)
+- [Session identity and admission](../../../src/remote/dataspace/session.rs)
+- [Closure and session-aware replay](../../../src/remote/dataspace/close.rs)
 - [Session ownership, late delivery, and reconnect fixtures](../../../src/remote/dataspace/tests/sessions.rs)
-- [Delivery evidence checks](../../../src/remote/parts/dataspace/p003/body.rs)
+- [Delivery evidence checks](../../../src/remote/dataspace/ingress/evidence.rs)
