@@ -1,0 +1,234 @@
+//! Imperative `FederatedDataspaceShell` wiring `molten-dataspace-core::federated`, Aspen-scoped
+//! `/iroh-gossip/1`, Ed25519 signed digest anti-entropy, and C1 `EncryptedSignedHintLookup`.
+// r[impl molten.remote_dataspace.live_federated_mesh_sync]
+
+use std::collections::BTreeMap;
+use std::time::Instant;
+
+use molten_dataspace_core::federated::AntiEntropyApplyReport;
+use molten_dataspace_core::federated::FacetCleanupInput;
+use molten_dataspace_core::federated::FacetCleanupReport;
+use molten_dataspace_core::federated::FacetHandoffReport;
+use molten_dataspace_core::federated::FederatedAssertion;
+use molten_dataspace_core::federated::FederatedDataspaceState;
+use molten_dataspace_core::federated::FederatedInterestPolicy;
+use molten_dataspace_core::federated::FederatedNamespaceGrant;
+use molten_dataspace_core::federated::FederatedNotification;
+use molten_dataspace_core::federated::FederatedObserver;
+
+use super::frame::*;
+use super::gossip::*;
+use super::hints::*;
+
+/// High-level output emitted when [`FederatedDataspaceShell`] processes a frame or lifecycle event.
+#[derive(Debug, Clone)]
+pub enum FederatedShellAction {
+    Notifications(Vec<FederatedNotification>),
+    AntiEntropyReply {
+        to_node: String,
+        frame: Box<FederatedGossipFrame>,
+    },
+    AntiEntropyApplied(AntiEntropyApplyReport),
+}
+
+/// Live federated dataspace shell combining pure `molten-dataspace-core` state, Aspen-scoped
+/// `/iroh-gossip/1` (zero plaintext `PeerData`), and C1 per-recipient-scope encrypted rebind hints.
+#[derive(Debug)]
+pub struct FederatedDataspaceShell {
+    pub(super) local_node_id: String,
+    pub(super) signing_key: iroh::SecretKey,
+    pub(super) state: FederatedDataspaceState,
+    pub(super) gossip: AspenGossipDriver,
+    pub(super) grants: BTreeMap<String, FederatedNamespaceGrant>,
+    pub(super) peer_keys: BTreeMap<String, iroh::PublicKey>,
+    pub(super) hint_vault: Option<ScopedHintVault>,
+}
+
+impl FederatedDataspaceShell {
+    pub fn new(
+        local_node_id: impl Into<String>,
+        signing_key: iroh::SecretKey,
+        interest_policy: FederatedInterestPolicy,
+    ) -> Self {
+        let local_node_id = local_node_id.into();
+        let peer_key = peer_key_for_node(&local_node_id);
+        let mut peer_keys = BTreeMap::new();
+        peer_keys.insert(local_node_id.clone(), signing_key.public());
+        Self {
+            local_node_id,
+            signing_key,
+            state: FederatedDataspaceState::with_interest_policy(interest_policy),
+            gossip: AspenGossipDriver::new(peer_key),
+            grants: BTreeMap::new(),
+            peer_keys,
+            hint_vault: None,
+        }
+    }
+
+    pub fn local_node_id(&self) -> &str {
+        &self.local_node_id
+    }
+
+    pub fn public_key(&self) -> iroh::PublicKey {
+        self.signing_key.public()
+    }
+
+    pub fn state(&self) -> &FederatedDataspaceState {
+        &self.state
+    }
+
+    pub fn gossip(&self) -> &AspenGossipDriver {
+        &self.gossip
+    }
+
+    pub fn gossip_mut(&mut self) -> &mut AspenGossipDriver {
+        &mut self.gossip
+    }
+
+    pub fn attach_hint_vault(&mut self, vault: ScopedHintVault) {
+        self.hint_vault = Some(vault);
+    }
+
+    pub fn hint_vault(&self) -> Option<&ScopedHintVault> {
+        self.hint_vault.as_ref()
+    }
+
+    pub fn register_peer_key(&mut self, peer_node: impl Into<String>, public_key: iroh::PublicKey) {
+        self.peer_keys.insert(peer_node.into(), public_key);
+    }
+
+    pub fn admit_peer_grant(&mut self, grant: FederatedNamespaceGrant) {
+        self.grants.insert(grant.peer_node.clone(), grant);
+    }
+
+    /// Capability-checked Preserves record-pattern subscription. Fails closed before mutating state
+    /// if the peer lacks a grant, is outside namespace scope, or exceeds pattern/quota bounds.
+    pub fn subscribe_authorized(
+        &mut self,
+        observer: FederatedObserver,
+    ) -> Result<Vec<FederatedNotification>, FederatedShellError> {
+        let grant = self
+            .grants
+            .get(&observer.observer_node)
+            .ok_or_else(|| FederatedShellError::MissingPeerGrant {
+                peer_node: observer.observer_node.clone(),
+            })?
+            .clone();
+        Ok(self.state.apply_observe_authorized(&grant, observer)?)
+    }
+
+    /// Asserts a local fact (capability-checked) and broadcasts it over Aspen-scoped
+    /// `/iroh-gossip/1`.
+    pub fn assert_and_broadcast(
+        &mut self,
+        assertion: FederatedAssertion,
+        now: Instant,
+    ) -> Result<(Vec<FederatedNotification>, Vec<GossipOutboundAction>), FederatedShellError> {
+        let grant = self
+            .grants
+            .get(&assertion.origin_node)
+            .ok_or_else(|| FederatedShellError::MissingPeerGrant {
+                peer_node: assertion.origin_node.clone(),
+            })?
+            .clone();
+        let wire = WireAssertion::from_core(&assertion);
+        let notifications = self.state.apply_assert_authorized(&grant, assertion)?;
+        let gossip_actions = self.gossip.broadcast_frame(&FederatedGossipFrame::Assert(wire), now)?;
+        Ok((notifications, gossip_actions))
+    }
+
+    /// Atomically retracts every assertion owned by `(origin_node, facet_id)` in one deterministic
+    /// `RuntimeTurnCause::Cleanup` turn, leaving sibling facets intact.
+    pub fn cleanup_facet(&mut self, input: FacetCleanupInput) -> Result<FacetCleanupReport, FederatedShellError> {
+        Ok(self.state.apply_facet_cleanup(input)?)
+    }
+
+    /// Revokes a peer facet and capability grant atomically, removing the peer's active grant,
+    /// installing monotonic tombstones, and broadcasting the revocation frame over gossip.
+    pub fn revoke_peer_facet_and_broadcast(
+        &mut self,
+        origin_node: &str,
+        facet_id: &str,
+        revocation_epoch: u64,
+        capability_id: Option<String>,
+        reason: &str,
+        now: Instant,
+    ) -> Result<(FacetCleanupReport, Vec<GossipOutboundAction>), FederatedShellError> {
+        self.grants.remove(origin_node);
+        let tick = self.state.logical_tick();
+        let report = self.state.apply_facet_cleanup(FacetCleanupInput::AuthorityRevoked {
+            origin_node: origin_node.to_owned(),
+            facet_id: facet_id.to_owned(),
+            revocation_epoch,
+            capability_id: capability_id.clone(),
+            revoked_by_node: self.local_node_id.clone(),
+            revoked_at_tick: tick,
+            reason: reason.to_owned(),
+        })?;
+        let mut gossip_actions = Vec::new();
+        for tombstone in self.state.tombstones().values() {
+            let matches_subject = match &tombstone.subject {
+                molten_dataspace_core::federated::RevocationSubject::PeerFacet {
+                    origin_node: peer,
+                    facet_id: facet,
+                } => peer == origin_node && facet == facet_id,
+                molten_dataspace_core::federated::RevocationSubject::Capability(cap) => {
+                    capability_id.as_deref() == Some(cap.as_str())
+                }
+                molten_dataspace_core::federated::RevocationSubject::ValueRef(_) => false,
+            };
+            if matches_subject {
+                let frame = FederatedGossipFrame::Revoke(WireTombstone::from_core(tombstone));
+                gossip_actions.extend(self.gossip.broadcast_frame(&frame, now)?);
+            }
+        }
+        Ok((report, gossip_actions))
+    }
+
+    /// Executes a reconnect-before-expiry session handoff on `(origin_node, facet_id)`, fencing
+    /// old-generation frames and broadcasting replacement assertions.
+    pub fn reconnect_facet_before_expiry(
+        &mut self,
+        origin_node: &str,
+        facet_id: &str,
+        new_generation: u64,
+        replacements: Vec<FederatedAssertion>,
+        now: Instant,
+    ) -> Result<(FacetHandoffReport, Vec<GossipOutboundAction>), FederatedShellError> {
+        let grant = self
+            .grants
+            .get(origin_node)
+            .ok_or_else(|| FederatedShellError::MissingPeerGrant {
+                peer_node: origin_node.to_owned(),
+            })?
+            .clone();
+        for candidate in &replacements {
+            molten_dataspace_core::federated::admit_assertion_against_grant(
+                &grant,
+                candidate,
+                self.state.logical_tick(),
+            )?;
+        }
+        let wire_items: Vec<WireAssertion> = replacements.iter().map(WireAssertion::from_core).collect();
+        let report = self.state.handoff_facet_session(origin_node, facet_id, new_generation, replacements)?;
+        let mut gossip_actions = Vec::new();
+        for wire in wire_items {
+            gossip_actions.extend(self.gossip.broadcast_frame(&FederatedGossipFrame::Assert(wire), now)?);
+        }
+        Ok((report, gossip_actions))
+    }
+
+    /// Handles a local IP/relay rebind strictly through C1's per-recipient-scope
+    /// `EncryptedSignedHintLookup` vault — NEVER publishing plaintext addresses into
+    /// `/iroh-gossip/1`.
+    pub fn rebind_local_address(
+        &mut self,
+        request: RebindHintRequest<'_>,
+    ) -> Result<ScopedRebindHint, FederatedShellError> {
+        let vault = self
+            .hint_vault
+            .as_mut()
+            .ok_or_else(|| FederatedShellError::HintScopeDenied("no C1 ScopedHintVault attached".into()))?;
+        vault.seal_rebind_hint(&self.signing_key, request)
+    }
+}

@@ -3,6 +3,8 @@
 use alloc::collections::*;
 
 use super::faults::*;
+use super::interest::*;
+use super::session::*;
 use super::*;
 use crate::datum::*;
 #[cfg(not(test))]
@@ -10,6 +12,7 @@ use crate::datum::*;
 use crate::prelude::*;
 
 /// Pure, deterministic federated Synit/SAM dataspace state machine (`#![no_std]` + `alloc`).
+// r[impl molten.remote_dataspace.live_federated_mesh_sync]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FederatedDataspaceState {
     pub(super) logical_tick: u64,
@@ -19,11 +22,26 @@ pub struct FederatedDataspaceState {
     /// Inclusive highest `lease_epoch` retracted on disconnect per peer; every assertion with
     /// `lease_epoch <= retracted_through` is strictly rejected (including `u64::MAX`).
     pub(super) peer_retracted_through_epoch: BTreeMap<String, u64>,
+    /// Per-facet `(origin_node, facet_id)` monotonic session-generation fences.
+    pub(super) facet_sessions: BTreeMap<(String, String), FacetSessionFence>,
+    /// Configurable interest-pattern and per-peer quota bounds (clamped to hard ceilings).
+    pub(super) interest_policy: FederatedInterestPolicy,
 }
 
 impl FederatedDataspaceState {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn with_interest_policy(policy: FederatedInterestPolicy) -> Self {
+        Self {
+            interest_policy: policy.clamped(),
+            ..Self::default()
+        }
+    }
+
+    pub const fn interest_policy(&self) -> FederatedInterestPolicy {
+        self.interest_policy
     }
 
     pub const fn logical_tick(&self) -> u64 {
@@ -118,6 +136,15 @@ impl FederatedDataspaceState {
                 presented_epoch: assertion.lease_epoch,
             });
         }
+        if let Some(fence) = self.facet_session_fence(&assertion.origin_node, &assertion.facet_id)
+            && fence.is_stale(assertion.lease_epoch)
+        {
+            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+                origin_node: assertion.origin_node,
+                min_epoch: fence.min_admitted_generation(),
+                presented_epoch: assertion.lease_epoch,
+            });
+        }
         self.check_tombstones(&assertion)?;
 
         let key = assertion.key();
@@ -130,15 +157,31 @@ impl FederatedDataspaceState {
                 presented_epoch: assertion.lease_epoch,
             });
         }
-        if !self.assertions.contains_key(&key) && self.assertions.len() >= MAX_FEDERATED_ASSERTIONS {
+        let is_new_key = !self.assertions.contains_key(&key);
+        if is_new_key && self.assertions.len() >= MAX_FEDERATED_ASSERTIONS {
             return Err(FederatedDataspaceError::CapacityExceeded("assertions"));
+        }
+        if is_new_key {
+            let peer_count = self.assertions.keys().filter(|k| k.origin_node == assertion.origin_node).count();
+            if peer_count >= self.interest_policy.max_assertions_per_peer {
+                return Err(FederatedDataspaceError::CapacityExceeded("peer-assertions"));
+            }
         }
 
         let was_visible = self.is_value_visible(&assertion.value);
         let origin_node = assertion.origin_node.clone();
         let origin_facet = assertion.facet_id.clone();
+        let lease_epoch = assertion.lease_epoch;
         let value = assertion.value.clone();
         self.assertions.insert(key, assertion);
+        let fence_key = (origin_node.clone(), origin_facet.clone());
+        let prior = self.facet_sessions.get(&fence_key).copied().unwrap_or_default();
+        if lease_epoch > prior.active_generation {
+            self.facet_sessions.insert(fence_key, FacetSessionFence {
+                active_generation: lease_epoch,
+                fenced_through_generation: prior.fenced_through_generation,
+            });
+        }
 
         let mut notifications = Vec::new();
         if !was_visible {
@@ -174,6 +217,28 @@ impl FederatedDataspaceState {
         Ok(self.notify_disappeared(&[removed], RetractionReason::Explicit))
     }
 
+    /// Capability-checked assertion admission: denies fail-closed before mutating state.
+    pub fn apply_assert_authorized(
+        &mut self,
+        grant: &FederatedNamespaceGrant,
+        assertion: FederatedAssertion,
+    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+        admit_assertion_against_grant(grant, &assertion, self.logical_tick)?;
+        self.apply_assert(assertion)
+    }
+
+    /// Capability-checked observe registration: validates pattern bounds & namespace grant
+    /// fail-closed before mutating state.
+    pub fn apply_observe_authorized(
+        &mut self,
+        grant: &FederatedNamespaceGrant,
+        observer: FederatedObserver,
+    ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
+        let parsed = validate_interest_pattern(&observer.pattern, self.interest_policy.max_pattern_bytes)?;
+        admit_observer_against_grant(grant, &observer, &parsed, self.logical_tick)?;
+        self.apply_observe(observer)
+    }
+
     /// Register a peer observer and immediately emit `Asserted` notifications for every currently
     /// visible matching assertion (deduplicated per value, deterministic order).
     pub fn apply_observe(
@@ -182,8 +247,16 @@ impl FederatedDataspaceState {
     ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
         check_token("observer_node", &observer.observer_node)?;
         check_token("facet_id", &observer.facet_id)?;
-        if !self.observers.contains(&observer) && self.observers.len() >= MAX_FEDERATED_OBSERVERS {
+        validate_interest_pattern(&observer.pattern, self.interest_policy.max_pattern_bytes)?;
+        let is_new_observer = !self.observers.contains(&observer);
+        if is_new_observer && self.observers.len() >= MAX_FEDERATED_OBSERVERS {
             return Err(FederatedDataspaceError::CapacityExceeded("observers"));
+        }
+        if is_new_observer {
+            let peer_subs = self.observers.iter().filter(|obs| obs.observer_node == observer.observer_node).count();
+            if peer_subs >= self.interest_policy.max_subscriptions_per_peer {
+                return Err(FederatedDataspaceError::CapacityExceeded("peer-observers"));
+            }
         }
         let mut notifications = Vec::new();
         let mut seen_values = BTreeSet::new();
@@ -204,7 +277,7 @@ impl FederatedDataspaceState {
         Ok(notifications)
     }
 
-    fn check_tombstones(&self, assertion: &FederatedAssertion) -> Result<(), FederatedDataspaceError> {
+    pub(super) fn check_tombstones(&self, assertion: &FederatedAssertion) -> Result<(), FederatedDataspaceError> {
         let value_subject = RevocationSubject::ValueRef(assertion.value.value_ref().to_owned());
         if let Some(tombstone) = self.tombstones.get(&value_subject)
             && tombstone.blocks_assertion(assertion)

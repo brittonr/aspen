@@ -34,6 +34,15 @@ impl FederatedDataspaceState {
                 presented_epoch: lease_epoch,
             });
         }
+        if let Some(fence) = self.facet_session_fence(origin_node, facet_id)
+            && fence.is_stale(lease_epoch)
+        {
+            return Err(FederatedDataspaceError::StaleLeaseEpoch {
+                origin_node: origin_node.to_owned(),
+                min_epoch: fence.min_admitted_generation(),
+                presented_epoch: lease_epoch,
+            });
+        }
         let mut renewed = 0usize;
         for assertion in self.assertions.values_mut() {
             if assertion.origin_node == origin_node

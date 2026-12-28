@@ -37,6 +37,31 @@ pub enum FederatedDataspaceError {
     },
     AssertionNotFound(FederatedAssertionKey),
     CapacityExceeded(&'static str),
+    InvalidInterestPattern {
+        detail: String,
+    },
+    PatternExceededBounds {
+        actual_bytes: usize,
+        max_bytes: usize,
+    },
+    UnauthorizedOperation {
+        peer_node: String,
+        action: &'static str,
+        detail: String,
+    },
+    InvalidAntiEntropySignature {
+        origin_node: String,
+        signer_key_id: String,
+    },
+    ReconcileDepthExceeded {
+        max_depth: usize,
+    },
+    InvalidSessionHandoff {
+        origin_node: String,
+        facet_id: String,
+        current_generation: u64,
+        presented_generation: u64,
+    },
 }
 
 impl core::fmt::Display for FederatedDataspaceError {
@@ -83,6 +108,37 @@ impl core::fmt::Display for FederatedDataspaceError {
                 )
             }
             Self::CapacityExceeded(label) => write!(formatter, "federated dataspace capacity exceeded for {label}"),
+            Self::InvalidInterestPattern { detail } => {
+                write!(formatter, "invalid federated interest pattern: {detail}")
+            }
+            Self::PatternExceededBounds {
+                actual_bytes,
+                max_bytes,
+            } => write!(formatter, "federated interest pattern size {actual_bytes} exceeds limit {max_bytes}"),
+            Self::UnauthorizedOperation {
+                peer_node,
+                action,
+                detail,
+            } => write!(formatter, "unauthorized federated {action} for peer `{peer_node}`: {detail}"),
+            Self::InvalidAntiEntropySignature {
+                origin_node,
+                signer_key_id,
+            } => write!(
+                formatter,
+                "invalid anti-entropy digest signature for `{origin_node}` from signer `{signer_key_id}`"
+            ),
+            Self::ReconcileDepthExceeded { max_depth } => {
+                write!(formatter, "range reconciliation depth exceeded maximum {max_depth}")
+            }
+            Self::InvalidSessionHandoff {
+                origin_node,
+                facet_id,
+                current_generation,
+                presented_generation,
+            } => write!(
+                formatter,
+                "invalid session handoff for ({origin_node}, {facet_id}): generation {presented_generation} is not strictly newer than {current_generation}"
+            ),
         }
     }
 }

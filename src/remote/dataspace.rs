@@ -1,5 +1,6 @@
 mod dataspace {
     mod close;
+    pub mod federated;
     mod ingress;
     mod recorded;
     mod recordedstore;
