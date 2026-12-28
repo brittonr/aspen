@@ -190,3 +190,35 @@ fn closed_vocabularies_round_trip_and_reject_unknown_words() {
     assert_eq!(message(super::CheckStatus::parse("unknown")), "unsupported check status unknown");
     assert_eq!(message(super::ReplayClass::parse("nondeterministic")), "unsupported replay class nondeterministic");
 }
+
+#[test]
+fn shared_ref_formats_and_check_helpers_preserve_exact_denial_texts() {
+    let good = crate::build::content_ref_from_bytes(b"item");
+    assert_eq!(super::RefFormat::CanonicalWithValue.validate_refs(core::slice::from_ref(&good), "plan ref"), Ok(()));
+    assert_eq!(super::RefFormat::CanonicalWithValue.validate_optional_ref(None, "plan ref"), Ok(()));
+    assert_eq!(super::RefFormat::CanonicalBlake3.required_ref(&text(&good), "job ref"), Ok(good));
+
+    assert_eq!(
+        message(super::RefFormat::CanonicalWithValue.validate_ref("", "plan ref")),
+        "plan ref cannot be empty"
+    );
+    assert_eq!(message(super::RefFormat::CanonicalBlake3.validate_ref("", "job ref")), "job ref cannot be empty");
+    assert!(
+        message(super::RefFormat::CanonicalWithValue.validate_ref("blake3:short", "plan ref"))
+            .starts_with("plan ref must be a canonical content ref, got blake3:short: invalid harness artifact: ")
+    );
+    assert!(
+        message(super::RefFormat::CanonicalBlake3.validate_ref("blake3:short", "job ref"))
+            .starts_with("job ref must be a canonical blake3 content ref: invalid harness artifact: ")
+    );
+
+    let wrapped = wrap("item", text("ok"));
+    assert_eq!(super::single_record_field(&wrapped, "item"), Ok(&text("ok")));
+    assert_eq!(message(super::single_record_field(&text("ok"), "item")), "expected <item ...> with arity 1");
+
+    let names = alloc::vec!["a".to_string()];
+    assert_eq!(crate::codec::require_check(&names, "a", "plan"), Ok(()));
+    assert_eq!(message(crate::codec::require_check(&names, "b", "plan")), "plan missing b check");
+    assert!(super::has_passing_check(&[("a".into(), "pass".into())], "a"));
+    assert!(!super::has_passing_check(&[("a".into(), "fail".into())], "a"));
+}

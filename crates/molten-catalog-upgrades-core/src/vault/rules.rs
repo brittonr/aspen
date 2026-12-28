@@ -56,30 +56,34 @@ pub(super) fn fixture_ref(label: &str) -> String {
     molten_preserves_core::build::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn validate_classification(value: &str) -> Result<()> {
-    match value {
-        "secret" | "credential" | "private" | "policy" | "encrypted-ref" => Ok(()),
-        _ => Err(KernelError::invalid_harness(format!("unsupported confidential classification {value}"))),
-    }
+const CONFIDENTIAL_KINDS: &[&str] = &["secret", "credential", "private", "policy", "encrypted-ref"];
+const SECRET_PURPOSES: &[&str] = &["debug", "replay", "export", "adapter-use"];
+
+/// Closed vocabularies validated by the secret-policy kernel.
+#[derive(Clone, Copy)]
+pub(super) enum Vocabulary {
+    Classification,
+    RedactionReason,
+    Purpose,
 }
 
-pub(super) fn validate_redaction_reason(value: &str) -> Result<()> {
-    match value {
-        "secret" | "credential" | "private" | "policy" | "encrypted-ref" => Ok(()),
-        _ => Err(KernelError::invalid_harness(format!("unsupported redaction reason {value}"))),
-    }
-}
-
-pub(super) fn validate_purpose(value: &str) -> Result<()> {
-    match value {
-        "debug" | "replay" | "export" | "adapter-use" => Ok(()),
-        _ => Err(KernelError::invalid_harness(format!("unsupported secret purpose {value}"))),
+impl Vocabulary {
+    pub(super) fn validate(self, value: &str) -> Result<()> {
+        let (admitted, subject) = match self {
+            Self::Classification => (CONFIDENTIAL_KINDS, "confidential classification"),
+            Self::RedactionReason => (CONFIDENTIAL_KINDS, "redaction reason"),
+            Self::Purpose => (SECRET_PURPOSES, "secret purpose"),
+        };
+        if admitted.contains(&value) {
+            return Ok(());
+        }
+        Err(KernelError::invalid_harness(format!("unsupported {subject} {value}")))
     }
 }
 
 pub(super) fn validate_allowed_uses(values: &[String]) -> Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(values.len(), MAX_SECRET_USES, "secret allowed uses")?;
-    values.iter().try_for_each(|value| validate_purpose(value))
+    values.iter().try_for_each(|value| Vocabulary::Purpose.validate(value))
 }
 
 pub(super) fn validate_non_empty(value: &str, label: &str) -> Result<()> {

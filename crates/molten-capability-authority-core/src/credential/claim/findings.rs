@@ -27,8 +27,8 @@ pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: 
         || request.scope != input.claim.claim_kind;
     let mut diagnostics = Vec::new();
     diagnostics.extend(capability_path_diagnostic(input));
-    diagnostics.extend(failed(proof_checks(input)));
-    diagnostics.extend(failed([(is_request_mismatched, "claim-capability-request-mismatch")]));
+    diagnostics.extend(failed_findings(proof_checks(input)));
+    diagnostics.extend(failed_findings([(is_request_mismatched, "claim-capability-request-mismatch")]));
     validate_admission_refs(input)?;
     Ok(diagnostics)
 }
@@ -87,7 +87,7 @@ fn validate_admission_refs<V>(input: &AdmissionInput<V>) -> Result<()> {
 /// Why a downstream subsystem may not consume the admitted claim, unsorted.
 pub(super) fn use_diagnostics(input: &UseInput) -> Vec<String> {
     let is_kind_named = super::admission_names_kind(&input.admission.value, &input.required_claim_kind);
-    failed([
+    failed_findings([
         (input.admission.decision != DECISION_PASS, "claim-admission-not-pass"),
         (input.admission.selector_ref != input.required_selector_ref, "claim-selector-mismatch"),
         (!is_kind_named, "claim-kind-mismatch"),
@@ -105,18 +105,11 @@ pub(super) fn peer_diagnostics<V>(input: &PeerDiagnosticInput<V>) -> Vec<String>
         Some(_) => None,
         None => Some("peer-claim-authority-missing-capability-ucan-basalt-proof"),
     };
-    failed([
+    failed_findings([
         (input.bootstrap_ref.is_none(), "peer-bootstrap-missing"),
         (input.session_ref.is_none(), "peer-session-missing"),
         (!input.transport_refs.is_empty(), "peer-transport-observed-context-only"),
     ])
     .chain(admission_finding.map(String::from))
     .collect()
-}
-
-fn failed<const N: usize>(findings: [(bool, &'static str); N]) -> impl Iterator<Item = String> {
-    findings
-        .into_iter()
-        .filter(|(is_failed, _)| *is_failed)
-        .map(|(_, diagnostic)| String::from(diagnostic))
 }

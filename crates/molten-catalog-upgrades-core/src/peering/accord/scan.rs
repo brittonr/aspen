@@ -78,7 +78,7 @@ fn parse_check(check: &PackedValue) -> Result<(String, String)> {
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
+    if molten_preserves_core::view::has_passing_check(checks, name) {
         return Ok(());
     }
     Err(KernelError::invalid_harness(format!("peer bootstrap evidence missing passing {name} check")))
@@ -106,58 +106,7 @@ fn required_u64(value: &PackedValue, field: &str) -> Result<u64> {
     integer.to_u64().ok_or_else(|| {
         KernelError::invalid_harness(format!(
             "u64 out of range for {field}: The value {} is out of range",
-            decimal(integer)
+            integer.to_decimal_string()
         ))
     })
-}
-
-/// The decimal text of an integer, as the shell's out-of-range diagnostic renders it.
-fn decimal(integer: &signed::PackedInteger) -> String {
-    if let Some(value) = integer.to_i128() {
-        return value.to_string();
-    }
-    if let Some(value) = integer.to_u128() {
-        return value.to_string();
-    }
-    wide_decimal(integer)
-}
-
-/// The decimal text of an integer wider than 128 bits, by long division of its magnitude.
-fn wide_decimal(integer: &signed::PackedInteger) -> String {
-    let mut magnitude = integer.as_be_bytes().to_vec();
-    if integer.is_negative() {
-        negate(&mut magnitude);
-    }
-    let bound = magnitude.len().saturating_mul(3).saturating_add(1);
-    let mut digits = Vec::with_capacity(bound);
-    for _digit in 0..bound {
-        if magnitude.iter().all(|byte| *byte == 0) {
-            break;
-        }
-        digits.push(char::from(b'0' + divide_by_ten(&mut magnitude)));
-    }
-    let sign = if integer.is_negative() { "-" } else { "" };
-    format!("{sign}{}", digits.iter().rev().collect::<String>())
-}
-
-/// Two's-complement negation in place.
-fn negate(bytes: &mut [u8]) {
-    let mut has_carry = true;
-    for byte in bytes.iter_mut().rev() {
-        let (sum, is_overflow) = (!*byte).overflowing_add(u8::from(has_carry));
-        *byte = sum;
-        has_carry = is_overflow;
-    }
-}
-
-/// Divides the big-endian magnitude by ten in place, returning the remainder.
-fn divide_by_ten(bytes: &mut [u8]) -> u8 {
-    let mut remainder = 0u16;
-    for byte in bytes.iter_mut() {
-        // `remainder < 10`, so `current < 2560` and `current / 10 < 256`: the low byte is exact.
-        let current = (remainder << 8) | u16::from(*byte);
-        *byte = (current / 10).to_le_bytes()[0];
-        remainder = current % 10;
-    }
-    remainder.to_le_bytes()[0]
 }

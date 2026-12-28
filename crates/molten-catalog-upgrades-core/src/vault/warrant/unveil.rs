@@ -60,7 +60,7 @@ fn validate_input(input: &RevealReceiptInput) -> Result<()> {
     validate_ref(&input.secret_ref, "reveal secret ref")?;
     validate_optional_ref(input.encrypted_ref.as_deref(), "reveal encrypted ref")?;
     validate_ref(&input.requester_ref, "reveal requester ref")?;
-    validate_purpose(&input.purpose)?;
+    Vocabulary::Purpose.validate(&input.purpose)?;
     validate_optional_ref(input.plaintext_ref.as_deref(), "reveal plaintext ref")?;
     validate_ref(&input.commitment_ref, "reveal commitment ref")?;
     validate_refs(&input.authority_refs, "reveal authority ref")?;
@@ -124,7 +124,7 @@ pub fn parse_reveal_receipt(value: &PackedValue) -> Result<RevealReceipt> {
     let plaintext_ref = read_optional_ref(plaintext, "plaintext-ref", "reveal plaintext ref")?;
     let commitment_ref = read_ref(commitment, "commitment", "reveal commitment")?;
     let diagnostics = read_diagnostics(diagnostics)?;
-    validate_purpose(&purpose)?;
+    Vocabulary::Purpose.validate(&purpose)?;
     require_checks(checks, if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;
     if encrypted_ref.is_some() {
         require_checks(checks, &[ENCRYPTED_CHECK])?;

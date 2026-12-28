@@ -102,7 +102,11 @@ pub fn plugin_hostcall_receipt_value(input: &HostcallReceiptInput<'_>) -> Result
 pub fn parse_plugin_hostcall_receipt(value: &PackedValue) -> Result<PluginHostcallReceipt> {
     border::check_hostcall_receipt(value)?;
     let context = "plugin hostcall receipt";
-    let fields = pick::record(value, "plugin-hostcall-receipt-v1", PLUGIN_HOSTCALL_RECEIPT_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(
+        value,
+        "plugin-hostcall-receipt-v1",
+        PLUGIN_HOSTCALL_RECEIPT_ARITY,
+    )?;
     pick::schema(&fields[0], PLUGIN_HOSTCALL_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[13])?;
     for expected in ["declared-hostcall", "operation-ref-bound", "capability-grant-match"] {

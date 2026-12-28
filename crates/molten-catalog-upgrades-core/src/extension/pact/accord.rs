@@ -128,7 +128,7 @@ pub fn plugin_negotiation_receipt_value(input: &PluginNegotiationInput<'_>) -> R
 pub fn parse_plugin_negotiation_receipt(value: &PackedValue) -> Result<PluginNegotiationReceipt> {
     let context = "plugin extension negotiation receipt";
     let label = "plugin-extension-negotiation-receipt-v1";
-    let fields = pick::record(value, label, PLUGIN_NEGOTIATION_RECEIPT_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, label, PLUGIN_NEGOTIATION_RECEIPT_ARITY)?;
     pick::schema(&fields[0], PLUGIN_EXTENSION_NEGOTIATION_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[8])?;
     rule::check_status(&checks, "fail-closed-negotiation", PLUGIN_DECISION_PASS, context)?;

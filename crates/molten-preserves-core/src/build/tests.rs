@@ -22,11 +22,38 @@ fn builders_write_the_canonical_packed_bytes() {
 fn optional_refs_and_check_sets_have_their_record_shapes() {
     assert_eq!(super::optional_ref_value(None), super::record("none", alloc::vec::Vec::new()));
     assert_eq!(super::optional_ref_value(Some("r")), super::record("some", alloc::vec![super::string("r")]));
+    assert_eq!(crate::codec::optional_u64_value(None), super::record("none", alloc::vec::Vec::new()));
+    assert_eq!(crate::codec::optional_u64_value(Some(7)), super::record("some", alloc::vec![super::u64_value(7)]));
     let checks = super::checks_value(&[("shape", "pass")]);
     let entry = super::record("check", alloc::vec![super::string("shape"), super::string("pass")]);
     assert_eq!(checks, super::record("checks", alloc::vec![super::sequence(alloc::vec![entry])]));
+    assert_eq!(super::passing_checks(&["shape"]), checks);
     let refs = super::sequence(alloc::vec![super::string("a"), super::string("b")]);
     assert_eq!(super::refs_sequence(&["a", "b"]), refs);
+}
+
+#[test]
+fn packed_integer_renders_small_and_wide_values_in_decimal() {
+    use crate::model::signed::*;
+
+    assert_eq!(PackedInteger::from(0_i128).to_decimal_string(), "0");
+    assert_eq!(PackedInteger::from(-1_i128).to_decimal_string(), "-1");
+    assert_eq!(PackedInteger::from(i128::MIN).to_decimal_string(), "-170141183460469231731687303715884105728");
+    assert_eq!(PackedInteger::from(u128::MAX).to_decimal_string(), "340282366920938463463374607431768211455");
+
+    let mut wide_pos = alloc::vec![0x01];
+    wide_pos.extend([0_u8; 16]);
+    assert_eq!(
+        PackedInteger::from_be_bytes(&wide_pos).expect("minimal").to_decimal_string(),
+        "340282366920938463463374607431768211456"
+    );
+
+    let mut wide_neg = alloc::vec![0xfe];
+    wide_neg.extend([0xff_u8; 16]);
+    assert_eq!(
+        PackedInteger::from_be_bytes(&wide_neg).expect("minimal").to_decimal_string(),
+        "-340282366920938463463374607431768211457"
+    );
 }
 
 /// What the view readers return is what the builders were given.

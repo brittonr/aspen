@@ -38,7 +38,7 @@ pub struct ConfidentialLabel {
 pub fn confidential_label_value(input: &ConfidentialLabelInput) -> Result<PackedValue> {
     validate_non_empty(&input.surface, "confidential label surface")?;
     validate_non_empty(&input.field_path, "confidential label field path")?;
-    validate_classification(&input.classification)?;
+    Vocabulary::Classification.validate(&input.classification)?;
     validate_ref(&input.schema_ref, "confidential label schema ref")?;
     validate_refs(&input.policy_refs, "confidential label policy ref")?;
     Ok(record("confidential-label-v1", vec![
@@ -58,7 +58,7 @@ pub fn parse_confidential_label(value: &PackedValue) -> Result<ConfidentialLabel
     let surface = read_string(&fields[1], "surface", "confidential label surface")?;
     let field_path = read_string(&fields[2], "field-path", "confidential label field path")?;
     let classification = read_string(&fields[3], "classification", "confidential label classification")?;
-    validate_classification(&classification)?;
+    Vocabulary::Classification.validate(&classification)?;
     let schema_ref = read_ref(&fields[4], "schema", "confidential label schema ref")?;
     let policy_refs = read_refs(&fields[5], "policy", "confidential label policy refs")?;
     require_checks(&fields[6], &CHECKS)?;

@@ -60,7 +60,7 @@ pub fn authority_grant_currentness<V>(
         (context_refs.keys.is_empty(), "no-signing-keys"),
         (!context_refs.keys.is_empty() && is_key_stale, "key-not-current"),
     ];
-    diagnostics.extend(failed(findings));
+    diagnostics.extend(failed_findings(findings));
     diagnostics.extend(scope_diagnostics(&ScopeCheck {
         context: input.context,
         requested_capability: input.requested_capability,
@@ -184,19 +184,12 @@ fn scope_diagnostics<V>(check: &ScopeCheck<'_, V>) -> impl Iterator<Item = Strin
         .revocations
         .iter()
         .any(|revocation| revocation_hits_context(revocation, check.context, check.logical_time));
-    failed([
+    failed_findings([
         (is_capability_denied, "capability-denied"),
         (is_premature, "not-yet-valid"),
         (is_expired, "expired"),
         (is_revoked, "revoked"),
     ])
-}
-
-fn failed<const N: usize>(findings: [(bool, &'static str); N]) -> impl Iterator<Item = String> {
-    findings
-        .into_iter()
-        .filter(|(is_failed, _)| *is_failed)
-        .map(|(_, diagnostic)| String::from(diagnostic))
 }
 
 fn pass_or_fail(is_passing: bool) -> &'static str {

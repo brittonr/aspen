@@ -11,25 +11,12 @@ use crate::failure::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// The fields of `<label ...>` with exactly `arity` fields.
-pub(crate) fn record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
-    Ok(molten_preserves_core::view::simple_record_fields(value, label, arity)?)
-}
-
 /// The fields of `<label ...>` of any arity.
 pub(crate) fn record_any<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
     match value {
         PackedValue::Record(record) if record.label.as_symbol() == Some(label) => Ok(&record.fields),
         _ => Err(KernelError::invalid_harness(format!("expected <{label} ...>"))),
     }
-}
-
-/// The only field of `<label x>`.
-fn single<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
-    let [field] = record(value, label, 1)? else {
-        return Err(KernelError::invalid_harness(format!("expected <{label} ...> with arity 1")));
-    };
-    Ok(field)
 }
 
 pub(crate) fn text(value: &PackedValue, field: &str) -> Result<String> {
@@ -42,7 +29,7 @@ pub(crate) fn items<'a>(value: &'a PackedValue, field: &str) -> Result<&'a [Pack
 
 /// The string in `<label "...">`.
 pub(crate) fn tagged_text(value: &PackedValue, label: &str) -> Result<String> {
-    text(single(value, label)?, label)
+    text(single_record_field(value, label)?, label)
 }
 
 /// The content reference in `<label "blake3:...">`.
@@ -54,7 +41,7 @@ pub(crate) fn tagged_ref(value: &PackedValue, label: &str) -> Result<String> {
 
 /// The strings in `<label ["..." ...]>`.
 pub(crate) fn tagged_texts(value: &PackedValue, label: &str) -> Result<Vec<String>> {
-    let entries = items(single(value, label)?, label)?;
+    let entries = items(single_record_field(value, label)?, label)?;
     ensure_count_at_most(entries.len(), MAX_PLUGIN_REFS, label)?;
     entries.iter().map(|entry| text(entry, label)).collect()
 }
@@ -90,7 +77,7 @@ pub(crate) fn whole(value: &PackedValue, field: &str) -> Result<u64> {
 
 /// The number in `<label n>`.
 pub(crate) fn tagged_whole(value: &PackedValue, label: &str) -> Result<u64> {
-    whole(single(value, label)?, label)
+    whole(single_record_field(value, label)?, label)
 }
 
 /// The `pass`/`deny` decision in `<label "...">`.
@@ -102,11 +89,11 @@ pub(crate) fn tagged_decision(value: &PackedValue, label: &str) -> Result<String
 
 /// `<checks [<check name status> ...]>` with `pass`, `fail`, or `diagnostic` statuses.
 pub(crate) fn checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
-    let entries = items(single(value, "checks")?, "plugin checks")?;
+    let entries = items(single_record_field(value, "checks")?, "plugin checks")?;
     ensure_count_at_most(entries.len(), MAX_PLUGIN_CHECKS, "plugin checks")?;
     let mut parsed = Vec::with_capacity(entries.len());
     for entry in entries {
-        let [name, status] = record(entry, "check", 2)? else {
+        let [name, status] = simple_record_fields(entry, "check", 2)? else {
             return Err(KernelError::invalid_harness("expected <check ...> with arity 2"));
         };
         let name = text(name, "plugin check name")?;
@@ -130,7 +117,7 @@ pub(crate) fn schema(value: &PackedValue, expected: &str, context: &str) -> Resu
 
 /// The reference in `<label <none>>` or `<label <some "blake3:...">>`.
 pub(crate) fn tagged_optional_ref(value: &PackedValue, label: &str) -> Result<Option<String>> {
-    optional_ref(single(value, label)?, label)
+    optional_ref(single_record_field(value, label)?, label)
 }
 
 /// `<none>` or `<some "blake3:...">`.

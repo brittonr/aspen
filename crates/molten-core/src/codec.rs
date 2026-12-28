@@ -26,10 +26,6 @@ pub enum CodecIssue {
     MalformedArtifactRef(String),
 }
 
-const BLAKE3_REF_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_CHAR_COUNT: usize = 64;
-const BLAKE3_REF_CHAR_COUNT: usize = BLAKE3_REF_PREFIX.len() + BLAKE3_HEX_CHAR_COUNT;
-
 pub fn validate_domain_artifact(input: &DomainArtifactInput<'_>) -> Result<DomainArtifactSummary, CodecIssue> {
     if input.domain.is_empty() {
         return Err(CodecIssue::EmptyDomain);
@@ -43,7 +39,7 @@ pub fn validate_domain_artifact(input: &DomainArtifactInput<'_>) -> Result<Domai
             expected: input.expected_schema.to_string(),
         });
     }
-    if !valid_blake3_ref(input.artifact_ref) {
+    if !crate::shared::is_canonical_blake3_ref(input.artifact_ref) {
         return Err(CodecIssue::MalformedArtifactRef(input.artifact_ref.to_string()));
     }
     Ok(DomainArtifactSummary {
@@ -51,14 +47,6 @@ pub fn validate_domain_artifact(input: &DomainArtifactInput<'_>) -> Result<Domai
         label: input.label.to_string(),
         artifact_ref: input.artifact_ref.to_string(),
     })
-}
-
-fn valid_blake3_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix(BLAKE3_REF_PREFIX) else {
-        return false;
-    };
-    value.len() == BLAKE3_REF_CHAR_COUNT
-        && hex.chars().all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase())
 }
 
 impl core::fmt::Display for CodecIssue {
@@ -151,6 +139,6 @@ mod tests {
             validate_domain_artifact(&uppercase),
             Err(CodecIssue::MalformedArtifactRef(UPPERCASE_REF.to_string()))
         );
-        assert!(valid_blake3_ref(VALID_REF));
+        assert!(crate::shared::is_canonical_blake3_ref(VALID_REF));
     }
 }

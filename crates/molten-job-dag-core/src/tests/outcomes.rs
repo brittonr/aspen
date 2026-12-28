@@ -33,7 +33,7 @@ fn fields<'a>(value: &'a PackedValue, label: &str, arity: u64) -> &'a [PackedVal
 fn check_pairs(value: &PackedValue) -> Vec<(String, String)> {
     let items = record_sequence_values(value, "checks").expect("checks");
     let pair = |item: &PackedValue| {
-        let check = simple_record(item, "check", 2).expect("check");
+        let check = simple_record_fields(item, "check", 2).expect("check");
         (
             required_string(&check[0], "name").expect("name"),
             required_string(&check[1], "status").expect("status"),

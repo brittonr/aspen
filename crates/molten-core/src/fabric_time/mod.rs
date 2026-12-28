@@ -85,14 +85,9 @@ pub(crate) fn valid_time_id(value: &str) -> bool {
 }
 
 pub(crate) fn valid_time_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix("blake3:") else {
-        return false;
-    };
-    const BLAKE3_HEX_BYTES: usize = 64;
-    hex.len() == BLAKE3_HEX_BYTES && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 pub(crate) fn has_duplicates<T: Ord>(values: &[T]) -> bool {
-    let mut ordered = alloc::collections::BTreeSet::new();
-    values.iter().any(|value| !ordered.insert(value))
+    crate::shared::has_duplicates(values)
 }

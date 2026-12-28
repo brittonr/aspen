@@ -95,7 +95,7 @@ fn parse_check(check: &PackedValue) -> Result<(String, String)> {
 }
 
 pub(crate) fn require_check(checks: &[(String, String)], name: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
+    if molten_preserves_core::view::has_passing_check(checks, name) {
         Ok(())
     } else {
         Err(denial(format!("{context} missing passing {name} check")))

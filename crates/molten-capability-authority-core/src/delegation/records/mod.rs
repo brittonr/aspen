@@ -69,8 +69,8 @@ pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
         record("capabilities", vec![sequence(capabilities)]),
         strings_field("delegations", input.delegation_refs),
         record("validity", vec![
-            optional_u64_value(input.not_before),
-            optional_u64_value(input.expires_at),
+            molten_preserves_core::codec::optional_u64_value(input.not_before),
+            molten_preserves_core::codec::optional_u64_value(input.expires_at),
         ]),
         strings_field("revocations", input.revocation_refs),
         strings_field("keys", input.key_refs),

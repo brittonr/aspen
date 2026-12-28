@@ -89,7 +89,7 @@ pub fn plugin_install_receipt_value(input: &PluginInstallInput<'_>) -> Result<Pa
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_install_receipt(value: &PackedValue) -> Result<PluginInstallReceipt> {
     let context = "plugin install receipt";
-    let fields = pick::record(value, "plugin-install-receipt-v1", 7)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-install-receipt-v1", 7)?;
     pick::schema(&fields[0], PLUGIN_INSTALL_RECEIPT_SCHEMA, context)?;
     let diagnostics = pick::tagged_texts(&fields[5], "diagnostics")?;
     let checks = pick::checks(&fields[6])?;
@@ -176,7 +176,7 @@ pub fn plugin_permission_receipt_value(input: &PermissionReviewInput<'_>) -> Res
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_permission_receipt(value: &PackedValue) -> Result<PluginPermissionReceipt> {
     let context = "plugin permission receipt";
-    let fields = pick::record(value, "plugin-permission-receipt-v1", 11)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-permission-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_PERMISSION_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
     rule::check_status(&checks, "install-not-authority", PLUGIN_DECISION_PASS, context)?;

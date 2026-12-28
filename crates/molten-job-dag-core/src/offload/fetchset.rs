@@ -55,7 +55,7 @@ pub fn plan_remote_execution_closure(input: RemoteExecutionClosurePlanInput) -> 
 }
 
 pub fn parse_remote_execution_closure_plan(value: &PackedValue) -> Result<RemoteExecutionClosurePlan> {
-    let fields = simple_record(value, "remote-execution-closure-plan-v1", PLAN_ARITY)?;
+    let fields = simple_record_fields(value, "remote-execution-closure-plan-v1", PLAN_ARITY)?;
     require_schema(&fields[0], REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA, "remote execution closure plan schema")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "receiver-selected-fetch-set", "remote execution closure plan")?;

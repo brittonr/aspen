@@ -134,7 +134,7 @@ fn offer_value(offer: &CapabilityOffer) -> PackedValue {
         record("capability", vec![string(&offer.capability)]),
         record("scope", vec![string(&offer.scope)]),
         record("attenuation", vec![string(&offer.attenuation)]),
-        record("expires-at", vec![optional_u64_value(offer.expires_at)]),
+        record("expires-at", vec![molten_preserves_core::codec::optional_u64_value(offer.expires_at)]),
         record("policy", vec![refs_sequence(&offer.policy_refs)]),
     ])
 }
@@ -158,8 +158,4 @@ fn resource_limits_value(limits: &ResourceLimits) -> PackedValue {
         record("max-topics", vec![u64_value(limits.max_topics)]),
         record("max-jobs", vec![u64_value(limits.max_jobs)]),
     ])
-}
-
-fn optional_u64_value(value: Option<u64>) -> PackedValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![u64_value(value)]))
 }

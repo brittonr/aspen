@@ -4,16 +4,12 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 type PackedValue = molten_preserves_core::model::PackedValue;
+pub(crate) use molten_preserves_core::codec::*;
+pub(crate) use molten_preserves_core::view::*;
+
 use super::guards::*;
 use crate::denial::*;
 use crate::limits::*;
-
-/// The fields of `<label ...>` with exactly `arity` fields: `expected <label ...> with arity n`.
-pub(crate) fn simple_record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
-    value
-        .symbol_record_fields(label, arity)
-        .ok_or_else(|| JobDagError::rejected(format!("expected <{label} ...> with arity {arity}")))
-}
 
 /// The fields of a top-level `<label ...>` record, refused as `expected <label ...>`.
 pub(crate) fn top_record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
@@ -37,17 +33,12 @@ pub(crate) fn required_string(value: &PackedValue, field: &str) -> Result<String
 }
 
 pub(crate) fn required_ref(value: &PackedValue, field: &str) -> Result<String> {
-    let reference = required_string(value, field)?;
-    validate_ref(&reference, field)?;
-    Ok(reference)
+    Ok(REFS.required_ref(value, field)?)
 }
 
 /// The single field of `<label field>`.
 pub(crate) fn record_field<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
-    match simple_record(value, label, 1)? {
-        [field] => Ok(field),
-        _ => Err(JobDagError::rejected(format!("expected <{label} ...> with arity 1"))),
-    }
+    Ok(molten_preserves_core::view::single_record_field(value, label)?)
 }
 
 /// The value inside `<label value>`.
@@ -104,7 +95,7 @@ pub(crate) fn record_port_sequence(value: &PackedValue, label: &str) -> Result<V
     ensure_count_at_most(items.len(), MAX_JOB_PORTS, label)?;
     let mut ports = Vec::with_capacity(items.len());
     for item in items {
-        let fields = simple_record(item, "port", 2)?;
+        let fields = simple_record_fields(item, "port", 2)?;
         let name = required_string(&fields[0], "port name")?;
         validate_non_empty(&name, "port name")?;
         push_bounded(&mut ports, name, MAX_JOB_PORTS, label)?;
@@ -159,7 +150,7 @@ pub(crate) fn parse_checks(value: &PackedValue) -> Result<Vec<String>> {
     ensure_count_at_most(items.len(), MAX_JOB_CHECKS, "checks")?;
     let mut parsed = Vec::with_capacity(items.len());
     for item in items {
-        let check = simple_record(item, "check", 2)?;
+        let check = simple_record_fields(item, "check", 2)?;
         let name = required_string(&check[0], "check name")?;
         let status = required_string(&check[1], "check status")?;
         if status != "pass" && status != "fail" {
@@ -168,13 +159,6 @@ pub(crate) fn parse_checks(value: &PackedValue) -> Result<Vec<String>> {
         parsed.push(name);
     }
     Ok(parsed)
-}
-
-pub(crate) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        return Ok(());
-    }
-    Err(JobDagError::rejected(format!("{context} missing {expected} check")))
 }
 
 pub(crate) fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {
@@ -191,7 +175,7 @@ pub(crate) fn record_stage_receipt_sequence(value: &PackedValue, label: &str) ->
     ensure_count_at_most(items.len(), MAX_JOB_NODES, label)?;
     let mut stage_receipts = Vec::with_capacity(items.len());
     for item in items {
-        let stage = simple_record(item, "stage", 2)?;
+        let stage = simple_record_fields(item, "stage", 2)?;
         let stage_id = required_string(&stage[0], "job worker stage id")?;
         validate_node_id(&stage_id)?;
         let receipt_ref = required_ref(&stage[1], "job worker stage receipt ref")?;

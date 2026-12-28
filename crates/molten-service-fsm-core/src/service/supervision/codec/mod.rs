@@ -144,7 +144,7 @@ pub(super) fn require_schema(value: &PackedValue, expected: &str, label: &str) -
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str, label: &str) -> Result<()> {
-    if checks.iter().any(|(check_name, status)| check_name == name && status == "pass") {
+    if molten_preserves_core::view::has_passing_check(checks, name) {
         return Ok(());
     }
     Err(denied(format!("missing passing check {name} for {label}")))
@@ -201,12 +201,6 @@ pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
 
 pub(super) fn required_string(value: &PackedValue, label: &str) -> Result<String> {
     value.as_str().map(str::to_owned).ok_or_else(|| denied(format!("expected string for {label}")))
-}
-
-/// `<checks [<check NAME "pass"> ...]>` for every name in `names`.
-pub(super) fn passing_checks(names: &[&str]) -> PackedValue {
-    let checks = names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>();
-    checks_value(&checks)
 }
 
 /// `<label [STRING ...]>`.

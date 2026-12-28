@@ -58,7 +58,7 @@ pub struct DecryptReceipt {
 fn validate_input(input: &DecryptReceiptInput) -> Result<()> {
     validate_ref(&input.encrypted_ref, "decrypt encrypted ref")?;
     validate_ref(&input.requester_ref, "decrypt requester ref")?;
-    validate_purpose(&input.purpose)?;
+    Vocabulary::Purpose.validate(&input.purpose)?;
     validate_optional_ref(input.plaintext_ref.as_deref(), "decrypt plaintext ref")?;
     validate_ref(&input.commitment_ref, "decrypt commitment ref")?;
     validate_ref(&input.expected_commitment_ref, "decrypt expected commitment ref")?;
@@ -119,7 +119,7 @@ pub fn parse_decrypt_receipt(value: &PackedValue) -> Result<DecryptReceipt> {
     let encrypted_ref = read_ref(&fields[2], "encrypted-ref", "decrypt encrypted ref")?;
     let requester_ref = read_ref(&fields[3], "requester", "decrypt requester ref")?;
     let purpose = read_string(&fields[4], "purpose", "decrypt purpose")?;
-    validate_purpose(&purpose)?;
+    Vocabulary::Purpose.validate(&purpose)?;
     let plaintext_ref = read_optional_ref(&fields[5], "plaintext-ref", "decrypt plaintext ref")?;
     let commitment_ref = read_ref(&fields[6], "commitment", "decrypt commitment")?;
     let reveal_receipt_ref = read_optional_ref(&fields[7], "reveal-receipt", "decrypt reveal receipt ref")?;

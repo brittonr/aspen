@@ -77,7 +77,7 @@ pub fn required_u64(value: &PackedValue, field: &str) -> Result<u64> {
 
 /// The single field of `<label x>`.
 pub fn record_field<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
-    Ok(&simple_record(value, label, 1)?[0])
+    Ok(single_record_field(value, label)?)
 }
 
 pub fn record_string(value: &PackedValue, label: &str) -> Result<String> {
@@ -147,10 +147,7 @@ fn parse_check(item: &PackedValue, context: &str) -> Result<String> {
 /// a constant `pass` on a denial label, are producer-described; admission uses the decision and
 /// bound refs.
 pub fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        return Ok(());
-    }
-    Err(KernelError::invalid_harness(format!("{context} missing {expected} check")))
+    Ok(molten_preserves_core::codec::require_check(checks, expected, context)?)
 }
 
 pub fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {

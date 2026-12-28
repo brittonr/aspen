@@ -116,7 +116,7 @@ pub fn plugin_compatibility_receipt_value(input: &PluginCompatibilityInput<'_>) 
 pub fn parse_plugin_compatibility_receipt(value: &PackedValue) -> Result<PluginCompatibilityReceipt> {
     let context = "plugin extension compatibility receipt";
     let label = "plugin-extension-compatibility-receipt-v1";
-    let fields = pick::record(value, label, PLUGIN_COMPATIBILITY_RECEIPT_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, label, PLUGIN_COMPATIBILITY_RECEIPT_ARITY)?;
     pick::schema(&fields[0], PLUGIN_EXTENSION_COMPATIBILITY_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
     rule::check_present(&checks, "required-extensions-retained", context)?;

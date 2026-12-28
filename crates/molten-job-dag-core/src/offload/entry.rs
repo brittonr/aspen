@@ -71,7 +71,7 @@ pub fn admit_remote_execution(input: RemoteExecutionAdmissionInput) -> Result<Re
 }
 
 pub fn parse_remote_execution_admission_receipt(value: &PackedValue) -> Result<RemoteExecutionAdmissionReceipt> {
-    let fields = simple_record(value, "remote-execution-admission-receipt-v1", RECEIPT_ARITY)?;
+    let fields = simple_record_fields(value, "remote-execution-admission-receipt-v1", RECEIPT_ARITY)?;
     require_schema(&fields[0], REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA, "remote execution admission receipt schema")?;
     let checks = parse_checks(&fields[12])?;
     require_check(&checks, "receiver-closure-complete", "remote execution admission receipt")?;

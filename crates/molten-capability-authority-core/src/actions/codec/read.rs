@@ -20,11 +20,6 @@ pub(super) fn fields<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Res
     Ok(simple_record_fields(value, label, arity)?)
 }
 
-/// The single field of `<{label} field>`.
-fn single<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
-    Ok(&fields(value, label, 1)?[0])
-}
-
 pub(super) fn required_ref(value: &PackedValue, field: &'static str) -> Result<String> {
     let reference = required_text(value, field)?;
     require_ref(&reference, field)?;
@@ -33,17 +28,17 @@ pub(super) fn required_ref(value: &PackedValue, field: &'static str) -> Result<S
 
 /// The string in `<{label} "...">`, reported as `field`.
 pub(super) fn record_text(value: &PackedValue, label: &str, field: &str) -> Result<String> {
-    required_text(single(value, label)?, field)
+    required_text(single_record_field(value, label)?, field)
 }
 
 /// The canonical reference in `<{label} "blake3:...">`, reported as `field`.
 pub(super) fn record_ref(value: &PackedValue, label: &str, field: &'static str) -> Result<String> {
-    required_ref(single(value, label)?, field)
+    required_ref(single_record_field(value, label)?, field)
 }
 
 /// The boolean in `<{label} flag>`, reported as `field`.
 pub(super) fn record_bool(value: &PackedValue, label: &str, field: &'static str) -> Result<bool> {
-    match single(value, label)? {
+    match single_record_field(value, label)? {
         PackedValue::Boolean(flag) => Ok(*flag),
         _ => Err(RecordError::ExpectedBoolean { field }.into()),
     }
@@ -60,7 +55,7 @@ pub(super) fn optional_ref(value: &PackedValue) -> Result<Option<String>> {
 
 /// The optional reference in `<{label} optional>`.
 pub(super) fn record_optional_ref(value: &PackedValue, label: &str) -> Result<Option<String>> {
-    optional_ref(single(value, label)?)
+    optional_ref(single_record_field(value, label)?)
 }
 
 /// `<none>`, `<some n>`, or a bare integer.
@@ -74,7 +69,7 @@ pub(super) fn optional_u64(value: &PackedValue) -> Result<Option<u64>> {
 
 /// The items of `<{label} [...]>`.
 fn record_items<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
-    Ok(required_sequence_field(single(value, label)?, label)?)
+    Ok(required_sequence_field(single_record_field(value, label)?, label)?)
 }
 
 /// The canonical references in `<{label} ["blake3:..." ...]>`.
@@ -96,7 +91,7 @@ pub(super) fn record_operations(value: &PackedValue, label: &str) -> Result<Vec<
 
 /// The declared effects in `<effects [...]>`, in either the current or the legacy shape.
 pub(super) fn declared_effects(value: &PackedValue) -> Result<Vec<DeclaredEffect>> {
-    let entries = required_sequence_field(single(value, "effects")?, "declared effects")?;
+    let entries = required_sequence_field(single_record_field(value, "effects")?, "declared effects")?;
     let effects = entries.iter().map(declared_effect).collect::<Result<Vec<_>>>()?;
     validate_declared_effects(&effects)?;
     Ok(effects)
@@ -135,7 +130,7 @@ pub(super) fn declared_effect_fields(value: &PackedValue) -> Result<(&[PackedVal
 
 /// The names of `<checks [<check name "pass"> ...]>`; any other status denies.
 pub(super) fn passed_checks(value: &PackedValue) -> Result<Vec<String>> {
-    let entries = required_sequence_field(single(value, "checks")?, "effect checks")?;
+    let entries = required_sequence_field(single_record_field(value, "checks")?, "effect checks")?;
     entries
         .iter()
         .map(|entry| {

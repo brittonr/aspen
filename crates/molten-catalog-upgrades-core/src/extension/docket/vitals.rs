@@ -95,7 +95,7 @@ pub fn plugin_health_receipt_value(input: &HealthReceiptInput<'_>) -> Result<Pac
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_health_receipt(value: &PackedValue) -> Result<PluginHealthReceipt> {
     let context = "plugin health receipt";
-    let fields = pick::record(value, "plugin-health-receipt-v1", 9)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-health-receipt-v1", 9)?;
     pick::schema(&fields[0], PLUGIN_HEALTH_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[8])?;
     rule::check_status(&checks, "canonical-health", PLUGIN_DECISION_PASS, context)?;
@@ -161,7 +161,7 @@ pub fn plugin_removal_receipt_value(input: &RemovalReceiptInput<'_>) -> Result<P
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_removal_receipt(value: &PackedValue) -> Result<PluginRemovalReceipt> {
     let context = "plugin removal receipt";
-    let fields = pick::record(value, "plugin-removal-receipt-v1", 11)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-removal-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_REMOVAL_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
     rule::check_status(&checks, "canonical-removal", PLUGIN_DECISION_PASS, context)?;

@@ -64,7 +64,7 @@ pub fn remote_execution_request_value(
 }
 
 pub fn parse_remote_execution_request(value: &PackedValue) -> Result<RemoteExecutionRequest> {
-    let fields = simple_record(value, "remote-execution-request-v1", REQUEST_ARITY)?;
+    let fields = simple_record_fields(value, "remote-execution-request-v1", REQUEST_ARITY)?;
     require_schema(&fields[0], REMOTE_EXECUTION_REQUEST_SCHEMA, "remote execution request schema")?;
     let checks = parse_checks(&fields[15])?;
     require_check(&checks, "exact-artifact-ref", "remote execution request")?;

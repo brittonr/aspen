@@ -25,6 +25,18 @@ pub enum ViewError {
         value: String,
         error: crate::identity::RefError,
     },
+    /// A string that is not a canonical content reference, naming `value` before the nested error.
+    ContentRefWithValue {
+        field: String,
+        value: String,
+        error: crate::identity::RefError,
+    },
+    /// A string that is not a canonical `blake3:` content reference.
+    Blake3ContentRef {
+        field: String,
+        value: String,
+        error: crate::identity::RefError,
+    },
     /// `{field} must be <none> or <some "blake3:...">`.
     OptionalRefShape { field: String },
     /// `unsupported {context} check status {status}`: only `pass`, `fail` and `deny` are admitted.
@@ -33,6 +45,8 @@ pub enum ViewError {
     DuplicateCheck { context: String, name: String },
     /// `missing {context} check {name}`.
     MissingCheck { context: String, name: String },
+    /// `{context} missing {expected} check`.
+    ExpectedCheck { context: String, expected: String },
     /// `{label} cannot be empty`.
     EmptyId { label: String },
     /// A stable id with a character outside `[A-Za-z0-9_.:-]`.
@@ -59,12 +73,22 @@ impl core::fmt::Display for ViewError {
                 formatter,
                 "{field} must be a canonical content ref: {NESTED_INVALID_HARNESS_PREFIX}{error}, got {value}"
             ),
+            Self::ContentRefWithValue { field, value, error } => write!(
+                formatter,
+                "{field} must be a canonical content ref, got {value}: {NESTED_INVALID_HARNESS_PREFIX}{error}, got \
+                 {value}"
+            ),
+            Self::Blake3ContentRef { field, value, error } => write!(
+                formatter,
+                "{field} must be a canonical blake3 content ref: {NESTED_INVALID_HARNESS_PREFIX}{error}, got {value}"
+            ),
             Self::OptionalRefShape { field } => write!(formatter, "{field} must be <none> or <some \"blake3:...\">"),
             Self::UnsupportedContextCheckStatus { context, status } => {
                 write!(formatter, "unsupported {context} check status {status}")
             }
             Self::DuplicateCheck { context, name } => write!(formatter, "duplicate {context} check {name}"),
             Self::MissingCheck { context, name } => write!(formatter, "missing {context} check {name}"),
+            Self::ExpectedCheck { context, expected } => write!(formatter, "{context} missing {expected} check"),
             Self::EmptyId { label } => write!(formatter, "{label} cannot be empty"),
             Self::IdCharacters { label, value } => {
                 write!(formatter, "{label} must contain only ASCII letters, digits, '_', '.', ':', or '-', got {value}")

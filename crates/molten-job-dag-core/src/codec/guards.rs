@@ -5,7 +5,7 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-const NESTED_INVALID_HARNESS_PREFIX: &str = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
+pub(crate) const REFS: molten_preserves_core::view::RefFormat = molten_preserves_core::view::RefFormat::CanonicalBlake3;
 
 const STAGE_KINDS: &[&str] = &["source", "map", "filter", "reduce", "materialize"];
 const STAGE_OPERATIONS: &[&str] = &[
@@ -55,30 +55,22 @@ pub(crate) const fn status(ok: bool) -> &'static str {
 }
 
 pub(crate) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.is_empty() {
-        return Err(JobDagError::rejected(format!("{field} cannot be empty")));
-    }
-    Ok(())
+    Ok(molten_preserves_core::codec::require_non_empty(value, field)?)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 /// Refuse an empty or non-canonical `blake3:` content ref, naming `field`.
 pub fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
-    validate_non_empty(value_ref, field)?;
-    molten_preserves_core::identity::validate_ref(value_ref).map_err(|error| {
-        JobDagError::rejected(format!(
-            "{field} must be a canonical blake3 content ref: {NESTED_INVALID_HARNESS_PREFIX}{error}, got {value_ref}"
-        ))
-    })
+    Ok(REFS.validate_ref(value_ref, field)?)
 }
 
 pub(crate) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field))
+    Ok(REFS.validate_refs(refs, field)?)
 }
 
 /// Validate every present optional ref.
 pub(crate) fn validate_optional_ref(value_ref: Option<&str>, field: &str) -> Result<()> {
-    value_ref.map_or(Ok(()), |value_ref| validate_ref(value_ref, field))
+    Ok(REFS.validate_optional_ref(value_ref, field)?)
 }
 
 fn is_node_id_character(ch: char) -> bool {

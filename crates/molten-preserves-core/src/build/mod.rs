@@ -50,6 +50,12 @@ pub fn checks_value(checks: &[(&str, &str)]) -> crate::model::PackedValue {
     record(CHECKS_LABEL, alloc::vec![sequence(entries.collect())])
 }
 
+/// `<checks [<check name "pass"> ...]>`.
+pub fn passing_checks(names: &[&str]) -> crate::model::PackedValue {
+    let checks = names.iter().map(|name| (*name, "pass")).collect::<alloc::vec::Vec<_>>();
+    checks_value(&checks)
+}
+
 /// The `blake3:<hex>` identity of `value`: BLAKE3 over its canonical packed bytes, the string the
 /// rail's `canonical_hash` returns.
 // r[impl molten.runtime_spine.no_std_preserves_packed_kernel]

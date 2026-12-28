@@ -191,3 +191,33 @@ pub fn check_ref(value: &str, context: RefContext) -> Result<()> {
 pub fn check_refs<'a>(refs: impl IntoIterator<Item = &'a str>, context: RefContext) -> Result<()> {
     refs.into_iter().try_for_each(|reference| check_ref(reference, context))
 }
+
+/// Shared `validate_refs` helper for modules reporting references under `RefContext::Expected`.
+pub(crate) mod expected {
+    use super::*;
+
+    /// Checks every reference in `refs`, reporting the first failure with
+    /// `RefContext::Expected(field)`.
+    pub fn validate_refs(refs: &[String], field: &'static str) -> Result<()> {
+        check_refs(refs.iter().map(String::as_str), RefContext::Expected(field))
+    }
+}
+
+/// Admits `value` only if it appears in `members`, otherwise denying under `vocabulary`.
+pub(crate) fn require_member(value: &str, members: &[&str], vocabulary: Vocabulary) -> Result<()> {
+    if members.contains(&value) {
+        return Ok(());
+    }
+    Err(AuthorityError::Unsupported {
+        vocabulary,
+        value: String::from(value),
+    })
+}
+
+/// Yields the diagnostic text of every finding whose predicate fired.
+pub(crate) fn failed_findings<const N: usize>(findings: [(bool, &'static str); N]) -> impl Iterator<Item = String> {
+    findings
+        .into_iter()
+        .filter(|(is_failed, _)| *is_failed)
+        .map(|(_, diagnostic)| String::from(diagnostic))
+}

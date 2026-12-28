@@ -14,8 +14,9 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-const BLAKE3_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_LENGTH: usize = 64;
+pub fn valid_ref(value: &str) -> bool {
+    crate::shared::is_canonical_blake3_ref(value)
+}
 
 pub fn validate_input(input: &ReconcileInput) -> Vec<Issue> {
     let mut issues = BTreeSet::new();
@@ -180,12 +181,6 @@ fn validate_history(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
             }
         }
     }
-}
-
-pub fn valid_ref(value: &str) -> bool {
-    value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
-        hex.len() == BLAKE3_HEX_LENGTH && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-    })
 }
 
 pub fn valid_id(value: &str) -> bool {

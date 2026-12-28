@@ -27,17 +27,6 @@ pub(crate) fn strings_field(label: &str, values: &[String]) -> PackedValue {
     record(label, vec![refs_sequence(values)])
 }
 
-/// `<none>` or `<some n>`.
-pub(crate) fn optional_u64_value(value: Option<u64>) -> PackedValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![u64_value(value)]))
-}
-
-/// `<checks [<check name "pass"> ...]>`.
-pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {
-    let checks = names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>();
-    checks_value(&checks)
-}
-
 /// The single field of `<{label} field>`, denied as `expected <{label} ...>`.
 pub(crate) fn labelled<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
     let Some([field]) = value.symbol_record_fields(label, 1) else {

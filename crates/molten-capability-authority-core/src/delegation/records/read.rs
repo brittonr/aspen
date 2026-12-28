@@ -69,7 +69,7 @@ pub(super) fn checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &'static str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
+    if molten_preserves_core::view::has_passing_check(checks, name) {
         return Ok(());
     }
     Err(RecordError::MissingPassingCheck { check: name }.into())

@@ -78,6 +78,7 @@ mod provenance;
 pub mod release_dependency {
     pub use super::provenance::*;
 }
+mod shared;
 pub mod stack;
 pub mod startup_binding;
 pub mod store_path;

@@ -183,7 +183,7 @@ pub(crate) fn deny_registry_receipt(
     command: Option<&super::types::ControlRegistryCommand>,
     diagnostics: &[String],
 ) -> super::denial::Result<super::types::ControlRegistryReceipt> {
-    deny_registry_receipt_with_duplicate(runtime, envelope, command, diagnostics, false)
+    DeniedRegistryReceipt::new(runtime, envelope, command, diagnostics).build()
 }
 
 pub(crate) fn deny_duplicate_registry_receipt(
@@ -192,32 +192,56 @@ pub(crate) fn deny_duplicate_registry_receipt(
     command: Option<&super::types::ControlRegistryCommand>,
     diagnostics: &[String],
 ) -> super::denial::Result<super::types::ControlRegistryReceipt> {
-    deny_registry_receipt_with_duplicate(runtime, envelope, command, diagnostics, true)
+    DeniedRegistryReceipt::new(runtime, envelope, command, diagnostics).duplicate().build()
 }
 
-fn deny_registry_receipt_with_duplicate(
-    runtime: &super::types::ControlRegistryRuntime,
-    envelope: &super::types::RaftCommandEnvelope,
-    command: Option<&super::types::ControlRegistryCommand>,
-    diagnostics: &[String],
-    duplicate: bool,
-) -> super::denial::Result<super::types::ControlRegistryReceipt> {
-    let operation = command.map_or("deny", |value| value.operation.as_str());
-    super::decoding::parse_registry_receipt(&super::receipts::registry_receipt_value(
-        &super::receipts::RegistryReceiptValueInput {
-            decision: "deny",
-            operation,
-            command_ref: &envelope.envelope_ref,
-            log_entry_ref: None,
-            state_before_ref: &runtime.state.state_ref,
-            state_after_ref: None,
-            client_session: &envelope.client_session,
-            sequence: envelope.sequence,
-            duplicate,
-            authority_refs: &envelope.authority_refs,
-            policy_refs: &envelope.policy_refs,
-            resource_refs: &envelope.resource_refs,
+struct DeniedRegistryReceipt<'a> {
+    runtime: &'a super::types::ControlRegistryRuntime,
+    envelope: &'a super::types::RaftCommandEnvelope,
+    command: Option<&'a super::types::ControlRegistryCommand>,
+    diagnostics: &'a [String],
+    is_duplicate: bool,
+}
+
+impl<'a> DeniedRegistryReceipt<'a> {
+    fn new(
+        runtime: &'a super::types::ControlRegistryRuntime,
+        envelope: &'a super::types::RaftCommandEnvelope,
+        command: Option<&'a super::types::ControlRegistryCommand>,
+        diagnostics: &'a [String],
+    ) -> Self {
+        Self {
+            runtime,
+            envelope,
+            command,
             diagnostics,
-        },
-    )?)
+            is_duplicate: false,
+        }
+    }
+
+    fn duplicate(mut self) -> Self {
+        self.is_duplicate = true;
+        self
+    }
+
+    fn build(self) -> super::denial::Result<super::types::ControlRegistryReceipt> {
+        let operation = self.command.map_or("deny", |value| value.operation.as_str());
+        super::decoding::parse_registry_receipt(&super::receipts::registry_receipt_value(
+            &super::receipts::RegistryReceiptValueInput {
+                decision: "deny",
+                operation,
+                command_ref: &self.envelope.envelope_ref,
+                log_entry_ref: None,
+                state_before_ref: &self.runtime.state.state_ref,
+                state_after_ref: None,
+                client_session: &self.envelope.client_session,
+                sequence: self.envelope.sequence,
+                duplicate: self.is_duplicate,
+                authority_refs: &self.envelope.authority_refs,
+                policy_refs: &self.envelope.policy_refs,
+                resource_refs: &self.envelope.resource_refs,
+                diagnostics: self.diagnostics,
+            },
+        )?)
+    }
 }

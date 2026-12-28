@@ -43,7 +43,7 @@ pub fn session_receipt_value<V>(plan: &UpgradePlan<V>) -> Result<PackedValue> {
 
 /// Admits a name pointer move before the shell reads the current pointer.
 pub fn validate_name_pointer_target(name: &str, artifact_ref: &str) -> Result<()> {
-    codec::validate_non_empty(name, "name pointer name")?;
+    codec::require_non_empty(name, "name pointer name")?;
     codec::validate_ref(artifact_ref, "name pointer artifact ref")
 }
 

@@ -47,3 +47,9 @@ impl molten_preserves_core::fault::Classified for JobDagError {
         }
     }
 }
+
+impl From<molten_preserves_core::view::ViewError> for JobDagError {
+    fn from(error: molten_preserves_core::view::ViewError) -> Self {
+        Self::Rejected(error.to_string())
+    }
+}

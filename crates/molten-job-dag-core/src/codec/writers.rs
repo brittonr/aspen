@@ -24,11 +24,6 @@ pub(crate) fn ports_sequence(ports: &[String]) -> PackedValue {
     sequence(ports.iter().map(|port| record("port", vec![string(port), record("none", Vec::new())])).collect())
 }
 
-/// `<checks [<check name "pass"> ...]>`.
-pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {
-    checks_value(&names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>())
-}
-
 /// The distinct refs in ascending order.
 pub(crate) fn sorted_unique(refs: &[String]) -> Vec<String> {
     refs.iter().cloned().collect::<alloc::collections::BTreeSet<_>>().into_iter().collect()

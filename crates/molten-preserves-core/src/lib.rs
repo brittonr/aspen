@@ -28,6 +28,7 @@ extern crate alloc;
 pub mod bounded;
 pub mod bounds;
 pub mod build;
+pub use view::codec;
 pub mod fault;
 pub mod identity;
 pub mod incremental;

@@ -100,8 +100,8 @@ pub fn effect_handle_value(input: &EffectHandleInput) -> Result<PackedValue> {
         ]),
         strings_field("resources", &input.resource_refs),
         record("validity", vec![
-            optional_u64_value(input.not_before),
-            optional_u64_value(input.expires_at),
+            molten_preserves_core::codec::optional_u64_value(input.not_before),
+            molten_preserves_core::codec::optional_u64_value(input.expires_at),
             refs_sequence(&input.revocation_refs),
         ]),
         text_field("transfer", &input.transfer),

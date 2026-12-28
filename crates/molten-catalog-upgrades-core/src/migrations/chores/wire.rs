@@ -27,14 +27,14 @@ pub fn upgrade_task_value(task: &UpgradeTaskInput) -> Result<PackedValue> {
 
 /// The tasks of `<tasks [...]>`, in plan order.
 pub(crate) fn parse_tasks(value: &PackedValue) -> Result<Vec<UpgradeTask>> {
-    let fields = codec::fields(value, "tasks", 1)?;
+    let fields = codec::simple_record_fields(value, "tasks", 1)?;
     let items = codec::required_sequence(&fields[0], "upgrade tasks")?;
     items.iter().map(parse_task).collect()
 }
 
 fn parse_task(value: &PackedValue) -> Result<UpgradeTask> {
     let fields = codec::top_record(value, "upgrade-task-v1", 8)?;
-    let reversible = codec::fields(&fields[7], "reversible", 1)?;
+    let reversible = codec::simple_record_fields(&fields[7], "reversible", 1)?;
     Ok(UpgradeTask {
         task_id: codec::required_string(&fields[0], "upgrade task id")?,
         kind: codec::record_string(&fields[1], "kind")?,

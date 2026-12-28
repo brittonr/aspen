@@ -1,11 +1,10 @@
-use alloc::collections::BTreeSet;
-
 use super::ExecutionAdmissionIssue;
 use crate::fabric::valid_blake3_ref;
 use crate::fabric::valid_fabric_token;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
+pub(super) use crate::shared::has_duplicates;
 
 pub(super) fn validate_bound(
     field: &'static str,
@@ -46,9 +45,4 @@ pub(super) fn validate_refs(field: &'static str, values: &[String], issues: &mut
     for value in values {
         validate_ref(field, value, issues);
     }
-}
-
-pub(super) fn has_duplicates<T: Ord + Clone>(values: &[T]) -> bool {
-    let mut seen = BTreeSet::new();
-    values.iter().any(|value| !seen.insert(value.clone()))
 }

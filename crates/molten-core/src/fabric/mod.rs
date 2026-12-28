@@ -26,13 +26,12 @@ pub(crate) const MAX_FABRIC_COLLECTION_ITEMS: usize = 64;
 pub(crate) const MAX_FABRIC_PORTS: usize = 128;
 pub(crate) const MAX_FABRIC_TEXT_CHARS: usize = 256;
 
-const BLAKE3_REF_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_CHAR_COUNT: usize = 64;
-const BLAKE3_REF_CHAR_COUNT: usize = BLAKE3_REF_PREFIX.len() + BLAKE3_HEX_CHAR_COUNT;
-
 pub(crate) fn has_duplicates<T: Ord>(values: &[T]) -> bool {
-    let mut seen = alloc::collections::BTreeSet::new();
-    values.iter().any(|value| !seen.insert(value))
+    crate::shared::has_duplicates(values)
+}
+
+pub(crate) fn valid_blake3_ref(value: &str) -> bool {
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 pub(crate) fn valid_fabric_token(value: &str) -> bool {
@@ -41,11 +40,4 @@ pub(crate) fn valid_fabric_token(value: &str) -> bool {
         && value
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
-}
-
-pub(crate) fn valid_blake3_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix(BLAKE3_REF_PREFIX) else {
-        return false;
-    };
-    value.len() == BLAKE3_REF_CHAR_COUNT && hex.chars().all(|character| matches!(character, '0'..='9' | 'a'..='f'))
 }

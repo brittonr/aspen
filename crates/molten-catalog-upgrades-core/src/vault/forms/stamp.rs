@@ -38,7 +38,7 @@ pub struct RedactionMarker {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn redaction_marker_value(input: &RedactionMarkerInput) -> Result<PackedValue> {
-    validate_redaction_reason(&input.reason)?;
+    Vocabulary::RedactionReason.validate(&input.reason)?;
     validate_ref(&input.commitment_ref, "redaction marker commitment")?;
     validate_ref(&input.schema_ref, "redaction marker schema")?;
     validate_ref(&input.path_ref, "redaction marker path")?;
@@ -60,7 +60,7 @@ pub fn parse_redaction_marker(value: &PackedValue) -> Result<RedactionMarker> {
     let fields = fields_of(value, "redaction-marker-v1", 8)?;
     require_schema(&fields[0], SECRET_REDACTION_MARKER_SCHEMA, "redaction marker")?;
     let reason = read_string(&fields[1], "reason", "redaction reason")?;
-    validate_redaction_reason(&reason)?;
+    Vocabulary::RedactionReason.validate(&reason)?;
     let commitment_ref = read_ref(&fields[2], "commitment", "redaction commitment")?;
     let schema_ref = read_ref(&fields[3], "schema", "redaction schema")?;
     let path_ref = read_ref(&fields[4], "path", "redaction path")?;

@@ -47,13 +47,13 @@ pub(crate) fn validate_task(task: &UpgradeTask) -> Result<()> {
 }
 
 fn validate_fields(task: &TaskFields<'_>) -> Result<()> {
-    codec::validate_non_empty(task.task_id, "upgrade task id")?;
-    codec::validate_non_empty(task.subject, "upgrade task subject")?;
+    codec::require_non_empty(task.task_id, "upgrade task id")?;
+    codec::require_non_empty(task.subject, "upgrade task subject")?;
     validate_task_kind(task.kind)?;
-    codec::validate_optional_ref(task.from_ref, "upgrade task from ref")?;
-    codec::validate_optional_ref(task.to_ref, "upgrade task to ref")?;
-    codec::validate_refs(task.precondition_refs, "upgrade task precondition ref")?;
-    codec::validate_refs(task.postcondition_refs, "upgrade task postcondition ref")?;
+    codec::REFS.validate_optional_ref(task.from_ref, "upgrade task from ref")?;
+    codec::REFS.validate_optional_ref(task.to_ref, "upgrade task to ref")?;
+    codec::REFS.validate_refs(task.precondition_refs, "upgrade task precondition ref")?;
+    codec::REFS.validate_refs(task.postcondition_refs, "upgrade task postcondition ref")?;
     validate_task_shape(task)
 }
 

@@ -69,16 +69,6 @@ pub fn validate_effect_profile_integration_kind(value: &str) -> Result<()> {
     require_member(value, INTEGRATION_KINDS, Vocabulary::EffectProfileIntegrationKind)
 }
 
-fn require_member(value: &str, members: &[&str], vocabulary: Vocabulary) -> Result<()> {
-    if members.contains(&value) {
-        return Ok(());
-    }
-    Err(AuthorityError::Unsupported {
-        vocabulary,
-        value: String::from(value),
-    })
-}
-
 pub fn validate_effect_id(effect_id: &str) -> Result<()> {
     validate_effect_token(effect_id, "effect id")
 }
@@ -124,9 +114,7 @@ pub fn require_optional_ref(value: Option<&str>, field: &'static str) -> Result<
     value.map_or(Ok(()), |value| require_ref(value, field))
 }
 
-pub fn validate_refs(refs: &[String], field: &'static str) -> Result<()> {
-    crate::denial::check_refs(refs.iter().map(String::as_str), RefContext::Expected(field))
-}
+pub use crate::denial::expected::validate_refs;
 
 /// Checks every reference in order, denying the first that is not canonical or repeats.
 pub fn validate_unique_refs(refs: &[String], field: &'static str) -> Result<()> {

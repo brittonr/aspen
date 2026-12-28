@@ -144,9 +144,7 @@ fn validate_entries(entries: &[InventoryEntry]) -> Result<(), PullIssue> {
 }
 
 pub fn canonical_ref(value: &str) -> bool {
-    value.strip_prefix("blake3:").is_some_and(|digest| {
-        digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 fn check_resources(

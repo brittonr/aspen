@@ -22,7 +22,11 @@ const DESCRIPTORS_LABEL: &str = "plugin extension hostcall descriptors";
 pub fn parse_plugin_contract(value: &PackedValue) -> Result<PluginContract> {
     border::check_contract(value)?;
     let context = "plugin extension contract";
-    let fields = pick::record(value, "plugin-extension-contract-v1", PLUGIN_CONTRACT_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(
+        value,
+        "plugin-extension-contract-v1",
+        PLUGIN_CONTRACT_ARITY,
+    )?;
     pick::schema(&fields[0], PLUGIN_EXTENSION_CONTRACT_SCHEMA, context)?;
     let contract = read_fields(value, fields)?;
     let checks = pick::checks(&fields[10])?;
@@ -58,7 +62,7 @@ fn read_fields(value: &PackedValue, fields: &[PackedValue]) -> Result<PluginCont
 }
 
 fn descriptors(value: &PackedValue) -> Result<Vec<PluginHostcallDescriptor>> {
-    let [items] = pick::record(value, "hostcalls", 1)? else {
+    let [items] = molten_preserves_core::view::simple_record_fields(value, "hostcalls", 1)? else {
         return Err(KernelError::invalid_harness("expected <hostcalls ...> with arity 1"));
     };
     let entries = pick::items(items, "plugin extension hostcalls")?;
@@ -72,7 +76,11 @@ fn descriptors(value: &PackedValue) -> Result<Vec<PluginHostcallDescriptor>> {
 }
 
 fn descriptor(value: &PackedValue) -> Result<PluginHostcallDescriptor> {
-    let fields = pick::record(value, "hostcall-descriptor", PLUGIN_HOSTCALL_DESCRIPTOR_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(
+        value,
+        "hostcall-descriptor",
+        PLUGIN_HOSTCALL_DESCRIPTOR_ARITY,
+    )?;
     let descriptor = PluginHostcallDescriptor {
         operation: pick::tagged_text(&fields[0], "operation")?,
         descriptor_ref: pick::tagged_ref(&fields[1], "descriptor")?,
@@ -104,7 +112,8 @@ fn ensure_unique(descriptors: &[PluginHostcallDescriptor]) -> Result<()> {
 }
 
 fn conformance(value: &PackedValue) -> Result<PluginConformance> {
-    let [positive, negative, property] = pick::record(value, "conformance", 3)? else {
+    let [positive, negative, property] = molten_preserves_core::view::simple_record_fields(value, "conformance", 3)?
+    else {
         return Err(KernelError::invalid_harness("expected <conformance ...> with arity 3"));
     };
     Ok(PluginConformance {

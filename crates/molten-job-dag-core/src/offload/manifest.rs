@@ -49,7 +49,7 @@ pub fn remote_execution_closure_descriptor_value(input: &RemoteExecutionClosureD
 }
 
 pub fn parse_remote_execution_closure_descriptor(value: &PackedValue) -> Result<RemoteExecutionClosureDescriptor> {
-    let fields = simple_record(value, "remote-execution-closure-descriptor-v1", DESCRIPTOR_ARITY)?;
+    let fields = simple_record_fields(value, "remote-execution-closure-descriptor-v1", DESCRIPTOR_ARITY)?;
     require_schema(
         &fields[0],
         REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA,

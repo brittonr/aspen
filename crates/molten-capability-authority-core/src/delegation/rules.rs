@@ -36,16 +36,6 @@ pub fn validate_revocation_target(target_kind: &str) -> Result<()> {
     require_member(target_kind, REVOCATION_TARGETS, Vocabulary::AuthorityRevocationTarget)
 }
 
-fn require_member(value: &str, members: &[&str], vocabulary: Vocabulary) -> Result<()> {
-    if members.contains(&value) {
-        return Ok(());
-    }
-    Err(AuthorityError::Unsupported {
-        vocabulary,
-        value: String::from(value),
-    })
-}
-
 pub fn validate_capability(capability: &Capability) -> Result<()> {
     validate_non_empty(&capability.capability, "authority capability")?;
     validate_non_empty(&capability.scope, "authority capability scope")?;
@@ -65,9 +55,7 @@ pub fn require_ref(reference: &str, field: &'static str) -> Result<()> {
     crate::denial::check_ref(reference, RefContext::Expected(field))
 }
 
-pub fn validate_refs(refs: &[String], field: &'static str) -> Result<()> {
-    crate::denial::check_refs(refs.iter().map(String::as_str), RefContext::Expected(field))
-}
+pub use crate::denial::expected::validate_refs;
 
 /// Whether `capability` admits the requested capability and operation on the requested scope.
 pub fn capability_allows_current_action(

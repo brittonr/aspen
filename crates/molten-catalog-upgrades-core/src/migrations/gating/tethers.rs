@@ -17,7 +17,7 @@ pub fn protocol_drain_evidence_refs(task: &UpgradeTask) -> Result<Vec<String>> {
     refs.extend(task.precondition_refs.iter().cloned());
     refs.extend(task.postcondition_refs.iter().cloned());
     let refs: Vec<String> = refs.into_iter().collect();
-    codec::validate_refs(&refs, "upgrade protocol drain evidence ref")?;
+    codec::REFS.validate_refs(&refs, "upgrade protocol drain evidence ref")?;
     Ok(refs)
 }
 
@@ -39,7 +39,7 @@ pub(crate) fn expected_protocol_refs(input: &UpgradeDrainReadinessInput<'_>) -> 
         return Err(KernelError::invalid_harness("drain-sessions task has no protocol ref binding"));
     }
     let refs: Vec<String> = refs.into_iter().collect();
-    codec::validate_refs(&refs, "upgrade protocol drain expected protocol ref")?;
+    codec::REFS.validate_refs(&refs, "upgrade protocol drain expected protocol ref")?;
     Ok(refs)
 }
 
@@ -101,18 +101,18 @@ fn note_bindings(
 }
 
 pub(crate) fn validate_drain_input(input: &UpgradeDrainReadinessInput<'_>) -> Result<()> {
-    codec::validate_non_empty(input.task_id, "upgrade drain task id")?;
-    codec::validate_non_empty(input.subject, "upgrade drain task subject")?;
-    codec::validate_optional_ref(input.from_ref, "upgrade drain task from ref")?;
-    codec::validate_optional_ref(input.to_ref, "upgrade drain task to ref")?;
-    codec::validate_refs(input.affected_refs, "upgrade drain affected ref")?;
-    codec::validate_refs(input.compatibility_old_refs, "upgrade drain compatibility old ref")?;
-    codec::validate_refs(input.compatibility_new_refs, "upgrade drain compatibility new ref")?;
-    codec::validate_refs(input.evidence_refs, "upgrade drain evidence ref")?;
+    codec::require_non_empty(input.task_id, "upgrade drain task id")?;
+    codec::require_non_empty(input.subject, "upgrade drain task subject")?;
+    codec::REFS.validate_optional_ref(input.from_ref, "upgrade drain task from ref")?;
+    codec::REFS.validate_optional_ref(input.to_ref, "upgrade drain task to ref")?;
+    codec::REFS.validate_refs(input.affected_refs, "upgrade drain affected ref")?;
+    codec::REFS.validate_refs(input.compatibility_old_refs, "upgrade drain compatibility old ref")?;
+    codec::REFS.validate_refs(input.compatibility_new_refs, "upgrade drain compatibility new ref")?;
+    codec::REFS.validate_refs(input.evidence_refs, "upgrade drain evidence ref")?;
     for gate in input.gate_evidence {
         codec::validate_ref(&gate.gate_ref, "upgrade drain gate ref")?;
         codec::validate_ref(&gate.protocol_ref, "upgrade drain gate protocol ref")?;
-        codec::validate_refs(&gate.terminal_state_refs, "upgrade drain gate terminal state ref")?;
+        codec::REFS.validate_refs(&gate.terminal_state_refs, "upgrade drain gate terminal state ref")?;
     }
     Ok(())
 }

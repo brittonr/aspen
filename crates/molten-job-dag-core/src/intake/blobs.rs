@@ -31,7 +31,7 @@ pub fn job_content_ref_value(content: &JobContentRef) -> Result<PackedValue> {
 }
 
 pub fn parse_job_content_ref_value(value: &PackedValue) -> Result<JobContentRef> {
-    let fields = simple_record(value, "job-content-ref", CONTENT_REF_ARITY)?;
+    let fields = simple_record_fields(value, "job-content-ref", CONTENT_REF_ARITY)?;
     let size_value = record_inner(&fields[1], "size")?;
     let content = JobContentRef {
         content_ref: record_ref(&fields[0], "content-ref")?,

@@ -47,10 +47,10 @@ pub struct NamePointerInput<'a> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn name_pointer_value(input: &NamePointerInput<'_>) -> Result<PackedValue> {
-    codec::validate_non_empty(input.name, "name pointer name")?;
-    codec::validate_non_empty(input.pointer_kind, "name pointer kind")?;
+    codec::require_non_empty(input.name, "name pointer name")?;
+    codec::require_non_empty(input.pointer_kind, "name pointer kind")?;
     codec::validate_ref(input.artifact_ref, "name pointer artifact ref")?;
-    codec::validate_optional_ref(input.previous_ref, "name pointer previous ref")?;
+    codec::REFS.validate_optional_ref(input.previous_ref, "name pointer previous ref")?;
     codec::validate_ref(input.receipt_ref, "name pointer receipt ref")?;
     Ok(record("upgrade-name-pointer-v1", vec![
         string(UPGRADE_NAME_POINTER_SCHEMA),

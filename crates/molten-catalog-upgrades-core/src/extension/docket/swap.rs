@@ -101,7 +101,7 @@ pub fn plugin_upgrade_receipt_value(input: &UpgradeReceiptInput<'_>) -> Result<P
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_upgrade_receipt(value: &PackedValue) -> Result<PluginUpgradeReceipt> {
     let context = "plugin upgrade receipt";
-    let fields = pick::record(value, "plugin-upgrade-receipt-v1", 8)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-upgrade-receipt-v1", 8)?;
     pick::schema(&fields[0], PLUGIN_UPGRADE_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[7])?;
     rule::check_status(&checks, "canonical-upgrade", PLUGIN_DECISION_PASS, context)?;

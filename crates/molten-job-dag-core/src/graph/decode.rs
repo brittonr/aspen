@@ -179,8 +179,8 @@ fn parse_edge_sequence(value: &PackedValue) -> Result<Vec<JobEdge>> {
 pub fn parse_job_edge_value(value: &PackedValue) -> Result<JobEdge> {
     let fields = top_record(value, "job-edge-v1", EDGE_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_EDGE_SCHEMA, "job edge")?;
-    let from = simple_record(&fields[1], "from", 2)?;
-    let to = simple_record(&fields[2], "to", 2)?;
+    let from = simple_record_fields(&fields[1], "from", 2)?;
+    let to = simple_record_fields(&fields[2], "to", 2)?;
     let partitioning = record_string(&fields[4], "partitioning")?;
     let materialization = record_string(&fields[5], "materialization")?;
     validate_partitioning(&partitioning)?;

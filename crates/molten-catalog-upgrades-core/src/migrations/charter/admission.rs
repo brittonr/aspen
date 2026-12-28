@@ -41,9 +41,9 @@ struct PlanBody<'a> {
 }
 
 pub(crate) fn validate_plan_input<G>(input: &UpgradePlanInput<G>) -> Result<()> {
-    codec::validate_non_empty(&input.session_id, "upgrade session id")?;
-    codec::validate_non_empty(&input.reason, "upgrade reason")?;
-    codec::validate_non_empty(&input.summary, "upgrade summary")?;
+    codec::require_non_empty(&input.session_id, "upgrade session id")?;
+    codec::require_non_empty(&input.reason, "upgrade reason")?;
+    codec::require_non_empty(&input.summary, "upgrade summary")?;
     validate_body(&PlanBody {
         reason: &input.reason,
         summary: &input.summary,
@@ -60,7 +60,7 @@ pub(crate) fn validate_plan_input<G>(input: &UpgradePlanInput<G>) -> Result<()> 
 }
 
 pub(crate) fn validate_parsed_plan<V>(plan: &UpgradePlan<V>) -> Result<()> {
-    codec::validate_non_empty(&plan.session_id, "upgrade session id")?;
+    codec::require_non_empty(&plan.session_id, "upgrade session id")?;
     validate_body(&PlanBody {
         reason: &plan.reason,
         summary: &plan.summary,
@@ -86,7 +86,7 @@ fn validate_body(body: &PlanBody<'_>) -> Result<()> {
     codec::require_non_empty_refs(body.capability_refs, "upgrade capability refs")?;
     codec::require_non_empty_refs(body.affected_refs, "upgrade affected refs")?;
     codec::require_non_empty_refs(body.impact_refs, "upgrade impact refs")?;
-    codec::validate_refs(body.rollback_refs, "upgrade rollback ref")?;
+    codec::REFS.validate_refs(body.rollback_refs, "upgrade rollback ref")?;
     codec::require_non_empty_refs(body.policy_refs, "upgrade policy refs")?;
     codec::require_non_empty_refs(body.evidence_refs, "upgrade evidence refs")?;
     validate_external_workflow_non_claims(body.reason, body.summary)?;

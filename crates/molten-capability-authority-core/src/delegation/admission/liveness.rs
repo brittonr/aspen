@@ -27,7 +27,7 @@ pub fn gatekeeper_resolve_live_ref(input: AuthorityAdmissionInput<'_>) -> Result
         text_field("scope", input.requested_scope),
         text_field("capability", input.requested_capability),
         text_field("attenuation", "scoped"),
-        record("expires-at", vec![optional_u64_value(expires_at)]),
+        record("expires-at", vec![molten_preserves_core::codec::optional_u64_value(expires_at)]),
         strings_field("evidence", &evidence_refs),
         passing_checks(&["gatekeeper-resolution", "scoped-live-ref", "expiry-bound"]),
     ]);

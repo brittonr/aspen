@@ -14,3 +14,44 @@
 //! tests holds the two traversals to identical accept/deny decisions, results and messages.
 
 pub use crate::shape::*;
+
+/// Shared `PackedValue` codec helpers for optional `u64` values, non-empty strings, and check sets.
+pub mod codec {
+    use alloc::borrow::ToOwned;
+
+    /// `<none>` or `<some n>`.
+    pub fn optional_u64_value(value: Option<u64>) -> crate::model::PackedValue {
+        match value {
+            None => crate::build::record(crate::identity::NONE_LABEL, alloc::vec::Vec::new()),
+            Some(number) => {
+                crate::build::record(crate::identity::SOME_LABEL, alloc::vec![crate::build::u64_value(number)])
+            }
+        }
+    }
+
+    /// Rejects an empty string as `{field} cannot be empty`.
+    pub fn require_non_empty(value: &str, field: &str) -> Result<(), crate::view::ViewError> {
+        if value.is_empty() {
+            Err(crate::view::ViewError::EmptyId {
+                label: field.to_owned(),
+            })
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Requires `expected` to appear in `checks`, denying as `{context} missing {expected} check`.
+    pub fn require_check(
+        checks: &[alloc::string::String],
+        expected: &str,
+        context: &str,
+    ) -> Result<(), crate::view::ViewError> {
+        if checks.iter().any(|check| check == expected) {
+            return Ok(());
+        }
+        Err(crate::view::ViewError::ExpectedCheck {
+            context: context.to_owned(),
+            expected: expected.to_owned(),
+        })
+    }
+}

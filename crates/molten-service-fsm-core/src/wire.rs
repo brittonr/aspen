@@ -4,7 +4,6 @@
 //! is the given symbol, and an integer read as `u64` reports a value outside the range with the
 //! crate's `The value {n} is out of range` text.
 
-use molten_preserves_core::model::signed::*;
 use molten_preserves_core::model::*;
 
 #[cfg(not(test))]
@@ -22,61 +21,7 @@ pub(crate) fn as_u64(value: &PackedValue) -> Option<Result<u64, String>> {
     let PackedValue::SignedInteger(integer) = value else {
         return None;
     };
-    Some(integer.to_u64().ok_or_else(|| format!("The value {} is out of range", integer_decimal(integer))))
-}
-
-/// The decimal rendering of an arbitrary-width integer.
-fn integer_decimal(integer: &PackedInteger) -> String {
-    let bytes = integer.as_be_bytes();
-    let mut magnitude = if integer.is_negative() {
-        twos_complement_negate(bytes)
-    } else {
-        bytes.to_vec()
-    };
-    let mut digits = Vec::with_capacity(magnitude.len().saturating_mul(3));
-    while magnitude.iter().any(|byte| *byte != 0) {
-        digits.push(divide_by_ten(&mut magnitude));
-    }
-    if digits.is_empty() {
-        digits.push(b'0');
-    }
-    if integer.is_negative() {
-        digits.push(b'-');
-    }
-    digits.reverse();
-    String::from_utf8(digits).unwrap_or_default()
-}
-
-/// The magnitude of a negative two's-complement big-endian integer.
-fn twos_complement_negate(bytes: &[u8]) -> Vec<u8> {
-    let mut negated: Vec<u8> = bytes.iter().map(|byte| !byte).collect();
-    for byte in negated.iter_mut().rev() {
-        let (sum, carried) = byte.overflowing_add(1);
-        *byte = sum;
-        if !carried {
-            break;
-        }
-    }
-    negated
-}
-
-/// Divides a big-endian magnitude by ten in place and returns the remainder as an ASCII digit.
-fn divide_by_ten(magnitude: &mut [u8]) -> u8 {
-    let mut remainder = 0_u16;
-    for byte in magnitude.iter_mut() {
-        let current = (remainder << 8) | u16::from(*byte);
-        // `remainder < 10`, so `current < 2560` and the quotient fits one byte.
-        *byte = low_byte(current / 10);
-        remainder = current % 10;
-    }
-    b'0' + low_byte(remainder)
-}
-
-/// The low byte of `value`, which the caller keeps below 256.
-fn low_byte(value: u16) -> u8 {
-    let [high, low] = value.to_be_bytes();
-    debug_assert_eq!(high, 0, "the value fits one byte");
-    low
+    Some(integer.to_u64().ok_or_else(|| format!("The value {} is out of range", integer.to_decimal_string())))
 }
 
 #[cfg(test)]

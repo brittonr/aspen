@@ -16,7 +16,7 @@ use crate::prelude::*;
 /// The fields of `<label ...>` with exactly `N` fields.
 fn exact<'a, const N: usize>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue; N]> {
     let arity = u64::try_from(N).map_err(|_| KernelError::invalid_harness("record arity overflow"))?;
-    let fields = pick::record(value, label, arity)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, label, arity)?;
     fields
         .try_into()
         .map_err(|_| KernelError::invalid_harness(format!("expected <{label} ...> with arity {N}")))
@@ -34,7 +34,11 @@ pub fn classify_plugin_reference_value(value: &PackedValue) -> PluginReferenceRo
 /// Reads and admits a `plugin-capability-grant-v1` record; its identity is its typed ref.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_capability_grant(value: &PackedValue) -> Result<PluginCapabilityGrant> {
-    let fields = pick::record(value, "plugin-capability-grant-v1", PLUGIN_CAPABILITY_GRANT_ARITY)?;
+    let fields = molten_preserves_core::view::simple_record_fields(
+        value,
+        "plugin-capability-grant-v1",
+        PLUGIN_CAPABILITY_GRANT_ARITY,
+    )?;
     pick::schema(&fields[0], PLUGIN_CAPABILITY_GRANT_SCHEMA, "plugin capability grant")?;
     let grant = read_fields(value, fields)?;
     let checks = pick::checks(&fields[12])?;

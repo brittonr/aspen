@@ -53,13 +53,13 @@ pub struct UpgradeReceiptValueInput<'a> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn upgrade_receipt_value(input: &UpgradeReceiptValueInput<'_>) -> Result<PackedValue> {
-    codec::validate_non_empty(input.operation, "upgrade receipt operation")?;
+    codec::require_non_empty(input.operation, "upgrade receipt operation")?;
     if input.decision != "pass" && input.decision != "deny" {
         return Err(KernelError::invalid_harness(format!("unsupported upgrade receipt decision {}", input.decision)));
     }
-    codec::validate_non_empty(input.session_id, "upgrade receipt session id")?;
+    codec::require_non_empty(input.session_id, "upgrade receipt session id")?;
     codec::validate_ref(input.plan_ref, "upgrade receipt plan ref")?;
-    codec::validate_refs(input.refs, "upgrade receipt ref")?;
+    codec::REFS.validate_refs(input.refs, "upgrade receipt ref")?;
     Ok(record("upgrade-receipt-v1", vec![
         string(UPGRADE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -76,8 +76,8 @@ pub fn upgrade_receipt_value(input: &UpgradeReceiptValueInput<'_>) -> Result<Pac
 pub fn parse_upgrade_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
     let fields = codec::top_record(value, "upgrade-receipt-v1", 8)?;
     codec::require_schema(&fields[0], UPGRADE_RECEIPT_SCHEMA, "upgrade receipt")?;
-    let session = codec::fields(&fields[3], "session", 2)?;
-    let task = codec::fields(&fields[4], "task", 1)?;
+    let session = codec::simple_record_fields(&fields[3], "session", 2)?;
+    let task = codec::simple_record_fields(&fields[4], "task", 1)?;
     if codec::parse_checks(&fields[7])?.is_empty() {
         return Err(KernelError::invalid_harness("upgrade receipt missing checks"));
     }
@@ -86,7 +86,7 @@ pub fn parse_upgrade_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
         operation: codec::record_string(&fields[1], "operation")?,
         decision: codec::record_string(&fields[2], "decision")?,
         session_id: codec::required_string(&session[0], "upgrade receipt session id")?,
-        plan_ref: codec::required_ref(&session[1], "upgrade receipt plan ref")?,
+        plan_ref: codec::REFS.required_ref(&session[1], "upgrade receipt plan ref")?,
         task_id: codec::parse_optional_string_value(&task[0])?,
         value: value.clone(),
     })

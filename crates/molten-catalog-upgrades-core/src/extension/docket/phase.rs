@@ -102,7 +102,7 @@ pub fn plugin_lifecycle_receipt_value(input: &LifecycleReceiptInput<'_>) -> Resu
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_lifecycle_receipt(value: &PackedValue) -> Result<PluginLifecycleReceipt> {
     let context = "plugin lifecycle receipt";
-    let fields = pick::record(value, "plugin-lifecycle-receipt-v1", 11)?;
+    let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-lifecycle-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_LIFECYCLE_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
     rule::check_status(&checks, "canonical-lifecycle", PLUGIN_DECISION_PASS, context)?;

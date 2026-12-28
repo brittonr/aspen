@@ -27,7 +27,7 @@ pub struct UpgradeMutationBoundaryDecision {
 pub fn evaluate_upgrade_no_mutation_boundary(
     input: &UpgradeMutationBoundaryInput<'_>,
 ) -> Result<UpgradeMutationBoundaryDecision> {
-    codec::validate_non_empty(input.operation, "upgrade no-mutation operation")?;
+    codec::require_non_empty(input.operation, "upgrade no-mutation operation")?;
     codec::validate_ref(input.before_state_ref, "upgrade no-mutation before state ref")?;
     codec::validate_ref(input.after_state_ref, "upgrade no-mutation after state ref")?;
     if input.decision != "pass" && input.decision != "deny" {

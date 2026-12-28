@@ -12,12 +12,6 @@ use super::super::model::*;
 use crate::prelude::*;
 use crate::roster::*;
 
-/// `<checks [<check name "pass"> ...]>`.
-pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {
-    let checks = names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>();
-    checks_value(&checks)
-}
-
 pub(crate) fn evidence_value(evidence: &EvidenceInput) -> PackedValue {
     record("evidence", evidence_fields(evidence))
 }

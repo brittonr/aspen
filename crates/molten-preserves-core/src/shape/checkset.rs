@@ -56,6 +56,11 @@ pub fn require_checks_present(checks: &[ParsedCheck], expected: &[&str], context
     }
 }
 
+/// Whether `checks` contains an entry `(name, "pass")`.
+pub fn has_passing_check(checks: &[(String, String)], name: &str) -> bool {
+    checks.iter().any(|(check, status)| check == name && status == "pass")
+}
+
 fn parse_check(item: &PackedValue, context: &str) -> Result<ParsedCheck, ViewError> {
     let check = super::simple_record_fields(item, crate::build::CHECK_LABEL, 2)?;
     let name = super::required_string_field(&check[0], "check name")?;

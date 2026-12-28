@@ -25,8 +25,8 @@ pub fn parse_upgrade_plan(value: &PackedValue) -> Result<UpgradePlan> {
     let fields = codec::top_record(value, "upgrade-plan-v1", 12)?;
     codec::require_schema(&fields[0], UPGRADE_PLAN_SCHEMA, "upgrade plan")?;
     let session_id = codec::record_string(&fields[1], "session")?;
-    let summary = codec::fields(&fields[2], "summary", 2)?;
-    let initiator = codec::fields(&fields[3], "initiator", 2)?;
+    let summary = codec::simple_record_fields(&fields[2], "summary", 2)?;
+    let initiator = codec::simple_record_fields(&fields[3], "initiator", 2)?;
     let tasks = parse_tasks(&fields[6])?;
     let compatibility = parse_compatibility_window(&fields[7])?;
     let checks = codec::parse_checks(&fields[11])?;
@@ -38,7 +38,7 @@ pub fn parse_upgrade_plan(value: &PackedValue) -> Result<UpgradePlan> {
         session_id,
         reason: codec::required_string(&summary[0], "upgrade reason")?,
         summary: codec::required_string(&summary[1], "upgrade summary")?,
-        initiator_ref: codec::required_ref(&initiator[0], "upgrade initiator ref")?,
+        initiator_ref: codec::REFS.required_ref(&initiator[0], "upgrade initiator ref")?,
         capability_refs: codec::parse_ref_sequence_value(&initiator[1], "upgrade capability refs")?,
         affected_refs: codec::record_ref_sequence(&fields[4], "affected")?,
         impact_refs: codec::record_ref_sequence(&fields[5], "impact")?,

@@ -100,9 +100,6 @@ const REQUIRED_ROLES: [StackEvidenceRole; REQUIRED_ROLE_COUNT] = [
     StackEvidenceRole::Mantle,
 ];
 const REQUIRED_ROLE_COUNT: usize = 7;
-const BLAKE3_REF_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_CHAR_COUNT: usize = 64;
-const BLAKE3_REF_CHAR_COUNT: usize = BLAKE3_REF_PREFIX.len() + BLAKE3_HEX_CHAR_COUNT;
 const STACK_SCHEMA_PREFIX: &str = "molten.stack-evidence.";
 const STACK_SCHEMA_SUFFIX: &str = ".v1";
 const STACK_MEMBER_SCHEMA: &str = "molten.stack-evidence.member.v1";
@@ -196,48 +193,32 @@ const DEFAULT_VALENCE_STACK_ADAPTER_ROWS: [ValenceStackAdapterRow<'static>; REQU
     },
 ];
 
-fn expected_valence_role(role: StackEvidenceRole) -> &'static str {
+const fn expected_adapter_row(role: StackEvidenceRole) -> &'static ValenceStackAdapterRow<'static> {
     match role {
-        StackEvidenceRole::Basalt => VALENCE_ROLE_BASALT,
-        StackEvidenceRole::Ucan => VALENCE_ROLE_UCAN,
-        StackEvidenceRole::Trellis => VALENCE_ROLE_TRELLIS,
-        StackEvidenceRole::Octet => VALENCE_ROLE_OCTET,
-        StackEvidenceRole::Valence => VALENCE_ROLE_VALENCE,
-        StackEvidenceRole::Cairn => VALENCE_ROLE_CAIRN,
-        StackEvidenceRole::Mantle => VALENCE_ROLE_MANTLE,
+        StackEvidenceRole::Basalt => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[0],
+        StackEvidenceRole::Ucan => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[1],
+        StackEvidenceRole::Trellis => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[2],
+        StackEvidenceRole::Octet => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[3],
+        StackEvidenceRole::Valence => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[4],
+        StackEvidenceRole::Cairn => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[5],
+        StackEvidenceRole::Mantle => &DEFAULT_VALENCE_STACK_ADAPTER_ROWS[6],
     }
+}
+
+fn expected_valence_role(role: StackEvidenceRole) -> &'static str {
+    expected_adapter_row(role).valence_role
 }
 
 fn expected_valence_schema(role: StackEvidenceRole) -> &'static str {
-    match role {
-        StackEvidenceRole::Basalt => VALENCE_SCHEMA_BASALT,
-        StackEvidenceRole::Ucan => VALENCE_SCHEMA_UCAN,
-        StackEvidenceRole::Trellis => VALENCE_SCHEMA_TRELLIS,
-        StackEvidenceRole::Octet => VALENCE_SCHEMA_OCTET,
-        StackEvidenceRole::Valence => VALENCE_SCHEMA_VALENCE,
-        StackEvidenceRole::Cairn => VALENCE_SCHEMA_CAIRN,
-        StackEvidenceRole::Mantle => VALENCE_SCHEMA_MANTLE,
-    }
+    expected_adapter_row(role).valence_schema
 }
 
 fn expected_verification_role(role: StackEvidenceRole) -> &'static str {
-    match role {
-        StackEvidenceRole::Basalt => VERIFICATION_ROLE_BASALT,
-        StackEvidenceRole::Ucan => VERIFICATION_ROLE_UCAN,
-        StackEvidenceRole::Trellis => VERIFICATION_ROLE_TRELLIS,
-        StackEvidenceRole::Octet => VERIFICATION_ROLE_OCTET,
-        StackEvidenceRole::Valence => VERIFICATION_ROLE_VALENCE,
-        StackEvidenceRole::Cairn => VERIFICATION_ROLE_CAIRN,
-        StackEvidenceRole::Mantle => VERIFICATION_ROLE_MANTLE,
-    }
+    expected_adapter_row(role).verification_role
 }
 
 fn valid_blake3_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix(BLAKE3_REF_PREFIX) else {
-        return false;
-    };
-    value.len() == BLAKE3_REF_CHAR_COUNT
-        && hex.chars().all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase())
+    crate::shared::is_canonical_blake3_ref(value)
 }
 
 fn supported_stack_schema(schema: &str) -> bool {

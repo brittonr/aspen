@@ -4,7 +4,6 @@
 //! symbol label with exactly one field, strings are string values only, sequences are sequence
 //! values only, and an integer outside `u64` reports the `preserves` out-of-range text.
 
-use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use super::super::rules::*;
@@ -12,12 +11,6 @@ use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-
-/// `<checks [<check name "pass"> ...]>`.
-pub(super) fn passing_checks(names: &[&str]) -> PackedValue {
-    let checks: Vec<(&str, &str)> = names.iter().map(|name| (*name, "pass")).collect();
-    checks_value(&checks)
-}
 
 /// The fields of `<label ...>` with exactly `arity` fields.
 pub(super) fn labelled_fields<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
@@ -71,7 +64,7 @@ fn parse_check(check: &PackedValue) -> Result<(String, String)> {
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
+    if molten_preserves_core::view::has_passing_check(checks, name) {
         Ok(())
     } else {
         Err(denied(format!("{context} missing passing {name} check")))

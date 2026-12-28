@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::super::super::valid_ref;
 use super::super::super::valid_token;
 use super::super::NativeExecutableEvidence;
@@ -8,6 +6,7 @@ use super::NativeHostIssue;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
+pub(super) use crate::shared::has_duplicates;
 
 pub(super) fn executable_refs(evidence: &NativeExecutableEvidence) -> [(&'static str, &str); 14] {
     [
@@ -61,11 +60,6 @@ pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<Na
             value: value.to_string(),
         });
     }
-}
-
-pub(super) fn has_duplicates<T: Ord + Clone>(values: &[T]) -> bool {
-    let mut seen = BTreeSet::new();
-    values.iter().any(|value| !seen.insert(value.clone()))
 }
 
 pub fn native_identity_ref(parts: &[&str]) -> String {

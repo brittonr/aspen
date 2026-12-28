@@ -43,7 +43,7 @@ pub fn compatibility_window_value(compatibility: &UpgradeCompatibilityWindow) ->
 }
 
 pub(crate) fn parse_compatibility_window(value: &PackedValue) -> Result<UpgradeCompatibilityWindow> {
-    let fields = codec::fields(value, "compatibility-window", 4)?;
+    let fields = codec::simple_record_fields(value, "compatibility-window", 4)?;
     Ok(UpgradeCompatibilityWindow {
         old_refs: codec::record_ref_sequence(&fields[0], "old")?,
         new_refs: codec::record_ref_sequence(&fields[1], "new")?,

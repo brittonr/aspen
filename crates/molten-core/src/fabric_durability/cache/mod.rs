@@ -72,12 +72,12 @@ pub struct AccessProjection<'a> {
 pub fn project_key(input: &AccessProjection<'_>) -> Result<String, Issue> {
     validate_projection(input)?;
     let mut hasher = blake3::Hasher::new_derive_key(KEY_CONTEXT);
-    hash_text(&mut hasher, "dataspace", input.dataspace_identity);
+    crate::shared::hash_framed_text(&mut hasher, "dataspace", input.dataspace_identity);
     hash_number(&mut hasher, "argument-count", input.normalized_arguments.len());
     for argument in input.normalized_arguments {
-        hash_text(&mut hasher, "argument", argument);
+        crate::shared::hash_framed_text(&mut hasher, "argument", argument);
     }
-    hash_text(&mut hasher, "capability", input.capability_context.unwrap_or("none"));
+    crate::shared::hash_framed_text(&mut hasher, "capability", input.capability_context.unwrap_or("none"));
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
@@ -196,16 +196,7 @@ fn validate_unique_order(keys: &[String]) -> Result<(), Issue> {
 }
 
 fn hash_number(hasher: &mut blake3::Hasher, label: &str, value: usize) {
-    hash_text(hasher, label, &value.to_string());
-}
-
-fn hash_text(hasher: &mut blake3::Hasher, label: &str, value: &str) {
-    hasher.update(label.len().to_string().as_bytes());
-    hasher.update(b":");
-    hasher.update(label.as_bytes());
-    hasher.update(value.len().to_string().as_bytes());
-    hasher.update(b":");
-    hasher.update(value.as_bytes());
+    crate::shared::hash_framed_text(hasher, label, &value.to_string());
 }
 
 #[cfg(test)]

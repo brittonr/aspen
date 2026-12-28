@@ -9,7 +9,7 @@ use crate::migrations::*;
 use crate::prelude::*;
 
 pub fn validate_impact_seeds(seed_refs: &[String]) -> Result<()> {
-    codec::validate_refs(seed_refs, "impact seed ref")
+    Ok(codec::REFS.validate_refs(seed_refs, "impact seed ref")?)
 }
 
 /// The seeds plus every artifact, given as `(artifact ref, rendered text)`, whose text contains an
