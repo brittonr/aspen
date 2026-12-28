@@ -1,0 +1,124 @@
+//! Signed provenance receipt emission and Ed25519 signing-key management.
+
+use super::args::DEFAULT_SIGNING_KEY_FILE;
+use super::args::EmitArgs;
+use super::args::EmitOutput;
+use super::args::MAX_SIGNING_KEY_BYTES;
+use super::args::RECEIPTS_SUBDIR;
+use super::io::current_unix_secs;
+use super::io::invalid;
+use super::io::open_regular_nofollow_readonly;
+use super::io::validate_clean_state_root;
+use super::io::validate_no_traversal_or_symlink_path;
+use super::io::validate_rising_tide_subdir;
+use super::io::write_atomic;
+
+pub(super) fn run_emit(args: EmitArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
+    let key_path = args.signing_key.unwrap_or_else(|| args.state_root.join(DEFAULT_SIGNING_KEY_FILE));
+    let signing_key = load_or_create_signing_key(&key_path)?;
+    let recorded_at_unix_secs = match args.recorded_at_unix {
+        Some(ts) => ts,
+        None => current_unix_secs()?,
+    };
+
+    let mut receipt = molten::rising_tide::RisingTideReceipt {
+        schema: String::from(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
+        repo: args.repo,
+        git_rev: args.git_rev,
+        host: args.host,
+        arch: args.arch,
+        generation_blake3: args.generation_blake3,
+        provenance_class: args.provenance,
+        status: args.status,
+        profile: args.profile,
+        replay_digest_blake3: args.replay_digest,
+        guest_image_closure_digest: args.guest_closure,
+        non_claims: args.non_claims,
+        recorded_at_unix_secs,
+        fabric_logical_tick: args.logical_tick,
+        ttl_secs: args.ttl_secs,
+        signer_key_id: String::new(),
+        signature_hex: String::new(),
+    };
+    receipt
+        .sign_with_key(&signing_key)
+        .map_err(|error| invalid(format!("failed to sign rising-tide receipt: {error}")))?;
+    receipt
+        .verify_signature_with_key(&signing_key.verifying_key())
+        .map_err(|error| invalid(format!("self-verification of rising-tide receipt failed: {error}")))?;
+
+    let receipt_blake3 = receipt.receipt_blake3();
+    let receipt_path = receipts_path.join(format!("{receipt_blake3}.json"));
+    let mut rendered_receipt = serde_json::to_string_pretty(&receipt)
+        .map_err(|error| invalid(format!("serialize rising-tide receipt: {error}")))?;
+    rendered_receipt.push('\n');
+    write_atomic(&receipt_path, rendered_receipt.as_bytes())?;
+
+    let output = EmitOutput {
+        receipt_blake3,
+        path: receipt_path.display().to_string(),
+        receipt,
+    };
+    let rendered = if args.json {
+        serde_json::to_string_pretty(&output)
+    } else {
+        serde_json::to_string(&output)
+    }
+    .map_err(|error| invalid(format!("serialize emit output: {error}")))?;
+    println!("{rendered}");
+    Ok(())
+}
+
+fn read_existing_signing_key(path: &std::path::Path) -> molten::failures::Result<ed25519_dalek::SigningKey> {
+    let file = open_regular_nofollow_readonly(path, "signing_key")?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_SIGNING_KEY_BYTES + 1), &mut bytes)
+        .map_err(molten::failures::Failure::from)?;
+    if bytes.len() as u64 > MAX_SIGNING_KEY_BYTES {
+        return Err(invalid("signing key file exceeds maximum expected size"));
+    }
+    let seed = molten::daemon_core::parse_ed25519_seed(&bytes)?;
+    Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
+}
+
+fn load_or_create_signing_key(path: &std::path::Path) -> molten::failures::Result<ed25519_dalek::SigningKey> {
+    validate_no_traversal_or_symlink_path(path, "signing_key")?;
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(invalid(format!("signing key `{}` must be a regular file, not a symlink", path.display())));
+            }
+            return read_existing_signing_key(path);
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(molten::failures::Failure::from(error)),
+    }
+
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
+        validate_no_traversal_or_symlink_path(parent, "signing_key parent")?;
+    }
+
+    let seed = molten::daemon_core::generate_ed25519_seed()?;
+    match rustix::fs::open(
+        path,
+        rustix::fs::OFlags::WRONLY
+            | rustix::fs::OFlags::CREATE
+            | rustix::fs::OFlags::EXCL
+            | rustix::fs::OFlags::NOFOLLOW,
+        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+    ) {
+        Ok(owned_fd) => {
+            let mut file = std::fs::File::from(owned_fd);
+            std::io::Write::write_all(&mut file, &seed).map_err(molten::failures::Failure::from)?;
+            file.sync_all().map_err(molten::failures::Failure::from)?;
+            Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
+        }
+        Err(rustix::io::Errno::EXIST) => read_existing_signing_key(path),
+        Err(error) => Err(invalid(format!("create signing key {}: {error}", path.display()))),
+    }
+}

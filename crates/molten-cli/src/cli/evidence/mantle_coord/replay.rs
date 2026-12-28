@@ -1,0 +1,177 @@
+//! Flake-Replay / Debug-Snapshot recording and filtered index listing.
+
+use super::args::DEFAULT_REPLAY_NON_CLAIM;
+use super::args::REPLAYS_SUBDIR;
+use super::args::ReplayListArgs;
+use super::args::ReplayListOutput;
+use super::args::ReplayRecordArgs;
+use super::args::ReplayRecordOutput;
+use super::io::acquire_state_lock;
+use super::io::invalid;
+use super::io::list_json_files;
+use super::io::read_bounded_json;
+use super::io::strip_optional_b3_prefix;
+use super::io::validate_clean_state_root;
+use super::io::validate_state_subdir;
+use super::io::write_atomic;
+
+pub(super) fn run_replay_record(args: ReplayRecordArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    molten::mantle_coord::validate_safe_stem(&args.replay_id, "replay_id")
+        .map_err(|error| invalid(format!("{error}")))?;
+
+    let non_claims = if args.non_claims.is_empty() {
+        vec![String::from(DEFAULT_REPLAY_NON_CLAIM)]
+    } else {
+        args.non_claims
+    };
+
+    let record = molten::mantle_coord::FlakeReplayRecord {
+        replay_id: args.replay_id,
+        schema: args.schema,
+        host: args.host,
+        repo: args.repo,
+        rev: args.rev,
+        target: args.target,
+        bundle_blake3: strip_optional_b3_prefix(&args.bundle_blake3),
+        iroh_blob_ticket: args.ticket,
+        fabric_time_ms: args.now_ms,
+        non_claims,
+    };
+    record.validate().map_err(|error| invalid(format!("invalid flake-replay record: {error}")))?;
+
+    let replays_dir = validate_state_subdir(&args.state_root, REPLAYS_SUBDIR)?;
+    std::fs::create_dir_all(&replays_dir).map_err(molten::failures::Failure::from)?;
+    validate_state_subdir(&args.state_root, REPLAYS_SUBDIR)?;
+    let _lock = acquire_state_lock(&args.state_root)?;
+
+    let record_path = replays_dir.join(format!("{}.json", record.replay_id));
+    write_replay_if_absent_or_identical(&record_path, &record)?;
+
+    let record_digest_blake3 = record.record_digest_blake3();
+    if args.json {
+        let output = ReplayRecordOutput {
+            path: record_path.display().to_string(),
+            record_digest_blake3,
+            record,
+        };
+        let rendered = serde_json::to_string_pretty(&output)
+            .map_err(|error| invalid(format!("serialize replay-record output: {error}")))?;
+        println!("{rendered}");
+    } else {
+        println!(
+            "mantle-coord replay-record replay_id={} schema={} host={} repo={} digest={record_digest_blake3} path={}",
+            record.replay_id,
+            record.schema,
+            record.host,
+            record.repo,
+            record_path.display()
+        );
+    }
+    Ok(())
+}
+
+fn write_replay_if_absent_or_identical(
+    record_path: &std::path::Path,
+    record: &molten::mantle_coord::FlakeReplayRecord,
+) -> molten::failures::Result<()> {
+    match std::fs::symlink_metadata(record_path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(invalid(format!(
+                    "replay record path `{}` must be a regular file, not a symlink",
+                    record_path.display()
+                )));
+            }
+            let existing: molten::mantle_coord::FlakeReplayRecord = read_bounded_json(record_path)?;
+            if existing != *record {
+                return Err(invalid(format!(
+                    "conflicting replay record already exists for replay_id `{}`",
+                    record.replay_id
+                )));
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let mut rendered_file = serde_json::to_string_pretty(record)
+                .map_err(|error| invalid(format!("serialize replay record: {error}")))?;
+            rendered_file.push('\n');
+            write_atomic(record_path, rendered_file.as_bytes())
+        }
+        Err(error) => Err(molten::failures::Failure::from(error)),
+    }
+}
+
+pub(super) fn run_replay_list(args: ReplayListArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let replays_dir = validate_state_subdir(&args.state_root, REPLAYS_SUBDIR)?;
+    let loaded = load_replays(&replays_dir)?;
+    let index = molten::mantle_coord::FlakeReplayIndex::from_records(loaded)
+        .map_err(|error| invalid(format!("build flake-replay index: {error}")))?;
+    let filtered: Vec<molten::mantle_coord::FlakeReplayRecord> =
+        index.filter(args.repo.as_deref(), args.host.as_deref()).into_iter().cloned().collect();
+    let index_digest_blake3 = index.index_digest_blake3();
+
+    if args.json {
+        let output = ReplayListOutput {
+            schema: index.schema,
+            count: filtered.len(),
+            index_digest_blake3,
+            records: filtered,
+        };
+        let rendered = serde_json::to_string_pretty(&output)
+            .map_err(|error| invalid(format!("serialize replay-list output: {error}")))?;
+        println!("{rendered}");
+    } else {
+        println!("mantle-coord replay-list count={} index_digest={index_digest_blake3}", filtered.len());
+        for item in &filtered {
+            println!(
+                "  {} schema={} host={} repo={} rev={} target={} bundle={} ticket={}",
+                item.replay_id,
+                item.schema,
+                item.host,
+                item.repo,
+                item.rev,
+                item.target,
+                item.bundle_blake3,
+                item.iroh_blob_ticket
+            );
+        }
+    }
+    Ok(())
+}
+
+fn load_replays(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::mantle_coord::FlakeReplayRecord>> {
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!("replays directory `{}` must be a regular directory", dir.display())));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(molten::failures::Failure::from(error)),
+    }
+    let mut paths = list_json_files(dir)?;
+    paths.sort();
+    let mut records = Vec::with_capacity(paths.len());
+    let mut seen_ids = std::collections::BTreeSet::new();
+    for path in paths {
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| invalid(format!("non-UTF-8 replay filename: {}", path.display())))?;
+        let record: molten::mantle_coord::FlakeReplayRecord = read_bounded_json(&path)?;
+        if record.replay_id != stem {
+            return Err(invalid(format!(
+                "replay file `{stem}.json` replay_id `{}` does not match filename stem",
+                record.replay_id
+            )));
+        }
+        record.validate().map_err(|error| invalid(format!("invalid replay file `{stem}.json`: {error}")))?;
+        if !seen_ids.insert(record.replay_id.clone()) {
+            return Err(invalid(format!("duplicate replay_id `{}` in replays directory", record.replay_id)));
+        }
+        records.push(record);
+    }
+    Ok(records)
+}

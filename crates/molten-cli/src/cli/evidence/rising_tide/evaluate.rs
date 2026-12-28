@@ -1,0 +1,195 @@
+//! Fleet capability matrix projection (`matrix`) and fail-closed world promotion checks
+//! (`promote-check`).
+
+use super::args::MatrixArgs;
+use super::args::PromoteCheckArgs;
+use super::args::RECEIPTS_SUBDIR;
+use super::io::current_unix_secs;
+use super::io::invalid;
+use super::io::list_json_files;
+use super::io::read_bounded_json;
+use super::io::validate_clean_state_root;
+use super::io::validate_no_traversal_or_symlink_path;
+use super::io::validate_rising_tide_subdir;
+
+pub(super) fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
+    let now_unix_secs = match args.now_unix {
+        Some(ts) => ts,
+        None => current_unix_secs()?,
+    };
+    let expected_revs = parse_kv_pairs(&args.expected_revs, "expected-rev")?;
+    let expected_gens = parse_kv_pairs(&args.expected_gens, "expected-gen")?;
+    for (host, generation) in &expected_gens {
+        molten::rising_tide::validate_blake3_hex(generation, "expected-gen")
+            .map_err(|error| invalid(format!("invalid expected-gen for host `{host}`: {error}")))?;
+    }
+    let trusted_keys = resolve_trusted_pubkeys(&args.trusted_pubkeys)?;
+
+    let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
+    let mut matrix = molten::rising_tide::project_fleet_capability_matrix_with_trusted_keys(
+        &valid_receipts,
+        &expected_revs,
+        &expected_gens,
+        now_unix_secs,
+        &trusted_keys,
+    );
+    matrix.rejected_receipts.extend(tampered);
+
+    if args.json {
+        let rendered = serde_json::to_string_pretty(&matrix)
+            .map_err(|error| invalid(format!("serialize matrix output: {error}")))?;
+        println!("{rendered}");
+    } else {
+        println!(
+            "rising-tide matrix evaluated_at={} rows={} cols={} rejected={}",
+            matrix.evaluated_at_unix_secs,
+            matrix.rows.len(),
+            matrix.columns.len(),
+            matrix.rejected_receipts.len()
+        );
+        for row in &matrix.rows {
+            let states: Vec<String> = matrix
+                .columns
+                .iter()
+                .map(|col| {
+                    let state = row.cells.get(col).map(|cell| cell.state.as_str()).unwrap_or("not_recorded");
+                    format!("{}={state}", col.as_str())
+                })
+                .collect();
+            println!("  {:<12} {}", row.repo, states.join(" "));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
+    let now_unix_secs = match args.now_unix {
+        Some(ts) => ts,
+        None => current_unix_secs()?,
+    };
+    let expected_revs = parse_kv_pairs(&args.expected_revs, "expected-rev")?;
+    let trusted_keys = resolve_trusted_pubkeys(&args.trusted_pubkeys)?;
+    let break_glass: Option<molten::rising_tide::HardwareBreakGlass> = match args.break_glass {
+        Some(path) => {
+            validate_no_traversal_or_symlink_path(&path, "break_glass")?;
+            Some(read_bounded_json(&path)?)
+        }
+        None => None,
+    };
+
+    let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
+    let mut verdict = molten::rising_tide::evaluate_world_promotion_with_trusted_keys(
+        &args.candidate_gen,
+        &expected_revs,
+        &args.required_classes,
+        &valid_receipts,
+        now_unix_secs,
+        break_glass,
+        &trusted_keys,
+    );
+    verdict.rejected_receipts.extend(tampered);
+
+    let rendered = if args.json {
+        serde_json::to_string_pretty(&verdict)
+    } else {
+        serde_json::to_string(&verdict)
+    }
+    .map_err(|error| invalid(format!("serialize promotion verdict: {error}")))?;
+    println!("{rendered}");
+
+    if verdict.allowed {
+        Ok(())
+    } else {
+        Err(invalid(format!(
+            "rising-tide world promotion denied for candidate {}: {}",
+            verdict.candidate_generation_blake3,
+            verdict.reasons.join("; ")
+        )))
+    }
+}
+
+fn load_receipts(
+    dir: &std::path::Path,
+) -> molten::failures::Result<(Vec<molten::rising_tide::RisingTideReceipt>, Vec<molten::rising_tide::RejectedReceipt>)>
+{
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!("receipts directory `{}` must be a regular directory", dir.display())));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), Vec::new())),
+        Err(error) => return Err(molten::failures::Failure::from(error)),
+    }
+    let mut paths = list_json_files(dir)?;
+    paths.sort();
+
+    let mut receipts = Vec::new();
+    let mut tampered = Vec::new();
+    for path in paths {
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| invalid(format!("non-UTF-8 receipt filename: {}", path.display())))?;
+        let receipt: molten::rising_tide::RisingTideReceipt = read_bounded_json(&path)?;
+        let actual_blake3 = receipt.receipt_blake3();
+        if actual_blake3 != stem {
+            tampered.push(molten::rising_tide::RejectedReceipt {
+                receipt_blake3: actual_blake3.clone(),
+                repo: receipt.repo,
+                host: receipt.host,
+                provenance_class: receipt.provenance_class,
+                reason: molten::rising_tide::ReceiptRejectionReason::TamperedContentHash,
+                detail: format!("receipt file `{}.json` content hash `{actual_blake3}` does not match filename", stem),
+            });
+            continue;
+        }
+        receipts.push(receipt);
+    }
+    Ok((receipts, tampered))
+}
+
+fn parse_kv_pairs(
+    raw_items: &[String],
+    flag_name: &str,
+) -> molten::failures::Result<std::collections::BTreeMap<String, String>> {
+    let mut map = std::collections::BTreeMap::new();
+    for item in raw_items {
+        let Some((key, value)) = item.split_once('=') else {
+            return Err(invalid(format!("invalid --{flag_name} `{item}`: expected KEY=VALUE")));
+        };
+        if key.trim().is_empty() || value.trim().is_empty() {
+            return Err(invalid(format!("invalid --{flag_name} `{item}`: key and value must not be empty")));
+        }
+        map.insert(key.to_owned(), value.to_owned());
+    }
+    Ok(map)
+}
+
+fn resolve_trusted_pubkeys(raw_keys: &[String]) -> molten::failures::Result<Vec<ed25519_dalek::VerifyingKey>> {
+    let hex_keys: Vec<String> = if raw_keys.is_empty() {
+        molten::daemon_core::load_operator_trusted_ed25519_public_keys().map_err(|error| {
+            invalid(format!(
+                "rising-tide requires --trusted-pubkey, {}, or {}: {error}",
+                molten::daemon_core::TRUSTED_SOURCE_GATE_PUBKEYS_ENV,
+                molten::daemon_core::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE,
+            ))
+        })?
+    } else {
+        raw_keys.to_vec()
+    };
+    if hex_keys.is_empty() {
+        return Err(invalid("rising-tide trusted pubkeys allowlist must be non-empty"));
+    }
+    let mut keys = Vec::with_capacity(hex_keys.len());
+    for raw in &hex_keys {
+        let key = molten::rising_tide::parse_verifying_key_id(raw)
+            .map_err(|error| invalid(format!("invalid trusted pubkey `{raw}`: {error}")))?;
+        keys.push(key);
+    }
+    Ok(keys)
+}
