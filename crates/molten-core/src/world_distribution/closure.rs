@@ -19,14 +19,47 @@ use crate::dag_sync::DagSyncRequest;
 use crate::dag_sync::plan_dag_sync;
 
 // r[impl molten.world_distribution.closure]
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::function_length,
-        reason = "the pure projection keeps validation, typed edge construction, and byte accounting in visible order"
-    )
-)]
 pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProjection, Vec<WorldDistributionIssue>> {
+    let (commits, roots) = index_and_validate_dag_inputs(input)?;
+    let commit_schema = commit_schema_ref().map_err(|issue| vec![issue])?;
+    let mut commit_parts = project_commit_nodes(&commits, &commit_schema)?;
+    let root_parts = project_root_nodes(&roots)?;
+    let total_bytes = add_bytes(commit_parts.total_bytes, root_parts.total_bytes)?;
+    commit_parts.nodes.extend(root_parts.nodes);
+    commit_parts.objects.extend(root_parts.objects);
+    commit_parts.nodes.sort_by(|left, right| left.node_ref.cmp(&right.node_ref));
+    commit_parts.objects.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));
+    let graph = DagGraph {
+        roots: vec![DagRoot {
+            root_ref: root_ref(input.requested.as_str())?,
+            domain: WORLD_DAG_DOMAIN.to_string(),
+            node_ref: node_ref(input.requested.as_str())?,
+            schema_ref: commit_schema,
+        }],
+        nodes: commit_parts.nodes,
+    };
+    Ok(WorldDagProjection {
+        requested: input.requested.clone(),
+        graph,
+        objects: commit_parts.objects,
+        total_bytes,
+    })
+}
+
+struct ProjectedDagParts {
+    nodes: Vec<DagNode>,
+    objects: Vec<WorldObjectDescriptor>,
+    total_bytes: u64,
+}
+
+type ValidatedDagInputs<'a> = (
+    BTreeMap<crate::world_commit::WorldCommitRef, &'a WorldCommitObject>,
+    BTreeMap<crate::world_commit::WorldRootRef, &'a WorldRootObject>,
+);
+
+fn index_and_validate_dag_inputs(
+    input: &WorldDagProjectionInput,
+) -> Result<ValidatedDagInputs<'_>, Vec<WorldDistributionIssue>> {
     let issue_capacity = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);
     let mut issues = Vec::with_capacity(issue_capacity);
     validate_projection_bounds(input, &mut issues);
@@ -54,12 +87,16 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
     if !issues.is_empty() {
         return Err(normalize_issues(issues));
     }
+    Ok((commits, roots))
+}
 
-    let commit_schema = commit_schema_ref().map_err(|issue| vec![issue])?;
-    let mut nodes = Vec::with_capacity(commits.len().saturating_add(roots.len()));
-    let mut objects = Vec::with_capacity(nodes.capacity());
+fn project_commit_nodes(
+    commits: &BTreeMap<crate::world_commit::WorldCommitRef, &WorldCommitObject>,
+    commit_schema: &crate::dag_sync::DagSchemaRef,
+) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
+    let mut nodes = Vec::with_capacity(commits.len());
+    let mut objects = Vec::with_capacity(commits.len());
     let mut total_bytes = 0_u64;
-
     for commit in commits.values() {
         let encoded_bytes =
             u64::try_from(commit.canonical_bytes.len()).map_err(|_| vec![WorldDistributionIssue::ByteLimitExceeded])?;
@@ -92,6 +129,19 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
             encoded_bytes,
         });
     }
+    Ok(ProjectedDagParts {
+        nodes,
+        objects,
+        total_bytes,
+    })
+}
+
+fn project_root_nodes(
+    roots: &BTreeMap<crate::world_commit::WorldRootRef, &WorldRootObject>,
+) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
+    let mut nodes = Vec::with_capacity(roots.len());
+    let mut objects = Vec::with_capacity(roots.len());
+    let mut total_bytes = 0_u64;
     for root in roots.values() {
         total_bytes = add_bytes(total_bytes, root.encoded_bytes)?;
         nodes.push(DagNode {
@@ -108,20 +158,8 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
             encoded_bytes: root.encoded_bytes,
         });
     }
-    nodes.sort_by(|left, right| left.node_ref.cmp(&right.node_ref));
-    objects.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));
-    let graph = DagGraph {
-        roots: vec![DagRoot {
-            root_ref: root_ref(input.requested.as_str())?,
-            domain: WORLD_DAG_DOMAIN.to_string(),
-            node_ref: node_ref(input.requested.as_str())?,
-            schema_ref: commit_schema,
-        }],
+    Ok(ProjectedDagParts {
         nodes,
-    };
-    Ok(WorldDagProjection {
-        requested: input.requested.clone(),
-        graph,
         objects,
         total_bytes,
     })

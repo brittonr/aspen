@@ -53,16 +53,15 @@ impl FixtureAdapter {
     fn append_rollback(&mut self) {
         let first = self.applied.first().expect("rollback needs a first observation").chain.clone();
         let event_sequence = u64::try_from(self.observations.len()).expect("fixture sequence") + 1;
-        let apply = super::testfixtures::applied_at(
-            &self.plan,
-            &self.participant,
-            first.command_index,
+        let apply = super::testfixtures::applied_at(&self.plan, super::testfixtures::AppliedSpec {
+            participant: &self.participant,
+            index: first.command_index,
             event_sequence,
-            &first.prior_digest,
-            b"one",
-            "operation-1",
-            "rollback-receipt",
-        );
+            prior: &first.prior_digest,
+            command: b"one",
+            operation: "operation-1",
+            receipt: "rollback-receipt",
+        });
         self.observations.push(apply.chain.clone());
         self.applied.push(apply);
     }

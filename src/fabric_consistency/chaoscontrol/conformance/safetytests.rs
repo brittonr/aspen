@@ -55,8 +55,15 @@ fn rollback_is_retained_after_later_agreement() {
     let genesis = plan.genesis_digest.clone();
     let first = applied(&plan, "replica-a", 1, &genesis, b"one", "operation-1", "receipt-a1");
     let second = applied(&plan, "replica-a", 2, &first.chain.digest, b"two", "operation-2", "receipt-a2");
-    let returned =
-        super::testfixtures::applied_at(&plan, "replica-a", 1, 3, &genesis, b"one", "operation-1", "receipt-a1");
+    let returned = super::testfixtures::applied_at(&plan, super::testfixtures::AppliedSpec {
+        participant: "replica-a",
+        index: 1,
+        event_sequence: 3,
+        prior: &genesis,
+        command: b"one",
+        operation: "operation-1",
+        receipt: "receipt-a1",
+    });
     let report = super::safety::evaluate(&plan, &[first, second, returned]).expect("safety evaluation");
     assert!(
         report
@@ -99,8 +106,15 @@ fn restart_reobservation_of_an_observed_index_is_not_a_safety_failure() {
     let plan = super::testfixtures::plan();
     let genesis = plan.genesis_digest.clone();
     let first = applied(&plan, "replica-a", 1, &genesis, b"one", "operation-1", "receipt-a1");
-    let recovered =
-        super::testfixtures::applied_at(&plan, "replica-a", 1, 2, &genesis, b"one", "operation-1", "receipt-a1");
+    let recovered = super::testfixtures::applied_at(&plan, super::testfixtures::AppliedSpec {
+        participant: "replica-a",
+        index: 1,
+        event_sequence: 2,
+        prior: &genesis,
+        command: b"one",
+        operation: "operation-1",
+        receipt: "receipt-a1",
+    });
     let report = super::safety::evaluate(&plan, &[first, recovered]).expect("safety evaluation");
     assert_eq!(report.history.exact_duplicates, 1);
     assert_eq!(report.history.verdict, chaoscontrol_smr::SafetyVerdict::Pass);
@@ -112,16 +126,15 @@ fn lossless_gap_is_an_observer_failure_not_a_safety_failure() {
     let plan = super::testfixtures::plan();
     let genesis = plan.genesis_digest.clone();
     let first = applied(&plan, "replica-a", 1, &genesis, b"one", "operation-1", "receipt-a1");
-    let third = super::testfixtures::applied_at(
-        &plan,
-        "replica-a",
-        3,
-        2,
-        &first.chain.digest,
-        b"three",
-        "operation-3",
-        "receipt-a3",
-    );
+    let third = super::testfixtures::applied_at(&plan, super::testfixtures::AppliedSpec {
+        participant: "replica-a",
+        index: 3,
+        event_sequence: 2,
+        prior: &first.chain.digest,
+        command: b"three",
+        operation: "operation-3",
+        receipt: "receipt-a3",
+    });
     let report = super::safety::evaluate(&plan, &[first, third]).expect("safety evaluation");
     assert!(
         report

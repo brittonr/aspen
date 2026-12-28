@@ -45,7 +45,7 @@ pub(in super::super) fn run(paths: Paths) -> molten::failures::Result<()> {
         scenario(&molten::live_reliability::campaign::effects::Session::new(&admitted, ports), &out, true)?
     } else {
         let client = super::livecohort::Client::open(&admitted.config)?;
-        let clock = super::livecohort::Clock::start();
+        let clock = super::livecohort::Clock::start()?;
         let ports = molten::live_reliability::campaign::ports::Bindings {
             remote: &super::livecohort::Ssh,
             client: &client,

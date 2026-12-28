@@ -14,7 +14,7 @@ pub fn parse_executor_preflights(
     let preflight_values = super::super::fields::required_sequence(&preflights[1], "executor preflight entries")?;
     let mut entries = Vec::with_capacity(preflight_values.len());
     for preflight in preflight_values.iter() {
-        entries.push(parse_executor_preflight(&crate::codec::value_to_iovalue(&preflight))?);
+        entries.push(parse_executor_preflight(&crate::codec::value_to_iovalue(preflight))?);
     }
     Ok(super::super::observed::ExecutorPreflightsEvidence {
         value: value.clone(),

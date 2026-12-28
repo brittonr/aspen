@@ -1,41 +1,43 @@
 type FilePath = std::path::PathBuf;
 
+#[derive(Debug, clap::Args)]
+pub(crate) struct ParseArgs {
+    pub(crate) markdown: FilePath,
+    #[arg(long)]
+    pub(crate) out: FilePath,
+    #[arg(long = "dependency")]
+    pub(crate) dependency_refs: Vec<String>,
+    #[arg(long = "dependency-closure-hash")]
+    pub(crate) dependency_closure_hash: Option<String>,
+    #[arg(long = "artifact-ref")]
+    pub(crate) artifact_refs: Vec<String>,
+    #[arg(long = "schema-ref")]
+    pub(crate) schema_refs: Vec<String>,
+    #[arg(long = "handler-profile-ref")]
+    pub(crate) handler_profile_ref: Option<String>,
+    #[arg(long = "policy-ref")]
+    pub(crate) policy_refs: Vec<String>,
+    #[arg(long = "capability-ref")]
+    pub(crate) capability_refs: Vec<String>,
+    #[arg(long = "resource-ref")]
+    pub(crate) resource_refs: Vec<String>,
+    #[arg(long = "effect-ref")]
+    pub(crate) effect_manifest_refs: Vec<String>,
+    #[arg(long = "revocation-ref")]
+    pub(crate) revocation_refs: Vec<String>,
+    #[arg(long = "seed-ref")]
+    pub(crate) seed_ref: Option<String>,
+    #[arg(long = "logical-time")]
+    pub(crate) logical_time: Option<u64>,
+    #[arg(long = "expected-ref")]
+    pub(crate) expected_refs: Vec<String>,
+    #[arg(long = "resolution-ref")]
+    pub(crate) resolution_refs: Vec<String>,
+}
+
 #[derive(Debug, clap::Subcommand)]
-#[allow(clippy::large_enum_variant)]
 pub(crate) enum Top {
-    Parse {
-        markdown: FilePath,
-        #[arg(long)]
-        out: FilePath,
-        #[arg(long = "dependency")]
-        dependency_refs: Vec<String>,
-        #[arg(long = "dependency-closure-hash")]
-        dependency_closure_hash: Option<String>,
-        #[arg(long = "artifact-ref")]
-        artifact_refs: Vec<String>,
-        #[arg(long = "schema-ref")]
-        schema_refs: Vec<String>,
-        #[arg(long = "handler-profile-ref")]
-        handler_profile_ref: Option<String>,
-        #[arg(long = "policy-ref")]
-        policy_refs: Vec<String>,
-        #[arg(long = "capability-ref")]
-        capability_refs: Vec<String>,
-        #[arg(long = "resource-ref")]
-        resource_refs: Vec<String>,
-        #[arg(long = "effect-ref")]
-        effect_manifest_refs: Vec<String>,
-        #[arg(long = "revocation-ref")]
-        revocation_refs: Vec<String>,
-        #[arg(long = "seed-ref")]
-        seed_ref: Option<String>,
-        #[arg(long = "logical-time")]
-        logical_time: Option<u64>,
-        #[arg(long = "expected-ref")]
-        expected_refs: Vec<String>,
-        #[arg(long = "resolution-ref")]
-        resolution_refs: Vec<String>,
-    },
+    Parse(Box<ParseArgs>),
     Run {
         transcript: FilePath,
         #[arg(long)]

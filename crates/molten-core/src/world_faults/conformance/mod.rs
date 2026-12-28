@@ -48,13 +48,6 @@ pub fn classify_transactional_recovery(decision: PersistenceDecision) -> Recover
 }
 
 // r[impl molten.world_faults.receipt]
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::function_length,
-        reason = "world fault conformance receipt assembly keeps structural validation and result aggregation in one pass"
-    )
-)]
 pub fn build_world_fault_conformance_receipt(
     inventory: &WorldMutationInventory,
     profile: &WorldFaultProfile,
@@ -62,72 +55,10 @@ pub fn build_world_fault_conformance_receipt(
     schedule_results: Vec<ConcurrentScheduleResult>,
     subscriber_observation: Option<CommittedSubscriberObservation>,
 ) -> Result<WorldFaultConformanceReceipt, Vec<WorldFaultIssue>> {
-    let mut structural = validate_world_mutation_inventory(inventory, &registered_world_mutation_names());
-    structural.extend(validate_world_fault_profile(profile));
-    if observations.len() > profile.limits.max_observations {
-        structural.push(WorldFaultIssue::BoundExceeded {
-            field: "observations",
-            actual: observations.len(),
-            maximum: profile.limits.max_observations,
-        });
-    }
-    let mut observed_case_ids = BTreeSet::new();
-    for observation in observations {
-        if !observed_case_ids.insert(observation.case_id.as_str()) {
-            structural.push(WorldFaultIssue::DuplicateObservation(observation.case_id.clone()));
-        }
-    }
-    let inventory_ref = identify_world_mutation_inventory(inventory)?;
-    if inventory_ref != profile.inventory_ref {
-        structural.push(WorldFaultIssue::MalformedReference {
-            field: "profile-inventory-ref",
-            value: profile.inventory_ref.clone(),
-        });
-    }
-    if !structural.is_empty() {
-        structural.sort();
-        structural.dedup();
-        return Err(structural);
-    }
-
+    let inventory_ref = validate_receipt_inputs(inventory, profile, observations)?;
     let profile_ref = identify_world_fault_profile(profile)?;
-    let observations = observations_by_case(observations);
-    let rows = inventory.rows.iter().map(|row| (row.mutation, row)).collect::<BTreeMap<_, _>>();
-    let mut results = Vec::with_capacity(profile.cases.len());
-    let mut unsupported_rows = Vec::with_capacity(profile.limits.max_unsupported_rows);
-    for case in &profile.cases {
-        let Some(row) = rows.get(&case.mutation) else {
-            return Err(vec![WorldFaultIssue::MissingMutation(case.mutation)]);
-        };
-        if row.support == MutationSupport::UnsupportedIndependentWitness {
-            unsupported_rows.push(UnsupportedConformanceRow {
-                mutation: case.mutation,
-                case_id: case.case_id.clone(),
-                reason: UnsupportedReason::IndependentWitnessOwnerUnavailable,
-            });
-            continue;
-        }
-        results.push(compare_case(case, observations.get(&case.case_id).copied()));
-    }
-    unsupported_rows.push(UnsupportedConformanceRow {
-        mutation: WorldMutationKind::Capture,
-        case_id: PHYSICAL_FAILURE_PROFILE_CASE.to_string(),
-        reason: UnsupportedReason::PhysicalFailureProfileNotExercised,
-    });
-
-    let expected_schedules =
-        profile.schedules.iter().map(|schedule| schedule.schedule_id.as_str()).collect::<BTreeSet<_>>();
-    let observed_schedules = schedule_results.iter().map(|result| result.schedule_id.clone()).collect::<BTreeSet<_>>();
-    let mut normalized_schedule_results = schedule_results;
-    normalized_schedule_results.reserve(profile.schedules.len());
-    for missing in expected_schedules.iter().filter(|schedule_id| !observed_schedules.contains(**schedule_id)) {
-        let Some(schedule) = profile.schedules.iter().find(|schedule| schedule.schedule_id == *missing) else {
-            continue;
-        };
-        normalized_schedule_results.push(missing_schedule_result(missing, schedule.mutation));
-    }
-    normalized_schedule_results.sort_by(|left, right| left.schedule_id.cmp(&right.schedule_id));
-
+    let (results, unsupported_rows) = evaluate_profile_cases(inventory, profile, observations)?;
+    let normalized_schedule_results = normalize_schedule_results(profile, schedule_results);
     let subscriber = evaluate_committed_subscriber(&profile.subscriber, subscriber_observation);
     let is_failed = results.iter().any(|result| result.disposition == ConformanceDisposition::Failed)
         || normalized_schedule_results
@@ -162,6 +93,90 @@ pub fn build_world_fault_conformance_receipt(
     };
     let issues = validate_world_fault_receipt(&receipt, profile);
     if issues.is_empty() { Ok(receipt) } else { Err(issues) }
+}
+
+fn validate_receipt_inputs(
+    inventory: &WorldMutationInventory,
+    profile: &WorldFaultProfile,
+    observations: &[WorldOperationObservation],
+) -> Result<String, Vec<WorldFaultIssue>> {
+    let mut structural = validate_world_mutation_inventory(inventory, &registered_world_mutation_names());
+    structural.extend(validate_world_fault_profile(profile));
+    if observations.len() > profile.limits.max_observations {
+        structural.push(WorldFaultIssue::BoundExceeded {
+            field: "observations",
+            actual: observations.len(),
+            maximum: profile.limits.max_observations,
+        });
+    }
+    let mut observed_case_ids = BTreeSet::new();
+    for observation in observations {
+        if !observed_case_ids.insert(observation.case_id.as_str()) {
+            structural.push(WorldFaultIssue::DuplicateObservation(observation.case_id.clone()));
+        }
+    }
+    let inventory_ref = identify_world_mutation_inventory(inventory)?;
+    if inventory_ref != profile.inventory_ref {
+        structural.push(WorldFaultIssue::MalformedReference {
+            field: "profile-inventory-ref",
+            value: profile.inventory_ref.clone(),
+        });
+    }
+    if !structural.is_empty() {
+        structural.sort();
+        structural.dedup();
+        return Err(structural);
+    }
+    Ok(inventory_ref)
+}
+
+fn evaluate_profile_cases(
+    inventory: &WorldMutationInventory,
+    profile: &WorldFaultProfile,
+    observations: &[WorldOperationObservation],
+) -> Result<(Vec<WorldFaultConformanceResult>, Vec<UnsupportedConformanceRow>), Vec<WorldFaultIssue>> {
+    let observations = observations_by_case(observations);
+    let rows = inventory.rows.iter().map(|row| (row.mutation, row)).collect::<BTreeMap<_, _>>();
+    let mut results = Vec::with_capacity(profile.cases.len());
+    let mut unsupported_rows = Vec::with_capacity(profile.limits.max_unsupported_rows);
+    for case in &profile.cases {
+        let Some(row) = rows.get(&case.mutation) else {
+            return Err(vec![WorldFaultIssue::MissingMutation(case.mutation)]);
+        };
+        if row.support == MutationSupport::UnsupportedIndependentWitness {
+            unsupported_rows.push(UnsupportedConformanceRow {
+                mutation: case.mutation,
+                case_id: case.case_id.clone(),
+                reason: UnsupportedReason::IndependentWitnessOwnerUnavailable,
+            });
+            continue;
+        }
+        results.push(compare_case(case, observations.get(&case.case_id).copied()));
+    }
+    unsupported_rows.push(UnsupportedConformanceRow {
+        mutation: WorldMutationKind::Capture,
+        case_id: PHYSICAL_FAILURE_PROFILE_CASE.to_string(),
+        reason: UnsupportedReason::PhysicalFailureProfileNotExercised,
+    });
+    Ok((results, unsupported_rows))
+}
+
+fn normalize_schedule_results(
+    profile: &WorldFaultProfile,
+    mut schedule_results: Vec<ConcurrentScheduleResult>,
+) -> Vec<ConcurrentScheduleResult> {
+    let expected_schedules =
+        profile.schedules.iter().map(|schedule| schedule.schedule_id.as_str()).collect::<BTreeSet<_>>();
+    let observed_schedules = schedule_results.iter().map(|result| result.schedule_id.clone()).collect::<BTreeSet<_>>();
+    schedule_results.reserve(profile.schedules.len());
+    for missing in expected_schedules.iter().filter(|schedule_id| !observed_schedules.contains(**schedule_id)) {
+        let Some(schedule) = profile.schedules.iter().find(|schedule| schedule.schedule_id == *missing) else {
+            continue;
+        };
+        schedule_results.push(missing_schedule_result(missing, schedule.mutation));
+    }
+    schedule_results.sort_by(|left, right| left.schedule_id.cmp(&right.schedule_id));
+    schedule_results
 }
 
 fn missing_schedule_result(schedule_id: &str, mutation: WorldMutationKind) -> ConcurrentScheduleResult {

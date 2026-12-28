@@ -90,97 +90,52 @@ fn fault_case(row: &WorldMutationContract, phase: FaultPhase) -> WorldFaultCase 
     }
 }
 
+struct ScheduleContenders<'a> {
+    mutation: WorldMutationKind,
+    first_operation: &'a str,
+    second_operation: &'a str,
+    pre_state_ref: &'a str,
+}
+
+impl ScheduleContenders<'_> {
+    fn push_pair(&self, steps: &mut Vec<ConcurrentScheduleStep>, position: u32, interleaving: InterleavingPoint) {
+        steps.push(self.step(position, interleaving, (self.first_operation, FIRST_NODE_ID)));
+        steps.push(self.step(position, interleaving, (self.second_operation, SECOND_NODE_ID)));
+    }
+
+    fn step(&self, position: u32, interleaving: InterleavingPoint, contender: (&str, &str)) -> ConcurrentScheduleStep {
+        let (operation_id, node_id) = contender;
+        ConcurrentScheduleStep {
+            position,
+            operation_id: operation_id.to_string(),
+            mutation: self.mutation,
+            expected_generation: WORLD_FAULT_OPERATION_GENERATION,
+            pre_state_ref: self.pre_state_ref.to_string(),
+            interleaving,
+            node_id: node_id.to_string(),
+            node_generation: WORLD_FAULT_NODE_GENERATION,
+        }
+    }
+}
+
 fn concurrent_schedule(mutation: WorldMutationKind) -> ConcurrentSchedule {
     let first_operation = reference(&format!("{}:{FIRST_CONTENDER_SUFFIX}", mutation.as_str()));
     let second_operation = reference(&format!("{}:{SECOND_CONTENDER_SUFFIX}", mutation.as_str()));
     let pre_state_ref = reference(&format!("{}:concurrent-pre-state", mutation.as_str()));
+    let contenders = ScheduleContenders {
+        mutation,
+        first_operation: &first_operation,
+        second_operation: &second_operation,
+        pre_state_ref: &pre_state_ref,
+    };
     let mut steps = Vec::with_capacity(WORLD_FAULT_STEPS_PER_SCHEDULE);
-    push_pair(
-        &mut steps,
-        mutation,
-        &first_operation,
-        &second_operation,
-        &pre_state_ref,
-        WORLD_FAULT_SCHEDULE_FIRST_POSITION,
-        InterleavingPoint::Prepare,
-    );
-    push_pair(
-        &mut steps,
-        mutation,
-        &first_operation,
-        &second_operation,
-        &pre_state_ref,
-        WORLD_FAULT_SCHEDULE_SECOND_POSITION,
-        InterleavingPoint::CurrentFactRecheck,
-    );
-    push_pair(
-        &mut steps,
-        mutation,
-        &first_operation,
-        &second_operation,
-        &pre_state_ref,
-        WORLD_FAULT_SCHEDULE_THIRD_POSITION,
-        InterleavingPoint::BeforeLinearization,
-    );
-    push_pair(
-        &mut steps,
-        mutation,
-        &first_operation,
-        &second_operation,
-        &pre_state_ref,
-        WORLD_FAULT_SCHEDULE_FOURTH_POSITION,
-        InterleavingPoint::DurableReadBack,
-    );
+    contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_FIRST_POSITION, InterleavingPoint::Prepare);
+    contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_SECOND_POSITION, InterleavingPoint::CurrentFactRecheck);
+    contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_THIRD_POSITION, InterleavingPoint::BeforeLinearization);
+    contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_FOURTH_POSITION, InterleavingPoint::DurableReadBack);
     ConcurrentSchedule {
         schedule_id: format!("{}-generation-race-v1", mutation.as_str()),
         mutation,
         steps,
-    }
-}
-
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::too_many_parameters,
-        reason = "the helper keeps both contenders bound to one mutation, pre-state, position, and interleaving point"
-    )
-)]
-fn push_pair(
-    steps: &mut Vec<ConcurrentScheduleStep>,
-    mutation: WorldMutationKind,
-    first_operation: &str,
-    second_operation: &str,
-    pre_state_ref: &str,
-    position: u32,
-    interleaving: InterleavingPoint,
-) {
-    steps.push(schedule_step(position, first_operation, mutation, pre_state_ref, interleaving, FIRST_NODE_ID));
-    steps.push(schedule_step(position, second_operation, mutation, pre_state_ref, interleaving, SECOND_NODE_ID));
-}
-
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::too_many_parameters,
-        reason = "the constructor makes every fenced schedule binding explicit at the call site"
-    )
-)]
-fn schedule_step(
-    position: u32,
-    operation_id: &str,
-    mutation: WorldMutationKind,
-    pre_state_ref: &str,
-    interleaving: InterleavingPoint,
-    node_id: &str,
-) -> ConcurrentScheduleStep {
-    ConcurrentScheduleStep {
-        position,
-        operation_id: operation_id.to_string(),
-        mutation,
-        expected_generation: WORLD_FAULT_OPERATION_GENERATION,
-        pre_state_ref: pre_state_ref.to_string(),
-        interleaving,
-        node_id: node_id.to_string(),
-        node_generation: WORLD_FAULT_NODE_GENERATION,
     }
 }

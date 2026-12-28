@@ -111,33 +111,53 @@ impl molten::live_reliability::campaign::ports::Client for Client {
     }
 }
 
+const CAMPAIGN_CLOCK_PROFILE_ID: &str = "molten.reliability.campaign-clock";
+const CAMPAIGN_CLOCK_MAX_TICKS: u64 = 3_600_000_000_000;
+const CAMPAIGN_CLOCK_UNIT_BOUND: u64 = 1;
+
 pub(super) struct Clock {
-    origin: std::time::Instant,
+    clock: std::sync::Mutex<molten::fabric_time::LiveClockAdapter>,
 }
 
 impl Clock {
-    pub(super) fn start() -> Self {
-        Self { origin: monotonic() }
+    pub(super) fn start() -> molten::failures::Result<Self> {
+        let profile = molten::fabric_time::admit_profile(&molten::fabric_time::TimeProfileDescriptor {
+            schema: molten::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
+            profile_id: CAMPAIGN_CLOCK_PROFILE_ID.to_string(),
+            profile_ref: molten::codec::content_ref_from_bytes(CAMPAIGN_CLOCK_PROFILE_ID.as_bytes()),
+            kind: molten::fabric_time::TimeProfileKind::Live,
+            supported_domains: molten::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
+            max_duration_ticks: CAMPAIGN_CLOCK_MAX_TICKS,
+            max_uncertainty_ticks: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_timers: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_runnables: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_entropy_request_bytes: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_entropy_total_bytes: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_scheduler_concurrency: CAMPAIGN_CLOCK_UNIT_BOUND,
+            max_scheduler_queue_depth: CAMPAIGN_CLOCK_UNIT_BOUND,
+            fairness_bound_turns: None,
+            scheduler_policy: molten::fabric_time::SchedulerPolicy {
+                ordering: molten::fabric_time::SchedulerOrdering::PriorityThenFifo,
+                replay: molten::fabric_time::SchedulerReplayPolicy::RecordedChoiceRequired,
+                overload: molten::fabric_time::SchedulerOverloadPolicy::Reject,
+            },
+            evidence_mode: molten::fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
+            non_claims: molten::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
+        })?;
+        Ok(Self {
+            clock: std::sync::Mutex::new(molten::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?),
+        })
     }
-}
-
-/// The campaign controller's single read of the host monotonic source.
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::ambient_clock,
-        reason = "the campaign controller clock's single read of the host monotonic source"
-    )
-)]
-fn monotonic() -> std::time::Instant {
-    std::time::Instant::now()
 }
 
 impl molten::live_reliability::campaign::ports::Clock for Clock {
     /// Nanoseconds since the controller started, saturating after ~584 years.
     fn now_ns(&self) -> u64 {
-        let elapsed = monotonic().duration_since(self.origin);
-        elapsed.as_secs().saturating_mul(1_000_000_000).saturating_add(u64::from(elapsed.subsec_nanos()))
+        self.clock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .observe_monotonic()
+            .map_or(u64::MAX, |instant| instant.ticks)
     }
 
     fn sleep_ms(&self, milliseconds: u64) {

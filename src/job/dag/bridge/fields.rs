@@ -29,12 +29,14 @@ pub(in super::super) fn simple_record<'a>(
         .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
-#[allow(clippy::owned_cow)]
 pub(in super::super) fn required_sequence<'a>(
     value: &'a super::super::Value<super::super::IoValue>,
     field: &str,
-) -> super::super::Result<Cow<'a, Vec<super::super::Value<super::super::IoValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> super::super::Result<std::borrow::Cow<'a, [super::super::Value<super::super::IoValue>]>> {
+    match crate::codec::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(in super::super) fn required_string(

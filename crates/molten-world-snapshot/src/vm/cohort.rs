@@ -1,4 +1,3 @@
-use chaoscontrol_snapshot_descriptor as chaos;
 use molten_core::world_snapshot::ClonePlanRequest;
 use molten_core::world_snapshot::CohortFactKind;
 use molten_core::world_snapshot::SnapshotComponentKind;
@@ -8,7 +7,6 @@ use molten_node_host::error::Failure;
 use molten_node_host::error::Result;
 use serde::Deserialize;
 use serde::Serialize;
-use vm_cohort_core as vm;
 
 use super::helpers::*;
 
@@ -93,7 +91,7 @@ pub trait VmCohortRealizationPort {
 // r[impl molten.world_snapshot.cow]
 pub fn plan_vm_cohort_clones(
     descriptor: &SnapshotDescriptor,
-    chaos_descriptor: &chaos::SnapshotDescriptorEnvelope,
+    chaos_descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     request: &ClonePlanRequest,
     effective_disk_bytes: u64,
     limits: &VmCohortLimits,
@@ -110,14 +108,14 @@ pub fn plan_vm_cohort_clones(
         return Err(Failure::invalid_harness("VM Cohort effective disk observation is empty"));
     }
 
-    let compatibility = vm::CompatibilityProfile {
+    let compatibility = vm_cohort_core::CompatibilityProfile {
         profile_ref: vm_profile_ref(descriptor.profile_ref.as_str())?,
         architecture: chaos_descriptor.descriptor.architecture.clone(),
         vcpu_state_ref: vm_resource_ref(component_ref(descriptor, SnapshotComponentKind::CpuState)?)?,
         memory_layout_ref: vm_resource_ref(fact_ref(descriptor, CohortFactKind::MemoryFormat)?)?,
         kernel_ref: vm_resource_ref(&guest_artifact_ref(
             &chaos_descriptor.descriptor,
-            chaos::GuestArtifactRole::Kernel,
+            chaoscontrol_snapshot_descriptor::GuestArtifactRole::Kernel,
         )?)?,
         guest_image_ref: vm_resource_ref(&guest_image_ref(&chaos_descriptor.descriptor)?)?,
         device_model_ref: vm_resource_ref(component_ref(descriptor, SnapshotComponentKind::DeviceState)?)?,
@@ -129,7 +127,7 @@ pub fn plan_vm_cohort_clones(
         .map_err(|_| Failure::invalid_harness("VM Cohort device count exceeds u32"))?
         .checked_add(IN_KERNEL_DEVICE_COUNT)
         .ok_or_else(|| Failure::invalid_harness("VM Cohort device count overflow"))?;
-    let checkpoint = vm::admit_checkpoint(&vm::CheckpointCandidate {
+    let checkpoint = vm_cohort_core::admit_checkpoint(&vm_cohort_core::CheckpointCandidate {
         compatibility: compatibility.clone(),
         effective_memory_base_ref: vm_resource_ref(component_ref(descriptor, SnapshotComponentKind::Memory)?)?,
         effective_disk_base_ref: vm_resource_ref(component_ref(descriptor, SnapshotComponentKind::DiskState)?)?,
@@ -144,7 +142,7 @@ pub fn plan_vm_cohort_clones(
     .map_err(|issues| Failure::invalid_harness(format!("VM Cohort checkpoint denied: {issues:?}")))?;
     let worker_count = u32::try_from(request.children.len())
         .map_err(|_| Failure::invalid_harness("VM Cohort child count exceeds u32"))?;
-    let plan = vm::plan_cohort(&vm::CohortRequest {
+    let plan = vm_cohort_core::plan_cohort(&vm_cohort_core::CohortRequest {
         checkpoint,
         expected_compatibility: compatibility,
         workers: worker_count,
@@ -152,7 +150,7 @@ pub fn plan_vm_cohort_clones(
         context_ref: vm_resource_ref(&context_ref(descriptor, request)?)?,
     })
     .map_err(|issues| Failure::invalid_harness(format!("VM Cohort plan denied: {issues:?}")))?;
-    let isolation_issues = vm::validate_clone_isolation(&plan);
+    let isolation_issues = vm_cohort_core::validate_clone_isolation(&plan);
     if !isolation_issues.is_empty() {
         return Err(Failure::invalid_harness(format!("VM Cohort isolation denied: {isolation_issues:?}")));
     }

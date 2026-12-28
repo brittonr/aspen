@@ -6,7 +6,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         command @ Command::List { .. } => list(command),
         command @ Command::View { .. } => view(command),
-        command @ Command::Search { .. } => search(command),
+        Command::Search(args) => search(*args),
         command @ Command::Deps { .. } => deps(command),
         command @ Command::Dependents { .. } => dependents(command),
         command @ Command::ShortId { .. } => short_id(command),
@@ -61,8 +61,8 @@ fn view(command: Command) -> Outcome<()> {
     Ok(())
 }
 
-fn search(command: Command) -> Outcome<()> {
-    let Command::Search {
+fn search(args: super::command::SearchArgs) -> Outcome<()> {
+    let super::command::SearchArgs {
         registry,
         ledger,
         artifact_kind,
@@ -85,10 +85,7 @@ fn search(command: Command) -> Outcome<()> {
         dependent_inclusion_enabled,
         hidden_refs,
         receipt_out,
-    } = command
-    else {
-        return Err(wrong_handler("search"));
-    };
+    } = args;
     let filters = super::filter::filters(super::filter::Input {
         artifact_kind,
         ledger_kind,

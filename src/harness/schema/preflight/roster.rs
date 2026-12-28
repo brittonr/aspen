@@ -105,7 +105,7 @@ pub fn parse_actor_registry(
     let mut seen = std::collections::BTreeSet::new();
     let mut actors = Vec::with_capacity(actor_values.len());
     for actor in actor_values.iter() {
-        let actor_value = crate::codec::value_to_iovalue(&actor);
+        let actor_value = crate::codec::value_to_iovalue(actor);
         let actor = actor_value
             .collect_simple_record("actor", None)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <actor ...> in actor registry"))?;

@@ -1,4 +1,3 @@
-use chaoscontrol_snapshot_descriptor as chaos;
 use molten_core::world_snapshot::CloneChild;
 use molten_core::world_snapshot::ClonePlanRequest;
 use molten_core::world_snapshot::CohortFactKind;
@@ -8,7 +7,6 @@ use molten_core::world_snapshot::SnapshotIssue;
 use molten_node_host::error::Failure;
 use molten_node_host::error::Result;
 use preserves::IOValue;
-use vm_cohort_core as vm;
 
 use super::super::chaoscontrol::guest_artifact_value;
 use super::super::chaoscontrol::guest_artifacts_value;
@@ -23,7 +21,7 @@ use super::cohort::VmCohortPlanProjection;
 pub(super) fn project_plan(
     descriptor: &SnapshotDescriptor,
     request: &ClonePlanRequest,
-    plan: &vm::CohortPlan,
+    plan: &vm_cohort_core::CohortPlan,
 ) -> Result<VmCohortPlanProjection> {
     if request.children.len() != plan.clones.len() {
         return Err(Failure::invalid_harness("VM Cohort clone count differs from Molten child count"));
@@ -50,7 +48,7 @@ pub(super) fn project_plan(
     })
 }
 
-fn clone_binding(index: usize, child: &CloneChild, clone: &vm::ClonePlan) -> Result<VmCohortCloneBinding> {
+fn clone_binding(index: usize, child: &CloneChild, clone: &vm_cohort_core::ClonePlan) -> Result<VmCohortCloneBinding> {
     let child_index =
         u32::try_from(index).map_err(|_| Failure::invalid_harness("VM Cohort child index exceeds u32"))?;
     Ok(VmCohortCloneBinding {
@@ -66,11 +64,11 @@ fn clone_binding(index: usize, child: &CloneChild, clone: &vm::ClonePlan) -> Res
 
 pub(super) fn validate_mapped_descriptor(
     descriptor: &SnapshotDescriptor,
-    envelope: &chaos::SnapshotDescriptorEnvelope,
+    envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
 ) -> Result<()> {
-    chaos::validate_descriptor(&envelope.descriptor)
+    chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor)
         .map_err(|error| Failure::invalid_harness(format!("ChaosControl descriptor denied: {error:?}")))?;
-    let observed = chaos::descriptor_identity(&envelope.descriptor)
+    let observed = chaoscontrol_snapshot_descriptor::descriptor_identity(&envelope.descriptor)
         .map_err(|error| Failure::invalid_harness(format!("ChaosControl identity failed: {error:?}")))?;
     if observed != envelope.descriptor_id
         || component_ref(descriptor, SnapshotComponentKind::MachineDescriptor)? != tagged_ref(&observed)?
@@ -89,10 +87,10 @@ pub(super) fn validate_limits(limits: &VmCohortLimits) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn mechanism_limits(limits: &VmCohortLimits) -> Result<vm::ResourceLimits> {
-    Ok(vm::ResourceLimits {
+pub(super) fn mechanism_limits(limits: &VmCohortLimits) -> Result<vm_cohort_core::ResourceLimits> {
+    Ok(vm_cohort_core::ResourceLimits {
         policy_ref: vm_profile_ref(&limits.policy_ref)?,
-        maximum: vm::ResourceVector {
+        maximum: vm_cohort_core::ResourceVector {
             workers: limits.maximum_workers,
             vcpus: limits.maximum_vcpus,
             memory_bytes: limits.maximum_memory_bytes,
@@ -129,8 +127,8 @@ pub(super) fn fact_ref(descriptor: &SnapshotDescriptor, kind: CohortFactKind) ->
 }
 
 pub(super) fn guest_artifact_ref(
-    descriptor: &chaos::SnapshotDescriptor,
-    role: chaos::GuestArtifactRole,
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
+    role: chaoscontrol_snapshot_descriptor::GuestArtifactRole,
 ) -> Result<String> {
     let artifact = descriptor
         .guest_artifacts
@@ -140,7 +138,7 @@ pub(super) fn guest_artifact_ref(
     canonical_ref("guest-artifact", &guest_artifact_value(artifact))
 }
 
-pub(super) fn guest_image_ref(descriptor: &chaos::SnapshotDescriptor) -> Result<String> {
+pub(super) fn guest_image_ref(descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor) -> Result<String> {
     canonical_ref("guest-image", &guest_artifacts_value(&descriptor.guest_artifacts))
 }
 
@@ -176,20 +174,20 @@ pub(super) fn canonical_ref(label: &str, value: &IOValue) -> Result<String> {
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn tagged_ref(identity: &chaos::TaggedDigest) -> Result<String> {
-    if identity.algorithm != chaos::DigestAlgorithm::Blake3 {
+fn tagged_ref(identity: &chaoscontrol_snapshot_descriptor::TaggedDigest) -> Result<String> {
+    if identity.algorithm != chaoscontrol_snapshot_descriptor::DigestAlgorithm::Blake3 {
         return Err(Failure::invalid_harness("ChaosControl descriptor identity is not BLAKE3"));
     }
     Ok(format!("blake3:{}", identity.hex))
 }
 
-pub(super) fn vm_resource_ref(value: &str) -> Result<vm::ResourceRef> {
-    vm::ResourceRef::new(value.to_string())
+pub(super) fn vm_resource_ref(value: &str) -> Result<vm_cohort_core::ResourceRef> {
+    vm_cohort_core::ResourceRef::new(value.to_string())
         .map_err(|_| Failure::invalid_harness("VM Cohort resource reference is invalid"))
 }
 
-pub(super) fn vm_profile_ref(value: &str) -> Result<vm::ProfileRef> {
-    vm::ProfileRef::new(value.to_string())
+pub(super) fn vm_profile_ref(value: &str) -> Result<vm_cohort_core::ProfileRef> {
+    vm_cohort_core::ProfileRef::new(value.to_string())
         .map_err(|_| Failure::invalid_harness("VM Cohort profile reference is invalid"))
 }
 

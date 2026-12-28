@@ -2,7 +2,6 @@ pub(crate) mod base;
 pub(crate) mod live;
 pub(crate) mod ops;
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Top {
     Class(base::Class),
@@ -18,13 +17,13 @@ pub(crate) enum Top {
     #[command(name = "remote-clearance-import")]
     ClearanceImport(base::Import),
     #[command(name = "remote-clearance-live-request-send")]
-    LiveRequestSend(live::RequestSend),
+    LiveRequestSend(Box<live::RequestSend>),
     #[command(name = "remote-clearance-live-response-send")]
-    LiveResponseSend(live::ResponseSend),
+    LiveResponseSend(Box<live::ResponseSend>),
     #[command(name = "remote-clearance-live-import-workflow")]
-    LiveImportWorkflow(live::ImportWorkflow),
+    LiveImportWorkflow(Box<live::ImportWorkflow>),
     #[command(name = "remote-clearance-live-loopback")]
-    LiveLoopback(live::Loopback),
+    LiveLoopback(Box<live::Loopback>),
     Explain(ops::Explain),
     BundleExport(ops::BundleExport),
     BundleVerify(ops::BundleVerify),

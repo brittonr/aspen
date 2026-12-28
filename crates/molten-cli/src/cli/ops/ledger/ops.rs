@@ -55,13 +55,16 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             println!("ledger pin ok artifact={} ledger={}", artifact_ref, ledger.display());
             Ok(())
         }
-        Command::Gc {
-            ledger,
-            dry_run,
-            apply_refs,
-            retention,
-            receipt_out,
-        } => run_gc(&ledger, dry_run, &apply_refs, retention, receipt_out.as_ref()),
+        Command::Gc(args) => {
+            let super::command::GcArgs {
+                ledger,
+                dry_run,
+                apply_refs,
+                retention,
+                receipt_out,
+            } = *args;
+            run_gc(&ledger, dry_run, &apply_refs, retention, receipt_out.as_ref())
+        }
     }
 }
 

@@ -1,4 +1,3 @@
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Command {
     BuildRecord {

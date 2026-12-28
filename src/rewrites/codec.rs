@@ -122,12 +122,14 @@ pub(super) fn simple_record<'a>(
     crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
-#[allow(clippy::owned_cow)]
 pub(super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> Result<std::borrow::Cow<'a, [Value<IoValue>]>> {
+    match crate::codec::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -150,12 +152,12 @@ pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Res
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
-    items.iter().map(|item| required_string(&item, label)).collect()
+    items.iter().map(|item| required_string(item, label)).collect()
 }
 
 pub(super) fn parse_ref_sequence_value(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let items = required_sequence(value, label)?;
-    items.iter().map(|item| required_ref(&item, label)).collect()
+    items.iter().map(|item| required_ref(item, label)).collect()
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {

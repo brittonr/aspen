@@ -92,6 +92,17 @@ impl LiveClockAdapter {
             ticks,
         })
     }
+
+    /// Returns the host monotonic anchor captured when this adapter was opened.
+    pub fn monotonic_origin(&self) -> std::time::Instant {
+        self.monotonic_origin
+    }
+
+    /// Reads one host monotonic instant anchored from this adapter's origin, suitable for
+    /// translating a single monotonic reading across multiple live clock bases.
+    pub fn observe_monotonic_instant(&self) -> Option<std::time::Instant> {
+        self.monotonic_origin.checked_add(self.monotonic_origin.elapsed())
+    }
 }
 
 // r[impl molten.modularity.fabric_boundary.adapters.clock]

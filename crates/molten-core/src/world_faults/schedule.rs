@@ -33,13 +33,6 @@ pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32
 }
 
 // r[impl molten.world_faults.concurrency]
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::function_length,
-        reason = "concurrent schedule evaluation validates observations and linearizations in one linear pass"
-    )
-)]
 pub fn evaluate_concurrent_schedule(
     schedule: &ConcurrentSchedule,
     observations: Vec<ConcurrentOperationObservation>,
@@ -55,23 +48,37 @@ pub fn evaluate_concurrent_schedule(
         };
     }
 
+    let mut diagnostics = validate_schedule_observations(schedule, &observations);
+    diagnostics.extend(check_schedule_invariants(schedule, &observations));
+    diagnostics.sort();
+    diagnostics.dedup();
+    ConcurrentScheduleResult {
+        schedule_id: schedule.schedule_id.clone(),
+        observations,
+        scheduler_choices,
+        disposition: if diagnostics.is_empty() {
+            ConformanceDisposition::Passed
+        } else {
+            ConformanceDisposition::Failed
+        },
+        diagnostics,
+    }
+}
+
+fn validate_schedule_observations(
+    schedule: &ConcurrentSchedule,
+    observations: &[ConcurrentOperationObservation],
+) -> Vec<WorldFaultIssue> {
     let mut diagnostics = Vec::with_capacity(WORLD_FAULT_STEPS_PER_SCHEDULE);
     let expected = schedule.steps.iter().map(|step| step.operation_id.clone()).collect::<BTreeSet<_>>();
     let mut observed = BTreeMap::new();
-    for observation in &observations {
-        if observed.insert(observation.operation_id.clone(), observation).is_some() {
-            diagnostics.push(WorldFaultIssue::ConcurrentObservationUnexpected(observation.operation_id.clone()));
-        }
-        if !expected.contains(&observation.operation_id) {
-            diagnostics.push(WorldFaultIssue::ConcurrentObservationUnexpected(observation.operation_id.clone()));
-        }
-        if observation.mutation != schedule.mutation
-            || schedule.steps.iter().any(|step| {
-                step.operation_id == observation.operation_id
-                    && (step.expected_generation != observation.expected_generation
-                        || step.pre_state_ref != observation.pre_state_ref)
-            })
+    for observation in observations {
+        if observed.insert(observation.operation_id.clone(), observation).is_some()
+            || !expected.contains(&observation.operation_id)
         {
+            diagnostics.push(WorldFaultIssue::ConcurrentObservationUnexpected(observation.operation_id.clone()));
+        }
+        if has_binding_mismatch(schedule, observation) {
             diagnostics.push(WorldFaultIssue::ConcurrentBindingMismatch(observation.operation_id.clone()));
         }
         if observation.effect_release_count > 1 {
@@ -86,7 +93,23 @@ pub fn evaluate_concurrent_schedule(
             diagnostics.push(WorldFaultIssue::ConcurrentObservationMissing(operation.clone()));
         }
     }
+    diagnostics
+}
 
+fn has_binding_mismatch(schedule: &ConcurrentSchedule, observation: &ConcurrentOperationObservation) -> bool {
+    observation.mutation != schedule.mutation
+        || schedule.steps.iter().any(|step| {
+            step.operation_id == observation.operation_id
+                && (step.expected_generation != observation.expected_generation
+                    || step.pre_state_ref != observation.pre_state_ref)
+        })
+}
+
+fn check_schedule_invariants(
+    schedule: &ConcurrentSchedule,
+    observations: &[ConcurrentOperationObservation],
+) -> Vec<WorldFaultIssue> {
+    let mut diagnostics = Vec::with_capacity(2);
     let applied = observations
         .iter()
         .filter(|observation| observation.outcome == ConcurrentOutcome::Applied)
@@ -110,19 +133,7 @@ pub fn evaluate_concurrent_schedule(
             });
         }
     }
-    diagnostics.sort();
-    diagnostics.dedup();
-    ConcurrentScheduleResult {
-        schedule_id: schedule.schedule_id.clone(),
-        observations,
-        scheduler_choices,
-        disposition: if diagnostics.is_empty() {
-            ConformanceDisposition::Passed
-        } else {
-            ConformanceDisposition::Failed
-        },
-        diagnostics,
-    }
+    diagnostics
 }
 
 fn scheduler_choice_kind(interleaving: InterleavingPoint) -> SchedulerChoiceKind {

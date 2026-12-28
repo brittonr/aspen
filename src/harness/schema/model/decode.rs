@@ -24,7 +24,7 @@ pub(in super::super) fn parse_observation(
     let event_values = super::super::fields::required_sequence(&observation[events_index], "observation events")?;
     let mut events = Vec::with_capacity(event_values.len());
     for event in event_values.iter() {
-        events.push(crate::codec::value_to_iovalue(&event));
+        events.push(crate::codec::value_to_iovalue(event));
     }
     let mut computed_event_refs = Vec::with_capacity(events.len());
     for event in &events {

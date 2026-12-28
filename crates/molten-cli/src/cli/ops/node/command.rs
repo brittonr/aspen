@@ -5,7 +5,6 @@ pub(crate) mod health;
 pub(crate) mod iroh;
 pub(crate) mod live;
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Top {
     Init(base::Init),

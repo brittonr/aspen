@@ -161,12 +161,14 @@ pub(in super::super) fn simple_record<'a>(
     )
 }
 
-#[allow(clippy::owned_cow)]
 pub(in super::super) fn required_sequence<'a>(
     value: &'a RailValue,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<RailValue>>> {
-    molten_preserves_shell::required_sequence_field(value, field)
+) -> Result<std::borrow::Cow<'a, [RailValue]>> {
+    match molten_preserves_shell::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(in super::super) fn required_string(value: &RailValue, field: &str) -> Result<String> {

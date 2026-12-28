@@ -5,14 +5,13 @@ use molten_preserves_shell::sequence;
 use molten_preserves_shell::string;
 use molten_preserves_shell::u64_value;
 use preserves::IOValue;
-use vm_cohort_core as vm;
 
 /// The identity projection of a VM Cohort plan. Every struct is destructured exhaustively (no `..`)
 /// and every enum is matched without a wildcard, so an upstream field or variant change fails to
 /// compile here instead of silently entering or escaping the plan identity. Clones and effects keep
 /// their planned order.
-pub(super) fn cohort_plan_value(plan: &vm::CohortPlan) -> IOValue {
-    let vm::CohortPlan {
+pub(super) fn cohort_plan_value(plan: &vm_cohort_core::CohortPlan) -> IOValue {
+    let vm_cohort_core::CohortPlan {
         cohort_ref,
         checkpoint_ref,
         policy_ref,
@@ -33,8 +32,8 @@ pub(super) fn cohort_plan_value(plan: &vm::CohortPlan) -> IOValue {
     ])
 }
 
-fn resource_vector_value(reservation: &vm::ResourceVector) -> IOValue {
-    let vm::ResourceVector {
+fn resource_vector_value(reservation: &vm_cohort_core::ResourceVector) -> IOValue {
+    let vm_cohort_core::ResourceVector {
         workers,
         vcpus,
         memory_bytes,
@@ -54,8 +53,8 @@ fn resource_vector_value(reservation: &vm::ResourceVector) -> IOValue {
     ])
 }
 
-fn clone_plan_value(clone: &vm::ClonePlan) -> IOValue {
-    let vm::ClonePlan {
+fn clone_plan_value(clone: &vm_cohort_core::ClonePlan) -> IOValue {
+    let vm_cohort_core::ClonePlan {
         clone_ref,
         memory_base_ref,
         disk_base_ref,
@@ -70,32 +69,32 @@ fn clone_plan_value(clone: &vm::ClonePlan) -> IOValue {
     ])
 }
 
-fn surface_plan_value(surface: &vm::SurfacePlan) -> IOValue {
-    let vm::SurfacePlan { kind, resource_ref } = surface;
+fn surface_plan_value(surface: &vm_cohort_core::SurfacePlan) -> IOValue {
+    let vm_cohort_core::SurfacePlan { kind, resource_ref } = surface;
     let kind = match kind {
-        vm::MutableSurfaceKind::Memory => "memory",
-        vm::MutableSurfaceKind::Disk => "disk",
-        vm::MutableSurfaceKind::Device => "device",
-        vm::MutableSurfaceKind::Endpoint => "endpoint",
-        vm::MutableSurfaceKind::Output => "output",
-        vm::MutableSurfaceKind::Lifecycle => "lifecycle",
+        vm_cohort_core::MutableSurfaceKind::Memory => "memory",
+        vm_cohort_core::MutableSurfaceKind::Disk => "disk",
+        vm_cohort_core::MutableSurfaceKind::Device => "device",
+        vm_cohort_core::MutableSurfaceKind::Endpoint => "endpoint",
+        vm_cohort_core::MutableSurfaceKind::Output => "output",
+        vm_cohort_core::MutableSurfaceKind::Lifecycle => "lifecycle",
     };
     record("surface-plan", vec![string(kind), string(resource_ref.as_str())])
 }
 
-fn effect_request_value(effect: &vm::EffectRequest) -> IOValue {
-    let vm::EffectRequest {
+fn effect_request_value(effect: &vm_cohort_core::EffectRequest) -> IOValue {
+    let vm_cohort_core::EffectRequest {
         operation_ref,
         clone_ref,
         kind,
     } = effect;
     let kind = match kind {
-        vm::EffectKind::PrepareMemory => "prepare-memory",
-        vm::EffectKind::PrepareDisk => "prepare-disk",
-        vm::EffectKind::RestoreVcpu => "restore-vcpu",
-        vm::EffectKind::RestoreDevice => "restore-device",
-        vm::EffectKind::BindEndpoint => "bind-endpoint",
-        vm::EffectKind::Activate => "activate",
+        vm_cohort_core::EffectKind::PrepareMemory => "prepare-memory",
+        vm_cohort_core::EffectKind::PrepareDisk => "prepare-disk",
+        vm_cohort_core::EffectKind::RestoreVcpu => "restore-vcpu",
+        vm_cohort_core::EffectKind::RestoreDevice => "restore-device",
+        vm_cohort_core::EffectKind::BindEndpoint => "bind-endpoint",
+        vm_cohort_core::EffectKind::Activate => "activate",
     };
     record("effect-request", vec![string(operation_ref.as_str()), string(clone_ref.as_str()), string(kind)])
 }

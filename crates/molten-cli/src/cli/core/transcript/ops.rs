@@ -1,5 +1,5 @@
-pub(super) fn parse(command: super::Command) -> molten::failures::Result<()> {
-    let super::Command::Parse {
+pub(super) fn parse(args: super::command::ParseArgs) -> molten::failures::Result<()> {
+    let super::command::ParseArgs {
         markdown,
         out,
         dependency_refs,
@@ -16,10 +16,7 @@ pub(super) fn parse(command: super::Command) -> molten::failures::Result<()> {
         logical_time,
         expected_refs,
         resolution_refs,
-    } = command
-    else {
-        return dispatch_mismatch("parse");
-    };
+    } = args;
     let source = std::fs::read_to_string(&markdown).map_err(molten::failures::Failure::from)?;
     let transcript = molten::narratives::parse_markdown(&source, &molten::narratives::TranscriptParseInput {
         dependency_refs,

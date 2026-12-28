@@ -205,7 +205,7 @@ fn observations_after(
     let observation_values = super::super::fields::required_sequence(&report[cursor], "report observations")?;
     let mut observations = Vec::with_capacity(observation_values.len());
     for (position, observation) in observation_values.iter().enumerate() {
-        let parsed = super::super::decode::parse_observation(&observation)?;
+        let parsed = super::super::decode::parse_observation(observation)?;
         if parsed.index != position as u64 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "observation index mismatch at position {position}: got {}",

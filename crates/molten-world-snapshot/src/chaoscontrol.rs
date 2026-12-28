@@ -3,12 +3,10 @@
     allow(
         tigerstyle::non_trait_imports,
         tigerstyle::path_segment_repetition,
-        tigerstyle::renamed_imports,
         reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
     )
 )]
 
-use chaoscontrol_snapshot_descriptor as chaos;
 use molten_core::world_commit::RootKind;
 use molten_core::world_commit::SnapshotCohortRef;
 use molten_core::world_commit::SnapshotProfileRef;
@@ -69,12 +67,12 @@ pub struct ChaosControlSnapshotBinding {
 /// invalid Molten bindings, or identity projection failure.
 // r[impl molten.world_snapshot.opaque]
 pub fn map_chaoscontrol_snapshot(
-    envelope: &chaos::SnapshotDescriptorEnvelope,
+    envelope: &chaoscontrol_snapshot_descriptor::SnapshotDescriptorEnvelope,
     binding: ChaosControlSnapshotBinding,
 ) -> Result<SnapshotDescriptor> {
-    chaos::validate_descriptor(&envelope.descriptor)
+    chaoscontrol_snapshot_descriptor::validate_descriptor(&envelope.descriptor)
         .map_err(|error| Failure::invalid_harness(format!("ChaosControl descriptor denied: {error:?}")))?;
-    let observed_id = chaos::descriptor_identity(&envelope.descriptor)
+    let observed_id = chaoscontrol_snapshot_descriptor::descriptor_identity(&envelope.descriptor)
         .map_err(|error| Failure::invalid_harness(format!("ChaosControl descriptor identity failed: {error:?}")))?;
     if observed_id != envelope.descriptor_id {
         return Err(Failure::invalid_harness("ChaosControl descriptor envelope identity drifted"));
@@ -96,7 +94,7 @@ pub fn map_chaoscontrol_snapshot(
 }
 
 fn cohort_facts(
-    descriptor: &chaos::SnapshotDescriptor,
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     binding: &ChaosControlSnapshotBinding,
 ) -> Result<Vec<CohortFact>> {
     Ok(vec![
@@ -148,7 +146,7 @@ fn cohort_facts(
 }
 
 fn descriptor_components(
-    descriptor: &chaos::SnapshotDescriptor,
+    descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     binding: &ChaosControlSnapshotBinding,
     descriptor_ref: &str,
 ) -> Result<Vec<SnapshotComponent>> {
@@ -252,8 +250,8 @@ fn canonical_identity(domain: &'static str, label: &str, value: &IOValue) -> Res
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn tagged_blake3_ref(identity: &chaos::TaggedDigest) -> Result<String> {
-    if identity.algorithm != chaos::DigestAlgorithm::Blake3
+fn tagged_blake3_ref(identity: &chaoscontrol_snapshot_descriptor::TaggedDigest) -> Result<String> {
+    if identity.algorithm != chaoscontrol_snapshot_descriptor::DigestAlgorithm::Blake3
         || identity.hex.len() != blake3::OUT_LEN * 2
         || !identity.hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     {

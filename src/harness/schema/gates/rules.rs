@@ -176,7 +176,7 @@ pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate
     let rule_values = super::super::fields::required_sequence(&policy[1], "policy deny rules")?;
     let mut rules = Vec::with_capacity(rule_values.len());
     for rule in rule_values.iter() {
-        let rule_value = crate::codec::value_to_iovalue(&rule);
+        let rule_value = crate::codec::value_to_iovalue(rule);
         if rule_value.collect_simple_record("steel-predicate", None).is_some()
             || rule_value.collect_simple_record("dynamic-predicate", None).is_some()
         {

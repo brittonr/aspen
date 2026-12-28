@@ -4,7 +4,6 @@
     molten_nightly,
     allow(
         tigerstyle::path_segment_repetition,
-        tigerstyle::bool_naming,
         reason = "the bounded architecture auditor reports source-path categories and established Rust file names"
     )
 )]
@@ -53,23 +52,23 @@ pub fn audit_fabric_boundaries(files: &[FabricSource<'_>]) -> Vec<FabricBoundary
 
 fn audit_file_boundaries<'a>(file: &'a FabricSource<'a>) -> impl Iterator<Item = FabricBoundaryIssue> + 'a {
     let normalized = file.path.replace('\\', "/");
-    let adapter = normalized.ends_with("/adapters.rs");
-    let port = normalized.ends_with("/ports.rs");
-    let pure_core = normalized.contains("crates/molten-core/") || normalized.contains("/core/");
+    let is_adapter = normalized.ends_with("/adapters.rs");
+    let is_port = normalized.ends_with("/ports.rs");
+    let is_pure_core = normalized.contains("crates/molten-core/") || normalized.contains("/core/");
 
     let adapter_owns_port =
-        (adapter && file.text.contains("pub trait ")).then(|| FabricBoundaryIssue::AdapterOwnsPort {
+        (is_adapter && file.text.contains("pub trait ")).then(|| FabricBoundaryIssue::AdapterOwnsPort {
             path: normalized.clone(),
         });
-    let raw_port_error = (port && has_raw_string_result(file.text)).then(|| FabricBoundaryIssue::RawPortError {
+    let raw_port_error = (is_port && has_raw_string_result(file.text)).then(|| FabricBoundaryIssue::RawPortError {
         path: normalized.clone(),
     });
-    let policy_duplicated = (adapter && file.text.contains("fn adapter_policy_decision")).then(|| {
+    let policy_duplicated = (is_adapter && file.text.contains("fn adapter_policy_decision")).then(|| {
         FabricBoundaryIssue::PolicyDuplicatedInAdapter {
             path: normalized.clone(),
         }
     });
-    let host_effects = pure_core.then(|| {
+    let host_effects = is_pure_core.then(|| {
         let path = normalized.clone();
         HOST_EFFECT_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
             FabricBoundaryIssue::HostEffectInCore {
@@ -78,7 +77,7 @@ fn audit_file_boundaries<'a>(file: &'a FabricSource<'a>) -> impl Iterator<Item =
             }
         })
     });
-    let concrete_adapters = pure_core.then(move || {
+    let concrete_adapters = is_pure_core.then(move || {
         CONCRETE_ADAPTER_TOKENS.iter().filter(move |token| file.text.contains(**token)).map(move |token| {
             FabricBoundaryIssue::ConcreteAdapterInCore {
                 path: normalized.clone(),

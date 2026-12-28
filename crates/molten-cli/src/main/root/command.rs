@@ -5,7 +5,6 @@ pub(super) struct Cli {
     pub(super) command: Option<Top>,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(super) enum Top {
     /// Progressive local developer commands (`dev up`).
@@ -152,7 +151,6 @@ pub(crate) enum Evidence {
     },
 }
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Test {
     #[cfg(feature = "chaoscontrol-conformance")]

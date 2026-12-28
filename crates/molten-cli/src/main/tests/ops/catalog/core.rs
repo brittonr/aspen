@@ -87,7 +87,7 @@ fn catalog_list_and_view(fixture: &CatalogCliFixture) {
 }
 
 fn catalog_search_and_links(dir: &Path, fixture: &CatalogCliFixture) {
-    crate::cli_catalog::run(crate::cli_catalog::Command::Search {
+    crate::cli_catalog::run(crate::cli_catalog::Command::Search(Box::new(crate::cli_catalog::command::SearchArgs {
         registry: fixture.registry.clone(),
         ledger: Some(fixture.ledger_root.clone()),
         artifact_kind: Some("doc".to_string()),
@@ -110,7 +110,7 @@ fn catalog_search_and_links(dir: &Path, fixture: &CatalogCliFixture) {
         dependent_inclusion_enabled: true,
         hidden_refs: Vec::new(),
         receipt_out: Some(dir.join("catalog-search-receipt.preserves")),
-    })
+    })))
     .expect("catalog search");
     catalog_dependency_views(dir, fixture);
 }

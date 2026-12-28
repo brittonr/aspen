@@ -1,5 +1,3 @@
-use preserves::ValueImpl;
-
 pub fn capabilities_value(
     capabilities: &crate::engine::CapabilityContext,
 ) -> crate::failures::Result<preserves::IOValue> {
@@ -171,7 +169,7 @@ pub fn parse_capabilities(value: &preserves::IOValue) -> crate::failures::Result
     let grant_values = super::super::fields::required_sequence(&capabilities[1], "capability grants")?;
     let mut grants = Vec::with_capacity(grant_values.len());
     for grant in grant_values.iter() {
-        let grant_value = crate::codec::value_to_iovalue(&grant);
+        let grant_value = crate::codec::value_to_iovalue(grant);
         let grant = super::super::fields::simple_record(&grant_value, "grant", 4)?;
         grants.push(crate::engine::CapabilityGrant {
             actor: super::super::fields::optional_string(&grant[0], "capability grant actor")?,

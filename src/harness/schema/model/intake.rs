@@ -101,7 +101,7 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super:
     let step_values = super::super::fields::required_sequence(&suite[cursor], "suite steps")?;
     let mut steps = Vec::with_capacity(step_values.len());
     for step in step_values.iter() {
-        steps.push(super::super::decode::parse_step(&step)?);
+        steps.push(super::super::decode::parse_step(step)?);
     }
     let actors = fixtures.actors.unwrap_or_else(|| super::super::cast::infer_actor_registry(&steps));
     Ok(super::super::model::Suite {

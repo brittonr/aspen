@@ -1,5 +1,3 @@
-use preserves::ValueImpl;
-
 pub(in super::super) fn report_artifact_refs_value(
     report: &super::super::model::Report,
     gate_receipt_ref: Option<&str>,
@@ -170,7 +168,7 @@ pub(in super::super) fn parse_artifact_refs(
     let ref_values = super::super::fields::required_sequence(&artifact_refs[0], "repro bundle artifact refs")?;
     let mut refs = Vec::with_capacity(ref_values.len());
     for ref_value in ref_values.iter() {
-        let ref_value = crate::codec::value_to_iovalue(&ref_value);
+        let ref_value = crate::codec::value_to_iovalue(ref_value);
         let artifact_ref = super::super::fields::simple_record(&ref_value, "artifact-ref", 2)?;
         refs.push((
             super::super::fields::required_string(&artifact_ref[0], "artifact ref kind")?,

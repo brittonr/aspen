@@ -8,61 +8,11 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             failure_out,
             receipt_out,
         } => run_check(artifact, failure_out, receipt_out),
-        Command::ReleaseProfile {
-            profile_id,
-            tier,
-            candidate_ref,
-            source_gate_ref,
-            policy_ref,
-            octet_ref,
-            cairn_ref,
-            stack_provenance_ref,
-            production_profile_ref,
-            expected_generated_export_ref,
-            actual_generated_export_ref,
-            stack_provenance_required,
-            accepted_valence_policy_hashes,
-            caveats,
-            out,
-        } => run_release_profile(ReleaseProfileArgs {
-            profile_id,
-            tier,
-            candidate_ref,
-            source_gate_ref,
-            policy_ref,
-            octet_ref,
-            cairn_ref,
-            stack_provenance_ref,
-            production_profile_ref,
-            expected_generated_export_ref,
-            actual_generated_export_ref,
-            stack_provenance_required,
-            accepted_valence_policy_hashes,
-            caveats,
-            out,
-        }),
+        Command::ReleaseProfile(args) => run_release_profile(*args),
     }
 }
 
-struct ReleaseProfileArgs {
-    profile_id: String,
-    tier: String,
-    candidate_ref: Option<String>,
-    source_gate_ref: Option<String>,
-    policy_ref: Option<String>,
-    octet_ref: Option<String>,
-    cairn_ref: Option<String>,
-    stack_provenance_ref: Option<String>,
-    production_profile_ref: Option<String>,
-    expected_generated_export_ref: Option<String>,
-    actual_generated_export_ref: Option<String>,
-    stack_provenance_required: bool,
-    accepted_valence_policy_hashes: Vec<String>,
-    caveats: Vec<String>,
-    out: Option<std::path::PathBuf>,
-}
-
-fn run_release_profile(args: ReleaseProfileArgs) -> Outcome<()> {
+fn run_release_profile(args: super::command::ReleaseProfileArgs) -> Outcome<()> {
     let validation = molten::release_profile_core::validate(&molten::release_profile_core::Input {
         profile_id: args.profile_id,
         tier: args.tier,

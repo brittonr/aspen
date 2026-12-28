@@ -35,6 +35,16 @@ pub(super) fn digest(plan: &chaoscontrol_smr::SmrWorkloadPlan, index: u64, prior
     chaoscontrol_smr::chain_transition(&plan.profile_ref, index, prior, command).expect("chain transition")
 }
 
+pub(super) struct AppliedSpec<'a> {
+    pub participant: &'a str,
+    pub index: u64,
+    pub event_sequence: u64,
+    pub prior: &'a str,
+    pub command: &'a [u8],
+    pub operation: &'a str,
+    pub receipt: &'a str,
+}
+
 pub(super) fn applied(
     plan: &chaoscontrol_smr::SmrWorkloadPlan,
     participant: &str,
@@ -44,32 +54,33 @@ pub(super) fn applied(
     operation: &str,
     receipt: &str,
 ) -> super::safety::AppliedChain {
-    applied_at(plan, participant, index, index, prior, command, operation, receipt)
+    applied_at(plan, AppliedSpec {
+        participant,
+        index,
+        event_sequence: index,
+        prior,
+        command,
+        operation,
+        receipt,
+    })
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn applied_at(
     plan: &chaoscontrol_smr::SmrWorkloadPlan,
-    participant: &str,
-    index: u64,
-    event_sequence: u64,
-    prior: &str,
-    command: &[u8],
-    operation: &str,
-    receipt: &str,
+    spec: AppliedSpec<'_>,
 ) -> super::safety::AppliedChain {
-    let digest = digest(plan, index, prior, command);
+    let digest = digest(plan, spec.index, spec.prior, spec.command);
     super::safety::AppliedChain {
-        operation_ref: operation.into(),
-        participant_ref: participant.into(),
-        command_ref: id(&format!("{operation}-command")),
-        application_receipt_ref: receipt.into(),
+        operation_ref: spec.operation.into(),
+        participant_ref: spec.participant.into(),
+        command_ref: id(&format!("{}-command", spec.operation)),
+        application_receipt_ref: spec.receipt.into(),
         chain: chaoscontrol_smr::ChainObservation {
-            event_sequence,
+            event_sequence: spec.event_sequence,
             profile_ref: plan.profile_ref.clone(),
-            replica_id: participant.into(),
-            command_index: index,
-            prior_digest: prior.into(),
+            replica_id: spec.participant.into(),
+            command_index: spec.index,
+            prior_digest: spec.prior.into(),
             digest: digest.clone(),
             application_state_ref: digest,
         },

@@ -22,36 +22,95 @@ use super::*;
 
 // r[impl molten.world_distribution.retention_roots]
 // r[impl molten.world_distribution.gc_boundary]
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::function_length,
-        reason = "the pure retention projection keeps completeness, remote uncertainty, reachability, and non-authority fields visible"
-    )
-)]
 pub fn project_world_retention(
     request: &WorldRetentionProjectionRequest,
 ) -> Result<WorldRetentionReport, Vec<WorldDistributionIssue>> {
+    let capacities = validate_retention_capacities(request)?;
+    let mut validated = validate_retention_observations(request)?;
+    let is_reference_index_complete = validated.missing_classes.is_empty()
+        && validated.unresolved_remote.is_empty()
+        && request.edge_inventory_complete
+        && request.attribution_inventory_complete;
+    let mut collected = collect_retention_inputs(request, &validated.by_class, capacities)?;
+    let binding_report = classify_world_retirement(request, collected.graph_roots, is_reference_index_complete)?;
+    let mut retained_refs = binding_report
+        .decision
+        .pin_paths
+        .iter()
+        .flat_map(|path| path.artifacts.iter().map(|artifact| artifact.as_str().to_string()))
+        .collect::<Vec<_>>();
+    retained_refs.sort();
+    retained_refs.dedup();
+    collected.remote_refs.sort();
+    collected.remote_refs.dedup();
+    collected.evidence_refs.sort();
+    collected.evidence_refs.dedup();
+    validated.unresolved_remote.sort();
+    validated.unresolved_remote.dedup();
+    Ok(WorldRetentionReport {
+        snapshot_ref: request.snapshot_ref.clone(),
+        generation_ref: request.generation_ref.clone(),
+        retained_refs,
+        remote_refs: collected.remote_refs,
+        evidence_refs: collected.evidence_refs,
+        missing_classes: validated.missing_classes,
+        unresolved_remote: validated.unresolved_remote,
+        reference_index_complete: is_reference_index_complete,
+        shared_classification: binding_report.decision.classification,
+        binding_report,
+        observation_only: true,
+        retention_authorized: false,
+        deletion_authorized: false,
+        non_claims: distribution_non_claims(),
+    })
+}
+
+struct RetentionCapacities {
+    graph_roots: usize,
+    evidence: usize,
+}
+
+struct ValidatedRetentionObservations<'a> {
+    by_class: BTreeMap<WorldRetentionClass, &'a WorldRetentionClassObservation>,
+    missing_classes: Vec<WorldRetentionClass>,
+    unresolved_remote: Vec<String>,
+}
+
+struct CollectedRetentionInputs {
+    graph_roots: Vec<artifact_binding_core::GraphRoot>,
+    remote_refs: Vec<String>,
+    evidence_refs: Vec<String>,
+}
+
+fn validate_retention_capacities(
+    request: &WorldRetentionProjectionRequest,
+) -> Result<RetentionCapacities, Vec<WorldDistributionIssue>> {
     if request.classes.len() > MAX_WORLD_RETENTION_CLASSES {
         return Err(vec![WorldDistributionIssue::RetentionClassLimitExceeded]);
     }
     let class_root_count = bounded_sum(request.classes.iter().map(|observation| observation.roots.len()))?;
     let lease_root_count = bounded_sum(request.remote_leases.iter().map(|lease| lease.roots.len()))?;
-    let graph_root_capacity = class_root_count
+    let graph_roots = class_root_count
         .checked_add(lease_root_count)
         .ok_or_else(|| vec![WorldDistributionIssue::RetentionRootLimitExceeded("total".to_string())])?;
-    if graph_root_capacity > MAX_WORLD_DISTRIBUTION_OBJECTS {
+    if graph_roots > MAX_WORLD_DISTRIBUTION_OBJECTS {
         return Err(vec![WorldDistributionIssue::RetentionRootLimitExceeded("total".to_string())]);
     }
     let class_evidence_count = bounded_sum(request.classes.iter().map(|observation| observation.evidence_refs.len()))?;
-    let evidence_capacity = class_evidence_count
+    let evidence = class_evidence_count
         .checked_add(request.remote_leases.len())
         .ok_or_else(|| vec![WorldDistributionIssue::ObjectLimitExceeded])?;
-    if evidence_capacity > MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS {
+    if evidence > MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS {
         return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
     }
     validate_content_ref(&request.snapshot_ref, "snapshot")?;
     validate_content_ref(&request.generation_ref, "generation")?;
+    Ok(RetentionCapacities { graph_roots, evidence })
+}
+
+fn validate_retention_observations(
+    request: &WorldRetentionProjectionRequest,
+) -> Result<ValidatedRetentionObservations<'_>, Vec<WorldDistributionIssue>> {
     let known = request
         .projection
         .objects
@@ -84,24 +143,20 @@ pub fn project_world_retention(
     if has_fatal_issue {
         return Err(normalize_issues(issues));
     }
+    Ok(ValidatedRetentionObservations {
+        by_class,
+        missing_classes,
+        unresolved_remote,
+    })
+}
 
-    let is_reference_index_complete = missing_classes.is_empty()
-        && unresolved_remote.is_empty()
-        && request.edge_inventory_complete
-        && request.attribution_inventory_complete;
-    let snapshot = SnapshotId::try_new(&request.snapshot_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-        vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-            "snapshot:{error:?}"
-        ))]
-    })?;
-    let generation =
-        GenerationId::try_new(&request.generation_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-                "generation:{error:?}"
-            ))]
-        })?;
-    let mut graph_roots = Vec::with_capacity(graph_root_capacity);
-    let mut evidence_refs = Vec::with_capacity(evidence_capacity);
+fn collect_retention_inputs(
+    request: &WorldRetentionProjectionRequest,
+    by_class: &BTreeMap<WorldRetentionClass, &WorldRetentionClassObservation>,
+    capacities: RetentionCapacities,
+) -> Result<CollectedRetentionInputs, Vec<WorldDistributionIssue>> {
+    let mut graph_roots = Vec::with_capacity(capacities.graph_roots);
+    let mut evidence_refs = Vec::with_capacity(capacities.evidence);
     for observation in by_class.values().filter(|observation| observation.observed) {
         evidence_refs.extend(observation.evidence_refs.iter().cloned());
         for object in &observation.roots {
@@ -126,6 +181,29 @@ pub fn project_world_retention(
             .then_with(|| left.target.as_str().cmp(right.target.as_str()))
     });
     graph_roots.dedup();
+    Ok(CollectedRetentionInputs {
+        graph_roots,
+        remote_refs,
+        evidence_refs,
+    })
+}
+
+fn classify_world_retirement(
+    request: &WorldRetentionProjectionRequest,
+    graph_roots: Vec<artifact_binding_core::GraphRoot>,
+    is_reference_index_complete: bool,
+) -> Result<WorldBindingReachabilityReport, Vec<WorldDistributionIssue>> {
+    let snapshot = SnapshotId::try_new(&request.snapshot_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
+        vec![WorldDistributionIssue::RetentionBindingDenied(format!(
+            "snapshot:{error:?}"
+        ))]
+    })?;
+    let generation =
+        GenerationId::try_new(&request.generation_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
+            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
+                "generation:{error:?}"
+            ))]
+        })?;
     let edges = binding_edges(&request.projection)?;
     let attributions = request
         .projection
@@ -145,7 +223,7 @@ pub fn project_world_retention(
     let class = binding_root_class()?;
     let decision = classify_retirement(
         &RetirementRequest {
-            generation: generation.clone(),
+            generation,
             declared_root_classes: vec![class.clone()],
             graph: ReachabilitySnapshot {
                 id: snapshot.clone(),
@@ -166,40 +244,10 @@ pub fn project_world_retention(
         binding_limits(),
     )
     .map_err(|error| vec![WorldDistributionIssue::RetentionBindingDenied(format!("{error:?}"))])?;
-    let binding_report = WorldBindingReachabilityReport {
+    Ok(WorldBindingReachabilityReport {
         decision,
         observation_only: true,
         retention_authorized: false,
         deletion_authorized: false,
-    };
-    let mut retained_refs = binding_report
-        .decision
-        .pin_paths
-        .iter()
-        .flat_map(|path| path.artifacts.iter().map(|artifact| artifact.as_str().to_string()))
-        .collect::<Vec<_>>();
-    retained_refs.sort();
-    retained_refs.dedup();
-    remote_refs.sort();
-    remote_refs.dedup();
-    evidence_refs.sort();
-    evidence_refs.dedup();
-    unresolved_remote.sort();
-    unresolved_remote.dedup();
-    Ok(WorldRetentionReport {
-        snapshot_ref: request.snapshot_ref.clone(),
-        generation_ref: request.generation_ref.clone(),
-        retained_refs,
-        remote_refs,
-        evidence_refs,
-        missing_classes,
-        unresolved_remote,
-        reference_index_complete: is_reference_index_complete,
-        shared_classification: binding_report.decision.classification,
-        binding_report,
-        observation_only: true,
-        retention_authorized: false,
-        deletion_authorized: false,
-        non_claims: distribution_non_claims(),
     })
 }

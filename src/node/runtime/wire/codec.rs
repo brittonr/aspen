@@ -199,12 +199,14 @@ pub(in super::super) fn simple_record<'a>(
     crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
-#[allow(clippy::owned_cow)]
 pub(in super::super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> Result<std::borrow::Cow<'a, [Value<IoValue>]>> {
+    match crate::codec::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {

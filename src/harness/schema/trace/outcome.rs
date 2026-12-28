@@ -1,5 +1,3 @@
-use preserves::ValueImpl;
-
 pub struct ReportValueInput<'a> {
     pub suite: &'a super::super::model::Suite,
     pub suite_ref: String,
@@ -107,7 +105,7 @@ pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::failures::Res
     let diagnostic_values = super::super::fields::required_sequence(&failure[4], "failure diagnostics")?;
     let mut diagnostics = Vec::with_capacity(diagnostic_values.len());
     for diagnostic in diagnostic_values.iter() {
-        diagnostics.push(crate::codec::value_to_iovalue(&diagnostic));
+        diagnostics.push(crate::codec::value_to_iovalue(diagnostic));
     }
     Ok(super::super::model::Failure {
         failure_ref: crate::codec::canonical_hash(failure_value)?,

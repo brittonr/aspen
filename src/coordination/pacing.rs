@@ -76,7 +76,7 @@ impl CoordinationClockSeal {
 /// live basis. It keeps the provenance its basis ref commits to: the admitted lease-clock profile,
 /// the wall instant its origin was anchored at, and a process-local open sequence.
 pub(super) struct LiveClock {
-    origin: std::time::Instant,
+    adapter: crate::fabric_time::LiveClockAdapter,
     profile_ref: String,
     anchor_unix_nanos: u64,
     open_sequence: u64,
@@ -95,26 +95,21 @@ impl LiveClock {
         ))
     }
 
+    /// One reading of the node monotonic source through the fabric-time live clock adapter.
+    pub(super) fn observe_instant(&self) -> crate::fabric::FabricPortResult<std::time::Instant> {
+        self.adapter
+            .observe_monotonic_instant()
+            .ok_or_else(|| crate::fabric::FabricPortError::malformed("node monotonic reading overflows Instant"))
+    }
+
     /// This basis's ticks at one reading of the node monotonic source.
     pub(super) fn ticks_at(&self, instant: std::time::Instant) -> crate::fabric::FabricPortResult<u64> {
-        let elapsed = instant.checked_duration_since(self.origin).ok_or_else(|| {
+        let elapsed = instant.checked_duration_since(self.adapter.monotonic_origin()).ok_or_else(|| {
             crate::fabric::FabricPortError::malformed("node monotonic reading precedes the coordination clock origin")
         })?;
         u64::try_from(elapsed.as_nanos())
             .map_err(|_| crate::fabric::FabricPortError::malformed("coordination clock ticks overflow u64 nanoseconds"))
     }
-}
-
-/// One reading of the node monotonic source, shared by every live coordination basis.
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::ambient_clock,
-        reason = "the live coordination clock is the documented node monotonic capability; this is its single read of the host monotonic source"
-    )
-)]
-pub(super) fn read_node_monotonic_instant() -> std::time::Instant {
-    std::time::Instant::now()
 }
 
 static LIVE_COORDINATION_CLOCK_OPENS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -136,11 +131,11 @@ impl CoordinationClock {
     /// share a basis.
     pub fn live() -> crate::failures::Result<Self> {
         let profile = crate::fabric_time::admit_profile(&super::rebasing::coordination_live_time_profile())?;
-        let mut wall = crate::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?;
-        let anchor = wall.observe_wall()?;
+        let mut adapter = crate::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?;
+        let anchor = adapter.observe_wall()?;
         let open_sequence = LIVE_COORDINATION_CLOCK_OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let live = LiveClock {
-            origin: read_node_monotonic_instant(),
+            adapter,
             profile_ref: profile.profile_ref,
             anchor_unix_nanos: anchor.unix_nanos,
             open_sequence,
@@ -229,7 +224,7 @@ impl CoordinationClockPort for CoordinationClock {
     /// A port failure keeps its fabric failure class.
     fn sample(&mut self) -> crate::failures::Result<molten_coordination_core::chronology::CoordinationTimeSample> {
         let ticks = match &mut self.source {
-            ClockSource::Live(live) => live.ticks_at(read_node_monotonic_instant())?,
+            ClockSource::Live(live) => crate::fabric_time::TimerClockAdapter::now_ticks(&mut live.adapter)?,
             ClockSource::Deterministic(adapter) => adapter.now_ticks()?,
         };
         Ok(molten_coordination_core::chronology::CoordinationTimeSample {

@@ -1,4 +1,4 @@
-mod command;
+pub(crate) mod command;
 mod filter;
 mod io;
 mod ops;

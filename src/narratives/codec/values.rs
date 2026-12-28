@@ -191,14 +191,17 @@ pub(in crate::narratives) fn simple_record<'a>(
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
-#[allow(clippy::owned_cow)]
 pub(in crate::narratives) fn required_sequence<'a>(
     value: &'a PreservesValue<IoValue>,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<PreservesValue<IoValue>>>> {
-    value
+) -> Result<std::borrow::Cow<'a, [PreservesValue<IoValue>]>> {
+    match value
         .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))
+        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))?
+    {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(in crate::narratives) fn required_string(value: &PreservesValue<IoValue>, field: &str) -> Result<String> {

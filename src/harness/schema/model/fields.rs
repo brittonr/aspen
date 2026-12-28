@@ -5,7 +5,7 @@ pub(in super::super) fn sequence_strings(
     field: &str,
 ) -> crate::failures::Result<Vec<String>> {
     let values = required_sequence(value, field)?;
-    values.iter().map(|value| required_string(&value, field)).collect()
+    values.iter().map(|value| required_string(value, field)).collect()
 }
 
 pub(in super::super) fn required_record_iovalue(
@@ -80,7 +80,7 @@ pub(in super::super) fn required_record_hash_sequence(
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let values = required_sequence(&record[0], field)?;
-    values.iter().map(|value| required_hash(&value, field)).collect()
+    values.iter().map(|value| required_hash(value, field)).collect()
 }
 
 pub(in super::super) fn required_record_string_sequence(
@@ -91,7 +91,7 @@ pub(in super::super) fn required_record_string_sequence(
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let values = required_sequence(&record[0], field)?;
-    values.iter().map(|value| required_string(&value, field)).collect()
+    values.iter().map(|value| required_string(value, field)).collect()
 }
 
 pub(in super::super) fn required_record_iovalue_sequence(
@@ -102,7 +102,7 @@ pub(in super::super) fn required_record_iovalue_sequence(
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let values = required_sequence(&record[0], field)?;
-    Ok(values.iter().map(|value| crate::codec::value_to_iovalue(&value)).collect())
+    Ok(values.iter().map(crate::codec::value_to_iovalue).collect())
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -117,12 +117,14 @@ pub(in super::super) fn value_has_record_label(value: &preserves::Value<preserve
     value.collect_simple_record(label, None).is_some()
 }
 
-#[allow(clippy::owned_cow)]
 pub(in super::super) fn required_sequence<'a>(
     value: &'a preserves::Value<preserves::IOValue>,
     field: &str,
-) -> crate::failures::Result<std::borrow::Cow<'a, Vec<preserves::Value<preserves::IOValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> crate::failures::Result<std::borrow::Cow<'a, [preserves::Value<preserves::IOValue>]>> {
+    match crate::codec::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => Ok(std::borrow::Cow::Borrowed(items.as_slice())),
+        std::borrow::Cow::Owned(items) => Ok(std::borrow::Cow::Owned(items)),
+    }
 }
 
 pub(in super::super) fn required_string(

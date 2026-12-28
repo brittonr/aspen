@@ -1,7 +1,20 @@
 type FilePath = std::path::PathBuf;
 type RetentionEvidenceArgs = crate::RetentionEvidenceArgs;
 
-#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Args)]
+pub(crate) struct GcArgs {
+    #[arg(long)]
+    pub(crate) ledger: FilePath,
+    #[arg(long)]
+    pub(crate) dry_run: bool,
+    #[arg(long = "apply-ref")]
+    pub(crate) apply_refs: Vec<String>,
+    #[command(flatten)]
+    pub(crate) retention: RetentionEvidenceArgs,
+    #[arg(long)]
+    pub(crate) receipt_out: Option<FilePath>,
+}
+
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Command {
     Import {
@@ -29,18 +42,7 @@ pub(crate) enum Command {
         #[arg(long)]
         ledger: FilePath,
     },
-    Gc {
-        #[arg(long)]
-        ledger: FilePath,
-        #[arg(long)]
-        dry_run: bool,
-        #[arg(long = "apply-ref")]
-        apply_refs: Vec<String>,
-        #[command(flatten)]
-        retention: RetentionEvidenceArgs,
-        #[arg(long)]
-        receipt_out: Option<FilePath>,
-    },
+    Gc(Box<GcArgs>),
 }
 
 #[derive(Debug, clap::Subcommand)]

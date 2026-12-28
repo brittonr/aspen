@@ -1,4 +1,3 @@
-use chaoscontrol_snapshot_descriptor as chaos;
 use molten_preserves_shell::record;
 use molten_preserves_shell::sequence;
 use molten_preserves_shell::string;
@@ -18,17 +17,17 @@ pub(super) fn msr_indices_value(indices: &[u32]) -> IOValue {
     sequence(indices.iter().map(|index| u64_value(u64::from(*index))).collect())
 }
 
-pub(super) fn tagged_digest_value(digest: &chaos::TaggedDigest) -> IOValue {
-    let chaos::TaggedDigest { algorithm, hex } = digest;
+pub(super) fn tagged_digest_value(digest: &chaoscontrol_snapshot_descriptor::TaggedDigest) -> IOValue {
+    let chaoscontrol_snapshot_descriptor::TaggedDigest { algorithm, hex } = digest;
     let algorithm = match algorithm {
-        chaos::DigestAlgorithm::Blake3 => "blake3",
-        chaos::DigestAlgorithm::Sha256 => "sha256",
+        chaoscontrol_snapshot_descriptor::DigestAlgorithm::Blake3 => "blake3",
+        chaoscontrol_snapshot_descriptor::DigestAlgorithm::Sha256 => "sha256",
     };
     record("tagged-digest", vec![string(algorithm), string(hex)])
 }
 
-fn content_identity_value(content: &chaos::ContentIdentity) -> IOValue {
-    let chaos::ContentIdentity {
+fn content_identity_value(content: &chaoscontrol_snapshot_descriptor::ContentIdentity) -> IOValue {
+    let chaoscontrol_snapshot_descriptor::ContentIdentity {
         digest,
         length_bytes,
         codec,
@@ -36,16 +35,16 @@ fn content_identity_value(content: &chaos::ContentIdentity) -> IOValue {
     record("content-identity", vec![tagged_digest_value(digest), u64_value(*length_bytes), string(codec)])
 }
 
-pub(super) fn payload_closure_value(payload: &chaos::PayloadClosure) -> IOValue {
-    let chaos::PayloadClosure {
+pub(super) fn payload_closure_value(payload: &chaoscontrol_snapshot_descriptor::PayloadClosure) -> IOValue {
+    let chaoscontrol_snapshot_descriptor::PayloadClosure {
         kind,
         logical_payload,
         manifest,
         members,
     } = payload;
     let kind = match kind {
-        chaos::ClosureKind::Monolithic => "monolithic",
-        chaos::ClosureKind::Chunked => "chunked",
+        chaoscontrol_snapshot_descriptor::ClosureKind::Monolithic => "monolithic",
+        chaoscontrol_snapshot_descriptor::ClosureKind::Chunked => "chunked",
     };
     let manifest = match manifest {
         Some(manifest) => record("some", vec![content_identity_value(manifest)]),
@@ -54,10 +53,10 @@ pub(super) fn payload_closure_value(payload: &chaos::PayloadClosure) -> IOValue 
     let members = members
         .iter()
         .map(|member| {
-            let chaos::ClosureMember { order, role, content } = member;
+            let chaoscontrol_snapshot_descriptor::ClosureMember { order, role, content } = member;
             let role = match role {
-                chaos::ClosureRole::SnapshotPayload => "snapshot-payload",
-                chaos::ClosureRole::SnapshotChunk => "snapshot-chunk",
+                chaoscontrol_snapshot_descriptor::ClosureRole::SnapshotPayload => "snapshot-payload",
+                chaoscontrol_snapshot_descriptor::ClosureRole::SnapshotChunk => "snapshot-chunk",
             };
             record("closure-member", vec![
                 u64_value(u64::from(*order)),
@@ -74,25 +73,25 @@ pub(super) fn payload_closure_value(payload: &chaos::PayloadClosure) -> IOValue 
     ])
 }
 
-pub(super) fn devices_value(devices: &[chaos::DeviceCohort]) -> IOValue {
+pub(super) fn devices_value(devices: &[chaoscontrol_snapshot_descriptor::DeviceCohort]) -> IOValue {
     sequence(
         devices
             .iter()
             .map(|device| {
-                let chaos::DeviceCohort {
+                let chaoscontrol_snapshot_descriptor::DeviceCohort {
                     identity,
                     queue_count,
                     backend,
                 } = device;
-                let chaos::DeviceIdentity {
+                let chaoscontrol_snapshot_descriptor::DeviceIdentity {
                     base_address,
                     irq,
                     device_id,
                 } = identity;
                 let backend = match backend {
-                    chaos::DeviceBackend::Network => "network",
-                    chaos::DeviceBackend::Block => "block",
-                    chaos::DeviceBackend::Entropy => "entropy",
+                    chaoscontrol_snapshot_descriptor::DeviceBackend::Network => "network",
+                    chaoscontrol_snapshot_descriptor::DeviceBackend::Block => "block",
+                    chaoscontrol_snapshot_descriptor::DeviceBackend::Entropy => "entropy",
                 };
                 record("device-cohort", vec![
                     u64_value(*base_address),
@@ -106,22 +105,22 @@ pub(super) fn devices_value(devices: &[chaos::DeviceCohort]) -> IOValue {
     )
 }
 
-pub(super) fn state_owner_value(owner: &chaos::StateOwner) -> IOValue {
-    let chaos::StateOwner { owner_id, schema_id } = owner;
+pub(super) fn state_owner_value(owner: &chaoscontrol_snapshot_descriptor::StateOwner) -> IOValue {
+    let chaoscontrol_snapshot_descriptor::StateOwner { owner_id, schema_id } = owner;
     record("state-owner", vec![string(owner_id), string(schema_id)])
 }
 
-pub(crate) fn guest_artifact_value(artifact: &chaos::GuestArtifact) -> IOValue {
-    let chaos::GuestArtifact { role, content } = artifact;
+pub(crate) fn guest_artifact_value(artifact: &chaoscontrol_snapshot_descriptor::GuestArtifact) -> IOValue {
+    let chaoscontrol_snapshot_descriptor::GuestArtifact { role, content } = artifact;
     let role = match role {
-        chaos::GuestArtifactRole::Kernel => "kernel",
-        chaos::GuestArtifactRole::Initrd => "initrd",
-        chaos::GuestArtifactRole::DiskImage => "disk-image",
-        chaos::GuestArtifactRole::GuestBinary => "guest-binary",
+        chaoscontrol_snapshot_descriptor::GuestArtifactRole::Kernel => "kernel",
+        chaoscontrol_snapshot_descriptor::GuestArtifactRole::Initrd => "initrd",
+        chaoscontrol_snapshot_descriptor::GuestArtifactRole::DiskImage => "disk-image",
+        chaoscontrol_snapshot_descriptor::GuestArtifactRole::GuestBinary => "guest-binary",
     };
     record("guest-artifact", vec![string(role), content_identity_value(content)])
 }
 
-pub(crate) fn guest_artifacts_value(artifacts: &[chaos::GuestArtifact]) -> IOValue {
+pub(crate) fn guest_artifacts_value(artifacts: &[chaoscontrol_snapshot_descriptor::GuestArtifact]) -> IOValue {
     sequence(artifacts.iter().map(guest_artifact_value).collect())
 }

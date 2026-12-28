@@ -84,7 +84,7 @@ pub(super) fn live_shared_reading(
             "coordination clock transitions translate only between live clocks",
         ));
     };
-    let instant = super::pacing::read_node_monotonic_instant();
+    let instant = next_live.observe_instant()?;
     let next_ticks = next_live.ticks_at(instant)?;
     let retiring_ticks = match &retiring.source {
         super::pacing::ClockSource::Live(live) if retiring.time_basis_ref == state.time_basis_ref => {

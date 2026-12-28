@@ -3,7 +3,6 @@ pub(crate) mod refs;
 pub(crate) mod sync;
 pub(crate) mod worker;
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Top {
     Install(base::Install),

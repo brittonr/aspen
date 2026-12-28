@@ -3,7 +3,6 @@
 #![cfg_attr(
     molten_nightly,
     allow(
-        tigerstyle::function_length,
         tigerstyle::path_segment_repetition,
         reason = "the membership transaction keeps intent, effect, commit, and uncertainty order visible in one bounded shell"
     )
@@ -91,22 +90,35 @@ pub fn execute_assignment_command(
         return Err(authority_issues);
     }
     let transition = apply_assignment_command(current, command)?;
-    let intent_ref = match persistence.record_intent(current, &transition) {
+    let intent_ref = match record_intent_step(persistence, current, &transition) {
         Ok(intent_ref) => intent_ref,
-        Err(error) => {
-            return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-                transition,
-                phase: AssignmentExecutionPhase::IntentPersistence,
-                message: error.to_string(),
-                intent_ref: None,
-                role_effect_ref: None,
-                effect_may_have_happened: false,
-            }));
-        }
+        Err(uncertain) => return Ok(AssignmentExecutionOutcome::Uncertain(*uncertain)),
     };
+    let role_effect_ref = match role_effect_step(lifecycle, &transition, &intent_ref) {
+        Ok(effect_ref) => effect_ref,
+        Err(uncertain) => return Ok(AssignmentExecutionOutcome::Uncertain(*uncertain)),
+    };
+    Ok(commit_transition_step(persistence, transition, intent_ref, role_effect_ref))
+}
+
+fn record_intent_step(
+    persistence: &mut dyn AssignmentPersistence,
+    current: &RoleAssignment,
+    transition: &AssignmentTransition,
+) -> std::result::Result<String, Box<UncertainAssignmentExecution>> {
+    let intent_ref = persistence.record_intent(current, transition).map_err(|error| {
+        Box::new(UncertainAssignmentExecution {
+            transition: transition.clone(),
+            phase: AssignmentExecutionPhase::IntentPersistence,
+            message: error.to_string(),
+            intent_ref: None,
+            role_effect_ref: None,
+            effect_may_have_happened: false,
+        })
+    })?;
     if !valid_evidence_ref(&intent_ref) {
-        return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-            transition,
+        return Err(Box::new(UncertainAssignmentExecution {
+            transition: transition.clone(),
             phase: AssignmentExecutionPhase::IntentPersistence,
             message: "assignment persistence returned a malformed intent ref".to_string(),
             intent_ref: Some(intent_ref),
@@ -114,63 +126,82 @@ pub fn execute_assignment_command(
             effect_may_have_happened: false,
         }));
     }
-    let role_effect_ref = match run_role_effect(lifecycle, &transition) {
-        Ok(effect_ref) => effect_ref,
-        Err(failure) => {
-            return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-                transition,
-                phase: AssignmentExecutionPhase::RoleEffect,
-                message: failure.message,
-                intent_ref: Some(intent_ref),
-                role_effect_ref: None,
-                effect_may_have_happened: failure.effect_may_have_happened,
-            }));
-        }
-    };
+    Ok(intent_ref)
+}
+
+fn role_effect_step(
+    lifecycle: &mut dyn ExtensionRoleLifecyclePort,
+    transition: &AssignmentTransition,
+    intent_ref: &str,
+) -> std::result::Result<Option<String>, Box<UncertainAssignmentExecution>> {
+    let role_effect_ref = run_role_effect(lifecycle, transition).map_err(|failure| {
+        Box::new(UncertainAssignmentExecution {
+            transition: transition.clone(),
+            phase: AssignmentExecutionPhase::RoleEffect,
+            message: failure.message,
+            intent_ref: Some(intent_ref.to_string()),
+            role_effect_ref: None,
+            effect_may_have_happened: failure.effect_may_have_happened,
+        })
+    })?;
     if role_effect_ref.as_deref().is_some_and(|effect_ref| !valid_evidence_ref(effect_ref)) {
-        return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-            transition,
+        return Err(Box::new(UncertainAssignmentExecution {
+            transition: transition.clone(),
             phase: AssignmentExecutionPhase::RoleEffect,
             message: "extension lifecycle returned a malformed effect ref".to_string(),
-            intent_ref: Some(intent_ref),
+            intent_ref: Some(intent_ref.to_string()),
             role_effect_ref,
             effect_may_have_happened: true,
         }));
     }
+    Ok(role_effect_ref)
+}
+
+fn commit_transition_step(
+    persistence: &mut dyn AssignmentPersistence,
+    transition: AssignmentTransition,
+    intent_ref: String,
+    role_effect_ref: Option<String>,
+) -> AssignmentExecutionOutcome {
     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {
         Ok(persistence_ref) => persistence_ref,
         Err(error) => {
-            return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-                transition,
-                phase: AssignmentExecutionPhase::CommitPersistence,
-                message: error.to_string(),
-                intent_ref: Some(intent_ref),
-                role_effect_ref,
-                effect_may_have_happened: true,
-            }));
+            return commit_uncertain(transition, intent_ref, role_effect_ref, error.to_string());
         }
     };
     if !valid_evidence_ref(&persistence_ref) {
-        return Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
+        return commit_uncertain(
             transition,
-            phase: AssignmentExecutionPhase::CommitPersistence,
-            message: "assignment persistence returned a malformed commit ref".to_string(),
-            intent_ref: Some(intent_ref),
+            intent_ref,
             role_effect_ref,
-            effect_may_have_happened: true,
-        }));
+            "assignment persistence returned a malformed commit ref".to_string(),
+        );
     }
     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {
-        Ok(canonical) => Ok(AssignmentExecutionOutcome::Committed(canonical)),
-        Err(error) => Ok(AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
+        Ok(canonical) => AssignmentExecutionOutcome::Committed(canonical),
+        Err(error) => commit_uncertain(
             transition,
-            phase: AssignmentExecutionPhase::CommitPersistence,
-            message: format!("canonical assignment evidence failed after commit: {error}"),
-            intent_ref: Some(intent_ref),
+            intent_ref,
             role_effect_ref,
-            effect_may_have_happened: true,
-        })),
+            format!("canonical assignment evidence failed after commit: {error}"),
+        ),
     }
+}
+
+fn commit_uncertain(
+    transition: AssignmentTransition,
+    intent_ref: String,
+    role_effect_ref: Option<String>,
+    message: String,
+) -> AssignmentExecutionOutcome {
+    AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
+        transition,
+        phase: AssignmentExecutionPhase::CommitPersistence,
+        message,
+        intent_ref: Some(intent_ref),
+        role_effect_ref,
+        effect_may_have_happened: true,
+    })
 }
 
 fn run_role_effect(

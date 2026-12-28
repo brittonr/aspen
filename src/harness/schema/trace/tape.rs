@@ -36,7 +36,7 @@ pub(in super::super) fn parse_effect_log(
     let entry_values = super::super::fields::required_sequence(&effect_log[1], "effect log entries")?;
     let mut entries = Vec::with_capacity(entry_values.len());
     for (position, entry) in entry_values.iter().enumerate() {
-        let entry_value = crate::codec::value_to_iovalue(&entry);
+        let entry_value = crate::codec::value_to_iovalue(entry);
         let entry_record = super::super::fields::simple_record(&entry_value, "effect-entry", 3)?;
         let sequence = super::super::fields::required_u64(&entry_record[0], "effect entry sequence")?;
         if sequence != position as u64 {
