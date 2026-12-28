@@ -11,6 +11,8 @@ use alloc::vec::Vec;
 use molten_preserves_core::identity::domain_ref;
 use molten_preserves_core::identity::validate_ref;
 
+pub use crate::onboarding::*;
+
 /// Domain separation context for computing [`ClusterJoinToken::digest_blake3`].
 pub const CLUSTER_JOIN_TOKEN_DOMAIN: &str = "aspen.authority.cluster-join-token.v1";
 /// Maximum number of redeemed join tokens tracked in a [`JoinTokenLedger`].

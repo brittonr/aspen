@@ -44,11 +44,14 @@ use crate::prelude::*;
 mod carrier;
 
 pub mod actions;
+pub mod cadence;
 pub mod credential;
 pub mod delegation;
 pub mod denial;
 pub mod hot_rotation;
+pub mod isolation;
 pub mod join_token;
+pub mod onboarding;
 pub mod wire;
 
 #[cfg(test)]

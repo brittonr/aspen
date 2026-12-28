@@ -5,5 +5,6 @@
 mod actions;
 mod authority;
 mod credential;
+mod progressive;
 mod support;
 mod wire;

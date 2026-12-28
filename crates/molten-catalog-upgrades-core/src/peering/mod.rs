@@ -12,6 +12,7 @@
 use crate::prelude::*;
 mod accord;
 mod lifecycle;
+mod onboarding;
 mod roles;
 mod wire;
 
@@ -20,4 +21,5 @@ mod tests;
 
 pub use accord::*;
 pub use lifecycle::*;
+pub use onboarding::*;
 pub use roles::*;

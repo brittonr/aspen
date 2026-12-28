@@ -7,6 +7,7 @@
 use crate::prelude::*;
 mod accord;
 mod lifecycle;
+mod onboarding;
 mod pinned;
 mod roles;
 
