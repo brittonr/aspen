@@ -13,12 +13,7 @@ const DAG_PROGRESS_RECORD: &str = "molten-dag-sync-progress-v1";
 const DAG_RECEIPT_RECORD: &str = "molten-dag-sync-receipt-v1";
 
 // r[impl molten.dag_sync.model]
-#[derive(Debug, Clone)]
-pub struct CanonicalDagRecord {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalDagRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
 pub fn canonical_dag_node(node: &DagNode) -> Result<CanonicalDagRecord> {
     let mut edges = node.edges.clone();
@@ -191,15 +186,7 @@ fn object_value(object: &DagObjectRef) -> IOValue {
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalDagRecord> {
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let mut hasher = blake3::Hasher::new_derive_key(DAG_RECORD_IDENTITY_CONTEXT);
-    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, kind, "DAG record field length")?;
-    molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "DAG record byte length")?;
-    Ok(CanonicalDagRecord {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
-        value,
-        bytes,
-    })
+    molten_preserves_shell::keyed_canonical_preserves_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
 }
 
 fn non_claims() -> IOValue {

@@ -35,6 +35,7 @@ pub mod teardown;
 pub mod vocabulary;
 
 pub use attestation::RuntimePredicateReceipt;
+pub use attestation::RuntimePredicateResult;
 pub use capability::ObjectAuthorityResult;
 pub use capability::RightsAmplificationResult;
 pub use capability::RuntimeObjectAuthorityState;

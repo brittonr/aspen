@@ -13,12 +13,7 @@ const RETENTION_REPORT_RECORD: &str = "molten-world-retention-roots-v1";
 const SYNC_RECEIPT_RECORD: &str = "molten-world-closure-report-v1";
 const REACHABILITY_RECEIPT_RECORD: &str = "molten-world-reachability-receipt-v1";
 
-#[derive(Debug, Clone)]
-pub struct CanonicalWorldDistributionRecord {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalWorldDistributionRecord = crate::codec::CanonicalPreservesRecord;
 
 pub fn canonical_world_sync_request(plan: &WorldClosurePlan) -> Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&plan.non_claims)?;
@@ -214,26 +209,7 @@ fn classification(value: RetirementClassification) -> &'static str {
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalWorldDistributionRecord> {
-    let bytes = crate::codec::canonical_bytes(&value)?;
-    let mut hasher = blake3::Hasher::new_derive_key(WORLD_DISTRIBUTION_RECORD_CONTEXT);
-    update(&mut hasher, kind)?;
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| Failure::invalid_harness("world distribution record length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(&bytes);
-    Ok(CanonicalWorldDistributionRecord {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
-        value,
-        bytes,
-    })
-}
-
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| Failure::invalid_harness("world distribution identity length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
+    crate::codec::keyed_canonical_preserves_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
 }
 
 fn non_claims() -> IOValue {

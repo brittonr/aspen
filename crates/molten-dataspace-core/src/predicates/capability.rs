@@ -50,11 +50,7 @@ impl RuntimeObjectAuthorityState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ObjectAuthorityResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type ObjectAuthorityResult = RuntimePredicateResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeRightsAmplificationState {
@@ -83,11 +79,7 @@ impl RuntimeRightsAmplificationState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RightsAmplificationResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type RightsAmplificationResult = RuntimePredicateResult;
 
 pub fn evaluate_object_authority(state: &RuntimeObjectAuthorityState) -> ObjectAuthorityResult {
     let diagnostics = validate_object_authority(state);
@@ -95,16 +87,13 @@ pub fn evaluate_object_authority(state: &RuntimeObjectAuthorityState) -> ObjectA
     let input_value =
         keyed_input("runtime-predicate-object-authority-input-v1", "authority-ref", &authority_ref, state.to_value());
     let candidates = [state.object_ref.as_str(), state.requested_authority_ref.as_str()];
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: OBJECT_AUTHORITY_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(authority_ref, candidates),
         checks: OBJECT_AUTHORITY_CHECKS,
         diagnostics,
-    });
-    ObjectAuthorityResult { is_allowed, receipt }
+    })
 }
 
 pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) -> RightsAmplificationResult {
@@ -121,16 +110,13 @@ pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) ->
         state.sealed_value_ref.as_str(),
         state.sealer_brand_ref.as_str(),
     ];
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: RIGHTS_AMPLIFICATION_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(amplification_ref, candidates),
         checks: RIGHTS_AMPLIFICATION_CHECKS,
         diagnostics,
-    });
-    RightsAmplificationResult { is_allowed, receipt }
+    })
 }
 
 fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String> {

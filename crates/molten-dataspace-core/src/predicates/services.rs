@@ -68,11 +68,7 @@ impl RuntimeServiceDependenciesState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceDependenciesResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type ServiceDependenciesResult = RuntimePredicateResult;
 
 pub fn evaluate_service_dependencies(state: &RuntimeServiceDependenciesState) -> ServiceDependenciesResult {
     let diagnostics = validate_service_dependencies(state);
@@ -83,16 +79,13 @@ pub fn evaluate_service_dependencies(state: &RuntimeServiceDependenciesState) ->
         &dependency_ref,
         state.to_value(),
     );
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: SERVICE_DEPENDENCIES_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(dependency_ref, [state.service_ref.as_str()]),
         checks: SERVICE_CHECKS,
         diagnostics,
-    });
-    ServiceDependenciesResult { is_allowed, receipt }
+    })
 }
 
 fn validate_service_refs(state: &RuntimeServiceDependenciesState) -> Vec<String> {

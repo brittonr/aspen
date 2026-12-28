@@ -4,12 +4,7 @@ use super::*;
 
 const RECORD_IDENTITY_CONTEXT: &str = "onixresearch.molten.content-replication.record.v1";
 
-#[derive(Debug, Clone)]
-pub struct CanonicalReplicationRecord {
-    pub record_ref: String,
-    pub value: preserves::IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalReplicationRecord = crate::codec::CanonicalPreservesRecord;
 
 // r[impl molten.content_replication.manifest]
 pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<CanonicalReplicationRecord> {
@@ -171,26 +166,7 @@ fn action_value(action: &Action) -> preserves::IOValue {
 }
 
 pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicationRecord> {
-    let bytes = crate::codec::canonical_bytes(&value)?;
-    let mut hasher = blake3::Hasher::new_derive_key(RECORD_IDENTITY_CONTEXT);
-    update(&mut hasher, kind)?;
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| crate::failures::Failure::invalid_harness("replication record length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(&bytes);
-    Ok(CanonicalReplicationRecord {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
-        value,
-        bytes,
-    })
-}
-
-fn update(hasher: &mut blake3::Hasher, value: &str) -> crate::failures::Result<()> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| crate::failures::Failure::invalid_harness("replication identity field length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
+    crate::codec::keyed_canonical_preserves_record(RECORD_IDENTITY_CONTEXT, kind, value)
 }
 
 pub(super) fn non_claims() -> preserves::IOValue {

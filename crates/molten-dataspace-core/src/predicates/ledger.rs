@@ -50,11 +50,7 @@ impl RuntimeActormapTransactionState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ActormapTransactionResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type ActormapTransactionResult = RuntimePredicateResult;
 
 pub fn evaluate_actormap_transaction(state: &RuntimeActormapTransactionState) -> ActormapTransactionResult {
     let diagnostics = validate_actormap_transaction(state);
@@ -65,16 +61,13 @@ pub fn evaluate_actormap_transaction(state: &RuntimeActormapTransactionState) ->
         &transaction_ref,
         state.to_value(),
     );
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: ACTORMAP_TRANSACTION_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: vec![transaction_ref],
         checks: ACTORMAP_CHECKS,
         diagnostics,
-    });
-    ActormapTransactionResult { is_allowed, receipt }
+    })
 }
 
 /// The object-ref sets of one transaction.

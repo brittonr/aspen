@@ -26,12 +26,7 @@ const OBSERVATION_RECORD: &str = "world-release-observation";
 const RESERVATION_FIELD_COUNT: u64 = 11;
 const ATTEMPT_FIELD_COUNT: u64 = 8;
 
-#[derive(Debug, Clone)]
-pub struct CanonicalWorldPromotionRecord {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalWorldPromotionRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
 pub fn canonical_promotion_plan(plan: &WorldPromotionPlan) -> Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&plan.non_claims)?;
@@ -164,12 +159,7 @@ pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
 }
 
 fn canonical(value: IOValue) -> Result<CanonicalWorldPromotionRecord> {
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalWorldPromotionRecord {
-        record_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
-        value,
-        bytes,
-    })
+    molten_preserves_shell::canonical_preserves_record(value)
 }
 
 // r[impl molten.world_promotion.non_claims]

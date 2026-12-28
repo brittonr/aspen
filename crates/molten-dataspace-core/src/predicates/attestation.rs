@@ -23,6 +23,13 @@ pub struct RuntimePredicateReceipt {
     pub value: PackedValue,
 }
 
+/// The shared allow/deny decision and canonical receipt of one bounded runtime predicate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimePredicateResult {
+    pub is_allowed: bool,
+    pub receipt: RuntimePredicateReceipt,
+}
+
 /// What a predicate evaluated, before its receipt is sealed.
 pub(crate) struct ReceiptInput {
     pub(crate) predicate: &'static str,
@@ -31,6 +38,30 @@ pub(crate) struct ReceiptInput {
     pub(crate) state_refs: Vec<String>,
     pub(crate) checks: &'static [&'static str],
     pub(crate) diagnostics: Vec<String>,
+}
+
+/// What an allow/deny predicate evaluated, before its result and receipt are sealed.
+pub(crate) struct PredicateResultInput {
+    pub(crate) predicate: &'static str,
+    pub(crate) input_value: PackedValue,
+    pub(crate) state_refs: Vec<String>,
+    pub(crate) checks: &'static [&'static str],
+    pub(crate) diagnostics: Vec<String>,
+}
+
+impl RuntimePredicateResult {
+    pub(crate) fn from_diagnostics(input: PredicateResultInput) -> Self {
+        let is_allowed = input.diagnostics.is_empty();
+        let receipt = build_receipt(ReceiptInput {
+            predicate: input.predicate,
+            input_value: input.input_value,
+            decision: decision_for(&input.diagnostics),
+            state_refs: input.state_refs,
+            checks: input.checks,
+            diagnostics: input.diagnostics,
+        });
+        Self { is_allowed, receipt }
+    }
 }
 
 pub(crate) fn build_receipt(input: ReceiptInput) -> RuntimePredicateReceipt {
@@ -59,7 +90,7 @@ pub(crate) fn build_receipt(input: ReceiptInput) -> RuntimePredicateReceipt {
 }
 
 /// Pass when no diagnostic was raised.
-pub(crate) fn decision_for(diagnostics: &[String]) -> PredicateDecision {
+fn decision_for(diagnostics: &[String]) -> PredicateDecision {
     if diagnostics.is_empty() {
         PredicateDecision::Pass
     } else {

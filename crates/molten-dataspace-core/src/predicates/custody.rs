@@ -108,11 +108,7 @@ impl RuntimeSnapshotAuthorityState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotAuthorityResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type SnapshotAuthorityResult = RuntimePredicateResult;
 
 // r[impl molten.runtime_spine.snapshot_receipt_check_label]
 pub fn evaluate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> SnapshotAuthorityResult {
@@ -120,16 +116,13 @@ pub fn evaluate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> Sna
     let authority_ref = state.authority_ref();
     let input_value =
         keyed_input("runtime-predicate-snapshot-authority-input-v1", "authority-ref", &authority_ref, state.to_value());
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: SNAPSHOT_AUTHORITY_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(authority_ref, [state.snapshot_ref.as_str()]),
         checks: &SnapshotAuthorityCheck::LABELS,
         diagnostics,
-    });
-    SnapshotAuthorityResult { is_allowed, receipt }
+    })
 }
 
 fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState) -> Vec<String> {

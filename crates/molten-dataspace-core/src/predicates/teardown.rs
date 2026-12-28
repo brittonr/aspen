@@ -55,11 +55,7 @@ impl RuntimeRevocationCleanupState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RevocationCleanupResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type RevocationCleanupResult = RuntimePredicateResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeVatRollbackCleanupState {
@@ -92,27 +88,20 @@ impl RuntimeVatRollbackCleanupState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VatRollbackCleanupResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type VatRollbackCleanupResult = RuntimePredicateResult;
 
 pub fn evaluate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> RevocationCleanupResult {
     let diagnostics = validate_revocation_cleanup(state);
     let cleanup_ref = state.cleanup_ref();
     let input_value =
         keyed_input("runtime-predicate-revocation-cleanup-input-v1", "cleanup-ref", &cleanup_ref, state.to_value());
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: REVOCATION_CLEANUP_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: vec![cleanup_ref],
         checks: REVOCATION_CHECKS,
         diagnostics,
-    });
-    RevocationCleanupResult { is_allowed, receipt }
+    })
 }
 
 // r[impl molten.vat_ref_state_proof.rollback_cleanup]
@@ -126,16 +115,13 @@ pub fn evaluate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> 
         state.before_snapshot_ref.as_str(),
         state.final_snapshot_ref.as_str(),
     ];
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: VAT_ROLLBACK_CLEANUP_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(cleanup_ref, candidates),
         checks: VAT_ROLLBACK_CHECKS,
         diagnostics,
-    });
-    VatRollbackCleanupResult { is_allowed, receipt }
+    })
 }
 
 fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<String> {

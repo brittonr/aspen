@@ -109,3 +109,32 @@ fn bounded_push_and_optional_parsers_preserve_shapes() {
         Some(valid_ref)
     );
 }
+
+#[test]
+fn canonical_preserves_record_helpers_match_packed_and_keyed_digests() {
+    let value = super::record("seam-record-v1", vec![super::string("payload")]);
+    let unkeyed = super::canonical_preserves_record(value.clone()).expect("unkeyed record");
+    let expected_bytes = super::canonical_bytes(&value).expect("canonical bytes");
+    assert_eq!(unkeyed.bytes, expected_bytes);
+    assert_eq!(unkeyed.value, value);
+    assert_eq!(unkeyed.record_ref, super::content_ref_from_bytes(&expected_bytes));
+
+    let context = "onixresearch.molten.seam-test.record.v1";
+    let keyed = super::keyed_canonical_preserves_record(context, "plan", value.clone()).expect("keyed record");
+    let mut hasher = blake3::Hasher::new_derive_key(context);
+    hasher.update(&(4u64).to_be_bytes());
+    hasher.update(b"plan");
+    hasher.update(&(expected_bytes.len() as u64).to_be_bytes());
+    hasher.update(&expected_bytes);
+    assert_eq!(keyed.record_ref, format!("blake3:{}", hasher.finalize().to_hex()));
+    assert_eq!(keyed.bytes, expected_bytes);
+
+    let denied = super::bounded_keyed_canonical_preserves_record(
+        context,
+        "plan",
+        value,
+        Some(expected_bytes.len().saturating_sub(1)),
+    )
+    .expect_err("oversized record denied");
+    assert!(denied.to_string().contains("exceeds its canonical byte bound"));
+}

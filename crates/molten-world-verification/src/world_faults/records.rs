@@ -10,12 +10,7 @@ pub const WORLD_FAULT_RECEIPT_RECORD: &str = "molten-world-fault-conformance-rec
 const WORLD_FAULT_RECEIPT_CONTEXT: &str = "onixresearch.molten.world-fault-conformance.record.v2";
 const MAX_WORLD_FAULT_RECEIPT_BYTES: usize = 1_048_576;
 
-#[derive(Debug, Clone)]
-pub struct CanonicalWorldFaultReceipt {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalWorldFaultReceipt = molten_preserves_shell::CanonicalPreservesRecord;
 
 // r[impl molten.world_faults.receipt]
 pub fn canonical_world_fault_receipt(
@@ -46,21 +41,12 @@ pub fn canonical_world_fault_receipt(
             sequence(receipt.non_claims.iter().map(|non_claim| string(non_claim.as_str())).collect()),
         ),
     ]);
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    if bytes.len() > MAX_WORLD_FAULT_RECEIPT_BYTES {
-        return Err(Failure::invalid_harness("world fault receipt exceeds its canonical byte bound"));
-    }
-    let mut hasher = blake3::Hasher::new_derive_key(WORLD_FAULT_RECEIPT_CONTEXT);
-    update(&mut hasher, WORLD_FAULT_RECEIPT_RECORD)?;
-    let byte_length =
-        u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("world fault receipt length exceeds u64"))?;
-    hasher.update(&byte_length.to_be_bytes());
-    hasher.update(&bytes);
-    Ok(CanonicalWorldFaultReceipt {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
+    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
+        WORLD_FAULT_RECEIPT_CONTEXT,
+        WORLD_FAULT_RECEIPT_RECORD,
         value,
-        bytes,
-    })
+        Some(MAX_WORLD_FAULT_RECEIPT_BYTES),
+    )
 }
 
 fn limits_value(limits: WorldFaultLimits) -> IOValue {
@@ -241,14 +227,6 @@ fn issue_code(issue: &WorldFaultIssue) -> &'static str {
         WorldFaultIssue::SubscriberInvalidCase(_) => "subscriber-invalid-case",
         WorldFaultIssue::SubscriberObservationMismatch(_) => "subscriber-observation-mismatch",
     }
-}
-
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| Failure::invalid_harness("world fault receipt identity field exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
-    Ok(())
 }
 
 fn optional_string(value: Option<&str>) -> IOValue {

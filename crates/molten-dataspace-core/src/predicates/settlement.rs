@@ -60,16 +60,13 @@ pub fn evaluate_promise_state_transition(
         before.to_value(),
         after.to_value(),
     ]);
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: PROMISE_STATE_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: vec![before_ref, after_ref],
         checks: PROMISE_STATE_CHECKS,
         diagnostics,
-    });
-    PromiseStateResult { is_allowed, receipt }
+    })
 }
 
 pub fn evaluate_promise_pipeline(state: &RuntimePromisePipelineState) -> PromisePipelineResult {
@@ -80,16 +77,13 @@ pub fn evaluate_promise_pipeline(state: &RuntimePromisePipelineState) -> Promise
         ref_record("source-promise-ref", &source_ref),
         state.to_value(),
     ]);
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: PROMISE_PIPELINE_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: vec![pipeline_ref, source_ref],
         checks: PROMISE_PIPELINE_CHECKS,
         diagnostics,
-    });
-    PromisePipelineResult { is_allowed, receipt }
+    })
 }
 
 // r[impl molten.vat_ref_state_proof.promise_lifecycle]
@@ -106,16 +100,13 @@ pub fn evaluate_promise_use(state: &RuntimePromiseUseState) -> PromiseUseResult 
     if is_canonical_ref(&state.dependent_call_ref) {
         state_refs.push(state.dependent_call_ref.clone());
     }
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: PROMISE_USE_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs,
         checks: PROMISE_USE_CHECKS,
         diagnostics,
-    });
-    PromiseUseResult { is_allowed, receipt }
+    })
 }
 
 fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String> {

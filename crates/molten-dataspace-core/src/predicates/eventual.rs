@@ -77,11 +77,7 @@ impl RuntimePromiseState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PromiseStateResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type PromiseStateResult = RuntimePredicateResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimePromisePipelineEntry {
@@ -137,11 +133,7 @@ impl RuntimePromisePipelineState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PromisePipelineResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type PromisePipelineResult = RuntimePredicateResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimePromiseUseState {
@@ -168,8 +160,4 @@ impl RuntimePromiseUseState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PromiseUseResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type PromiseUseResult = RuntimePredicateResult;

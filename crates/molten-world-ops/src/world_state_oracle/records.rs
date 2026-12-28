@@ -11,12 +11,7 @@ pub const ORACLE_PROJECTION_RECORD: &str = "molten-semantic-state-oracle-project
 const ORACLE_RECORD_CONTEXT: &str = "onixresearch.molten.semantic-state-oracle.record.v1";
 const MAX_ORACLE_RECORD_BYTES: usize = 1_048_576;
 
-#[derive(Debug, Clone)]
-pub struct CanonicalOracleRecord {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalOracleRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
 pub fn canonical_oracle_source(source: &OracleSourceDescriptor) -> Result<CanonicalOracleRecord> {
     let issues = validate_source_descriptor(source);
@@ -118,18 +113,12 @@ pub fn canonical_oracle_projection(projection: &OracleEvidenceProjection) -> Res
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalOracleRecord> {
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    if bytes.len() > MAX_ORACLE_RECORD_BYTES {
-        return Err(Failure::invalid_harness("oracle record exceeds its canonical byte bound"));
-    }
-    let mut hasher = blake3::Hasher::new_derive_key(ORACLE_RECORD_CONTEXT);
-    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, kind, "oracle identity field")?;
-    molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "oracle record length")?;
-    Ok(CanonicalOracleRecord {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
+    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
+        ORACLE_RECORD_CONTEXT,
+        kind,
         value,
-        bytes,
-    })
+        Some(MAX_ORACLE_RECORD_BYTES),
+    )
 }
 
 fn bounds_value(bounds: OracleBounds) -> Result<IOValue> {

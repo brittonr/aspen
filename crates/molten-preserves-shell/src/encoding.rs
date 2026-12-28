@@ -176,6 +176,59 @@ pub fn hash_length_prefixed_le_str(hasher: &mut blake3::Hasher, value: &str, lab
     hash_length_prefixed(hasher, value.as_bytes(), u64::to_le_bytes, label)
 }
 
+/// Canonical packed Preserves record envelope carrying its derived `blake3:` ref,
+/// canonical `IOValue`, and packed bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanonicalPreservesRecord {
+    pub record_ref: String,
+    pub value: IoValue,
+    pub bytes: Vec<u8>,
+}
+
+/// Encodes `value` into canonical packed Preserves bytes and derives its unkeyed `blake3:` ref.
+pub fn canonical_preserves_record(value: IoValue) -> Result<CanonicalPreservesRecord> {
+    let bytes = canonical_bytes(&value)?;
+    Ok(CanonicalPreservesRecord {
+        record_ref: content_ref_from_bytes(&bytes),
+        value,
+        bytes,
+    })
+}
+
+/// Encodes `value` into canonical packed Preserves bytes and derives a domain-separated `blake3:`
+/// ref using `blake3::Hasher::new_derive_key(context)` over length-prefixed big-endian `kind` and
+/// canonical `bytes`.
+pub fn keyed_canonical_preserves_record(context: &str, kind: &str, value: IoValue) -> Result<CanonicalPreservesRecord> {
+    bounded_keyed_canonical_preserves_record(context, kind, value, None)
+}
+
+/// Like [`keyed_canonical_preserves_record`], additionally denying packed records whose byte
+/// length exceeds `max_bytes` before hashing.
+pub fn bounded_keyed_canonical_preserves_record(
+    context: &str,
+    kind: &str,
+    value: IoValue,
+    max_bytes: Option<usize>,
+) -> Result<CanonicalPreservesRecord> {
+    let bytes = canonical_bytes(&value)?;
+    if let Some(limit) = max_bytes
+        && bytes.len() > limit
+    {
+        return Err(MoltenError::invalid_harness(format!(
+            "canonical {kind} record exceeds its canonical byte bound ({} > {limit})",
+            bytes.len()
+        )));
+    }
+    let mut hasher = blake3::Hasher::new_derive_key(context);
+    hash_length_prefixed_be_str(&mut hasher, kind, "canonical record kind")?;
+    hash_length_prefixed_be_bytes(&mut hasher, &bytes, "canonical record bytes")?;
+    Ok(CanonicalPreservesRecord {
+        record_ref: content_ref_from_blake3_hash(hasher.finalize()),
+        value,
+        bytes,
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentRefErrorStyle {
     ExpectedForField,

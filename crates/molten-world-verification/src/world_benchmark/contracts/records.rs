@@ -7,12 +7,7 @@ const WORLD_BENCHMARK_RECORD_CONTEXT: &str = "onixresearch.molten.world-benchmar
 const PLAN_RECORD: &str = "molten-world-benchmark-plan-v1";
 const RECEIPT_RECORD: &str = "molten-world-benchmark-receipt-v1";
 
-#[derive(Debug, Clone)]
-pub struct CanonicalWorldBenchmarkRecord {
-    pub record_ref: String,
-    pub value: IOValue,
-    pub bytes: Vec<u8>,
-}
+pub type CanonicalWorldBenchmarkRecord = molten_preserves_shell::CanonicalPreservesRecord;
 
 pub fn canonical_world_benchmark_plan(plan: &WorldBenchmarkPlan) -> Result<CanonicalWorldBenchmarkRecord> {
     require_non_claims(&plan.non_claims)?;
@@ -155,32 +150,13 @@ fn bounds_value(bounds: &WorldBenchmarkBounds) -> IOValue {
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalWorldBenchmarkRecord> {
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    let mut hasher = blake3::Hasher::new_derive_key(WORLD_BENCHMARK_RECORD_CONTEXT);
-    update(&mut hasher, kind)?;
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| Failure::invalid_harness("world benchmark record length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(&bytes);
-    Ok(CanonicalWorldBenchmarkRecord {
-        record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
-        value,
-        bytes,
-    })
+    molten_preserves_shell::keyed_canonical_preserves_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
 }
 
 fn require_non_claims(non_claims: &[String]) -> Result<()> {
     if non_claims != world_benchmark_non_claims() {
         return Err(Failure::invalid_harness("world benchmark non-claims are incomplete"));
     }
-    Ok(())
-}
-
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<()> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| Failure::invalid_harness("world benchmark identity length exceeds u64"))?;
-    hasher.update(&length.to_be_bytes());
-    hasher.update(value.as_bytes());
     Ok(())
 }
 

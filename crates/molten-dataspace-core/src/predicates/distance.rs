@@ -54,11 +54,7 @@ impl RuntimeNearFarRefState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NearFarRefsResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type NearFarRefsResult = RuntimePredicateResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeDistributedRefLifetimeState {
@@ -91,26 +87,19 @@ impl RuntimeDistributedRefLifetimeState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DistributedRefLifetimeResult {
-    pub is_allowed: bool,
-    pub receipt: RuntimePredicateReceipt,
-}
+pub type DistributedRefLifetimeResult = RuntimePredicateResult;
 
 pub fn evaluate_near_far_refs(state: &RuntimeNearFarRefState) -> NearFarRefsResult {
     let diagnostics = validate_near_far_refs(state);
     let call_ref = state.call_ref();
     let input_value = keyed_input("runtime-predicate-near-far-refs-input-v1", "call-ref", &call_ref, state.to_value());
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: NEAR_FAR_REFS_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(call_ref, [state.reference_ref.as_str()]),
         checks: NEAR_FAR_CHECKS,
         diagnostics,
-    });
-    NearFarRefsResult { is_allowed, receipt }
+    })
 }
 
 pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeState) -> DistributedRefLifetimeResult {
@@ -125,16 +114,13 @@ pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeSt
     let candidates = [state.far_ref.as_str(), state.session_ref.as_str()]
         .into_iter()
         .chain(state.replacement_ref.as_deref());
-    let is_allowed = diagnostics.is_empty();
-    let receipt = build_receipt(ReceiptInput {
+    RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: DISTRIBUTED_REF_LIFETIME_PREDICATE,
         input_value,
-        decision: decision_for(&diagnostics),
         state_refs: canonical_state_refs(lifetime_ref, candidates),
         checks: LIFETIME_CHECKS,
         diagnostics,
-    });
-    DistributedRefLifetimeResult { is_allowed, receipt }
+    })
 }
 
 fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
