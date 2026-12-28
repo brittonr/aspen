@@ -1,0 +1,77 @@
+{
+  "backends": {},
+  "contracts": {
+    "fabric-actor": {
+      "abilities": [
+        "actor/send",
+        "actor/call",
+        "actor/self-id"
+      ],
+      "description": "Bounded cluster actor send, timed call, and self-id for aspen:fabric@1.0.0.",
+      "id": "fabric-actor",
+      "resource_prefixes": [
+        "molten://actor/"
+      ]
+    },
+    "fabric-blob": {
+      "abilities": [
+        "blob/get",
+        "blob/put",
+        "blob/has"
+      ],
+      "description": "Bounded durable content-addressed blob reads, writes, and presence checks for aspen:fabric@1.0.0.",
+      "id": "fabric-blob",
+      "resource_prefixes": [
+        "molten://blob/"
+      ]
+    },
+    "fabric-dataspace": {
+      "abilities": [
+        "dataspace/assert",
+        "dataspace/retract",
+        "dataspace/query"
+      ],
+      "description": "Bounded federated dataspace assertions, retractions, and queries for aspen:fabric@1.0.0.",
+      "id": "fabric-dataspace",
+      "resource_prefixes": [
+        "molten://dataspace/"
+      ]
+    },
+    "fabric-state": {
+      "abilities": [
+        "state/get",
+        "state/put",
+        "state/delete",
+        "state/checkpoint-root"
+      ],
+      "description": "Bounded Prolly/checkpointed state reads, writes, deletes, and root queries for aspen:fabric@1.0.0.",
+      "id": "fabric-state",
+      "resource_prefixes": [
+        "molten://state/"
+      ]
+    },
+    "fabric-telemetry": {
+      "abilities": [
+        "telemetry/emit"
+      ],
+      "description": "Bounded diagnostic-only redacted telemetry emission for aspen:fabric@1.0.0.",
+      "id": "fabric-telemetry",
+      "resource_prefixes": [
+        "molten://telemetry/"
+      ]
+    },
+    "fabric-time": {
+      "abilities": [
+        "time/logical-now",
+        "time/schedule-timer",
+        "time/cancel-timer"
+      ],
+      "description": "Bounded deterministic logical clock and timer scheduling for aspen:fabric@1.0.0.",
+      "id": "fabric-time",
+      "resource_prefixes": [
+        "molten://time/"
+      ]
+    }
+  },
+  "schema_version": "ucan-nickel-contracts.policy.v1"
+}

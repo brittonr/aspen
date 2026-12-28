@@ -1,0 +1,138 @@
+package aspen:fabric@1.0.0;
+
+/// Shared canonical payload, content-address, fencing, and error vocabulary for
+/// the closed no-WASI `molten.wasm.component.fabric.v1` Mantle world.
+interface types {
+  /// Canonical packed Preserves bytes, bounded independently per call and cumulatively per turn.
+  type preserves-payload = list<u8>;
+
+  /// Canonical lowercase BLAKE3 content reference (`blake3:<64 hex chars>`).
+  type content-ref = string;
+
+  /// Closed host error classification; host failures never silently retry or forge policy denials.
+  enum host-error-class {
+    permission-denied,
+    budget-exceeded,
+    stale-fence,
+    non-monotone-sequence,
+    session-poisoned,
+    invalid-payload,
+    deadline-exceeded,
+    uncertain-outcome,
+    host-fault,
+  }
+
+  /// Explicit host error carrier returned across all Fabric capability interfaces.
+  record host-error {
+    class: host-error-class,
+    code: string,
+    detail: string,
+  }
+
+  /// Active lifecycle fence and strictly monotone per-turn request sequence.
+  record execution-fence {
+    generation: u64,
+    incarnation: u64,
+    sequence: u64,
+  }
+}
+
+/// Bounded federated dataspace capability (`molten://dataspace/`).
+interface dataspace {
+  use types.{preserves-payload, content-ref, host-error};
+
+  /// Assert a canonical Preserves fact and return its content reference.
+  assert-fact: func(assertion: preserves-payload) -> result<content-ref, host-error>;
+
+  /// Retract a previously asserted fact by content reference.
+  retract-fact: func(assertion-ref: content-ref) -> result<_, host-error>;
+
+  /// Query matching canonical facts up to the bounded `max-matches` ceiling.
+  query-facts: func(pattern: preserves-payload, max-matches: u32) -> result<list<preserves-payload>, host-error>;
+}
+
+/// Bounded cluster actor messaging capability (`molten://actor/`).
+interface actor {
+  use types.{preserves-payload, content-ref, host-error};
+
+  /// Send a one-way canonical message to an addressed actor and return the envelope ref.
+  send: func(target: string, message: preserves-payload) -> result<content-ref, host-error>;
+
+  /// Invoke an addressed actor within an explicit finite `timeout-ms` governed by the host deadline owner.
+  call: func(target: string, message: preserves-payload, timeout-ms: u64) -> result<preserves-payload, host-error>;
+
+  /// Return the caller's own canonical actor identifier.
+  self-id: func() -> result<string, host-error>;
+}
+
+/// Bounded Prolly/checkpointed state store capability (`molten://state/`).
+interface state {
+  use types.{preserves-payload, content-ref, host-error};
+
+  /// Read a canonical value by key, returning `none` if absent.
+  get: func(key: string) -> result<option<preserves-payload>, host-error>;
+
+  /// Write a canonical value by key and return the updated state content reference.
+  put: func(key: string, value: preserves-payload) -> result<content-ref, host-error>;
+
+  /// Delete a key, returning `true` when an entry was removed.
+  delete: func(key: string) -> result<bool, host-error>;
+
+  /// Return the canonical BLAKE3 root reference of the current state checkpoint.
+  checkpoint-root: func() -> result<content-ref, host-error>;
+}
+
+/// Bounded durable `iroh-blobs` content-addressed store capability (`molten://blob/`).
+interface blob {
+  use types.{content-ref, host-error};
+
+  /// Fetch immutable blob bytes by canonical BLAKE3 content reference.
+  get: func(object-ref: content-ref) -> result<list<u8>, host-error>;
+
+  /// Store immutable blob bytes and return their canonical BLAKE3 content reference.
+  put: func(bytes: list<u8>) -> result<content-ref, host-error>;
+
+  /// Check whether the durable blob store holds `object-ref`.
+  has: func(object-ref: content-ref) -> result<bool, host-error>;
+}
+
+/// Bounded logical clock and deterministic timer capability (`molten://time/`).
+/// Ambient wall-clock WASI time is never exposed.
+interface time {
+  use types.{preserves-payload, content-ref, host-error};
+
+  /// Return the current deterministic logical timestamp in milliseconds.
+  logical-now: func() -> result<u64, host-error>;
+
+  /// Schedule a logical timer firing after `delay-ms` with canonical payload bytes.
+  schedule-timer: func(delay-ms: u64, payload: preserves-payload) -> result<content-ref, host-error>;
+
+  /// Cancel a previously scheduled timer by content reference.
+  cancel-timer: func(timer-ref: content-ref) -> result<bool, host-error>;
+}
+
+/// Bounded diagnostic-only telemetry capability (`molten://telemetry/`).
+/// Telemetry emission never grants authority or mutates application acceptance.
+interface telemetry {
+  use types.{preserves-payload, host-error};
+
+  /// Emit a redacted, bounded diagnostic event with canonical Preserves attributes.
+  emit: func(event-name: string, attributes: preserves-payload) -> result<_, host-error>;
+}
+
+/// Closed no-WASI Fabric component world for `molten.wasm.component.fabric.v1`.
+/// No ambient WASI interfaces are imported or permitted.
+world fabric-component {
+  /// Canonical packed Preserves bytes remain the authoritative invocation carrier.
+  type preserves-payload = list<u8>;
+
+  import dataspace;
+  import actor;
+  import state;
+  import blob;
+  import time;
+  import telemetry;
+
+  /// Canonical invocation entrypoint; guest errors are explicit values and never trigger fallback.
+  export invoke: func(input: preserves-payload) -> result<preserves-payload, string>;
+}

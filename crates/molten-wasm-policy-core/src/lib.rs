@@ -15,9 +15,11 @@
 extern crate alloc;
 
 pub mod component;
+pub mod fabric;
 pub mod guest_sdk;
 pub mod performance;
 pub mod refs;
+pub mod witrpc;
 
 #[cfg(test)]
 mod tests;

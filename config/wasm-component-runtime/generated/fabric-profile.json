@@ -1,0 +1,283 @@
+{
+  "profile": {
+    "allowed_exports": [
+      "invoke"
+    ],
+    "allowed_imports": [
+      "aspen:fabric/actor@1.0.0",
+      "aspen:fabric/blob@1.0.0",
+      "aspen:fabric/dataspace@1.0.0",
+      "aspen:fabric/state@1.0.0",
+      "aspen:fabric/telemetry@1.0.0",
+      "aspen:fabric/time@1.0.0"
+    ],
+    "allowed_wasi_interfaces": [],
+    "base_resources": {
+      "max_component_bytes": 4194304,
+      "max_concurrency": 1,
+      "max_exports": 128,
+      "max_imports": 128,
+      "max_instances": 16,
+      "max_memories": 4,
+      "max_preserves_depth": 32,
+      "max_preserves_nodes": 4096,
+      "max_result_bytes": 65536,
+      "max_stack_bytes": 524288,
+      "max_table_elements": 1024,
+      "max_tables": 4,
+      "max_wit_bytes": 65536
+    },
+    "budget_tiers": {
+      "actor_turn": {
+        "epoch_deadline_ticks": 5000,
+        "epoch_tick_interval_ms": 1,
+        "fuel": 2000000,
+        "host_cleanup_deadline_ms": 500,
+        "host_future_deadline_ms": 5000,
+        "max_cumulative_hostcall_bytes": 1048576,
+        "max_hostcalls_per_turn": 64,
+        "max_memory_bytes": 16777216,
+        "max_single_hostcall_bytes": 65536,
+        "tier_id": "actor-turn"
+      },
+      "micro_callback": {
+        "epoch_deadline_ticks": 1000,
+        "epoch_tick_interval_ms": 1,
+        "fuel": 250000,
+        "host_cleanup_deadline_ms": 100,
+        "host_future_deadline_ms": 500,
+        "max_cumulative_hostcall_bytes": 262144,
+        "max_hostcalls_per_turn": 16,
+        "max_memory_bytes": 4194304,
+        "max_single_hostcall_bytes": 65536,
+        "tier_id": "micro-callback"
+      },
+      "service_handler": {
+        "epoch_deadline_ticks": 15000,
+        "epoch_tick_interval_ms": 1,
+        "fuel": 10000000,
+        "host_cleanup_deadline_ms": 1000,
+        "host_future_deadline_ms": 15000,
+        "max_cumulative_hostcall_bytes": 4194304,
+        "max_hostcalls_per_turn": 256,
+        "max_memory_bytes": 33554432,
+        "max_single_hostcall_bytes": 262144,
+        "tier_id": "service-handler"
+      }
+    },
+    "capability_matrix": [
+      {
+        "effect_id": "dataspace.assert",
+        "interface": "dataspace",
+        "is_effectful": true,
+        "resource_prefix": "molten://dataspace/",
+        "ucan_ability": "dataspace/assert",
+        "wit_import": "aspen:fabric/dataspace@1.0.0"
+      },
+      {
+        "effect_id": "dataspace.retract",
+        "interface": "dataspace",
+        "is_effectful": true,
+        "resource_prefix": "molten://dataspace/",
+        "ucan_ability": "dataspace/retract",
+        "wit_import": "aspen:fabric/dataspace@1.0.0"
+      },
+      {
+        "effect_id": "dataspace.query",
+        "interface": "dataspace",
+        "is_effectful": false,
+        "resource_prefix": "molten://dataspace/",
+        "ucan_ability": "dataspace/query",
+        "wit_import": "aspen:fabric/dataspace@1.0.0"
+      },
+      {
+        "effect_id": "actor.send",
+        "interface": "actor",
+        "is_effectful": true,
+        "resource_prefix": "molten://actor/",
+        "ucan_ability": "actor/send",
+        "wit_import": "aspen:fabric/actor@1.0.0"
+      },
+      {
+        "effect_id": "actor.call",
+        "interface": "actor",
+        "is_effectful": true,
+        "resource_prefix": "molten://actor/",
+        "ucan_ability": "actor/call",
+        "wit_import": "aspen:fabric/actor@1.0.0"
+      },
+      {
+        "effect_id": "actor.self-id",
+        "interface": "actor",
+        "is_effectful": false,
+        "resource_prefix": "molten://actor/",
+        "ucan_ability": "actor/self-id",
+        "wit_import": "aspen:fabric/actor@1.0.0"
+      },
+      {
+        "effect_id": "state.get",
+        "interface": "state",
+        "is_effectful": false,
+        "resource_prefix": "molten://state/",
+        "ucan_ability": "state/get",
+        "wit_import": "aspen:fabric/state@1.0.0"
+      },
+      {
+        "effect_id": "state.put",
+        "interface": "state",
+        "is_effectful": true,
+        "resource_prefix": "molten://state/",
+        "ucan_ability": "state/put",
+        "wit_import": "aspen:fabric/state@1.0.0"
+      },
+      {
+        "effect_id": "state.delete",
+        "interface": "state",
+        "is_effectful": true,
+        "resource_prefix": "molten://state/",
+        "ucan_ability": "state/delete",
+        "wit_import": "aspen:fabric/state@1.0.0"
+      },
+      {
+        "effect_id": "state.checkpoint-root",
+        "interface": "state",
+        "is_effectful": false,
+        "resource_prefix": "molten://state/",
+        "ucan_ability": "state/checkpoint-root",
+        "wit_import": "aspen:fabric/state@1.0.0"
+      },
+      {
+        "effect_id": "blob.get",
+        "interface": "blob",
+        "is_effectful": false,
+        "resource_prefix": "molten://blob/",
+        "ucan_ability": "blob/get",
+        "wit_import": "aspen:fabric/blob@1.0.0"
+      },
+      {
+        "effect_id": "blob.put",
+        "interface": "blob",
+        "is_effectful": true,
+        "resource_prefix": "molten://blob/",
+        "ucan_ability": "blob/put",
+        "wit_import": "aspen:fabric/blob@1.0.0"
+      },
+      {
+        "effect_id": "blob.has",
+        "interface": "blob",
+        "is_effectful": false,
+        "resource_prefix": "molten://blob/",
+        "ucan_ability": "blob/has",
+        "wit_import": "aspen:fabric/blob@1.0.0"
+      },
+      {
+        "effect_id": "time.logical-now",
+        "interface": "time",
+        "is_effectful": false,
+        "resource_prefix": "molten://time/",
+        "ucan_ability": "time/logical-now",
+        "wit_import": "aspen:fabric/time@1.0.0"
+      },
+      {
+        "effect_id": "time.schedule-timer",
+        "interface": "time",
+        "is_effectful": true,
+        "resource_prefix": "molten://time/",
+        "ucan_ability": "time/schedule-timer",
+        "wit_import": "aspen:fabric/time@1.0.0"
+      },
+      {
+        "effect_id": "time.cancel-timer",
+        "interface": "time",
+        "is_effectful": true,
+        "resource_prefix": "molten://time/",
+        "ucan_ability": "time/cancel-timer",
+        "wit_import": "aspen:fabric/time@1.0.0"
+      },
+      {
+        "effect_id": "telemetry.emit",
+        "interface": "telemetry",
+        "is_effectful": true,
+        "resource_prefix": "molten://telemetry/",
+        "ucan_ability": "telemetry/emit",
+        "wit_import": "aspen:fabric/telemetry@1.0.0"
+      }
+    ],
+    "determinism": {
+      "fuel_interruption": true,
+      "host_inputs": "recorded-effects-only",
+      "memory_growth": "fixed",
+      "nan_canonicalization": true,
+      "relaxed_simd_deterministic": true,
+      "table_growth": "fixed"
+    },
+    "evidence_scope": "production",
+    "execution_admitted": true,
+    "features": {
+      "bulk_memory": true,
+      "component_async": false,
+      "component_model": true,
+      "custom_page_sizes": false,
+      "exceptions": false,
+      "extended_const": false,
+      "function_references": false,
+      "gc": false,
+      "memory64": false,
+      "multi_memory": false,
+      "multi_value": true,
+      "reference_types": true,
+      "relaxed_simd": false,
+      "simd": true,
+      "tail_call": false,
+      "threads": false,
+      "wide_arithmetic": false
+    },
+    "non_claims": [
+      "not-behavioral-correctness",
+      "not-semantic-equivalence",
+      "not-authority",
+      "not-release-eligibility",
+      "not-whole-system-safety",
+      "not-build-trust-transfer",
+      "not-hardware-side-channel-immunity",
+      "not-multihost-production-qualification"
+    ],
+    "profile_id": "molten.wasm.component.fabric.v1",
+    "required_current_inputs": [
+      "policy",
+      "basalt-ucan",
+      "generation",
+      "incarnation",
+      "resources",
+      "recorded-effect",
+      "request-sequence",
+      "host-future-deadline"
+    ],
+    "runtime_strategy": "portable-component",
+    "safety_invariants": {
+      "independent_host_future_cancellation_owner": true,
+      "offline_replay_authority_grants": 0,
+      "offline_replay_live_adapters": 0,
+      "outcome_persisted_before_replay": true,
+      "poison_session_on_post_reservation_failure": true,
+      "reservation_persisted_before_effect": true,
+      "silent_retry_permitted": false
+    },
+    "toolchain": {
+      "wasi_package": "0.2.6",
+      "wasm_tools": "1.240.0",
+      "wasmparser": "0.240.0",
+      "wasmtime": "49.0.5",
+      "wasmtime_wasi": "49.0.5",
+      "wit_bindgen": "0.46.0"
+    },
+    "wit": {
+      "package": "aspen:fabric@1.0.0",
+      "source_ref": "blake3:2dc4271c6c5c0b61bdd2cc1910cf9ad7ade1dc78494ac24f7785fdc0f08dcb0b",
+      "world": "fabric-component"
+    }
+  },
+  "schema_id": "molten.wasm-component-fabric-profile.v1",
+  "schema_version": 1,
+  "source_language": "nickel"
+}
