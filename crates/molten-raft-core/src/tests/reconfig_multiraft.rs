@@ -2,12 +2,14 @@
 //! (`crate::reconfig`) and deterministic Multi-Raft group routing (`crate::multiraft`).
 
 use super::*;
-use crate::admission::initial_state;
+use crate::admission::initial_dynamic_state;
 use crate::multiraft::MultiRaftError;
 use crate::multiraft::MultiRaftGroupId;
 use crate::multiraft::MultiRaftRouter;
 use crate::reconfig::ConfigChange;
+use crate::reconfig::DEFAULT_MIN_SAFE_VOTERS;
 use crate::reconfig::DynamicMembershipState;
+use crate::reconfig::MembershipConfig;
 use crate::reconfig::ReconfigError;
 
 #[test]
@@ -180,9 +182,14 @@ fn group_state(group_tag: &str) -> crate::denial::Result<ReplicaState> {
     let mut prof = profile();
     prof.group_binding_ref = test_ref(&format!("group-binding-{group_tag}"));
     prof.profile_ref = test_ref(&format!("profile-{group_tag}"));
-    let mut mem = membership();
-    mem.membership_ref = test_ref(&format!("membership-{group_tag}"));
-    initial_state("node-a".into(), mem, prof, &TestIdentity)
+    let cfg = MembershipConfig {
+        config_epoch: 1,
+        config_ref: test_ref(&format!("membership-{group_tag}")),
+        voters: ["node-a", "node-b", "node-c"].into_iter().map(str::to_owned).collect(),
+        witnesses: std::collections::BTreeSet::new(),
+        learners: std::collections::BTreeSet::new(),
+    };
+    initial_dynamic_state("node-a".into(), cfg, DEFAULT_MIN_SAFE_VOTERS, prof, &TestIdentity)
 }
 
 #[test]

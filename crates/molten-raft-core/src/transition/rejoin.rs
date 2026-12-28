@@ -39,6 +39,7 @@ pub(super) fn retry(
         effects,
         persist_hard_state: false,
         identity,
+        dynamic_payload: dynamic::DynamicMessagePayload::default(),
     };
     if matches!(&transition.next.rejoin, ReplicaRejoin::Recovering(round)
         if round.peers.values().any(|peer| peer.is_complete))

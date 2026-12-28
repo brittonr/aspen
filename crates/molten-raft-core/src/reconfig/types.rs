@@ -1,7 +1,13 @@
-//! Types and constants for Raft §4.1 dynamic single-server membership reconfiguration.
+//! Types and constants for Raft §4.1 dynamic single-server membership reconfiguration
+//! (`live-raft-dynamic-v1`).
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
 
 use alloc::collections::BTreeSet;
 
+use crate::denial::IdentityError;
+use crate::model::ClusterMemberConfig;
+use crate::model::MemberRole;
+use crate::model::StaticMembership;
 use crate::model::majority_quorum;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -16,6 +22,16 @@ pub const ABSOLUTE_MIN_VOTERS: usize = 1;
 pub const DEFAULT_MIN_SAFE_VOTERS: usize = 3;
 /// Hard upper bound on voting members in a single dynamic consensus group.
 pub const MAX_DYNAMIC_VOTERS: usize = 9;
+/// Default initial canonical `config_ref` used by convenience constructors
+/// (`blake3("molten.raft.initial-dynamic-config-ref.v1")`).
+pub const INITIAL_DYNAMIC_CONFIG_REF: &str = "blake3:576eff5d93d31f20a4142b3771aa9f4adb446a3d540d9b0406b5954f030dc35f";
+
+/// Canonical identity port for deriving durable `config_ref` digests over [`MembershipConfig`].
+pub trait MembershipConfigIdentity {
+    /// Compute the canonical content ref (`blake3:<64 lowercase hex>`) for `config` over
+    /// `(config_epoch, voters, witnesses, learners)`.
+    fn membership_config_ref(&self, config: &MembershipConfig) -> Result<String, IdentityError>;
+}
 
 /// Single-server membership transition (Raft dissertation §4.1).
 ///
@@ -25,8 +41,10 @@ pub const MAX_DYNAMIC_VOTERS: usize = 9;
 pub enum ConfigChange {
     /// Add a brand-new non-voting learner to catch up before voting promotion.
     AddLearner(NodeId),
-    /// Promote an existing non-voting learner to a full voting member.
+    /// Promote an existing caught-up non-voting learner to a full voting member.
     PromoteVoter(NodeId),
+    /// Remove an existing voting member (full voter or witness) from the group.
+    RemoveVoter(NodeId),
     /// Demote an existing full voting member to a non-voting learner.
     DemoteToLearner(NodeId),
     /// Remove an existing member (voter, witness, or learner) from the group.
@@ -37,9 +55,11 @@ impl ConfigChange {
     /// The node identifier targeted by this configuration change.
     pub fn target_node(&self) -> &str {
         match self {
-            Self::AddLearner(id) | Self::PromoteVoter(id) | Self::DemoteToLearner(id) | Self::RemoveMember(id) => {
-                id.as_str()
-            }
+            Self::AddLearner(id)
+            | Self::PromoteVoter(id)
+            | Self::RemoveVoter(id)
+            | Self::DemoteToLearner(id)
+            | Self::RemoveMember(id) => id.as_str(),
         }
     }
 
@@ -48,10 +68,115 @@ impl ConfigChange {
         match self {
             Self::AddLearner(_) => "add-learner",
             Self::PromoteVoter(_) => "promote-voter",
+            Self::RemoveVoter(_) => "remove-voter",
             Self::DemoteToLearner(_) => "demote-to-learner",
             Self::RemoveMember(_) => "remove-member",
         }
     }
+
+    /// Whether this transition removes its target from the voting cohort.
+    pub const fn removes_voting_member(&self) -> bool {
+        matches!(self, Self::RemoveVoter(_) | Self::DemoteToLearner(_) | Self::RemoveMember(_))
+    }
+}
+
+/// Durable canonical membership configuration for `live-raft-dynamic-v1`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MembershipConfig {
+    pub config_epoch: u64,
+    pub config_ref: String,
+    pub voters: BTreeSet<NodeId>,
+    pub witnesses: BTreeSet<NodeId>,
+    pub learners: BTreeSet<NodeId>,
+}
+
+impl MembershipConfig {
+    /// Total voting members (`voters + witnesses`); learners never inflate quorum.
+    pub fn voting_count(&self) -> usize {
+        self.voters.len().saturating_add(self.witnesses.len())
+    }
+
+    /// Strict-majority quorum over the voting cohort (`voters + witnesses`).
+    pub fn quorum_count(&self) -> usize {
+        majority_quorum(self.voting_count())
+    }
+
+    /// Canonical sorted voting members (`voters` union `witnesses`).
+    pub fn voting_members(&self) -> BTreeSet<NodeId> {
+        self.voters.union(&self.witnesses).cloned().collect()
+    }
+
+    /// Canonical sorted voting members as a vector.
+    pub fn voting_members_vec(&self) -> Vec<NodeId> {
+        self.voting_members().into_iter().collect()
+    }
+
+    /// Every known member (`voters` union `witnesses` union `learners`).
+    pub fn all_members(&self) -> BTreeSet<NodeId> {
+        self.voters.union(&self.witnesses).cloned().chain(self.learners.iter().cloned()).collect()
+    }
+
+    /// Lookup a node's [`MemberRole`] in this configuration.
+    pub fn role_of(&self, node_id: &str) -> Option<MemberRole> {
+        if self.voters.contains(node_id) {
+            Some(MemberRole::Voter)
+        } else if self.witnesses.contains(node_id) {
+            Some(MemberRole::Witness)
+        } else if self.learners.contains(node_id) {
+            Some(MemberRole::Learner)
+        } else {
+            None
+        }
+    }
+
+    /// Project the voting cohort into a [`StaticMembership`] carrying `(config_epoch, config_ref)`.
+    pub fn to_static_membership(&self) -> StaticMembership {
+        StaticMembership {
+            membership_ref: self.config_ref.clone(),
+            config_epoch: self.config_epoch,
+            voters: self.voting_members_vec(),
+        }
+    }
+
+    /// Project into a [`ClusterMemberConfig`].
+    pub fn to_cluster_member_config(&self) -> ClusterMemberConfig {
+        ClusterMemberConfig {
+            membership_ref: self.config_ref.clone(),
+            config_epoch: self.config_epoch,
+            voters: self.voters.iter().cloned().collect(),
+            witnesses: self.witnesses.iter().cloned().collect(),
+            learners: self.learners.iter().cloned().collect(),
+        }
+    }
+
+    /// Convert to a [`MembershipSnapshot`] at this boundary.
+    pub fn to_snapshot(&self) -> MembershipSnapshot {
+        MembershipSnapshot {
+            config_epoch: self.config_epoch,
+            config_ref: self.config_ref.clone(),
+            voters: self.voters.clone(),
+            witnesses: self.witnesses.clone(),
+            learners: self.learners.clone(),
+        }
+    }
+}
+
+/// A durable configuration entry stored in the Raft log at `(log_index, term)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigLogEntry {
+    pub log_index: u64,
+    pub term: u64,
+    pub change: ConfigChange,
+    pub config: MembershipConfig,
+}
+
+/// Configuration boundary persisted inside a Raft snapshot at `(last_included_index,
+/// last_included_term)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotConfigBoundary {
+    pub last_included_index: u64,
+    pub last_included_term: u64,
+    pub config: MembershipConfig,
 }
 
 /// An uncommitted configuration change currently appended to the Raft log.
@@ -59,6 +184,8 @@ impl ConfigChange {
 pub struct PendingConfigChange {
     pub log_index: u64,
     pub term: u64,
+    pub config_epoch: u64,
+    pub config_ref: String,
     pub change: ConfigChange,
 }
 
@@ -66,6 +193,7 @@ pub struct PendingConfigChange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembershipSnapshot {
     pub config_epoch: u64,
+    pub config_ref: String,
     pub voters: BTreeSet<NodeId>,
     pub witnesses: BTreeSet<NodeId>,
     pub learners: BTreeSet<NodeId>,
@@ -83,6 +211,16 @@ impl MembershipSnapshot {
     pub fn voting_members(&self) -> BTreeSet<NodeId> {
         self.voters.union(&self.witnesses).cloned().collect()
     }
+
+    pub fn to_membership_config(&self) -> MembershipConfig {
+        MembershipConfig {
+            config_epoch: self.config_epoch,
+            config_ref: self.config_ref.clone(),
+            voters: self.voters.clone(),
+            witnesses: self.witnesses.clone(),
+            learners: self.learners.clone(),
+        }
+    }
 }
 
 /// Summary returned when a single-server configuration transition is accepted into the log.
@@ -91,6 +229,8 @@ pub struct MembershipTransition {
     pub pending: PendingConfigChange,
     pub previous_epoch: u64,
     pub new_epoch: u64,
+    pub previous_config_ref: String,
+    pub new_config_ref: String,
     pub previous_quorum: usize,
     pub new_quorum: usize,
     pub previous_voting_count: usize,

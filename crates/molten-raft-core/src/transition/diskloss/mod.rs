@@ -155,6 +155,7 @@ pub(super) fn retry(
         effects: Vec::with_capacity(state.membership.voters.len().saturating_add(1)),
         persist_hard_state: false,
         identity,
+        dynamic_payload: dynamic::DynamicMessagePayload::default(),
     };
     match fence_term {
         None if fence::is_floor_complete(&transition.next) => fence::complete_floor(&mut transition)?,
@@ -183,6 +184,34 @@ fn admit(transition: &mut MessagePlan<'_>) {
     transition.effects.push(ReplicaEffect::PersistRebuildMarker { rebuild: None });
 }
 
+/// Whether every other voter in the authoritative committed configuration `C_auth` has reported.
+pub(in crate::transition) fn is_floor_complete(state: &ReplicaState) -> bool {
+    fence::is_floor_complete(state)
+}
+
+/// Complete a floor phase once every other voter in `C_auth` has reported.
+pub(in crate::transition) fn complete_floor(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
+    fence::complete_floor(transition)
+}
+
+/// Every other voter in the authoritative committed configuration `C_auth`.
+pub(super) fn floor_peers(state: &ReplicaState) -> Vec<String> {
+    match state.engine_profile {
+        RaftEngineProfile::Static(_) => support::peers(state),
+        RaftEngineProfile::Dynamic => state.dynamic_membership.as_ref().map_or_else(
+            || support::peers(state),
+            |dynamic| {
+                dynamic
+                    .committed_config()
+                    .voting_members()
+                    .into_iter()
+                    .filter(|peer| peer != &state.node_id)
+                    .collect()
+            },
+        ),
+    }
+}
+
 /// A rebuilding member is a follower; its round ref is canonical, its floor reports name peers,
 /// and its fence term is positive and no newer than its term.
 pub(super) fn validate(state: &ReplicaState) -> crate::denial::Result<()> {
@@ -193,8 +222,9 @@ pub(super) fn validate(state: &ReplicaState) -> crate::denial::Result<()> {
     if state.leader_id.is_some() && rebuild.fence_term().is_none() {
         return Err(crate::denial::ReplicaError::Denied("a Raft member before its rebuild fence follows no leader"));
     }
+    let peers = floor_peers(state);
     match &rebuild.phase {
-        RebuildPhase::Floor { reports, .. } if reports.keys().any(|peer| !support::peers(state).contains(peer)) => {
+        RebuildPhase::Floor { reports, .. } if reports.keys().any(|peer| !peers.contains(peer)) => {
             Err(crate::denial::ReplicaError::Denied("Raft rebuild floor report names no peer"))
         }
         RebuildPhase::Fenced { fence_term } if *fence_term == INITIAL_TERM || *fence_term > state.current_term => {

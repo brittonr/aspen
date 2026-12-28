@@ -19,6 +19,7 @@ pub(super) struct VoteResponseInput {
     pub term: u64,
     pub voter_id: String,
     pub is_granted: bool,
+    pub config_epoch: u64,
 }
 
 /// Why a live timer event no longer drives the replica it reached.
@@ -106,6 +107,15 @@ pub(super) fn begin_campaign(transition: &mut MessagePlan<'_>) -> crate::denial:
     next.pre_vote = None;
     next.votes_received.clear();
     next.votes_received.insert(next.node_id.clone());
+    if let Some(dynamic) = next.dynamic_membership.as_mut() {
+        let round_id = format!("term:{}", next.current_term);
+        let _ = dynamic.rounds_mut().open_round(
+            crate::reconfig::QuorumRoundKind::RequestVote,
+            round_id,
+            next.current_term,
+            [next.node_id.clone()],
+        );
+    }
     next.pending_reads.clear();
     next.next_index.clear();
     next.match_index.clear();
@@ -197,6 +207,13 @@ pub(super) fn handle_vote_response(
     }
     if input.voter_id != input.from {
         return Err(crate::denial::ReplicaError::Denied("Raft vote response voter does not match its sender"));
+    }
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    if transition.next.engine_profile.is_dynamic()
+        && (input.config_epoch != transition.next.membership.config_epoch
+            || !transition.next.membership.voters.contains(&input.voter_id))
+    {
+        return Ok(());
     }
     if input.is_granted {
         transition.next.votes_received.insert(input.voter_id);

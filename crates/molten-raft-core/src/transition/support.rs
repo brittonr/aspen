@@ -47,11 +47,16 @@ pub(super) fn snapshot_ref(
 }
 
 pub(super) fn append_effects_for_all(state: &ReplicaState) -> crate::denial::Result<Vec<ReplicaEffect>> {
-    peers(state).into_iter().map(|peer| append_effect_for(state, peer)).collect()
+    replication_peers(state).into_iter().map(|peer| append_effect_for(state, peer)).collect()
 }
 
 pub(super) fn append_effect_for(state: &ReplicaState, peer: String) -> crate::denial::Result<ReplicaEffect> {
-    let next_index = state.next_index.get(&peer).copied().unwrap_or(INITIAL_LOG_INDEX);
+    let next_index = state
+        .next_index
+        .get(&peer)
+        .copied()
+        .or_else(|| state.learners.get(&peer).map(|progress| progress.next_index))
+        .unwrap_or(INITIAL_LOG_INDEX);
     if let Some(snapshot) = &state.snapshot
         && next_index <= snapshot.last_included_index
     {
@@ -195,4 +200,18 @@ pub(super) fn match_index_for(state: &ReplicaState, voter: &str) -> u64 {
 
 pub(super) fn peers(state: &ReplicaState) -> Vec<String> {
     state.membership.voters.iter().filter(|voter| *voter != &state.node_id).cloned().collect()
+}
+
+/// All replication targets for a leader: voting peers plus non-voting learners in dynamic mode.
+pub(super) fn replication_peers(state: &ReplicaState) -> Vec<String> {
+    let mut targets = peers(state);
+    if state.engine_profile.is_dynamic() {
+        for learner in state.learners.keys() {
+            if learner != &state.node_id && !targets.contains(learner) {
+                targets.push(learner.clone());
+            }
+        }
+        targets.sort();
+    }
+    targets
 }

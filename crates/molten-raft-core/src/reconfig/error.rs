@@ -1,4 +1,5 @@
 //! Deterministic refusal errors for Raft §4.1 dynamic membership reconfiguration.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
 
 use super::types::NodeId;
 use crate::model::MemberRole;
@@ -13,11 +14,21 @@ pub enum ReconfigError {
         node_id: NodeId,
         detail: &'static str,
     },
+    InvalidConfigRef {
+        detail: &'static str,
+    },
+    DuplicateConfigRef {
+        config_ref: String,
+    },
     InvalidMinimumVoters {
         min_safe_voters: usize,
         initial_voting_count: usize,
     },
     DuplicateInitialMember(NodeId),
+    CurrentTermCommitRequired {
+        term: u64,
+        commit_index: u64,
+    },
     PendingChangeInFlight {
         pending_index: u64,
         pending_term: u64,
@@ -25,6 +36,10 @@ pub enum ReconfigError {
     LogIndexNotMonotonic {
         last_index: u64,
         proposed_index: u64,
+    },
+    NonMonotonicConfigEpoch {
+        expected: u64,
+        actual: u64,
     },
     AlreadyMember {
         node_id: NodeId,
@@ -55,6 +70,20 @@ pub enum ReconfigError {
         commit_index: u64,
         pending_index: u64,
     },
+    ConfigPayloadMismatch {
+        log_index: u64,
+    },
+    SnapshotBoundaryMismatch {
+        detail: &'static str,
+    },
+    UnprovenCommittedRemoval {
+        removed_voter: NodeId,
+        required_quorum: usize,
+        attestations: usize,
+    },
+    RemovedVoterStillPresent {
+        removed_voter: NodeId,
+    },
     EpochOverflow,
 }
 
@@ -63,6 +92,10 @@ impl core::fmt::Display for ReconfigError {
         match self {
             Self::InvalidNodeId { node_id, detail } => {
                 write!(formatter, "invalid Raft member id `{node_id}`: {detail}")
+            }
+            Self::InvalidConfigRef { detail } => write!(formatter, "invalid dynamic Raft config_ref: {detail}"),
+            Self::DuplicateConfigRef { config_ref } => {
+                write!(formatter, "dynamic Raft config_ref `{config_ref}` must be distinct from the active config")
             }
             Self::InvalidMinimumVoters {
                 min_safe_voters,
@@ -74,6 +107,10 @@ impl core::fmt::Display for ReconfigError {
             Self::DuplicateInitialMember(node_id) => {
                 write!(formatter, "duplicate member `{node_id}` in initial dynamic membership")
             }
+            Self::CurrentTermCommitRequired { term, commit_index } => write!(
+                formatter,
+                "leader in term {term} must commit a current-term entry before proposing a membership change (commit_index={commit_index})"
+            ),
             Self::PendingChangeInFlight {
                 pending_index,
                 pending_term,
@@ -88,6 +125,9 @@ impl core::fmt::Display for ReconfigError {
                 formatter,
                 "config change log index {proposed_index} must exceed previous config log index {last_index}"
             ),
+            Self::NonMonotonicConfigEpoch { expected, actual } => {
+                write!(formatter, "expected config_epoch {expected}, got {actual}")
+            }
             Self::AlreadyMember { node_id, role } => {
                 write!(formatter, "node `{node_id}` is already a member with role {}", role.as_str())
             }
@@ -96,7 +136,7 @@ impl core::fmt::Display for ReconfigError {
                 write!(formatter, "cannot promote `{node_id}`: current role is {}, expected learner", role.as_str())
             }
             Self::NotAVoter { node_id, role } => {
-                write!(formatter, "cannot demote `{node_id}`: current role is {}, expected voter", role.as_str())
+                write!(formatter, "cannot demote or remove voter `{node_id}`: current role is {}", role.as_str())
             }
             Self::LearnerNotCaughtUp(node_id) => {
                 write!(formatter, "learner `{node_id}` is not caught up for voter promotion")
@@ -121,6 +161,23 @@ impl core::fmt::Display for ReconfigError {
                 commit_index,
                 pending_index,
             } => write!(formatter, "commit index {commit_index} has not reached pending config index {pending_index}"),
+            Self::ConfigPayloadMismatch { log_index } => {
+                write!(formatter, "config log entry at index {log_index} does not match expected MembershipConfig")
+            }
+            Self::SnapshotBoundaryMismatch { detail } => {
+                write!(formatter, "dynamic Raft snapshot boundary mismatch: {detail}")
+            }
+            Self::UnprovenCommittedRemoval {
+                removed_voter,
+                required_quorum,
+                attestations,
+            } => write!(
+                formatter,
+                "cannot advance C_auth past removed voter `{removed_voter}` without quorum proof: got {attestations}/{required_quorum}"
+            ),
+            Self::RemovedVoterStillPresent { removed_voter } => {
+                write!(formatter, "committed removal proof still lists `{removed_voter}` as a voter")
+            }
             Self::EpochOverflow => formatter.write_str("dynamic membership config_epoch overflow"),
         }
     }

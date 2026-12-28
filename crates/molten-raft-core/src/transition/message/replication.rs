@@ -29,6 +29,7 @@ pub(super) struct AppendResponseInput {
     pub request_prev_log_index: u64,
     pub match_index: u64,
     pub conflict_index: u64,
+    pub config_epoch: u64,
 }
 
 pub(super) fn handle_append_entries(
@@ -61,6 +62,7 @@ pub(super) fn handle_append_entries(
         retained_before,
     })?;
     let merged = suffix::merge_entries(&mut transition.next, input.prev_log_index, input.entries, first_change)?;
+    dynamic::on_follower_log_merged(transition, merged.truncate_from, &merged.appended)?;
     push_log_effects(transition, merged.truncate_from, merged.appended);
     apply_leader_commit(transition, input.leader_commit.min(merged.acknowledged_index));
     push_append_response(transition, &input.from, true, input.prev_log_index, merged.acknowledged_index)?;
@@ -77,10 +79,47 @@ pub(super) fn handle_append_response(
     if input.follower_id != input.from {
         return Err(crate::denial::ReplicaError::Denied("Raft append response follower does not match its sender"));
     }
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    if transition.next.engine_profile.is_dynamic() {
+        if input.config_epoch != transition.next.membership.config_epoch {
+            return Ok(());
+        }
+        if transition.next.learners.contains_key(&input.follower_id)
+            && !transition.next.membership.voters.contains(&input.follower_id)
+        {
+            return handle_learner_append_response(transition, input);
+        }
+        if !transition.next.membership.voters.contains(&input.follower_id) {
+            return Ok(());
+        }
+    }
     if input.is_success {
         return apply_successful_response(transition, input);
     }
     apply_failed_response(transition, input)
+}
+
+fn handle_learner_append_response(
+    transition: &mut MessagePlan<'_>,
+    input: AppendResponseInput,
+) -> crate::denial::Result<()> {
+    let commit_index = transition.next.commit_index;
+    if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
+        if input.is_success {
+            dynamic.learner_tracker_mut().record_append_ack(&input.follower_id, input.match_index, commit_index);
+            if let Some(progress) = dynamic.learner_tracker().progress.get(&input.follower_id) {
+                transition.next.next_index.insert(input.follower_id.clone(), progress.next_index);
+            }
+        } else {
+            dynamic.learner_tracker_mut().record_append_conflict(&input.follower_id, input.conflict_index);
+            if let Some(progress) = dynamic.learner_tracker().progress.get(&input.follower_id) {
+                transition.next.next_index.insert(input.follower_id.clone(), progress.next_index);
+            }
+            transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);
+        }
+    }
+    dynamic::sync_state_from_dynamic(&mut transition.next);
+    Ok(())
 }
 
 fn become_follower(transition: &mut MessagePlan<'_>, leader_id: String) {
@@ -189,6 +228,7 @@ fn apply_leader_commit(transition: &mut MessagePlan<'_>, leader_commit: u64) {
     if !entries.is_empty() && transition.next.member_role.applies_state_machine() {
         transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
     }
+    dynamic::on_commit_advanced(transition);
 }
 
 /// Commit through the highest quorum-replicated current-term index, at most as many entries as the
@@ -234,6 +274,7 @@ fn advance_leader_commit(transition: &mut MessagePlan<'_>) {
             committed_index: Some(entry.index),
         }
     }));
+    dynamic::on_commit_advanced(transition);
 }
 
 // r[impl molten.project.release_overflow_checks]

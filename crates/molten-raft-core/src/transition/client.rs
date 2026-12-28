@@ -95,6 +95,9 @@ fn read_outcome(
 }
 
 fn begin_linearizable_read(state: &ReplicaState, request_ref: String) -> crate::denial::Result<ReplicaTransition> {
+    if state.engine_profile.is_dynamic() && !state.membership.voters.contains(&state.node_id) {
+        return read_outcome(state, request_ref, ReadMode::Linearizable, ReadDisposition::Retryable);
+    }
     let mut next = state.clone();
     let pending = PendingReplicaRead {
         request_ref: request_ref.clone(),
@@ -102,6 +105,14 @@ fn begin_linearizable_read(state: &ReplicaState, request_ref: String) -> crate::
         required_index: state.commit_index,
         acknowledgements: alloc::collections::BTreeSet::from([state.node_id.clone()]),
     };
+    if let Some(dynamic) = next.dynamic_membership.as_mut() {
+        let _ = dynamic.rounds_mut().open_round(
+            crate::reconfig::QuorumRoundKind::ReadProbe,
+            request_ref.clone(),
+            state.current_term,
+            [state.node_id.clone()],
+        );
+    }
     let effects = support::peers(&next).into_iter().map(|peer| read_probe(&next, peer, &pending)).collect();
     next.pending_reads.insert(request_ref, pending);
     finish(next, effects)
@@ -163,11 +174,24 @@ pub(super) fn handle_create_snapshot(
     }
     let last_included_term = support::term_at(state, state.last_applied)
         .ok_or(crate::denial::ReplicaError::Denied("Raft snapshot boundary term is absent"))?;
+    let mut next = state.clone();
+    let (membership_ref, config_epoch) = if next.engine_profile.is_dynamic() {
+        let dynamic = next
+            .dynamic_membership
+            .as_mut()
+            .ok_or(crate::denial::ReplicaError::Denied("dynamic Raft replica lacks dynamic membership state"))?;
+        let boundary = dynamic
+            .compact_snapshot(next.last_applied, last_included_term)
+            .map_err(dynamic::reconfig_to_replica_error)?;
+        (boundary.config.config_ref, boundary.config.config_epoch)
+    } else {
+        (state.membership.membership_ref.clone(), state.membership.config_epoch)
+    };
     let mut snapshot = ReplicaSnapshot {
         snapshot_ref: String::new(),
         group_binding_ref: state.profile.group_binding_ref.clone(),
-        membership_ref: state.membership.membership_ref.clone(),
-        config_epoch: state.membership.config_epoch,
+        membership_ref,
+        config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
         last_included_index: state.last_applied,
         last_included_term,
@@ -175,7 +199,6 @@ pub(super) fn handle_create_snapshot(
         completed_requests: state.completed_requests.clone(),
     };
     snapshot.snapshot_ref = support::snapshot_ref(&snapshot, identity)?;
-    let mut next = state.clone();
     next.log.retain(|entry| entry.index > snapshot.last_included_index);
     next.snapshot = Some(snapshot.clone());
     finish(next, vec![ReplicaEffect::PersistSnapshot {

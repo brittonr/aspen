@@ -9,6 +9,7 @@
 use crate::prelude::*;
 mod client;
 mod diskloss;
+mod dynamic;
 mod election;
 mod message;
 mod rejoin;
@@ -18,6 +19,7 @@ pub mod wire;
 
 pub use diskloss::begin_rebuild;
 pub use diskloss::is_rebuild_caught_up;
+pub use dynamic::has_committed_in_current_term;
 pub use election::StaleTimerEvent;
 pub use election::quorum::acknowledgement_window;
 pub use election::quorum::is_cut_off_leader;
@@ -32,6 +34,7 @@ pub(crate) struct MessagePlan<'a> {
     pub effects: Vec<ReplicaEffect>,
     pub persist_hard_state: bool,
     pub identity: &'a dyn crate::identity::ReplicaIdentity,
+    pub dynamic_payload: dynamic::DynamicMessagePayload,
 }
 
 // r[impl molten.fabric_consistency.live_raft]
@@ -59,6 +62,25 @@ pub fn apply_replica_event(
         ReplicaEvent::Stop => client::handle_stop(state)?,
         ReplicaEvent::LeaderContactLapsed => election::poll::handle_lapse(state)?,
         ReplicaEvent::TransferLeadership { target_id } => election::handle_transfer_leadership(state, target_id)?,
+        ReplicaEvent::ProposeConfigChange {
+            request_ref,
+            change,
+            config_ref,
+        } => dynamic::handle_propose_config_change(state, request_ref, change, config_ref)?,
+        ReplicaEvent::DynamicMessage {
+            envelope,
+            config_entries,
+            snapshot_config,
+        } => dynamic::handle_dynamic_message(
+            state,
+            envelope,
+            config_entries,
+            snapshot_config.map(|boundary| *boundary),
+            identity,
+        )?,
+        ReplicaEvent::AdvanceRebuildConfig { proof } => {
+            dynamic::handle_advance_rebuild_config(state, *proof, identity)?
+        }
     };
     validation::validate(&transition, identity)?;
     Ok(transition)
@@ -69,6 +91,15 @@ fn handle_message(
     envelope: ReplicaMessageEnvelope,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaTransition> {
+    handle_message_with_payload(state, envelope, dynamic::DynamicMessagePayload::default(), identity)
+}
+
+pub(super) fn handle_message_with_payload(
+    state: &ReplicaState,
+    envelope: ReplicaMessageEnvelope,
+    dynamic_payload: dynamic::DynamicMessagePayload,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
     validation::ingress::validate_message_envelope(state, &envelope)?;
     let message = envelope.message;
@@ -77,6 +108,7 @@ fn handle_message(
         effects: Vec::new(),
         persist_hard_state: false,
         identity,
+        dynamic_payload,
     };
     // r[impl molten.consensus.raft_pre_vote]
     // A pre-vote's term is one a pre-candidate asks about, not one any replica holds.

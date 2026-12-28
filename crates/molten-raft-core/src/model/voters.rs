@@ -262,7 +262,7 @@ impl LearnerReplicationTracker {
 
 /// The static voter count one live Raft profile binds.
 // r[impl molten.consensus.live_raft_static_voter_counts]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StaticVoterCount {
     /// Three voters (`live-raft-static-v1`); a quorum is two.
     Three,

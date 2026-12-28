@@ -75,6 +75,7 @@ fn recovering_plan(
         effects: Vec::new(),
         persist_hard_state: false,
         identity: &crate::tests::support::TestIdentity,
+        dynamic_payload: dynamic::DynamicMessagePayload::default(),
     }
 }
 

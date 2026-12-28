@@ -50,6 +50,7 @@ pub(in crate::transition) struct PreVoteResponseInput {
     pub voter_id: String,
     pub round_ref: String,
     pub is_granted: bool,
+    pub config_epoch: u64,
 }
 
 /// Open a pre-vote round: the election timeout of a running voter that is neither recovering nor
@@ -76,6 +77,11 @@ pub(super) fn begin(
         round_ref: round_ref.clone(),
         grants: alloc::collections::BTreeSet::from([next.node_id.clone()]),
     });
+    if let Some(dynamic) = next.dynamic_membership.as_mut() {
+        let _ = dynamic
+            .rounds_mut()
+            .open_round(crate::reconfig::QuorumRoundKind::PreVote, round_ref.clone(), term, [next.node_id.clone()]);
+    }
     let mut effects = Vec::with_capacity(next.membership.voters.len());
     for voter in support::peers(&next) {
         effects.push(support::send_effect(&next, voter, Message::PreVote {
@@ -120,6 +126,13 @@ pub(in crate::transition) fn handle_response(
 ) -> crate::denial::Result<()> {
     if input.voter_id != input.from {
         return Err(crate::denial::ReplicaError::Denied("Raft pre-vote response voter does not match its sender"));
+    }
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    if transition.next.engine_profile.is_dynamic()
+        && (input.config_epoch != transition.next.membership.config_epoch
+            || !transition.next.membership.voters.contains(&input.voter_id))
+    {
+        return Ok(());
     }
     let quorum = transition.next.membership.quorum_count();
     let Some(round) = transition.next.pre_vote.as_mut() else {

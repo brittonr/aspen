@@ -54,9 +54,15 @@ fn validate_binding(
     snapshot: &ReplicaSnapshot,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<()> {
+    let is_membership_bound = match state.engine_profile {
+        RaftEngineProfile::Static(_) => {
+            snapshot.membership_ref == state.membership.membership_ref
+                && snapshot.config_epoch == state.membership.config_epoch
+        }
+        RaftEngineProfile::Dynamic => true,
+    };
     if snapshot.group_binding_ref != state.profile.group_binding_ref
-        || snapshot.membership_ref != state.membership.membership_ref
-        || snapshot.config_epoch != state.membership.config_epoch
+        || !is_membership_bound
         || snapshot.fencing_epoch != state.profile.fencing_epoch
         || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)?
     {
@@ -79,6 +85,7 @@ fn install(transition: &mut MessagePlan<'_>, snapshot: ReplicaSnapshot) -> crate
     transition.next.last_applied = snapshot.last_included_index;
     transition.next.completed_requests.clone_from(&snapshot.completed_requests);
     transition.next.snapshot = Some(snapshot.clone());
+    dynamic::on_snapshot_installed(transition, &snapshot, has_matching_boundary)?;
     transition.effects.push(ReplicaEffect::PersistSnapshot {
         snapshot: snapshot.clone(),
         is_suffix_retained: has_matching_boundary,
@@ -112,14 +119,32 @@ pub(super) fn handle_response(transition: &mut MessagePlan<'_>, input: ResponseI
         .snapshot
         .as_ref()
         .map_or(INITIAL_COMMIT_INDEX, |snapshot| snapshot.last_included_index);
-    let matched = transition.next.match_index.get(&input.follower_id).copied().unwrap_or(INITIAL_COMMIT_INDEX);
-    if input.snapshot_index != local_snapshot_index || input.snapshot_index < matched {
+    if input.snapshot_index != local_snapshot_index {
         return Ok(());
     }
     let next_index = input
         .snapshot_index
         .checked_add(NEXT_LOG_INDEX_STEP)
         .ok_or(crate::denial::ReplicaError::Overflow("Raft snapshot response index overflow"))?;
+    if transition.next.engine_profile.is_dynamic()
+        && transition.next.learners.contains_key(&input.follower_id)
+        && !transition.next.membership.voters.contains(&input.follower_id)
+    {
+        let commit_index = transition.next.commit_index;
+        if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
+            dynamic
+                .learner_tracker_mut()
+                .record_append_ack(&input.follower_id, input.snapshot_index, commit_index);
+        }
+        dynamic::sync_state_from_dynamic(&mut transition.next);
+        transition.next.next_index.insert(input.follower_id.clone(), next_index);
+        transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);
+        return Ok(());
+    }
+    let matched = transition.next.match_index.get(&input.follower_id).copied().unwrap_or(INITIAL_COMMIT_INDEX);
+    if input.snapshot_index < matched {
+        return Ok(());
+    }
     transition.next.match_index.insert(input.follower_id.clone(), input.snapshot_index);
     transition.next.next_index.insert(input.follower_id.clone(), next_index);
     transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);

@@ -18,11 +18,23 @@ pub(super) fn validate_replica_state(
             "non-voter or witness Raft member must remain Follower without PreVote state",
         ));
     }
-    if !state.member_role.counts_for_quorum() && state.voted_for.is_some() {
+    if state.engine_profile.is_static() && !state.member_role.counts_for_quorum() && state.voted_for.is_some() {
         return Err(crate::denial::ReplicaError::Denied("non-voting Raft learner cannot record a vote"));
     }
-    if state.membership.voter_count().is_none() || !state.membership.voters.contains(&state.node_id) {
-        return Err(crate::denial::ReplicaError::Denied("Raft state has invalid static membership"));
+    match state.engine_profile {
+        // r[impl molten.consensus.live_raft_static_voter_counts]
+        RaftEngineProfile::Static(_) => {
+            if state.dynamic_membership.is_some()
+                || state.membership.voter_count().is_none()
+                || !state.membership.voters.contains(&state.node_id)
+            {
+                return Err(crate::denial::ReplicaError::Denied("Raft state has invalid static membership"));
+            }
+        }
+        // r[impl molten.consensus.dynamic_membership_and_multiraft]
+        RaftEngineProfile::Dynamic => {
+            dynamic::validate::validate_dynamic_state(state)?;
+        }
     }
     diskloss::validate(state)?;
     if state.log.len() > state.profile.max_log_entries {
@@ -40,7 +52,15 @@ pub(super) fn validate_replica_state(
     election::quorum::validate(state)?;
     election::poll::validate(state)?;
     validate_election_timer(state, identity)?;
-    if state.voted_for.as_ref().is_some_and(|voter| !state.membership.voters.contains(voter)) {
+    let is_valid_vote_target = match state.engine_profile {
+        RaftEngineProfile::Static(_) => {
+            state.voted_for.as_ref().is_none_or(|voter| state.membership.voters.contains(voter))
+        }
+        RaftEngineProfile::Dynamic => state.voted_for.as_ref().is_none_or(|voter| {
+            state.dynamic_membership.as_ref().is_some_and(|dynamic| dynamic.known_members().contains(voter))
+        }),
+    };
+    if !is_valid_vote_target {
         return Err(crate::denial::ReplicaError::Denied("Raft vote target is outside admitted membership"));
     }
     Ok(())
@@ -116,9 +136,15 @@ fn validate_snapshot(
     ] {
         validate_content_ref(reference, label)?;
     }
+    let is_membership_bound = match state.engine_profile {
+        RaftEngineProfile::Static(_) => {
+            snapshot.membership_ref == state.membership.membership_ref
+                && snapshot.config_epoch == state.membership.config_epoch
+        }
+        RaftEngineProfile::Dynamic => true,
+    };
     if snapshot.group_binding_ref != state.profile.group_binding_ref
-        || snapshot.membership_ref != state.membership.membership_ref
-        || snapshot.config_epoch != state.membership.config_epoch
+        || !is_membership_bound
         || snapshot.fencing_epoch != state.profile.fencing_epoch
         || snapshot.snapshot_ref != support::snapshot_ref(snapshot, identity)?
     {

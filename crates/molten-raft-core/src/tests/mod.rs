@@ -5,6 +5,7 @@
 mod barrier;
 mod bounds;
 mod diskloss;
+mod dynamic;
 mod liveness;
 mod properties;
 mod reconfig_multiraft;

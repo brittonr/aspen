@@ -57,6 +57,7 @@ pub(super) fn observe_report(
     else {
         return Err(crate::denial::ReplicaError::Denied("expected a recovery report"));
     };
+    let expected_peers = super::floor_peers(&transition.next);
     let ReplicaRejoin::Rebuilding(rebuild) = &mut transition.next.rejoin else {
         return Err(crate::denial::ReplicaError::Denied("a floor report requires a rebuilding member"));
     };
@@ -67,7 +68,7 @@ pub(super) fn observe_report(
     else {
         return Ok(());
     };
-    if rebuild.round_ref != round_ref {
+    if rebuild.round_ref != round_ref || !expected_peers.contains(&from) {
         return Ok(());
     }
     let reported = reports.entry(from).or_insert(term);
@@ -79,13 +80,13 @@ pub(super) fn observe_report(
     complete_floor(transition)
 }
 
-/// Whether every other voter has reported in this floor phase.
+/// Whether every other voter in `C_auth` has reported in this floor phase.
 pub(super) fn is_floor_complete(state: &ReplicaState) -> bool {
     let ReplicaRejoin::Rebuilding(rebuild) = &state.rejoin else {
         return false;
     };
     match &rebuild.phase {
-        RebuildPhase::Floor { reports, .. } => support::peers(state).iter().all(|peer| reports.contains_key(peer)),
+        RebuildPhase::Floor { reports, .. } => super::floor_peers(state).iter().all(|peer| reports.contains_key(peer)),
         RebuildPhase::Fenced { .. } => false,
     }
 }
@@ -132,7 +133,7 @@ fn move_to(state: &mut ReplicaState, term: u64) {
 /// and it keeps its term; otherwise it moves above the floor first, durably and with no vote.
 // r[impl molten.consensus.disk_loss_rebuild]
 fn admit_fresh(transition: &mut MessagePlan<'_>, floor: u64) -> crate::denial::Result<()> {
-    if floor != INITIAL_TERM {
+    if floor != INITIAL_TERM || transition.next.current_term != INITIAL_TERM {
         let term = above(&transition.next, floor)?;
         move_to(&mut transition.next, term);
         transition.persist_hard_state = true;
@@ -162,7 +163,7 @@ pub(super) fn query_unreported(transition: &mut MessagePlan<'_>) -> crate::denia
     let RebuildPhase::Floor { reports, .. } = &rebuild.phase else {
         return Err(crate::denial::ReplicaError::Denied("a floor query requires the floor phase"));
     };
-    let unreported = support::peers(&transition.next)
+    let unreported = super::floor_peers(&transition.next)
         .into_iter()
         .filter(|peer| !reports.contains_key(peer))
         .collect::<Vec<_>>();
@@ -175,7 +176,7 @@ pub(super) fn query_unreported(transition: &mut MessagePlan<'_>) -> crate::denia
 
 /// Query every peer at the member's term: after the fence, the barrier that ends older terms.
 pub(super) fn query_every_peer(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
-    for peer in support::peers(&transition.next) {
+    for peer in super::floor_peers(&transition.next) {
         let effect = query(&transition.next, peer)?;
         transition.effects.push(effect);
     }

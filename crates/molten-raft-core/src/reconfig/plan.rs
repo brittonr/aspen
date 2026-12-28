@@ -1,55 +1,81 @@
 //! Read-only inspection, quorum intersection checks, and zero-downtime voter handoff planning.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
 
+use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::error::ReconfigError;
+use super::rounds::QuorumRound;
+use super::rounds::QuorumRoundTracker;
 use super::state::DynamicMembershipState;
 use super::types::ConfigChange;
+use super::types::ConfigLogEntry;
 use super::types::MAX_DYNAMIC_VOTERS;
+use super::types::MembershipConfig;
 use super::types::MembershipSnapshot;
 use super::types::NodeId;
 use super::types::PendingConfigChange;
+use super::types::SnapshotConfigBoundary;
 use super::validate::check_node_id;
 use crate::model::ClusterMemberConfig;
 use crate::model::LearnerReplicationTracker;
 use crate::model::MAX_STATIC_LEARNERS;
 use crate::model::MemberRole;
-use crate::model::majority_quorum;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
 impl DynamicMembershipState {
     pub const fn config_epoch(&self) -> u64 {
-        self.config_epoch
+        self.active_config.config_epoch
+    }
+
+    pub fn config_ref(&self) -> &str {
+        &self.active_config.config_ref
     }
 
     pub const fn committed_config_epoch(&self) -> u64 {
-        self.committed_config_epoch
+        self.committed_config.config_epoch
+    }
+
+    pub fn committed_config_ref(&self) -> &str {
+        &self.committed_config.config_ref
     }
 
     pub const fn min_safe_voters(&self) -> usize {
         self.min_safe_voters
     }
 
-    pub(super) const fn require_learner_caught_up(&self) -> bool {
-        self.require_learner_caught_up
+    pub fn active_config(&self) -> &MembershipConfig {
+        &self.active_config
+    }
+
+    pub fn committed_config(&self) -> &MembershipConfig {
+        &self.committed_config
+    }
+
+    pub fn snapshot_boundary(&self) -> &SnapshotConfigBoundary {
+        &self.snapshot_boundary
+    }
+
+    pub fn config_log(&self) -> &BTreeMap<u64, ConfigLogEntry> {
+        &self.config_log
     }
 
     pub fn voters(&self) -> &BTreeSet<NodeId> {
-        &self.voters
+        &self.active_config.voters
     }
 
     pub fn witnesses(&self) -> &BTreeSet<NodeId> {
-        &self.witnesses
+        &self.active_config.witnesses
     }
 
     pub fn learners(&self) -> &BTreeSet<NodeId> {
-        &self.learners
+        &self.active_config.learners
     }
 
-    pub fn committed_snapshot(&self) -> &MembershipSnapshot {
-        &self.committed
+    pub fn committed_snapshot(&self) -> MembershipSnapshot {
+        self.committed_config.to_snapshot()
     }
 
     pub fn pending(&self) -> Option<&PendingConfigChange> {
@@ -64,48 +90,64 @@ impl DynamicMembershipState {
         &self.learner_tracker
     }
 
+    pub fn rounds(&self) -> &QuorumRoundTracker {
+        &self.rounds
+    }
+
+    pub fn last_cancelled_rounds(&self) -> &[QuorumRound] {
+        &self.last_cancelled_rounds
+    }
+
     /// Total voting members (`voters + witnesses`); learners never inflate quorum.
     pub fn voting_count(&self) -> usize {
-        self.voters.len().saturating_add(self.witnesses.len())
+        self.active_config.voting_count()
     }
 
     /// Strict-majority quorum for the active configuration.
     pub fn quorum_count(&self) -> usize {
-        majority_quorum(self.voting_count())
+        self.active_config.quorum_count()
     }
 
     /// Sorted voting members (`voters` union `witnesses`).
     pub fn voting_members(&self) -> BTreeSet<NodeId> {
-        self.voters.union(&self.witnesses).cloned().collect()
+        self.active_config.voting_members()
+    }
+
+    /// Every node appearing in the active, committed, or snapshot boundary configuration.
+    pub fn known_members(&self) -> BTreeSet<NodeId> {
+        let mut known = self.active_config.all_members();
+        known.extend(self.committed_config.all_members());
+        known.extend(self.snapshot_boundary.config.all_members());
+        known
     }
 
     /// Lookup a node's active [`MemberRole`].
     pub fn role_of(&self, node_id: &str) -> Option<MemberRole> {
-        if self.voters.contains(node_id) {
-            Some(MemberRole::Voter)
-        } else if self.witnesses.contains(node_id) {
-            Some(MemberRole::Witness)
-        } else if self.learners.contains(node_id) {
-            Some(MemberRole::Learner)
-        } else {
-            None
-        }
+        self.active_config.role_of(node_id)
+    }
+
+    /// Whether `node_id` is currently undergoing a pending self-removal from the voting cohort
+    /// (so it may still lead until the removal entry commits, per Raft §4.1).
+    pub fn is_pending_self_removal(&self, node_id: &str) -> bool {
+        self.pending.as_ref().is_some_and(|pending| {
+            pending.change.removes_voting_member()
+                && pending.change.target_node() == node_id
+                && self.committed_config.voters.contains(node_id)
+        })
     }
 
     /// Verify the Raft §4.1 mathematical quorum-intersection invariant between the committed
     /// configuration `C_old` and the current configuration `C_new`:
     ///
-    /// For single-server transitions, `|C_old ∩ C_new|` plus the two majorities satisfies:
-    /// `quorum(C_old) + quorum(C_new) > |C_old ∪ C_new|`, so no two disjoint majorities can exist.
+    /// For single-server transitions: `quorum(C_old) + quorum(C_new) > |C_old ∪ C_new|`.
     pub fn quorum_intersects_committed(&self) -> bool {
-        let old_voting = self.committed.voting_members();
-        let new_voting = self.voting_members();
+        let old_voting = self.committed_config.voting_members();
+        let new_voting = self.active_config.voting_members();
         let union_len = old_voting.union(&new_voting).count();
-        self.committed.quorum_count().saturating_add(self.quorum_count()) > union_len
+        self.committed_config.quorum_count().saturating_add(self.active_config.quorum_count()) > union_len
     }
 
-    /// Plan a zero-downtime single-server voter handoff from `from_voter` (e.g. laptop `aspen3`)
-    /// to `to_node` (e.g. always-on host `aspen2`).
+    /// Plan a zero-downtime single-server voter handoff from `from_voter` to `to_node`.
     ///
     /// Always expands quorum BEFORE shrinking:
     /// - If `to_node` is not yet a member: `[AddLearner(to), PromoteVoter(to),
@@ -139,7 +181,7 @@ impl DynamicMembershipState {
                         max_voters: MAX_DYNAMIC_VOTERS,
                     });
                 }
-                if self.learners.len().saturating_add(1) > MAX_STATIC_LEARNERS {
+                if self.learners().len().saturating_add(1) > MAX_STATIC_LEARNERS {
                     return Err(ReconfigError::LearnerLimitExceeded {
                         max_learners: MAX_STATIC_LEARNERS,
                     });
@@ -171,10 +213,10 @@ impl DynamicMembershipState {
     pub fn to_cluster_member_config(&self, membership_ref: String) -> ClusterMemberConfig {
         ClusterMemberConfig {
             membership_ref,
-            config_epoch: self.config_epoch,
-            voters: self.voters.iter().cloned().collect(),
-            witnesses: self.witnesses.iter().cloned().collect(),
-            learners: self.learners.iter().cloned().collect(),
+            config_epoch: self.active_config.config_epoch,
+            voters: self.active_config.voters.iter().cloned().collect(),
+            witnesses: self.active_config.witnesses.iter().cloned().collect(),
+            learners: self.active_config.learners.iter().cloned().collect(),
         }
     }
 }

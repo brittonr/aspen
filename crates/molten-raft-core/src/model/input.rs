@@ -48,6 +48,30 @@ pub enum ReplicaEvent {
     TransferLeadership {
         target_id: String,
     },
+    /// Raft §4.1 dynamic single-server membership proposal (`live-raft-dynamic-v1` only).
+    /// Denied fail-closed on static profiles, before a current-term commit, or while another
+    /// configuration entry is uncommitted.
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    ProposeConfigChange {
+        request_ref: String,
+        change: crate::reconfig::ConfigChange,
+        config_ref: String,
+    },
+    /// Peer protocol envelope for `live-raft-dynamic-v1` carrying verified configuration log
+    /// entries or a snapshot configuration boundary alongside the canonical envelope.
+    /// Denied fail-closed on static profiles as a substituted group binding.
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    DynamicMessage {
+        envelope: ReplicaMessageEnvelope,
+        config_entries: Vec<crate::reconfig::ConfigLogEntry>,
+        snapshot_config: Option<Box<crate::reconfig::SnapshotConfigBoundary>>,
+    },
+    /// Advance a rebuilding dynamic member's authoritative committed configuration `C_auth` past a
+    /// removed voter ONLY upon verified quorum or snapshot-boundary proof of committed removal.
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    AdvanceRebuildConfig {
+        proof: Box<crate::reconfig::CommittedRemovalProof>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

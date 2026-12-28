@@ -71,8 +71,10 @@ pub struct RecoveryObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicaState {
     pub profile: ReplicaProfile,
+    pub engine_profile: RaftEngineProfile,
     pub node_id: String,
     pub membership: StaticMembership,
+    pub dynamic_membership: Option<crate::reconfig::DynamicMembershipState>,
     pub member_role: MemberRole,
     pub learners: alloc::collections::BTreeMap<String, LearnerProgress>,
     pub role: ReplicaRole,

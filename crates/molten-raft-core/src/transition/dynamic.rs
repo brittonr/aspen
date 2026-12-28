@@ -1,0 +1,248 @@
+//! Dynamic single-server (§4.1) Raft transitions for `live-raft-dynamic-v1`.
+//!
+//! Enforces:
+//! - Current-term commit barrier before proposing membership changes,
+//! - At-most-one uncommitted configuration entry in flight,
+//! - Config-bound quorum rounds cancelling on append/truncation/snapshot,
+//! - Snapshot-boundary + retained-log-suffix membership reconstruction,
+//! - Removed-leader step-down on commit,
+//! - Proven committed-removal `C_auth` advancement during disk-loss rebuild.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+
+mod sync;
+pub(super) mod validate;
+
+pub(super) use sync::on_commit_advanced;
+pub(super) use sync::on_follower_log_merged;
+pub(super) use sync::on_snapshot_installed;
+pub(super) use sync::sync_state_from_dynamic;
+
+use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+use crate::reconfig::CommittedRemovalProof;
+use crate::reconfig::ConfigChange;
+use crate::reconfig::ConfigLogEntry;
+use crate::reconfig::ProposeConfigRequest;
+use crate::reconfig::RemovalProofContext;
+use crate::reconfig::SnapshotConfigBoundary;
+use crate::reconfig::verify_committed_removal;
+
+/// Extra payload attached to [`ReplicaEvent::DynamicMessage`].
+#[derive(Debug, Clone, Default)]
+pub(crate) struct DynamicMessagePayload {
+    pub config_entries: Vec<ConfigLogEntry>,
+    pub snapshot_config: Option<SnapshotConfigBoundary>,
+}
+
+/// Whether `state` is a leader that has **committed** at least one entry in its own current term
+/// (Raft dissertation §4.1; appending the election no-op alone is insufficient).
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+pub fn has_committed_in_current_term(state: &ReplicaState) -> bool {
+    state.role == ReplicaRole::Leader
+        && state.current_term > INITIAL_TERM
+        && state.commit_index > INITIAL_COMMIT_INDEX
+        && support::term_at(state, state.commit_index) == Some(state.current_term)
+}
+
+/// Propose a single-server Raft §4.1 membership change on a `live-raft-dynamic-v1` leader.
+pub(super) fn handle_propose_config_change(
+    state: &ReplicaState,
+    request_ref: String,
+    change: ConfigChange,
+    config_ref: String,
+) -> crate::denial::Result<ReplicaTransition> {
+    validation::ensure_running(state)?;
+    validation::validate_content_ref(&request_ref, "Raft config proposal request ref")?;
+    validation::validate_content_ref(&config_ref, "Raft dynamic config ref")?;
+    if !state.engine_profile.is_dynamic() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "static live Raft profile forbids dynamic membership reconfiguration",
+        ));
+    }
+    if !matches!(state.rejoin, ReplicaRejoin::Voter) || state.role != ReplicaRole::Leader {
+        return Err(crate::denial::ReplicaError::Denied(
+            "only a running dynamic Raft leader may propose membership changes",
+        ));
+    }
+    if !has_committed_in_current_term(state) {
+        return Err(crate::denial::ReplicaError::Denied(
+            "dynamic Raft leader must commit an entry in its current term before proposing a membership change",
+        ));
+    }
+    if uses_reserved_noop_ref(&request_ref, &config_ref, &config_ref) {
+        return Err(crate::denial::ReplicaError::Denied("dynamic Raft config proposal uses a reserved ref"));
+    }
+    if state.log.len() >= state.profile.max_log_entries {
+        return Err(crate::denial::ReplicaError::Denied("dynamic Raft log bound reached"));
+    }
+
+    let mut next = state.clone();
+    let index = support::last_log_index(&next)
+        .checked_add(NEXT_LOG_INDEX_STEP)
+        .ok_or(crate::denial::ReplicaError::Overflow("Raft config proposal log index overflow"))?;
+    let commit_term = support::term_at(&next, next.commit_index).unwrap_or(INITIAL_TERM);
+    let target_node = change.target_node().to_owned();
+    let is_add_learner = matches!(change, ConfigChange::AddLearner(_));
+    let dynamic = next
+        .dynamic_membership
+        .as_mut()
+        .ok_or(crate::denial::ReplicaError::Denied("dynamic Raft replica lacks dynamic membership state"))?;
+    dynamic
+        .propose_with_barrier(ProposeConfigRequest {
+            log_index: index,
+            term: next.current_term,
+            commit_index: next.commit_index,
+            commit_term,
+            change,
+            next_config_ref: config_ref.clone(),
+        })
+        .map_err(reconfig_to_replica_error)?;
+
+    let entry = ReplicatedEntry::config_change(index, next.current_term, request_ref, config_ref);
+    next.log.push(entry.clone());
+    sync_state_from_dynamic(&mut next);
+    if is_add_learner {
+        next.next_index.insert(target_node, INITIAL_LOG_INDEX);
+    }
+    next.match_index.insert(next.node_id.clone(), index);
+
+    let mut effects = vec![
+        ReplicaEffect::PersistEntries {
+            truncate_from: None,
+            entries: vec![entry],
+        },
+        ReplicaEffect::FlushLog { through_index: index },
+    ];
+    let append_effects = support::append_effects_for_all(&next)?;
+    let read_budget =
+        next.profile.max_effects_per_step.saturating_sub(effects.len()).saturating_sub(append_effects.len());
+    effects.extend(sync::cancel_stale_reads(&mut next, read_budget));
+    sync::clear_stale_quorum_state(&mut next);
+    effects.extend(append_effects);
+    finish(next, effects)
+}
+
+/// Handle a `live-raft-dynamic-v1` peer message carrying verified configuration payloads.
+pub(super) fn handle_dynamic_message(
+    state: &ReplicaState,
+    envelope: ReplicaMessageEnvelope,
+    config_entries: Vec<ConfigLogEntry>,
+    snapshot_config: Option<SnapshotConfigBoundary>,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<ReplicaTransition> {
+    if !state.engine_profile.is_dynamic() {
+        return Err(crate::denial::ReplicaError::Denied("Raft message uses a substituted group binding"));
+    }
+    validate::validate_dynamic_message_payload(&envelope.message, &config_entries, snapshot_config.as_ref())?;
+    handle_message_with_payload(
+        state,
+        envelope,
+        DynamicMessagePayload {
+            config_entries,
+            snapshot_config,
+        },
+        identity,
+    )
+}
+
+/// Advance a rebuilding dynamic member's authoritative committed configuration `C_auth` past a
+/// removed voter ONLY upon verified quorum or snapshot-boundary proof of committed removal.
+pub(super) fn handle_advance_rebuild_config(
+    state: &ReplicaState,
+    proof: CommittedRemovalProof,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<ReplicaTransition> {
+    validation::ensure_running(state)?;
+    if !state.engine_profile.is_dynamic() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "static live Raft profile forbids dynamic membership reconfiguration",
+        ));
+    }
+    if !matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        return Err(crate::denial::ReplicaError::Denied("advancing C_auth requires a rebuilding dynamic Raft member"));
+    }
+    let mut transition = MessagePlan {
+        next: state.clone(),
+        effects: Vec::new(),
+        persist_hard_state: false,
+        identity,
+        dynamic_payload: DynamicMessagePayload::default(),
+    };
+    let (new_c_auth, auth_voters) = {
+        let dynamic = transition
+            .next
+            .dynamic_membership
+            .as_ref()
+            .ok_or(crate::denial::ReplicaError::Denied("dynamic Raft replica lacks dynamic membership state"))?;
+        let new_c_auth = verify_committed_removal(
+            dynamic.committed_config(),
+            &proof,
+            &RemovalProofContext {
+                group_binding_ref: &transition.next.profile.group_binding_ref,
+                fencing_epoch: transition.next.profile.fencing_epoch,
+                min_safe_voters: dynamic.min_safe_voters(),
+            },
+            identity,
+        )
+        .map_err(reconfig_to_replica_error)?;
+        let auth_voters = new_c_auth.voting_members();
+        (new_c_auth, auth_voters)
+    };
+    if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
+        dynamic.advance_authoritative_config(new_c_auth).map_err(reconfig_to_replica_error)?;
+    }
+    sync_state_from_dynamic(&mut transition.next);
+    if let ReplicaRejoin::Rebuilding(rebuild) = &mut transition.next.rejoin
+        && let RebuildPhase::Floor { reports, .. } = &mut rebuild.phase
+    {
+        reports.retain(|peer, _| auth_voters.contains(peer) && peer != &transition.next.node_id);
+    }
+    if diskloss::is_floor_complete(&transition.next) {
+        diskloss::complete_floor(&mut transition)?;
+    }
+    finish_message(transition)
+}
+
+/// Map a [`crate::reconfig::ReconfigError`] into a deterministic [`crate::denial::ReplicaError`].
+pub(super) fn reconfig_to_replica_error(error: crate::reconfig::ReconfigError) -> crate::denial::ReplicaError {
+    use crate::reconfig::ReconfigError;
+    let message = match error {
+        ReconfigError::CurrentTermCommitRequired { .. } => {
+            "dynamic Raft leader must commit an entry in its current term before proposing a membership change"
+        }
+        ReconfigError::PendingChangeInFlight { .. } => {
+            "dynamic Raft allows at most one uncommitted configuration change in flight"
+        }
+        ReconfigError::LearnerNotCaughtUp(_) => "dynamic Raft learner must catch up before voter promotion",
+        ReconfigError::QuorumWouldDropBelowMinimum { .. } => {
+            "dynamic Raft membership shrink would drop below minimum safe voting count"
+        }
+        ReconfigError::NoEligibleLeaderWouldRemain => {
+            "dynamic Raft membership requires at least one eligible full voter"
+        }
+        ReconfigError::UnprovenCommittedRemoval { .. } => {
+            "cannot advance C_auth past removed voter without proven committed removal"
+        }
+        ReconfigError::RemovedVoterStillPresent { .. } => "committed removal proof still contains the removed voter",
+        ReconfigError::SnapshotBoundaryMismatch { .. } => "dynamic Raft snapshot boundary verification failed",
+        ReconfigError::DuplicateConfigRef { .. } => "dynamic Raft configuration ref must be distinct",
+        ReconfigError::InvalidConfigRef { .. } => "dynamic Raft configuration ref is invalid",
+        ReconfigError::NonMonotonicConfigEpoch { .. } => "dynamic Raft configuration epoch must advance monotonically",
+        ReconfigError::LogIndexNotMonotonic { .. } => "dynamic Raft configuration log index must advance monotonically",
+        ReconfigError::ConfigPayloadMismatch { .. } => "dynamic Raft configuration log payload mismatch",
+        ReconfigError::EpochOverflow => return crate::denial::ReplicaError::Overflow("dynamic Raft epoch overflow"),
+        ReconfigError::InvalidNodeId { .. }
+        | ReconfigError::InvalidMinimumVoters { .. }
+        | ReconfigError::DuplicateInitialMember(_)
+        | ReconfigError::AlreadyMember { .. }
+        | ReconfigError::UnknownMember(_)
+        | ReconfigError::NotALearner { .. }
+        | ReconfigError::NotAVoter { .. }
+        | ReconfigError::VoterLimitExceeded { .. }
+        | ReconfigError::LearnerLimitExceeded { .. }
+        | ReconfigError::CommitIndexBeforePending { .. } => "dynamic Raft membership reconfiguration denied",
+    };
+    crate::denial::ReplicaError::Denied(message)
+}

@@ -1,0 +1,163 @@
+//! Deterministic membership reconstruction from a snapshot boundary configuration PLUS every
+//! configuration entry in the retained log suffix.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+
+use super::error::ReconfigError;
+use super::types::ConfigLogEntry;
+use super::types::MembershipConfig;
+use super::types::PendingConfigChange;
+use super::types::SnapshotConfigBoundary;
+use super::validate::apply_change_to_config;
+use super::validate::check_config_ref;
+use super::validate::validate_change_against_config;
+use super::validate::validate_membership_config;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
+/// Result of deterministically folding `snapshot_boundary` + `retained_suffix_configs`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReconstructedMembership {
+    pub committed_config: MembershipConfig,
+    pub active_config: MembershipConfig,
+    pub pending: Option<PendingConfigChange>,
+    pub last_config_log_index: u64,
+}
+
+/// Reconstruct effective and committed membership deterministically from `snapshot_boundary` PLUS
+/// every configuration entry in `retained_suffix_configs` whose `log_index` exceeds
+/// `snapshot_boundary.last_included_index`.
+///
+/// Enforces:
+/// - valid snapshot boundary configuration (`config_epoch >= 1`, valid canonical `config_ref`),
+/// - strictly monotonic suffix log indices and `config_epoch` increments,
+/// - valid single-server §4.1 transitions with distinct canonical `config_ref`s,
+/// - at most one uncommitted configuration entry (`log_index > commit_index`).
+pub fn reconstruct_from_snapshot_and_suffix(
+    snapshot_boundary: &SnapshotConfigBoundary,
+    retained_suffix_configs: &[ConfigLogEntry],
+    commit_index: u64,
+    min_safe_voters: usize,
+) -> Result<ReconstructedMembership, ReconfigError> {
+    validate_membership_config(&snapshot_boundary.config, min_safe_voters)?;
+    let mut committed_config = snapshot_boundary.config.clone();
+    let mut active_config = snapshot_boundary.config.clone();
+    let mut pending: Option<PendingConfigChange> = None;
+    let mut last_index = snapshot_boundary.last_included_index;
+
+    for entry in retained_suffix_configs {
+        if entry.log_index == 0 || entry.log_index <= last_index {
+            return Err(ReconfigError::LogIndexNotMonotonic {
+                last_index,
+                proposed_index: entry.log_index,
+            });
+        }
+        if snapshot_boundary.last_included_index == 0
+            && entry.config.config_epoch <= snapshot_boundary.config.config_epoch
+        {
+            pending = verify_bootstrap_suffix_entry(snapshot_boundary, entry, commit_index, min_safe_voters)?;
+            last_index = entry.log_index;
+            continue;
+        }
+        if let Some(existing_pending) = &pending {
+            return Err(ReconfigError::PendingChangeInFlight {
+                pending_index: existing_pending.log_index,
+                pending_term: existing_pending.term,
+            });
+        }
+        active_config = verify_suffix_step(&active_config, entry, min_safe_voters)?;
+        last_index = entry.log_index;
+        if entry.log_index <= commit_index {
+            committed_config = active_config.clone();
+        } else {
+            pending = Some(PendingConfigChange {
+                log_index: entry.log_index,
+                term: entry.term,
+                config_epoch: active_config.config_epoch,
+                config_ref: active_config.config_ref.clone(),
+                change: entry.change.clone(),
+            });
+        }
+    }
+
+    Ok(ReconstructedMembership {
+        committed_config,
+        active_config,
+        pending,
+        last_config_log_index: last_index,
+    })
+}
+
+fn verify_bootstrap_suffix_entry(
+    snapshot_boundary: &SnapshotConfigBoundary,
+    entry: &ConfigLogEntry,
+    commit_index: u64,
+    min_safe_voters: usize,
+) -> Result<Option<PendingConfigChange>, ReconfigError> {
+    validate_membership_config(&entry.config, min_safe_voters)?;
+    if entry.config.config_epoch == snapshot_boundary.config.config_epoch && entry.config != snapshot_boundary.config {
+        return Err(ReconfigError::ConfigPayloadMismatch {
+            log_index: entry.log_index,
+        });
+    }
+    if entry.log_index > commit_index && entry.config.config_epoch == snapshot_boundary.config.config_epoch {
+        return Ok(Some(PendingConfigChange {
+            log_index: entry.log_index,
+            term: entry.term,
+            config_epoch: entry.config.config_epoch,
+            config_ref: entry.config.config_ref.clone(),
+            change: entry.change.clone(),
+        }));
+    }
+    Ok(None)
+}
+
+fn verify_suffix_step(
+    active_config: &MembershipConfig,
+    entry: &ConfigLogEntry,
+    min_safe_voters: usize,
+) -> Result<MembershipConfig, ReconfigError> {
+    check_config_ref(&entry.config.config_ref)?;
+    if entry.config.config_ref == active_config.config_ref {
+        return Err(ReconfigError::DuplicateConfigRef {
+            config_ref: entry.config.config_ref.clone(),
+        });
+    }
+    let expected_epoch = active_config.config_epoch.checked_add(1).ok_or(ReconfigError::EpochOverflow)?;
+    if entry.config.config_epoch != expected_epoch {
+        return Err(ReconfigError::NonMonotonicConfigEpoch {
+            expected: expected_epoch,
+            actual: entry.config.config_epoch,
+        });
+    }
+    validate_change_against_config(active_config, min_safe_voters, None, &entry.change)?;
+    let expected_config =
+        apply_change_to_config(active_config, &entry.change, expected_epoch, entry.config.config_ref.clone());
+    if entry.config != expected_config {
+        return Err(ReconfigError::ConfigPayloadMismatch {
+            log_index: entry.log_index,
+        });
+    }
+    Ok(entry.config.clone())
+}
+
+/// Compute the exact [`MembershipConfig`] effective at `target_index` (`>=
+/// snapshot_boundary.last_included_index`) by folding `snapshot_boundary` and every suffix config
+/// entry with `log_index <= target_index`.
+pub fn config_at_index(
+    snapshot_boundary: &SnapshotConfigBoundary,
+    retained_suffix_configs: &[ConfigLogEntry],
+    target_index: u64,
+    min_safe_voters: usize,
+) -> Result<MembershipConfig, ReconfigError> {
+    if target_index < snapshot_boundary.last_included_index {
+        return Err(ReconfigError::SnapshotBoundaryMismatch {
+            detail: "target index precedes snapshot boundary",
+        });
+    }
+    let prefix: Vec<ConfigLogEntry> =
+        retained_suffix_configs.iter().filter(|entry| entry.log_index <= target_index).cloned().collect();
+    let reconstructed =
+        reconstruct_from_snapshot_and_suffix(snapshot_boundary, &prefix, target_index, min_safe_voters)?;
+    Ok(reconstructed.active_config)
+}

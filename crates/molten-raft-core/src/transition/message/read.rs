@@ -15,6 +15,7 @@ pub(super) struct AcknowledgementInput {
     pub term: u64,
     pub follower_id: String,
     pub request_ref: String,
+    pub config_epoch: u64,
 }
 
 /// Confirm the prober's leadership for its term (Raft ReadIndex).
@@ -62,6 +63,13 @@ pub(super) fn handle_acknowledgement(
         return Err(crate::denial::ReplicaError::Denied(
             "Raft read acknowledgement follower does not match its sender",
         ));
+    }
+    // r[impl molten.consensus.dynamic_membership_and_multiraft]
+    if transition.next.engine_profile.is_dynamic()
+        && (input.config_epoch != transition.next.membership.config_epoch
+            || !transition.next.membership.voters.contains(&input.follower_id))
+    {
+        return Ok(());
     }
     let quorum = transition.next.membership.quorum_count();
     let Some(pending) = transition.next.pending_reads.get_mut(&input.request_ref) else {

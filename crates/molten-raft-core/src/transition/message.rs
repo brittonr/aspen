@@ -56,12 +56,14 @@ fn dispatch_election(transition: &mut MessagePlan<'_>, from: String, message: Me
             term,
             voter_id,
             granted,
+            config_epoch,
             ..
         } => election::handle_vote_response(transition, election::VoteResponseInput {
             from,
             term,
             voter_id,
             is_granted: granted,
+            config_epoch,
         }),
         Message::AppendEntries { .. }
         | Message::RecoveryQuery { .. }
@@ -105,6 +107,7 @@ fn dispatch_pre_vote(transition: &mut MessagePlan<'_>, from: String, message: Me
             voter_id,
             round_ref,
             granted,
+            config_epoch,
             ..
         } => election::poll::handle_response(transition, election::poll::PreVoteResponseInput {
             from,
@@ -112,6 +115,7 @@ fn dispatch_pre_vote(transition: &mut MessagePlan<'_>, from: String, message: Me
             voter_id,
             round_ref,
             is_granted: granted,
+            config_epoch,
         }),
         Message::RequestVote { .. }
         | Message::VoteResponse { .. }
@@ -156,6 +160,7 @@ fn dispatch_replication(transition: &mut MessagePlan<'_>, from: String, message:
             request_prev_log_index,
             match_index,
             conflict_index,
+            config_epoch,
             ..
         } => replication::handle_append_response(transition, replication::AppendResponseInput {
             from,
@@ -165,6 +170,7 @@ fn dispatch_replication(transition: &mut MessagePlan<'_>, from: String, message:
             request_prev_log_index,
             match_index,
             conflict_index,
+            config_epoch,
         }),
         Message::RequestVote { .. }
         | Message::RecoveryQuery { .. }
@@ -243,12 +249,14 @@ fn dispatch_read(transition: &mut MessagePlan<'_>, from: String, message: Messag
             term,
             follower_id,
             request_ref,
+            config_epoch,
             ..
         } => read::handle_acknowledgement(transition, read::AcknowledgementInput {
             from,
             term,
             follower_id,
             request_ref,
+            config_epoch,
         }),
         Message::RequestVote { .. }
         | Message::RecoveryQuery { .. }

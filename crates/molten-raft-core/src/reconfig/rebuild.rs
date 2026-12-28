@@ -1,0 +1,223 @@
+//! Proven committed-removal verification for advancing authoritative membership `C_auth` during
+//! `recover-single-member-disk-loss` across dynamic reconfiguration.
+//!
+//! A rebuilding member MUST collect fresh post-loss reports from every other voter in `C_auth`.
+//! Advancing `C_auth` past a removed voter `V` is permitted ONLY upon:
+//! 1. Quorum proof from a strict majority of current `C_auth` voters attesting a committed config
+//!    entry that removes `V`, OR
+//! 2. A verified snapshot boundary (`ReplicaSnapshot` verified by [`ReplicaIdentity::snapshot_ref`]
+//!    plus matching group/fencing/config bindings) whose configuration no longer contains `V`.
+//!
+//! Subset floors without proven committed removal are rejected fail-closed.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+
+use alloc::collections::BTreeSet;
+
+use super::error::ReconfigError;
+use super::types::ConfigLogEntry;
+use super::types::MembershipConfig;
+use super::types::NodeId;
+use super::types::SnapshotConfigBoundary;
+use super::validate::apply_change_to_config;
+use super::validate::check_config_ref;
+use super::validate::validate_change_against_config;
+use super::validate::validate_membership_config;
+use crate::identity::ReplicaIdentity;
+use crate::model::INITIAL_COMMIT_INDEX;
+use crate::model::INITIAL_TERM;
+use crate::model::ReplicaSnapshot;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
+/// One voter's post-loss attestation that a configuration removal entry is committed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommittedRemovalAttestation {
+    pub voter_id: NodeId,
+    pub commit_index: u64,
+    pub reported_term: u64,
+}
+
+/// Cryptographically / quorum-verifiable proof that `removed_voter` was committed out of `C_auth`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CommittedRemovalProof {
+    /// A strict-majority quorum of voters in current `C_auth` attesting a committed removal entry.
+    QuorumReports {
+        removed_voter: NodeId,
+        removal_entry: Box<ConfigLogEntry>,
+        attestations: Vec<CommittedRemovalAttestation>,
+    },
+    /// A verified snapshot boundary whose committed configuration supersedes `C_auth` without
+    /// `removed_voter`.
+    SnapshotBoundary {
+        removed_voter: NodeId,
+        reporter_id: NodeId,
+        snapshot: Box<ReplicaSnapshot>,
+        boundary: Box<SnapshotConfigBoundary>,
+    },
+}
+
+/// Binding context required to verify a [`CommittedRemovalProof`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RemovalProofContext<'a> {
+    pub group_binding_ref: &'a str,
+    pub fencing_epoch: u64,
+    pub min_safe_voters: usize,
+}
+
+/// Verify `proof` against `current_c_auth` and return the advanced authoritative configuration
+/// `C_auth'` if and only if the removal is proven committed.
+pub fn verify_committed_removal(
+    current_c_auth: &MembershipConfig,
+    proof: &CommittedRemovalProof,
+    context: &RemovalProofContext<'_>,
+    identity: &dyn ReplicaIdentity,
+) -> Result<MembershipConfig, ReconfigError> {
+    validate_membership_config(current_c_auth, context.min_safe_voters)?;
+    match proof {
+        CommittedRemovalProof::QuorumReports {
+            removed_voter,
+            removal_entry,
+            attestations,
+        } => verify_quorum_removal(current_c_auth, removed_voter, removal_entry, attestations, context.min_safe_voters),
+        CommittedRemovalProof::SnapshotBoundary {
+            removed_voter,
+            reporter_id,
+            snapshot,
+            boundary,
+        } => verify_snapshot_removal(
+            current_c_auth,
+            &SnapshotRemovalCheck {
+                removed_voter,
+                reporter_id,
+                snapshot,
+                boundary,
+            },
+            context,
+            identity,
+        ),
+    }
+}
+
+struct SnapshotRemovalCheck<'a> {
+    removed_voter: &'a str,
+    reporter_id: &'a str,
+    snapshot: &'a ReplicaSnapshot,
+    boundary: &'a SnapshotConfigBoundary,
+}
+
+fn verify_quorum_removal(
+    current_c_auth: &MembershipConfig,
+    removed_voter: &str,
+    removal_entry: &ConfigLogEntry,
+    attestations: &[CommittedRemovalAttestation],
+    min_safe_voters: usize,
+) -> Result<MembershipConfig, ReconfigError> {
+    let auth_voters = current_c_auth.voting_members();
+    if !auth_voters.contains(removed_voter) {
+        return Err(ReconfigError::UnknownMember(removed_voter.to_owned()));
+    }
+    if !removal_entry.change.removes_voting_member() || removal_entry.change.target_node() != removed_voter {
+        return Err(ReconfigError::RemovedVoterStillPresent {
+            removed_voter: removed_voter.to_owned(),
+        });
+    }
+    check_config_ref(&removal_entry.config.config_ref)?;
+    if removal_entry.config.config_ref == current_c_auth.config_ref {
+        return Err(ReconfigError::DuplicateConfigRef {
+            config_ref: removal_entry.config.config_ref.clone(),
+        });
+    }
+    let expected_epoch = current_c_auth.config_epoch.checked_add(1).ok_or(ReconfigError::EpochOverflow)?;
+    if removal_entry.config.config_epoch != expected_epoch {
+        return Err(ReconfigError::NonMonotonicConfigEpoch {
+            expected: expected_epoch,
+            actual: removal_entry.config.config_epoch,
+        });
+    }
+    validate_change_against_config(current_c_auth, min_safe_voters, None, &removal_entry.change)?;
+    let expected_config = apply_change_to_config(
+        current_c_auth,
+        &removal_entry.change,
+        expected_epoch,
+        removal_entry.config.config_ref.clone(),
+    );
+    if removal_entry.config != expected_config {
+        return Err(ReconfigError::ConfigPayloadMismatch {
+            log_index: removal_entry.log_index,
+        });
+    }
+    if removal_entry.config.voting_members().contains(removed_voter) {
+        return Err(ReconfigError::RemovedVoterStillPresent {
+            removed_voter: removed_voter.to_owned(),
+        });
+    }
+
+    let mut distinct_attesters = BTreeSet::new();
+    for attestation in attestations {
+        if auth_voters.contains(&attestation.voter_id)
+            && attestation.commit_index >= removal_entry.log_index
+            && attestation.reported_term >= removal_entry.term
+            && removal_entry.log_index > INITIAL_COMMIT_INDEX
+            && removal_entry.term > INITIAL_TERM
+        {
+            distinct_attesters.insert(attestation.voter_id.as_str());
+        }
+    }
+
+    let required_quorum = current_c_auth.quorum_count();
+    if distinct_attesters.len() < required_quorum {
+        return Err(ReconfigError::UnprovenCommittedRemoval {
+            removed_voter: removed_voter.to_owned(),
+            required_quorum,
+            attestations: distinct_attesters.len(),
+        });
+    }
+    Ok(removal_entry.config.clone())
+}
+
+fn verify_snapshot_removal(
+    current_c_auth: &MembershipConfig,
+    check: &SnapshotRemovalCheck<'_>,
+    context: &RemovalProofContext<'_>,
+    identity: &dyn ReplicaIdentity,
+) -> Result<MembershipConfig, ReconfigError> {
+    let auth_voters = current_c_auth.voting_members();
+    if !auth_voters.contains(check.removed_voter) {
+        return Err(ReconfigError::UnknownMember(check.removed_voter.to_owned()));
+    }
+    if !auth_voters.contains(check.reporter_id) {
+        return Err(ReconfigError::UnknownMember(check.reporter_id.to_owned()));
+    }
+    validate_membership_config(&check.boundary.config, context.min_safe_voters)?;
+    if check.boundary.config.config_epoch <= current_c_auth.config_epoch {
+        return Err(ReconfigError::NonMonotonicConfigEpoch {
+            expected: current_c_auth.config_epoch.saturating_add(1),
+            actual: check.boundary.config.config_epoch,
+        });
+    }
+    if check.boundary.config.voting_members().contains(check.removed_voter) {
+        return Err(ReconfigError::RemovedVoterStillPresent {
+            removed_voter: check.removed_voter.to_owned(),
+        });
+    }
+    let expected_snapshot_ref =
+        identity.snapshot_ref(check.snapshot).map_err(|_| ReconfigError::SnapshotBoundaryMismatch {
+            detail: "unable to compute canonical snapshot ref",
+        })?;
+    let is_binding_valid = check.snapshot.snapshot_ref == expected_snapshot_ref
+        && check.snapshot.group_binding_ref == context.group_binding_ref
+        && check.snapshot.fencing_epoch == context.fencing_epoch
+        && check.snapshot.config_epoch == check.boundary.config.config_epoch
+        && check.snapshot.membership_ref == check.boundary.config.config_ref
+        && check.snapshot.last_included_index == check.boundary.last_included_index
+        && check.snapshot.last_included_term == check.boundary.last_included_term
+        && check.snapshot.last_included_index > INITIAL_COMMIT_INDEX
+        && check.snapshot.last_included_term > INITIAL_TERM;
+    if !is_binding_valid {
+        return Err(ReconfigError::SnapshotBoundaryMismatch {
+            detail: "snapshot identity, binding, or boundary disagrees with SnapshotConfigBoundary",
+        });
+    }
+    Ok(check.boundary.config.clone())
+}

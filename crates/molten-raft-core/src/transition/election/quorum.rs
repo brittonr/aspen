@@ -38,7 +38,8 @@ pub fn is_cut_off_leader(state: &ReplicaState) -> bool {
     };
     let window = acknowledgement_window(&state.profile);
     let recent = contact.acknowledged.values().filter(|at| contact.heartbeats.saturating_sub(**at) <= window).count();
-    recent.saturating_add(1) < state.membership.quorum_count()
+    let self_vote = usize::from(state.membership.voters.contains(&state.node_id));
+    recent.saturating_add(self_vote) < state.membership.quorum_count()
 }
 
 /// The contact record of the term `state` is in, if it has one.
@@ -81,6 +82,12 @@ pub(in crate::transition) fn record(next: &mut ReplicaState, from: &str, message
         Message::AppendResponse { .. } | Message::ReadAcknowledgement { .. } | Message::SnapshotResponse { .. }
     );
     if !is_response || next.role != ReplicaRole::Leader || message.term() != next.current_term {
+        return;
+    }
+    if next.engine_profile.is_dynamic()
+        && (message.config_epoch() != next.membership.config_epoch
+            || !next.membership.voters.iter().any(|voter| voter == from))
+    {
         return;
     }
     let term = next.current_term;

@@ -37,6 +37,15 @@ pub struct MembershipBinding<'a> {
     pub voter_count: StaticVoterCount,
 }
 
+/// The membership binding a `live-raft-dynamic-v1` group starts from.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DynamicMembershipBinding<'a> {
+    pub config_ref: &'a str,
+    pub config_epoch: u64,
+    pub min_safe_voters: usize,
+}
+
 const PROFILE_REFS: usize = 11;
 
 fn profile_refs(profile: &ReplicaProfile) -> [(&str, &'static str); PROFILE_REFS] {
@@ -56,7 +65,25 @@ fn profile_refs(profile: &ReplicaProfile) -> [(&str, &'static str); PROFILE_REFS
 }
 
 /// Admit a replica profile for a group of `voter_count` static voters.
+// r[impl molten.consensus.live_raft_static_voter_counts]
 pub fn validate_profile(profile: &ReplicaProfile, voter_count: StaticVoterCount) -> crate::denial::Result<()> {
+    validate_profile_for_engine(profile, RaftEngineProfile::Static(voter_count), voter_count.voter_total())
+}
+
+/// Admit a replica profile for `live-raft-dynamic-v1` with `initial_voting_count` voting members.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+pub fn validate_dynamic_profile(profile: &ReplicaProfile, initial_voting_count: usize) -> crate::denial::Result<()> {
+    if !RaftEngineProfile::Dynamic.admits_voting_count(initial_voting_count) {
+        return Err(crate::denial::ReplicaError::Denied("dynamic Raft voting count is outside the admitted range"));
+    }
+    validate_profile_for_engine(profile, RaftEngineProfile::Dynamic, initial_voting_count)
+}
+
+fn validate_profile_for_engine(
+    profile: &ReplicaProfile,
+    engine_profile: RaftEngineProfile,
+    voting_count: usize,
+) -> crate::denial::Result<()> {
     for (reference, label) in profile_refs(profile) {
         crate::denial::refs::validate_labelled_content_ref(reference, label)?;
     }
@@ -78,7 +105,7 @@ pub fn validate_profile(profile: &ReplicaProfile, voter_count: StaticVoterCount)
     if profile.max_message_entries == 0 || profile.max_message_entries > MAX_REPLICA_MESSAGE_ENTRIES {
         return Err(crate::denial::ReplicaError::Denied("live Raft message-entry bound is outside the admitted range"));
     }
-    if profile.max_effects_per_step < voter_count.minimum_step_effects()
+    if profile.max_effects_per_step < engine_profile.minimum_step_effects(voting_count)
         || profile.max_effects_per_step > MAX_REPLICA_EFFECTS
     {
         return Err(crate::denial::ReplicaError::Denied(
@@ -176,10 +203,13 @@ pub fn initial_state_with_role(
         term: INITIAL_TERM,
         sequence: INITIAL_ELECTION_TIMER_SEQUENCE,
     })?;
+    let engine_profile = RaftEngineProfile::Static(membership.voter_count().unwrap_or(StaticVoterCount::Three));
     Ok(ReplicaState {
         profile,
+        engine_profile,
         node_id,
         membership,
+        dynamic_membership: None,
         member_role,
         learners,
         role: ReplicaRole::Follower,
@@ -222,4 +252,48 @@ pub fn initial_effects(state: &ReplicaState) -> crate::denial::Result<Vec<Replic
         return Err(crate::denial::ReplicaError::Denied("live Raft startup exceeds its admitted effect bound"));
     }
     Ok(effects)
+}
+
+/// Admit an initial `live-raft-dynamic-v1` [`crate::reconfig::MembershipConfig`].
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+pub fn validate_dynamic_membership(
+    node_id: &str,
+    config: crate::reconfig::MembershipConfig,
+    binding: &DynamicMembershipBinding<'_>,
+) -> crate::denial::Result<crate::reconfig::MembershipConfig> {
+    crate::denial::refs::validate_identifier(node_id, "live Raft node id")?;
+    crate::denial::refs::validate_labelled_content_ref(&config.config_ref, "live Raft dynamic config ref")?;
+    if config.config_ref != binding.config_ref || config.config_epoch != binding.config_epoch {
+        return Err(crate::denial::ReplicaError::Denied("live Raft membership ref or configuration epoch is stale"));
+    }
+    let dynamic = crate::reconfig::DynamicMembershipState::from_config(config, binding.min_safe_voters)
+        .map_err(|_| crate::denial::ReplicaError::Denied("dynamic Raft initial membership violates §4.1 invariants"))?;
+    if dynamic.role_of(node_id).is_none() {
+        return Err(crate::denial::ReplicaError::Denied(
+            "live Raft node is absent from the admitted dynamic membership",
+        ));
+    }
+    Ok(dynamic.active_config().clone())
+}
+
+/// The state a `live-raft-dynamic-v1` node starts in: a running follower bound to `config`.
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+pub fn initial_dynamic_state(
+    node_id: String,
+    config: crate::reconfig::MembershipConfig,
+    min_safe_voters: usize,
+    profile: ReplicaProfile,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<ReplicaState> {
+    let dynamic = crate::reconfig::DynamicMembershipState::from_config(config, min_safe_voters)
+        .map_err(|_| crate::denial::ReplicaError::Denied("dynamic Raft initial membership violates §4.1 invariants"))?;
+    let member_role = dynamic
+        .role_of(&node_id)
+        .ok_or(crate::denial::ReplicaError::Denied("live Raft node is absent from the admitted dynamic membership"))?;
+    let membership = dynamic.active_config().to_static_membership();
+    let learners = dynamic.learner_tracker().progress.clone();
+    let mut state = initial_state_with_role(node_id, membership, profile, member_role, learners, identity)?;
+    state.engine_profile = RaftEngineProfile::Dynamic;
+    state.dynamic_membership = Some(dynamic);
+    Ok(state)
 }
