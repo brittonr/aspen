@@ -45,6 +45,7 @@ pub use types::CommitOutcome;
 pub use types::RaftNodeConfig;
 pub use types::RaftStateMachine;
 pub use types::RaftTelemetry;
+pub use types::ReadBarrierOutcome;
 pub use types::RuntimeError;
 pub use types::TermFence;
 pub use types::compute_fencing_token;

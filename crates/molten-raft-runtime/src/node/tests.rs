@@ -396,6 +396,7 @@ fn test_driver(
         non_preferred_leader_ticks: 0,
         transfer_cooldown_ticks: 0,
         pending_proposals: BTreeMap::new(),
+        pending_reads: BTreeMap::new(),
         telemetry: std::sync::Arc::new(super::SharedTelemetry {
             snapshot: Mutex::new(initial_telemetry),
         }),

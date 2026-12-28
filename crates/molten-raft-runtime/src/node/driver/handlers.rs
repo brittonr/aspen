@@ -2,6 +2,7 @@
 //! [`super::RuntimeDriver`].
 
 use molten_raft_core::model::Message;
+use molten_raft_core::model::ReadMode;
 use molten_raft_core::model::ReplicaEffect;
 use molten_raft_core::model::ReplicaEvent;
 use molten_raft_core::model::ReplicaRejoin;
@@ -17,10 +18,12 @@ use crate::node::BootstrapMode;
 use crate::node::CommitOutcome;
 use crate::node::ELECTION_MIN_TICKS;
 use crate::node::HEARTBEAT_TICKS;
+use crate::node::ReadBarrierOutcome;
 use crate::node::RuntimeError;
 use crate::node::TRANSFER_COOLDOWN_TICKS;
 use crate::node::TRANSFER_STABILIZE_TICKS;
 use crate::node::backend::PendingProposal;
+use crate::node::backend::PendingRead;
 use crate::node::backend::RaftStorageBackend;
 use crate::node::backend::RaftTransportBackend;
 use crate::wire::RuntimeFrame;
@@ -269,5 +272,54 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
             command_ref,
             command_schema_ref: self.command_schema_ref.clone(),
         });
+    }
+
+    pub(in crate::node) fn on_read_index(
+        &mut self,
+        request_ref: String,
+        mode: ReadMode,
+        reply: oneshot::Sender<Result<ReadBarrierOutcome, RuntimeError>>,
+    ) {
+        if let Some(err) = self.halted_error() {
+            let _ = reply.send(Err(err));
+            return;
+        }
+        if mode == ReadMode::Lease {
+            let _ = reply.send(Err(RuntimeError::UnsupportedReadMode {
+                mode,
+                reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
+            }));
+            return;
+        }
+        if mode == ReadMode::Linearizable {
+            if self.replica.role != ReplicaRole::Leader {
+                let _ = reply.send(Err(RuntimeError::NotLeader {
+                    node_id: self.replica.node_id.clone(),
+                    term: self.replica.current_term,
+                    leader_hint: self.replica.leader_id.clone(),
+                }));
+                return;
+            }
+            if !self.seeded
+                || self.needs_genesis_snapshot
+                || self.replica.quorum_confirmed_term != Some(self.replica.current_term)
+            {
+                let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+                    term: self.replica.current_term,
+                }));
+                return;
+            }
+            if is_cut_off_leader(&self.replica) {
+                let _ = reply.send(Err(RuntimeError::QuorumUnavailable {
+                    term: self.replica.current_term,
+                }));
+                return;
+            }
+        }
+        self.pending_reads.insert(request_ref.clone(), PendingRead {
+            term: self.replica.current_term,
+            reply,
+        });
+        self.step(ReplicaEvent::Read { request_ref, mode });
     }
 }

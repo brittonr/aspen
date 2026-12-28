@@ -29,6 +29,7 @@ use super::RuntimeError;
 use super::TermFence;
 use super::backend::DriverCommand;
 use super::backend::PendingProposal;
+use super::backend::PendingRead;
 use super::backend::RaftStorageBackend;
 use super::backend::RaftTransportBackend;
 use super::backend::SharedTelemetry;
@@ -82,6 +83,7 @@ pub(super) struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
     pub(super) non_preferred_leader_ticks: u64,
     pub(super) transfer_cooldown_ticks: u64,
     pub(super) pending_proposals: BTreeMap<String, PendingProposal>,
+    pub(super) pending_reads: BTreeMap<String, PendingRead>,
     pub(super) telemetry: Arc<SharedTelemetry>,
     pub(super) isolated: Arc<AtomicBool>,
     pub(super) shutdown: Arc<AtomicBool>,
@@ -122,6 +124,9 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
                     match maybe_cmd {
                         Some(DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
                             self.on_propose(expected_fence, request_ref, payload, reply);
+                        }
+                        Some(DriverCommand::ReadIndex { request_ref, mode, reply }) => {
+                            self.on_read_index(request_ref, mode, reply);
                         }
                         Some(DriverCommand::TransferLeadership { target_id, reply }) => {
                             let res = self.on_transfer_request(target_id);
@@ -255,11 +260,22 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 log_index: pending.log_index,
             }));
         }
+        let drained_reads = std::mem::take(&mut self.pending_reads);
+        for (_, pending) in drained_reads {
+            let _ = pending.reply.send(Err(RuntimeError::LeadershipLost {
+                term: pending.term,
+                log_index: self.verified_last_applied,
+            }));
+        }
     }
 
     pub(super) fn fail_all_pending(&mut self, err: RuntimeError) {
         let drained = std::mem::take(&mut self.pending_proposals);
         for (_, pending) in drained {
+            let _ = pending.reply.send(Err(err.clone()));
+        }
+        let drained_reads = std::mem::take(&mut self.pending_reads);
+        for (_, pending) in drained_reads {
             let _ = pending.reply.send(Err(err.clone()));
         }
     }

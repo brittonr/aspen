@@ -4,12 +4,14 @@
 use std::net::SocketAddr;
 use std::sync::Mutex;
 
+use molten_raft_core::model::ReadMode;
 use tokio::sync::oneshot;
 
 use super::CommitOutcome;
 use super::ELECTION_MAX_TICKS;
 use super::ELECTION_MIN_TICKS;
 use super::RaftTelemetry;
+use super::ReadBarrierOutcome;
 use super::RuntimeError;
 use crate::store::PersistedHardState;
 use crate::store::RaftStepBatch;
@@ -24,6 +26,11 @@ pub(super) enum DriverCommand {
         request_ref: String,
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
+    },
+    ReadIndex {
+        request_ref: String,
+        mode: ReadMode,
+        reply: oneshot::Sender<Result<ReadBarrierOutcome, RuntimeError>>,
     },
     TransferLeadership {
         target_id: String,
@@ -42,6 +49,11 @@ pub(super) struct PendingProposal {
     pub(super) term: u64,
     pub(super) log_index: u64,
     pub(super) reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
+}
+
+pub(super) struct PendingRead {
+    pub(super) term: u64,
+    pub(super) reply: oneshot::Sender<Result<ReadBarrierOutcome, RuntimeError>>,
 }
 
 pub(super) trait RaftStorageBackend {

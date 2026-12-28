@@ -13,7 +13,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod coordination;
 pub mod identity;
+pub mod multiraft;
 pub mod node;
 pub mod store;
 pub mod transport;
@@ -22,10 +24,28 @@ pub mod wire;
 #[cfg(test)]
 mod tests;
 
+pub use coordination::CoordinationBackendError;
+pub use coordination::CoordinationCommand;
+pub use coordination::CoordinationDenial;
+pub use coordination::CoordinationExecutionMode;
+pub use coordination::CoordinationOutcome;
+pub use coordination::CoordinationReadReceipt;
+pub use coordination::LocalOnlyCoordinationBackend;
+pub use coordination::LocalOnlyReadMode;
+pub use coordination::ReplicatedCoordinationBackend;
+pub use coordination::ReplicatedCoordinationStateMachine;
 pub use identity::MoltenRaftIdentity;
 pub use identity::content_ref_bytes;
 pub use identity::labeled_ref;
 pub use molten_raft_core;
+pub use multiraft::LearnerCatchUpReceipt;
+pub use multiraft::LearnerSnapshotBundle;
+pub use multiraft::MultiRaftGroupConfig;
+pub use multiraft::MultiRaftNodeHost;
+pub use multiraft::MultiRaftReconfigReceipt;
+pub use multiraft::MultiRaftRuntimeError;
+pub use multiraft::ReconfigAuthorization;
+pub use multiraft::ScopedWireFrame;
 pub use node::AppliedCommand;
 pub use node::BootstrapMode;
 pub use node::CommitOutcome;
@@ -33,10 +53,15 @@ pub use node::RaftNode;
 pub use node::RaftNodeConfig;
 pub use node::RaftStateMachine;
 pub use node::RaftTelemetry;
+pub use node::ReadBarrierOutcome;
 pub use node::RuntimeError;
 pub use node::TermFence;
 pub use store::AtomicSnapshotWrite;
 pub use store::DEFAULT_REDB_CACHE_BYTES;
+pub use store::GroupNamespaceStore;
+pub use store::GroupStepBatch;
+pub use store::LoadedGroupState;
+pub use store::MultiRaftRedbStore;
 pub use store::PersistedHardState;
 pub use store::RaftStepBatch;
 pub use store::RedbRaftStore;

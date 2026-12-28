@@ -12,6 +12,8 @@ use molten_raft_core::identity::RecoveryCorpus;
 use molten_raft_core::identity::ReplicaIdentity;
 use molten_raft_core::model::ReplicaSnapshot;
 use molten_raft_core::model::ReplicatedEntry;
+use molten_raft_core::reconfig::MembershipConfig;
+use molten_raft_core::reconfig::MembershipConfigIdentity;
 
 /// Canonical BLAKE3 packed-Preserves identity implementation for `molten-raft-core`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -90,5 +92,20 @@ impl ReplicaIdentity for MoltenRaftIdentity {
 
     fn entry_ref(&self, entry: &ReplicatedEntry) -> Result<String, IdentityError> {
         Ok(canonical_hash(&Self::entry_value(entry)))
+    }
+}
+
+// r[impl molten.consensus.dynamic_membership_and_multiraft]
+impl MembershipConfigIdentity for MoltenRaftIdentity {
+    fn membership_config_ref(&self, config: &MembershipConfig) -> Result<String, IdentityError> {
+        let voters = config.voters.iter().map(string).collect();
+        let witnesses = config.witnesses.iter().map(string).collect();
+        let learners = config.learners.iter().map(string).collect();
+        Ok(canonical_hash(&record("molten-raft-dynamic-config-v1", vec![
+            u64_value(config.config_epoch),
+            sequence(voters),
+            sequence(witnesses),
+            sequence(learners),
+        ])))
     }
 }

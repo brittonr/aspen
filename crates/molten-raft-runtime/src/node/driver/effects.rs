@@ -4,13 +4,17 @@
 use std::collections::BTreeSet;
 
 use molten_raft_core::model::ProposalDisposition;
+use molten_raft_core::model::ReadDisposition;
+use molten_raft_core::model::ReadMode;
 use molten_raft_core::model::ReplicaEffect;
 use molten_raft_core::model::ReplicaRejoin;
+use molten_raft_core::model::ReplicaRole;
 use molten_raft_core::model::ReplicaSnapshot;
 use molten_raft_core::model::ReplicaState;
 use molten_raft_core::model::ReplicatedEntry;
 
 use super::RuntimeDriver;
+use crate::node::ReadBarrierOutcome;
 use crate::node::RuntimeError;
 use crate::node::backend::RaftStorageBackend;
 use crate::node::backend::RaftTransportBackend;
@@ -231,8 +235,52 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                     let _ = pending.reply.send(Err(err));
                 }
             }
-            ReplicaEffect::ReadOutcome { .. }
-            | ReplicaEffect::LifecycleChanged { .. }
+            ReplicaEffect::ReadOutcome {
+                request_ref,
+                mode,
+                disposition,
+                observed_index,
+            } => {
+                if let Some(pending) = self.pending_reads.remove(&request_ref) {
+                    let result = match disposition {
+                        ReadDisposition::Current | ReadDisposition::Local => {
+                            if mode == ReadMode::Linearizable && self.verified_last_applied < observed_index {
+                                Err(RuntimeError::LeaderNotReady {
+                                    term: self.replica.current_term,
+                                })
+                            } else {
+                                Ok(ReadBarrierOutcome {
+                                    node_id: self.replica.node_id.clone(),
+                                    term: self.replica.current_term,
+                                    mode: mode.as_str().to_owned(),
+                                    observed_index,
+                                })
+                            }
+                        }
+                        ReadDisposition::Retryable => {
+                            if mode == ReadMode::Lease {
+                                Err(RuntimeError::UnsupportedReadMode {
+                                    mode,
+                                    reason: "ReadMode::Lease is denied fail-closed".to_owned(),
+                                })
+                            } else if self.replica.role != ReplicaRole::Leader {
+                                Err(RuntimeError::NotLeader {
+                                    node_id: self.replica.node_id.clone(),
+                                    term: self.replica.current_term,
+                                    leader_hint: self.replica.leader_id.clone(),
+                                })
+                            } else {
+                                Err(RuntimeError::QuorumUnavailable {
+                                    term: self.replica.current_term,
+                                })
+                            }
+                        }
+                        ReadDisposition::Denied => Err(RuntimeError::Apply("raft read denied".to_owned())),
+                    };
+                    let _ = pending.reply.send(result);
+                }
+            }
+            ReplicaEffect::LifecycleChanged { .. }
             | ReplicaEffect::PersistHardState { .. }
             | ReplicaEffect::PersistRebuildMarker { .. }
             | ReplicaEffect::PersistEntries { .. }

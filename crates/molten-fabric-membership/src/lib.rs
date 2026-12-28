@@ -13,12 +13,14 @@
 
 mod adapters;
 mod canonical;
+pub mod live_mesh;
 pub mod persistence;
 mod ports;
 mod shell;
 
 pub use adapters::*;
 pub use canonical::*;
+pub use live_mesh::*;
 pub use molten_core::fabric_membership::*;
 pub use ports::*;
 pub use shell::*;

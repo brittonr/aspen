@@ -3,6 +3,7 @@
 
 mod batch;
 mod model;
+pub(crate) mod namespaced;
 mod reads;
 mod validation;
 mod writes;
@@ -22,6 +23,10 @@ pub use model::LoadedStoreState;
 pub use model::PersistedHardState;
 pub use model::PersistedRebuildCause;
 pub use model::RaftStepBatch;
+pub use namespaced::GroupNamespaceStore;
+pub use namespaced::GroupStepBatch;
+pub use namespaced::LoadedGroupState;
+pub use namespaced::MultiRaftRedbStore;
 use redb::Database;
 use redb::ReadableDatabase;
 use redb::TableDefinition;

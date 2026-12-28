@@ -9,6 +9,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use molten_raft_core::model::ReadMode;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 
@@ -17,6 +18,7 @@ use super::CommitOutcome;
 use super::RaftNodeConfig;
 use super::RaftStateMachine;
 use super::RaftTelemetry;
+use super::ReadBarrierOutcome;
 use super::RuntimeError;
 use super::backend::DriverCommand;
 use super::backend::SharedTelemetry;
@@ -144,6 +146,7 @@ impl RaftNode {
             non_preferred_leader_ticks: 0,
             transfer_cooldown_ticks: 0,
             pending_proposals: BTreeMap::new(),
+            pending_reads: BTreeMap::new(),
             telemetry: Arc::clone(&telemetry),
             isolated: Arc::clone(&isolated),
             shutdown: Arc::clone(&shutdown),
@@ -218,6 +221,37 @@ impl RaftNode {
         tokio::time::timeout(timeout, reply_rx)
             .await
             .map_err(|_| RuntimeError::Timeout("timed out waiting for Raft commit".to_owned()))?
+            .map_err(|_| RuntimeError::ShuttingDown)?
+    }
+
+    /// Execute a Raft read barrier (`ReadMode::Linearizable` or `ReadMode::LocalStale`).
+    ///
+    /// Explicitly denies `ReadMode::Lease` fail-closed without inventing clock/timing assumptions.
+    // r[impl molten.coordination.replicated_raft_backend]
+    pub async fn read_index(
+        &self,
+        request_ref: String,
+        mode: ReadMode,
+        timeout: Duration,
+    ) -> Result<ReadBarrierOutcome, RuntimeError> {
+        if mode == ReadMode::Lease {
+            return Err(RuntimeError::UnsupportedReadMode {
+                mode,
+                reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
+            });
+        }
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.cmd_tx
+            .send(DriverCommand::ReadIndex {
+                request_ref,
+                mode,
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| RuntimeError::ShuttingDown)?;
+        tokio::time::timeout(timeout, reply_rx)
+            .await
+            .map_err(|_| RuntimeError::Timeout("timed out waiting for Raft read barrier".to_owned()))?
             .map_err(|_| RuntimeError::ShuttingDown)?
     }
 

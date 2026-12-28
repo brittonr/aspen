@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use molten_raft_core::model::ReadMode;
 use serde::Serialize;
 
 use crate::transport::MeshRelayPolicy;
@@ -63,6 +64,10 @@ pub enum RuntimeError {
         term: u64,
         log_index: u64,
     },
+    UnsupportedReadMode {
+        mode: ReadMode,
+        reason: String,
+    },
     Timeout(String),
     ShuttingDown,
     Apply(String),
@@ -97,6 +102,9 @@ impl std::fmt::Display for RuntimeError {
             }
             Self::LeadershipLost { term, log_index } => {
                 write!(f, "leadership of term {term} lost before entry {log_index} applied")
+            }
+            Self::UnsupportedReadMode { mode, reason } => {
+                write!(f, "raft read mode {mode:?} denied: {reason}")
             }
             Self::Timeout(msg) => write!(f, "raft runtime timeout: {msg}"),
             Self::ShuttingDown => f.write_str("raft runtime is shutting down"),
@@ -143,6 +151,16 @@ pub struct RaftNodeConfig {
     /// Explicit, validated relay roaming policy (`Disabled` for direct LAN fast-path or
     /// `SelfHosted { relay_urls }` for NAT/WAN traversal via `mesh-relay-v1`).
     pub relay_policy: MeshRelayPolicy,
+}
+
+/// Receipt of one completed Raft read barrier (`ReadMode::Linearizable` or `ReadMode::LocalStale`).
+// r[impl molten.coordination.replicated_raft_backend]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ReadBarrierOutcome {
+    pub node_id: String,
+    pub term: u64,
+    pub mode: String,
+    pub observed_index: u64,
 }
 
 /// Receipt of one committed and locally applied client command.
