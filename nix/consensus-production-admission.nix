@@ -32,7 +32,7 @@
         declarations="$TMPDIR/declarations"
         mkdir -p "$declarations"
 
-        nickel format --check "$dir"/*.ncl "$dir"/environments/*.ncl "$dir"/fixtures/*.ncl
+        nickel format --check "$dir"/*.ncl "$dir"/environments/*.ncl "$dir"/fixtures/*.ncl "$dir"/fixtures/dynamic/*.ncl
         nickel typecheck "$dir/registration.ncl"
         nickel export --format json "$dir/registration.ncl" > "$TMPDIR/registration.json"
         jq -e '.default_decision == "deny"' "$TMPDIR/registration.json"
@@ -82,18 +82,22 @@
           fi
         done
 
-        sed -n '/^pub const PRODUCTION_EVIDENCE_CLASSES/,/^\];/p' "$kernel/engine/mod.rs" \
+        sed -n '/^pub const PRODUCTION_EVIDENCE_CLASSES/,/^\];/p' "$kernel/backend/mod.rs" \
           | rg -o '"[a-z-]+",' \
           | tr -d '",' > "$TMPDIR/rust-classes.txt"
         jq -r '.evidence_classes[]' "$TMPDIR/registration.json" > "$TMPDIR/nickel-classes.txt"
         diff "$TMPDIR/rust-classes.txt" "$TMPDIR/nickel-classes.txt"
         rg -q 'PRODUCTION_STATUS_POLICY_GATED: &str = "policy-gated-denied-production"' "$kernel/mod.rs"
         jq -r '.policy.schema' "$TMPDIR/synthetic.json" > "$TMPDIR/nickel-schema.txt"
-        rg -o 'CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA: &str = "([a-z0-9.-]+)"' -r '$1' "$kernel/engine/mod.rs" \
+        rg -o 'CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA: &str = "([a-z0-9.-]+)"' -r '$1' "$kernel/backend/mod.rs" \
           > "$TMPDIR/rust-schema.txt"
         diff "$TMPDIR/rust-schema.txt" "$TMPDIR/nickel-schema.txt"
 
-        for fixture in "$dir"/fixtures/negative-*.ncl; do
+        nickel export --format json "$dir/dynamic-declaration.ncl" > /dev/null
+        for fixture in "$dir"/fixtures/dynamic/positive-*.ncl; do
+          nickel export --format json "$fixture" > /dev/null
+        done
+        for fixture in "$dir"/fixtures/negative-*.ncl "$dir"/fixtures/dynamic/negative-*.ncl; do
           if nickel export --format json "$fixture" > /dev/null 2> "$TMPDIR/negative.stderr"; then
             echo "negative production-admission fixture unexpectedly passed: $fixture" >&2
             exit 1
