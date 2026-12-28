@@ -5,7 +5,6 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
-#[path = "parts/mod/p017/body.rs"]
 mod bounds;
 mod core;
 mod registry;

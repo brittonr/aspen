@@ -7,7 +7,6 @@ mod helpers;
 mod lan;
 #[cfg(test)]
 mod loopback;
-#[path = "parts/tests/p005/body.rs"]
 mod net;
 
 #[cfg(test)]

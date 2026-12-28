@@ -1,0 +1,136 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use super::super::*;
+use super::config::MeshPeerTarget;
+use super::config::MeshPoolConfig;
+use super::config::bind_pooled_endpoint;
+
+/// Persistent multiplexed QUIC server endpoint serving `molten/mesh-pool/2` with compact digest
+/// ACKs.
+pub struct MeshPoolServer {
+    endpoint: iroh::Endpoint,
+    local_addr: SocketAddr,
+    config: MeshPoolConfig,
+    accepted_connections: Arc<AtomicU64>,
+    frames_acked: Arc<AtomicU64>,
+}
+
+impl std::fmt::Debug for MeshPoolServer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MeshPoolServer")
+            .field("local_addr", &self.local_addr)
+            .field("relay_policy", &self.config.relay_policy)
+            .finish()
+    }
+}
+
+impl MeshPoolServer {
+    /// Bind a persistent pooled server endpoint accepting `molten/mesh-pool/2`.
+    pub async fn bind(
+        bind_addr: SocketAddr,
+        capability: EndpointCapability,
+        config: MeshPoolConfig,
+    ) -> molten_node_host::error::Result<Self> {
+        config.validate()?;
+        if !capability.permits_listener_bind(bind_addr) {
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "mesh pool server requires an explicit loopback bind or its admitted unicast bind",
+            ));
+        }
+        let endpoint = bind_pooled_endpoint(bind_addr, capability, &config, true).await?;
+        let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
+        Ok(Self {
+            endpoint,
+            local_addr,
+            config,
+            accepted_connections: Arc::new(AtomicU64::new(0)),
+            frames_acked: Arc::new(AtomicU64::new(0)),
+        })
+    }
+
+    #[must_use]
+    pub const fn local_addr(&self) -> SocketAddr {
+        self.local_addr
+    }
+
+    #[must_use]
+    pub fn endpoint_id(&self) -> iroh::EndpointId {
+        self.endpoint.id()
+    }
+
+    #[must_use]
+    pub fn target(&self) -> MeshPeerTarget {
+        MeshPeerTarget {
+            endpoint_id: self.endpoint.id(),
+            direct_addr: self.local_addr,
+            relay_urls: self.config.relay_policy.relay_urls().to_vec(),
+        }
+    }
+
+    #[must_use]
+    pub fn accepted_connections(&self) -> u64 {
+        self.accepted_connections.load(Ordering::Relaxed)
+    }
+
+    #[must_use]
+    pub fn frames_acked(&self) -> u64 {
+        self.frames_acked.load(Ordering::Relaxed)
+    }
+
+    /// Accept one persistent connection and serve up to `max_frames` multiplexed bidirectional
+    /// streams on it, returning compact 32-byte BLAKE3 digest ACKs (never echoing full payloads).
+    /// Returns the received frames in arrival order.
+    pub async fn serve_one_connection(
+        &self,
+        expected_client_id: iroh::EndpointId,
+        max_frames: usize,
+        timeout: Duration,
+    ) -> molten_node_host::error::Result<Vec<Vec<u8>>> {
+        let incoming = tokio::time::timeout(timeout, self.endpoint.accept())
+            .await
+            .map_err(|_| molten_node_host::error::Failure::invalid_harness("mesh pool server accept timed out"))?
+            .ok_or_else(|| {
+                molten_node_host::error::Failure::invalid_harness("mesh pool server closed before accept")
+            })?;
+        let connection = tokio::time::timeout(timeout, incoming)
+            .await
+            .map_err(|_| molten_node_host::error::Failure::invalid_harness("mesh pool server handshake timed out"))?
+            .map_err(error)?;
+        if connection.remote_id() != expected_client_id {
+            connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "mesh pool server refused unadmitted client endpoint",
+            ));
+        }
+        self.accepted_connections.fetch_add(1, Ordering::Relaxed);
+
+        let mut received_frames = Vec::with_capacity(max_frames.min(128));
+        for _ in 0..max_frames {
+            let (mut send, mut receive) = match tokio::time::timeout(timeout, connection.accept_bi()).await {
+                Ok(Ok(pair)) => pair,
+                Ok(Err(_closed)) => break,
+                Err(_) => break,
+            };
+            let payload = read_bounded_frame(&mut receive, self.config.max_frame_bytes, self.config.io_timeout).await?;
+            let compact_ack = compute_compact_digest_ack(&payload);
+            write_bounded_frame(&mut send, &compact_ack, COMPACT_DIGEST_ACK_BYTES as u64, self.config.io_timeout)
+                .await?;
+            self.frames_acked.fetch_add(1, Ordering::Relaxed);
+            received_frames.push(payload);
+        }
+        // Wait for the client to finish reading the final ACK and close or rotate the connection
+        // so dropping `connection` never aborts an in-flight ACK stream.
+        let _ = tokio::time::timeout(timeout, connection.closed()).await;
+        Ok(received_frames)
+    }
+
+    /// Drop/close all active connections by closing this server endpoint gracefully.
+    pub async fn close(self) {
+        self.endpoint.close().await;
+    }
+}

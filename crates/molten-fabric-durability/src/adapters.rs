@@ -21,45 +21,20 @@ use redb::ReadableTable;
 
 use super::*;
 
-#[path = "parts/adapters/codec/driver.rs"]
-mod driver;
-#[path = "parts/adapters/redb/group_commit.rs"]
-mod group_commit;
-#[path = "parts/adapters/codec/logcodec.rs"]
-mod logcodec;
-#[path = "parts/adapters/redb/persist.rs"]
-mod persist;
-#[path = "parts/adapters/codec/publish.rs"]
-mod publish;
-#[path = "parts/adapters/redb/reconcile.rs"]
-mod reconcile;
-#[path = "parts/adapters/redb/reopen.rs"]
-mod reopen;
-#[path = "parts/adapters/codec/simulated.rs"]
-mod simulated;
-#[path = "parts/adapters/redb/storage.rs"]
-mod storage;
-#[path = "parts/adapters/redb/types.rs"]
-mod types;
-#[path = "parts/adapters/codec/wire.rs"]
-mod wire;
+mod codec;
+mod store;
 
-pub use self::group_commit::DurableHardState;
-pub use self::group_commit::GroupCommitBatch;
-pub use self::group_commit::GroupCommitReceipt;
-use self::logcodec::*;
-use self::persist::*;
-pub use self::publish::PublicationIoFactory;
-pub use self::publish::PublicationSource;
-use self::publish::*;
-pub use self::reconcile::DatabaseSource;
-pub use self::reconcile::ReconciliationReference;
-pub use self::reconcile::RedbBackendFactory;
-pub use self::reconcile::ReopenFailure;
-use self::reconcile::*;
-use self::simulated::*;
-pub use self::types::RedbDurableStateAdapter;
-pub use self::types::SimulatedDurableStateAdapter;
-pub use self::types::SimulatedFault;
-use self::types::*;
-use self::wire::*;
+pub use self::codec::PublicationIoFactory;
+pub use self::codec::PublicationSource;
+use self::codec::*;
+pub use self::store::DatabaseSource;
+pub use self::store::DurableHardState;
+pub use self::store::GroupCommitBatch;
+pub use self::store::GroupCommitReceipt;
+pub use self::store::ReconciliationReference;
+pub use self::store::RedbBackendFactory;
+pub use self::store::RedbDurableStateAdapter;
+pub use self::store::ReopenFailure;
+pub use self::store::SimulatedDurableStateAdapter;
+pub use self::store::SimulatedFault;
+use self::store::*;

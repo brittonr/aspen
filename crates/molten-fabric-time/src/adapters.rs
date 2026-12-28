@@ -1,11 +1,7 @@
 // r[impl molten.modularity.fabric_boundary.adapters]
-#[path = "parts/adapters/p000/body.rs"]
 mod clocks;
-#[path = "parts/adapters/p002/body.rs"]
 mod faults;
-#[path = "parts/adapters/p003/body.rs"]
 mod schedulers;
-#[path = "parts/adapters/p001/body.rs"]
 mod virtualclock;
 
 use std::io::Read;

@@ -37,7 +37,7 @@ selector = "content_store_adapter::live_object::live"
 prerequisite = "checksum-pinned disposable SeaweedFS S3 endpoint started by the workflow"
 
 [[test]]
-path = "src/content_store_adapter/live/parts/object_contracts.rs"
+path = "src/content_store_adapter/live/object/contracts.rs"
 test = "live_command_conformance_emits_canonical_receipt"
 category = "local-s3-endpoint"
 disposition = "rail"
@@ -83,7 +83,7 @@ disposition = "environment-blocked"
 prerequisite = "guarded OnixOS kernel capture output retained outside the repository"
 
 [[test]]
-path = "crates/molten-fabric-transport/src/cross_process/parts/tests/p005/body.rs"
+path = "crates/molten-fabric-transport/src/cross_process/tests/net/tests.rs"
 test = "admitted_unicast_bind_binds_serves_and_records_its_admission"
 category = "routed-host-address"
 disposition = "environment-blocked"

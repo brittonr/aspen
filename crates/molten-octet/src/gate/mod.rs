@@ -13,9 +13,7 @@ use self::validation::findings;
 use self::validation::receipts;
 use self::validation::source_gate;
 use self::validation::workspace;
-#[path = "../parts/gate/p002/body.rs"]
 mod evaluate;
-#[path = "../parts/gate/p009/body.rs"]
 mod helpers;
 
 pub use self::baseline::*;
