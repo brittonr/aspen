@@ -43,7 +43,7 @@
       flake = false;
     };
     mantle-wasm-verifier-src = {
-      url = "github:OnixResearch/mantle/e051ce408dc06629d8eb819c3696eaf38faff90f";
+      url = "github:OnixResearch/mantle/4a93b2d23cf29cf03ca308037c2b87a886591563";
       flake = false;
     };
     artifact-src = {
@@ -342,7 +342,7 @@
             )
             "Molten hardened Wasmtime Cargo/Nix source identity, package set, license, or completed publication drifted";
           hardened-wasmtime-src;
-        mantleWasmVerifierRevision = "e051ce408dc06629d8eb819c3696eaf38faff90f";
+        mantleWasmVerifierRevision = "4a93b2d23cf29cf03ca308037c2b87a886591563";
         mantleWasmVerifierRepository = "https://github.com/OnixResearch/mantle.git";
         mantleWasmVerifierDependency = artifactRootDependencies.mantle-wasm-consumer-verifier;
         mantleWasmVerifierExpectedLockSource = "git+${mantleWasmVerifierRepository}?rev=${mantleWasmVerifierRevision}#${mantleWasmVerifierRevision}";

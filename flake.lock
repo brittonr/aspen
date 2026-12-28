@@ -936,17 +936,17 @@
     "mantle-wasm-verifier-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798490910,
-        "narHash": "sha256-PMdQExYlz0+8fqt3uoUYY5ZveeTZ235mjaBLKbGPAKg=",
+        "lastModified": 1798492421,
+        "narHash": "sha256-gaQZuNbq7uhgPMKCRQWmLiOQF5CmOOqQHMusB3oq+LI=",
         "owner": "OnixResearch",
         "repo": "mantle",
-        "rev": "e051ce408dc06629d8eb819c3696eaf38faff90f",
+        "rev": "4a93b2d23cf29cf03ca308037c2b87a886591563",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "mantle",
-        "rev": "e051ce408dc06629d8eb819c3696eaf38faff90f",
+        "rev": "4a93b2d23cf29cf03ca308037c2b87a886591563",
         "type": "github"
       }
     },
