@@ -10,13 +10,6 @@ use crate::vocab::*;
 
 const GATES: &str = "retention GC plan gates";
 
-fn push_gate(
-    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
-    gate: PlanGate,
-) -> crate::failure::Result<()> {
-    push_bounded(gates, gate, MAX_REFS, GATES)
-}
-
 /// `base` plus every note whose flag is set, sorted and deduplicated.
 fn sorted_notes(base: &[String], notes: &[(bool, &str)], label: &str) -> crate::failure::Result<Vec<String>> {
     let mut diagnostics = base.to_vec();
@@ -42,22 +35,18 @@ pub fn plan_gates(
     index: &crate::holds::reach::ReferenceIndex,
 ) -> crate::failure::Result<Vec<PlanGate>> {
     let mut gates = Vec::new();
-    push_access_gates(&mut gates, inputs)?;
-    push_index_gates(&mut gates, inputs, index)?;
-    push_external_gates(&mut gates, inputs)?;
+    for gate in access_gates(inputs)?.into_iter().chain(index_gates(inputs, index)?).chain(external_gates(inputs)?) {
+        push_bounded(&mut gates, gate, MAX_REFS, GATES)?;
+    }
     Ok(gates)
 }
 
-fn push_access_gates(
-    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
-    inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
-) -> crate::failure::Result<()> {
+fn access_gates(inputs: &crate::sweep::barrier::muster::GateInputs<'_>) -> crate::failure::Result<[PlanGate; 4]> {
     let evidence = inputs.input.evidence;
     let admissions = &inputs.admissions;
     let is_destructive = is_destructive_action(inputs.input.action);
-    push_gate(gates, requester_gate(evidence.requester_ref.as_deref())?)?;
-    push_gate(
-        gates,
+    Ok([
+        requester_gate(evidence.requester_ref.as_deref())?,
         plan_gate(PlanGateBuildInput {
             name: "policy",
             is_required: true,
@@ -69,9 +58,6 @@ fn push_access_gates(
                 "retention-policy-missing",
             )?,
         })?,
-    )?;
-    push_gate(
-        gates,
         plan_gate(PlanGateBuildInput {
             name: "authority",
             is_required: is_destructive,
@@ -83,9 +69,6 @@ fn push_access_gates(
                 "delete-authority-missing",
             )?,
         })?,
-    )?;
-    push_gate(
-        gates,
         plan_gate(PlanGateBuildInput {
             name: "supporting-evidence",
             is_required: is_destructive,
@@ -97,14 +80,13 @@ fn push_access_gates(
                 "retention-evidence-missing",
             )?,
         })?,
-    )
+    ])
 }
 
-fn push_index_gates(
-    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
+fn index_gates(
     inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
     index: &crate::holds::reach::ReferenceIndex,
-) -> crate::failure::Result<()> {
+) -> crate::failure::Result<[PlanGate; 2]> {
     let evidence = inputs.input.evidence;
     let is_complete = evidence.is_reference_index_complete;
     let diagnostics = sorted_notes(
@@ -115,8 +97,7 @@ fn push_index_gates(
         ],
         "retention GC plan reference-index diagnostics",
     )?;
-    push_gate(
-        gates,
+    Ok([
         plan_gate(PlanGateBuildInput {
             name: "reference-index",
             is_required: is_complete,
@@ -124,21 +105,19 @@ fn push_index_gates(
             admitted_refs: &inputs.admissions.reference_index.admitted_refs,
             diagnostics,
         })?,
-    )?;
-    push_gate(gates, local_gate(inputs, index)?)
+        local_gate(inputs, index)?,
+    ])
 }
 
-fn push_external_gates(
-    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
-    inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
-) -> crate::failure::Result<()> {
+fn external_gates(inputs: &crate::sweep::barrier::muster::GateInputs<'_>) -> crate::failure::Result<[PlanGate; 3]> {
     let evidence = inputs.input.evidence;
     let is_destructive = is_destructive_action(inputs.input.action);
     let has_remotes = !evidence.remote_refs.is_empty();
     let has_peers = !evidence.remote_peer_refs.is_empty();
     let is_clearance_missing = evidence.remote_clearance_refs.is_empty();
-    push_gate(
-        gates,
+    let has_missing_refs = is_destructive && has_remotes && is_clearance_missing;
+    let has_missing_peers = is_destructive && has_peers && is_clearance_missing;
+    Ok([
         plan_gate(PlanGateBuildInput {
             name: "remote-gc",
             is_required: is_destructive && has_remotes,
@@ -150,11 +129,6 @@ fn push_external_gates(
                 "remote-gc-evidence-missing",
             )?,
         })?,
-    )?;
-    let has_missing_refs = is_destructive && has_remotes && is_clearance_missing;
-    let has_missing_peers = is_destructive && has_peers && is_clearance_missing;
-    push_gate(
-        gates,
         plan_gate(PlanGateBuildInput {
             name: "remote-clearance",
             is_required: is_destructive && (has_remotes || has_peers),
@@ -166,9 +140,6 @@ fn push_external_gates(
                 "retention GC plan remote-clearance diagnostics",
             )?,
         })?,
-    )?;
-    push_gate(
-        gates,
         plan_gate(PlanGateBuildInput {
             name: "evidence-only-boundary",
             is_required: false,
@@ -176,7 +147,7 @@ fn push_external_gates(
             admitted_refs: &[],
             diagnostics: Vec::new(),
         })?,
-    )
+    ])
 }
 
 fn requester_gate(requester_ref: Option<&str>) -> crate::failure::Result<PlanGate> {

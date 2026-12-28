@@ -57,14 +57,17 @@ pub(crate) fn decimal(integer: &molten_preserves_core::model::signed::PackedInte
         return value.to_string();
     }
     let is_negative = integer.is_negative();
-    let mut magnitude = integer.as_be_bytes().to_vec();
-    if is_negative {
-        negate(&mut magnitude);
-    }
+    let mut magnitude = if is_negative {
+        negate(integer.as_be_bytes())
+    } else {
+        integer.as_be_bytes().to_vec()
+    };
     // Each byte contributes fewer than three decimal digits; one more slot holds the sign.
     let mut digits = Vec::with_capacity(magnitude.len().saturating_mul(3).saturating_add(1));
     while magnitude.iter().any(|byte| *byte != 0) {
-        digits.push(char::from(b'0' + divide_by_ten(&mut magnitude)));
+        let (quotient, remainder) = divide_by_ten(&magnitude);
+        magnitude = quotient;
+        digits.push(char::from(b'0' + remainder));
     }
     if is_negative {
         digits.push('-');
@@ -72,31 +75,34 @@ pub(crate) fn decimal(integer: &molten_preserves_core::model::signed::PackedInte
     digits.iter().rev().collect()
 }
 
-/// Two's-complement negation in place: invert every bit, then add one.
-fn negate(bytes: &mut [u8]) {
+/// Two's-complement negation: invert every bit, then add one.
+fn negate(bytes: &[u8]) -> Vec<u8> {
+    let mut negated = bytes.to_vec();
     let mut has_carry = true;
-    for byte in bytes.iter_mut().rev() {
+    for byte in negated.iter_mut().rev() {
         let (sum, is_overflow) = (!*byte).overflowing_add(u8::from(has_carry));
         *byte = sum;
         has_carry = is_overflow;
     }
+    negated
 }
 
-/// Divides a big-endian magnitude by ten in place and returns the remainder.
+/// Divides a big-endian magnitude by ten and returns `(quotient, remainder)`.
 ///
 /// The running remainder is a decimal digit, so each partial dividend is at most `9 * 256 + 255`,
 /// its quotient at most 255 and its remainder at most 9: both fit the low byte of the `u16`, whose
 /// high byte is always zero.
-fn divide_by_ten(bytes: &mut [u8]) -> u8 {
+fn divide_by_ten(bytes: &[u8]) -> (Vec<u8>, u8) {
+    let mut quotient_bytes = Vec::with_capacity(bytes.len());
     let mut remainder = 0_u8;
-    for byte in bytes.iter_mut() {
-        let dividend = u16::from_be_bytes([remainder, *byte]);
+    for &byte in bytes {
+        let dividend = u16::from_be_bytes([remainder, byte]);
         let [_, quotient] = (dividend / 10).to_be_bytes();
         let [_, digit] = (dividend % 10).to_be_bytes();
-        *byte = quotient;
+        quotient_bytes.push(quotient);
         remainder = digit;
     }
-    remainder
+    (quotient_bytes, remainder)
 }
 
 #[cfg(test)]

@@ -74,11 +74,7 @@ fn has_required_remote_refs(evidence: &crate::screen::dossier::DestructiveEviden
         && has_all_refs(&evidence.remote_peer_refs, &set.remote_clearance.peer_refs)
 }
 
-fn collect_outputs(
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-    admitted_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
-    set: AdmitSet,
-) -> crate::failure::Result<()> {
+fn collect_outputs(mut diagnostics: Vec<String>, set: AdmitSet) -> crate::failure::Result<(Vec<String>, Vec<String>)> {
     let notes = [
         set.policy.diagnostics,
         set.authority.diagnostics,
@@ -88,7 +84,7 @@ fn collect_outputs(
         set.remote_clearance.diagnostics,
     ];
     for note in notes.into_iter().flatten() {
-        push_note(diagnostics, note, "retention admission diagnostics")?;
+        push_note(&mut diagnostics, note, "retention admission diagnostics")?;
     }
     let refs = [
         set.policy.admitted_refs,
@@ -98,10 +94,11 @@ fn collect_outputs(
         set.remote_gc.admitted_refs,
         set.remote_clearance.admitted_refs,
     ];
+    let mut admitted_refs = Vec::new();
     for reference in refs.into_iter().flatten() {
-        push_bounded(admitted_refs, reference, MAX_REFS, "retention admitted refs")?;
+        push_bounded(&mut admitted_refs, reference, MAX_REFS, "retention admitted refs")?;
     }
-    Ok(())
+    Ok((diagnostics, admitted_refs))
 }
 
 /// Admits the cited evidence of a destructive action against its object and action scope.
@@ -116,8 +113,7 @@ pub fn admit_destructive_evidence<S: crate::port::Store + ?Sized>(
     validate_name(input.object_kind, "retention admission object kind")?;
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
-    let mut diagnostics = crate::screen::dossier::destructive_evidence_diagnostics(evidence, input.action)?;
-    let mut admitted_refs = Vec::new();
+    let initial_diagnostics = crate::screen::dossier::destructive_evidence_diagnostics(evidence, input.action)?;
     let scope = AdmissionScope {
         requester_ref: evidence.requester_ref.as_deref(),
         object_ref: input.object_ref,
@@ -133,7 +129,7 @@ pub fn admit_destructive_evidence<S: crate::port::Store + ?Sized>(
         && !set.supporting.admitted_refs.is_empty()
         && (!evidence.is_reference_index_complete || !set.reference_index.admitted_refs.is_empty())
         && has_remote_refs;
-    collect_outputs(&mut diagnostics, &mut admitted_refs, set)?;
+    let (diagnostics, admitted_refs) = collect_outputs(initial_diagnostics, set)?;
     Ok(DestructiveAdmission {
         decision: pass_or_deny(diagnostics.is_empty()).to_string(),
         diagnostics,

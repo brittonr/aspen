@@ -124,9 +124,9 @@ pub fn resolve_backed(input: &BackedInput) -> Result<Resolved> {
     validate_ref(&input.identity_ref, "node profile identity ref")?;
     validate_checked(&input.profile)?;
     validate_overrides(&input.overrides)?;
-    let mut diagnostics = Vec::new();
-    collect_checked_diagnostics(&input.profile, &mut diagnostics);
-    let accepted_overrides = collect_override_diagnostics(&input.profile, &input.overrides, &mut diagnostics);
+    let mut diagnostics = collect_checked_diagnostics(&input.profile);
+    let (accepted_overrides, override_diagnostics) = collect_override_diagnostics(&input.profile, &input.overrides);
+    diagnostics.extend(override_diagnostics);
     let effective = effective(&input.profile, &input.overrides);
     let config_value = node_config_value(&ConfigValueInput {
         identity_ref: &input.identity_ref,

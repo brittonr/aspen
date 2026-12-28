@@ -62,7 +62,7 @@ pub fn turn_transition_input_ref(
     canonical_hash(&turn_transition_input_value(before, turn, after, outcome))
 }
 
-fn apply_action(after: &mut RuntimeSnapshot, action: &TurnAction) {
+fn apply_action(mut after: RuntimeSnapshot, action: &TurnAction) -> RuntimeSnapshot {
     match action {
         TurnAction::Send(message) => {
             after.messages.insert(message.clone());
@@ -82,25 +82,23 @@ fn apply_action(after: &mut RuntimeSnapshot, action: &TurnAction) {
         TurnAction::FacetCreate(facet) => {
             after.facets.insert(facet.facet_id.clone(), facet.clone());
         }
-        TurnAction::FacetStop(facet_id) => stop_facet(after, facet_id),
+        TurnAction::FacetStop(facet_id) => return stop_facet(after, facet_id),
     }
+    after
 }
 
-fn stop_facet(after: &mut RuntimeSnapshot, facet_id: &str) {
+fn stop_facet(mut after: RuntimeSnapshot, facet_id: &str) -> RuntimeSnapshot {
     if let Some(facet) = after.facets.get_mut(facet_id) {
         facet.state = RuntimeFacetState::Stopped;
     }
     after.assertions.retain(|assertion| assertion.facet.as_deref() != Some(facet_id));
     after.observers.retain(|observer| observer.facet.as_deref() != Some(facet_id));
+    after
 }
 
 // r[impl molten.runtime_state_machine_proof.turn_commit_delta]
 pub fn committed_turn_snapshot(before: &RuntimeSnapshot, turn: &PendingTurn) -> RuntimeSnapshot {
-    let mut after = before.clone();
-    for action in &turn.actions {
-        apply_action(&mut after, action);
-    }
-    after
+    turn.actions.iter().fold(before.clone(), apply_action)
 }
 
 // r[impl molten.runtime_state_machine_proof.turn_rollback_no_mutation]

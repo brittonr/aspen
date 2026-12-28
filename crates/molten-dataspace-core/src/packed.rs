@@ -43,7 +43,9 @@ fn integer_decimal(integer: &PackedInteger) -> String {
     };
     let mut digits = Vec::with_capacity(magnitude.len().saturating_mul(3));
     while magnitude.iter().any(|byte| *byte != 0) {
-        digits.push(divide_by_ten(&mut magnitude));
+        let (quotient, digit) = divide_by_ten(&magnitude);
+        magnitude = quotient;
+        digits.push(digit);
     }
     if digits.is_empty() {
         digits.push(b'0');
@@ -68,16 +70,17 @@ fn twos_complement_negate(bytes: &[u8]) -> Vec<u8> {
     negated
 }
 
-/// Divides a big-endian magnitude by ten in place and returns the remainder as an ASCII digit.
-fn divide_by_ten(magnitude: &mut [u8]) -> u8 {
+/// Divides a big-endian magnitude by ten and returns `(quotient, ascii_digit)`.
+fn divide_by_ten(magnitude: &[u8]) -> (Vec<u8>, u8) {
+    let mut quotient = Vec::with_capacity(magnitude.len());
     let mut remainder = 0_u16;
-    for byte in magnitude.iter_mut() {
-        let current = (remainder << 8) | u16::from(*byte);
+    for &byte in magnitude {
+        let current = (remainder << 8) | u16::from(byte);
         // `remainder < 10`, so `current < 2560` and the quotient fits one byte.
-        *byte = low_byte(current / 10);
+        quotient.push(low_byte(current / 10));
         remainder = current % 10;
     }
-    b'0' + low_byte(remainder)
+    (quotient, b'0' + low_byte(remainder))
 }
 
 /// The low byte of `value`, which the caller keeps below 256.

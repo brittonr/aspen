@@ -1,8 +1,6 @@
 //! Profile diagnostics and the override policy: which overrides a tier accepts, and the effective
 //! profile they produce.
 
-use molten_preserves_core::bounded::*;
-
 use super::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -10,69 +8,74 @@ use crate::prelude::*;
 
 /// Diagnostics on the checked profile itself: runtime Nickel evaluation, a tampered profile ref and
 /// unsupported or missing adapters.
-pub(super) fn collect_checked_diagnostics(profile: &Checked, diagnostics: &mut impl VecSink<String>) {
+pub(super) fn collect_checked_diagnostics(profile: &Checked) -> Vec<String> {
+    let mut diagnostics = Vec::new();
     if profile.source_kind == SOURCE_KIND_NICKEL_SOURCE {
-        diagnostics.push_item("runtime-nickel-evaluation-denied:startup-consumes-checked-exports".to_string());
+        diagnostics.push("runtime-nickel-evaluation-denied:startup-consumes-checked-exports".to_string());
     }
     if let Some(actual) = profile.actual_profile_ref.as_ref()
         && actual != &profile.profile_ref
     {
-        diagnostics.push_item(format!("profile-ref-mismatch:expected={}:actual={actual}", profile.profile_ref));
+        diagnostics.push(format!("profile-ref-mismatch:expected={}:actual={actual}", profile.profile_ref));
     }
-    collect_adapter_diagnostics(&profile.adapters, diagnostics);
+    diagnostics.extend(collect_adapter_diagnostics(&profile.adapters));
+    diagnostics
 }
 
-fn collect_adapter_diagnostics(adapters: &[AdapterBinding], diagnostics: &mut impl VecSink<String>) {
+fn collect_adapter_diagnostics(adapters: &[AdapterBinding]) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(adapters.len().saturating_add(REQUIRED_RUNTIME_ADAPTERS.len()));
     for adapter in adapters {
         if !REQUIRED_RUNTIME_ADAPTERS.contains(&adapter.name.as_str()) {
-            diagnostics.push_item(format!("unsupported-node-adapter-profile:{}", adapter.name));
+            diagnostics.push(format!("unsupported-node-adapter-profile:{}", adapter.name));
         }
     }
     for required in REQUIRED_RUNTIME_ADAPTERS {
         if !adapters.iter().any(|adapter| adapter.name == *required) {
-            diagnostics.push_item(format!("missing-required-node-adapter:{required}"));
+            diagnostics.push(format!("missing-required-node-adapter:{required}"));
         }
     }
+    diagnostics
 }
 
-/// Records each accepted override and denies the rest; returns the accepted overrides.
-pub(super) fn collect_override_diagnostics(
-    profile: &Checked,
-    overrides: &Overrides,
-    diagnostics: &mut impl VecSink<String>,
-) -> Vec<String> {
+/// Records each accepted override and denies the rest; returns `(accepted, diagnostics)`.
+pub(super) fn collect_override_diagnostics(profile: &Checked, overrides: &Overrides) -> (Vec<String>, Vec<String>) {
     let mut accepted = Vec::new();
+    let mut diagnostics = Vec::new();
     if let Some(state_root_ref) = overrides.state_root_ref.as_ref() {
-        decide_override(profile, (OVERRIDE_STATE_ROOT_REF, state_root_ref), diagnostics, &mut accepted);
+        match decide_override(profile, (OVERRIDE_STATE_ROOT_REF, state_root_ref)) {
+            Ok(note) => accepted.push(note),
+            Err(note) => diagnostics.push(note),
+        }
     }
     if let Some(adapters) = overrides.adapters.as_ref() {
         let value = adapter_override_text(adapters);
-        decide_override(profile, (OVERRIDE_ADAPTER_REFS, &value), diagnostics, &mut accepted);
+        match decide_override(profile, (OVERRIDE_ADAPTER_REFS, &value)) {
+            Ok(note) => accepted.push(note),
+            Err(note) => diagnostics.push(note),
+        }
         if profile.tier == TIER_RELEASE {
-            collect_adapter_diagnostics(adapters, diagnostics);
+            diagnostics.extend(collect_adapter_diagnostics(adapters));
         }
     }
     if let Some(policy_refs) = overrides.policy_refs.as_ref() {
         let value = policy_refs.join(",");
-        decide_override(profile, (OVERRIDE_POLICY_REFS, &value), diagnostics, &mut accepted);
+        match decide_override(profile, (OVERRIDE_POLICY_REFS, &value)) {
+            Ok(note) => accepted.push(note),
+            Err(note) => diagnostics.push(note),
+        }
         if profile.tier == TIER_RELEASE && policy_refs.is_empty() {
-            diagnostics.push_item("denied-release-invariant-override:policy-refs-empty".to_string());
+            diagnostics.push("denied-release-invariant-override:policy-refs-empty".to_string());
         }
     }
-    accepted
+    (accepted, diagnostics)
 }
 
 /// Accepts the `(field, value)` override when the profile allows it, and denies it otherwise.
-fn decide_override(
-    profile: &Checked,
-    (field, value): (&str, &str),
-    diagnostics: &mut impl VecSink<String>,
-    accepted: &mut impl VecSink<String>,
-) {
+fn decide_override(profile: &Checked, (field, value): (&str, &str)) -> core::result::Result<String, String> {
     if allows_override(profile, field) {
-        accepted.push_item(format!("accepted-override:{field}={value}"));
+        Ok(format!("accepted-override:{field}={value}"))
     } else {
-        diagnostics.push_item(format!("denied-profile-override:{field}"));
+        Err(format!("denied-profile-override:{field}"))
     }
 }
 

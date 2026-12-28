@@ -62,8 +62,7 @@ pub fn parse_verifying_key_id(raw: &str) -> Result<ed25519_dalek::VerifyingKey, 
             hex_part.len()
         )));
     }
-    let mut bytes = [0u8; 32];
-    decode_lowercase_hex_into(hex_part, &mut bytes)
+    let bytes: [u8; 32] = decode_lowercase_hex_array(hex_part)
         .map_err(|detail| RisingTideError::InvalidSignerKeyId(alloc::string::String::from(detail)))?;
     ed25519_dalek::VerifyingKey::from_bytes(&bytes)
         .map_err(|error| RisingTideError::InvalidSignerKeyId(alloc::format!("{error}")))
@@ -114,8 +113,7 @@ pub(super) fn verify_ed25519_strict(
             signature_hex.len()
         )));
     }
-    let mut sig_bytes = [0u8; 64];
-    decode_lowercase_hex_into(signature_hex, &mut sig_bytes)
+    let sig_bytes: [u8; 64] = decode_lowercase_hex_array(signature_hex)
         .map_err(|detail| RisingTideError::InvalidSignature(alloc::string::String::from(detail)))?;
     let signature = ed25519_dalek::Signature::from_bytes(&sig_bytes);
     key.verify_strict(payload, &signature)
@@ -166,26 +164,31 @@ pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), Risin
     Ok(())
 }
 
-pub(super) fn push_len_prefixed_str(buf: &mut alloc::vec::Vec<u8>, value: &str) {
+pub(super) fn push_len_prefixed_str(mut buf: alloc::vec::Vec<u8>, value: &str) -> alloc::vec::Vec<u8> {
     buf.extend_from_slice(&(value.len() as u64).to_le_bytes());
     buf.extend_from_slice(value.as_bytes());
+    buf
 }
 
-pub(super) fn push_opt_str(buf: &mut alloc::vec::Vec<u8>, value: Option<&str>) {
+pub(super) fn push_opt_str(mut buf: alloc::vec::Vec<u8>, value: Option<&str>) -> alloc::vec::Vec<u8> {
     match value {
-        None => buf.push(0u8),
+        None => {
+            buf.push(0u8);
+            buf
+        }
         Some(text) => {
             buf.push(1u8);
-            push_len_prefixed_str(buf, text);
+            push_len_prefixed_str(buf, text)
         }
     }
 }
 
-pub(super) fn push_str_slice(buf: &mut alloc::vec::Vec<u8>, values: &[alloc::string::String]) {
+pub(super) fn push_str_slice(mut buf: alloc::vec::Vec<u8>, values: &[alloc::string::String]) -> alloc::vec::Vec<u8> {
     buf.extend_from_slice(&(values.len() as u64).to_le_bytes());
     for item in values {
-        push_len_prefixed_str(buf, item);
+        buf = push_len_prefixed_str(buf, item);
     }
+    buf
 }
 
 pub(super) fn encode_hex(bytes: &[u8]) -> alloc::string::String {
@@ -198,17 +201,18 @@ pub(super) fn encode_hex(bytes: &[u8]) -> alloc::string::String {
     out
 }
 
-fn decode_lowercase_hex_into(hex: &str, out: &mut [u8]) -> Result<(), &'static str> {
+fn decode_lowercase_hex_array<const N: usize>(hex: &str) -> Result<[u8; N], &'static str> {
     let bytes = hex.as_bytes();
-    if bytes.len() != out.len() * 2 {
+    if bytes.len() != N * 2 {
         return Err("unexpected hex length");
     }
+    let mut out = [0u8; N];
     for (index, slot) in out.iter_mut().enumerate() {
         let high = decode_lowercase_nibble(bytes[index * 2])?;
         let low = decode_lowercase_nibble(bytes[index * 2 + 1])?;
         *slot = (high << 4) | low;
     }
-    Ok(())
+    Ok(out)
 }
 
 fn decode_lowercase_nibble(byte: u8) -> Result<u8, &'static str> {

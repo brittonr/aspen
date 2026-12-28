@@ -39,15 +39,14 @@ impl HardwareBreakGlass {
     pub fn canonical_signing_payload(&self) -> alloc::vec::Vec<u8> {
         let mut buf = alloc::vec::Vec::with_capacity(256);
         buf.extend_from_slice(RISING_TIDE_BREAK_GLASS_SIGNING_DOMAIN);
-        push_len_prefixed_str(&mut buf, &self.schema);
-        push_len_prefixed_str(&mut buf, &self.candidate_generation_blake3);
-        push_len_prefixed_str(&mut buf, &self.approver_kind);
-        push_len_prefixed_str(&mut buf, &self.reason);
-        push_str_slice(&mut buf, &self.non_claims);
+        buf = push_len_prefixed_str(buf, &self.schema);
+        buf = push_len_prefixed_str(buf, &self.candidate_generation_blake3);
+        buf = push_len_prefixed_str(buf, &self.approver_kind);
+        buf = push_len_prefixed_str(buf, &self.reason);
+        buf = push_str_slice(buf, &self.non_claims);
         buf.extend_from_slice(&self.issued_at_unix_secs.to_le_bytes());
         buf.extend_from_slice(&self.expires_at_unix_secs.to_le_bytes());
-        push_len_prefixed_str(&mut buf, &self.signer_key_id);
-        buf
+        push_len_prefixed_str(buf, &self.signer_key_id)
     }
 
     pub fn validate_fields(&self) -> Result<(), RisingTideError> {

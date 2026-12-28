@@ -33,13 +33,14 @@ pub fn apply_outcome<S: crate::port::Store + ?Sized>(
     })
 }
 
-fn push_apply_diagnostic(
-    notes: &mut impl molten_preserves_core::bounded::VecSink<String>,
+fn append_apply_diagnostic(
+    mut notes: Vec<String>,
     note: &str,
     details: &[String],
-) -> crate::failure::Result<()> {
-    push_bounded(notes, note.to_string(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)?;
-    extend_bounded(notes, details.iter().cloned(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)
+) -> crate::failure::Result<Vec<String>> {
+    push_bounded(&mut notes, note.to_string(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)?;
+    extend_bounded(&mut notes, details.iter().cloned(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)?;
+    Ok(notes)
 }
 
 fn apply_diagnostics(
@@ -49,20 +50,21 @@ fn apply_diagnostics(
 ) -> crate::failure::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if original.decision != "pass" {
-        push_apply_diagnostic(&mut diagnostics, "retention-gc-apply-plan-not-pass", &original.diagnostics)?;
+        diagnostics = append_apply_diagnostic(diagnostics, "retention-gc-apply-plan-not-pass", &original.diagnostics)?;
     }
     if recomputed.plan_ref != original.plan_ref {
-        push_apply_diagnostic(&mut diagnostics, "retention-gc-apply-plan-drift", &[])?;
+        diagnostics = append_apply_diagnostic(diagnostics, "retention-gc-apply-plan-drift", &[])?;
     }
     if recomputed.decision != "pass" {
-        push_apply_diagnostic(
-            &mut diagnostics,
+        diagnostics = append_apply_diagnostic(
+            diagnostics,
             "retention-gc-apply-recomputed-plan-not-pass",
             &recomputed.diagnostics,
         )?;
     }
     if admission.decision != "pass" {
-        push_apply_diagnostic(&mut diagnostics, "retention-gc-apply-admission-not-pass", &admission.diagnostics)?;
+        diagnostics =
+            append_apply_diagnostic(diagnostics, "retention-gc-apply-admission-not-pass", &admission.diagnostics)?;
     }
     diagnostics.sort();
     diagnostics.dedup();
@@ -93,8 +95,8 @@ fn apply_success_outcome<S: crate::port::Store + ?Sized>(
     })?;
     let mut diagnostics = Vec::new();
     if evaluation.receipt.decision != "pass" {
-        push_apply_diagnostic(
-            &mut diagnostics,
+        diagnostics = append_apply_diagnostic(
+            diagnostics,
             "retention-gc-apply-retention-receipt-not-pass",
             &evaluation.receipt.diagnostics,
         )?;

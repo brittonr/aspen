@@ -62,11 +62,11 @@ impl<V> Run<V> {
             suite_ref: self.suite_ref,
             suite_value: map(self.suite_value)?,
             report_ref: self.report_ref,
-            lifecycle_receipts: map_all(self.lifecycle_receipts, &mut map)?,
-            statuses: map_all(self.statuses, &mut map)?,
-            readiness_assertions: map_all(self.readiness_assertions, &mut map)?,
-            replay_identities: map_all(self.replay_identities, &mut map)?,
-            turn_contexts: map_all(self.turn_contexts, &mut map)?,
+            lifecycle_receipts: self.lifecycle_receipts.into_iter().map(&mut map).collect::<Result<Vec<_>, _>>()?,
+            statuses: self.statuses.into_iter().map(&mut map).collect::<Result<Vec<_>, _>>()?,
+            readiness_assertions: self.readiness_assertions.into_iter().map(&mut map).collect::<Result<Vec<_>, _>>()?,
+            replay_identities: self.replay_identities.into_iter().map(&mut map).collect::<Result<Vec<_>, _>>()?,
+            turn_contexts: self.turn_contexts.into_iter().map(&mut map).collect::<Result<Vec<_>, _>>()?,
             value: map(self.value)?,
         })
     }
@@ -78,8 +78,4 @@ pub struct Replay {
     pub expected_report_ref: String,
     pub actual_report_ref: String,
     pub decision: String,
-}
-
-fn map_all<V, W, E>(values: Vec<V>, map: &mut impl FnMut(V) -> Result<W, E>) -> Result<Vec<W>, E> {
-    values.into_iter().map(map).collect()
 }

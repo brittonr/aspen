@@ -129,21 +129,15 @@ pub fn evaluate_world_promotion_with_trusted_keys(
         return verdict;
     }
 
-    let latest_by_slot = select_latest_promotion_slots(
-        receipts,
-        candidate_gen,
-        expected_repo_revs,
-        now_unix_secs,
-        trusted_pubkeys,
-        &mut verdict.rejected_receipts,
-    );
+    let (latest_by_slot, initial_rejected) =
+        select_latest_promotion_slots(receipts, candidate_gen, expected_repo_revs, now_unix_secs, trusted_pubkeys);
+    verdict.rejected_receipts.extend(initial_rejected);
 
-    let (covered_repos, failed_required_classes) = apply_promotion_slots(
-        &latest_by_slot,
-        &dedup_required,
-        &mut verdict.satisfied_classes,
-        &mut verdict.rejected_receipts,
-    );
+    let applied = apply_promotion_slots(&latest_by_slot, &dedup_required);
+    let covered_repos = applied.covered_repos;
+    let failed_required_classes = applied.failed_required_classes;
+    verdict.satisfied_classes = applied.satisfied_classes;
+    verdict.rejected_receipts.extend(applied.rejected_receipts);
 
     for failed_class in &failed_required_classes {
         verdict.satisfied_classes.remove(failed_class);

@@ -42,7 +42,9 @@ pub(super) fn walk_links<S: ChainArtifactStore>(
     let mut state = WalkState::default();
     let mut current_ref = head_ref.to_owned();
     for _ in 0..=link_count {
-        let Some(previous_ref) = walk_next(store, segment, &current_ref, &mut state)? else {
+        let (next_state, next_ref) = walk_next(store, segment, &current_ref, state)?;
+        state = next_state;
+        let Some(previous_ref) = next_ref else {
             break;
         };
         current_ref = previous_ref;
@@ -68,14 +70,14 @@ fn walk_next<S: ChainArtifactStore>(
     store: &S,
     segment: Segment<'_>,
     current_ref: &str,
-    state: &mut WalkState,
-) -> ChainResult<Option<String>, S> {
+    mut state: WalkState,
+) -> ChainResult<(WalkState, Option<String>), S> {
     let refs = vec![current_ref.to_owned()];
     if !state.seen_refs.insert(current_ref.to_owned()) {
         state
             .diagnostics
             .push(ChainDiagnostic::new("cycle", "chain segment contains a repeated link ref", refs));
-        return Ok(None);
+        return Ok((state, None));
     }
     let Some(link) = segment.index.links_by_ref.get(current_ref) else {
         state.diagnostics.push(ChainDiagnostic::new(
@@ -83,7 +85,7 @@ fn walk_next<S: ChainArtifactStore>(
             "chain segment names an unavailable previous link",
             refs,
         ));
-        return Ok(None);
+        return Ok((state, None));
     };
     if &link.chain != segment.chain {
         state.diagnostics.push(ChainDiagnostic::new(
@@ -91,9 +93,9 @@ fn walk_next<S: ChainArtifactStore>(
             "chain segment crossed into a different scope/id/epoch",
             vec![link.link_ref.clone()],
         ));
-        return Ok(None);
+        return Ok((state, None));
     }
-    note_payload(store, link, state);
+    state = note_payload(store, link, state);
     molten_preserves_core::bounded::push(
         &mut state.reverse_segment,
         link.link_ref.clone(),
@@ -102,10 +104,10 @@ fn walk_next<S: ChainArtifactStore>(
     )
     .map_err(EvidenceError::from)?;
     if segment.anchor_ref == Some(link.link_ref.as_str()) {
-        return Ok(None);
+        return Ok((state, None));
     }
     if let Some(previous_ref) = &link.previous_link_ref {
-        return Ok(Some(previous_ref.clone()));
+        return Ok((state, Some(previous_ref.clone())));
     }
     if let Some(anchor_ref) = segment.anchor_ref {
         state.diagnostics.push(ChainDiagnostic::new(
@@ -114,12 +116,12 @@ fn walk_next<S: ChainArtifactStore>(
             vec![anchor_ref.to_owned(), link.link_ref.clone()],
         ));
     }
-    Ok(None)
+    Ok((state, None))
 }
 
 /// A payload probe failure is a `missing-payload` diagnostic, not a store failure: the ledger read
 /// API does not distinguish not-found from I/O, and verification fails closed on either.
-fn note_payload<S: ChainArtifactStore>(store: &S, link: &ChainLink, state: &mut WalkState) {
+fn note_payload<S: ChainArtifactStore>(store: &S, link: &ChainLink, mut state: WalkState) -> WalkState {
     match store.probe(&link.payload.artifact_ref) {
         Ok(()) => {
             state.payload_refs.insert(link.payload.artifact_ref.clone());
@@ -130,4 +132,5 @@ fn note_payload<S: ChainArtifactStore>(store: &S, link: &ChainLink, state: &mut 
             vec![link.payload.artifact_ref.clone(), link.link_ref.clone()],
         )),
     }
+    state
 }

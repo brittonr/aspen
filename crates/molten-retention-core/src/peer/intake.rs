@@ -70,8 +70,7 @@ pub fn import_remote_gc_clearance_response(terms: &ImportTerms<'_>) -> crate::fa
         Ok(response) => response,
         Err(error) => return tampered_import(&request, terms.response_value, &error),
     };
-    let mut diagnostics = Vec::new();
-    push_remote_clearance_import_diagnostics(&mut diagnostics, &request, &response, terms)?;
+    let diagnostics = remote_clearance_import_diagnostics(&request, &response, terms)?;
     let is_pass = diagnostics.is_empty();
     let clearance = is_pass.then(|| response.clearance.clone());
     let value = remote_gc_clearance_import_value(&RemoteGcClearanceImportValueInput {
@@ -110,47 +109,38 @@ fn tampered_import(
     })
 }
 
-fn push_remote_clearance_import_diagnostics(
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+fn remote_clearance_import_diagnostics(
     request: &RemoteGcClearanceRequest,
     response: &RemoteGcClearanceResponse,
     terms: &ImportTerms<'_>,
-) -> crate::failure::Result<()> {
-    if response.request_ref != request.request_ref {
-        push_note(diagnostics, "remote-clearance-wrong-request", NOTES_LABEL)?;
-    }
-    if response.decision != "pass" {
-        push_note(diagnostics, "remote-clearance-response-not-pass", NOTES_LABEL)?;
-    }
+) -> crate::failure::Result<Vec<String>> {
     let clearance = &response.clearance;
-    if clearance.decision != "pass" {
-        push_note(diagnostics, "remote-clearance-not-pass", NOTES_LABEL)?;
-    }
-    if !clearance.is_current {
-        push_note(diagnostics, "remote-clearance-stale", NOTES_LABEL)?;
-    }
-    if !clearance.revoked_refs.is_empty() {
-        push_note(diagnostics, "remote-clearance-revoked", NOTES_LABEL)?;
-    }
-    if !clearance.retained_refs.is_empty() {
-        push_note(diagnostics, "remote-clearance-retained", NOTES_LABEL)?;
-    }
-    if clearance.peer_ref != request.peer_ref {
-        push_note(diagnostics, "remote-clearance-wrong-peer", NOTES_LABEL)?;
-    }
-    if clearance.remote_ref != request.remote_ref {
-        push_note(diagnostics, "remote-clearance-wrong-remote", NOTES_LABEL)?;
-    }
-    if terms.expected_peer_ref.is_some_and(|expected| expected != request.peer_ref) {
-        push_note(diagnostics, "remote-clearance-expected-peer-mismatch", NOTES_LABEL)?;
-    }
-    if terms.expected_remote_ref.is_some_and(|expected| expected != request.remote_ref) {
-        push_note(diagnostics, "remote-clearance-expected-remote-mismatch", NOTES_LABEL)?;
+    let checks = [
+        (response.request_ref != request.request_ref, "remote-clearance-wrong-request"),
+        (response.decision != "pass", "remote-clearance-response-not-pass"),
+        (clearance.decision != "pass", "remote-clearance-not-pass"),
+        (!clearance.is_current, "remote-clearance-stale"),
+        (!clearance.revoked_refs.is_empty(), "remote-clearance-revoked"),
+        (!clearance.retained_refs.is_empty(), "remote-clearance-retained"),
+        (clearance.peer_ref != request.peer_ref, "remote-clearance-wrong-peer"),
+        (clearance.remote_ref != request.remote_ref, "remote-clearance-wrong-remote"),
+        (
+            terms.expected_peer_ref.is_some_and(|expected| expected != request.peer_ref),
+            "remote-clearance-expected-peer-mismatch",
+        ),
+        (
+            terms.expected_remote_ref.is_some_and(|expected| expected != request.remote_ref),
+            "remote-clearance-expected-remote-mismatch",
+        ),
+    ];
+    let mut diagnostics = Vec::new();
+    for (_, note) in checks.into_iter().filter(|(is_failed, _)| *is_failed) {
+        push_note(&mut diagnostics, note, NOTES_LABEL)?;
     }
     for diagnostic in &response.diagnostics {
-        push_note(diagnostics, diagnostic.clone(), NOTES_LABEL)?;
+        push_note(&mut diagnostics, diagnostic.clone(), NOTES_LABEL)?;
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]

@@ -8,114 +8,120 @@ use crate::prelude::*;
 
 /// Every reason `event` cannot move `state`, unsorted and possibly repeated.
 pub(super) fn transition_diagnostics(state: &State, event: &Event) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    state_diagnostics(state, event, &mut diagnostics);
-    push_event_evidence_diagnostics(event, &mut diagnostics);
+    let mut diagnostics = state_diagnostics(state, event);
+    diagnostics.extend(event_evidence_diagnostics(event));
     diagnostics
 }
 
-fn state_diagnostics(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
+fn state_diagnostics(state: &State, event: &Event) -> Vec<String> {
     match (state.state_name.as_str(), event.event_name.as_str()) {
-        (STATE_UNINITIALIZED, EVENT_INIT) | (STATE_STOPPED, EVENT_STOP) => {}
-        (STATE_INITIALIZED, EVENT_STARTUP) => require_startup(event, diagnostics),
-        (STATE_STARTUP_LOCKED, EVENT_ACQUIRE_SERVICE_LOCK) => {
-            require_startup_match(state, event, diagnostics);
-            require_present(&event.service_lock_ref, "missing-service-lock-ref", diagnostics);
-        }
-        (STATE_SERVICE_LOCK_HELD, EVENT_SERVE) => require_lock_match(state, event, diagnostics),
-        (STATE_SERVING, EVENT_HEARTBEAT) => heartbeat_diagnostics(state, event, diagnostics),
-        (STATE_SERVING, EVENT_SHUTDOWN_REQUESTED) => {
-            require_lock_match(state, event, diagnostics);
-            require_present(&event.shutdown_ref, "missing-shutdown-ref", diagnostics);
-        }
-        (STATE_DRAINING, EVENT_DRAIN_COMPLETE) => drain_diagnostics(state, event, diagnostics),
-        (STATE_SERVING, EVENT_DUPLICATE_RUNNER) => {
-            diagnostics.push_item("duplicate-runner-preserves-state".to_string());
-        }
+        (STATE_UNINITIALIZED, EVENT_INIT) | (STATE_STOPPED, EVENT_STOP) | (_, EVENT_FAILURE) => Vec::new(),
+        (STATE_INITIALIZED, EVENT_STARTUP) => missing_startup(event).into_iter().collect(),
+        (STATE_STARTUP_LOCKED, EVENT_ACQUIRE_SERVICE_LOCK) => startup_match_diagnostics(state, event)
+            .into_iter()
+            .chain(missing_ref(&event.service_lock_ref, "missing-service-lock-ref"))
+            .collect(),
+        (STATE_SERVICE_LOCK_HELD, EVENT_SERVE) => lock_match_diagnostics(state, event),
+        (STATE_SERVING, EVENT_HEARTBEAT) => heartbeat_diagnostics(state, event),
+        (STATE_SERVING, EVENT_SHUTDOWN_REQUESTED) => lock_match_diagnostics(state, event)
+            .into_iter()
+            .chain(missing_ref(&event.shutdown_ref, "missing-shutdown-ref"))
+            .collect(),
+        (STATE_DRAINING, EVENT_DRAIN_COMPLETE) => drain_diagnostics(state, event),
+        (STATE_SERVING, EVENT_DUPLICATE_RUNNER) => vec!["duplicate-runner-preserves-state".to_string()],
         (STATE_SERVING, EVENT_STALE_LOCK_DETECTED) => {
-            if !event.stale_lock_observed {
-                diagnostics.push_item("stale-lock-not-observed".to_string());
-            }
+            (!event.stale_lock_observed).then(|| "stale-lock-not-observed".to_string()).into_iter().collect()
         }
         (STATE_STALE_LOCK_RECOVERY_PENDING, EVENT_STALE_LOCK_RECOVER) => {
-            require_present(&event.supervisor_policy_ref, "stale-lock-recovery-missing-policy", diagnostics);
-            require_startup_match(state, event, diagnostics);
+            missing_ref(&event.supervisor_policy_ref, "stale-lock-recovery-missing-policy")
+                .into_iter()
+                .chain(startup_match_diagnostics(state, event))
+                .collect()
         }
-        (STATE_SERVING, EVENT_RESTART_REQUEST) => restart_diagnostics(state, event, diagnostics),
-        (_, EVENT_FAILURE) => {}
-        _ => diagnostics.push_item(format!("illegal-service-transition:{}->{}", state.state_name, event.event_name)),
+        (STATE_SERVING, EVENT_RESTART_REQUEST) => restart_diagnostics(state, event),
+        _ => vec![format!(
+            "illegal-service-transition:{}->{}",
+            state.state_name, event.event_name
+        )],
     }
 }
 
-fn heartbeat_diagnostics(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_lock_match(state, event, diagnostics);
+fn heartbeat_diagnostics(state: &State, event: &Event) -> Vec<String> {
+    let mut diagnostics = lock_match_diagnostics(state, event);
     if event.heartbeat_tick > state.heartbeat_count.saturating_add(event.max_heartbeat_gap) {
-        diagnostics.push_item("heartbeat-timeout".to_string());
+        diagnostics.push("heartbeat-timeout".to_string());
     }
+    diagnostics
 }
 
-fn drain_diagnostics(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_lock_match(state, event, diagnostics);
+fn drain_diagnostics(state: &State, event: &Event) -> Vec<String> {
+    let mut diagnostics = lock_match_diagnostics(state, event);
     if event.pending_inbox > event.drain_bound {
-        diagnostics.push_item("shutdown-drain-bound-exceeded".to_string());
+        diagnostics.push("shutdown-drain-bound-exceeded".to_string());
     }
+    diagnostics
 }
 
-fn restart_diagnostics(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_present(&event.supervisor_policy_ref, "restart-missing-supervisor-policy", diagnostics);
+fn restart_diagnostics(state: &State, event: &Event) -> Vec<String> {
+    let mut diagnostics: Vec<String> =
+        missing_ref(&event.supervisor_policy_ref, "restart-missing-supervisor-policy").into_iter().collect();
     if state.restart_count >= event.max_restarts {
-        diagnostics.push_item("restart-bound-exhausted".to_string());
+        diagnostics.push("restart-bound-exhausted".to_string());
     }
+    diagnostics
 }
 
 /// Evidence every event must carry regardless of the state it arrives in.
-fn push_event_evidence_diagnostics(event: &Event, diagnostics: &mut impl VecSink<String>) {
-    if event.event_name != EVENT_INIT {
-        require_startup(event, diagnostics);
+fn event_evidence_diagnostics(event: &Event) -> Vec<String> {
+    let mut diagnostics = Vec::new();
+    if event.event_name != EVENT_INIT
+        && let Some(note) = missing_startup(event)
+    {
+        diagnostics.push(note);
     }
     if event.duplicate_runner_observed && event.event_name != EVENT_DUPLICATE_RUNNER {
-        diagnostics.push_item("duplicate-runner-observed-on-non-duplicate-event".to_string());
+        diagnostics.push("duplicate-runner-observed-on-non-duplicate-event".to_string());
     }
     if event.event_name == EVENT_SERVE {
-        push_serve_evidence_diagnostics(event, diagnostics);
+        diagnostics.extend(serve_evidence_diagnostics(event));
     }
+    diagnostics
 }
 
-fn push_serve_evidence_diagnostics(event: &Event, diagnostics: &mut impl VecSink<String>) {
-    let required = [
+fn serve_evidence_diagnostics(event: &Event) -> Vec<String> {
+    [
         (&event.authority_refs, "serve-missing-authority-ref"),
         (&event.policy_refs, "serve-missing-policy-ref"),
         (&event.resource_refs, "serve-missing-resource-ref"),
-    ];
-    for (refs, diagnostic) in required {
-        if refs.is_empty() {
-            diagnostics.push_item(diagnostic.to_string());
-        }
-    }
+    ]
+    .into_iter()
+    .filter(|(refs, _)| refs.is_empty())
+    .map(|(_, diagnostic)| diagnostic.to_string())
+    .collect()
 }
 
-fn require_present(reference: &Option<String>, diagnostic: &str, diagnostics: &mut impl VecSink<String>) {
-    if reference.is_none() {
-        diagnostics.push_item(diagnostic.to_string());
-    }
+fn missing_ref(reference: &Option<String>, diagnostic: &str) -> Option<String> {
+    reference.is_none().then(|| diagnostic.to_string())
 }
 
-fn require_startup(event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_present(&event.startup_ref, "missing-startup-evidence", diagnostics);
+fn missing_startup(event: &Event) -> Option<String> {
+    missing_ref(&event.startup_ref, "missing-startup-evidence")
 }
 
-fn require_startup_match(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_startup(event, diagnostics);
+fn startup_match_diagnostics(state: &State, event: &Event) -> Vec<String> {
+    let mut diagnostics: Vec<String> = missing_startup(event).into_iter().collect();
     if state.startup_ref != event.startup_ref {
-        diagnostics.push_item("stale-startup-binding".to_string());
+        diagnostics.push("stale-startup-binding".to_string());
     }
+    diagnostics
 }
 
-fn require_lock_match(state: &State, event: &Event, diagnostics: &mut impl VecSink<String>) {
-    require_startup_match(state, event, diagnostics);
+fn lock_match_diagnostics(state: &State, event: &Event) -> Vec<String> {
+    let mut diagnostics = startup_match_diagnostics(state, event);
     if state.service_lock_ref != event.service_lock_ref {
-        diagnostics.push_item("service-lock-binding-mismatch".to_string());
+        diagnostics.push("service-lock-binding-mismatch".to_string());
     }
+    diagnostics
 }
 
 /// The state a passed `event` moves `state` to.

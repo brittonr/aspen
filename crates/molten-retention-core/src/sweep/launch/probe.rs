@@ -18,20 +18,6 @@ pub struct ExecutionGateParts {
     pub diagnostics: Vec<String>,
 }
 
-fn note(
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-    text: impl Into<String>,
-) -> crate::failure::Result<()> {
-    push_note(diagnostics, text, EXECUTION_DIAGNOSTICS)
-}
-
-fn extend_notes(
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-    notes: Vec<String>,
-) -> crate::failure::Result<()> {
-    extend_bounded(diagnostics, notes, MAX_DIAGNOSTICS, EXECUTION_DIAGNOSTICS)
-}
-
 /// Reads the cited apply and the receipt and tombstone it binds; unreadable links become
 /// diagnostics, and only bound violations fail the step.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
@@ -41,14 +27,18 @@ pub fn execution_gate_parts<S: crate::port::Store + ?Sized>(
 ) -> crate::sweep::StoreResult<ExecutionGateParts, S> {
     let mut parts = ExecutionGateParts::default();
     let Some(apply_ref) = input.apply_ref else {
-        note(&mut parts.diagnostics, "retention-gc-execute-apply-missing")?;
+        push_note(&mut parts.diagnostics, "retention-gc-execute-apply-missing", EXECUTION_DIAGNOSTICS)?;
         return Ok(parts);
     };
     require_ref(apply_ref, "retention GC execution apply ref")?;
     let apply = match crate::sweep::commit::read_gc_apply(store, apply_ref) {
         Ok(apply) => apply,
         Err(error) => {
-            note(&mut parts.diagnostics, format!("retention-gc-execute-apply-unreadable:{error}"))?;
+            push_note(
+                &mut parts.diagnostics,
+                format!("retention-gc-execute-apply-unreadable:{error}"),
+                EXECUTION_DIAGNOSTICS,
+            )?;
             return Ok(parts);
         }
     };
@@ -56,12 +46,24 @@ pub fn execution_gate_parts<S: crate::port::Store + ?Sized>(
     parts.recomputed_plan_ref = Some(apply.recomputed_plan_ref.clone());
     parts.retention_receipt_ref.clone_from(&apply.retention_receipt_ref);
     parts.tombstone_ref.clone_from(&apply.tombstone_ref);
-    extend_notes(&mut parts.diagnostics, apply_notes(input, &apply)?)?;
+    extend_bounded(&mut parts.diagnostics, apply_notes(input, &apply)?, MAX_DIAGNOSTICS, EXECUTION_DIAGNOSTICS)?;
     match apply.retention_receipt_ref.as_deref() {
-        Some(receipt_ref) => extend_notes(&mut parts.diagnostics, receipt_notes(store, input, receipt_ref)?)?,
-        None => note(&mut parts.diagnostics, "retention-gc-execute-retention-receipt-missing")?,
+        Some(receipt_ref) => extend_bounded(
+            &mut parts.diagnostics,
+            receipt_notes(store, input, receipt_ref)?,
+            MAX_DIAGNOSTICS,
+            EXECUTION_DIAGNOSTICS,
+        )?,
+        None => {
+            push_note(&mut parts.diagnostics, "retention-gc-execute-retention-receipt-missing", EXECUTION_DIAGNOSTICS)?
+        }
     }
-    extend_notes(&mut parts.diagnostics, tombstone_binding_notes(store, input, &apply)?)?;
+    extend_bounded(
+        &mut parts.diagnostics,
+        tombstone_binding_notes(store, input, &apply)?,
+        MAX_DIAGNOSTICS,
+        EXECUTION_DIAGNOSTICS,
+    )?;
     Ok(parts)
 }
 
@@ -71,11 +73,11 @@ fn apply_notes(
 ) -> crate::failure::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if apply.decision != "pass" {
-        note(&mut diagnostics, "retention-gc-execute-apply-not-pass")?;
-        extend_notes(&mut diagnostics, apply.diagnostics.clone())?;
+        push_note(&mut diagnostics, "retention-gc-execute-apply-not-pass", EXECUTION_DIAGNOSTICS)?;
+        extend_bounded(&mut diagnostics, apply.diagnostics.clone(), MAX_DIAGNOSTICS, EXECUTION_DIAGNOSTICS)?;
     }
     if apply.plan_ref != apply.recomputed_plan_ref {
-        note(&mut diagnostics, "retention-gc-execute-apply-plan-drift")?;
+        push_note(&mut diagnostics, "retention-gc-execute-apply-plan-drift", EXECUTION_DIAGNOSTICS)?;
     }
     if apply.subsystem != input.subsystem
         || apply.action != input.action
@@ -83,7 +85,7 @@ fn apply_notes(
         || apply.object_kind != input.object_kind
         || apply.retention_class != input.retention_class
     {
-        note(&mut diagnostics, "retention-gc-execute-apply-scope-mismatch")?;
+        push_note(&mut diagnostics, "retention-gc-execute-apply-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     Ok(diagnostics)
 }
@@ -97,19 +99,23 @@ fn receipt_notes<S: crate::port::Store + ?Sized>(
     let receipt = match crate::holds::verdict::read_receipt(store, receipt_ref) {
         Ok(receipt) => receipt,
         Err(error) => {
-            note(&mut diagnostics, format!("retention-gc-execute-retention-receipt-unreadable:{error}"))?;
+            push_note(
+                &mut diagnostics,
+                format!("retention-gc-execute-retention-receipt-unreadable:{error}"),
+                EXECUTION_DIAGNOSTICS,
+            )?;
             return Ok(diagnostics);
         }
     };
     if receipt.decision != "pass" {
-        note(&mut diagnostics, "retention-gc-execute-retention-receipt-not-pass")?;
+        push_note(&mut diagnostics, "retention-gc-execute-retention-receipt-not-pass", EXECUTION_DIAGNOSTICS)?;
     }
     if receipt.object_ref != input.object_ref
         || receipt.object_kind != input.object_kind
         || receipt.retention_class != input.retention_class
         || receipt.action != input.action
     {
-        note(&mut diagnostics, "retention-gc-execute-retention-receipt-scope-mismatch")?;
+        push_note(&mut diagnostics, "retention-gc-execute-retention-receipt-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     Ok(diagnostics)
 }
@@ -122,7 +128,7 @@ fn tombstone_binding_notes<S: crate::port::Store + ?Sized>(
     let Some(tombstone_ref) = apply.tombstone_ref.as_deref() else {
         let mut diagnostics = Vec::new();
         if is_destructive_action(input.action) {
-            note(&mut diagnostics, "retention-gc-execute-tombstone-missing")?;
+            push_note(&mut diagnostics, "retention-gc-execute-tombstone-missing", EXECUTION_DIAGNOSTICS)?;
         }
         return Ok(diagnostics);
     };
@@ -139,7 +145,11 @@ fn tombstone_notes<S: crate::port::Store + ?Sized>(
     let tombstone = match crate::holds::verdict::read_tombstone(store, tombstone_ref) {
         Ok(tombstone) => tombstone,
         Err(error) => {
-            note(&mut diagnostics, format!("retention-gc-execute-tombstone-unreadable:{error}"))?;
+            push_note(
+                &mut diagnostics,
+                format!("retention-gc-execute-tombstone-unreadable:{error}"),
+                EXECUTION_DIAGNOSTICS,
+            )?;
             return Ok(diagnostics);
         }
     };
@@ -148,10 +158,10 @@ fn tombstone_notes<S: crate::port::Store + ?Sized>(
         || tombstone.retention_class != input.retention_class
         || tombstone.action != input.action
     {
-        note(&mut diagnostics, "retention-gc-execute-tombstone-scope-mismatch")?;
+        push_note(&mut diagnostics, "retention-gc-execute-tombstone-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     if receipt_ref.is_some_and(|expected| tombstone.receipt_ref != expected) {
-        note(&mut diagnostics, "retention-gc-execute-tombstone-receipt-mismatch")?;
+        push_note(&mut diagnostics, "retention-gc-execute-tombstone-receipt-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
     Ok(diagnostics)
 }

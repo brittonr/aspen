@@ -43,11 +43,12 @@ pub fn evaluate_gc_lifecycle(input: GcLifecycleInput<'_>) -> GcLifecycleDecision
         execution,
         audit,
     };
-    let mut diagnostics = Vec::new();
-    push_flagged(&mut diagnostics, &decision_checks(&steps));
-    push_flagged(&mut diagnostics, &scope_checks(&steps));
-    push_flagged(&mut diagnostics, &link_checks(&steps));
-    diagnostics.extend(audit.diagnostics.iter().cloned());
+    let diagnostics = flagged(&decision_checks(&steps))
+        .into_iter()
+        .chain(flagged(&scope_checks(&steps)))
+        .chain(flagged(&link_checks(&steps)))
+        .chain(audit.diagnostics.iter().cloned())
+        .collect();
     lifecycle_decision(diagnostics)
 }
 
@@ -58,12 +59,8 @@ struct Steps<'a> {
     audit: &'a crate::sweep::trail::GcAudit,
 }
 
-fn push_flagged(diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>, checks: &[(bool, &str)]) {
-    for (is_broken, note) in checks {
-        if *is_broken {
-            diagnostics.push_item((*note).to_string());
-        }
-    }
+fn flagged(checks: &[(bool, &str)]) -> Vec<String> {
+    checks.iter().filter(|(is_broken, _)| *is_broken).map(|(_, note)| (*note).to_string()).collect()
 }
 
 fn decision_checks(steps: &Steps<'_>) -> [(bool, &'static str); 4] {

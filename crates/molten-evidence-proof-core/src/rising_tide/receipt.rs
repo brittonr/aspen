@@ -178,23 +178,22 @@ impl RisingTideReceipt {
     pub fn canonical_signing_payload(&self) -> alloc::vec::Vec<u8> {
         let mut buf = alloc::vec::Vec::with_capacity(512);
         buf.extend_from_slice(RISING_TIDE_RECEIPT_SIGNING_DOMAIN);
-        push_len_prefixed_str(&mut buf, &self.schema);
-        push_len_prefixed_str(&mut buf, &self.repo);
-        push_len_prefixed_str(&mut buf, &self.git_rev);
-        push_len_prefixed_str(&mut buf, &self.host);
-        push_len_prefixed_str(&mut buf, &self.arch);
-        push_len_prefixed_str(&mut buf, &self.generation_blake3);
-        push_len_prefixed_str(&mut buf, self.provenance_class.as_str());
-        push_len_prefixed_str(&mut buf, self.status.as_str());
-        push_opt_str(&mut buf, self.profile.as_deref());
-        push_opt_str(&mut buf, self.replay_digest_blake3.as_deref());
-        push_opt_str(&mut buf, self.guest_image_closure_digest.as_deref());
-        push_str_slice(&mut buf, &self.non_claims);
+        buf = push_len_prefixed_str(buf, &self.schema);
+        buf = push_len_prefixed_str(buf, &self.repo);
+        buf = push_len_prefixed_str(buf, &self.git_rev);
+        buf = push_len_prefixed_str(buf, &self.host);
+        buf = push_len_prefixed_str(buf, &self.arch);
+        buf = push_len_prefixed_str(buf, &self.generation_blake3);
+        buf = push_len_prefixed_str(buf, self.provenance_class.as_str());
+        buf = push_len_prefixed_str(buf, self.status.as_str());
+        buf = push_opt_str(buf, self.profile.as_deref());
+        buf = push_opt_str(buf, self.replay_digest_blake3.as_deref());
+        buf = push_opt_str(buf, self.guest_image_closure_digest.as_deref());
+        buf = push_str_slice(buf, &self.non_claims);
         buf.extend_from_slice(&self.recorded_at_unix_secs.to_le_bytes());
         buf.extend_from_slice(&self.fabric_logical_tick.to_le_bytes());
         buf.extend_from_slice(&self.ttl_secs.to_le_bytes());
-        push_len_prefixed_str(&mut buf, &self.signer_key_id);
-        buf
+        push_len_prefixed_str(buf, &self.signer_key_id)
     }
 
     /// Content-addressed BLAKE3 receipt identifier (64 lowercase hex chars), covering the full

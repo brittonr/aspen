@@ -14,15 +14,23 @@ pub(super) type PromotionSlotMap<'a> = alloc::collections::BTreeMap<
     (alloc::string::String, &'a RisingTideReceipt),
 >;
 
+pub(super) struct AppliedSlots {
+    pub(super) covered_repos: alloc::collections::BTreeSet<alloc::string::String>,
+    pub(super) failed_required_classes: alloc::collections::BTreeSet<RisingTideProvenanceClass>,
+    pub(super) satisfied_classes:
+        alloc::collections::BTreeMap<RisingTideProvenanceClass, alloc::vec::Vec<alloc::string::String>>,
+    pub(super) rejected_receipts: alloc::vec::Vec<RejectedReceipt>,
+}
+
 pub(super) fn select_latest_promotion_slots<'a>(
     receipts: &'a [RisingTideReceipt],
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
-) -> PromotionSlotMap<'a> {
+) -> (PromotionSlotMap<'a>, alloc::vec::Vec<RejectedReceipt>) {
     let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
+    let mut rejected_out = alloc::vec::Vec::with_capacity(receipts.len());
     for receipt in receipts {
         match check_receipt_freshness_for_promotion(
             receipt,
@@ -49,23 +57,20 @@ pub(super) fn select_latest_promotion_slots<'a>(
             Err(rejected) => rejected_out.push(rejected),
         }
     }
-    latest_by_slot
+    (latest_by_slot, rejected_out)
 }
 
 pub(super) fn apply_promotion_slots(
     latest_by_slot: &PromotionSlotMap<'_>,
     required_classes: &[RisingTideProvenanceClass],
-    satisfied_classes: &mut alloc::collections::BTreeMap<
-        RisingTideProvenanceClass,
-        alloc::vec::Vec<alloc::string::String>,
-    >,
-    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
-) -> (
-    alloc::collections::BTreeSet<alloc::string::String>,
-    alloc::collections::BTreeSet<RisingTideProvenanceClass>,
-) {
+) -> AppliedSlots {
     let mut covered_repos = alloc::collections::BTreeSet::new();
     let mut failed_required_classes = alloc::collections::BTreeSet::new();
+    let mut satisfied_classes: alloc::collections::BTreeMap<
+        RisingTideProvenanceClass,
+        alloc::vec::Vec<alloc::string::String>,
+    > = alloc::collections::BTreeMap::new();
+    let mut rejected_receipts = alloc::vec::Vec::with_capacity(latest_by_slot.len());
     for (receipt_id, receipt) in latest_by_slot.values() {
         let matched: alloc::vec::Vec<RisingTideProvenanceClass> = required_classes
             .iter()
@@ -73,7 +78,7 @@ pub(super) fn apply_promotion_slots(
             .filter(|required| receipt.provenance_class.can_satisfy(*required))
             .collect();
         if matched.is_empty() {
-            rejected_out.push(RejectedReceipt {
+            rejected_receipts.push(RejectedReceipt {
                 receipt_blake3: receipt_id.clone(),
                 repo: receipt.repo.clone(),
                 host: receipt.host.clone(),
@@ -100,7 +105,7 @@ pub(super) fn apply_promotion_slots(
                 for class in matched {
                     failed_required_classes.insert(class);
                 }
-                rejected_out.push(RejectedReceipt {
+                rejected_receipts.push(RejectedReceipt {
                     receipt_blake3: receipt_id.clone(),
                     repo: receipt.repo.clone(),
                     host: receipt.host.clone(),
@@ -115,7 +120,7 @@ pub(super) fn apply_promotion_slots(
                 });
             }
             RisingTideStatus::NotApplicable => {
-                rejected_out.push(RejectedReceipt {
+                rejected_receipts.push(RejectedReceipt {
                     receipt_blake3: receipt_id.clone(),
                     repo: receipt.repo.clone(),
                     host: receipt.host.clone(),
@@ -128,7 +133,12 @@ pub(super) fn apply_promotion_slots(
             }
         }
     }
-    (covered_repos, failed_required_classes)
+    AppliedSlots {
+        covered_repos,
+        failed_required_classes,
+        satisfied_classes,
+        rejected_receipts,
+    }
 }
 
 fn check_receipt_freshness_for_promotion(

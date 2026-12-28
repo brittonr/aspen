@@ -81,8 +81,7 @@ fn admission_basics(
     query: &RefsQuery<'_>,
     reference: &str,
     admission: &crate::screen::consent::EvidenceAdmission,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> crate::failure::Result<bool> {
+) -> Vec<String> {
     let kind = query.expected_kind;
     let failures = [
         (admission.admission_ref != reference, "admission-ref-mismatch"),
@@ -92,37 +91,30 @@ fn admission_basics(
         (!admission.revoked_refs.is_empty(), "admission-revoked"),
         (admission.bound_refs.is_empty(), "admission-empty-bound-refs"),
     ];
-    let mut is_admitted = true;
-    for (is_failed, note) in failures {
-        if is_failed {
-            is_admitted = false;
-            push_note(diagnostics, format!("{kind}-{note}:{reference}"), ADMISSION_NOTES)?;
-        }
-    }
-    Ok(is_admitted)
+    failures
+        .into_iter()
+        .filter(|(is_failed, _)| *is_failed)
+        .map(|(_, note)| format!("{kind}-{note}:{reference}"))
+        .collect()
 }
 
 fn admission_required_refs(
     query: &RefsQuery<'_>,
     reference: &str,
     admission: &crate::screen::consent::EvidenceAdmission,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> crate::failure::Result<bool> {
-    let mut is_admitted = true;
+) -> Vec<String> {
+    let mut notes = Vec::new();
     if query.expected_kind == ADMISSION_KIND_REFERENCE_INDEX && !admission.is_reference_index_complete {
-        is_admitted = false;
-        push_note(diagnostics, format!("reference-index-admission-incomplete:{reference}"), ADMISSION_NOTES)?;
+        notes.push(format!("reference-index-admission-incomplete:{reference}"));
     }
     if query.expected_kind == ADMISSION_KIND_REMOTE_GC {
         for required in query.required_remote_refs {
             if !admission.remote_refs.iter().any(|remote| remote == required) {
-                is_admitted = false;
-                let note = format!("remote-gc-admission-missing-remote:{reference}:{required}");
-                push_note(diagnostics, note, ADMISSION_NOTES)?;
+                notes.push(format!("remote-gc-admission-missing-remote:{reference}:{required}"));
             }
         }
     }
-    Ok(is_admitted)
+    notes
 }
 
 /// Reads and checks every cited evidence admission of `query.expected_kind`.
@@ -142,7 +134,9 @@ pub fn admit_evidence_refs<S: crate::port::Store + ?Sized>(
                 continue;
             }
         };
-        let is_basic = admission_basics(query, reference, &admission, &mut outcome.diagnostics)?;
+        let basic_notes = admission_basics(query, reference, &admission);
+        let is_basic = basic_notes.is_empty();
+        extend_bounded(&mut outcome.diagnostics, basic_notes, MAX_DIAGNOSTICS, ADMISSION_NOTES)?;
         let cited = AdmissionScope {
             requester_ref: Some(admission.requester_ref.as_str()),
             object_ref: &admission.object_ref,
@@ -151,7 +145,9 @@ pub fn admit_evidence_refs<S: crate::port::Store + ?Sized>(
             action: &admission.action,
         };
         let scope_count = query.scope.mismatch_count(&cited);
-        let is_bound = admission_required_refs(query, reference, &admission, &mut outcome.diagnostics)?;
+        let bound_notes = admission_required_refs(query, reference, &admission);
+        let is_bound = bound_notes.is_empty();
+        extend_bounded(&mut outcome.diagnostics, bound_notes, MAX_DIAGNOSTICS, ADMISSION_NOTES)?;
         mismatches = mismatches.saturating_add(scope_count);
         if is_basic && scope_count == 0 && is_bound {
             push_bounded(&mut outcome.admitted_refs, admission.admission_ref, MAX_REFS, "retention admitted refs")?;
@@ -170,11 +166,7 @@ pub fn admit_evidence_refs<S: crate::port::Store + ?Sized>(
     Ok(outcome)
 }
 
-fn clearance_state(
-    reference: &str,
-    clearance: &crate::peer::slip::RemoteGcClearance,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> crate::failure::Result<bool> {
+fn clearance_state(reference: &str, clearance: &crate::peer::slip::RemoteGcClearance) -> Vec<String> {
     let failures = [
         (clearance.clearance_ref != reference, "remote-clearance-ref-mismatch", reference),
         (clearance.decision != "pass", "remote-clearance-not-pass", reference),
@@ -182,59 +174,46 @@ fn clearance_state(
         (!clearance.revoked_refs.is_empty(), "remote-clearance-revoked", reference),
         (!clearance.retained_refs.is_empty(), "remote-clearance-retained", clearance.remote_ref.as_str()),
     ];
-    let mut is_admitted = true;
-    for (is_failed, note, subject) in failures {
-        if is_failed {
-            is_admitted = false;
-            push_note(diagnostics, format!("{note}:{subject}"), CLEARANCE_NOTES)?;
-        }
-    }
-    Ok(is_admitted)
+    failures
+        .into_iter()
+        .filter(|(is_failed, _, _)| *is_failed)
+        .map(|(_, note, subject)| format!("{note}:{subject}"))
+        .collect()
 }
 
-fn clearance_bindings(
-    query: &ClearanceQuery<'_>,
-    clearance: &crate::peer::slip::RemoteGcClearance,
-    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
-) -> crate::failure::Result<bool> {
-    let mut is_admitted = true;
+fn clearance_bindings(query: &ClearanceQuery<'_>, clearance: &crate::peer::slip::RemoteGcClearance) -> Vec<String> {
+    let mut notes = Vec::new();
     if !query.policy_refs.iter().any(|policy_ref| policy_ref == &clearance.policy_ref) {
-        is_admitted = false;
-        push_note(diagnostics, format!("remote-clearance-policy-mismatch:{}", clearance.remote_ref), CLEARANCE_NOTES)?;
+        notes.push(format!("remote-clearance-policy-mismatch:{}", clearance.remote_ref));
     }
     if !query.authority_refs.iter().any(|authority_ref| authority_ref == &clearance.authority_ref) {
-        is_admitted = false;
-        let note = format!("remote-clearance-authority-mismatch:{}", clearance.remote_ref);
-        push_note(diagnostics, note, CLEARANCE_NOTES)?;
+        notes.push(format!("remote-clearance-authority-mismatch:{}", clearance.remote_ref));
     }
-    Ok(is_admitted)
+    notes
 }
 
-fn push_missing_clearances(query: &ClearanceQuery<'_>, outcome: &mut ClearanceAdmission) -> crate::failure::Result<()> {
-    for required in query.required_remote_refs {
-        if !outcome.remote_refs.iter().any(|remote| remote == required) {
-            push_note(
-                &mut outcome.diagnostics,
-                format!("remote-clearance-missing-remote:{required}"),
-                CLEARANCE_NOTES,
-            )?;
-        }
-    }
-    for required in query.required_peer_refs {
-        if !outcome.peer_refs.iter().any(|peer| peer == required) {
-            push_note(&mut outcome.diagnostics, format!("remote-clearance-missing-peer:{required}"), CLEARANCE_NOTES)?;
-        }
-    }
-    Ok(())
+fn missing_clearance_notes(query: &ClearanceQuery<'_>, outcome: &ClearanceAdmission) -> Vec<String> {
+    let missing_remotes = query
+        .required_remote_refs
+        .iter()
+        .filter(|required| !outcome.remote_refs.iter().any(|remote| remote == *required))
+        .map(|required| format!("remote-clearance-missing-remote:{required}"));
+    let missing_peers = query
+        .required_peer_refs
+        .iter()
+        .filter(|required| !outcome.peer_refs.iter().any(|peer| peer == *required))
+        .map(|required| format!("remote-clearance-missing-peer:{required}"));
+    missing_remotes.chain(missing_peers).collect()
 }
 
 fn collect_clearance(
-    outcome: &mut ClearanceAdmission,
+    mut outcome: ClearanceAdmission,
     clearance: crate::peer::slip::RemoteGcClearance,
-) -> crate::failure::Result<()> {
+) -> crate::failure::Result<ClearanceAdmission> {
     push_bounded(&mut outcome.admitted_refs, clearance.clearance_ref, MAX_REFS, "retention remote clearance refs")?;
     push_bounded(&mut outcome.remote_refs, clearance.remote_ref, MAX_REFS, "retention remote clearance remote refs")?;
-    push_bounded(&mut outcome.peer_refs, clearance.peer_ref, MAX_REFS, "retention remote clearance peer refs")
+    push_bounded(&mut outcome.peer_refs, clearance.peer_ref, MAX_REFS, "retention remote clearance peer refs")?;
+    Ok(outcome)
 }
 
 /// Reads and checks every cited remote GC clearance, then names uncovered remotes and peers.
@@ -254,7 +233,9 @@ pub fn admit_clearance_refs<S: crate::port::Store + ?Sized>(
                 continue;
             }
         };
-        let is_state_admitted = clearance_state(reference, &clearance, &mut outcome.diagnostics)?;
+        let state_notes = clearance_state(reference, &clearance);
+        let is_state_admitted = state_notes.is_empty();
+        extend_bounded(&mut outcome.diagnostics, state_notes, MAX_DIAGNOSTICS, CLEARANCE_NOTES)?;
         let cited = AdmissionScope {
             requester_ref: Some(clearance.requester_ref.as_str()),
             object_ref: &clearance.object_ref,
@@ -263,15 +244,18 @@ pub fn admit_clearance_refs<S: crate::port::Store + ?Sized>(
             action: &clearance.action,
         };
         let scope_count = query.scope.mismatch_count(&cited);
-        let is_bound = clearance_bindings(query, &clearance, &mut outcome.diagnostics)?;
+        let binding_notes = clearance_bindings(query, &clearance);
+        let is_bound = binding_notes.is_empty();
+        extend_bounded(&mut outcome.diagnostics, binding_notes, MAX_DIAGNOSTICS, CLEARANCE_NOTES)?;
         mismatches = mismatches.saturating_add(scope_count);
         if is_state_admitted && scope_count == 0 && is_bound {
-            collect_clearance(&mut outcome, clearance)?;
+            outcome = collect_clearance(outcome, clearance)?;
         }
     }
     if !query.refs.is_empty() && outcome.admitted_refs.is_empty() && mismatches > 0 {
         push_note(&mut outcome.diagnostics, "remote-clearance-scope-mismatch", CLEARANCE_NOTES)?;
     }
-    push_missing_clearances(query, &mut outcome)?;
+    let missing = missing_clearance_notes(query, &outcome);
+    extend_bounded(&mut outcome.diagnostics, missing, MAX_DIAGNOSTICS, CLEARANCE_NOTES)?;
     Ok(outcome)
 }

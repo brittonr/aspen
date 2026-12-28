@@ -101,52 +101,54 @@ fn validate_basalt_ucan_input(input: &BasaltUcanAuthorityInput) -> BoundaryResul
     Ok(())
 }
 
-/// Diagnostics bounded at `MAX_SPINE_DIAGNOSTICS`.
-struct Diagnostics(Vec<String>);
-
-impl Diagnostics {
-    fn push(&mut self, diagnostic: String) -> BoundaryResult<()> {
-        let next = self.0.len().checked_add(1).ok_or_else(|| {
-            RuntimeBoundaryError::invalid_input(BASALT_AUTHORITY_COMPONENT, "diagnostic count overflow")
-        })?;
-        if next > MAX_SPINE_DIAGNOSTICS {
-            return Err(RuntimeBoundaryError::invalid_input(BASALT_AUTHORITY_COMPONENT, "diagnostics exceeded bound"));
-        }
-        self.0.push(diagnostic);
-        Ok(())
+fn append_diagnostic(mut diagnostics: Vec<String>, diagnostic: String) -> BoundaryResult<Vec<String>> {
+    let next = diagnostics
+        .len()
+        .checked_add(1)
+        .ok_or_else(|| RuntimeBoundaryError::invalid_input(BASALT_AUTHORITY_COMPONENT, "diagnostic count overflow"))?;
+    if next > MAX_SPINE_DIAGNOSTICS {
+        return Err(RuntimeBoundaryError::invalid_input(BASALT_AUTHORITY_COMPONENT, "diagnostics exceeded bound"));
     }
+    diagnostics.push(diagnostic);
+    Ok(diagnostics)
+}
 
-    fn mismatch(&mut self, label: &str, actual: &str, expected: &str) -> BoundaryResult<()> {
-        if actual != expected {
-            self.push(format!("verified grant {label} mismatch expected {expected} actual {actual}"))?;
-        }
-        Ok(())
-    }
+fn mismatch_diagnostic(label: &str, actual: &str, expected: &str) -> Option<String> {
+    (actual != expected).then(|| format!("verified grant {label} mismatch expected {expected} actual {actual}"))
 }
 
 fn basalt_ucan_diagnostics(input: &BasaltUcanAuthorityInput) -> BoundaryResult<Vec<String>> {
-    let mut diagnostics = Diagnostics(Vec::new());
+    let mut diagnostics = Vec::new();
     if input.ucan_verification_receipt_refs.is_empty() {
-        diagnostics.push("missing UCAN verification receipt refs".to_string())?;
+        diagnostics = append_diagnostic(diagnostics, "missing UCAN verification receipt refs".to_string())?;
     }
     if input.verified_grants.is_empty() {
-        diagnostics.push("missing verified UCAN-derived grants".to_string())?;
+        diagnostics = append_diagnostic(diagnostics, "missing verified UCAN-derived grants".to_string())?;
     }
     if !input.policy_allows {
-        diagnostics.push("Basalt policy denied requested resource or ability".to_string())?;
+        diagnostics = append_diagnostic(diagnostics, "Basalt policy denied requested resource or ability".to_string())?;
     }
     for grant in &input.verified_grants {
         if !input.ucan_verification_receipt_refs.contains(&grant.verification_receipt_ref) {
-            diagnostics
-                .push(format!("grant {} is not bound to a supplied UCAN verification receipt", grant.grant_ref))?;
+            diagnostics = append_diagnostic(
+                diagnostics,
+                format!("grant {} is not bound to a supplied UCAN verification receipt", grant.grant_ref),
+            )?;
         }
-        diagnostics.mismatch("holder", &grant.holder_ref, &input.holder_ref)?;
-        diagnostics.mismatch("session", &grant.session_ref, &input.session_ref)?;
-        diagnostics.mismatch("context", &grant.context_ref, &input.context_ref)?;
-        diagnostics.mismatch("resource", &grant.resource, &input.resource)?;
-        diagnostics.mismatch("ability", &grant.ability, &input.ability)?;
+        for note in [
+            mismatch_diagnostic("holder", &grant.holder_ref, &input.holder_ref),
+            mismatch_diagnostic("session", &grant.session_ref, &input.session_ref),
+            mismatch_diagnostic("context", &grant.context_ref, &input.context_ref),
+            mismatch_diagnostic("resource", &grant.resource, &input.resource),
+            mismatch_diagnostic("ability", &grant.ability, &input.ability),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            diagnostics = append_diagnostic(diagnostics, note)?;
+        }
     }
-    Ok(diagnostics.0)
+    Ok(diagnostics)
 }
 
 fn labelled(label: &str, value: &str) -> PackedValue {
