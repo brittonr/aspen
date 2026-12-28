@@ -141,7 +141,6 @@ use self::ledger::checkpoints;
 use self::ledger::delete;
 use self::ledger::diagnostics;
 use self::ledger::fixtures;
-#[path = "../../parts/chain/tests/m000/p003/body.rs"]
 mod support;
 
 use self::checkpoints::*;

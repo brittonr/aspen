@@ -34,9 +34,7 @@ use self::wire::framing;
 use self::wire::packing;
 use self::wire::parsing;
 use self::wire::records;
-#[path = "../parts/dogfood/p021/body.rs"]
 mod staging;
-#[path = "../parts/dogfood/p008/body.rs"]
 mod storage;
 
 use self::actions::*;

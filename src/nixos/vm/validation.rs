@@ -18,10 +18,8 @@ use self::shards::observations;
 use self::shards::state;
 use self::shards::storage_denial;
 use self::shards::transport;
-#[path = "parts/validation/p009/body.rs"]
 mod aggregate;
-#[path = "parts/validation/p008/body.rs"]
-mod shard_run;
+mod shardrun;
 
 use self::admission::*;
 pub use self::aggregate::*;
@@ -31,7 +29,7 @@ use self::fault_checks::*;
 use self::manifest::*;
 use self::observations::*;
 use self::parse::*;
-pub use self::shard_run::*;
+pub use self::shardrun::*;
 pub use self::state::*;
 use self::storage_denial::*;
 use self::transport::*;
