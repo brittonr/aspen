@@ -1,0 +1,12 @@
+{
+  "depends_on": [
+    "defragment-monolith-deps-and-build-rail"
+  ],
+  "groups": ["feature:roadmap-100x"],
+  "status": "blocked",
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}

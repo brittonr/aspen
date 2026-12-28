@@ -1,0 +1,12 @@
+{
+  "depends_on": [
+    "streamline-progressive-authority-and-cli-ux"
+  ],
+  "groups": ["feature:roadmap-100x"],
+  "status": "blocked",
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}

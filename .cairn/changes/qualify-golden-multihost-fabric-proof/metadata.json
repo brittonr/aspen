@@ -1,0 +1,13 @@
+{
+  "depends_on": [
+    "admit-live-raft-production-cohort",
+    "add-live-observability-and-time-travel-debugger"
+  ],
+  "groups": ["feature:roadmap-100x"],
+  "status": "blocked",
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}

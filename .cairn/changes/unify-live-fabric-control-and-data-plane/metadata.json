@@ -1,0 +1,12 @@
+{
+  "depends_on": [
+    "upgrade-multiplexed-iroh-mesh-transport"
+  ],
+  "groups": ["feature:roadmap-100x"],
+  "status": "blocked",
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}
