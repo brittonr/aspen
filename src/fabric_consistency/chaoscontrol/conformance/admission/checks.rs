@@ -1,6 +1,4 @@
-#[path = "facts.rs"]
 mod facts;
-#[path = "policy.rs"]
 mod policy;
 
 pub(super) use self::facts::Facts;

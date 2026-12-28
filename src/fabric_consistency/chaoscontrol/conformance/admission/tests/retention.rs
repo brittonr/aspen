@@ -1,5 +1,3 @@
-use super::*;
-
 /// Build candidate summaries using the public producer functions, with the
 /// expected consumer verdict supplied explicitly by each control, not by import.
 pub(super) fn retain(

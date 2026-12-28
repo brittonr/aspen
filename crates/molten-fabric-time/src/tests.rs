@@ -1,5 +1,5 @@
-#[path = "tests/capacity.rs"]
-mod alloc;
+mod adapters;
+mod capacity;
 mod deadlines;
 mod durable_schedule;
 mod entropyevidence;
@@ -7,9 +7,7 @@ mod fixtures;
 mod properties;
 mod replay;
 mod scheduler;
-#[path = "tests/adapters/mod.rs"]
-mod scheduler_adapters;
 
-use self::alloc::*;
+use self::capacity::*;
 use self::fixtures::*;
 use super::*;

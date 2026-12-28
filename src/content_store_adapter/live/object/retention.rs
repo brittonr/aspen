@@ -35,7 +35,7 @@ pub async fn delete_chunk(
     client.delete(key, &object_ref).await
 }
 
-pub(super) fn object_ref_from_key(key: &str) -> crate::failures::Result<String> {
+pub(in super::super) fn object_ref_from_key(key: &str) -> crate::failures::Result<String> {
     let hex = key.rsplit('/').next().unwrap_or_default();
     if hex.len() != 64 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
         return Err(crate::failures::Failure::invalid_harness("object-storage key does not name a canonical object"));

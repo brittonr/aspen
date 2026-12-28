@@ -3,7 +3,8 @@ use super::*;
 /// Bound on the Iroh binds one client endpoint (re)build attempts before it fails.
 pub const MAX_CLIENT_ENDPOINT_BINDS: u32 = 16;
 /// Pause between client endpoint bind attempts, so aborted endpoint tasks can release the socket.
-pub(super) const CLIENT_ENDPOINT_REBIND_PAUSE: std::time::Duration = std::time::Duration::from_millis(20);
+pub(in crate::cross_process::iroh) const CLIENT_ENDPOINT_REBIND_PAUSE: std::time::Duration =
+    std::time::Duration::from_millis(20);
 
 /// A node's outbound Iroh endpoint, bound once to its explicit client address and reused by every
 /// exchange. Each exchange dials its own connection and closes only that connection, so a dial to a
@@ -13,10 +14,10 @@ pub(super) const CLIENT_ENDPOINT_REBIND_PAUSE: std::time::Duration = std::time::
 /// that socket.
 #[derive(Clone)]
 pub struct ClientEndpoint {
-    pub(super) bind_addr: std::net::SocketAddr,
-    pub(super) capability: EndpointCapability,
-    pub(super) relay_policy: molten_transport_fabric::transport::MeshRelayPolicy,
-    pub(super) endpoint: std::sync::Arc<tokio::sync::Mutex<Option<iroh::Endpoint>>>,
+    pub(in crate::cross_process::iroh) bind_addr: std::net::SocketAddr,
+    pub(in crate::cross_process::iroh) capability: EndpointCapability,
+    pub(in crate::cross_process::iroh) relay_policy: molten_transport_fabric::transport::MeshRelayPolicy,
+    pub(in crate::cross_process::iroh) endpoint: std::sync::Arc<tokio::sync::Mutex<Option<iroh::Endpoint>>>,
 }
 
 impl std::fmt::Debug for ClientEndpoint {
@@ -101,7 +102,7 @@ impl ClientEndpoint {
     }
 
     /// Drop `endpoint` from the binding once it closed, so the next exchange rebuilds it.
-    pub(super) async fn forget_closed_endpoint(&self, endpoint: &iroh::Endpoint) {
+    pub(in crate::cross_process::iroh) async fn forget_closed_endpoint(&self, endpoint: &iroh::Endpoint) {
         if endpoint.is_closed() {
             let mut bound = self.endpoint.lock().await;
             if bound.as_ref().is_some_and(iroh::Endpoint::is_closed) {
@@ -150,7 +151,7 @@ impl ClientEndpoint {
 /// Bind the client endpoint, retrying Iroh's own bind within `timeout` and at most
 /// `MAX_CLIENT_ENDPOINT_BINDS` times, so a previous endpoint's aborted tasks can release the
 /// address. The endpoint accepts no ALPN: it only dials.
-pub(super) async fn bind_client_endpoint(
+pub(in crate::cross_process::iroh) async fn bind_client_endpoint(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
     relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
@@ -176,7 +177,7 @@ pub(super) async fn bind_client_endpoint(
     })
 }
 
-pub(super) async fn bind_client_endpoint_once(
+pub(in crate::cross_process::iroh) async fn bind_client_endpoint_once(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
     relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,
@@ -194,7 +195,7 @@ pub(super) async fn bind_client_endpoint_once(
         .map_err(error)
 }
 
-pub(super) fn plan_client_session(
+pub(in crate::cross_process::iroh) fn plan_client_session(
     input: &ClientInput,
     payload: &[u8],
 ) -> molten_node_host::error::Result<(EndpointDialPlan, CrossProcessSessionState)> {
@@ -225,7 +226,7 @@ pub(super) fn plan_client_session(
     Ok((dial_plan, session))
 }
 
-pub(super) fn finish_client_exchange(
+pub(in crate::cross_process::iroh) fn finish_client_exchange(
     input: &ClientInput,
     session: CrossProcessSessionState,
     network: molten_node_host::error::Result<ClientNetworkFrame>,

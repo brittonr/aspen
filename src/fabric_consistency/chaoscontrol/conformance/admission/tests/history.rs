@@ -1,20 +1,20 @@
 use super::*;
 
 pub(super) struct FixtureHistory {
-    drains: Vec<chaoscontrol_smr::observation::Drain>,
-    cohort: chaoscontrol_smr::observation::CohortResult,
-    history: chaoscontrol_smr::HistoryReport,
-    observations_ref: String,
-    stabilization: Option<chaoscontrol_smr::StabilizationFacts>,
-    liveness: chaoscontrol_smr::LivenessReport,
-    oracle: chaoscontrol_smr::observation::OracleResult,
-    receipt: chaoscontrol_smr::observation::ProtocolReceipt,
-    execution_ref: String,
-    source_ref: String,
+    pub(super) drains: Vec<chaoscontrol_smr::observation::Drain>,
+    pub(super) cohort: chaoscontrol_smr::observation::CohortResult,
+    pub(super) history: chaoscontrol_smr::HistoryReport,
+    pub(super) observations_ref: String,
+    pub(super) stabilization: Option<chaoscontrol_smr::StabilizationFacts>,
+    pub(super) liveness: chaoscontrol_smr::LivenessReport,
+    pub(super) oracle: chaoscontrol_smr::observation::OracleResult,
+    pub(super) receipt: chaoscontrol_smr::observation::ProtocolReceipt,
+    pub(super) execution_ref: String,
+    pub(super) source_ref: String,
 }
 
 impl FixtureHistory {
-    fn new(
+    pub(super) fn new(
         expected: &super::ExpectedCohort,
         plan: &chaoscontrol_smr::SmrWorkloadPlan,
         observations: &[super::super::super::wire::BoundObservation],

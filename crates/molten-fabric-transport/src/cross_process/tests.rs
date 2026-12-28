@@ -1,10 +1,9 @@
 #[cfg(test)]
 mod admission;
+#[cfg(test)]
+mod direct;
 mod fixtures;
 mod helpers;
-#[cfg(test)]
-#[path = "tests/direct.rs"]
-mod lan;
 #[cfg(test)]
 mod loopback;
 mod net;
@@ -70,5 +69,5 @@ pub use self::net::admitted_peer_with;
 pub use self::net::client_input_with;
 pub use self::net::derived_endpoint;
 pub use self::net::listener_bound;
-use super::*;
+use super::exports::*;
 use crate::*;

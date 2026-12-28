@@ -46,7 +46,7 @@ pub(crate) fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> molten_no
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-pub(super) async fn bind_explicit_endpoint(
+pub(in crate::cross_process::iroh) async fn bind_explicit_endpoint(
     bind_addr: std::net::SocketAddr,
     capability: EndpointCapability,
     alpn: &[u8],
@@ -60,7 +60,7 @@ pub(super) async fn bind_explicit_endpoint(
     .await
 }
 
-pub(super) async fn bind_explicit_endpoint_with_relay(
+pub(in crate::cross_process::iroh) async fn bind_explicit_endpoint_with_relay(
     bind_addr: std::net::SocketAddr,
     capability: EndpointCapability,
     alpn: &[u8],
@@ -137,12 +137,12 @@ pub(crate) async fn read_bounded_frame(
     Ok(payload)
 }
 
-pub(super) struct SessionCloseInput<'a> {
-    pub(super) session: CrossProcessSessionState,
-    pub(super) role: EndpointParticipantRole,
-    pub(super) descriptor_ref: &'a str,
-    pub(super) session_ref: &'a str,
-    pub(super) request_ref: &'a str,
-    pub(super) remote_transport_identity_ref: &'a str,
-    pub(super) frame: NetworkFrame,
+pub(in crate::cross_process::iroh) struct SessionCloseInput<'a> {
+    pub(in crate::cross_process::iroh) session: CrossProcessSessionState,
+    pub(in crate::cross_process::iroh) role: EndpointParticipantRole,
+    pub(in crate::cross_process::iroh) descriptor_ref: &'a str,
+    pub(in crate::cross_process::iroh) session_ref: &'a str,
+    pub(in crate::cross_process::iroh) request_ref: &'a str,
+    pub(in crate::cross_process::iroh) remote_transport_identity_ref: &'a str,
+    pub(in crate::cross_process::iroh) frame: NetworkFrame,
 }

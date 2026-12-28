@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn finalize_successful_session(
+pub(in crate::cross_process::iroh) fn finalize_successful_session(
     input: SessionCloseInput<'_>,
 ) -> molten_node_host::error::Result<FrameEvidence> {
     let SessionCloseInput {
@@ -41,7 +41,7 @@ pub(super) fn finalize_successful_session(
     })
 }
 
-pub(super) fn finalize_failed_session(
+pub(in crate::cross_process::iroh) fn finalize_failed_session(
     mut session: CrossProcessSessionState,
     class: SessionTerminalClass,
 ) -> molten_node_host::error::Result<CrossProcessSessionState> {
@@ -64,7 +64,9 @@ pub(super) fn finalize_failed_session(
     Ok(session)
 }
 
-pub(super) fn validate_listener_input(input: &ListenerInput) -> molten_node_host::error::Result<()> {
+pub(in crate::cross_process::iroh) fn validate_listener_input(
+    input: &ListenerInput,
+) -> molten_node_host::error::Result<()> {
     molten_preserves_shell::validate_content_ref(input.capability.capability_ref())?;
     molten_preserves_shell::validate_content_ref(&input.listener_identity_ref)?;
     molten_preserves_shell::validate_content_ref(&input.expected_peer_context_ref)?;
@@ -89,7 +91,7 @@ pub(super) fn validate_listener_input(input: &ListenerInput) -> molten_node_host
 
 /// Admitted peers are a bounded table of distinct canonical `iroh:<EndpointId>` identities. An
 /// empty table refuses every connection until `Listener::admit_peer` adds one.
-pub(super) fn validate_admitted_peers(
+pub(in crate::cross_process::iroh) fn validate_admitted_peers(
     peers: &std::collections::BTreeMap<String, AdmittedPeer>,
 ) -> molten_node_host::error::Result<()> {
     if peers.len() > MAX_LISTENER_ADMITTED_PEERS {
@@ -124,9 +126,12 @@ pub(super) fn validate_admitted_peers(
     Ok(())
 }
 
-pub(super) const MAX_ADMITTED_PEER_ID_BYTES: usize = 256;
+pub(in crate::cross_process::iroh) const MAX_ADMITTED_PEER_ID_BYTES: usize = 256;
 
-pub(super) fn rejected(kind: ConnectionRejectionKind, failure: molten_node_host::error::Failure) -> ListenerPoll {
+pub(in crate::cross_process::iroh) fn rejected(
+    kind: ConnectionRejectionKind,
+    failure: molten_node_host::error::Failure,
+) -> ListenerPoll {
     ListenerPoll::Rejected(ConnectionRejection { kind, failure })
 }
 
@@ -149,7 +154,10 @@ impl EndpointCapability {
     }
 }
 
-pub(super) fn validate_client_input(input: &ClientInput, payload: &[u8]) -> molten_node_host::error::Result<()> {
+pub(in crate::cross_process::iroh) fn validate_client_input(
+    input: &ClientInput,
+    payload: &[u8],
+) -> molten_node_host::error::Result<()> {
     molten_preserves_shell::validate_content_ref(input.capability.capability_ref())?;
     validate_exchange_refs(&input.session_ref, &input.request_ref)?;
     if payload.is_empty() {
@@ -163,12 +171,15 @@ pub(super) fn validate_client_input(input: &ClientInput, payload: &[u8]) -> molt
     Ok(())
 }
 
-pub(super) fn validate_exchange_refs(session_ref: &str, request_ref: &str) -> molten_node_host::error::Result<()> {
+pub(in crate::cross_process::iroh) fn validate_exchange_refs(
+    session_ref: &str,
+    request_ref: &str,
+) -> molten_node_host::error::Result<()> {
     molten_preserves_shell::validate_content_ref(session_ref)?;
     molten_preserves_shell::validate_content_ref(request_ref)
 }
 
-pub(super) fn endpoint_locators(
+pub(in crate::cross_process::iroh) fn endpoint_locators(
     endpoint_addr: &iroh::EndpointAddr,
 ) -> molten_node_host::error::Result<Vec<EndpointLocator>> {
     let mut locators = Vec::new();
@@ -201,7 +212,9 @@ pub(super) fn endpoint_locators(
     Ok(locators)
 }
 
-pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> molten_node_host::error::Result<iroh::EndpointAddr> {
+pub(in crate::cross_process::iroh) fn endpoint_addr(
+    plan: &EndpointDialPlan,
+) -> molten_node_host::error::Result<iroh::EndpointAddr> {
     let endpoint_id = plan
         .public_endpoint_identity
         .strip_prefix("iroh:")
@@ -241,7 +254,9 @@ pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> molten_node_host::error:
     Ok(iroh::EndpointAddr::from_parts(endpoint_id, addresses))
 }
 
-pub(super) fn dial_plan_from_descriptor(descriptor: &CrossProcessEndpointDescriptor) -> EndpointDialPlan {
+pub(in crate::cross_process::iroh) fn dial_plan_from_descriptor(
+    descriptor: &CrossProcessEndpointDescriptor,
+) -> EndpointDialPlan {
     EndpointDialPlan {
         descriptor_ref: descriptor.descriptor_ref.clone(),
         public_endpoint_identity: descriptor.public_endpoint_identity.clone(),
@@ -264,7 +279,7 @@ pub fn frame_ref(request_ref: &str, payload: &[u8]) -> String {
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-pub(super) fn cleanup_ref(identity_ref: &str, descriptor_ref: &str, generation: u64) -> String {
+pub(in crate::cross_process::iroh) fn cleanup_ref(identity_ref: &str, descriptor_ref: &str, generation: u64) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(CLEANUP_DOMAIN.as_bytes());
     hasher.update(identity_ref.as_bytes());
@@ -273,14 +288,17 @@ pub(super) fn cleanup_ref(identity_ref: &str, descriptor_ref: &str, generation: 
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-pub(super) fn blake3_ref(bytes: &[u8]) -> String {
+pub(in crate::cross_process::iroh) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-pub(super) fn error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {
+pub(in crate::cross_process::iroh) fn error(error: impl std::fmt::Display) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("cross-process Iroh transport failed: {error}"))
 }
 
-pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> molten_node_host::error::Failure {
+pub(in crate::cross_process::iroh) fn validation_error(
+    label: &str,
+    issues: &impl std::fmt::Debug,
+) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

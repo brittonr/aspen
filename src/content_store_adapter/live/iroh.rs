@@ -1,8 +1,6 @@
-use super::*;
+use super::super::*;
 
-#[path = "iroh/transport.rs"]
 mod transport;
-#[path = "iroh/verify.rs"]
 mod verify;
 
 pub use self::transport::*;

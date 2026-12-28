@@ -19,7 +19,7 @@ impl Listener {
         Self::bind_admitted_with_relay(input, None, relay_policy).await
     }
 
-    pub(super) async fn bind_admitted(
+    pub(in crate::cross_process::iroh) async fn bind_admitted(
         input: ListenerInput,
         direct: Option<&DirectStreamBounds>,
     ) -> molten_node_host::error::Result<Self> {
@@ -27,7 +27,7 @@ impl Listener {
             .await
     }
 
-    pub(super) async fn bind_admitted_with_relay(
+    pub(in crate::cross_process::iroh) async fn bind_admitted_with_relay(
         input: ListenerInput,
         direct: Option<&DirectStreamBounds>,
         relay_policy: &molten_transport_fabric::transport::MeshRelayPolicy,

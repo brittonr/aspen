@@ -1,15 +1,12 @@
-#[path = "fixture/scenarios.rs"]
-mod cases;
-#[path = "fixture/entropy.rs"]
-mod draws;
-#[path = "fixture/retention.rs"]
-mod eviction;
+mod entropy;
 mod helpers;
+mod retention;
 mod runner;
+mod scenarios;
 
-use self::cases::*;
-pub(super) use self::draws::*;
-pub(super) use self::eviction::*;
+pub(super) use self::entropy::*;
 use self::helpers::*;
+pub(super) use self::retention::*;
 pub use self::runner::*;
+use self::scenarios::*;
 use super::*;

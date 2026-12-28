@@ -1,5 +1,3 @@
-use super::*;
-
 // Bounded observation projection and independent application/continuity checks.
 
 pub(in super::super) struct Facts {

@@ -1,12 +1,7 @@
-#[path = "port/exchange.rs"]
-mod frame;
-#[path = "port/registered.rs"]
-mod owner;
-#[path = "stream.rs"]
-mod proxy;
+mod exchange;
+mod registered;
 
-use self::frame::*;
-pub use self::owner::*;
-pub use self::proxy::*;
+use self::exchange::*;
+pub use self::registered::*;
 use super::*;
 use crate::*;

@@ -245,7 +245,6 @@ mod fixtures;
 #[cfg(test)]
 mod intaketests;
 #[cfg(test)]
-#[path = "wiretests.rs"]
 mod tests;
 #[cfg(test)]
 mod validationtests;

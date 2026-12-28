@@ -3,8 +3,7 @@ use crate::content_store_adapter::ClientConfig;
 use crate::content_store_adapter::LocalTier;
 use crate::content_store_adapter::bind_command;
 
-#[path = "mock_contracts.rs"]
-mod mock;
+mod mock_contracts;
 
 pub(super) fn retain_receipt(name: &str, value: &preserves::IOValue) {
     if let Ok(root) = std::env::var("MOLTEN_CONTENT_RECEIPT_DIR") {

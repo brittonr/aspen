@@ -5,12 +5,12 @@ pub const CROSS_PROCESS_FRAME_PREFIX_BYTES: usize = 8;
 /// Static bound on the remote endpoints one listener admits.
 pub const MAX_LISTENER_ADMITTED_PEERS: usize = 64;
 
-pub(super) const IROH_CLOSE_CODE: u8 = 0;
-pub(super) const IROH_REFUSED_CLOSE_CODE: u8 = 1;
-pub(super) const CLIENT_CLOSE_REASON: &[u8] = b"cross-process-client-complete";
-pub(super) const UNADMITTED_PEER_CLOSE_REASON: &[u8] = b"cross-process-peer-not-admitted";
-pub(super) const FRAME_DOMAIN: &str = "molten.fabric.transport.cross-process-frame.v1";
-pub(super) const CLEANUP_DOMAIN: &str = "molten.fabric.transport.cross-process-cleanup.v1";
+pub(in crate::cross_process::iroh) const IROH_CLOSE_CODE: u8 = 0;
+pub(in crate::cross_process::iroh) const IROH_REFUSED_CLOSE_CODE: u8 = 1;
+pub(in crate::cross_process::iroh) const CLIENT_CLOSE_REASON: &[u8] = b"cross-process-client-complete";
+pub(in crate::cross_process::iroh) const UNADMITTED_PEER_CLOSE_REASON: &[u8] = b"cross-process-peer-not-admitted";
+pub(in crate::cross_process::iroh) const FRAME_DOMAIN: &str = "molten.fabric.transport.cross-process-frame.v1";
+pub(in crate::cross_process::iroh) const CLEANUP_DOMAIN: &str = "molten.fabric.transport.cross-process-cleanup.v1";
 
 /// Authority to bind one Iroh endpoint. Every capability may bind explicit loopback addresses.
 /// Only a capability extended by a typed [`UnicastBindAdmission`]
@@ -18,18 +18,18 @@ pub(super) const CLEANUP_DOMAIN: &str = "molten.fabric.transport.cross-process-c
 /// its one admitted unicast IP, so the default cross-process profile stays loopback-only.
 #[derive(Clone)]
 pub struct EndpointCapability {
-    pub(super) secret_key: iroh::SecretKey,
-    pub(super) capability_ref: String,
-    pub(super) unicast_bind: Option<UnicastBind>,
+    pub(in crate::cross_process::iroh) secret_key: iroh::SecretKey,
+    pub(in crate::cross_process::iroh) capability_ref: String,
+    pub(in crate::cross_process::iroh) unicast_bind: Option<UnicastBind>,
 }
 
 /// One admitted non-loopback unicast IP. An operator admission fixes the listener port and names
 /// its admission reference; the test-built guest admits the IP on any nonzero listener port.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct UnicastBind {
-    pub(super) ip: std::net::IpAddr,
-    pub(super) listener_port: Option<u16>,
-    pub(super) admission_ref: Option<String>,
+pub(in crate::cross_process::iroh) struct UnicastBind {
+    pub(in crate::cross_process::iroh) ip: std::net::IpAddr,
+    pub(in crate::cross_process::iroh) listener_port: Option<u16>,
+    pub(in crate::cross_process::iroh) admission_ref: Option<String>,
 }
 
 impl EndpointCapability {
@@ -64,7 +64,10 @@ impl EndpointCapability {
         })
     }
 
-    pub(super) fn extend_unicast(mut self, bind: UnicastBind) -> molten_node_host::error::Result<Self> {
+    pub(in crate::cross_process::iroh) fn extend_unicast(
+        mut self,
+        bind: UnicastBind,
+    ) -> molten_node_host::error::Result<Self> {
         if let Some(issue) = unicast_bind_issue(bind.ip) {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "unicast bind IP is not admitted: {issue}"
@@ -99,12 +102,12 @@ impl EndpointCapability {
 }
 
 /// Whether `address` carries no IPv6 scope id or flow label (`ip_hint_domain`).
-pub(super) fn is_unscoped(address: std::net::SocketAddr) -> bool {
+pub(in crate::cross_process::iroh) fn is_unscoped(address: std::net::SocketAddr) -> bool {
     crate::admit_ip_hint(&address).is_ok()
 }
 
 /// Why `ip` cannot be one explicit unicast bind, if it cannot.
-pub(super) fn unicast_bind_issue(ip: std::net::IpAddr) -> Option<&'static str> {
+pub(in crate::cross_process::iroh) fn unicast_bind_issue(ip: std::net::IpAddr) -> Option<&'static str> {
     if ip.to_canonical() != ip {
         return Some("IPv4-mapped IPv6 address");
     }
@@ -246,22 +249,22 @@ pub struct ListenerCleanup {
 }
 
 pub struct Listener {
-    pub(super) endpoint: iroh::Endpoint,
-    pub(super) profile: Profile,
-    pub(super) protocol: ProtocolDescriptor,
-    pub(super) admission: EndpointAdmissionState,
-    pub(super) endpoint_artifact: Endpoint,
-    pub(super) endpoint_status: EndpointStatus,
-    pub(super) state: CrossProcessListenerState,
-    pub(super) admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
+    pub(in crate::cross_process::iroh) endpoint: iroh::Endpoint,
+    pub(in crate::cross_process::iroh) profile: Profile,
+    pub(in crate::cross_process::iroh) protocol: ProtocolDescriptor,
+    pub(in crate::cross_process::iroh) admission: EndpointAdmissionState,
+    pub(in crate::cross_process::iroh) endpoint_artifact: Endpoint,
+    pub(in crate::cross_process::iroh) endpoint_status: EndpointStatus,
+    pub(in crate::cross_process::iroh) state: CrossProcessListenerState,
+    pub(in crate::cross_process::iroh) admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
     /// Set once a poll counts its session and cleared when that poll completes, so it stays set
     /// only while a poll is mid-session or after one was dropped there. It scopes
     /// `retire_abandoned_sessions` to that one session.
-    pub(super) in_flight_session: bool,
+    pub(in crate::cross_process::iroh) in_flight_session: bool,
     /// Test support: `accepted_sessions`, readable while a poll holds the listener.
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub(super) accepted_sessions_probe: std::sync::Arc<std::sync::atomic::AtomicU64>,
-    pub(super) bind: BindEvidence,
+    pub(in crate::cross_process::iroh) accepted_sessions_probe: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub(in crate::cross_process::iroh) bind: BindEvidence,
 }
 
 impl std::fmt::Debug for Listener {

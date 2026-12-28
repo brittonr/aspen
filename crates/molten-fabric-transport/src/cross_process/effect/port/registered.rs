@@ -13,14 +13,14 @@ pub struct IrohClientConfig {
 }
 
 pub struct Registered {
-    pub(super) control: RegisteredTransportEffectPort<IrohAdapter>,
-    pub(super) profile: Profile,
-    pub(super) protocol: ProtocolDescriptor,
-    pub(super) client: IrohClientConfig,
-    pub(super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
-    pub(super) queued_payload_bytes: u64,
-    pub(super) routed_requests: std::collections::BTreeSet<String>,
-    pub(super) latest_frame_evidence: Option<FrameEvidence>,
+    pub(in super::super) control: RegisteredTransportEffectPort<IrohAdapter>,
+    pub(in super::super) profile: Profile,
+    pub(in super::super) protocol: ProtocolDescriptor,
+    pub(in super::super) client: IrohClientConfig,
+    pub(in super::super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
+    pub(in super::super) queued_payload_bytes: u64,
+    pub(in super::super) routed_requests: std::collections::BTreeSet<String>,
+    pub(in super::super) latest_frame_evidence: Option<FrameEvidence>,
 }
 
 impl Registered {

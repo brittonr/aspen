@@ -15,12 +15,12 @@ const ED25519_KEY_BYTES: usize = 32;
 const ED25519_SIGNATURE_BYTES: usize = 64;
 
 /// The ed25519 key of one `ssh-ed25519 <base64>` public key line, with its wire blob.
-pub(super) struct PublicKey {
+pub(in super::super) struct PublicKey {
     blob: Vec<u8>,
     key: ed25519_dalek::VerifyingKey,
 }
 
-pub(super) fn public_key(line: &str) -> Result<PublicKey, super::ImportIssue> {
+pub(in super::super) fn public_key(line: &str) -> Result<PublicKey, super::ImportIssue> {
     let body = line
         .strip_prefix("ssh-ed25519 ")
         .filter(|body| !body.is_empty() && !body.contains(char::is_whitespace))
@@ -39,7 +39,7 @@ pub(super) fn public_key(line: &str) -> Result<PublicKey, super::ImportIssue> {
 }
 
 /// Verify one armored signature by `key` over `message` in `namespace`.
-pub(super) fn verify(
+pub(in super::super) fn verify(
     key: &PublicKey,
     namespace: &str,
     message: &[u8],
@@ -72,7 +72,7 @@ pub(super) fn verify(
 
 /// The exact bytes `ssh-keygen -Y` signs: the magic preamble, namespace, reserved field, hash
 /// algorithm and the SHA-512 of the message.
-pub(super) fn signed_data(namespace: &str, message: &[u8]) -> Result<Vec<u8>, super::ImportIssue> {
+pub(in super::super) fn signed_data(namespace: &str, message: &[u8]) -> Result<Vec<u8>, super::ImportIssue> {
     let digest = sha2::Sha512::digest(message);
     let parts = [namespace.as_bytes(), b"", HASH_ALGORITHM.as_bytes(), digest.as_slice()];
     let mut data = Vec::with_capacity(MAGIC.len() + parts.iter().map(|part| part.len() + 4).sum::<usize>());
@@ -84,7 +84,7 @@ pub(super) fn signed_data(namespace: &str, message: &[u8]) -> Result<Vec<u8>, su
 }
 
 /// One SSH wire `string`: a big-endian `u32` length, then the bytes.
-pub(super) fn ssh_string(part: &[u8]) -> Result<Vec<u8>, super::ImportIssue> {
+pub(in super::super) fn ssh_string(part: &[u8]) -> Result<Vec<u8>, super::ImportIssue> {
     let length = u32::try_from(part.len()).map_err(|_| super::ImportIssue::Bounds)?;
     let mut encoded = Vec::with_capacity(part.len() + 4);
     encoded.extend_from_slice(&length.to_be_bytes());

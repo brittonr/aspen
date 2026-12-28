@@ -1,5 +1,3 @@
-use super::*;
-
 pub const EXPECTED_SCHEMA: &str = "molten.chaoscontrol-expected-cohort.v1";
 pub const BUNDLE_SCHEMA: &str = "molten.chaoscontrol-conformance-bundle.v1";
 pub const RECEIPT_RECORD_LABEL: &str = "external-chaoscontrol-conformance-receipt-v1";

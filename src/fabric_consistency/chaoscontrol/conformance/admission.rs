@@ -1,9 +1,8 @@
 //! Pure, bounded admission of retained ChaosControl facts. This is not execution attestation.
 
-#[path = "admission/schema/model.rs"]
-mod model;
+mod schema;
 
-pub use self::model::*;
+pub use self::schema::model::*;
 
 pub fn expected_json(bytes: &[u8]) -> Result<ExpectedCohort, ImportIssue> {
     let expected = bounds::decode(bytes, MAX_EXPECTED_BYTES)?;

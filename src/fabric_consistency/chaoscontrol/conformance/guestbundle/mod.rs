@@ -8,24 +8,20 @@
 
 pub use super::admission::ImportIssue;
 
+mod admit;
 mod chain;
+mod format;
 mod identity;
-#[path = "admit.rs"]
-mod intake;
-#[path = "format/model.rs"]
-mod model;
 mod observer;
 mod receipt;
 mod replay;
-#[path = "format/runtypes.rs"]
-mod runtypes;
-#[path = "format/sshsig.rs"]
-mod sshsig;
 
 pub use identity::interpreted_locations;
-pub use model::*;
 pub use receipt::retained_inputs;
-pub use runtypes::*;
+
+pub use self::format::model::*;
+pub use self::format::runtypes::*;
+use self::format::sshsig;
 
 /// Decode and admit an independently supplied guest-execution policy.
 pub fn expected_json(bytes: &[u8]) -> Result<ExpectedGuestExecution, ImportIssue> {
@@ -107,7 +103,7 @@ fn policy(expected: &ExpectedGuestExecution) -> Result<(chaoscontrol_smr::SmrWor
     Ok((plan, profile_ref))
 }
 
-use self::intake::*;
+use self::admit::*;
 use super::admission;
 
 #[cfg(test)]

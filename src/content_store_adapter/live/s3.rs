@@ -93,7 +93,7 @@ impl Client {
         self.put_classified(key, bytes).await.map_err(remote_failure)
     }
 
-    pub(super) async fn put_classified(
+    pub(in crate::content_store_adapter) async fn put_classified(
         &self,
         key: &str,
         bytes: &[u8],
@@ -111,11 +111,18 @@ impl Client {
         self.get_classified(key).await.map_err(remote_failure)
     }
 
-    pub(super) async fn get_classified(&self, key: &str) -> std::result::Result<Vec<u8>, ContentFailure> {
+    pub(in crate::content_store_adapter) async fn get_classified(
+        &self,
+        key: &str,
+    ) -> std::result::Result<Vec<u8>, ContentFailure> {
         self.get_bounded(key, MAX_OBJECT_BYTES).await
     }
 
-    pub(super) async fn get_bounded(&self, key: &str, max_bytes: u64) -> std::result::Result<Vec<u8>, ContentFailure> {
+    pub(in crate::content_store_adapter) async fn get_bounded(
+        &self,
+        key: &str,
+        max_bytes: u64,
+    ) -> std::result::Result<Vec<u8>, ContentFailure> {
         let max_bytes = max_bytes.min(MAX_OBJECT_BYTES);
         let _slot = self.request_slot.try_acquire().map_err(|_| ContentFailure::Overload)?;
         let mut response = self.execute(reqwest::Method::GET, key, b"").await?;
@@ -158,7 +165,7 @@ impl Client {
         })
     }
 
-    pub(super) async fn delete(&self, key: &str) -> Result<()> {
+    pub(in crate::content_store_adapter) async fn delete(&self, key: &str) -> Result<()> {
         let _slot = self.request_slot.try_acquire().map_err(|_| remote_failure(ContentFailure::Overload))?;
         let response = self.execute(reqwest::Method::DELETE, key, b"").await.map_err(remote_failure)?;
         classify_status(response.status()).map_err(remote_failure)

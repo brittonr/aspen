@@ -11,33 +11,36 @@ use crate::content_store_adapter::Artifact;
 use crate::content_store_adapter::VerifiedChunkPayload;
 use crate::content_store_adapter::manifest_descriptor;
 
-#[path = "object/fetch.rs"]
-mod fetch;
-#[path = "object/put.rs"]
-mod put;
-#[path = "object/retention.rs"]
-mod retention;
+mod object {
+    use super::*;
 
-pub use self::fetch::FetchInput;
-pub use self::fetch::ObjectExecution;
-pub use self::fetch::ObjectPublication;
-pub use self::fetch::fetch_object_chunks;
-use self::fetch::next_sequence;
-pub use self::fetch::publish_object_chunks;
-use self::fetch::terminate;
-use self::fetch::transition_error;
-pub use self::put::*;
-pub use self::retention::Retention;
-pub use self::retention::delete_chunk;
-use self::retention::object_ref_from_key;
+    mod fetch;
+    mod put;
+    mod retention;
+
+    pub use self::fetch::FetchInput;
+    pub use self::fetch::ObjectExecution;
+    pub use self::fetch::ObjectPublication;
+    pub use self::fetch::fetch_object_chunks;
+    use self::fetch::next_sequence;
+    pub use self::fetch::publish_object_chunks;
+    use self::fetch::terminate;
+    use self::fetch::transition_error;
+    pub use self::put::*;
+    pub use self::retention::Retention;
+    pub use self::retention::delete_chunk;
+    pub(super) use self::retention::object_ref_from_key;
+
+    #[cfg(test)]
+    mod tests;
+
+    #[cfg(test)]
+    mod fault_tests;
+}
 
 #[cfg(test)]
-#[path = "object/tests.rs"]
-mod tests;
-
-#[cfg(test)]
-#[path = "object/fault_tests.rs"]
-mod fault_tests;
+use self::object::object_ref_from_key;
+pub use self::object::*;
 
 #[cfg(test)]
 #[path = "object/contracts.rs"]

@@ -89,14 +89,14 @@ impl ProtectedSocketService for UnreachableProtectedService {
 
     fn check_current(
         &mut self,
-        _: &direct::AdmittedOperation,
+        _: &crate::direct::AdmittedOperation,
     ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
         panic!("crossed operation reached current-authority dispatch");
     }
 
     async fn open(
         &mut self,
-        _: &direct::AdmittedOperation,
+        _: &crate::direct::AdmittedOperation,
     ) -> molten_transport_fabric::fabric::FabricPortResult<tokio::net::UnixStream> {
         panic!("crossed operation opened a protected socket");
     }

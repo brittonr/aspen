@@ -5,14 +5,10 @@
 //! with zero per-frame handshake overhead. Every frame is acknowledged with a compact 32-byte
 //! BLAKE3 digest instead of echoing the full payload.
 
-#[path = "pool/client.rs"]
 mod client;
-#[path = "pool/config.rs"]
 mod config;
-#[path = "pool/server.rs"]
 mod server;
 #[cfg(test)]
-#[path = "pool/tests.rs"]
 mod tests;
 
 pub use self::client::MeshPoolClient;
