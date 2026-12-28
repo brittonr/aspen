@@ -1,0 +1,102 @@
+//! Length-prefixed QUIC stream framing and compact 32-byte BLAKE3 digest acknowledgements.
+
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use super::COMPACT_DIGEST_ACK_BYTES;
+use super::TransportCounters;
+use crate::node::RuntimeError;
+use crate::wire::MAX_FRAME_BYTES;
+
+const FRAME_PREFIX_BYTES: usize = 8;
+
+/// Compute the 32-byte compact BLAKE3 digest acknowledgement for an encoded frame.
+#[must_use]
+pub fn compute_compact_digest_ack(payload: &[u8]) -> [u8; COMPACT_DIGEST_ACK_BYTES] {
+    *blake3::hash(payload).as_bytes()
+}
+
+/// Verify a compact 32-byte BLAKE3 digest acknowledgement in constant time.
+pub fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> Result<(), RuntimeError> {
+    let ack_bytes: [u8; COMPACT_DIGEST_ACK_BYTES] = ack.try_into().map_err(|_| {
+        RuntimeError::Transport(format!(
+            "compact digest ACK length mismatch: expected {COMPACT_DIGEST_ACK_BYTES}, got {}",
+            ack.len()
+        ))
+    })?;
+    let expected = blake3::hash(payload);
+    if expected != blake3::Hash::from_bytes(ack_bytes) {
+        return Err(RuntimeError::Transport("compact digest ACK mismatch".to_owned()));
+    }
+    Ok(())
+}
+
+pub(super) async fn write_uni_frame(
+    conn: &iroh::endpoint::Connection,
+    bytes: &[u8],
+    timeout: Duration,
+) -> Result<(), ()> {
+    let mut send = tokio::time::timeout(timeout, conn.open_uni()).await.map_err(|_| ())?.map_err(|_| ())?;
+    write_framed(&mut send, bytes, timeout).await
+}
+
+pub(super) async fn send_bi_with_digest_ack(
+    conn: &iroh::endpoint::Connection,
+    bytes: &[u8],
+    timeout: Duration,
+    counters: &TransportCounters,
+) -> Result<[u8; COMPACT_DIGEST_ACK_BYTES], RuntimeError> {
+    let (mut send, mut recv) = tokio::time::timeout(timeout, conn.open_bi())
+        .await
+        .map_err(|_| RuntimeError::Timeout("timed out opening pooled bidirectional stream".to_owned()))?
+        .map_err(|err| RuntimeError::Transport(format!("open pooled bi stream: {err}")))?;
+    write_framed(&mut send, bytes, timeout)
+        .await
+        .map_err(|()| RuntimeError::Transport("failed writing pooled frame".to_owned()))?;
+    let ack = read_framed_bounded(&mut recv, COMPACT_DIGEST_ACK_BYTES, timeout)
+        .await
+        .map_err(|()| RuntimeError::Transport("failed reading compact digest ACK".to_owned()))?;
+    if let Err(err) = verify_compact_digest_ack(bytes, &ack) {
+        counters.digest_acks_rejected.fetch_add(1, Ordering::Relaxed);
+        return Err(err);
+    }
+    let digest: [u8; COMPACT_DIGEST_ACK_BYTES] = ack
+        .try_into()
+        .map_err(|_| RuntimeError::Transport("compact digest ACK length mismatch".to_owned()))?;
+    counters.digest_acks_verified.fetch_add(1, Ordering::Relaxed);
+    Ok(digest)
+}
+
+pub(super) async fn write_framed(
+    send: &mut iroh::endpoint::SendStream,
+    payload: &[u8],
+    timeout: Duration,
+) -> Result<(), ()> {
+    let len = u64::try_from(payload.len()).map_err(|_| ())?;
+    let prefix = len.to_be_bytes();
+    tokio::time::timeout(timeout, send.write_all(&prefix)).await.map_err(|_| ())?.map_err(|_| ())?;
+    tokio::time::timeout(timeout, send.write_all(payload)).await.map_err(|_| ())?.map_err(|_| ())?;
+    send.finish().map_err(|_| ())
+}
+
+pub(super) async fn read_framed(recv: &mut iroh::endpoint::RecvStream, timeout: Duration) -> Result<Vec<u8>, ()> {
+    read_framed_bounded(recv, MAX_FRAME_BYTES, timeout).await
+}
+
+pub(super) async fn read_framed_bounded(
+    recv: &mut iroh::endpoint::RecvStream,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>, ()> {
+    let mut prefix = [0_u8; FRAME_PREFIX_BYTES];
+    tokio::time::timeout(timeout, recv.read_exact(&mut prefix)).await.map_err(|_| ())?.map_err(|_| ())?;
+    let payload_len_u64 = u64::from_be_bytes(prefix);
+    let max_u64 = u64::try_from(max_bytes).map_err(|_| ())?;
+    if payload_len_u64 == 0 || payload_len_u64 > max_u64 {
+        return Err(());
+    }
+    let payload_len = usize::try_from(payload_len_u64).map_err(|_| ())?;
+    let mut buf = vec![0_u8; payload_len];
+    tokio::time::timeout(timeout, recv.read_exact(&mut buf)).await.map_err(|_| ())?.map_err(|_| ())?;
+    Ok(buf)
+}

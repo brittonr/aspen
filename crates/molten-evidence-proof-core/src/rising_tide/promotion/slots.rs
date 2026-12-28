@@ -1,0 +1,193 @@
+//! Per-slot receipt selection, anti-substitution checking, and freshness validation for world
+//! promotion.
+
+use crate::rising_tide::ReceiptRejectionReason;
+use crate::rising_tide::RejectedReceipt;
+use crate::rising_tide::RisingTideProvenanceClass;
+use crate::rising_tide::RisingTideReceipt;
+use crate::rising_tide::RisingTideStatus;
+use crate::rising_tide::crypto::map_integrity_error;
+use crate::rising_tide::crypto::verify_receipt_integrity_and_trust;
+
+pub(super) type PromotionSlotMap<'a> = alloc::collections::BTreeMap<
+    (&'a str, RisingTideProvenanceClass, &'a str),
+    (alloc::string::String, &'a RisingTideReceipt),
+>;
+
+pub(super) fn select_latest_promotion_slots<'a>(
+    receipts: &'a [RisingTideReceipt],
+    candidate_gen: &str,
+    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    now_unix_secs: u64,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
+    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
+) -> PromotionSlotMap<'a> {
+    let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
+    for receipt in receipts {
+        match check_receipt_freshness_for_promotion(
+            receipt,
+            candidate_gen,
+            expected_repo_revs,
+            now_unix_secs,
+            trusted_pubkeys,
+        ) {
+            Ok(receipt_id) => {
+                let slot_key = (receipt.repo.as_str(), receipt.provenance_class, receipt.host.as_str());
+                let candidate_order = (receipt.recorded_at_unix_secs, receipt.fabric_logical_tick, receipt_id.as_str());
+                let should_replace = match latest_by_slot.get(&slot_key) {
+                    None => true,
+                    Some((existing_id, existing)) => {
+                        let existing_order =
+                            (existing.recorded_at_unix_secs, existing.fabric_logical_tick, existing_id.as_str());
+                        candidate_order > existing_order
+                    }
+                };
+                if should_replace {
+                    latest_by_slot.insert(slot_key, (receipt_id, receipt));
+                }
+            }
+            Err(rejected) => rejected_out.push(rejected),
+        }
+    }
+    latest_by_slot
+}
+
+pub(super) fn apply_promotion_slots(
+    latest_by_slot: &PromotionSlotMap<'_>,
+    required_classes: &[RisingTideProvenanceClass],
+    satisfied_classes: &mut alloc::collections::BTreeMap<
+        RisingTideProvenanceClass,
+        alloc::vec::Vec<alloc::string::String>,
+    >,
+    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
+) -> (
+    alloc::collections::BTreeSet<alloc::string::String>,
+    alloc::collections::BTreeSet<RisingTideProvenanceClass>,
+) {
+    let mut covered_repos = alloc::collections::BTreeSet::new();
+    let mut failed_required_classes = alloc::collections::BTreeSet::new();
+    for (receipt_id, receipt) in latest_by_slot.values() {
+        let matched: alloc::vec::Vec<RisingTideProvenanceClass> = required_classes
+            .iter()
+            .copied()
+            .filter(|required| receipt.provenance_class.can_satisfy(*required))
+            .collect();
+        if matched.is_empty() {
+            rejected_out.push(RejectedReceipt {
+                receipt_blake3: receipt_id.clone(),
+                repo: receipt.repo.clone(),
+                host: receipt.host.clone(),
+                provenance_class: receipt.provenance_class,
+                reason: ReceiptRejectionReason::ProvenanceSubstitution,
+                detail: alloc::format!(
+                    "provenance class `{}` cannot satisfy any required class",
+                    receipt.provenance_class.as_str()
+                ),
+            });
+            continue;
+        }
+        match receipt.status {
+            RisingTideStatus::Verified => {
+                covered_repos.insert(receipt.repo.clone());
+                for class in matched {
+                    let entry = satisfied_classes.entry(class).or_default();
+                    if !entry.contains(receipt_id) {
+                        entry.push(receipt_id.clone());
+                    }
+                }
+            }
+            RisingTideStatus::Failed => {
+                for class in matched {
+                    failed_required_classes.insert(class);
+                }
+                rejected_out.push(RejectedReceipt {
+                    receipt_blake3: receipt_id.clone(),
+                    repo: receipt.repo.clone(),
+                    host: receipt.host.clone(),
+                    provenance_class: receipt.provenance_class,
+                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    detail: alloc::format!(
+                        "latest receipt for ({}, {}, {}) has status `failed`; blocks promotion",
+                        receipt.repo,
+                        receipt.provenance_class.as_str(),
+                        receipt.host
+                    ),
+                });
+            }
+            RisingTideStatus::NotApplicable => {
+                rejected_out.push(RejectedReceipt {
+                    receipt_blake3: receipt_id.clone(),
+                    repo: receipt.repo.clone(),
+                    host: receipt.host.clone(),
+                    provenance_class: receipt.provenance_class,
+                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    detail: alloc::string::String::from(
+                        "receipt status is `not_applicable`; only `verified` satisfies world promotion",
+                    ),
+                });
+            }
+        }
+    }
+    (covered_repos, failed_required_classes)
+}
+
+fn check_receipt_freshness_for_promotion(
+    receipt: &RisingTideReceipt,
+    candidate_gen: &str,
+    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    now_unix_secs: u64,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
+) -> Result<alloc::string::String, RejectedReceipt> {
+    let receipt_id = receipt.receipt_blake3();
+    let reject = |reason: ReceiptRejectionReason, detail: alloc::string::String| RejectedReceipt {
+        receipt_blake3: receipt_id.clone(),
+        repo: receipt.repo.clone(),
+        host: receipt.host.clone(),
+        provenance_class: receipt.provenance_class,
+        reason,
+        detail,
+    };
+
+    if let Err(error) = verify_receipt_integrity_and_trust(receipt, trusted_pubkeys) {
+        let reason = map_integrity_error(&error);
+        return Err(reject(reason, alloc::format!("{error}")));
+    }
+    if receipt.generation_blake3 != candidate_gen {
+        return Err(reject(
+            ReceiptRejectionReason::GenerationMismatch,
+            alloc::format!("receipt generation `{}` != candidate `{candidate_gen}`", receipt.generation_blake3),
+        ));
+    }
+    if !expected_repo_revs.is_empty() {
+        match expected_repo_revs.get(&receipt.repo) {
+            None => {
+                return Err(reject(
+                    ReceiptRejectionReason::UnexpectedRepo,
+                    alloc::format!("repo `{}` is not in expected_repo_revs", receipt.repo),
+                ));
+            }
+            Some(expected_rev) if expected_rev != &receipt.git_rev => {
+                return Err(reject(
+                    ReceiptRejectionReason::GitRevMismatch,
+                    alloc::format!(
+                        "repo `{}` git_rev `{}` != expected `{expected_rev}`",
+                        receipt.repo,
+                        receipt.git_rev
+                    ),
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    if receipt.is_ttl_expired(now_unix_secs) {
+        return Err(reject(
+            ReceiptRejectionReason::TtlExpired,
+            alloc::format!(
+                "receipt expired at {} (now={now_unix_secs})",
+                receipt.recorded_at_unix_secs.saturating_add(receipt.ttl_secs)
+            ),
+        ));
+    }
+
+    Ok(receipt_id)
+}

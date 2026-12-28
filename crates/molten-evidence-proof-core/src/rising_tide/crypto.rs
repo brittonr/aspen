@@ -1,0 +1,220 @@
+//! Cryptographic key/signature helpers, canonical encoding primitives, and shared receipt
+//! rejection records for Rising-Tide verification.
+
+use super::RisingTideError;
+use super::RisingTideProvenanceClass;
+use super::RisingTideReceipt;
+
+const BLAKE3_HEX_LEN: usize = 64;
+const ED25519_PUBKEY_HEX_LEN: usize = 64;
+const ED25519_SIG_HEX_LEN: usize = 128;
+
+/// Why an individual receipt could not be admitted for promotion or matrix verification.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ReceiptRejectionReason {
+    InvalidFields,
+    EmptyNonClaims,
+    InvalidSignature,
+    UntrustedSigner,
+    TamperedContentHash,
+    GenerationMismatch,
+    GitRevMismatch,
+    UnexpectedRepo,
+    TtlExpired,
+    StatusNotVerified,
+    ProvenanceSubstitution,
+}
+
+/// Audit record of a receipt rejected during promotion or matrix evaluation.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RejectedReceipt {
+    pub receipt_blake3: alloc::string::String,
+    pub repo: alloc::string::String,
+    pub host: alloc::string::String,
+    pub provenance_class: RisingTideProvenanceClass,
+    pub reason: ReceiptRejectionReason,
+    pub detail: alloc::string::String,
+}
+
+/// Renders an Ed25519 verifying key as a canonical 64-char lowercase hex key identifier.
+pub fn verifying_key_id(key: &ed25519_dalek::VerifyingKey) -> alloc::string::String {
+    encode_hex(&key.to_bytes())
+}
+
+/// Parses an Ed25519 verifying key from either `<64-hex>` or `ed25519:<64-hex>`.
+pub fn parse_verifying_key_id(raw: &str) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+    let hex_part = raw.strip_prefix("ed25519:").unwrap_or(raw);
+    if hex_part.len() != ED25519_PUBKEY_HEX_LEN {
+        return Err(RisingTideError::InvalidSignerKeyId(alloc::format!(
+            "expected {ED25519_PUBKEY_HEX_LEN} lowercase hex chars, got {}",
+            hex_part.len()
+        )));
+    }
+    let mut bytes = [0u8; 32];
+    decode_lowercase_hex_into(hex_part, &mut bytes)
+        .map_err(|detail| RisingTideError::InvalidSignerKeyId(alloc::string::String::from(detail)))?;
+    ed25519_dalek::VerifyingKey::from_bytes(&bytes)
+        .map_err(|error| RisingTideError::InvalidSignerKeyId(alloc::format!("{error}")))
+}
+
+pub(super) fn verify_receipt_integrity_and_trust(
+    receipt: &RisingTideReceipt,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
+) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+    if trusted_pubkeys.is_empty() {
+        return Err(RisingTideError::EmptyTrustedKeyset);
+    }
+    let key = receipt.verify_signature()?;
+    if !is_key_trusted(&key, trusted_pubkeys) {
+        return Err(RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()));
+    }
+    Ok(key)
+}
+
+pub(super) fn map_integrity_error(error: &RisingTideError) -> ReceiptRejectionReason {
+    match error {
+        RisingTideError::EmptyNonClaims | RisingTideError::BlankNonClaim { .. } => {
+            ReceiptRejectionReason::EmptyNonClaims
+        }
+        RisingTideError::InvalidSignature(_) | RisingTideError::InvalidSignerKeyId(_) => {
+            ReceiptRejectionReason::InvalidSignature
+        }
+        RisingTideError::EmptyTrustedKeyset | RisingTideError::UntrustedSigner(_) => {
+            ReceiptRejectionReason::UntrustedSigner
+        }
+        _ => ReceiptRejectionReason::InvalidFields,
+    }
+}
+
+pub(super) fn is_key_trusted(key: &ed25519_dalek::VerifyingKey, trusted: &[ed25519_dalek::VerifyingKey]) -> bool {
+    let target = key.to_bytes();
+    trusted.iter().any(|candidate| candidate.to_bytes() == target)
+}
+
+pub(super) fn verify_ed25519_strict(
+    key: &ed25519_dalek::VerifyingKey,
+    payload: &[u8],
+    signature_hex: &str,
+) -> Result<(), RisingTideError> {
+    if signature_hex.len() != ED25519_SIG_HEX_LEN {
+        return Err(RisingTideError::InvalidSignature(alloc::format!(
+            "expected {ED25519_SIG_HEX_LEN} lowercase hex chars, got {}",
+            signature_hex.len()
+        )));
+    }
+    let mut sig_bytes = [0u8; 64];
+    decode_lowercase_hex_into(signature_hex, &mut sig_bytes)
+        .map_err(|detail| RisingTideError::InvalidSignature(alloc::string::String::from(detail)))?;
+    let signature = ed25519_dalek::Signature::from_bytes(&sig_bytes);
+    key.verify_strict(payload, &signature)
+        .map_err(|error| RisingTideError::InvalidSignature(alloc::format!("{error}")))
+}
+
+pub(super) fn dedup_classes(classes: &[RisingTideProvenanceClass]) -> alloc::vec::Vec<RisingTideProvenanceClass> {
+    let mut unique = alloc::collections::BTreeSet::new();
+    for &class in classes {
+        unique.insert(class);
+    }
+    unique.into_iter().collect()
+}
+
+pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), RisingTideError> {
+    if value.trim().is_empty() {
+        Err(RisingTideError::EmptyField(field))
+    } else {
+        Ok(())
+    }
+}
+
+pub(super) fn validate_non_claims(non_claims: &[alloc::string::String]) -> Result<(), RisingTideError> {
+    if non_claims.is_empty() {
+        return Err(RisingTideError::EmptyNonClaims);
+    }
+    for (index, item) in non_claims.iter().enumerate() {
+        if item.trim().is_empty() {
+            return Err(RisingTideError::BlankNonClaim { index });
+        }
+    }
+    Ok(())
+}
+
+pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), RisingTideError> {
+    if value.len() != BLAKE3_HEX_LEN {
+        return Err(RisingTideError::InvalidHexDigest {
+            field,
+            detail: "must be exactly 64 lowercase hex characters",
+        });
+    }
+    if !value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
+        return Err(RisingTideError::InvalidHexDigest {
+            field,
+            detail: "must contain only lowercase hex digits 0-9a-f",
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn push_len_prefixed_str(buf: &mut alloc::vec::Vec<u8>, value: &str) {
+    buf.extend_from_slice(&(value.len() as u64).to_le_bytes());
+    buf.extend_from_slice(value.as_bytes());
+}
+
+pub(super) fn push_opt_str(buf: &mut alloc::vec::Vec<u8>, value: Option<&str>) {
+    match value {
+        None => buf.push(0u8),
+        Some(text) => {
+            buf.push(1u8);
+            push_len_prefixed_str(buf, text);
+        }
+    }
+}
+
+pub(super) fn push_str_slice(buf: &mut alloc::vec::Vec<u8>, values: &[alloc::string::String]) {
+    buf.extend_from_slice(&(values.len() as u64).to_le_bytes());
+    for item in values {
+        push_len_prefixed_str(buf, item);
+    }
+}
+
+pub(super) fn encode_hex(bytes: &[u8]) -> alloc::string::String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = alloc::string::String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        out.push(DIGITS[usize::from(byte >> 4)] as char);
+        out.push(DIGITS[usize::from(byte & 0x0f)] as char);
+    }
+    out
+}
+
+fn decode_lowercase_hex_into(hex: &str, out: &mut [u8]) -> Result<(), &'static str> {
+    let bytes = hex.as_bytes();
+    if bytes.len() != out.len() * 2 {
+        return Err("unexpected hex length");
+    }
+    for (index, slot) in out.iter_mut().enumerate() {
+        let high = decode_lowercase_nibble(bytes[index * 2])?;
+        let low = decode_lowercase_nibble(bytes[index * 2 + 1])?;
+        *slot = (high << 4) | low;
+    }
+    Ok(())
+}
+
+fn decode_lowercase_nibble(byte: u8) -> Result<u8, &'static str> {
+    match byte {
+        b'0'..=b'9' => Ok(byte - b'0'),
+        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        _ => Err("must contain only lowercase hex digits 0-9a-f"),
+    }
+}
