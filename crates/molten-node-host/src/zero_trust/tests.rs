@@ -433,7 +433,7 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     let mut tampered_chain = bg_adapter.audit_chain().to_vec();
     tampered_chain[0].reason = String::from("tampered-reason");
     let fake_key = molten_vault_core::CapabilityAuthorityKey::from_bytes([0x11; 32]);
-    let tamper_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness(
+    let tamper_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
         "cohort-home",
         &tampered_chain,
         &drill_exec.vault_outcome.capability,
@@ -447,7 +447,7 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     ));
 
     // Planted negative: wrong signing key (forged capability MAC) MUST fail verify_capability_token!
-    let forged_mac_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness(
+    let forged_mac_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
         "cohort-home",
         bg_adapter.audit_chain(),
         &drill_exec.vault_outcome.capability,
@@ -457,6 +457,42 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     .expect_err("wrong capability MAC key must deny");
     assert!(matches!(
         forged_mac_err,
+        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(ref msg))
+            if msg.contains("capability token verification failed")
+    ));
+
+    // Context parity check: RECOVERY_CAP_KEY_CONTEXT derives the exact key molten-vault-core uses,
+    // and any single-byte context drift immediately fails capability MAC verification.
+    let exact_derived =
+        molten_vault_core::CapabilityAuthorityKey::from_bytes(molten_preserves_core::kamacite_v2::domain_blake3_bytes(
+            break_glass_host::RECOVERY_CAP_KEY_CONTEXT,
+            kek.as_bytes(),
+        ));
+    assert!(
+        HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+            "cohort-home",
+            bg_adapter.audit_chain(),
+            &drill_exec.vault_outcome.capability,
+            &exact_derived,
+            now_secs + 10,
+        )
+        .is_ok()
+    );
+    let drifted_derived =
+        molten_vault_core::CapabilityAuthorityKey::from_bytes(molten_preserves_core::kamacite_v2::domain_blake3_bytes(
+            "aspen.vault.break-glass-local-recovery-cap.v2",
+            kek.as_bytes(),
+        ));
+    let drift_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
+        "cohort-home",
+        bg_adapter.audit_chain(),
+        &drill_exec.vault_outcome.capability,
+        &drifted_derived,
+        now_secs + 10,
+    )
+    .expect_err("drifted RECOVERY_CAP_KEY_CONTEXT must fail capability MAC");
+    assert!(matches!(
+        drift_err,
         HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(ref msg))
             if msg.contains("capability token verification failed")
     ));

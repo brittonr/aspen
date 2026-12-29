@@ -6,10 +6,10 @@
 //! Drives `molten_vault_core::BreakGlassLocalRecoveryMachine` directly, cryptographically verifies
 //! the hash-chained audit log via `molten_vault_core::verify_break_glass_audit_chain` AND the
 //! minted capability token MAC via `molten_vault_core::verify_capability_token`, and bridges into
-//! `molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt` via
-//! [`VaultAuditChainBreakGlassVerifier`] to mint the ONLY canonical
+//! `molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt` via the
+//! module-private `VaultAuditChainBreakGlassVerifier` to mint the ONLY canonical
 //! `molten_capability_authority_core::zero_trust::VerifiedBreakGlassDrillWitness` (zero duplicate
-//! witnesses, zero caller-asserted booleans).
+//! witnesses, zero caller-asserted booleans, zero caller-supplied signing keys).
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 
 use std::io::Write as _;
@@ -41,7 +41,12 @@ use molten_vault_core::verify_capability_token;
 /// audit records queued for delayed `molten/observe/1` reconciliation.
 pub const HOST_BREAK_GLASS_PENDING_LOG: &str = "break-glass-pending-observe.log";
 
-const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local-recovery-cap.v1";
+/// Must match private `RECOVERY_CAP_KEY_CONTEXT` in
+/// `crates/molten-vault-core/src/break_glass_recovery.rs`. Live MAC verification in
+/// `tests::host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_machine`
+/// and `tests::break_glass_recovery_cap_key_context_matches_vault_core_mac` fails immediately on
+/// any drift.
+pub(crate) const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local-recovery-cap.v1";
 
 /// Typed fail-closed errors returned by [`HostBreakGlassLocalAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,11 +68,16 @@ impl core::fmt::Display for HostBreakGlassError {
 
 impl core::error::Error for HostBreakGlassError {}
 
-/// Real [`BreakGlassDrillVerifierPort`] backed by
+/// Module-private [`BreakGlassDrillVerifierPort`] backed by
 /// `molten_vault_core::verify_break_glass_audit_chain`
-/// and `molten_vault_core::verify_capability_token` (cryptographic audit-chain integrity + MAC
-/// verification, never trusting caller-asserted booleans).
-pub struct VaultAuditChainBreakGlassVerifier<'a> {
+/// and `molten_vault_core::verify_capability_token`.
+///
+/// Kept non-public so external callers can NEVER pass a self-chosen signing key to forge a
+/// [`VerifiedBreakGlassDrillWitness`]: production callers MUST go through
+/// [`HostBreakGlassLocalAdapter::execute_drill_and_mint_witness`], which derives the MAC key
+/// exclusively from a KEK reconstructed against `SealedLocalRecoveryAnchor.kek_commitment_blake3`
+/// or unsealed from `BreakGlassRecoveryPorts::recovery_signing_key_port`.
+struct VaultAuditChainBreakGlassVerifier<'a> {
     audit_chain: &'a [BreakGlassLocalAuditReceipt],
     capability: &'a BreakGlassRecoveryCapability,
     capability_signing_key: &'a CapabilityAuthorityKey,
@@ -75,7 +85,7 @@ pub struct VaultAuditChainBreakGlassVerifier<'a> {
 
 impl<'a> VaultAuditChainBreakGlassVerifier<'a> {
     #[must_use]
-    pub const fn new(
+    const fn new(
         audit_chain: &'a [BreakGlassLocalAuditReceipt],
         capability: &'a BreakGlassRecoveryCapability,
         capability_signing_key: &'a CapabilityAuthorityKey,
@@ -307,14 +317,15 @@ impl HostBreakGlassLocalAdapter {
         })
     }
 
-    /// Cryptographically verify an existing [`BreakGlassLocalAuditReceipt`] chain and
-    /// [`BreakGlassRecoveryCapability`] token MAC and mint a canonical
-    /// [`VerifiedBreakGlassDrillWitness`].
+    /// Test-only helper exercising tampered audit chains and wrong capability MAC keys directly
+    /// against `VaultAuditChainBreakGlassVerifier`.
     ///
-    /// # Errors
-    /// Returns [`HostBreakGlassError::AuthorityWitness`] fail-closed if the audit chain is
-    /// tampered, capability MAC fails, or any offline/TTL/non-delegable invariant fails.
-    pub fn verify_audit_chain_and_mint_witness(
+    /// Strictly `#[cfg(test)] pub(crate)`: production callers MUST NEVER supply an arbitrary
+    /// `CapabilityAuthorityKey` to mint a [`VerifiedBreakGlassDrillWitness`]; only
+    /// [`Self::execute_drill_and_mint_witness`] (deriving the key from a commitment-verified
+    /// reconstructed KEK or `RecoveryCapabilityKeyPort`) can mint in production.
+    #[cfg(test)]
+    pub(crate) fn verify_audit_chain_and_mint_witness_for_test(
         cohort_id: &str,
         audit_chain: &[BreakGlassLocalAuditReceipt],
         capability: &BreakGlassRecoveryCapability,
