@@ -53,6 +53,9 @@ const SIGNATURE_VERIFY_CALLEES: &[&str] = &[
     "verify_ed25519_strict",
     "verify_detached",
     "verify_trust",
+    "verify_source_gate_trust_envelope",
+    "verify_source_gate_trust_envelope_with_set",
+    "verify_against_pinned_root",
 ];
 
 const DESERIALIZE_CALLEES: &[&str] = &[
@@ -69,10 +72,9 @@ const DESERIALIZE_CALLEES: &[&str] = &[
 
 const PINNED_ROOT_TYPES: &[&str] = &["PinnedTrustRoot", "PinnedTrustRootSet", "PinnedEd25519Allowlist"];
 
-const SAFE_PINNED_LOOKUP_METHODS: &[&str] = &[
-    "lookup",
-    "find_matching_root",
-    "matches_public_key",
+const SAFE_PINNED_LOOKUP_METHODS: &[&str] = &["lookup", "find_matching_root", "matches_public_key"];
+
+const PINNED_ANCHOR_CONSTRUCTORS: &[&str] = &[
     "from_compiled_anchor",
     "from_attested_store",
     "from_pinned_roots",
@@ -343,12 +345,14 @@ fn scan_calls_in_tokens(
 }
 
 fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Vec<SelfReferentialPubkeyFinding>) {
-    if !SIGNATURE_VERIFY_CALLEES.contains(&site.callee) {
+    let is_verify_call = SIGNATURE_VERIFY_CALLEES.contains(&site.callee);
+    let is_anchor_ctor = PINNED_ANCHOR_CONSTRUCTORS.contains(&site.callee);
+    if !is_verify_call && !is_anchor_ctor {
         return;
     }
     let line = site.tokens[site.callee_idx].line;
 
-    if site.callee_idx >= 2 && site.tokens[site.callee_idx - 1].is_punct('.') {
+    if is_verify_call && site.callee_idx >= 2 && site.tokens[site.callee_idx - 1].is_punct('.') {
         let receiver = extract_receiver_slice(site.tokens, site.callee_idx - 1);
         if is_pinned_root_expression(receiver, state) {
             return;
@@ -385,15 +389,10 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Vec<S
 }
 
 fn is_pinned_root_expression(tokens: &[Token], state: &TaintState) -> bool {
-    if tokens_mention_any(tokens, PINNED_ROOT_TYPES) || tokens.iter().any(|tok| tok.is_ident("noble_admit_core")) {
-        return true;
-    }
+    // 1. Safe allowlist lookup on an already-pinned variable: `<pinned_var>.lookup(...)` or
+    //    `<pinned_var>.find_matching_root(...)`. The argument is the untrusted key hint being checked
+    //    against the pinned set, and the return value is the pinned root itself.
     for (idx, tok) in tokens.iter().enumerate() {
-        if let Some(ident) = tok.as_ident()
-            && state.pinned_root_vars.contains(ident)
-        {
-            return true;
-        }
         if tok.is_punct('.')
             && let Some(method) = tokens.get(idx + 1).and_then(Token::as_ident)
             && SAFE_PINNED_LOOKUP_METHODS.contains(&method)
@@ -403,7 +402,19 @@ fn is_pinned_root_expression(tokens: &[Token], state: &TaintState) -> bool {
             return true;
         }
     }
-    false
+
+    // 2. If the expression carries ANY tainted pubkey (e.g., wrapping `&doc.ed25519_public_key` inside
+    //    `PinnedTrustRoot::from_compiled_anchor(...)`), it is NEVER a safe pinned root!
+    if expression_carries_tainted_pubkey(tokens, state) {
+        return false;
+    }
+
+    // 3. Untainted pinned root variable or untainted anchor constructor call.
+    if tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| state.pinned_root_vars.contains(id))) {
+        return true;
+    }
+    tokens_mention_any(tokens, PINNED_ROOT_TYPES)
+        && tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| PINNED_ANCHOR_CONSTRUCTORS.contains(&id)))
 }
 
 fn is_deserialization_expression(tokens: &[Token]) -> bool {

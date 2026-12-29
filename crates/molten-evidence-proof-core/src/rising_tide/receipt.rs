@@ -257,14 +257,19 @@ impl RisingTideReceipt {
         Ok(verifying_key)
     }
 
-    /// Validates receipt fields, confirms `signer_key_id` matches `expected_key`, and strictly
-    /// verifies the Ed25519 signature.
+    /// Validates receipt fields, confirms `signer_key_id` matches `expected_key` in constant time,
+    /// and strictly verifies the Ed25519 signature directly against the externally supplied
+    /// `expected_key` (never verifying against the untrusted payload key).
     pub fn verify_signature_with_key(&self, expected_key: &ed25519_dalek::VerifyingKey) -> Result<(), RisingTideError> {
-        let embedded = self.verify_signature()?;
-        if embedded.to_bytes() != expected_key.to_bytes() {
+        self.validate_fields()?;
+        let expected_key_id = verifying_key_id(expected_key);
+        if !molten_preserves_core::kamacite_v2::constant_time_eq(
+            self.signer_key_id.as_bytes(),
+            expected_key_id.as_bytes(),
+        ) {
             return Err(RisingTideError::UntrustedSigner(self.signer_key_id.clone()));
         }
-        Ok(())
+        verify_ed25519_strict(expected_key, &self.canonical_signing_payload(), &self.signature_hex)
     }
 
     /// Returns `true` when `now_unix_secs` exceeds `recorded_at_unix_secs + ttl_secs`.

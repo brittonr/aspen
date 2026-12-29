@@ -69,6 +69,42 @@ fn octet_rule_rejects_aliased_destructured_and_self_method_pubkey_verification()
 }
 
 #[test]
+fn octet_rule_rejects_pinned_root_constructor_wrapping_untrusted_payload_pubkey() {
+    let bypass_fixture = r#"
+        #[derive(serde::Deserialize)]
+        struct UntrustedDoc {
+            ed25519_public_key: [u8; 32],
+            body: Vec<u8>,
+            signature: Vec<u8>,
+        }
+
+        fn inline_wrap_bypass(doc: &UntrustedDoc) -> Result<(), ()> {
+            verify(&PinnedTrustRoot::from_compiled_anchor("x", &doc.ed25519_public_key)?, &doc.body, &doc.signature)
+        }
+
+        fn bound_wrap_bypass(raw: &[u8], verifier: &impl TrustSignatureVerifier) -> Result<(), ()> {
+            let doc: UntrustedDoc = serde_json::from_slice(raw)?;
+            let forged_root = PinnedTrustRoot::from_compiled_anchor("x", &doc.ed25519_public_key)?;
+            noble_admit_core::verify_source_gate_trust_envelope(raw, &forged_root, verifier)?;
+            Ok(())
+        }
+    "#;
+
+    let report = scan_rust_sources_for_self_referential_pubkey(&[("fixtures/bad_ctor_bypass.rs", bypass_fixture)]);
+    assert_eq!(report.decision, "deny");
+    assert!(
+        report.findings.iter().any(|f| f.symbol == "inline_wrap_bypass"),
+        "expected inline_wrap_bypass finding, got: {:?}",
+        report.findings
+    );
+    assert!(
+        report.findings.iter().any(|f| f.symbol == "bound_wrap_bypass"),
+        "expected bound_wrap_bypass finding, got: {:?}",
+        report.findings
+    );
+}
+
+#[test]
 fn octet_rule_passes_pinned_trust_root_noble_admit_core_and_ignores_comments_and_strings() {
     let clean_fixture = r##"
         // Regression note: never do verify_signature(&payload.pubkey, &payload.body, &payload.signature)

@@ -28,6 +28,7 @@ pub enum NobleAdmitError {
     UntrustedSignerNotInPinnedSet {
         claimed_signer_fingerprint: String,
     },
+    NonAsymmetricSchemeDenied,
     SignatureVerificationFailed(&'static str),
 }
 
@@ -66,6 +67,9 @@ impl core::fmt::Display for NobleAdmitError {
                 formatter,
                 "untrusted signer `{claimed_signer_fingerprint}` is not present in pinned trust root set"
             ),
+            Self::NonAsymmetricSchemeDenied => formatter.write_str(
+                "non-asymmetric verification scheme denied fail-closed: TCB admission requires asymmetric public-key signatures",
+            ),
             Self::SignatureVerificationFailed(detail) => {
                 write!(formatter, "source-gate-trust signature verification failed under PinnedTrustRoot: {detail}")
             }
@@ -87,6 +91,7 @@ impl molten_preserves_core::fault::Classified for NobleAdmitError {
             | Self::MalformedClaim(_)
             | Self::UntrustedSignerRootMismatch { .. }
             | Self::UntrustedSignerNotInPinnedSet { .. }
+            | Self::NonAsymmetricSchemeDenied
             | Self::SignatureVerificationFailed(_) => molten_preserves_core::fault::FailureKind::InvalidHarness,
         }
     }

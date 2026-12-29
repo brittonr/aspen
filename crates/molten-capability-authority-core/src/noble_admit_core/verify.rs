@@ -4,16 +4,12 @@
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
 use alloc::string::String;
-use alloc::vec::Vec;
 
 use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
 use molten_preserves_core::kamacite_v2::VeinEnvelope;
-use molten_preserves_core::kamacite_v2::constant_time_eq;
-use molten_preserves_core::kamacite_v2::keyed_domain_mac;
 
 use super::envelope::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN;
 use super::envelope::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA;
-use super::envelope::SOURCE_GATE_TRUST_SIGNING_DOMAIN;
 use super::envelope::SourceGateTrustClaims;
 use super::error::NobleAdmitError;
 use super::pinned_root::PinnedTrustRoot;
@@ -29,8 +25,8 @@ pub enum SignatureScheme {
     Ed25519Strict,
     /// Hybrid post-quantum signature verification (Ed25519 + ML-DSA-87).
     HybridPqMlDsa87,
-    /// Symmetric keyed-BLAKE3 MAC authentication (NOT an asymmetric public-key signature).
-    SymmetricKeyedBlake3Mac,
+    /// Non-asymmetric scheme (e.g. symmetric MAC): ALWAYS denied fail-closed by admission.
+    UnsupportedNonAsymmetric,
 }
 
 impl SignatureScheme {
@@ -46,10 +42,14 @@ pub struct AdmissionNonClaims {
     pub is_legacy_json_fallback_used: bool,
 }
 
-/// Cryptographic verification port for `noble-admit-core`.
+/// Asymmetric cryptographic signature verification port for `noble-admit-core`.
 ///
-/// The verifier receives `&PinnedTrustRoot` (never a raw public key slice from an untrusted
-/// payload), making self-referential public-key verification unrepresentable at the type level.
+/// Implementations (e.g., `ed25519-dalek` strict verifier in Wave 2 shells) receive
+/// `&PinnedTrustRoot` (never a raw public key slice from an untrusted payload), making
+/// self-referential public-key verification unrepresentable at the type level.
+///
+/// Admission entrypoints reject any verifier whose [`Self::scheme`] is not asymmetric fail-closed
+/// (`NobleAdmitError::NonAsymmetricSchemeDenied`).
 pub trait TrustSignatureVerifier {
     fn scheme(&self) -> SignatureScheme;
 
@@ -59,40 +59,6 @@ pub trait TrustSignatureVerifier {
         signing_message: &[u8],
         signature: &[u8],
     ) -> Result<(), NobleAdmitError>;
-}
-
-/// Pure `#![no_std]` symmetric keyed-BLAKE3 MAC verifier for shared-secret anchors and
-/// deterministic `#![no_std]` testing.
-///
-/// Explicitly reports [`SignatureScheme::SymmetricKeyedBlake3Mac`] and
-/// `is_asymmetric_signature_verified = false` (never masquerades as asymmetric Ed25519).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SymmetricKeyedBlake3Verifier;
-
-impl TrustSignatureVerifier for SymmetricKeyedBlake3Verifier {
-    fn scheme(&self) -> SignatureScheme {
-        SignatureScheme::SymmetricKeyedBlake3Mac
-    }
-
-    fn verify_against_pinned_root(
-        &self,
-        pinned_root: &PinnedTrustRoot,
-        signing_message: &[u8],
-        signature: &[u8],
-    ) -> Result<(), NobleAdmitError> {
-        let expected =
-            keyed_domain_mac(SOURCE_GATE_TRUST_SIGNING_DOMAIN, pinned_root.public_key_bytes(), signing_message);
-        if signature.len() != expected.len() || !constant_time_eq(signature, &expected) {
-            return Err(NobleAdmitError::SignatureVerificationFailed("keyed-BLAKE3 MAC mismatch"));
-        }
-        Ok(())
-    }
-}
-
-/// Computes a symmetric keyed-BLAKE3 authentication tag for `signing_message` under `pinned_root`
-/// (paired with [`SymmetricKeyedBlake3Verifier`]; NOT an asymmetric signature).
-pub fn sign_claims_with_symmetric_blake3(pinned_root: &PinnedTrustRoot, signing_message: &[u8]) -> Vec<u8> {
-    keyed_domain_mac(SOURCE_GATE_TRUST_SIGNING_DOMAIN, pinned_root.public_key_bytes(), signing_message).to_vec()
 }
 
 /// Verified `source-gate-trust` admission witness bound to the externally pinned
@@ -109,18 +75,23 @@ pub struct AdmittedSourceGateTrust {
 }
 
 /// Verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust` envelope
-/// strictly against an externally supplied `&PinnedTrustRoot`.
+/// strictly against an externally supplied `&PinnedTrustRoot` and an asymmetric
+/// [`TrustSignatureVerifier`].
 ///
 /// Fails closed on:
+/// - non-asymmetric verification scheme (`NonAsymmetricSchemeDenied`)
 /// - non-canonical Preserves encoding, trailing bytes, or raw JSON input
 /// - schema/domain mismatch or tampered payload digest
 /// - self-signed / untrusted signer key (`claimed_signer_pubkey != pinned_root`)
-/// - invalid cryptographic signature under `pinned_root`
+/// - invalid asymmetric cryptographic signature under `pinned_root`
 pub fn verify_source_gate_trust_envelope(
     envelope_bytes: &[u8],
     pinned_root: &PinnedTrustRoot,
     verifier: &impl TrustSignatureVerifier,
 ) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+    if !verifier.scheme().is_asymmetric() {
+        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+    }
     let envelope = VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
         SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
@@ -132,13 +103,16 @@ pub fn verify_source_gate_trust_envelope(
 }
 
 /// Verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust` envelope
-/// against a bounded [`PinnedTrustRootSet`], resolving the matching pinned root in constant time
-/// and verifying strictly against that pinned root.
+/// against a bounded [`PinnedTrustRootSet`] and an asymmetric [`TrustSignatureVerifier`],
+/// resolving the matching pinned root in constant time and verifying strictly against it.
 pub fn verify_source_gate_trust_envelope_with_set(
     envelope_bytes: &[u8],
     pinned_roots: &PinnedTrustRootSet,
     verifier: &impl TrustSignatureVerifier,
 ) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+    if !verifier.scheme().is_asymmetric() {
+        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+    }
     let envelope = VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
         SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
@@ -160,6 +134,10 @@ fn verify_decoded_claims(
     pinned_root: &PinnedTrustRoot,
     verifier: &impl TrustSignatureVerifier,
 ) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+    let signature_scheme = verifier.scheme();
+    if !signature_scheme.is_asymmetric() {
+        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+    }
     if !pinned_root.matches_public_key(&claims.claimed_signer_pubkey) {
         return Err(NobleAdmitError::UntrustedSignerRootMismatch {
             expected_root_fingerprint: String::from(pinned_root.fingerprint_hex()),
@@ -168,7 +146,6 @@ fn verify_decoded_claims(
     }
     let signing_message = claims.canonical_signing_bytes();
     verifier.verify_against_pinned_root(pinned_root, &signing_message, &claims.signature)?;
-    let signature_scheme = verifier.scheme();
 
     Ok(AdmittedSourceGateTrust {
         claims,
@@ -178,7 +155,7 @@ fn verify_decoded_claims(
         payload_digest: envelope.payload_digest().clone(),
         signature_scheme,
         non_claims: AdmissionNonClaims {
-            is_asymmetric_signature_verified: signature_scheme.is_asymmetric(),
+            is_asymmetric_signature_verified: true,
             is_legacy_json_fallback_used: false,
         },
     })

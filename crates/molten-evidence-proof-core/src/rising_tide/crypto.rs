@@ -75,11 +75,16 @@ pub(super) fn verify_receipt_integrity_and_trust(
     if trusted_pubkeys.is_empty() {
         return Err(RisingTideError::EmptyTrustedKeyset);
     }
-    let key = receipt.verify_signature()?;
-    if !is_key_trusted(&key, trusted_pubkeys) {
-        return Err(RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()));
-    }
-    Ok(key)
+    receipt.validate_fields()?;
+    let claimed_key = parse_verifying_key_id(&receipt.signer_key_id)?;
+    let pinned_key = trusted_pubkeys
+        .iter()
+        .find(|candidate| {
+            molten_preserves_core::kamacite_v2::constant_time_eq(candidate.as_bytes(), claimed_key.as_bytes())
+        })
+        .ok_or_else(|| RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()))?;
+    receipt.verify_signature_with_key(pinned_key)?;
+    Ok(*pinned_key)
 }
 
 pub(super) fn map_integrity_error(error: &RisingTideError) -> ReceiptRejectionReason {

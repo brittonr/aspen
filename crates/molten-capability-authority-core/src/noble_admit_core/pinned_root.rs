@@ -23,7 +23,7 @@ pub const MAX_PINNED_TRUST_ROOTS: usize = 64;
 /// Provenance of a [`PinnedTrustRoot`] anchor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrustAnchorOrigin {
-    /// Compiled directly into the TCB binary (`from_compiled_anchor`).
+    /// Compiled directly into the TCB binary (`from_compiled_anchor` from `&'static [u8; 32]`).
     CompiledAnchor,
     /// Delegated from an audited store attestation cryptographically verified under a
     /// [`TrustAnchorOrigin::CompiledAnchor`] parent (never raw trust-on-file).
@@ -35,9 +35,12 @@ pub enum TrustAnchorOrigin {
 
 /// Externally pinned TCB trust root for `source-gate-trust` verification.
 ///
-/// This type intentionally does **NOT** implement `serde::Deserialize` or any untrusted payload
-/// decoder. Any attempt to deserialize `PinnedTrustRoot` from untrusted JSON or Preserves bytes
-/// MUST fail at compile time:
+/// Security invariants:
+/// - `molten-capability-authority-core` intentionally has no `serde` dependency; if `serde` is ever
+///   added to this crate, `PinnedTrustRoot` MUST NEVER implement or derive `serde::Deserialize`
+///   (and must retain a `compile_fail` guard).
+/// - [`Self::from_compiled_anchor`] requires `&'static [u8; 32]` so runtime or deserialized payload
+///   buffers cannot be wrapped as a compiled anchor.
 ///
 /// ```compile_fail
 /// use molten_capability_authority_core::noble_admit_core::PinnedTrustRoot;
@@ -59,6 +62,14 @@ pub enum TrustAnchorOrigin {
 ///
 /// let _ = try_decode_from_preserves::<PinnedTrustRoot>(PackedValue::string("untrusted"));
 /// ```
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRoot;
+///
+/// fn try_wrap_runtime_payload_key(untrusted_pubkey: [u8; 32]) {
+///     let _ = PinnedTrustRoot::from_compiled_anchor("forged", &untrusted_pubkey);
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PinnedTrustRoot {
     anchor_label: String,
@@ -68,19 +79,20 @@ pub struct PinnedTrustRoot {
 }
 
 impl PinnedTrustRoot {
-    /// Constructs a [`PinnedTrustRoot`] bound to a compiled TCB trust anchor.
+    /// Constructs a [`PinnedTrustRoot`] bound to a compile-time `'static` TCB trust anchor.
     ///
-    /// Rejects empty labels and all-zero public keys fail-closed.
+    /// Requiring `&'static [u8; 32]` prevents callers from wrapping stack/heap bytes extracted from
+    /// an untrusted payload. Rejects empty labels and all-zero keys fail-closed.
     pub fn from_compiled_anchor(
         anchor_label: &'static str,
-        public_key_bytes: [u8; 32],
+        public_key_bytes: &'static [u8; 32],
     ) -> Result<Self, NobleAdmitError> {
         validate_anchor_label(anchor_label)?;
-        validate_nonzero_key(&public_key_bytes)?;
-        let fingerprint = fingerprint_public_key(&public_key_bytes);
+        validate_nonzero_key(public_key_bytes)?;
+        let fingerprint = fingerprint_public_key(public_key_bytes);
         Ok(Self {
             anchor_label: String::from(anchor_label),
-            public_key_bytes,
+            public_key_bytes: *public_key_bytes,
             fingerprint,
             origin: TrustAnchorOrigin::CompiledAnchor,
         })
@@ -88,16 +100,19 @@ impl PinnedTrustRoot {
 
     /// Constructs an attested-store [`PinnedTrustRoot`] only when `attestation_envelope_bytes` is
     /// a valid canonical `kamacite-preserves-packed-canonical-v2` delegation envelope
-    /// cryptographically verified under `compiled_parent` (whose origin MUST be
-    /// [`TrustAnchorOrigin::CompiledAnchor`]).
+    /// cryptographically verified with an asymmetric signature scheme under `compiled_parent`
+    /// (whose origin MUST be [`TrustAnchorOrigin::CompiledAnchor`]).
     ///
-    /// This prevents trust-on-file regressions: no unauthenticated file on disk can ever construct
-    /// a [`PinnedTrustRoot`].
+    /// This prevents trust-on-file regressions and symmetric MAC forgery: no unauthenticated file
+    /// on disk and no non-asymmetric verifier can construct a [`PinnedTrustRoot`].
     pub fn from_attested_store(
         compiled_parent: &Self,
         attestation_envelope_bytes: &[u8],
         verifier: &impl TrustSignatureVerifier,
     ) -> Result<Self, NobleAdmitError> {
+        if !verifier.scheme().is_asymmetric() {
+            return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+        }
         if compiled_parent.origin != TrustAnchorOrigin::CompiledAnchor {
             return Err(NobleAdmitError::ParentAnchorNotCompiled);
         }
