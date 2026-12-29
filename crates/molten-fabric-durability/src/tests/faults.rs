@@ -22,7 +22,7 @@ impl FaultDisk {
     }
 
     fn medium(&self) -> std::sync::MutexGuard<'_, Medium> {
-        self.0.lock().expect("medium lock")
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub fn fail_syncs(&self, is_failing: bool) {

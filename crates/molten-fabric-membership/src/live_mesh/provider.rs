@@ -26,6 +26,9 @@ use crate::MembershipProviderKind;
 use crate::MembershipProviderSnapshot;
 use crate::MembershipSourceProfile;
 
+/// Maximum number of members tracked in a live [`MeshMembershipProvider`] epoch.
+pub const MAX_LIVE_MESH_MEMBERS: usize = 4_096;
+
 /// Live membership provider backed by Raft-committed authoritative epochs and fed by strictly
 /// advisory authenticated peer liveness probes.
 ///
@@ -74,8 +77,20 @@ impl MeshMembershipProvider {
             initial_epoch.membership_epoch,
             initial_epoch.placement_epoch,
         )?;
+        if initial_epoch.view.members.len() > MAX_LIVE_MESH_MEMBERS {
+            return Err(LiveMeshError::InvalidLivenessConfig {
+                reason: format!("initial membership view exceeds maximum live mesh capacity ({MAX_LIVE_MESH_MEMBERS})"),
+            });
+        }
         let mut last_heartbeat_ticks = BTreeMap::new();
         for member in &initial_epoch.view.members {
+            if last_heartbeat_ticks.len() >= MAX_LIVE_MESH_MEMBERS {
+                return Err(LiveMeshError::InvalidLivenessConfig {
+                    reason: format!(
+                        "heartbeat tracking table exceeds maximum live mesh capacity ({MAX_LIVE_MESH_MEMBERS})"
+                    ),
+                });
+            }
             last_heartbeat_ticks.insert(member.node_id.clone(), initial_epoch.observed_now_ticks);
         }
         Ok(Self {
@@ -171,7 +186,15 @@ impl MeshMembershipProvider {
     /// [`Self::authoritative_epoch`].
     // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
     pub fn evaluate_liveness_tick(&mut self, now_ticks: u64) -> Result<Vec<EpochTransitionProposal>, LiveMeshError> {
-        let mut proposals = Vec::new();
+        let member_count = self.authoritative_epoch.view.members.len();
+        if member_count > MAX_LIVE_MESH_MEMBERS {
+            return Err(LiveMeshError::InvalidLivenessConfig {
+                reason: format!(
+                    "authoritative membership view exceeds maximum live mesh capacity ({MAX_LIVE_MESH_MEMBERS})"
+                ),
+            });
+        }
+        let mut proposals = Vec::with_capacity(member_count);
         let member_ids: Vec<String> = self.authoritative_epoch.view.members.iter().map(|m| m.node_id.clone()).collect();
         for node_id in member_ids {
             let last_seen = self.last_heartbeat_ticks.get(&node_id).copied().unwrap_or(0);
@@ -198,6 +221,13 @@ impl MeshMembershipProvider {
             self.advisory_observations.insert(node_id.clone(), obs);
 
             if class == FailureObservationClass::Unavailable && !self.is_already_committed_unavailable(&node_id) {
+                if proposals.len() >= MAX_LIVE_MESH_MEMBERS {
+                    return Err(LiveMeshError::InvalidLivenessConfig {
+                        reason: format!(
+                            "liveness proposals exceeded maximum live mesh capacity ({MAX_LIVE_MESH_MEMBERS})"
+                        ),
+                    });
+                }
                 let proposal = self.build_proposal(now_ticks, EpochTransitionKind::MarkUnavailable {
                     subject_node_id: node_id,
                     supporting_event_refs: vec![event_ref],

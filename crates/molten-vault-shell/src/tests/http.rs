@@ -240,7 +240,7 @@ async fn http_capability_token_and_deny_unknown_fields() {
             machine: String::from("aspen1"),
             unit: String::from("redis.service"),
             secret_id,
-            expires_ms: crate::now_unix_ms().saturating_add(60_000),
+            expires_ms: 1_000_000,
         })
         .expect("issue cap");
 

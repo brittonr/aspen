@@ -137,17 +137,31 @@ pub fn is_immutable_store_path(path: &str) -> bool {
     if !path.starts_with('/') {
         return false;
     }
-    let mut components: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
+    let mut first: Option<&str> = None;
+    let mut second: Option<&str> = None;
+    let mut depth: usize = 0;
     for segment in path.split('/') {
         match segment {
             "" | "." => {}
             ".." => {
-                let _popped = components.pop();
+                if depth == 2 {
+                    second = None;
+                } else if depth == 1 {
+                    first = None;
+                }
+                depth = depth.saturating_sub(1);
             }
-            normal => components.push(normal),
+            normal => {
+                if depth == 0 {
+                    first = Some(normal);
+                } else if depth == 1 {
+                    second = Some(normal);
+                }
+                depth = depth.saturating_add(1);
+            }
         }
     }
-    matches!(components.as_slice(), ["mantle", "store", ..] | ["nix", "store", ..])
+    matches!((first, second), (Some("mantle" | "nix"), Some("store")))
 }
 
 #[cfg(test)]

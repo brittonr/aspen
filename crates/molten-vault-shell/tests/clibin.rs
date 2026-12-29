@@ -115,6 +115,7 @@ fn ratchet_no_ad_hoc_nix_store_admission_checks_outside_narrow_waist() -> core::
     }
     files.sort();
 
+    const MAX_REPORTED_VIOLATIONS: usize = 1_024;
     let mut violations = Vec::new();
     for file in files {
         let rel = file
@@ -134,7 +135,7 @@ fn ratchet_no_ad_hoc_nix_store_admission_checks_outside_narrow_waist() -> core::
                 continue;
             }
             for pattern in FORBIDDEN_RAW_NIX_PATTERNS {
-                if trimmed.contains(pattern) {
+                if trimmed.contains(pattern) && violations.len() < MAX_REPORTED_VIOLATIONS {
                     violations.push(format!("{rel}:{} matched `{pattern}`: {trimmed}", idx + 1));
                 }
             }

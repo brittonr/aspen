@@ -226,7 +226,7 @@ async fn handle_incoming_connection(
             "unknown-iroh-peer",
             None,
             "unknown_iroh_endpoint_id",
-            crate::now_unix_ms(),
+            service.now_ms(),
         );
         conn.close(1_u32.into(), b"unauthorized peer");
         return;
@@ -258,7 +258,7 @@ async fn handle_fetch_stream(
         }
     };
 
-    let response = service.handle_fetch(&raw_request, Some(verified_machine), crate::now_unix_ms());
+    let response = service.handle_fetch(&raw_request, Some(verified_machine), service.now_ms());
     let mut body = response.body;
     if let Some(obj) = body.as_object_mut() {
         obj.insert(String::from("status"), serde_json::json!(response.status));

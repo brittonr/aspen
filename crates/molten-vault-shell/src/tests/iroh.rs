@@ -25,7 +25,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
         .expect("json"),
         Some("operator"),
         false,
-        crate::now_unix_ms(),
+        service.now_ms(),
     );
     assert_eq!(put.status, 200);
 
@@ -89,7 +89,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let revoke = service.handle_revoke_machine(
         br#"{"machine":"aspen3","reason":"iroh test revoke"}"#,
         Some("operator"),
-        crate::now_unix_ms(),
+        service.now_ms(),
     );
     assert_eq!(revoke.status, 200);
 

@@ -26,7 +26,7 @@ pub(super) const EXPECTED_DURABILITY_PORT_COUNT: usize = 4;
 pub(super) const SIMULATED_DELAY_TICKS: u64 = 3;
 
 pub fn profile(kind: DurableAdapterKind) -> DurableProfile {
-    durable_profile(&DurableStateProfile {
+    let raw = DurableStateProfile {
         schema: DURABLE_STATE_PROFILE_SCHEMA.to_string(),
         profile_id: kind.as_str().to_string(),
         profile_ref: PROFILE_DECLARATION_REF.to_string(),
@@ -45,8 +45,17 @@ pub fn profile(kind: DurableAdapterKind) -> DurableProfile {
         max_snapshots: PROFILE_LIMIT,
         max_effect_transactions: PROFILE_LIMIT,
         non_claims: REQUIRED_DURABILITY_NON_CLAIMS.to_vec(),
-    })
-    .expect("canonical durability profile")
+    };
+    let built = durable_profile(&raw);
+    assert!(built.is_ok(), "canonical durability profile must validate: {built:?}");
+    match built {
+        Ok(profile) => profile,
+        Err(_) => DurableProfile {
+            profile_ref: raw.profile_ref.clone(),
+            profile: raw,
+            value: preserves::IOValue::new(false),
+        },
+    }
 }
 
 pub fn descriptor() -> DurableNamespaceDescriptor {

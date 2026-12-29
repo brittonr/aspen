@@ -147,6 +147,10 @@ def run_raft_crate_tests [crate_name: string] {
     }
 }
 
+def resolve_repo_path [repo_root: string, candidate: string] {
+    $repo_root | path join $candidate | path expand --no-symlink
+}
+
 def run_vein_scan [repo_root: string, peer_repos: list<string>, max_matches: int] {
     let t0 = (date now | into int)
     let vein_bin = (which vein | get -o 0.path | default "")
@@ -161,7 +165,13 @@ def run_vein_scan [repo_root: string, peer_repos: list<string>, max_matches: int
             wall_ms: 0
         }
     }
-    let existing_peers = ($peer_repos | where {|p| ($p | path exists) and (($p | path expand) != ($repo_root | path expand)) })
+    let root_expanded = ($repo_root | path expand)
+    let existing_peers = (
+        $peer_repos
+        | each {|p| resolve_repo_path $repo_root $p }
+        | where {|p| ($p | path exists) and (($p | path expand) != $root_expanded) }
+        | uniq
+    )
     if ($existing_peers | is-empty) {
         return {
             status: "single_repo_only"
@@ -234,6 +244,7 @@ def check_onixos_iroh_chaos_readiness [repo_root: string, cfg: record, raft_ok: 
     }
     let onixos_root = (
         $onixos_candidates
+        | each {|p| resolve_repo_path $repo_root $p }
         | where {|p| ($p | path exists) }
         | get -o 0
         | default ""
@@ -274,6 +285,7 @@ def check_onixos_iroh_chaos_readiness [repo_root: string, cfg: record, raft_ok: 
     }
     let cohort_profile_path = (
         $chaos_candidates
+        | each {|p| resolve_repo_path $repo_root $p }
         | where {|p| ($p | path exists) }
         | get -o 0
         | default ""

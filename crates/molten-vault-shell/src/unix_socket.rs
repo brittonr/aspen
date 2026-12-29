@@ -260,7 +260,7 @@ async fn serve_unix_connection(
                         &format!("uid-{}", cred.uid),
                         None,
                         "peercred_uid_unauthorized",
-                        crate::now_unix_ms(),
+                        service.now_ms(),
                     );
                     Err(reason)
                 }
@@ -272,7 +272,7 @@ async fn serve_unix_connection(
                 "unix-unknown",
                 None,
                 "peercred_unavailable",
-                crate::now_unix_ms(),
+                service.now_ms(),
             );
             Err(format!("cannot read SO_PEERCRED: {err}"))
         }

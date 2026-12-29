@@ -200,11 +200,43 @@ impl VaultPeerMap {
     }
 }
 
-/// Current wall-clock timestamp in Unix milliseconds (saturating at `0` before epoch).
-#[must_use]
-pub fn now_unix_ms() -> u64 {
-    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(dur) => u64::try_from(dur.as_millis()).map_or(u64::MAX, |ms| ms),
-        Err(_) => 0,
+/// Explicit injected timestamp port for [`VaultAuthorityService`] (eliminates ambient wall-clock
+/// reads from request handlers and tests).
+pub trait VaultClock: Send + Sync + std::fmt::Debug {
+    /// Return the current authority-injected or logical timestamp in milliseconds.
+    fn now_ms(&self) -> u64;
+}
+
+/// Deterministic monotonic logical clock (zero ambient `SystemTime::now()` reads).
+#[derive(Debug)]
+pub struct MonotonicVaultClock {
+    next_ms: std::sync::atomic::AtomicU64,
+}
+
+impl MonotonicVaultClock {
+    /// Construct a monotonic logical clock starting at `initial_ms`.
+    #[must_use]
+    pub const fn new(initial_ms: u64) -> Self {
+        Self {
+            next_ms: std::sync::atomic::AtomicU64::new(initial_ms),
+        }
+    }
+
+    /// Peek the next timestamp without advancing the counter.
+    #[must_use]
+    pub fn current_ms(&self) -> u64 {
+        self.next_ms.load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
+impl Default for MonotonicVaultClock {
+    fn default() -> Self {
+        Self::new(1)
+    }
+}
+
+impl VaultClock for MonotonicVaultClock {
+    fn now_ms(&self) -> u64 {
+        self.next_ms.fetch_add(1, std::sync::atomic::Ordering::AcqRel)
     }
 }

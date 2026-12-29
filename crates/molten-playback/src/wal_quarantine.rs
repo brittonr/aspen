@@ -14,6 +14,8 @@ pub const WAL_QUARANTINE_SCHEMA_V1: &str = "aspen.wal-quarantine-record.v1";
 /// Canonical Preserves record label for fail-closed WAL quarantine records.
 pub const WAL_QUARANTINE_RECORD_LABEL: &str = "wal-quarantine-record-v1";
 const WAL_QUARANTINE_FIELD_COUNT: usize = 9;
+/// Maximum number of evidence content refs admitted in one WAL quarantine record.
+pub const MAX_WAL_QUARANTINE_EVIDENCE_REFS: usize = 256;
 
 /// Reason a continuous-daemon WAL store or unclean restart entered fail-closed quarantine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -109,6 +111,11 @@ pub fn build_wal_quarantine_record(input: &WalQuarantineInput<'_>) -> Result<Wal
     }
     if let Some(run_ref) = input.run_ref {
         validate_content_ref(run_ref)?;
+    }
+    if input.evidence_refs.len() > MAX_WAL_QUARANTINE_EVIDENCE_REFS {
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "wal quarantine evidence_refs exceeds maximum capacity of {MAX_WAL_QUARANTINE_EVIDENCE_REFS}"
+        )));
     }
     for evidence_ref in input.evidence_refs {
         validate_content_ref(evidence_ref)?;
@@ -231,6 +238,11 @@ fn require_tagged_ref_sequence(value: &PreservesValue<IoValue>, tag: &str) -> Re
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected sequence for {tag}")))?;
     let mut out = Vec::new();
     for item in items {
+        if out.len() >= MAX_WAL_QUARANTINE_EVIDENCE_REFS {
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
+                "{tag} exceeds maximum capacity of {MAX_WAL_QUARANTINE_EVIDENCE_REFS} entries"
+            )));
+        }
         let reference = require_plain_string(&item, tag)?;
         validate_content_ref(&reference)?;
         out.push(reference);

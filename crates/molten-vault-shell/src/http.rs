@@ -110,7 +110,7 @@ async fn dispatch_http_request(
         }
     };
 
-    let now_ms = crate::now_unix_ms();
+    let now_ms = service.now_ms();
     let reply = match (method, path.as_str()) {
         (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
         (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
@@ -173,7 +173,7 @@ pub(crate) async fn dispatch_unix_peer_request(
         }
     };
 
-    let now_ms = crate::now_unix_ms();
+    let now_ms = service.now_ms();
     let reply = match (method, path.as_str()) {
         (hyper::Method::POST, "/v1/secrets/fetch") => {
             service.handle_fetch_with_uki(&collected, Some(verified_principal), measured_uki.as_deref(), now_ms)

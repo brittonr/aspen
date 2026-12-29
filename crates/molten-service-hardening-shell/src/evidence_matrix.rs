@@ -62,7 +62,7 @@ pub fn entries() -> Vec<Entry> {
 pub fn entry(command_fragment: &str) -> Entry {
     let matches: Vec<_> = entries().into_iter().filter(|entry| entry.command.contains(command_fragment)).collect();
     assert_eq!(matches.len(), 1, "exactly one evidence-matrix row must name {command_fragment}");
-    matches.into_iter().next().expect("one row")
+    matches.into_iter().next().unwrap_or_default()
 }
 
 fn unquote(value: &str) -> String {

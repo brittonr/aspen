@@ -12,6 +12,11 @@ use crate::failure::KernelError;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Maximum number of GC sweep candidates evaluated in a single sweep-protection pass.
+/// Any candidates beyond this cap are excluded from `sweep_eligible_refs` (fail-safe: zero
+/// unverified sweeps).
+pub const MAX_SWEEP_CANDIDATES: usize = 65_536;
+
 /// Pure `#![no_std]` ledger coordinating named Continuity snapshot holds, Mantle CAS GC-root
 /// manifests, authority-gated hold releases, and bounded TTL expiry via injected logical time.
 // r[impl molten.world_commit.continuity_snapshot_retention]
@@ -141,12 +146,15 @@ impl ContinuityRetentionLedger {
         {
             protected_set.insert(r);
         }
-        let mut protected_refs = Vec::new();
-        let mut sweep_eligible_refs = Vec::new();
-        for candidate in candidates {
+        let bounded = &candidates[..candidates.len().min(MAX_SWEEP_CANDIDATES)];
+        let mut protected_refs = Vec::with_capacity(bounded.len());
+        let mut sweep_eligible_refs = Vec::with_capacity(bounded.len());
+        for candidate in bounded {
             if protected_set.contains(candidate) {
-                protected_refs.push(candidate.clone());
-            } else {
+                if protected_refs.len() < MAX_SWEEP_CANDIDATES {
+                    protected_refs.push(candidate.clone());
+                }
+            } else if sweep_eligible_refs.len() < MAX_SWEEP_CANDIDATES {
                 sweep_eligible_refs.push(candidate.clone());
             }
         }

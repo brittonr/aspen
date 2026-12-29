@@ -15,18 +15,33 @@ pub struct VaultAuthorityService {
     store: std::sync::Arc<crate::store::VaultStore>,
     default_actor: String,
     uki_policy: std::sync::Arc<molten_vault_core::ApprovedUkiPolicy>,
+    clock: std::sync::Arc<dyn crate::VaultClock>,
 }
 
 impl VaultAuthorityService {
     /// Wrap a durable [`crate::store::VaultStore`] into a request-dispatching
-    /// authority service.
+    /// authority service backed by a deterministic [`crate::MonotonicVaultClock`].
     #[must_use]
     pub fn new(store: std::sync::Arc<crate::store::VaultStore>) -> Self {
         Self {
             store,
             default_actor: String::from("aspen-vault-operator"),
             uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(false)),
+            clock: std::sync::Arc::new(crate::MonotonicVaultClock::default()),
         }
+    }
+
+    /// Attach an explicit [`crate::VaultClock`] capability port to this authority service.
+    #[must_use]
+    pub fn with_clock(mut self, clock: std::sync::Arc<dyn crate::VaultClock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Read the current timestamp in milliseconds from the injected [`crate::VaultClock`].
+    #[must_use]
+    pub fn now_ms(&self) -> u64 {
+        self.clock.now_ms()
     }
 
     /// Attach a validated measured-UKI attestation policy to this authority service.

@@ -97,30 +97,34 @@ fn mint_restore_witnesses(
 }
 
 fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<RootObservation> {
-    let mut observations = Vec::new();
-    for (idx, kind) in SnapshotProfileKind::Logical.required_roots().iter().copied().enumerate() {
-        let ref_str = if kind == RootKind::DurableState {
-            prolly_root_ref.to_string()
-        } else {
-            b3_id((idx as u64).saturating_add(1))
-        };
-        let stability = if kind == RootKind::DurableState {
-            ObservationStability::Mutable(
-                RevisionFence::new(RootKind::DurableState, "prolly-continuity-head", durable_rev).expect("fence"),
-            )
-        } else {
-            ObservationStability::Immutable
-        };
-        observations.push(RootObservation {
-            root: WorldRootRef::parse(kind, ref_str).expect("valid world root"),
-            source_kind: kind,
-            schema_validated: true,
-            stability,
-            durable: true,
-            inventory_complete: true,
-        });
-    }
-    observations
+    SnapshotProfileKind::Logical
+        .required_roots()
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(idx, kind)| {
+            let ref_str = if kind == RootKind::DurableState {
+                prolly_root_ref.to_string()
+            } else {
+                b3_id((idx as u64).saturating_add(1))
+            };
+            let stability = if kind == RootKind::DurableState {
+                ObservationStability::Mutable(
+                    RevisionFence::new(RootKind::DurableState, "prolly-continuity-head", durable_rev).expect("fence"),
+                )
+            } else {
+                ObservationStability::Immutable
+            };
+            RootObservation {
+                root: WorldRootRef::parse(kind, ref_str).expect("valid world root"),
+                source_kind: kind,
+                schema_validated: true,
+                stability,
+                durable: true,
+                inventory_complete: true,
+            }
+        })
+        .collect()
 }
 
 fn valid_capture_request(kind: ContinuitySnapshotKind, recheck_rev: u64) -> ContinuitySnapshotCaptureRequest {

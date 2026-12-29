@@ -56,7 +56,7 @@ impl RetentionAuthorityVerifierPort for TestRetentionVerifier {
     }
 }
 
-fn sample_policy() -> AdmittedAutoContainmentPolicy {
+fn sample_policy() -> core::result::Result<AdmittedAutoContainmentPolicy, String> {
     let pins = PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| PinnedRescueBinaryDigest {
@@ -78,7 +78,7 @@ fn sample_policy() -> AdmittedAutoContainmentPolicy {
         allow_mantle_store_prefix: true,
         revocation_slo_ms: 100,
     })
-    .expect("policy admits")
+    .map_err(|err| format!("policy admits: {err:?}"))
 }
 
 fn valid_grant() -> ContainmentAuthorityGrant {
@@ -91,19 +91,23 @@ fn valid_grant() -> ContainmentAuthorityGrant {
     }
 }
 
-fn evaluate_plan(policy: &AdmittedAutoContainmentPolicy, obs: &EbpfContainmentObservation) -> ContainmentActionPlan {
-    let decision = evaluate_ebpf_containment(policy, Some(&valid_grant()), obs, 100).expect("eval");
+fn evaluate_plan(
+    policy: &AdmittedAutoContainmentPolicy,
+    obs: &EbpfContainmentObservation,
+) -> core::result::Result<ContainmentActionPlan, String> {
+    let decision =
+        evaluate_ebpf_containment(policy, Some(&valid_grant()), obs, 100).map_err(|err| format!("eval: {err:?}"))?;
     match decision {
-        ContainmentDecision::QuarantineAndRevoke(plan) => *plan,
-        other => panic!("expected QuarantineAndRevoke, got {other:?}"),
+        ContainmentDecision::QuarantineAndRevoke(plan) => Ok(*plan),
+        other => Err(format!("expected QuarantineAndRevoke, got {other:?}")),
     }
 }
 
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() {
-    let policy = sample_policy();
+fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() -> core::result::Result<(), String> {
+    let policy = sample_policy()?;
 
     // 1. Standard rogue unit -> sealed & pinned in ContinuityRetentionLedger.
     let attack = EbpfContainmentObservation {
@@ -122,7 +126,7 @@ fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() {
         active_stream_refs: vec![String::from("iroh-stream-99")],
         active_assertion_refs: vec![String::from("ds-assert-77")],
     };
-    let plan = evaluate_plan(&policy, &attack);
+    let plan = evaluate_plan(&policy, &attack)?;
     let sealed = seal_redacted_forensic_capsule(&ForensicCapsuleSealInput {
         policy: &policy,
         observation: &attack,
@@ -199,7 +203,7 @@ fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() {
         active_stream_refs: Vec::new(),
         active_assertion_refs: Vec::new(),
     };
-    let evader_plan = evaluate_plan(&policy, &evader);
+    let evader_plan = evaluate_plan(&policy, &evader)?;
     let evader_capsule = seal_redacted_forensic_capsule(&ForensicCapsuleSealInput {
         policy: &policy,
         observation: &evader,
@@ -210,13 +214,14 @@ fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() {
     })
     .expect("spoofed getty@tty9 unit MUST NOT evade forensic capture");
     assert_eq!(evader_capsule.redacted_unit_name, "getty@tty9.service");
+    Ok(())
 }
 
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach() {
-    let policy = sample_policy();
+fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach() -> core::result::Result<(), String> {
+    let policy = sample_policy()?;
     let attack = EbpfContainmentObservation {
         window_ref: REF_WINDOW.to_owned(),
         window_status: EbpfObservationWindowStatus::Complete,
@@ -233,7 +238,7 @@ fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach(
         active_stream_refs: Vec::new(),
         active_assertion_refs: Vec::new(),
     };
-    let plan = evaluate_plan(&policy, &attack);
+    let plan = evaluate_plan(&policy, &attack)?;
 
     // 1. Verified, digest-pinned protected rescue binary MUST be refused quarantine capture!
     let verified_rescue_obs = EbpfContainmentObservation {
@@ -324,12 +329,17 @@ fn planted_negatives_reject_verified_rescue_secrets_bpf_mutation_and_slo_breach(
             limit_ms: 100,
         })
     );
+    Ok(())
 }
 
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[hegel::test(test_cases = 32)]
 fn hegel_all_7_verified_protected_rescue_units_are_never_quarantined_or_captured(tc: hegel::TestCase) {
-    let policy = sample_policy();
+    let policy_res = sample_policy();
+    assert!(policy_res.is_ok(), "sample policy failed: {policy_res:?}");
+    let Ok(policy) = policy_res else {
+        return;
+    };
     let rescue_idx = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(6));
     let tty_num = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(9));
 
@@ -380,7 +390,11 @@ fn hegel_all_7_verified_protected_rescue_units_are_never_quarantined_or_captured
         observed_binary_digest_ref: Some(REF_TAMPERED_BIN.to_owned()),
         ..obs.clone()
     };
-    let forged_plan = evaluate_plan(&policy, &dummy_attack);
+    let forged_plan_res = evaluate_plan(&policy, &dummy_attack);
+    assert!(forged_plan_res.is_ok(), "evaluate_plan failed: {forged_plan_res:?}");
+    let Ok(forged_plan) = forged_plan_res else {
+        return;
+    };
     assert_eq!(
         seal_redacted_forensic_capsule(&ForensicCapsuleSealInput {
             policy: &policy,
@@ -399,7 +413,11 @@ fn hegel_all_7_verified_protected_rescue_units_are_never_quarantined_or_captured
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 #[hegel::test(test_cases = 32)]
 fn hegel_sealed_forensic_capsules_never_leak_secrets_and_roundtrip_deterministically(tc: hegel::TestCase) {
-    let policy = sample_policy();
+    let policy_res = sample_policy();
+    assert!(policy_res.is_ok(), "sample policy failed: {policy_res:?}");
+    let Ok(policy) = policy_res else {
+        return;
+    };
     let suffix = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(99_999));
     let latency_ms = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(100));
     let is_tampered = tc.draw(hegel::generators::booleans());
@@ -428,7 +446,11 @@ fn hegel_sealed_forensic_capsules_never_leak_secrets_and_roundtrip_deterministic
         active_stream_refs: Vec::new(),
         active_assertion_refs: Vec::new(),
     };
-    let plan = evaluate_plan(&policy, &obs);
+    let plan_res = evaluate_plan(&policy, &obs);
+    assert!(plan_res.is_ok(), "evaluate_plan failed: {plan_res:?}");
+    let Ok(plan) = plan_res else {
+        return;
+    };
 
     let input = ForensicCapsuleSealInput {
         policy: &policy,

@@ -34,13 +34,20 @@ impl DetRng {
         if max_inclusive == 0 {
             return 0;
         }
-        let span = u64::try_from(max_inclusive)
-            .expect("small range bound fits u64")
-            .checked_add(1)
-            .expect("range span does not overflow");
-        assert!(span != 0);
+        let bound_res = u64::try_from(max_inclusive);
+        assert!(bound_res.is_ok(), "small range bound fits u64");
+        let Ok(bound) = bound_res else {
+            return 0;
+        };
+        let span_opt = bound.checked_add(1);
+        assert!(span_opt.is_some(), "range span does not overflow");
+        let Some(span) = span_opt else {
+            return 0;
+        };
         let raw = self.next_u64() % span;
-        usize::try_from(raw).expect("bounded remainder fits usize")
+        let value_res = usize::try_from(raw);
+        assert!(value_res.is_ok(), "bounded remainder fits usize");
+        value_res.unwrap_or(0)
     }
 
     fn next_ascii_string(&mut self, max_len: usize) -> String {
@@ -110,8 +117,10 @@ fn gen_tree(rng: &mut DetRng) -> aspen_sdk::PackedValue {
         let kind = rng.next_range(3);
         pool.push(combine_pool_items(kind, label, items));
     }
-    if pool.len() == 1 {
-        pool.pop().expect("single root")
+    if pool.len() == 1
+        && let Some(root) = pool.pop()
+    {
+        root
     } else {
         aspen_sdk::PackedValue::Sequence(pool)
     }
@@ -197,7 +206,8 @@ fn typed_preserves_codec_roundtrips_and_enforces_payload_and_range_bounds() {
         let is_flag = rng.next_bool();
         assert_eq!(bool::from_canonical_bytes(&is_flag.to_canonical_bytes()), Ok(is_flag));
 
-        let n_u32 = u32::from_le_bytes(rng.next_u64().to_le_bytes()[..4].try_into().expect("4 bytes"));
+        let raw_bytes = rng.next_u64().to_le_bytes();
+        let n_u32 = u32::from_le_bytes([raw_bytes[0], raw_bytes[1], raw_bytes[2], raw_bytes[3]]);
         assert_eq!(u32::from_canonical_bytes(&n_u32.to_canonical_bytes()), Ok(n_u32));
 
         let n_u64 = rng.next_u64();
