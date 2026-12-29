@@ -48,11 +48,17 @@ impl VaultIrohServer {
         let accept_endpoint = endpoint.clone();
         let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
         let task = tokio::spawn(async move {
+            let mut connections = tokio::task::JoinSet::new();
             loop {
                 tokio::select! {
                     changed = shutdown_rx.changed() => {
                         if changed.is_err() || *shutdown_rx.borrow() {
                             break;
+                        }
+                    }
+                    Some(joined) = connections.join_next(), if !connections.is_empty() => {
+                        if let Err(join_err) = joined {
+                            debug_assert!(!join_err.is_panic(), "vault Iroh connection task panicked: {join_err}");
                         }
                     }
                     incoming = accept_endpoint.accept() => {
@@ -61,11 +67,15 @@ impl VaultIrohServer {
                         };
                         let peers = std::sync::Arc::clone(&peer_map);
                         let svc = service.clone();
-                        tokio::spawn(async move {
+                        connections.spawn(async move {
                             handle_incoming_connection(incoming, peers, svc).await;
                         });
                     }
                 }
+            }
+            connections.abort_all();
+            while let Some(joined) = connections.join_next().await {
+                debug_assert!(!joined.is_err_and(|e| e.is_panic()));
             }
         });
 
@@ -90,8 +100,10 @@ impl VaultIrohServer {
 
     /// Signal graceful shutdown, wait for accept loop exit, and close the Iroh endpoint.
     pub async fn shutdown(self) {
-        let _ = self.shutdown_tx.send(true);
-        drop(self.task.await);
+        let _closed = self.shutdown_tx.send(true).is_err();
+        if let Err(join_err) = self.task.await {
+            debug_assert!(!join_err.is_panic(), "vault Iroh accept task panicked: {join_err}");
+        }
         self.endpoint.close().await;
     }
 }
@@ -246,14 +258,14 @@ async fn handle_fetch_stream(
     stream_timeout: std::time::Duration,
 ) {
     let Ok(max_req) = usize::try_from(MAX_IROH_REQUEST_BYTES) else {
-        drop(send.reset(1_u32.into()));
+        let _closed = send.reset(1_u32.into()).is_err();
         return;
     };
     let raw_request = match tokio::time::timeout(stream_timeout, recv.read_to_end(max_req)).await {
         Ok(Ok(bytes)) => bytes,
         Ok(Err(_)) | Err(_) => {
-            drop(send.reset(0_u32.into()));
-            drop(recv.stop(0_u32.into()));
+            let _closed = send.reset(0_u32.into()).is_err();
+            let _stopped = recv.stop(0_u32.into()).is_err();
             return;
         }
     };
@@ -264,7 +276,7 @@ async fn handle_fetch_stream(
         obj.insert(String::from("status"), serde_json::json!(response.status));
     }
     let Ok(encoded) = serde_json::to_vec(&body) else {
-        drop(send.reset(1_u32.into()));
+        let _closed = send.reset(1_u32.into()).is_err();
         return;
     };
 
@@ -277,6 +289,6 @@ async fn handle_fetch_stream(
     .await;
 
     if !matches!(write_outcome, Ok(Ok(()))) {
-        drop(send.reset(0_u32.into()));
+        let _closed = send.reset(0_u32.into()).is_err();
     }
 }

@@ -30,13 +30,24 @@ pub struct SplitKekSummary {
 /// Returns [`molten_vault_core::SecretError::Crypto`] if OS randomness fails.
 pub fn generate_envelope_entropy()
 -> core::result::Result<molten_vault_core::EnvelopeEntropy, molten_vault_core::SecretError> {
+    generate_envelope_entropy_with(&super::entropy::OsVaultRng)
+}
+
+/// Generate [`molten_vault_core::EnvelopeEntropy`] from an injected [`crate::VaultRng`] port.
+///
+/// # Errors
+/// Returns [`molten_vault_core::SecretError::Crypto`] if the entropy source fails.
+pub fn generate_envelope_entropy_with(
+    rng: &dyn super::entropy::VaultRng,
+) -> core::result::Result<molten_vault_core::EnvelopeEntropy, molten_vault_core::SecretError> {
     let mut dek = [0_u8; 32];
     let mut nonce = [0_u8; 12];
     let mut dek_nonce = [0_u8; 12];
-    getrandom::fill(&mut dek).map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random DEK"))?;
-    getrandom::fill(&mut nonce)
+    rng.fill_bytes(&mut dek)
+        .map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random DEK"))?;
+    rng.fill_bytes(&mut nonce)
         .map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random payload nonce"))?;
-    getrandom::fill(&mut dek_nonce)
+    rng.fill_bytes(&mut dek_nonce)
         .map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random DEK wrap nonce"))?;
     Ok(molten_vault_core::EnvelopeEntropy { dek, nonce, dek_nonce })
 }
@@ -112,6 +123,22 @@ pub fn write_kek_shares_dir(
     total_n: u8,
     out_dir: &std::path::Path,
 ) -> core::result::Result<SplitKekSummary, String> {
+    write_shares_dir_with(kek, threshold_k, total_n, out_dir, &super::entropy::OsVaultRng)
+}
+
+/// Split `kek` into `total_n` Shamir GF(256) shares using an injected [`crate::VaultRng`] port
+/// and write `share-1.json`..`share-<n>.json` with `0600` permissions inside `out_dir`.
+///
+/// # Errors
+/// Returns a diagnostic if threshold parameters, entropy generation, directory checks, or file
+/// writes fail.
+pub fn write_shares_dir_with(
+    kek: &molten_vault_core::ClusterKek,
+    threshold_k: u8,
+    total_n: u8,
+    out_dir: &std::path::Path,
+    rng: &dyn super::entropy::VaultRng,
+) -> core::result::Result<SplitKekSummary, String> {
     if threshold_k < molten_vault_core::MIN_THRESHOLD_K || total_n < threshold_k {
         return Err(format!(
             "invalid threshold parameters: require 2 <= threshold ({threshold_k}) <= shares ({total_n})"
@@ -131,7 +158,8 @@ pub fn write_kek_shares_dir(
     let entropy_len =
         usize::try_from(entropy_len_u64).map_err(|_| String::from("entropy length exceeds platform address space"))?;
     let mut entropy = zeroize::Zeroizing::new(vec![0_u8; entropy_len]);
-    getrandom::fill(&mut entropy).map_err(|_| String::from("failed to generate CSPRNG entropy for KEK split"))?;
+    rng.fill_bytes(&mut entropy)
+        .map_err(|_| String::from("failed to generate CSPRNG entropy for KEK split"))?;
 
     let shares = molten_vault_core::split_kek(kek.as_bytes(), threshold_k, total_n, &entropy)
         .map_err(|err| format!("failed to split KEK: {err}"))?;

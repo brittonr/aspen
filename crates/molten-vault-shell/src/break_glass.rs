@@ -131,7 +131,8 @@ impl LocalBreakGlassRunner {
         Ok(anchor)
     }
 
-    /// Issue a single-use, expiring console challenge backed by OS CSPRNG entropy (`getrandom`).
+    /// Issue a single-use, expiring console challenge backed by OS CSPRNG entropy
+    /// ([`crate::OsVaultRng`]).
     ///
     /// # Errors
     /// Returns a diagnostic if anchor loading, OS randomness, or challenge validation fails.
@@ -143,8 +144,24 @@ impl LocalBreakGlassRunner {
         now_ms: u64,
         ttl_ms: u64,
     ) -> Result<ConsoleRecoveryChallenge, String> {
+        self.issue_console_challenge_with(key_id, local_console_tty, now_ms, ttl_ms, &crate::OsVaultRng)
+    }
+
+    /// Issue a single-use, expiring console challenge using an injected [`crate::VaultRng`] port.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if anchor loading, randomness, or challenge validation fails.
+    pub fn issue_console_challenge_with(
+        &mut self,
+        key_id: &str,
+        local_console_tty: &str,
+        now_ms: u64,
+        ttl_ms: u64,
+        rng: &dyn crate::VaultRng,
+    ) -> Result<ConsoleRecoveryChallenge, String> {
         let mut entropy = [0_u8; 32];
-        getrandom::fill(&mut entropy).map_err(|_| String::from("failed to generate console challenge entropy"))?;
+        rng.fill_bytes(&mut entropy)
+            .map_err(|_| String::from("failed to generate console challenge entropy"))?;
         let machine = self.ensure_machine()?;
         machine
             .issue_console_challenge(&IssueConsoleChallengeInput {

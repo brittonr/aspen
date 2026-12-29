@@ -145,10 +145,10 @@ fn compute_receipt_digest(receipt: &SiliconToCommitReceipt) -> alloc::string::St
     hasher.update(&receipt.uki_generation_id.to_le_bytes());
     hasher = update_opt_str(hasher, receipt.measured_uki_blake3.as_deref());
     hasher.update(&[receipt.threshold_k]);
-    let shares_u64 = u64::try_from(receipt.shares_presented).unwrap_or(u64::MAX);
+    let shares_u64 = widen_usize(receipt.shares_presented);
     hasher.update(&shares_u64.to_le_bytes());
     hasher = update_opt_str(hasher, receipt.kek_commitment_hex.as_deref());
-    let binding_count = u64::try_from(receipt.signer_bindings.len()).unwrap_or(u64::MAX);
+    let binding_count = widen_usize(receipt.signer_bindings.len());
     hasher.update(&binding_count.to_le_bytes());
     for binding in &receipt.signer_bindings {
         hasher = update_len_prefixed(hasher, binding.signer_id.as_bytes());
@@ -174,8 +174,13 @@ fn update_opt_str(mut hasher: blake3::Hasher, value: Option<&str>) -> blake3::Ha
 }
 
 pub(super) fn update_len_prefixed(mut hasher: blake3::Hasher, data: &[u8]) -> blake3::Hasher {
-    let len = u64::try_from(data.len()).unwrap_or(u64::MAX);
+    let len = widen_usize(data.len());
     hasher.update(&len.to_le_bytes());
     hasher.update(data);
     hasher
+}
+
+const fn widen_usize(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
 }

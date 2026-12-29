@@ -109,7 +109,8 @@ fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
         .is_err()
     );
     let all_events = sm.catalog().audit_log(crate::policy::MAX_AUDIT_EVENTS);
-    let new_events = &all_events[audit_len_before_revoked_cap as usize..];
+    let audit_start = usize::try_from(audit_len_before_revoked_cap).expect("audit length fits in usize");
+    let new_events = &all_events[audit_start..];
     assert_eq!(new_events.len(), 1);
     assert!(matches!(
         new_events[0].outcome,

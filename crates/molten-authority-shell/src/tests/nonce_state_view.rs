@@ -22,7 +22,9 @@ impl TempRoot {
     fn create(label: &str) -> Self {
         let pid = std::process::id();
         let path = std::env::temp_dir().join(format!("molten-authority-shell-{label}-{pid}"));
-        let _ = std::fs::remove_dir_all(&path);
+        if path.exists() {
+            std::fs::remove_dir_all(&path).expect("remove stale temp root");
+        }
         std::fs::create_dir_all(&path).expect("create temp root");
         Self { path }
     }

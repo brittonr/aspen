@@ -127,5 +127,5 @@ fn redb_store_persists_logs_snapshots_sessions_and_receipts() {
     assert_eq!(status.snapshot_count, 1);
     assert_eq!(status.session_count, expected_session_count);
     assert_eq!(status.receipt_count, u64::try_from(expected_receipt_count).expect("receipt count"));
-    let _ = std::fs::remove_dir_all(&root);
+    std::fs::remove_dir_all(&root).expect("cleanup temp dir");
 }

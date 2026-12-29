@@ -96,15 +96,25 @@ pub(crate) fn persist_catalog_atomic(
         .map_err(|err| format!("cannot create staged vault catalog {}: {err}", temp_path.display()))?;
     if let Err(err) = file.write_all(&encoded).and_then(|()| file.sync_all()) {
         drop(file);
-        drop(std::fs::remove_file(&temp_path));
-        return Err(format!("cannot write staged vault catalog {}: {err}", temp_path.display()));
+        return Err(cleanup_staged_temp_file("cannot write staged vault catalog", &temp_path, &temp_path, &err));
     }
     drop(file);
     if let Err(err) = std::fs::rename(&temp_path, path) {
-        drop(std::fs::remove_file(&temp_path));
-        return Err(format!("cannot publish vault catalog {}: {err}", path.display()));
+        return Err(cleanup_staged_temp_file("cannot publish vault catalog", path, &temp_path, &err));
     }
     Ok(())
+}
+
+fn cleanup_staged_temp_file(
+    context: &str,
+    target: &std::path::Path,
+    temp_path: &std::path::Path,
+    err: &std::io::Error,
+) -> String {
+    match std::fs::remove_file(temp_path) {
+        Ok(()) => format!("{context} {}: {err}", target.display()),
+        Err(cleanup_err) => format!("{context} {}: {err} (staged cleanup failed: {cleanup_err})", target.display()),
+    }
 }
 
 pub(crate) fn load_state_machine_if_present(
@@ -162,13 +172,11 @@ pub(crate) fn persist_state_machine_atomic(
         .map_err(|err| format!("cannot create staged vault state {}: {err}", temp_path.display()))?;
     if let Err(err) = file.write_all(&encoded).and_then(|()| file.sync_all()) {
         drop(file);
-        drop(std::fs::remove_file(&temp_path));
-        return Err(format!("cannot write staged vault state {}: {err}", temp_path.display()));
+        return Err(cleanup_staged_temp_file("cannot write staged vault state", &temp_path, &temp_path, &err));
     }
     drop(file);
     if let Err(err) = std::fs::rename(&temp_path, path) {
-        drop(std::fs::remove_file(&temp_path));
-        return Err(format!("cannot publish vault state {}: {err}", path.display()));
+        return Err(cleanup_staged_temp_file("cannot publish vault state", path, &temp_path, &err));
     }
     Ok(())
 }

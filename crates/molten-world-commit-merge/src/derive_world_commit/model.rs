@@ -192,11 +192,16 @@ fn compute_derivation_id(derivation: &MantleCodePolicyDerivation) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
+pub(super) const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
+}
+
 pub(super) fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8]) {
-    let label_len = u64::try_from(label.len()).unwrap_or(u64::MAX);
+    let label_len = usize_to_u64(label.len());
     hasher.update(&label_len.to_le_bytes());
     hasher.update(label.as_bytes());
-    let val_len = u64::try_from(value.len()).unwrap_or(u64::MAX);
+    let val_len = usize_to_u64(value.len());
     hasher.update(&val_len.to_le_bytes());
     hasher.update(value);
 }

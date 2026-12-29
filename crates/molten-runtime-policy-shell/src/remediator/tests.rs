@@ -18,7 +18,7 @@ fn remediation_plan_reports_status_index_mismatch() {
 
     assert!(plan.diagnostics.iter().any(|diagnostic| diagnostic.contains("status reports 3")));
     assert!(to_text(&plan.value).expect("render plan").contains("focused-object-corpus-bound"));
-    let _ = fs::remove_dir_all(&workspace);
+    fs::remove_dir_all(&workspace).expect("cleanup temp workspace");
 }
 
 #[test]

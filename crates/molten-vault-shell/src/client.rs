@@ -95,9 +95,7 @@ impl VaultHttpClient {
             let (mut sender, conn) = hyper::client::conn::http1::handshake(io)
                 .await
                 .map_err(|err| format!("HTTP handshake with `{authority}` failed: {err}"))?;
-            let conn_task = tokio::spawn(async move {
-                drop(conn.await);
-            });
+            let conn_task = tokio::spawn(conn);
 
             let mut req_builder = hyper::Request::builder()
                 .method(method)

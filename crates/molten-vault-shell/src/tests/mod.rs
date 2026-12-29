@@ -13,17 +13,21 @@ fn decode_b64(value: &serde_json::Value, field: &str) -> Vec<u8> {
 }
 
 fn scan_dir_for_substring(dir: &std::path::Path, needle: &[u8]) -> bool {
-    let entries = std::fs::read_dir(dir).expect("read state dir");
-    for entry in entries {
-        let path = entry.expect("dir entry").path();
-        if path.is_dir() {
-            if scan_dir_for_substring(&path, needle) {
-                return true;
-            }
-        } else if path.is_file() {
-            let data = std::fs::read(&path).expect("read state file");
-            if data.windows(needle.len()).any(|window| window == needle) {
-                return true;
+    const MAX_SCAN_DIRS: usize = 4_096;
+    let mut pending = Vec::with_capacity(64);
+    pending.push(dir.to_path_buf());
+    while let Some(current) = pending.pop() {
+        let entries = std::fs::read_dir(&current).expect("read state dir");
+        for entry in entries {
+            let path = entry.expect("dir entry").path();
+            if path.is_dir() {
+                assert!(pending.len() < MAX_SCAN_DIRS, "state dir walk exceeded bound {MAX_SCAN_DIRS}");
+                pending.push(path);
+            } else if path.is_file() {
+                let data = std::fs::read(&path).expect("read state file");
+                if data.windows(needle.len()).any(|window| window == needle) {
+                    return true;
+                }
             }
         }
     }

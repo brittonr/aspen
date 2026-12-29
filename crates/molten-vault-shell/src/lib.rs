@@ -39,12 +39,16 @@ pub use iroh::ALPN_ONIX_SECRETS_V1;
 pub use iroh::VaultIrohClient;
 pub use iroh::VaultIrohServer;
 pub use iroh::load_iroh_secret_key;
+pub use persist::DeterministicVaultRng;
+pub use persist::OsVaultRng;
 pub use persist::SplitKekSummary;
 pub use persist::VAULT_AUDIT_LOG_FILENAME;
 pub use persist::VAULT_CATALOG_FILENAME;
 pub use persist::VAULT_CATALOG_SCHEMA;
 pub use persist::VAULT_STATE_FILENAME;
+pub use persist::VaultRng;
 pub use persist::generate_envelope_entropy;
+pub use persist::generate_envelope_entropy_with;
 pub use persist::load_kek_file;
 pub use persist::load_kek_from_shares;
 pub use persist::load_kek_share_file;
@@ -53,6 +57,7 @@ pub use persist::read_bounded_declarative_config_file;
 pub use persist::read_bounded_regular_file;
 pub use persist::reject_immutable_store_path;
 pub use persist::write_kek_shares_dir;
+pub use persist::write_shares_dir_with;
 pub use service::VaultAuthorityService;
 pub use service::VaultFetchRequest;
 pub use store::VaultHealthSummary;
@@ -224,7 +229,7 @@ impl VaultClock for SystemVaultClock {
     )]
     fn now_ms(&self) -> u64 {
         match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-            Ok(dur) => u64::try_from(dur.as_millis()).unwrap_or(u64::MAX),
+            Ok(dur) => dur.as_secs().saturating_mul(1_000).saturating_add(u64::from(dur.subsec_millis())),
             Err(_) => u64::MAX,
         }
     }

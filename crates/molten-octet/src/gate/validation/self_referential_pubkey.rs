@@ -33,6 +33,12 @@ const MAX_SCAN_RUST_FILES: usize = 4_096;
 const MAX_SCAN_DIR_DEPTH: usize = 32;
 const MAX_SCAN_DIR_ENTRIES: usize = 4_096;
 const MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS: usize = 4_096;
+const MAX_BLOCK_NESTING_DEPTH: usize = 256;
+
+const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
+}
 
 const PUBKEY_FIELD_NAMES: &[&str] = &[
     "pubkey",
@@ -183,7 +189,7 @@ pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -
     }
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
-    let files_scanned = u64::try_from(sources.len()).unwrap_or(u64::MAX);
+    let files_scanned = usize_to_u64(sources.len());
     SelfReferentialPubkeyScanReport {
         decision,
         files_scanned,
@@ -192,12 +198,12 @@ pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -
     }
 }
 
-/// Bounded recursive directory scan checking every `.rs` file under `root` for self-referential
+/// Bounded iterative directory scan checking every `.rs` file under `root` for self-referential
 /// public-key signature verification.
 pub fn scan_directory_for_self_referential_pubkey(root: &cap_std::fs::Dir) -> Result<SelfReferentialPubkeyScanReport> {
     let mut findings = Vec::new();
     let mut files_scanned = 0_u64;
-    scan_dir_bounded(root, "", 0, &mut files_scanned, &mut findings)?;
+    scan_dir_bounded(root, &mut files_scanned, &mut findings)?;
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
     Ok(SelfReferentialPubkeyScanReport {
@@ -208,16 +214,28 @@ pub fn scan_directory_for_self_referential_pubkey(root: &cap_std::fs::Dir) -> Re
     })
 }
 
-fn scan_dir_bounded(
-    dir: &cap_std::fs::Dir,
-    prefix: &str,
-    depth: usize,
-    files_scanned: &mut u64,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
-) -> Result<()> {
-    if depth > MAX_SCAN_DIR_DEPTH {
-        return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded directory depth bound"));
+enum ScanDir<'a> {
+    Root(&'a cap_std::fs::Dir),
+    Child(cap_std::fs::Dir),
+}
+
+impl ScanDir<'_> {
+    fn as_dir(&self) -> &cap_std::fs::Dir {
+        match self {
+            Self::Root(dir) => dir,
+            Self::Child(dir) => dir,
+        }
     }
+}
+
+struct DirScanFrame<'a> {
+    dir: ScanDir<'a>,
+    prefix: String,
+    depth: usize,
+    entries: std::vec::IntoIter<(String, cap_std::fs::FileType)>,
+}
+
+fn read_sorted_dir_entries(dir: &cap_std::fs::Dir, prefix: &str) -> Result<Vec<(String, cap_std::fs::FileType)>> {
     let mut entries = Vec::with_capacity(64);
     for entry in dir
         .entries()
@@ -237,23 +255,64 @@ fn scan_dir_bounded(
         entries.push((name, file_type));
     }
     entries.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(entries)
+}
 
-    for (name, file_type) in entries {
-        let rel_path = if prefix.is_empty() {
+fn scan_dir_bounded(
+    root: &cap_std::fs::Dir,
+    files_scanned: &mut u64,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) -> Result<()> {
+    let max_stack = MAX_SCAN_DIR_DEPTH.saturating_add(1);
+    let mut stack = Vec::with_capacity(max_stack);
+    let root_entries = read_sorted_dir_entries(root, "")?;
+    stack.push(DirScanFrame {
+        dir: ScanDir::Root(root),
+        prefix: String::new(),
+        depth: 0,
+        entries: root_entries.into_iter(),
+    });
+
+    while !stack.is_empty() {
+        let stack_len = stack.len();
+        let Some(frame) = stack.last_mut() else {
+            break;
+        };
+        let Some((name, file_type)) = frame.entries.next() else {
+            stack.pop();
+            continue;
+        };
+        let rel_path = if frame.prefix.is_empty() {
             name.clone()
         } else {
-            format!("{prefix}/{name}")
+            format!("{}/{name}", frame.prefix)
         };
         if file_type.is_dir() {
-            let child = dir
+            let next_depth = frame.depth.saturating_add(1);
+            if next_depth > MAX_SCAN_DIR_DEPTH || stack_len >= max_stack {
+                return Err(MoltenError::invalid_harness(
+                    "self-referential pubkey scan exceeded directory depth bound",
+                ));
+            }
+            let child = frame
+                .dir
+                .as_dir()
                 .open_dir(&name)
                 .map_err(|error| MoltenError::invalid_harness(format!("open dir `{rel_path}`: {error}")))?;
-            scan_dir_bounded(&child, &rel_path, depth.saturating_add(1), files_scanned, findings)?;
+            let child_entries = read_sorted_dir_entries(&child, &rel_path)?;
+            stack.push(DirScanFrame {
+                dir: ScanDir::Child(child),
+                prefix: rel_path,
+                depth: next_depth,
+                entries: child_entries.into_iter(),
+            });
         } else if file_type.is_file() && name.ends_with(RUST_SOURCE_EXTENSION) {
-            if *files_scanned >= u64::try_from(MAX_SCAN_RUST_FILES).unwrap_or(u64::MAX) {
+            if *files_scanned >= usize_to_u64(MAX_SCAN_RUST_FILES) {
                 return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded file count bound"));
             }
-            let source = dir
+            let source = frame
+                .dir
+                .as_dir()
                 .read_to_string(&name)
                 .map_err(|error| MoltenError::invalid_harness(format!("read `{rel_path}`: {error}")))?;
             *files_scanned = files_scanned.saturating_add(1);
@@ -304,6 +363,42 @@ fn analyze_function(
     analyze_block(file_label, &function.symbol, function.body, &mut state, findings);
 }
 
+struct BlockScanFrame<'a> {
+    stmts: Vec<&'a [Token]>,
+    stmt_idx: usize,
+    scan_idx: usize,
+    is_stmt_analyzed: bool,
+}
+
+fn find_next_nested_block<'a>(stmt: &'a [Token], scan_idx: &mut usize) -> Option<(&'a [Token], u64)> {
+    while *scan_idx < stmt.len() {
+        let idx = *scan_idx;
+        if stmt[idx].is_punct('{')
+            && let Some(close) = find_matching_delim(stmt, idx, '{', '}')
+        {
+            *scan_idx = close.saturating_add(1);
+            return Some((&stmt[idx + 1..close], stmt[idx].line));
+        }
+        *scan_idx = idx.saturating_add(1);
+    }
+    None
+}
+
+fn build_block_frame<'a>(
+    file_label: &str,
+    symbol: &str,
+    inner_tokens: &'a [Token],
+) -> std::result::Result<BlockScanFrame<'a>, SelfReferentialPubkeyFinding> {
+    let stmts = split_top_level(inner_tokens, ';')
+        .map_err(|exceeded| bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit))?;
+    Ok(BlockScanFrame {
+        stmts,
+        stmt_idx: 0,
+        scan_idx: 0,
+        is_stmt_analyzed: false,
+    })
+}
+
 fn analyze_block(
     file_label: &str,
     symbol: &str,
@@ -311,32 +406,54 @@ fn analyze_block(
     state: &mut TaintState,
     findings: &mut Vec<SelfReferentialPubkeyFinding>,
 ) {
-    let stmts = match split_top_level(tokens, ';') {
-        Ok(stmts) => stmts,
-        Err(exceeded) => {
-            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit));
-            return;
-        }
+    let Ok(initial) = build_block_frame(file_label, symbol, tokens).map_err(|f| findings.push(f)) else {
+        return;
     };
-    for stmt in stmts {
-        if stmt.is_empty() {
+    let mut stack = Vec::with_capacity(MAX_BLOCK_NESTING_DEPTH);
+    stack.push(initial);
+
+    while let Some(frame) = stack.last_mut() {
+        if frame.stmt_idx >= frame.stmts.len() {
+            stack.pop();
             continue;
         }
-        if stmt.first().is_some_and(|tok| tok.is_ident("let")) {
-            process_let_statement(file_label, symbol, stmt, state, findings);
+        let stmt = frame.stmts[frame.stmt_idx];
+        if stmt.is_empty() {
+            frame.stmt_idx = frame.stmt_idx.saturating_add(1);
+            frame.scan_idx = 0;
+            frame.is_stmt_analyzed = false;
+            continue;
         }
-        scan_calls_in_tokens(file_label, symbol, stmt, state, findings);
-        let mut idx = 0_usize;
-        while idx < stmt.len() {
-            if stmt[idx].is_punct('{')
-                && let Some(close) = find_matching_delim(stmt, idx, '{', '}')
-            {
-                analyze_block(file_label, symbol, &stmt[idx + 1..close], state, findings);
-                idx = close.saturating_add(1);
-                continue;
+        if !frame.is_stmt_analyzed {
+            if stmt.first().is_some_and(|tok| tok.is_ident("let")) {
+                process_let_statement(file_label, symbol, stmt, state, findings);
             }
-            idx = idx.saturating_add(1);
+            scan_calls_in_tokens(file_label, symbol, stmt, state, findings);
+            frame.is_stmt_analyzed = true;
         }
+        if let Some((inner_tokens, line)) = find_next_nested_block(stmt, &mut frame.scan_idx) {
+            if stack.len() >= MAX_BLOCK_NESTING_DEPTH {
+                findings.push(bound_exceeded_finding(
+                    file_label,
+                    symbol,
+                    line,
+                    "block_nesting_depth",
+                    MAX_BLOCK_NESTING_DEPTH,
+                ));
+                return;
+            }
+            match build_block_frame(file_label, symbol, inner_tokens) {
+                Ok(child) => stack.push(child),
+                Err(finding) => {
+                    findings.push(finding);
+                    return;
+                }
+            }
+            continue;
+        }
+        frame.stmt_idx = frame.stmt_idx.saturating_add(1);
+        frame.scan_idx = 0;
+        frame.is_stmt_analyzed = false;
     }
 }
 

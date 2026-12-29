@@ -198,7 +198,7 @@ fn compute_promotion_digest(
     hasher.update(DERIVE_WORLD_COMMIT_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "schema", DERIVE_WORLD_COMMIT_SCHEMA_V1.as_bytes());
     update_field(&mut hasher, "commit_ref", commit_ref.as_bytes());
-    let parent_count = u64::try_from(parents.len()).unwrap_or(u64::MAX);
+    let parent_count = super::model::usize_to_u64(parents.len());
     update_field(&mut hasher, "parent_count", &parent_count.to_le_bytes());
     for parent in parents {
         update_field(&mut hasher, "parent", parent.as_str().as_bytes());

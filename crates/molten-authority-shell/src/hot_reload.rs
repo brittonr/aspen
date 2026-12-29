@@ -116,17 +116,18 @@ impl OperationalGrantWatcher {
 
     #[must_use]
     pub fn wait_for_change(&mut self) -> ActiveOperationalGrantSet {
-        let mut version_guard = match self.shared.wait_lock.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        while *version_guard <= self.last_seen_version {
-            version_guard = match self.shared.changed.wait(version_guard) {
+        {
+            let mut version_guard = match self.shared.wait_lock.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
+            while *version_guard <= self.last_seen_version {
+                version_guard = match self.shared.changed.wait(version_guard) {
+                    Ok(guard) => guard,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
+            }
         }
-        drop(version_guard);
         self.observe_latest()
     }
 }
@@ -235,22 +236,24 @@ impl OperationalGrantHub {
         next_grant: UcanGrantState,
         now_secs: u64,
     ) -> core::result::Result<ActiveOperationalGrantSet, HotRotationDenial> {
-        let mut guard = self.shared.write_state();
-        let swapped = apply_operational_grant_swap(HotRotationSwapInput {
-            current: &guard.grant_set,
-            expected_plan,
-            next_grant,
-            policy: &guard.policy,
-            now_secs,
-            revoked_refs: &guard.revoked_refs,
-        })?;
-        debug_assert_eq!(swapped.startup_decision(), self.startup_decision());
-        guard.min_epoch = swapped.active_grant().epoch;
-        guard.cluster_revocation_epoch = guard.cluster_revocation_epoch.max(swapped.active_grant().revocation_epoch);
-        guard.grant_set = swapped.clone();
-        guard.watch_version = guard.watch_version.saturating_add(1);
-        let new_version = guard.watch_version;
-        drop(guard);
+        let (swapped, new_version) = {
+            let mut guard = self.shared.write_state();
+            let swapped = apply_operational_grant_swap(HotRotationSwapInput {
+                current: &guard.grant_set,
+                expected_plan,
+                next_grant,
+                policy: &guard.policy,
+                now_secs,
+                revoked_refs: &guard.revoked_refs,
+            })?;
+            debug_assert_eq!(swapped.startup_decision(), self.startup_decision());
+            guard.min_epoch = swapped.active_grant().epoch;
+            guard.cluster_revocation_epoch =
+                guard.cluster_revocation_epoch.max(swapped.active_grant().revocation_epoch);
+            guard.grant_set = swapped.clone();
+            guard.watch_version = guard.watch_version.saturating_add(1);
+            (swapped, guard.watch_version)
+        };
         self.notify_version(new_version);
         Ok(swapped)
     }
@@ -276,15 +279,16 @@ impl OperationalGrantHub {
 
     /// Immediately revoke a grant, subject, issuer, or parent reference and notify all watchers.
     pub fn revoke_ref(&self, target_ref: impl Into<String>) -> u64 {
-        let mut guard = self.shared.write_state();
-        let target = target_ref.into();
-        if !target.is_empty() && guard.revoked_refs.len() < MAX_HUB_REVOKED_REFS {
-            guard.revoked_refs.insert(target);
-        }
-        guard.cluster_revocation_epoch = guard.cluster_revocation_epoch.saturating_add(1);
-        guard.watch_version = guard.watch_version.saturating_add(1);
-        let new_version = guard.watch_version;
-        drop(guard);
+        let new_version = {
+            let mut guard = self.shared.write_state();
+            let target = target_ref.into();
+            if !target.is_empty() && guard.revoked_refs.len() < MAX_HUB_REVOKED_REFS {
+                guard.revoked_refs.insert(target);
+            }
+            guard.cluster_revocation_epoch = guard.cluster_revocation_epoch.saturating_add(1);
+            guard.watch_version = guard.watch_version.saturating_add(1);
+            guard.watch_version
+        };
         self.notify_version(new_version);
         new_version
     }

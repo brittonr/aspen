@@ -162,9 +162,13 @@ pub struct ExpiredLeasesSummary {
 
 impl ExpiredLeasesSummary {
     pub fn total_expired(&self) -> u64 {
-        let locks = u64::try_from(self.expired_locks.len()).unwrap_or(u64::MAX);
-        let holders = u64::try_from(self.expired_semaphore_holders.len()).unwrap_or(u64::MAX);
-        let elections = u64::try_from(self.expired_elections.len()).unwrap_or(u64::MAX);
+        const fn usize_to_u64(value: usize) -> u64 {
+            const { assert!(usize::BITS <= u64::BITS) };
+            value as u64
+        }
+        let locks = usize_to_u64(self.expired_locks.len());
+        let holders = usize_to_u64(self.expired_semaphore_holders.len());
+        let elections = usize_to_u64(self.expired_elections.len());
         locks.saturating_add(holders).saturating_add(elections)
     }
 }

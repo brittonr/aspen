@@ -179,18 +179,30 @@ impl VaultUnixServer {
 
         let listener = match bind_and_publish {
             Ok(listener) => {
-                drop(std::fs::remove_dir(&stage_dir));
+                std::fs::remove_dir(&stage_dir).map_err(|cleanup_err| {
+                    format!("cannot remove AF_UNIX staging dir {}: {cleanup_err}", stage_dir.display())
+                })?;
                 listener
             }
             Err(err) => {
-                drop(std::fs::remove_file(&staged_socket));
-                drop(std::fs::remove_dir(&stage_dir));
-                return Err(err);
+                let mut detail = err;
+                if let Err(cleanup_err) = std::fs::remove_file(&staged_socket)
+                    && cleanup_err.kind() != std::io::ErrorKind::NotFound
+                {
+                    detail = format!("{detail} (staged socket cleanup failed: {cleanup_err})");
+                }
+                if let Err(cleanup_err) = std::fs::remove_dir(&stage_dir)
+                    && cleanup_err.kind() != std::io::ErrorKind::NotFound
+                {
+                    detail = format!("{detail} (staging dir cleanup failed: {cleanup_err})");
+                }
+                return Err(detail);
             }
         };
 
         let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
         let task = tokio::spawn(async move {
+            let mut connections = tokio::task::JoinSet::new();
             loop {
                 tokio::select! {
                     changed = shutdown_rx.changed() => {
@@ -198,18 +210,29 @@ impl VaultUnixServer {
                             break;
                         }
                     }
+                    Some(joined) = connections.join_next(), if !connections.is_empty() => {
+                        if let Err(join_err) = joined {
+                            debug_assert!(!join_err.is_panic(), "vault AF_UNIX connection task panicked: {join_err}");
+                        }
+                    }
                     accepted = listener.accept() => {
                         match accepted {
                             Ok((stream, _peer_addr)) => {
                                 let svc = service.clone();
                                 let pol = std::sync::Arc::clone(&policy);
-                                tokio::spawn(async move {
-                                    serve_unix_connection(stream, pol, svc).await;
+                                connections.spawn(async move {
+                                    serve_unix_connection(stream, pol, svc).await
                                 });
                             }
                             Err(_) => break,
                         }
                     }
+                }
+            }
+            connections.abort_all();
+            while let Some(joined) = connections.join_next().await {
+                if let Err(join_err) = joined {
+                    debug_assert!(!join_err.is_panic(), "vault AF_UNIX connection task panicked: {join_err}");
                 }
             }
         });
@@ -229,13 +252,18 @@ impl VaultUnixServer {
 
     /// Signal graceful shutdown, wait for the accept loop to exit, and clean up the socket path.
     pub async fn shutdown(self) {
-        let _ = self.shutdown_tx.send(true);
-        drop(self.task.await);
+        if self.shutdown_tx.send(true).is_err() {
+            // Accept loop already exited before shutdown was signaled.
+        }
+        if let Err(join_err) = self.task.await {
+            debug_assert!(!join_err.is_panic(), "vault AF_UNIX accept task panicked: {join_err}");
+        }
         if let Ok(meta) = std::fs::symlink_metadata(&self.socket_path)
             && !meta.file_type().is_symlink()
             && meta.file_type().is_socket()
+            && std::fs::remove_file(&self.socket_path).is_err()
         {
-            drop(std::fs::remove_file(&self.socket_path));
+            // Socket file was already unlinked concurrently during shutdown.
         }
     }
 }
@@ -244,7 +272,7 @@ async fn serve_unix_connection(
     stream: tokio::net::UnixStream,
     policy: std::sync::Arc<PeerCredentialPolicy>,
     service: crate::VaultAuthorityService,
-) {
+) -> core::result::Result<(), hyper::Error> {
     let auth_result = match stream.peer_cred() {
         Ok(ucred) => {
             let cred = PeerCredential {
@@ -294,7 +322,7 @@ async fn serve_unix_connection(
             Ok::<_, core::convert::Infallible>(response)
         }
     });
-    drop(hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await);
+    hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await
 }
 
 /// Validate that `socket_path` has a real non-symlink parent directory and is not a symlink or
@@ -358,9 +386,7 @@ pub async fn send_unix_http_request(
     let (mut sender, conn) = hyper::client::conn::http1::handshake(io)
         .await
         .map_err(|err| format!("vault AF_UNIX HTTP handshake failed: {err}"))?;
-    let conn_task = tokio::spawn(async move {
-        let _ = conn.await;
-    });
+    let conn_task = tokio::spawn(conn);
 
     let payload = match body {
         Some(json) => serde_json::to_vec(json).map_err(|err| format!("cannot encode JSON body: {err}"))?,

@@ -36,6 +36,7 @@ impl VaultHttpServer {
         let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
 
         let task = tokio::spawn(async move {
+            let mut connections = tokio::task::JoinSet::new();
             loop {
                 tokio::select! {
                     changed = shutdown_rx.changed() => {
@@ -43,11 +44,16 @@ impl VaultHttpServer {
                             break;
                         }
                     }
+                    Some(joined) = connections.join_next(), if !connections.is_empty() => {
+                        if let Err(join_err) = joined {
+                            debug_assert!(!join_err.is_panic(), "vault HTTP connection task panicked: {join_err}");
+                        }
+                    }
                     accepted = listener.accept() => {
                         match accepted {
                             Ok((stream, _peer_addr)) => {
                                 let svc = service.clone();
-                                tokio::spawn(async move {
+                                connections.spawn(async move {
                                     let io = hyper_util::rt::TokioIo::new(stream);
                                     let handler = hyper::service::service_fn(move |req| {
                                         let svc = svc.clone();
@@ -55,7 +61,7 @@ impl VaultHttpServer {
                                             Ok::<_, core::convert::Infallible>(dispatch_http_request(svc, req).await)
                                         }
                                     });
-                                    drop(hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await);
+                                    hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await
                                 });
                             }
                             Err(_) => {
@@ -63,6 +69,12 @@ impl VaultHttpServer {
                             }
                         }
                     }
+                }
+            }
+            connections.abort_all();
+            while let Some(joined) = connections.join_next().await {
+                if let Err(join_err) = joined {
+                    debug_assert!(!join_err.is_panic(), "vault HTTP connection task panicked: {join_err}");
                 }
             }
         });
@@ -82,8 +94,12 @@ impl VaultHttpServer {
 
     /// Signal graceful shutdown and wait for the listener task to exit.
     pub async fn shutdown(self) {
-        let _ = self.shutdown_tx.send(true);
-        drop(self.task.await);
+        if self.shutdown_tx.send(true).is_err() {
+            // Accept loop already exited before shutdown was signaled.
+        }
+        if let Err(join_err) = self.task.await {
+            debug_assert!(!join_err.is_panic(), "vault HTTP listener task panicked: {join_err}");
+        }
     }
 }
 

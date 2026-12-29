@@ -70,13 +70,22 @@ fn is_test_only_rust_file(rel: &str) -> bool {
 }
 
 fn collect_rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> core::result::Result<(), String> {
-    let entries = std::fs::read_dir(dir).map_err(|err| format!("cannot read dir {}: {err}", dir.display()))?;
-    for entry in entries {
-        let path = entry.map_err(|err| format!("cannot read dir entry: {err}"))?.path();
-        if path.is_dir() {
-            collect_rust_files(&path, out)?;
-        } else if path.extension().and_then(std::ffi::OsStr::to_str) == Some("rs") {
-            out.push(path);
+    const MAX_WALK_DIRS: usize = 8_192;
+    let mut pending = Vec::with_capacity(64);
+    pending.push(dir.to_path_buf());
+    while let Some(current) = pending.pop() {
+        let entries =
+            std::fs::read_dir(&current).map_err(|err| format!("cannot read dir {}: {err}", current.display()))?;
+        for entry in entries {
+            let path = entry.map_err(|err| format!("cannot read dir entry: {err}"))?.path();
+            if path.is_dir() {
+                if pending.len() >= MAX_WALK_DIRS {
+                    return Err(format!("directory walk exceeded bound {MAX_WALK_DIRS}"));
+                }
+                pending.push(path);
+            } else if path.extension().and_then(std::ffi::OsStr::to_str) == Some("rs") {
+                out.push(path);
+            }
         }
     }
     Ok(())

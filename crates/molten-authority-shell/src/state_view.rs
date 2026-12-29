@@ -209,7 +209,9 @@ impl NodeStateView {
         let mut observed = Vec::with_capacity(NamespaceKind::ALL.len());
         for kind in NamespaceKind::ALL {
             if let Some(ns) = self.inspect_namespace(kind)? {
-                let count = u64::try_from(ns.list_entries()?.len()).unwrap_or(u64::MAX);
+                let count = u64::try_from(ns.list_entries()?.len()).map_err(|_| {
+                    molten_node_host::error::Failure::invalid_harness("namespace entry count exceeds u64")
+                })?;
                 observed.push((kind, count));
             }
         }

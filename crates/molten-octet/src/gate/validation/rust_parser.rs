@@ -51,6 +51,7 @@ pub(super) fn collect_deserializable_types(tokens: &[Token]) -> BTreeSet<String>
 pub(super) const MAX_PARSED_FUNCTIONS: usize = 8_192;
 pub(super) const MAX_BOUND_IDENTIFIERS: usize = 256;
 pub(super) const MAX_TOP_LEVEL_PARTS: usize = 4_096;
+pub(super) const MAX_IMPL_NESTING_DEPTH: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ParserBoundExceeded {
@@ -59,43 +60,64 @@ pub(super) struct ParserBoundExceeded {
     pub(super) limit: usize,
 }
 
+struct FunctionScanFrame<'a> {
+    tokens: &'a [Token],
+    self_type: Option<String>,
+    idx: usize,
+}
+
 pub(super) fn collect_functions<'a>(
     tokens: &'a [Token],
     self_type: Option<&str>,
 ) -> Result<Vec<ParsedFunction<'a>>, ParserBoundExceeded> {
     let mut out = Vec::with_capacity((tokens.len() >> 4).min(MAX_PARSED_FUNCTIONS));
-    let mut idx = 0_usize;
-    while idx < tokens.len() {
-        if tokens[idx].is_ident("impl")
-            && let Some((target_type, open_brace, close_brace)) = parse_impl_block(tokens, idx)
-        {
-            let nested = collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type))?;
-            if out.len().saturating_add(nested.len()) > MAX_PARSED_FUNCTIONS {
-                return Err(ParserBoundExceeded {
-                    kind: "parsed_functions",
-                    line: tokens[idx].line,
-                    limit: MAX_PARSED_FUNCTIONS,
-                });
-            }
-            out.extend(nested);
-            idx = close_brace.saturating_add(1);
+    let mut frames = Vec::with_capacity(MAX_IMPL_NESTING_DEPTH);
+    frames.push(FunctionScanFrame {
+        tokens,
+        self_type: self_type.map(str::to_owned),
+        idx: 0,
+    });
+
+    while let Some(frame) = frames.last_mut() {
+        if frame.idx >= frame.tokens.len() {
+            frames.pop();
             continue;
         }
-        if tokens[idx].is_ident("fn")
-            && let Some((parsed, next_idx)) = parse_fn_item(tokens, idx, self_type)?
+        let idx = frame.idx;
+        let slice = frame.tokens;
+        if slice[idx].is_ident("impl")
+            && let Some((target_type, open_brace, close_brace)) = parse_impl_block(slice, idx)
+        {
+            frame.idx = close_brace.saturating_add(1);
+            if frames.len() >= MAX_IMPL_NESTING_DEPTH {
+                return Err(ParserBoundExceeded {
+                    kind: "impl_nesting_depth",
+                    line: slice[idx].line,
+                    limit: MAX_IMPL_NESTING_DEPTH,
+                });
+            }
+            frames.push(FunctionScanFrame {
+                tokens: &slice[open_brace + 1..close_brace],
+                self_type: Some(target_type),
+                idx: 0,
+            });
+            continue;
+        }
+        if slice[idx].is_ident("fn")
+            && let Some((parsed, next_idx)) = parse_fn_item(slice, idx, frame.self_type.as_deref())?
         {
             if out.len() >= MAX_PARSED_FUNCTIONS {
                 return Err(ParserBoundExceeded {
                     kind: "parsed_functions",
-                    line: tokens[idx].line,
+                    line: slice[idx].line,
                     limit: MAX_PARSED_FUNCTIONS,
                 });
             }
             out.push(parsed);
-            idx = next_idx;
+            frame.idx = next_idx;
             continue;
         }
-        idx = idx.saturating_add(1);
+        frame.idx = idx.saturating_add(1);
     }
     Ok(out)
 }

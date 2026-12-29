@@ -180,7 +180,9 @@ fn octet_directory_scan_catches_bad_fixture_and_passes_clean_directory() {
         std::process::id(),
         blake3::hash(b"self-ref-dir-scan").to_hex()
     ));
-    let _ = fs::remove_dir_all(&root_path);
+    if root_path.exists() {
+        fs::remove_dir_all(&root_path).expect("remove stale fixture dir");
+    }
     fs::create_dir_all(root_path.join("src")).expect("create fixture dir");
 
     let clean_src = r#"
@@ -211,7 +213,7 @@ fn octet_directory_scan_catches_bad_fixture_and_passes_clean_directory() {
     assert_eq!(bad_report.findings.len(), 1);
     assert_eq!(bad_report.findings[0].file, "src/bad.rs");
 
-    let _ = fs::remove_dir_all(&root_path);
+    fs::remove_dir_all(&root_path).expect("cleanup fixture dir");
 }
 
 #[test]

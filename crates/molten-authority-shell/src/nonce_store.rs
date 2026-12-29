@@ -6,7 +6,6 @@
 //! Raft voter promotion excluded from cluster join admission.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 
-use std::fmt::Write as _;
 use std::sync::Mutex;
 
 pub use molten_capability_authority_core::onboarding::BOUND_JOIN_TOKEN_DOMAIN;
@@ -203,9 +202,8 @@ fn encode_ledger_records(records: &[DurableNonceRecord]) -> String {
             NonceDisposition::Consumed => "consumed",
         };
         let consumed = record.consumed_at_epoch.map_or_else(|| String::from("-"), |epoch| epoch.to_string());
-        let _ = writeln!(
-            &mut out,
-            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        out.push_str(&format!(
+            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
             record.nonce_blake3,
             record.token_id,
             record.audience,
@@ -216,7 +214,7 @@ fn encode_ledger_records(records: &[DurableNonceRecord]) -> String {
             consumed,
             record.token_digest_blake3,
             disposition
-        );
+        ));
     }
     out
 }

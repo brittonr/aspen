@@ -128,12 +128,12 @@ impl CanonicalFrame {
     }
 
     fn count(&mut self, label: &str, count: usize) {
-        let encoded = u64::try_from(count).unwrap_or(u64::MAX);
+        let encoded = usize_to_u64(count);
         self.bytes(label, &encoded.to_le_bytes());
     }
 
     fn part(&mut self, value: &[u8]) {
-        let length = u64::try_from(value.len()).unwrap_or(u64::MAX);
+        let length = usize_to_u64(value.len());
         self.bytes.extend_from_slice(&length.to_le_bytes());
         self.bytes.extend_from_slice(value);
     }
@@ -141,4 +141,10 @@ impl CanonicalFrame {
     fn finish_hex(self) -> String {
         ContentRef::of_bytes(&self.bytes).hex().to_string()
     }
+}
+
+/// Losslessly widen `usize` to `u64`, statically enforced at compile time (`usize::BITS <= 64`).
+const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
 }
