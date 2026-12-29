@@ -1,0 +1,195 @@
+//! Shared receipt, UDP port helper, and Multi-Raft cluster builders for C3 live tests.
+
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::collections::VecDeque;
+use std::net::IpAddr;
+use std::net::Ipv4Addr;
+use std::net::SocketAddr;
+use std::net::UdpSocket;
+
+use molten_raft_runtime::MultiRaftGroupConfig;
+use molten_raft_runtime::MultiRaftNodeHost;
+use molten_raft_runtime::MultiRaftRedbStore;
+use molten_raft_runtime::ReconfigAuthorization;
+use molten_raft_runtime::ScopedWireFrame;
+use molten_raft_runtime::labeled_ref;
+use molten_raft_runtime::molten_raft_core::model::Message;
+use molten_raft_runtime::molten_raft_core::model::RaftEngineProfile;
+use molten_raft_runtime::molten_raft_core::model::ReplicaEvent;
+use molten_raft_runtime::molten_raft_core::model::ReplicaRole;
+use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId;
+use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey;
+use molten_raft_runtime::molten_raft_core::reconfig::DEFAULT_MIN_SAFE_VOTERS;
+
+pub type TestResult<T> = core::result::Result<T, String>;
+
+pub const RECEIPT_SCHEMA: &str = "molten-c3-live-raft-coord-receipt-v1";
+
+pub const NODE_A: &str = "node-a";
+pub const NODE_B: &str = "node-b";
+pub const NODE_C: &str = "node-c";
+pub const NODE_D: &str = "node-d";
+pub const NODE_E: &str = "node-e";
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct C3LiveReceipt {
+    pub schema: &'static str,
+    pub scenario: &'static str,
+    pub initial_state: serde_json::Value,
+    pub planted_fault: &'static str,
+    pub observed_outcome: serde_json::Value,
+    pub pass_predicate: &'static str,
+    pub passed: bool,
+}
+
+pub fn record_and_verify_receipt(receipt: &C3LiveReceipt) -> TestResult<String> {
+    if !receipt.passed {
+        return Err(format!("receipt failed pass predicate for {}", receipt.scenario));
+    }
+    let encoded = serde_json::to_vec(receipt).map_err(|e| e.to_string())?;
+    let receipt_ref = format!("blake3:{}", blake3::hash(&encoded).to_hex());
+    if !receipt_ref.starts_with("blake3:") || receipt_ref.len() != 71 {
+        return Err(format!("invalid canonical receipt ref: {receipt_ref}"));
+    }
+    let rendered = serde_json::to_string(receipt).map_err(|e| e.to_string())?;
+    println!("c3_live_receipt scenario={} ref={receipt_ref} body={rendered}", receipt.scenario);
+    Ok(receipt_ref)
+}
+
+pub fn free_udp_addr() -> TestResult<SocketAddr> {
+    let sock = UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)).map_err(|e| e.to_string())?;
+    sock.local_addr().map_err(|e| e.to_string())
+}
+
+pub fn dynamic_config(
+    group_id: MultiRaftGroupId,
+    node_id: &str,
+    voters: &[&str],
+    learners: &[&str],
+) -> TestResult<MultiRaftGroupConfig> {
+    let routing_key = MultiRaftRoutingKey::new(group_id, RaftEngineProfile::Dynamic, 1).map_err(|e| e.to_string())?;
+    Ok(MultiRaftGroupConfig {
+        routing_key,
+        node_id: node_id.to_owned(),
+        group_name: format!("dyn-{}", group_id.as_label()),
+        command_schema: "test.c3.dynamic.v1".to_owned(),
+        initial_voters: voters.iter().map(|s| (*s).to_owned()).collect(),
+        initial_learners: learners.iter().map(|s| (*s).to_owned()).collect(),
+        min_safe_voters: DEFAULT_MIN_SAFE_VOTERS,
+        snapshot_threshold: 128,
+        fencing_epoch: 1,
+    })
+}
+
+pub fn static_config(
+    group_id: MultiRaftGroupId,
+    profile: RaftEngineProfile,
+    node_id: &str,
+    voters: &[&str],
+) -> TestResult<MultiRaftGroupConfig> {
+    let routing_key = MultiRaftRoutingKey::new(group_id, profile, 1).map_err(|e| e.to_string())?;
+    Ok(MultiRaftGroupConfig {
+        routing_key,
+        node_id: node_id.to_owned(),
+        group_name: format!("static-{}", group_id.as_label()),
+        command_schema: "test.c3.static.v1".to_owned(),
+        initial_voters: voters.iter().map(|s| (*s).to_owned()).collect(),
+        initial_learners: BTreeSet::new(),
+        min_safe_voters: 3,
+        snapshot_threshold: 128,
+        fencing_epoch: 1,
+    })
+}
+
+pub fn auth_for(group_id: MultiRaftGroupId) -> ReconfigAuthorization {
+    ReconfigAuthorization {
+        actor_id: "operator-c3".to_owned(),
+        capability_ref: labeled_ref("reconfig-cap", &group_id.as_label()),
+        authorized_group_id: group_id,
+    }
+}
+
+pub fn build_dynamic_cluster(
+    group_id: MultiRaftGroupId,
+    voters: &[&str],
+) -> TestResult<BTreeMap<String, MultiRaftNodeHost>> {
+    let mut hosts = BTreeMap::new();
+    for &node in voters {
+        let mut host = MultiRaftNodeHost::new(MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?);
+        let cfg = dynamic_config(group_id, node, voters, &[])?;
+        let _ = host.register_group(cfg).map_err(|e| e.to_string())?;
+        hosts.insert(node.to_owned(), host);
+    }
+    Ok(hosts)
+}
+
+pub fn deliver_all(hosts: &mut BTreeMap<String, MultiRaftNodeHost>, initial: Vec<ScopedWireFrame>) -> TestResult<()> {
+    let mut queue: VecDeque<ScopedWireFrame> = initial.into_iter().collect();
+    let mut steps = 0usize;
+    while let Some(frame) = queue.pop_front() {
+        steps = steps.saturating_add(1);
+        if steps > 2_000 {
+            return Err("exceeded message delivery bound".to_owned());
+        }
+        let target = frame.envelope.to.clone();
+        if let Some(host) = hosts.get_mut(&target) {
+            let report = host.deliver_scoped_frame(frame).map_err(|e| e.to_string())?;
+            for outbound in report.outbound_frames {
+                queue.push_back(outbound);
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn elect_leader(
+    hosts: &mut BTreeMap<String, MultiRaftNodeHost>,
+    group_id: MultiRaftGroupId,
+    leader_id: &str,
+    commit_noop: bool,
+) -> TestResult<()> {
+    let timer_ref = hosts
+        .get(leader_id)
+        .and_then(|h| h.group_state(group_id))
+        .ok_or_else(|| format!("missing host {leader_id}"))?
+        .active_election_timer_ref
+        .clone();
+    let start = hosts
+        .get_mut(leader_id)
+        .ok_or_else(|| format!("missing host {leader_id}"))?
+        .step_group(group_id, ReplicaEvent::ElectionTimeout { timer_ref })
+        .map_err(|e| e.to_string())?;
+    if commit_noop {
+        deliver_all(hosts, start.outbound_frames)?;
+        let hb = hosts
+            .get_mut(leader_id)
+            .ok_or_else(|| format!("missing host {leader_id}"))?
+            .step_group(group_id, ReplicaEvent::HeartbeatTimeout)
+            .map_err(|e| e.to_string())?;
+        deliver_all(hosts, hb.outbound_frames)?;
+    } else {
+        let mut queue: VecDeque<ScopedWireFrame> = start.outbound_frames.into_iter().collect();
+        while let Some(frame) = queue.pop_front() {
+            if matches!(frame.envelope.message, Message::AppendEntries { .. }) {
+                continue;
+            }
+            let target = frame.envelope.to.clone();
+            if let Some(host) = hosts.get_mut(&target) {
+                let report = host.deliver_scoped_frame(frame).map_err(|e| e.to_string())?;
+                for outbound in report.outbound_frames {
+                    queue.push_back(outbound);
+                }
+            }
+        }
+    }
+    let role = hosts
+        .get(leader_id)
+        .and_then(|h| h.group_state(group_id))
+        .ok_or_else(|| format!("missing host {leader_id}"))?
+        .role;
+    if role != ReplicaRole::Leader {
+        return Err(format!("expected {leader_id} to be Leader, got {role:?}"));
+    }
+    Ok(())
+}

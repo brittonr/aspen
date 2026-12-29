@@ -1,0 +1,139 @@
+//! Distinct-OS-process live Raft node launcher for multi-process cluster testing.
+
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::path::Path;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use molten_raft_runtime::BootstrapMode;
+use molten_raft_runtime::ClusterKey;
+use molten_raft_runtime::MeshRelayPolicy;
+use molten_raft_runtime::RaftNodeConfig;
+use molten_raft_runtime::ReplicatedCoordinationBackend;
+
+use super::support::TestResult;
+
+pub const CHILD_CONFIG_ENV: &str = "MOLTEN_C3_LIVE_RAFT_CHILD_CONFIG";
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ChildRaftConfig {
+    pub group_name: String,
+    pub node_id: String,
+    pub listen_addr: SocketAddr,
+    pub peers: BTreeMap<String, SocketAddr>,
+    pub secret_seed: u8,
+    pub state_dir: PathBuf,
+    pub preferred_leader: Option<String>,
+    pub ready_file: PathBuf,
+    pub stop_file: PathBuf,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ChildRaftReady {
+    pub pid: u32,
+    pub node_id: String,
+}
+
+pub struct SpawnedRaftChild {
+    child: std::process::Child,
+    pub ready: ChildRaftReady,
+    finished: bool,
+}
+
+impl SpawnedRaftChild {
+    pub fn kill_abruptly(mut self) -> TestResult<()> {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        self.finished = true;
+        Ok(())
+    }
+}
+
+impl Drop for SpawnedRaftChild {
+    fn drop(&mut self) {
+        if !self.finished {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
+pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<SpawnedRaftChild> {
+    let cfg_path = dir.join(format!("raft-child-{}.json", cfg.node_id));
+    let ready_file = cfg.ready_file.clone();
+    std::fs::write(&cfg_path, serde_json::to_vec(&cfg).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut child = std::process::Command::new(exe)
+        .args(["--exact", "c3_distinct_process_raft_node_role", "--nocapture"])
+        .env(CHILD_CONFIG_ENV, &cfg_path)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::inherit())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(12);
+    let ready: ChildRaftReady = loop {
+        if ready_file.exists() {
+            let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
+            break serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+        }
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            return Err(format!("raft child exited before ready: {status}"));
+        }
+        if tokio::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("timed out waiting for raft child ready file".to_owned());
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    if ready.pid == std::process::id() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("raft child PID matched parent PID".to_owned());
+    }
+    Ok(SpawnedRaftChild {
+        child,
+        ready,
+        finished: false,
+    })
+}
+
+pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
+    let raw = std::fs::read(cfg_path).map_err(|e| e.to_string())?;
+    let cfg: ChildRaftConfig = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    let key = ClusterKey::from_secret(&[cfg.secret_seed; 32]).map_err(|e| e.to_string())?;
+    let node_cfg = RaftNodeConfig {
+        group_name: cfg.group_name,
+        command_schema: "aspen.coordination.v1".to_owned(),
+        node_id: cfg.node_id.clone(),
+        listen_addr: cfg.listen_addr,
+        peers: cfg.peers,
+        key,
+        state_dir: Some(cfg.state_dir),
+        tick: Duration::from_millis(30),
+        commit_timeout: Duration::from_secs(4),
+        snapshot_threshold: 64,
+        preferred_leader: cfg.preferred_leader,
+        bootstrap_mode: BootstrapMode::Immediate,
+        rebuild_on_empty: false,
+        relay_policy: MeshRelayPolicy::Disabled,
+    };
+    let backend = ReplicatedCoordinationBackend::start(node_cfg).await.map_err(|e| e.to_string())?;
+    let ready = ChildRaftReady {
+        pid: std::process::id(),
+        node_id: cfg.node_id,
+    };
+    let tmp_ready = cfg.ready_file.with_extension("tmp");
+    std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
+
+    let max_lifetime = tokio::time::Instant::now() + Duration::from_secs(35);
+    while !cfg.stop_file.exists() && tokio::time::Instant::now() < max_lifetime {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    backend.shutdown().await;
+    Ok(())
+}

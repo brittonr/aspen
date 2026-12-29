@@ -3,4 +3,5 @@
 
 mod anti_entropy_and_confidentiality;
 mod harness;
+mod live_receipts;
 mod sync_and_cleanup;

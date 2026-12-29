@@ -1,0 +1,372 @@
+//! C3 (`unify-live-fabric-control-and-data-plane`) Phase 5 positive and planted-negative
+//! integration tests for live `MeshMembershipProvider` crash detection, Raft-committed epoch
+//! placement reassignment, and fail-closed refusal of unauthenticated probes, revoked peers,
+//! uncommitted advisory observations, and invalid commit proofs.
+
+// r[verify molten.fabric_membership.live_liveness_and_epoch_placement]
+
+#![forbid(unsafe_code)]
+
+use std::collections::BTreeSet;
+
+use molten_fabric_membership::FailureDetectorProfile;
+use molten_fabric_membership::FailureObservationClass;
+use molten_fabric_membership::LabelAuthority;
+use molten_fabric_membership::MEMBERSHIP_SOURCE_PROFILE_SCHEMA;
+use molten_fabric_membership::MEMBERSHIP_VIEW_SCHEMA;
+use molten_fabric_membership::MembershipAuthorityStrength;
+use molten_fabric_membership::MembershipMember;
+use molten_fabric_membership::MembershipProviderKind;
+use molten_fabric_membership::MembershipSourceProfile;
+use molten_fabric_membership::MembershipView;
+use molten_fabric_membership::NODE_DESCRIPTOR_SCHEMA;
+use molten_fabric_membership::NodeDescriptor;
+use molten_fabric_membership::NodeLabel;
+use molten_fabric_membership::PlacementOutcome;
+use molten_fabric_membership::PlacementRequest;
+use molten_fabric_membership::REQUIRED_FAILURE_NON_CLAIMS;
+use molten_fabric_membership::REQUIRED_MEMBERSHIP_NON_CLAIMS;
+use molten_fabric_membership::ResourceAmount;
+use molten_fabric_membership::RoleRequirements;
+use molten_fabric_membership::live_mesh::AdvisoryAuthorityClaim;
+use molten_fabric_membership::live_mesh::AuthoritativeMembershipEpoch;
+use molten_fabric_membership::live_mesh::EpochTransitionKind;
+use molten_fabric_membership::live_mesh::LiveMeshError;
+use molten_fabric_membership::live_mesh::LivenessWindowConfig;
+use molten_fabric_membership::live_mesh::MeshMembershipProvider;
+use molten_fabric_membership::live_mesh::PeerProbeAuthRegistry;
+use molten_fabric_membership::live_mesh::PeerProbeKind;
+use molten_fabric_membership::live_mesh::RaftEpochCommitProof;
+use molten_fabric_membership::live_mesh::SignedPeerProbe;
+use molten_fabric_membership::live_mesh::canonical_epoch_digest;
+use molten_fabric_membership::live_mesh::sign_peer_probe;
+use molten_fabric_membership::observe_provider;
+use molten_preserves_shell::canonical_hash;
+use molten_preserves_shell::record;
+use molten_preserves_shell::string;
+
+type TestResult<T> = core::result::Result<T, String>;
+
+fn b3_ref(label: &str) -> TestResult<String> {
+    let val = record("c3-membership-ref-v1", vec![string(label)]);
+    canonical_hash(&val).map_err(|e| e.to_string())
+}
+
+fn emit_receipt(
+    scenario: &str,
+    initial_state: &str,
+    planted_fault: &str,
+    observed_outcome: &str,
+    pass_predicate: &str,
+    passed: bool,
+) -> TestResult<String> {
+    if !passed {
+        return Err(format!("membership receipt failed predicate for {scenario}"));
+    }
+    let val = record("molten-c3-membership-receipt-v1", vec![
+        string(scenario),
+        string(initial_state),
+        string(planted_fault),
+        string(observed_outcome),
+        string(pass_predicate),
+    ]);
+    let receipt_ref = canonical_hash(&val).map_err(|e| e.to_string())?;
+    if !receipt_ref.starts_with("blake3:") || receipt_ref.len() != 71 {
+        return Err(format!("invalid canonical receipt ref: {receipt_ref}"));
+    }
+    println!("c3_membership_receipt scenario={scenario} ref={receipt_ref} outcome={observed_outcome}");
+    Ok(receipt_ref)
+}
+
+fn descriptor(node_id: &str, zone: &str) -> TestResult<NodeDescriptor> {
+    Ok(NodeDescriptor {
+        schema: NODE_DESCRIPTOR_SCHEMA.to_owned(),
+        node_id: node_id.to_owned(),
+        descriptor_ref: b3_ref(&format!("desc-{node_id}"))?,
+        compatibility_ref: b3_ref("compat-v1")?,
+        labels: vec![NodeLabel {
+            key: "zone".to_owned(),
+            value: zone.to_owned(),
+            authority: LabelAuthority::Authoritative,
+            evidence_ref: b3_ref(&format!("zone-{node_id}"))?,
+        }],
+        runtime_features: vec!["system-extension-v1".to_owned()],
+        capacity: ResourceAmount {
+            cpu_millis: 4_000,
+            memory_bytes: 16_000,
+            storage_bytes: 32_000,
+        },
+    })
+}
+
+fn build_provider() -> TestResult<MeshMembershipProvider> {
+    let profile = MembershipSourceProfile {
+        schema: MEMBERSHIP_SOURCE_PROFILE_SCHEMA.to_owned(),
+        profile_id: "live-mesh-raft-v1".to_owned(),
+        profile_ref: b3_ref("live-mesh-profile")?,
+        provider_kind: MembershipProviderKind::ConsistencyBacked,
+        authority_strength: MembershipAuthorityStrength::ConsistencyOrdered,
+        authority_scope: "cluster-c3".to_owned(),
+        max_view_age_ticks: 500,
+        non_claims: REQUIRED_MEMBERSHIP_NON_CLAIMS.to_vec(),
+    };
+    let descriptors = vec![
+        descriptor("node-a", "zone-a")?,
+        descriptor("node-b", "zone-b")?,
+        descriptor("node-c", "zone-c")?,
+    ];
+    let mut members = Vec::with_capacity(descriptors.len());
+    for d in &descriptors {
+        members.push(MembershipMember {
+            node_id: d.node_id.clone(),
+            descriptor_ref: d.descriptor_ref.clone(),
+            eligibility_ref: b3_ref(&format!("elig-{}", d.node_id))?,
+        });
+    }
+    let member_ids: Vec<String> = members.iter().map(|m| m.node_id.clone()).collect();
+    let receipt_ref = b3_ref("raft-genesis-commit")?;
+    let commit_proof = RaftEpochCommitProof {
+        raft_term: 1,
+        raft_log_index: 1,
+        raft_commit_receipt_ref: receipt_ref.clone(),
+        fencing_token: 1,
+        membership_epoch: 1,
+        placement_epoch: 1,
+        proposal_digest_ref: b3_ref("genesis-proposal")?,
+    };
+    let epoch_digest_ref = canonical_epoch_digest(1, 1, 1, 1, &receipt_ref, &member_ids).map_err(|e| e.to_string())?;
+    let initial_epoch = AuthoritativeMembershipEpoch {
+        membership_epoch: 1,
+        placement_epoch: 1,
+        commit_proof,
+        view: MembershipView {
+            schema: MEMBERSHIP_VIEW_SCHEMA.to_owned(),
+            view_id: "live-mesh-view".to_owned(),
+            epoch: 1,
+            source_profile_ref: profile.profile_ref.clone(),
+            source_evidence_ref: receipt_ref,
+            authority_ref: b3_ref("raft-authority")?,
+            eligibility_policy_ref: b3_ref("elig-policy")?,
+            observed_at_ticks: 100,
+            valid_until_ticks: 600,
+            members,
+        },
+        descriptors,
+        committed_failure_observations: Vec::new(),
+        reservations: Vec::new(),
+        drained_nodes: BTreeSet::new(),
+        observed_now_ticks: 100,
+        epoch_digest_ref,
+    };
+    let mut registry = PeerProbeAuthRegistry::new("cluster-c3");
+    for node in ["node-a", "node-b", "node-c"] {
+        registry
+            .register_peer(node, b3_ref(&format!("cred-{node}"))?, format!("secret-for-{node}"))
+            .map_err(|e| e.to_string())?;
+    }
+    let liveness = LivenessWindowConfig {
+        suspect_after_ticks: 20,
+        unavailable_after_ticks: 50,
+        observation_ttl_ticks: 200,
+        detector_profile: FailureDetectorProfile {
+            profile_id: "iroh-liveness-v1".to_owned(),
+            profile_ref: b3_ref("iroh-detector")?,
+            time_basis_ref: b3_ref("logical-ticks")?,
+            max_observation_age_ticks: 200,
+            non_claims: REQUIRED_FAILURE_NON_CLAIMS.to_vec(),
+        },
+    };
+    MeshMembershipProvider::new(profile, b3_ref("compat-v1")?, registry, liveness, initial_epoch)
+        .map_err(|e| e.to_string())
+}
+
+fn two_replica_request() -> TestResult<PlacementRequest> {
+    Ok(PlacementRequest {
+        requirements: RoleRequirements {
+            extension_id: "ext-actor".to_owned(),
+            service_id: "svc-c3".to_owned(),
+            role_kind: "replica".to_owned(),
+            replica_count: 2,
+            per_replica: ResourceAmount {
+                cpu_millis: 500,
+                memory_bytes: 1_000,
+                storage_bytes: 2_000,
+            },
+            required_features: vec!["system-extension-v1".to_owned()],
+            required_labels: Vec::new(),
+            preferred_labels: Vec::new(),
+            anti_affinity_label_keys: vec!["zone".to_owned()],
+            distinct_nodes: true,
+            avoid_suspected: true,
+            allow_degraded: false,
+            policy_ref: b3_ref("placement-policy")?,
+        },
+        current_assignments: Vec::new(),
+        current_reservations: Vec::new(),
+        failure_observations: Vec::new(),
+        detector_profiles: Vec::new(),
+        tie_break_order: vec!["node-c".to_owned(), "node-a".to_owned(), "node-b".to_owned()],
+        conflicting_view_refs: Vec::new(),
+        now_ticks: 100,
+    })
+}
+
+fn signed_probe(node: &str, ticks: u64, kind: PeerProbeKind) -> TestResult<SignedPeerProbe> {
+    sign_peer_probe(node, "cluster-c3", 1, ticks, kind, b3_ref(&format!("cred-{node}"))?, &format!("secret-for-{node}"))
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn live_membership_crash_detection_commits_raft_epoch_and_reassigns_workloads() -> TestResult<()> {
+    let mut provider = build_provider()?;
+    let req = two_replica_request()?;
+
+    let d1 = provider.authorize_placement(&req, 1).map_err(|e| e.to_string())?;
+    let PlacementOutcome::Planned(plan1) = d1.outcome else {
+        return Err("expected planned placement at epoch 1".to_owned());
+    };
+    let nodes1: BTreeSet<String> = plan1.roles.iter().map(|r| r.node_id.clone()).collect();
+    assert!(nodes1.contains("node-c"));
+
+    // Nodes A and B remain healthy at tick 160; node C goes silent (>= 50 ticks).
+    for node in ["node-a", "node-b"] {
+        let probe = signed_probe(node, 160, PeerProbeKind::Heartbeat)?;
+        let (obs, prop) = provider.ingest_probe(&probe, 160).map_err(|e| e.to_string())?;
+        assert_eq!(obs.authority_claim, AdvisoryAuthorityClaim::NonAuthoritativeAdvisoryOnly);
+        assert!(!obs.committed_in_raft);
+        assert!(prop.is_none());
+    }
+    let proposals = provider.evaluate_liveness_tick(160).map_err(|e| e.to_string())?;
+    let crash_prop = proposals.first().ok_or("expected MarkUnavailable proposal")?;
+    assert!(matches!(
+        &crash_prop.kind,
+        EpochTransitionKind::MarkUnavailable { subject_node_id, .. } if subject_node_id == "node-c"
+    ));
+
+    // Before Raft commit, authoritative epoch stays 1 and advisory observation confers zero authority.
+    assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
+    let pre = observe_provider(&mut provider).map_err(|e| e.to_string())?;
+    assert!(pre.failures.observations.is_empty());
+
+    // Commit Raft epoch 2 with verified proof -> workload reassigned to {node-a, node-b}.
+    let proof = RaftEpochCommitProof {
+        raft_term: 2,
+        raft_log_index: 12,
+        raft_commit_receipt_ref: b3_ref("raft-commit-epoch-2")?,
+        fencing_token: (2u64 << 32) | 12,
+        membership_epoch: crash_prop.target_membership_epoch,
+        placement_epoch: crash_prop.target_placement_epoch,
+        proposal_digest_ref: crash_prop.proposal_digest_ref.clone(),
+    };
+    let committed = provider.commit_raft_epoch(crash_prop, proof, 160).map_err(|e| e.to_string())?;
+    assert_eq!((committed.membership_epoch, committed.placement_epoch), (2, 2));
+
+    let post = observe_provider(&mut provider).map_err(|e| e.to_string())?;
+    assert_eq!(
+        post.failures.observations.get("node-c").map(|o| o.class),
+        Some(FailureObservationClass::Unavailable)
+    );
+    let d2 = provider.authorize_placement(&req, 2).map_err(|e| e.to_string())?;
+    let PlacementOutcome::Planned(plan2) = d2.outcome else {
+        return Err("expected planned placement at epoch 2".to_owned());
+    };
+    let nodes2: BTreeSet<String> = plan2.roles.iter().map(|r| r.node_id.clone()).collect();
+    assert_eq!(nodes2, BTreeSet::from(["node-a".to_owned(), "node-b".to_owned()]));
+
+    let _ = emit_receipt(
+        "live_membership_crash_detection_and_raft_epoch_reassignment",
+        "members={node-a,node-b,node-c},epoch=1",
+        "node_c_silent_60_ticks",
+        "epoch_advanced=2,node_c=Unavailable,reassigned={node-a,node-b}",
+        "pre_commit_epoch_1 && post_commit_epoch_2 && reassigned_off_crashed_node",
+        committed.membership_epoch == 2 && !nodes2.contains("node-c"),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed() -> TestResult<()> {
+    let mut provider = build_provider()?;
+    let req = two_replica_request()?;
+
+    // 1. Forged MAC probe denied with zero epoch mutation.
+    let mut forged = signed_probe("node-a", 110, PeerProbeKind::SuspectPeer {
+        target_node_id: "node-b".to_owned(),
+    })?;
+    forged.auth_tag = b3_ref("forged-mac")?;
+    let forged_err = provider.ingest_probe(&forged, 110);
+    assert!(matches!(forged_err, Err(LiveMeshError::UnauthenticatedProbe { .. })));
+
+    // 2. Unregistered rogue peer join intent denied.
+    let rogue = sign_peer_probe(
+        "rogue-node",
+        "cluster-c3",
+        1,
+        110,
+        PeerProbeKind::JoinIntent {
+            descriptor: descriptor("rogue-node", "zone-z")?,
+        },
+        b3_ref("cred-rogue")?,
+        "rogue-secret",
+    )
+    .map_err(|e| e.to_string())?;
+    let rogue_err = provider.ingest_probe(&rogue, 110);
+    assert!(matches!(rogue_err, Err(LiveMeshError::UnauthenticatedProbe { .. })));
+
+    // 3. Revoked peer probe denied.
+    provider.auth_registry_mut().revoke_peer("node-c");
+    let revoked = signed_probe("node-c", 115, PeerProbeKind::DrainIntent)?;
+    let revoked_err = provider.ingest_probe(&revoked, 115);
+    assert!(matches!(revoked_err, Err(LiveMeshError::RevokedPeer { .. })));
+    assert_eq!(provider.rejected_probe_count(), 3);
+    assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
+
+    // 4. Authenticated advisory observation refuses placement authority.
+    let (advisory, _) = provider
+        .ingest_probe(
+            &signed_probe("node-a", 120, PeerProbeKind::SuspectPeer {
+                target_node_id: "node-b".to_owned(),
+            })?,
+            120,
+        )
+        .map_err(|e| e.to_string())?;
+    let adv_err = provider.authorize_placement_from_advisory(&advisory);
+    assert!(matches!(adv_err, Err(LiveMeshError::UncommittedAdvisoryObservation { .. })));
+
+    // 5. Uncommitted future epoch & invalid zero-term Raft commit proof deny fail-closed.
+    let future_err = provider.authorize_placement(&req, 2);
+    assert!(matches!(future_err, Err(LiveMeshError::NonMonotonicEpoch { .. })));
+    let drain_prop = provider
+        .ingest_probe(&signed_probe("node-b", 125, PeerProbeKind::DrainIntent)?, 125)
+        .map_err(|e| e.to_string())?
+        .1
+        .ok_or("expected drain proposal")?;
+    let bad_proof = RaftEpochCommitProof {
+        raft_term: 0,
+        raft_log_index: 5,
+        raft_commit_receipt_ref: b3_ref("bad-commit")?,
+        fencing_token: 1,
+        membership_epoch: 2,
+        placement_epoch: 2,
+        proposal_digest_ref: drain_prop.proposal_digest_ref.clone(),
+    };
+    let bad_proof_err = provider.commit_raft_epoch(&drain_prop, bad_proof, 125);
+    assert!(matches!(bad_proof_err, Err(LiveMeshError::InvalidCommitProof { .. })));
+    assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
+
+    let _ = emit_receipt(
+        "membership_unauthenticated_revoked_advisory_and_bad_proof_denials",
+        "epoch=1,admitted={node-a,node-b,node-c}",
+        "forged_mac + rogue_join + revoked_peer + uncommitted_advisory + future_epoch + zero_term_proof",
+        "rejected_probes=3,epoch_unchanged=1,all_6_negatives_denied",
+        "forged_err && rogue_err && revoked_err && adv_err && future_err && bad_proof_err && epoch == 1",
+        forged_err.is_err()
+            && rogue_err.is_err()
+            && revoked_err.is_err()
+            && adv_err.is_err()
+            && future_err.is_err()
+            && bad_proof_err.is_err()
+            && provider.authoritative_epoch().membership_epoch == 1,
+    )?;
+    Ok(())
+}
