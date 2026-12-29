@@ -166,6 +166,11 @@ impl ContinuityDataspaceReplica {
         if !self.namespaces.contains_key(&grant.namespace_id) {
             return Err(ContinuityDataspaceError::UnknownNamespace(grant.namespace_id));
         }
+        if self.revoked_capabilities.contains(&grant.capability_id) {
+            return Err(ContinuityDataspaceError::CapabilityRevoked {
+                capability_id: grant.capability_id,
+            });
+        }
         if grant.expires_tick <= now_tick {
             return Err(ContinuityDataspaceError::InvalidGrantTtl {
                 ttl_ticks: 0,
@@ -195,29 +200,10 @@ impl ContinuityDataspaceReplica {
         envelope: &ContinuityAssertionEnvelope,
         now_tick: u64,
     ) -> Result<ContinuityAdmitOutcome, Box<ContinuityDenialReceipt>> {
-        if authenticated_sender != envelope.origin_node {
-            return Err(Box::new(denial_from_err(
-                &envelope.namespace_id,
-                authenticated_sender,
-                ContinuityDataspaceError::SpoofedOriginSender {
-                    authenticated_sender: authenticated_sender.to_string(),
-                    claimed_origin: envelope.origin_node.clone(),
-                },
-            )));
-        }
-        self.advance_tick(now_tick)
+        let validated = self
+            .validate_assertion_admission(authenticated_sender, envelope, now_tick)
             .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
-        let (namespace, grant) = self
-            .lookup_assert_scope(envelope)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
-        self.check_assertion_fences(&namespace, &grant, envelope, now_tick)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
-        let validated = validate_continuity_payload(&namespace, &grant, &envelope.schema_ref, &envelope.packed_bytes)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
-
         let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
-        self.ensure_session_fence_capacity(&key)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
         let assertion = FederatedAssertion {
             origin_node: envelope.origin_node.clone(),
             facet_id: namespace_facet_id(&envelope.namespace_id, &envelope.owner_session),
@@ -240,6 +226,31 @@ impl ContinuityDataspaceReplica {
             notifications: filter_namespace_notifications(&envelope.namespace_id, notifications),
             state_hash: self.state_hash(),
         })
+    }
+
+    fn validate_assertion_admission(
+        &mut self,
+        authenticated_sender: &str,
+        envelope: &ContinuityAssertionEnvelope,
+        now_tick: u64,
+    ) -> Result<ValidatedContinuityAssertion, ContinuityDataspaceError> {
+        if authenticated_sender != envelope.origin_node {
+            return Err(ContinuityDataspaceError::SpoofedOriginSender {
+                authenticated_sender: authenticated_sender.to_string(),
+                claimed_origin: envelope.origin_node.clone(),
+            });
+        }
+        self.advance_tick(now_tick)?;
+        if self.revoked_capabilities.contains(&envelope.capability_id) {
+            return Err(ContinuityDataspaceError::CapabilityRevoked {
+                capability_id: envelope.capability_id.clone(),
+            });
+        }
+        let (namespace, grant) = self.lookup_assert_scope(envelope)?;
+        self.check_assertion_fences(&namespace, &grant, envelope, now_tick)?;
+        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+        self.ensure_session_fence_capacity(&key)?;
+        validate_continuity_payload(&namespace, &grant, &envelope.schema_ref, &envelope.packed_bytes)
     }
 
     /// Registers a bounded Continuity observer restricted strictly to `input.namespace_id`.
@@ -356,6 +367,29 @@ impl ContinuityDataspaceReplica {
     ) -> Result<(), ContinuityDataspaceError> {
         self.ensure_session_fence_capacity(&key)?;
         self.session_fences.insert(key, fence);
+        Ok(())
+    }
+
+    pub(super) fn prepare_revoked_capability_slot(
+        &mut self,
+        capability_id: &str,
+        now_tick: u64,
+    ) -> Result<(), ContinuityDataspaceError> {
+        if self.revoked_capabilities.contains(capability_id) {
+            return Ok(());
+        }
+        if self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES {
+            let live_grant_caps: BTreeSet<String> = self
+                .grants
+                .values()
+                .filter(|g| g.expires_tick > now_tick)
+                .map(|g| g.capability_id.clone())
+                .collect();
+            self.revoked_capabilities.retain(|cap| live_grant_caps.contains(cap));
+        }
+        if self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES {
+            return Err(ContinuityDataspaceError::CapacityExceeded("revoked_capabilities"));
+        }
         Ok(())
     }
 

@@ -184,6 +184,7 @@ impl ContinuityDataspaceReplica {
         let current_fence = prior.active_generation.max(prior.active_lease_epoch).max(ns_gen);
         check_bounded_fence_advance(current_fence, input.revocation_epoch)?;
         self.ensure_session_fence_capacity(&key)?;
+        self.prepare_revoked_capability_slot(&input.capability_id, now_tick)?;
 
         let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
         let report = self
@@ -198,6 +199,7 @@ impl ContinuityDataspaceReplica {
                 reason: input.reason.clone(),
             })
             .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
+        self.grants.retain(|_, grant| grant.capability_id != input.capability_id);
         self.insert_revoked_capability(input.capability_id.clone())?;
         let next_gen =
             prior.fenced_through_generation.map_or(input.revocation_epoch, |p| p.max(input.revocation_epoch));

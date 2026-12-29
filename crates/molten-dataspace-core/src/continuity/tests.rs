@@ -507,3 +507,64 @@ fn live_and_simulated_partition_reconciliation_converge_to_identical_state_hash(
     assert_eq!(sim_partitioned.state_hash(), live_a.state_hash());
     assert_eq!(sim_partitioned.active_assertion_count(NS_PERSONAL), 1);
 }
+
+// r[verify molten.remote_dataspace.lease_bound_convergent_retraction]
+#[test]
+fn revocation_at_denylist_capacity_prunes_stale_removes_grant_and_denies_reassert() {
+    let mut replica = setup_replica();
+    let ws = envelope(
+        NS_PERSONAL,
+        "rats-terminal",
+        "sess-rats",
+        "cap-rats",
+        1,
+        1,
+        500,
+        packed_record("WorkspaceContinuityAssertion", "live-ws"),
+    );
+    replica.admit_assertion("rats-terminal", &ws, 10).expect("admit live ws");
+
+    // Fill the revocation denylist to exact capacity with stale capabilities whose grants are gone.
+    for idx in 0..MAX_CONTINUITY_REVOKED_CAPABILITIES {
+        replica.insert_revoked_capability(format!("stale-cap-{idx}")).expect("fill denylist to capacity");
+    }
+    assert_eq!(replica.revoked_capabilities.len(), MAX_CONTINUITY_REVOKED_CAPABILITIES);
+
+    // Revoking a live capability at full denylist capacity MUST NOT fail open:
+    // it prunes stale entries, removes the matching grant, retracts live assertions, and records the
+    // revocation.
+    let outcome = replica
+        .retract_authority_loss(
+            AUTHORITY_NODE,
+            &ContinuityAuthorityLossInput {
+                namespace_id: NS_PERSONAL.to_string(),
+                origin_node: "rats-terminal".to_string(),
+                owner_session: "sess-rats".to_string(),
+                capability_id: "cap-rats".to_string(),
+                revocation_epoch: 1,
+                revoked_by_node: AUTHORITY_NODE.to_string(),
+                reason: "revoked-at-full-denylist".to_string(),
+            },
+            20,
+        )
+        .expect("revocation at denylist capacity must succeed fail-closed");
+    assert_eq!(outcome.receipt.retracted_assertion_refs.len(), 1);
+    assert_eq!(replica.active_assertion_count(NS_PERSONAL), 0);
+
+    // Re-asserting even with a strictly newer generation & lease epoch MUST be denied.
+    let retry = envelope(
+        NS_PERSONAL,
+        "rats-terminal",
+        "sess-rats",
+        "cap-rats",
+        2,
+        2,
+        500,
+        packed_record("WorkspaceContinuityAssertion", "resurrected-ws"),
+    );
+    let err = replica
+        .admit_assertion("rats-terminal", &retry, 25)
+        .expect_err("re-assert after revocation must deny");
+    assert_eq!(err.reason_code, "capability-revoked");
+    assert_eq!(replica.active_assertion_count(NS_PERSONAL), 0);
+}
