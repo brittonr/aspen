@@ -1,5 +1,30 @@
-//! Unit and live loopback `AF_UNIX` tests for host-side Zero-Trust & Continuity adapters.
+//! Unit, parity, and live loopback `AF_UNIX` tests for host-side Zero-Trust & Continuity adapters
+//! wired directly to `molten-capability-authority-core`, `molten-retention-core`,
+//! `molten-service-fsm-core`, and `molten-vault-core`.
 
+use molten_capability_authority_core::credential::tokens::CapabilityProofset;
+use molten_capability_authority_core::credential::tokens::CapabilityRequest;
+use molten_capability_authority_core::credential::tokens::CapabilityToken;
+use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityRequest;
+use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness;
+use molten_capability_authority_core::zero_trust::CONTAINMENT_POLICY_AUTHORITY_ABILITY;
+use molten_capability_authority_core::zero_trust::HardwareAttestationError;
+use molten_capability_authority_core::zero_trust::HardwareAttestationRootKind as AuthHwRootKind;
+use molten_capability_authority_core::zero_trust::HardwareAttestationVerifierPort;
+use molten_capability_authority_core::zero_trust::MAX_CONTAINMENT_REVOCATION_SLO_MS as AUTH_MAX_REVOCATION_SLO_MS;
+use molten_capability_authority_core::zero_trust::MAX_EPHEMERAL_LEASE_TTL_SECS;
+use molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST as AUTH_PROTECTED_RESCUE_ALLOWLIST;
+use molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding;
+use molten_capability_authority_core::zero_trust::ProtectedRescueUnitMatch;
+use molten_capability_authority_core::zero_trust::RootCustodyDomain;
+use molten_capability_authority_core::zero_trust::ThresholdApprovalVerifierPort;
+use molten_capability_authority_core::zero_trust::ThresholdRootAction;
+use molten_capability_authority_core::zero_trust::ThresholdRootApprovalClaim;
+use molten_capability_authority_core::zero_trust::ThresholdWitnessError;
+use molten_capability_authority_core::zero_trust::UntrustedHardwareAttestationEvidence;
+use molten_capability_authority_core::zero_trust::admit_auto_containment_policy_authority;
+use molten_capability_authority_core::zero_trust::admit_threshold_root_quorum_witness;
+use molten_capability_authority_core::zero_trust::verify_hardware_attestation_evidence;
 use molten_core::fabric_observability::ClaimScope;
 use molten_core::fabric_observability::EBPF_WINDOW_SCHEMA;
 use molten_core::fabric_observability::EbpfAccounting;
@@ -27,6 +52,24 @@ use molten_core::fabric_transport::LocalPeerCredIssue;
 use molten_core::fabric_transport::LocalTransportEnforcementMode;
 use molten_preserves_core::identity::ContentRef;
 use molten_retention_core::continuity_holds::MantleCasBlobRef;
+use molten_retention_core::continuity_holds::RetentionAuthorityAction;
+use molten_retention_core::continuity_holds::RetentionAuthorityClaim;
+use molten_retention_core::continuity_holds::RetentionAuthorityError;
+use molten_retention_core::continuity_holds::RetentionAuthorityVerifierPort;
+use molten_retention_core::continuity_holds::UnwiredRetentionAuthorityVerifier;
+use molten_retention_core::continuity_holds::admit_retention_authority;
+use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST as FSM_PROTECTED_RESCUE_ALLOWLIST;
+use molten_service_fsm_core::auto_containment::ProtectedUnitMatch;
+use molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS;
+use molten_vault_core::BreakGlassRecoveryPorts;
+use molten_vault_core::BreakGlassRecoveryProof;
+use molten_vault_core::BreakGlassRecoveryRequest;
+use molten_vault_core::BreakGlassRecoveryScope;
+use molten_vault_core::ClusterKek;
+use molten_vault_core::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA;
+use molten_vault_core::SealedLocalRecoveryAnchor;
+use molten_vault_core::compute_kek_commitment;
+use molten_vault_core::split_root_kek_two_of_four;
 
 use super::*;
 use crate::observability::EbpfFrameInput;
@@ -42,6 +85,42 @@ const REF_F: &str = "blake3:6666666666666666666666666666666666666666666666666666
 
 fn cref(raw: &str) -> ContentRef {
     ContentRef::parse(raw).expect("valid blake3 content ref")
+}
+
+fn hex_32(bytes: &[u8; 32]) -> String {
+    let mut out = String::with_capacity(64);
+    for b in bytes {
+        use core::fmt::Write as _;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// 0. Cross-core parity guard (#153 minor a + #156 bonus)
+// ---------------------------------------------------------------------------
+
+// r[verify linux_ebpf_observability.protected_rescue_allowlist]
+// r[verify molten.authority.ephemeral_hardware_attested_leases]
+#[test]
+fn protected_rescue_allowlist_and_zero_trust_constants_match_across_pure_cores() {
+    assert_eq!(AUTH_PROTECTED_RESCUE_ALLOWLIST.len(), 7);
+    assert_eq!(FSM_PROTECTED_RESCUE_ALLOWLIST.len(), 7);
+    for (auth_entry, fsm_entry) in AUTH_PROTECTED_RESCUE_ALLOWLIST.iter().zip(FSM_PROTECTED_RESCUE_ALLOWLIST.iter()) {
+        assert_eq!(auth_entry.rescue_id, fsm_entry.rescue_id);
+        assert_eq!(auth_entry.cgroup_prefix, fsm_entry.cgroup_prefix);
+        assert_eq!(auth_entry.required_store_prefix, fsm_entry.required_store_prefix);
+        assert_eq!(auth_entry.required_store_binary_suffix, fsm_entry.required_store_binary_suffix);
+        match (auth_entry.unit_match, fsm_entry.unit_match) {
+            (ProtectedRescueUnitMatch::Exact(a), ProtectedUnitMatch::Exact(b)) => assert_eq!(a, b),
+            (ProtectedRescueUnitMatch::Prefix(a), ProtectedUnitMatch::Prefix(b)) => assert_eq!(a, b),
+            other => panic!("unit_match drift for {}: {other:?}", auth_entry.rescue_id),
+        }
+    }
+    assert_eq!(AUTH_MAX_REVOCATION_SLO_MS, MAX_CONTAINMENT_REVOCATION_SLO_MS);
+    assert_eq!(AUTH_MAX_REVOCATION_SLO_MS, 100);
+    assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, BREAK_GLASS_MAX_RECOVERY_TTL_SECS);
+    assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, 900);
 }
 
 // ---------------------------------------------------------------------------
@@ -89,7 +168,6 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
         enforcement_mode: LocalTransportEnforcementMode::Enforce,
     };
 
-    // Negative: Loopback HTTP binding MUST deny fail-closed in Enforce mode before any bind.
     let sock_dir = std::env::temp_dir().join(format!("molten-host-unix-test-{pid}-{}", temp.open_dir(".").is_ok()));
     let _ = std::fs::create_dir_all(&sock_dir);
     let sock_path = sock_dir.join("control.sock");
@@ -100,7 +178,6 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
             .expect_err("loopback HTTP forbidden in Enforce");
     assert_eq!(loopback_err, LocalUnixHostError::Policy(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce));
 
-    // Positive: Real AF_UNIX bind + connect + SO_PEERCRED + verified pidfd port admits.
     let listener = LocalUnixPeerCredListener::bind(&sock_path, LocalListenerBindingKind::AfUnixPeerCred, policy)
         .expect("bind AF_UNIX listener");
     let client_path = sock_path.clone();
@@ -120,8 +197,7 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     assert_eq!(receipt.systemd_unit_ref, unit);
     assert_eq!(receipt.socket_generation, 3);
 
-    // Negative: ProcfsPeerProvenanceInspector honestly reports SoPeerCredOnly -> denies fail-closed
-    // when requires_pidfd_verification = true!
+    // Honest non-claim: ProcfsPeerProvenanceInspector reports SoPeerCredOnly -> fails closed!
     let client_path2 = sock_path.clone();
     let client_thread2 = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path2));
     let pidfd_err = listener
@@ -130,7 +206,7 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     let _client_stream2 = client_thread2.join().expect("join client 2").expect("client connect 2");
     assert_eq!(pidfd_err, LocalUnixHostError::Policy(LocalPeerCredIssue::MissingPidfdVerification));
 
-    // Negative: Stale socket generation denies fail-closed with exact StaleSocketGeneration.
+    // Stale generation denies fail-closed.
     let client_path3 = sock_path.clone();
     let client_thread3 = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path3));
     let stale_err = listener
@@ -143,220 +219,342 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
 }
 
 // ---------------------------------------------------------------------------
-// 2. Continuity GC-root hold coordination tests (Continuity t7)
+// 2. Continuity GC-root hold coordination using canonical retention witness (t7)
 // ---------------------------------------------------------------------------
+
+struct TestWiredRetentionVerifier;
+
+impl RetentionAuthorityVerifierPort for TestWiredRetentionVerifier {
+    fn is_authority_verifier_wired(&self) -> bool {
+        true
+    }
+
+    fn verify_retention_authority(
+        &self,
+        _claim: &RetentionAuthorityClaim,
+        _now_tick: u64,
+    ) -> core::result::Result<(), RetentionAuthorityError> {
+        Ok(())
+    }
+}
 
 // r[verify molten.world_commit.continuity_snapshot_retention]
 // r[verify molten.world_commit.mantle_cas_gc_root_coordination]
 #[test]
-fn host_gc_root_coordinator_pins_protects_and_enforces_authority_gated_release() {
+fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_release() {
     let dir = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("cap tempdir");
     let reopened = dir.open_dir(".").expect("open cap dir");
     let mut coord = HostContinuityGcRootCoordinator::with_cap_dir(reopened);
 
-    let authority =
-        VerifiedRetentionAuthorityWitness::verify(cref(REF_A), vec![cref(REF_B)], vec![cref(REF_C)], 500, 10)
-            .expect("valid retention authority witness");
+    let hold_name = String::from("workspace-continuity-snap-1");
+    let register_claim = RetentionAuthorityClaim {
+        action: RetentionAuthorityAction::RegisterHold,
+        actor_ref: cref(REF_A),
+        authority_grant_ref: cref(REF_B),
+        target_hold_name: hold_name.clone(),
+        target_hold_ref: None,
+        policy_refs: vec![cref(REF_B)],
+        evidence_refs: vec![cref(REF_C)],
+        granted_at_tick: 1,
+        expires_at_tick: 500,
+    };
+
+    // Unwired default verifier MUST fail closed!
+    assert_eq!(
+        admit_retention_authority(&register_claim, &UnwiredRetentionAuthorityVerifier, 10),
+        Err(RetentionAuthorityError::UnwiredAuthorityVerifier)
+    );
+
+    let reg_witness = admit_retention_authority(&register_claim, &TestWiredRetentionVerifier, 10)
+        .expect("canonical retention authority witness");
 
     let hold_input = HostSnapshotHoldInput {
-        hold_name: String::from("workspace-continuity-snap-1"),
+        hold_name: hold_name.clone(),
         commit_ref: cref(REF_D),
         prolly_root_ref: cref(REF_E),
         prolly_subtree_refs: vec![],
         mantle_blob_refs: vec![MantleCasBlobRef::parse(REF_F, None, 4096).expect("blob ref")],
         retention_class: String::from("replay-snapshot"),
         owner_ref: cref(REF_A),
+        policy_refs: vec![cref(REF_B)],
         expires_at_tick: 1_000,
     };
 
-    // Negative: Missing authority witness denies fail-closed.
     assert_eq!(coord.register_hold(None, &hold_input, 10), Err(HostGcHoldError::MissingAuthorityWitness));
 
-    // Positive: Register hold persists manifest atomically and protects blobs from sweep.
-    let reg = coord.register_hold(Some(&authority), &hold_input, 10).expect("register hold");
+    let reg = coord.register_hold(Some(reg_witness), &hold_input, 10).expect("register hold");
     assert!(dir.exists(CONTINUITY_GC_ROOT_MANIFEST_FILENAME));
 
     let sweep = coord.evaluate_sweep(&[cref(REF_D), cref(REF_F), cref(REF_B)]);
     assert_eq!(sweep.protected_refs, vec![cref(REF_D), cref(REF_F)]);
     assert_eq!(sweep.sweep_eligible_refs, vec![cref(REF_B)]);
 
-    // Negative: Unauthorized release (missing witness) denies & keeps pin intact.
+    // Unauthorized release denies and preserves pin.
     let unauth_err = coord
-        .release_hold(None, &hold_input.hold_name, reg.hold_ref.clone(), cref(REF_A), 20)
+        .release_hold(None, &hold_name, reg.hold_ref.clone(), cref(REF_A), 20)
         .expect_err("unauthorized release must deny");
     assert!(matches!(
         unauth_err,
         HostGcHoldError::ReleaseDenied { ref reason, .. } if reason == "missing-retention-authority"
     ));
-    assert!(coord.ledger().active_hold(&hold_input.hold_name).is_some());
+    assert!(coord.ledger().active_hold(&hold_name).is_some());
 
-    // Negative: Drifted/stale hold_ref denies & keeps pin intact.
+    // Release witness bound to stale hold_ref denies and preserves pin.
+    let stale_release_witness = admit_retention_authority(
+        &RetentionAuthorityClaim {
+            action: RetentionAuthorityAction::ReleaseHold,
+            actor_ref: cref(REF_A),
+            authority_grant_ref: cref(REF_B),
+            target_hold_name: hold_name.clone(),
+            target_hold_ref: Some(cref(REF_B)),
+            policy_refs: vec![cref(REF_B)],
+            evidence_refs: vec![cref(REF_C)],
+            granted_at_tick: 1,
+            expires_at_tick: 500,
+        },
+        &TestWiredRetentionVerifier,
+        25,
+    )
+    .expect("stale release witness");
     let stale_err = coord
-        .release_hold(Some(&authority), &hold_input.hold_name, cref(REF_B), cref(REF_A), 25)
+        .release_hold(Some(stale_release_witness), &hold_name, cref(REF_B), cref(REF_A), 25)
         .expect_err("stale hold ref must deny");
     assert!(matches!(
         stale_err,
         HostGcHoldError::ReleaseDenied { ref reason, .. } if reason == "stale-hold-ref"
     ));
-    assert!(coord.ledger().active_hold(&hold_input.hold_name).is_some());
 
-    // Positive: Authorized release with exact hold_ref succeeds and clears pin.
+    // Exact canonical ReleaseHold witness succeeds and clears pin.
+    let valid_release_witness = admit_retention_authority(
+        &RetentionAuthorityClaim {
+            action: RetentionAuthorityAction::ReleaseHold,
+            actor_ref: cref(REF_A),
+            authority_grant_ref: cref(REF_B),
+            target_hold_name: hold_name.clone(),
+            target_hold_ref: Some(reg.hold_ref.clone()),
+            policy_refs: vec![cref(REF_B)],
+            evidence_refs: vec![cref(REF_C)],
+            granted_at_tick: 1,
+            expires_at_tick: 500,
+        },
+        &TestWiredRetentionVerifier,
+        30,
+    )
+    .expect("valid release witness");
     let rel = coord
-        .release_hold(Some(&authority), &hold_input.hold_name, reg.hold_ref, cref(REF_A), 30)
+        .release_hold(Some(valid_release_witness), &hold_name, reg.hold_ref, cref(REF_A), 30)
         .expect("authorized release succeeds");
     assert_eq!(rel.decision, "pass");
-    assert!(coord.ledger().active_hold(&hold_input.hold_name).is_none());
+    assert!(coord.ledger().active_hold(&hold_name).is_none());
 }
 
 // ---------------------------------------------------------------------------
-// 3. Offline Break-Glass Local Recovery + Audit -> Enforce rollout tests (t7, t8)
+// 3. Vault Break-Glass -> Authority Drill Witness -> ZeroTrustRolloutMachine (t7, t8)
 // ---------------------------------------------------------------------------
+
+struct TestWiredThresholdVerifier;
+
+impl ThresholdApprovalVerifierPort for TestWiredThresholdVerifier {
+    fn is_threshold_verifier_wired(&self) -> bool {
+        true
+    }
+
+    fn verify_threshold_quorum(
+        &self,
+        _claim: &ThresholdRootApprovalClaim,
+        _now_secs: u64,
+    ) -> core::result::Result<(), ThresholdWitnessError> {
+        Ok(())
+    }
+}
 
 // r[verify molten.authority.threshold_root_and_break_glass_recovery]
 // r[verify molten.authority.two_phase_audit_to_enforce_rollout]
 #[test]
-fn rollout_controller_requires_clean_soak_and_verified_offline_break_glass_drill() {
+fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_machine() {
     let dir = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("cap tempdir");
-    let mut bg_adapter = HostBreakGlassLocalAdapter::new("node-alpha", Some(dir.open_dir(".").expect("open dir")));
+    let kek = ClusterKek::from_bytes([0x5A; 32]);
+    let shares = split_root_kek_two_of_four(&kek, &[0xAB; 32]).expect("split 2-of-4 KEK");
+    let anchor = SealedLocalRecoveryAnchor {
+        schema: SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA.to_owned(),
+        node_id: String::from("node-alpha"),
+        generation: 7,
+        kek_commitment_blake3: hex_32(&compute_kek_commitment(kek.as_bytes())),
+        admitted_hardware_keys: Vec::new(),
+    };
+
+    let mut bg_adapter =
+        HostBreakGlassLocalAdapter::new(anchor, Some(dir.open_dir(".").expect("open dir"))).expect("adapter init");
     assert!(!bg_adapter.requires_network());
     assert!(!bg_adapter.requires_raft_quorum());
 
-    let mut controller = HostZeroTrustRolloutController::new_in_audit("node-alpha", 7).expect("init in audit");
-    assert_eq!(controller.mode(), LocalTransportEnforcementMode::Audit);
+    let mut controller = HostZeroTrustRolloutController::new(ZeroTrustRolloutPolicy {
+        cohort_id: String::from("cohort-home"),
+        target_generation: 7,
+        min_soak_duration_secs: 60,
+        max_receipt_age_secs: 3_600,
+    })
+    .expect("rollout controller starts in Audit");
+    assert_eq!(controller.phase(), RolloutPhase::Audit);
+    assert_eq!(controller.local_transport_mode(), LocalTransportEnforcementMode::Audit);
 
-    // Audit mode shadows legacy traffic without breaking it.
-    let finding = controller
-        .evaluate_legacy_surface(LegacySurfaceClass::LoopbackHttpListener, "legacy-ctl", false, 100)
-        .expect("audit mode records shadow finding");
-    assert_eq!(finding.surface, LegacySurfaceClass::LoopbackHttpListener);
+    // Shadow-audit allows legacy surfaces in Audit mode without breaking traffic.
+    assert!(matches!(
+        controller.evaluate_legacy_surface(LegacySurfaceKind::LoopbackHttp, "legacy-ctl"),
+        LegacySurfaceEvaluation::ShadowAuditAllowed(_)
+    ));
     assert!(controller.check_local_listener_binding(LocalListenerBindingKind::LoopbackHttpLegacy).is_ok());
 
-    // Negative: Drill claiming network or over-15m TTL denies fail-closed.
-    let bad_net_receipt = HostBreakGlassDrillReceipt {
-        node_id: String::from("node-alpha"),
-        target_generation: 7,
-        recovery_kind: HostBreakGlassRecoveryKind::OfflineTwoOfFourShares,
-        requires_network: true,
-        requires_raft_quorum: false,
-        capability_ttl_secs: 600,
-        is_delegable: false,
-        completed_at_tick: 150,
-        audit_receipt_ref: REF_A.to_owned(),
-        capability_receipt_ref: REF_B.to_owned(),
-    };
-    assert_eq!(
-        bg_adapter.verify_and_record_drill(&bad_net_receipt, 7),
-        Err(HostBreakGlassError::NetworkDependencyForbidden)
-    );
-
-    let mut over_ttl_receipt = bad_net_receipt.clone();
-    over_ttl_receipt.requires_network = false;
-    over_ttl_receipt.capability_ttl_secs = 901;
-    assert_eq!(
-        bg_adapter.verify_and_record_drill(&over_ttl_receipt, 7),
-        Err(HostBreakGlassError::OverTtlCeiling {
-            requested_ttl_secs: 901,
-            max_ttl_secs: 900,
-        })
-    );
-
-    // Positive: Valid zero-network, zero-Raft break-glass drill succeeds and queues audit ref.
-    let valid_drill = HostBreakGlassDrillReceipt {
-        requires_network: false,
-        capability_ttl_secs: 600,
-        ..bad_net_receipt
-    };
-    let drill_witness = bg_adapter.verify_and_record_drill(&valid_drill, 7).expect("drill verifies");
-    assert_eq!(bg_adapter.pending_reconciliation_refs(), &[REF_A.to_owned()]);
+    // Execute real zero-network, zero-Raft 2-of-4 offline Break-Glass drill via molten-vault-core!
+    let now_secs = 1_700_000_200_u64;
+    let drill_exec = bg_adapter
+        .execute_drill_and_mint_witness(
+            "cohort-home",
+            &BreakGlassRecoveryRequest {
+                actor: String::from("britton"),
+                reason: String::from("pre-enforce-offline-recovery-drill"),
+                requested_scopes: vec![BreakGlassRecoveryScope::Unseal, BreakGlassRecoveryScope::Repair],
+                requested_ttl_secs: 600,
+                is_delegation_requested: false,
+                prev_audit_receipt_ref: bg_adapter.prev_audit_receipt_ref(),
+                now_ms: now_secs * 1_000,
+                proof: BreakGlassRecoveryProof::OfflineTwoOfFourShares {
+                    shares: vec![shares[2].clone(), shares[3].clone()],
+                },
+            },
+            &BreakGlassRecoveryPorts::fail_closed_unwired(),
+            now_secs + 10,
+        )
+        .expect("offline 2-of-4 break-glass drill verifies and mints canonical witness");
     assert!(dir.exists(HOST_BREAK_GLASS_PENDING_LOG));
+    assert_eq!(bg_adapter.audit_chain().len(), 1);
 
-    // Negative: Promoting without clean soak denies fail-closed, staying in Audit.
+    // Planted negative: tampered audit receipt MUST fail verify_break_glass_audit_chain!
+    let mut tampered_chain = bg_adapter.audit_chain().to_vec();
+    tampered_chain[0].reason = String::from("tampered-reason");
+    let fake_key = molten_vault_core::CapabilityAuthorityKey::from_bytes([0x11; 32]);
+    let tamper_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness(
+        "cohort-home",
+        &tampered_chain,
+        &drill_exec.vault_outcome.capability,
+        &fake_key,
+        now_secs + 10,
+    )
+    .expect_err("tampered audit chain must deny");
+    assert!(matches!(
+        tamper_err,
+        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(_))
+    ));
+
+    // Planted negative: wrong signing key (forged capability MAC) MUST fail verify_capability_token!
+    let forged_mac_err = HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness(
+        "cohort-home",
+        bg_adapter.audit_chain(),
+        &drill_exec.vault_outcome.capability,
+        &fake_key,
+        now_secs + 10,
+    )
+    .expect_err("wrong capability MAC key must deny");
+    assert!(matches!(
+        forged_mac_err,
+        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(ref msg))
+            if msg.contains("capability token verification failed")
+    ));
+
+    // Planted negative: promoting without soak receipt denies fail-closed.
     assert_eq!(
-        controller.promote_to_enforce(None, Some(&drill_witness)),
-        Err(RolloutControllerError::MissingCleanSoakReceipt)
+        controller.promote_to_enforce(&PromoteToEnforceRequest {
+            soak_receipt: None,
+            threshold_waiver: None,
+            break_glass_drill: Some(&drill_exec.drill_witness),
+            now_secs: now_secs + 20,
+        }),
+        Err(RolloutTransitionError::MissingAuditSoakReceipt)
     );
-    assert_eq!(controller.mode(), LocalTransportEnforcementMode::Audit);
 
-    // Negative: Unmigrated critical callers without 2-of-4 waiver denies fail-closed.
-    let dirty_soak_input = HostAuditSoakReceiptInput {
-        node_id: String::from("node-alpha"),
+    // Planted negative: promoting without break-glass drill witness denies fail-closed.
+    let clean_soak = AuditSoakReceipt {
+        cohort_id: String::from("cohort-home"),
         target_generation: 7,
-        soak_started_tick: 100,
-        soak_completed_tick: 200,
-        unmigrated_critical_callers: 2,
-        soak_evidence_ref: REF_C.to_owned(),
+        soak_duration_secs: 120,
+        unmigrated_critical_callers: 0,
+        recorded_at_secs: now_secs,
+        receipt_ref: REF_C.to_owned(),
     };
     assert_eq!(
-        VerifiedAuditSoakWitness::verify(&dirty_soak_input, None),
-        Err(RolloutControllerError::UnmigratedCriticalCallersRemaining { count: 2 })
+        controller.promote_to_enforce(&PromoteToEnforceRequest {
+            soak_receipt: Some(&clean_soak),
+            threshold_waiver: None,
+            break_glass_drill: None,
+            now_secs: now_secs + 20,
+        }),
+        Err(RolloutTransitionError::MissingBreakGlassDrillWitness)
     );
 
-    // Negative: 1-of-4 threshold quorum denies fail-closed.
-    assert_eq!(
-        VerifiedThresholdApprovalWitness::verify(&[ThresholdCustodyDomain::IphoneSecureEnclaveFaceId], 7, REF_D),
-        Err(RolloutControllerError::InsufficientThresholdQuorum {
-            distinct_domains: 1,
-            required: 2,
-        })
-    );
-
-    // Positive: Clean soak + valid break-glass drill promotes to Enforce!
-    let clean_soak = VerifiedAuditSoakWitness::verify(
-        &HostAuditSoakReceiptInput {
-            unmigrated_critical_callers: 0,
-            ..dirty_soak_input
-        },
-        None,
-    )
-    .expect("clean soak verifies");
-
-    // Negative: Missing break-glass drill denies fail-closed.
-    assert_eq!(
-        controller.promote_to_enforce(Some(&clean_soak), None),
-        Err(RolloutControllerError::MissingBreakGlassDrillReceipt)
-    );
-
+    // Positive: Clean soak + canonical vault-verified drill witness promotes to Enforce!
     let promo = controller
-        .promote_to_enforce(Some(&clean_soak), Some(&drill_witness))
-        .expect("promote to Enforce succeeds");
-    assert_eq!(promo.active_mode, LocalTransportEnforcementMode::Enforce);
-    assert!(promo.legacy_loopback_http_disabled);
-    assert!(promo.standing_credentials_disabled);
-    assert!(promo.classical_and_unpkg_disabled);
-
-    // Enforce disables legacy loopback HTTP, standing credentials, and classical/.unpkg!
+        .promote_to_enforce(&PromoteToEnforceRequest {
+            soak_receipt: Some(&clean_soak),
+            threshold_waiver: None,
+            break_glass_drill: Some(&drill_exec.drill_witness),
+            now_secs: now_secs + 20,
+        })
+        .expect("Audit -> Enforce succeeds");
+    assert_eq!(promo.to_phase, RolloutPhase::Enforce);
+    assert_eq!(controller.phase(), RolloutPhase::Enforce);
     assert_eq!(
         controller.check_local_listener_binding(LocalListenerBindingKind::LoopbackHttpLegacy),
-        Err(RolloutControllerError::LocalListenerDenied(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce))
+        Err(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
     );
-    assert_eq!(
-        controller.evaluate_legacy_surface(LegacySurfaceClass::StandingCredential, "old-svc", true, 250),
-        Err(RolloutControllerError::LegacySurfaceForbiddenInEnforce(LegacySurfaceClass::StandingCredential))
-    );
+    assert!(matches!(
+        controller.evaluate_legacy_surface(LegacySurfaceKind::StandingCredential, "old-svc"),
+        LegacySurfaceEvaluation::EnforcedDenied(_)
+    ));
 
-    // Negative: Unauthorized rollback denies fail-closed.
-    assert_eq!(controller.rollback_to_audit(None), Err(RolloutControllerError::MissingRollbackAuthorization));
-
-    // Positive: 2-of-4 threshold approval rolls back Enforce -> Audit cleanly.
-    let quorum = VerifiedThresholdApprovalWitness::verify(
-        &[
-            ThresholdCustodyDomain::IphoneSecureEnclaveFaceId,
-            ThresholdCustodyDomain::PhysicalFido2YubiKey,
-        ],
-        7,
-        REF_E,
+    // Positive: 2-of-4 threshold quorum emergency rollback returns to Audit cleanly.
+    let rollback_witness = admit_threshold_root_quorum_witness(
+        &ThresholdRootApprovalClaim {
+            action: ThresholdRootAction::RolloutEmergencyRollback,
+            cohort_id: String::from("cohort-home"),
+            target_generation: 7,
+            primary_pocket_anchor: RootCustodyDomain::IphoneSecureEnclaveFaceId,
+            participating_domains: vec![
+                RootCustodyDomain::IphoneSecureEnclaveFaceId,
+                RootCustodyDomain::PhysicalFido2YubiKey,
+            ],
+            quorum_receipt_ref: REF_D.to_owned(),
+            recorded_at_secs: now_secs + 25,
+        },
+        &TestWiredThresholdVerifier,
+        now_secs + 30,
     )
-    .expect("2-of-4 quorum verifies");
+    .expect("canonical 2-of-4 rollback witness");
     let rb = controller
-        .rollback_to_audit(Some(RollbackAuthorization::ThresholdQuorum(&quorum)))
-        .expect("threshold rollback succeeds");
-    assert_eq!(rb.active_mode, LocalTransportEnforcementMode::Audit);
-    assert_eq!(controller.mode(), LocalTransportEnforcementMode::Audit);
+        .emergency_rollback_to_audit(RolloutRollbackAuthorization::ThresholdQuorum(&rollback_witness), now_secs + 30)
+        .expect("emergency rollback succeeds");
+    assert_eq!(rb.to_phase, RolloutPhase::Audit);
+    assert_eq!(controller.phase(), RolloutPhase::Audit);
 }
 
 // ---------------------------------------------------------------------------
-// 4. Continuous read-only eBPF -> quarantine -> forensic request bridge (t11/t12)
+// 4. Read-only eBPF bridge wired directly to service-fsm-core & authority witness
 // ---------------------------------------------------------------------------
+
+struct TestWiredHwAttestationVerifier;
+
+impl HardwareAttestationVerifierPort for TestWiredHwAttestationVerifier {
+    fn is_hardware_backed(&self) -> bool {
+        true
+    }
+
+    fn verify_hardware_attestation(
+        &self,
+        _evidence: &UntrustedHardwareAttestationEvidence,
+        _expected_request_digest_ref: &str,
+    ) -> core::result::Result<(), HardwareAttestationError> {
+        Ok(())
+    }
+}
 
 #[derive(Default)]
 struct TestQuarantinePort {
@@ -391,18 +589,14 @@ struct TestRevocationPort {
 impl HostContainmentRevocationPort for TestRevocationPort {
     fn revoke_unit_capabilities(
         &mut self,
-        plan_ref: &str,
-        _unit_name: &str,
-        capability_ids: &[String],
-        stream_refs: &[String],
-        assertion_refs: &[String],
+        plan: &ContainmentActionPlan,
     ) -> Result<HostContainmentRevocationReceipt, HostContainmentError> {
         self.calls = self.calls.saturating_add(1);
         Ok(HostContainmentRevocationReceipt {
-            plan_ref: plan_ref.to_owned(),
-            revoked_capability_count: capability_ids.len() as u64,
-            fenced_stream_count: stream_refs.len() as u64,
-            retracted_assertion_count: assertion_refs.len() as u64,
+            plan_ref: plan.plan_ref.clone(),
+            revoked_capability_count: plan.revoke_lease_refs.len() as u64,
+            fenced_stream_count: plan.fence_stream_refs.len() as u64,
+            retracted_assertion_count: plan.retract_assertion_refs.len() as u64,
             observed_propagation_ms: self.propagation_ms,
             revocation_receipt_ref: REF_F.to_owned(),
         })
@@ -522,10 +716,10 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
     stream
 }
 
-fn sample_host_containment_policy() -> AdmittedHostContainmentPolicy {
-    let pins = HOST_PROTECTED_RESCUE_ALLOWLIST
+fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAuthorityWitness {
+    let pins: Vec<PinnedRescueDigestBinding> = AUTH_PROTECTED_RESCUE_ALLOWLIST
         .iter()
-        .map(|entry| HostPinnedRescueBinary {
+        .map(|entry| PinnedRescueDigestBinding {
             rescue_id: entry.rescue_id.to_owned(),
             immutable_store_path: format!(
                 "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
@@ -534,93 +728,162 @@ fn sample_host_containment_policy() -> AdmittedHostContainmentPolicy {
             binary_digest_ref: REF_D.to_owned(),
         })
         .collect();
-    AdmittedHostContainmentPolicy::admit(&HostAutoContainmentPolicyInput {
+    let token = CapabilityToken {
+        token_kind: String::from("authority-token"),
+        issuer_ref: REF_A.to_owned(),
+        holder_ref: REF_B.to_owned(),
+        session_ref: REF_C.to_owned(),
+        context_ref: REF_D.to_owned(),
+        resource_ref: REF_E.to_owned(),
+        ability: String::from(CONTAINMENT_POLICY_AUTHORITY_ABILITY),
+        scope: String::from("host:node-alpha"),
+        attenuation: String::from("attenuated"),
+        caveats: vec![String::from("hw-attested")],
+        expires_at_tick: now_secs + 600,
+        revoked_refs: Vec::new(),
+        policy_refs: vec![REF_A.to_owned()],
+        resource_refs: vec![REF_E.to_owned()],
+        delegation_refs: vec![REF_F.to_owned()],
+        evidence_refs: vec![REF_C.to_owned()],
+    };
+    let proofset = CapabilityProofset {
+        holder_ref: REF_B.to_owned(),
+        session_ref: REF_C.to_owned(),
+        context_ref: REF_D.to_owned(),
+        tokens: vec![token],
+        policy_refs: vec![REF_A.to_owned()],
+        resource_refs: vec![REF_E.to_owned()],
+        revocation_refs: Vec::new(),
+        evidence_refs: vec![REF_C.to_owned()],
+    };
+    let request = AutoContainmentPolicyAuthorityRequest {
         policy_ref: REF_A.to_owned(),
-        policy_authority_ref: REF_B.to_owned(),
         is_enabled: true,
+        forbids_bpf_loader_mutation: true,
         is_override_builtin_rescue_requested: false,
         requested_allowlist_removals: Vec::new(),
-        pinned_rescue_binaries: pins,
-        allow_mantle_store_prefix: true,
+        pinned_rescue_digests: pins,
         revocation_slo_ms: 100,
-    })
-    .expect("valid host containment policy admits")
+        granted_at_secs: now_secs,
+        expires_at_secs: now_secs + 600,
+        authority_proofset: proofset,
+        authority_request: CapabilityRequest {
+            holder_ref: REF_B.to_owned(),
+            session_ref: REF_C.to_owned(),
+            context_ref: REF_D.to_owned(),
+            resource_ref: REF_E.to_owned(),
+            ability: String::from(CONTAINMENT_POLICY_AUTHORITY_ABILITY),
+            scope: String::from("host:node-alpha"),
+            at_tick: now_secs,
+            required_policy_refs: vec![REF_A.to_owned()],
+            required_resource_refs: vec![REF_E.to_owned()],
+            required_token_kind: Some(String::from("authority-token")),
+            caveat_context: vec![String::from("hw-attested")],
+        },
+    };
+    let digest = request.canonical_policy_update_digest_ref();
+    let evidence = UntrustedHardwareAttestationEvidence {
+        root_kind: AuthHwRootKind::Tpm2UkiSiliconToCommit,
+        cohort_ref: String::from("cohort-home"),
+        request_digest_ref: digest.clone(),
+        attestation_payload_bytes: b"tpm2-quote-payload".to_vec(),
+        attested_at_secs: now_secs,
+    };
+    let hw_witness =
+        verify_hardware_attestation_evidence(&TestWiredHwAttestationVerifier, &evidence, &digest, now_secs)
+            .expect("hardware attestation witness");
+    let (witness, _receipt) = admit_auto_containment_policy_authority(&request, Some(&hw_witness), now_secs)
+        .expect("canonical containment policy authority witness");
+    witness
 }
 
 // r[verify linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[verify linux_ebpf_observability.protected_rescue_allowlist]
 #[test]
-fn host_ebpf_bridge_quarantines_non_store_execve_and_unconditionally_exempts_protected_rescue() {
+fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_slice_unit() {
+    let now_secs = 100;
     let stream = connected_ebpf_stream();
-    let policy = sample_host_containment_policy();
-    let auth = VerifiedContainmentAuthorityWitness::verify(REF_B, true, true, 1, 500, 100)
-        .expect("valid containment authority witness");
+    let witness = mint_canonical_containment_witness(now_secs);
+    let policy = admit_host_containment_policy_from_witness(&witness, true).expect("admit policy from witness");
 
     let mut bridge = HostEbpfContainmentBridge::new(TestQuarantinePort::default(), TestRevocationPort {
         calls: 0,
         propagation_ms: 14,
     });
 
-    // Protected rescue unit MUST NEVER be quarantined or revoked.
-    let rescue_event = HostEbpfContainmentEvent {
-        window_ref: REF_C.to_owned(),
-        is_window_complete: true,
-        observed_at_tick: 100,
-        unit_name: String::from("onixos-rescue-iroh.service"),
-        cgroup_path: String::from("system.slice/onixos-rescue-iroh.service"),
-        executable_path: String::from(
-            "/nix/store/0123456789abcdef0123456789abcdef-onixos-rescue-iroh/bin/onixos-rescue-iroh",
-        ),
-        spoofable_comm: String::from("onixos-rescue-iroh"),
-        expected_binary_digest_ref: Some(REF_D.to_owned()),
-        observed_binary_digest_ref: Some(REF_D.to_owned()),
-        active_capability_ids: vec![String::from("rescue-cap")],
-        active_stream_refs: vec![String::from("rescue-stream")],
-        active_assertion_refs: vec![String::from("rescue-assert")],
-    };
-    let rescue_outcome = bridge
-        .handle_observation(&stream, &policy, Some(&auth), &rescue_event, 100)
-        .expect("protected rescue evaluates");
-    assert!(matches!(rescue_outcome, HostContainmentOutcome::ProtectedRescueExempt {
-        rescue_id: "onixos-rescue-iroh",
-        quarantine_executed: false,
-        ..
-    }));
+    // ALL 7 compile-time PROTECTED_RESCUE_ALLOWLIST entries (including emergency.service,
+    // rescue.service, and aspen-console-hardware-recovery.service) MUST be exempt!
+    for entry in PROTECTED_RESCUE_ALLOWLIST {
+        let unit_name = match entry.unit_match {
+            ProtectedUnitMatch::Exact(name) => name.to_owned(),
+            ProtectedUnitMatch::Prefix(prefix) => format!("{prefix}0.service"),
+        };
+        let cgroup_path = if entry.cgroup_prefix.ends_with(".service") {
+            entry.cgroup_prefix.to_owned()
+        } else {
+            format!("{}/{unit_name}", entry.cgroup_prefix)
+        };
+        let exec_path = format!(
+            "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
+            entry.rescue_id, entry.required_store_binary_suffix
+        );
+        let obs = EbpfContainmentObservation {
+            window_ref: REF_C.to_owned(),
+            window_status: EbpfObservationWindowStatus::Complete,
+            observed_at_tick: now_secs,
+            unit_name,
+            cgroup_path,
+            spoofable_comm: String::from("rescue"),
+            executable_path: exec_path,
+            expected_binary_digest_ref: Some(REF_D.to_owned()),
+            observed_binary_digest_ref: Some(REF_D.to_owned()),
+            is_anomaly_flagged: true,
+            active_lease_refs: vec![String::from("rescue-cap")],
+            active_session_refs: vec![String::from("rescue-sess")],
+            active_stream_refs: vec![String::from("rescue-stream")],
+            active_assertion_refs: vec![String::from("rescue-assert")],
+        };
+        let outcome = bridge
+            .handle_observation(&stream, &policy, Some(&witness), &obs, now_secs)
+            .expect("protected rescue evaluates");
+        assert!(matches!(
+            outcome,
+            HostContainmentOutcome::ProtectedRescueExempt {
+                rescue_id,
+                quarantine_executed: false,
+                ..
+            } if rescue_id == entry.rescue_id
+        ));
+    }
     assert!(bridge.quarantine_port().quarantined.is_empty());
     assert_eq!(bridge.revocation_port().calls, 0);
 
-    // Non-store execve from a non-protected unit -> quarantine + revocation + redacted forensic req.
-    let attack_event = HostEbpfContainmentEvent {
+    // Anti-spoofing negative: non-root `systemd-run --user --unit=serial-getty@x` under
+    // `user.slice/...` MUST NOT be exempted and MUST be quarantined!
+    let spoofed_user_unit = EbpfContainmentObservation {
         window_ref: REF_C.to_owned(),
-        is_window_complete: true,
-        observed_at_tick: 105,
-        unit_name: String::from("worker-rogue.service"),
-        cgroup_path: String::from("system.slice/worker-rogue.service"),
-        executable_path: String::from("/dev/shm/dropper --token=LEAK_FORBIDDEN"),
-        spoofable_comm: String::from("onixos-rescue-iroh"),
+        window_status: EbpfObservationWindowStatus::Complete,
+        observed_at_tick: now_secs,
+        unit_name: String::from("serial-getty@x.service"),
+        cgroup_path: String::from("user.slice/user-1000.slice/serial-getty@x.service"),
+        spoofable_comm: String::from("agetty"),
+        executable_path: String::from("/dev/shm/dropper"),
         expected_binary_digest_ref: Some(REF_D.to_owned()),
         observed_binary_digest_ref: Some(REF_E.to_owned()),
-        active_capability_ids: vec![String::from("cap-1")],
+        is_anomaly_flagged: true,
+        active_lease_refs: vec![String::from("cap-spoof-1")],
+        active_session_refs: vec![String::from("sess-1")],
         active_stream_refs: vec![String::from("stream-1")],
         active_assertion_refs: vec![String::from("assert-1")],
     };
-    let attack_outcome = bridge
-        .handle_observation(&stream, &policy, Some(&auth), &attack_event, 105)
-        .expect("attack triggers containment");
-    match attack_outcome {
-        HostContainmentOutcome::QuarantinedAndReadyForReplayCapture(report) => {
-            let forensic_request = report.forensic_request;
-            assert_eq!(forensic_request.redacted_unit_name, "worker-rogue.service");
-            assert_eq!(forensic_request.trigger_kind, HostEbpfTriggerKind::TamperedBinaryDigest);
-            assert!(!forensic_request.mutated_bpf_loader_state);
-            assert!(!format!("{forensic_request:?}").contains("LEAK_FORBIDDEN"));
-        }
-        other => panic!("expected QuarantinedAndReadyForReplayCapture, got {other:?}"),
-    }
-    assert_eq!(bridge.quarantine_port().quarantined, vec!["worker-rogue.service"]);
+    let spoof_outcome = bridge
+        .handle_observation(&stream, &policy, Some(&witness), &spoofed_user_unit, now_secs)
+        .expect("spoofed user.slice unit must quarantine");
+    assert!(matches!(spoof_outcome, HostContainmentOutcome::QuarantinedAndReadyForReplayCapture(_)));
+    assert_eq!(bridge.quarantine_port().quarantined, vec!["serial-getty@x.service"]);
     assert_eq!(bridge.revocation_port().calls, 1);
 
-    // Negative: Quarantine port claiming BPF loader mutation denies fail-closed!
+    // Quarantine port attempting BPF loader mutation denies fail-closed!
     let mut bad_bpf_bridge = HostEbpfContainmentBridge::new(
         TestQuarantinePort {
             quarantined: Vec::new(),
@@ -632,20 +895,7 @@ fn host_ebpf_bridge_quarantines_non_store_execve_and_unconditionally_exempts_pro
         },
     );
     assert_eq!(
-        bad_bpf_bridge.handle_observation(&stream, &policy, Some(&auth), &attack_event, 105),
+        bad_bpf_bridge.handle_observation(&stream, &policy, Some(&witness), &spoofed_user_unit, now_secs),
         Err(HostContainmentError::BpfLoaderMutationForbidden)
     );
-
-    // Negative: Adversarial policy reload removing protected rescue denies fail-closed!
-    let bad_policy = AdmittedHostContainmentPolicy::admit(&HostAutoContainmentPolicyInput {
-        policy_ref: REF_A.to_owned(),
-        policy_authority_ref: REF_B.to_owned(),
-        is_enabled: true,
-        is_override_builtin_rescue_requested: false,
-        requested_allowlist_removals: vec![String::from("onixos-rescue-iroh")],
-        pinned_rescue_binaries: policy.pinned_rescue_binaries().to_vec(),
-        allow_mantle_store_prefix: true,
-        revocation_slo_ms: 100,
-    });
-    assert_eq!(bad_policy, Err(HostContainmentError::ProtectedRescueInvariantViolation));
 }

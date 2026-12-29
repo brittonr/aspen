@@ -1,15 +1,23 @@
 const REQUIRED_PRODUCTION_DEPENDENCIES: [&str; 3] = ["cap-fs-ext", "cap-std", "molten-core"];
-/// Optional `no_std` kernels whose typed errors `Failure` converts from
-/// (`crates/molten-node-host/src/error/convert.rs`): `molten-catalog-upgrades-core`
-/// (`crates/molten-catalog-upgrades-core/src/failure.rs`), `molten-preserves-core`
-/// (`crates/molten-preserves-core/src/fault/mod.rs`), `molten-dataspace-core`
-/// (`crates/molten-dataspace-core/src/denial.rs`) and `molten-retention-core`
-/// (`crates/molten-retention-core/src/failure.rs`).
-const ADMITTED_KERNEL_DEPENDENCIES: [&str; 4] = [
+/// Admitted `#![no_std]` pure kernels (zero networking, zero Raft, zero CLI) whose typed errors,
+/// witnesses, or pure evaluators `molten-node-host` bridges directly:
+/// - `molten-capability-authority-core` (Zero-Trust rollout, break-glass drill & containment
+///   witnesses)
+/// - `molten-catalog-upgrades-core` (`crates/molten-node-host/src/error/convert.rs`)
+/// - `molten-dataspace-core` (`crates/molten-node-host/src/error/convert.rs`)
+/// - `molten-preserves-core` (`crates/molten-node-host/src/error/convert.rs`)
+/// - `molten-retention-core` (Continuity GC-root holds & `Failure` conversions)
+/// - `molten-service-fsm-core` (compile-time `PROTECTED_RESCUE_ALLOWLIST` & eBPF containment
+///   evaluator)
+/// - `molten-vault-core` (zero-network, zero-Raft `BreakGlassLocalRecoveryMachine` & audit chain)
+const ADMITTED_KERNEL_DEPENDENCIES: [&str; 7] = [
+    "molten-capability-authority-core",
     "molten-catalog-upgrades-core",
     "molten-dataspace-core",
     "molten-preserves-core",
     "molten-retention-core",
+    "molten-service-fsm-core",
+    "molten-vault-core",
 ];
 
 fn production_dependencies(source: &str) -> Result<std::collections::BTreeSet<String>, String> {

@@ -9,6 +9,7 @@ description = "Capability-rooted node host boundary for Aspen"
 cap-fs-ext = "3"
 cap-std = "3"
 molten-core = { path = "../molten-core", default-features = false }
+molten-capability-authority-core = { path = "../molten-capability-authority-core" }
 # Catalog, upgrade, plugin, secret, and peer kernel denials (`KernelError`) convert into `Failure` here.
 molten-catalog-upgrades-core = { path = "../molten-catalog-upgrades-core" }
 # `DataspaceError` converts into `Failure` here, so unchanged runtime callers keep using `?`.
@@ -17,6 +18,8 @@ molten-dataspace-core = { path = "../molten-dataspace-core" }
 molten-preserves-core = { path = "../molten-preserves-core" }
 # Retention kernel denials (`KernelError`, `PortError`) convert into `Failure` here.
 molten-retention-core = { path = "../molten-retention-core" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
+molten-vault-core = { path = "../molten-vault-core" }
 
 [features]
 # Dev-only fault-injection seams at lock boundaries; never enabled by production builds.

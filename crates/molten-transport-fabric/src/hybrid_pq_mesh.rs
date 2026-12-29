@@ -116,13 +116,52 @@ pub struct MeshHybridPqWireExchange {
     pub remote_claimed_transcript_ref: String,
 }
 
-/// Externally verified PQ KEM shared secrets and signature verdicts supplied by an admitted
+/// Typed proof binding verified `ML-DSA-87` peer and `LMS/HSS` root signature digests (replaces
+/// raw caller-asserted booleans; signature verification failures MUST return `Err(HybridPqIssue)`
+/// directly from [`MeshHybridPqCryptoPort::decapsulate_and_verify`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedHybridPqSignatures {
+    ml_dsa_87_sig_digest_ref: String,
+    lms_hss_sig_digest_ref: String,
+}
+
+impl VerifiedHybridPqSignatures {
+    /// Construct a typed signature verification proof bound to the exact wire signature bytes
+    /// verified by the `.npkg v3` crypto port.
+    ///
+    /// # Errors
+    /// Returns [`HybridPqIssue::MalformedMlDsa87Signature`] or
+    /// [`HybridPqIssue::MalformedLmsHssSignature`] if either signature slice is empty.
+    pub fn from_verified_bytes(ml_dsa_87_signature: &[u8], lms_hss_signature: &[u8]) -> Result<Self, HybridPqIssue> {
+        if ml_dsa_87_signature.is_empty() {
+            return Err(HybridPqIssue::MalformedMlDsa87Signature);
+        }
+        if lms_hss_signature.is_empty() {
+            return Err(HybridPqIssue::MalformedLmsHssSignature);
+        }
+        Ok(Self {
+            ml_dsa_87_sig_digest_ref: compute_npkg_v3_blake3_ref(ml_dsa_87_signature),
+            lms_hss_sig_digest_ref: compute_npkg_v3_blake3_ref(lms_hss_signature),
+        })
+    }
+
+    #[must_use]
+    pub fn ml_dsa_87_sig_digest_ref(&self) -> &str {
+        &self.ml_dsa_87_sig_digest_ref
+    }
+
+    #[must_use]
+    pub fn lms_hss_sig_digest_ref(&self) -> &str {
+        &self.lms_hss_sig_digest_ref
+    }
+}
+
+/// Externally verified PQ KEM shared secrets and typed signature proof supplied by an admitted
 /// `.npkg v3` crypto provider.
 pub struct MeshVerifiedPqSecrets {
     pub x25519_shared_secret: RedactedMeshKey32,
     pub ml_kem_1024_shared_secret: RedactedMeshKey32,
-    pub is_ml_dsa_87_verified: bool,
-    pub is_lms_hss_verified: bool,
+    pub verified_signatures: VerifiedHybridPqSignatures,
 }
 
 /// Cryptographic execution port backed by an admitted fat `.npkg v3` bundle.
@@ -257,6 +296,21 @@ impl HybridPqMeshSessionGate {
             .decapsulate_and_verify(&self.admitted_bundle, exchange, &transcript_ref)
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
 
+        let expected_mldsa_digest = compute_npkg_v3_blake3_ref(&exchange.ml_dsa_87_peer_signature);
+        if secrets.verified_signatures.ml_dsa_87_sig_digest_ref() != expected_mldsa_digest {
+            return Err(Box::new(build_hybrid_pq_denial(
+                HybridPqIssue::MlDsa87VerificationFailed,
+                "verified ML-DSA-87 proof digest does not match wire signature bytes",
+            )));
+        }
+        let expected_lms_digest = compute_npkg_v3_blake3_ref(&exchange.lms_hss_root_signature);
+        if secrets.verified_signatures.lms_hss_sig_digest_ref() != expected_lms_digest {
+            return Err(Box::new(build_hybrid_pq_denial(
+                HybridPqIssue::LmsHssVerificationFailed,
+                "verified LMS/HSS proof digest does not match wire signature bytes",
+            )));
+        }
+
         let previous_leaf = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
         let (local_ep, remote_ep) = if is_initiator {
             (&exchange.initiator_endpoint_id, &exchange.responder_endpoint_id)
@@ -273,8 +327,8 @@ impl HybridPqMeshSessionGate {
             ml_kem_1024_ciphertext_bytes: exchange.ml_kem_1024_ciphertext.len() as u64,
             ml_dsa_87_signature_bytes: exchange.ml_dsa_87_peer_signature.len() as u64,
             lms_hss_signature_bytes: exchange.lms_hss_root_signature.len() as u64,
-            is_ml_dsa_87_verified: secrets.is_ml_dsa_87_verified,
-            is_lms_hss_verified: secrets.is_lms_hss_verified,
+            is_ml_dsa_87_verified: true,
+            is_lms_hss_verified: true,
             lms_hss_leaf_index: exchange.lms_hss_leaf_index,
             lms_hss_previous_leaf_index: previous_leaf,
             lms_hss_max_leaves: exchange.lms_hss_max_leaves,

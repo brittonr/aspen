@@ -1,104 +1,61 @@
 //! Zero-network, zero-Raft local Break-Glass Recovery host adapter (`molten-node-host`).
 //!
 //! Structural isolation guarantee: `molten-node-host` links ZERO networking crates (`iroh`,
-//! `tokio::net`) and ZERO Raft consensus crates. This adapter verifies local offline Break-Glass
-//! Local Recovery drill & execution receipts, mints non-constructible
-//! [`VerifiedBreakGlassDrillWitness`] tokens for the `Audit -> Enforce` rollout controller, and
-//! queues tamper-evident local audit records via `cap-std` for delayed reconciliation onto
-//! `molten/observe/1`.
+//! `tokio::net`) and ZERO Raft consensus crates.
+//!
+//! Drives `molten_vault_core::BreakGlassLocalRecoveryMachine` directly, cryptographically verifies
+//! the hash-chained audit log via `molten_vault_core::verify_break_glass_audit_chain` AND the
+//! minted capability token MAC via `molten_vault_core::verify_capability_token`, and bridges into
+//! `molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt` via
+//! [`VaultAuditChainBreakGlassVerifier`] to mint the ONLY canonical
+//! `molten_capability_authority_core::zero_trust::VerifiedBreakGlassDrillWitness` (zero duplicate
+//! witnesses, zero caller-asserted booleans).
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 
 use std::io::Write as _;
 
 use cap_fs_ext::OpenOptionsFollowExt as _;
-use molten_core::protocol_oracle::domain_ref;
-use molten_core::protocol_oracle::is_content_ref;
+use molten_capability_authority_core::zero_trust::BreakGlassDrillReceiptClaim;
+use molten_capability_authority_core::zero_trust::BreakGlassDrillVerifierPort;
+use molten_capability_authority_core::zero_trust::ThresholdWitnessError;
+pub use molten_capability_authority_core::zero_trust::VerifiedBreakGlassDrillWitness;
+use molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt;
+use molten_preserves_core::kamacite_v2::domain_blake3_bytes;
+use molten_vault_core::BreakGlassLocalAuditReceipt;
+use molten_vault_core::BreakGlassLocalRecoveryMachine;
+use molten_vault_core::BreakGlassRecoveryCapability;
+use molten_vault_core::BreakGlassRecoveryOutcome;
+use molten_vault_core::BreakGlassRecoveryPorts;
+use molten_vault_core::BreakGlassRecoveryRequest;
+use molten_vault_core::CapabilityAuthorityKey;
+use molten_vault_core::ConsoleRecoveryChallenge;
+use molten_vault_core::IssueConsoleChallengeInput;
+use molten_vault_core::SealedLocalRecoveryAnchor;
+use molten_vault_core::SecretId;
+use molten_vault_core::SecretScope;
+use molten_vault_core::VerifyCapabilityInput;
+use molten_vault_core::verify_break_glass_audit_chain;
+use molten_vault_core::verify_capability_token;
 
-/// Maximum permitted TTL in seconds for a local Break-Glass Recovery capability (`<= 15m`).
-pub const MAX_BREAK_GLASS_RECOVERY_TTL_SECS: u64 = 900;
 /// Filename inside the capability-rooted host state directory holding pending local break-glass
 /// audit records queued for delayed `molten/observe/1` reconciliation.
 pub const HOST_BREAK_GLASS_PENDING_LOG: &str = "break-glass-pending-observe.log";
 
-const BREAK_GLASS_DRILL_WITNESS_DOMAIN: &str = "molten.host.break-glass-drill-witness.v1";
+const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local-recovery-cap.v1";
 
-/// Mechanism used during an offline Break-Glass Local Recovery execution or drill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum HostBreakGlassRecoveryKind {
-    OfflineTwoOfFourShares,
-    PhysicalHardwareKeyConsole,
-}
-
-impl HostBreakGlassRecoveryKind {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::OfflineTwoOfFourShares => "offline-2-of-4-shares",
-            Self::PhysicalHardwareKeyConsole => "physical-hardware-key-console",
-        }
-    }
-}
-
-/// Canonical receipt emitted by an offline Break-Glass Local Recovery drill or execution
-/// (`aspen-vault` / `molten-vault-shell`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostBreakGlassDrillReceipt {
-    pub node_id: String,
-    pub target_generation: u64,
-    pub recovery_kind: HostBreakGlassRecoveryKind,
-    pub requires_network: bool,
-    pub requires_raft_quorum: bool,
-    pub capability_ttl_secs: u64,
-    pub is_delegable: bool,
-    pub completed_at_tick: u64,
-    pub audit_receipt_ref: String,
-    pub capability_receipt_ref: String,
-}
-
-/// Typed fail-closed errors returned when verifying or persisting local Break-Glass receipts.
+/// Typed fail-closed errors returned by [`HostBreakGlassLocalAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostBreakGlassError {
-    EmptyNodeId,
-    InvalidGeneration,
-    NetworkDependencyForbidden,
-    RaftQuorumDependencyForbidden,
-    OverTtlCeiling { requested_ttl_secs: u64, max_ttl_secs: u64 },
-    ZeroTtlForbidden,
-    DelegationForbidden,
-    InvalidAuditReceiptRef,
-    InvalidCapabilityReceiptRef,
-    GenerationMismatch { expected: u64, actual: u64 },
-    NodeIdMismatch { expected: String, actual: String },
+    Vault(String),
+    AuthorityWitness(ThresholdWitnessError),
     PersistenceFailed(String),
 }
 
 impl core::fmt::Display for HostBreakGlassError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::EmptyNodeId => f.write_str("break-glass receipt node_id must not be empty"),
-            Self::InvalidGeneration => f.write_str("break-glass receipt target_generation must be positive"),
-            Self::NetworkDependencyForbidden => {
-                f.write_str("break-glass local recovery MUST require zero network connectivity")
-            }
-            Self::RaftQuorumDependencyForbidden => {
-                f.write_str("break-glass local recovery MUST require zero Raft quorum")
-            }
-            Self::OverTtlCeiling {
-                requested_ttl_secs,
-                max_ttl_secs,
-            } => write!(f, "break-glass capability TTL {requested_ttl_secs}s exceeds <= {max_ttl_secs}s ceiling"),
-            Self::ZeroTtlForbidden => f.write_str("break-glass capability TTL must be positive"),
-            Self::DelegationForbidden => f.write_str("break-glass recovery capability MUST be non-delegable"),
-            Self::InvalidAuditReceiptRef => f.write_str("break-glass audit_receipt_ref must be a canonical blake3 ref"),
-            Self::InvalidCapabilityReceiptRef => {
-                f.write_str("break-glass capability_receipt_ref must be a canonical blake3 ref")
-            }
-            Self::GenerationMismatch { expected, actual } => {
-                write!(f, "break-glass drill generation mismatch: expected {expected}, got {actual}")
-            }
-            Self::NodeIdMismatch { expected, actual } => {
-                write!(f, "break-glass drill node_id mismatch: expected `{expected}`, got `{actual}`")
-            }
+            Self::Vault(msg) => write!(f, "vault break-glass recovery failed: {msg}"),
+            Self::AuthorityWitness(err) => write!(f, "break-glass drill witness admission denied: {err}"),
             Self::PersistenceFailed(msg) => write!(f, "break-glass local audit persistence failed: {msg}"),
         }
     }
@@ -106,70 +63,142 @@ impl core::fmt::Display for HostBreakGlassError {
 
 impl core::error::Error for HostBreakGlassError {}
 
-/// Non-constructible witness proving an offline, zero-network, zero-Raft Break-Glass Local
-/// Recovery drill verified cleanly for `(node_id, target_generation)`.
-///
-/// Private fields and zero `Deserialize` ensure callers cannot forge drill evidence when
-/// promoting a host from `Audit` to `Enforce`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifiedBreakGlassDrillWitness {
-    node_id: String,
-    target_generation: u64,
-    recovery_kind: HostBreakGlassRecoveryKind,
-    completed_at_tick: u64,
-    audit_receipt_ref: String,
-    witness_digest_ref: String,
+/// Real [`BreakGlassDrillVerifierPort`] backed by
+/// `molten_vault_core::verify_break_glass_audit_chain`
+/// and `molten_vault_core::verify_capability_token` (cryptographic audit-chain integrity + MAC
+/// verification, never trusting caller-asserted booleans).
+pub struct VaultAuditChainBreakGlassVerifier<'a> {
+    audit_chain: &'a [BreakGlassLocalAuditReceipt],
+    capability: &'a BreakGlassRecoveryCapability,
+    capability_signing_key: &'a CapabilityAuthorityKey,
 }
 
-impl VerifiedBreakGlassDrillWitness {
+impl<'a> VaultAuditChainBreakGlassVerifier<'a> {
     #[must_use]
-    pub fn node_id(&self) -> &str {
-        &self.node_id
+    pub const fn new(
+        audit_chain: &'a [BreakGlassLocalAuditReceipt],
+        capability: &'a BreakGlassRecoveryCapability,
+        capability_signing_key: &'a CapabilityAuthorityKey,
+    ) -> Self {
+        Self {
+            audit_chain,
+            capability,
+            capability_signing_key,
+        }
+    }
+}
+
+impl BreakGlassDrillVerifierPort for VaultAuditChainBreakGlassVerifier<'_> {
+    fn is_break_glass_verifier_wired(&self) -> bool {
+        true
     }
 
-    #[must_use]
-    pub const fn target_generation(&self) -> u64 {
-        self.target_generation
-    }
+    fn verify_break_glass_drill(
+        &self,
+        claim: &BreakGlassDrillReceiptClaim,
+        now_secs: u64,
+    ) -> core::result::Result<(), ThresholdWitnessError> {
+        if self.audit_chain.is_empty() {
+            return Err(ThresholdWitnessError::VerifierDenied(String::from("break-glass audit chain is empty")));
+        }
+        verify_break_glass_audit_chain(self.audit_chain)
+            .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("audit chain verification failed: {err}")))?;
 
-    #[must_use]
-    pub const fn recovery_kind(&self) -> HostBreakGlassRecoveryKind {
-        self.recovery_kind
-    }
+        let Some(receipt) =
+            self.audit_chain.iter().find(|r| format!("blake3:{}", r.receipt_digest_blake3) == claim.receipt_ref)
+        else {
+            return Err(ThresholdWitnessError::VerifierDenied(String::from(
+                "claimed break-glass receipt_ref not present in verified audit chain",
+            )));
+        };
 
-    #[must_use]
-    pub const fn completed_at_tick(&self) -> u64 {
-        self.completed_at_tick
-    }
+        if receipt.node_id != claim.node_id || receipt.generation != claim.target_generation {
+            return Err(ThresholdWitnessError::VerifierDenied(String::from(
+                "verified break-glass receipt node_id or generation mismatch",
+            )));
+        }
+        if receipt.requires_network || receipt.requires_raft_quorum || !receipt.mandatory_kek_rotation_required {
+            return Err(ThresholdWitnessError::BreakGlassViolatesOfflineInvariant);
+        }
+        if receipt.capability_ref != claim.capability_ref || self.capability.capability_ref != claim.capability_ref {
+            return Err(ThresholdWitnessError::VerifierDenied(String::from(
+                "break-glass capability_ref mismatch between audit receipt and capability",
+            )));
+        }
+        if self.capability.is_delegable {
+            return Err(ThresholdWitnessError::BreakGlassDelegationForbidden);
+        }
+        if self.capability.node_id != claim.node_id {
+            return Err(ThresholdWitnessError::VerifierDenied(String::from("break-glass capability node_id mismatch")));
+        }
 
-    #[must_use]
-    pub fn audit_receipt_ref(&self) -> &str {
-        &self.audit_receipt_ref
-    }
+        let ttl_ms = self.capability.expires_at_ms.saturating_sub(self.capability.issued_at_ms);
+        if ttl_ms == 0 || ttl_ms > molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS.saturating_mul(1_000) {
+            return Err(ThresholdWitnessError::BreakGlassTtlExceedsCeiling);
+        }
 
-    #[must_use]
-    pub fn witness_digest_ref(&self) -> &str {
-        &self.witness_digest_ref
+        let verify_now_ms = now_secs.saturating_mul(1_000).max(self.capability.issued_at_ms);
+        let expected_secret_id = SecretId::new(
+            SecretScope::Machine(claim.node_id.clone()),
+            String::from("break-glass-local-recovery"),
+            String::from("capability"),
+        )
+        .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("invalid break-glass secret id: {err}")))?;
+        verify_capability_token(&VerifyCapabilityInput {
+            key: self.capability_signing_key,
+            token: &self.capability.token,
+            expected_id: &expected_secret_id,
+            expected_machine: &claim.node_id,
+            expected_unit: "aspen-break-glass-recovery.service",
+            now_ms: verify_now_ms,
+        })
+        .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("capability token verification failed: {err}")))?;
+
+        Ok(())
     }
+}
+
+/// Outcome of executing a local zero-network, zero-Raft Break-Glass Local Recovery drill through
+/// `molten-vault-core` and minting its canonical `molten-capability-authority-core` drill witness.
+#[derive(Debug, Clone)]
+pub struct HostBreakGlassDrillExecution {
+    pub vault_outcome: BreakGlassRecoveryOutcome,
+    pub drill_witness: VerifiedBreakGlassDrillWitness,
 }
 
 /// Local-only Break-Glass host adapter operating with ZERO network and ZERO Raft consensus quorum.
+///
+/// Wraps [`BreakGlassLocalRecoveryMachine`] directly, maintains the hash-chained
+/// [`BreakGlassLocalAuditReceipt`] log, persists pending reconciliation refs via `cap-std`, and
+/// mints canonical `molten-capability-authority-core` [`VerifiedBreakGlassDrillWitness`] proofs.
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 #[derive(Debug)]
 pub struct HostBreakGlassLocalAdapter {
-    node_id: String,
+    anchor: SealedLocalRecoveryAnchor,
+    machine: BreakGlassLocalRecoveryMachine,
     state_dir: Option<cap_std::fs::Dir>,
+    audit_chain: Vec<BreakGlassLocalAuditReceipt>,
     pending_reconciliation_refs: Vec<String>,
 }
 
 impl HostBreakGlassLocalAdapter {
-    #[must_use]
-    pub fn new(node_id: impl Into<String>, state_dir: Option<cap_std::fs::Dir>) -> Self {
-        Self {
-            node_id: node_id.into(),
+    /// Initialize a local Break-Glass host adapter from a locally sealed public-key-only anchor.
+    ///
+    /// # Errors
+    /// Returns [`HostBreakGlassError::Vault`] if the anchor fails validation.
+    pub fn new(
+        anchor: SealedLocalRecoveryAnchor,
+        state_dir: Option<cap_std::fs::Dir>,
+    ) -> Result<Self, HostBreakGlassError> {
+        let machine = BreakGlassLocalRecoveryMachine::new(anchor.clone())
+            .map_err(|err| HostBreakGlassError::Vault(err.to_string()))?;
+        Ok(Self {
+            anchor,
+            machine,
             state_dir,
+            audit_chain: Vec::new(),
             pending_reconciliation_refs: Vec::new(),
-        }
+        })
     }
 
     /// Structural guarantee: this adapter performs zero network I/O.
@@ -186,7 +215,17 @@ impl HostBreakGlassLocalAdapter {
 
     #[must_use]
     pub fn node_id(&self) -> &str {
-        &self.node_id
+        &self.anchor.node_id
+    }
+
+    #[must_use]
+    pub const fn target_generation(&self) -> u64 {
+        self.anchor.generation
+    }
+
+    #[must_use]
+    pub fn audit_chain(&self) -> &[BreakGlassLocalAuditReceipt] {
+        &self.audit_chain
     }
 
     #[must_use]
@@ -194,24 +233,116 @@ impl HostBreakGlassLocalAdapter {
         &self.pending_reconciliation_refs
     }
 
-    /// Verify a local offline Break-Glass drill/recovery receipt against `(node_id,
-    /// expected_generation)`, queue its audit digest for delayed `molten/observe/1`
-    /// reconciliation, and mint a non-constructible [`VerifiedBreakGlassDrillWitness`].
+    /// Last verified audit receipt digest (`blake3:<hex>`) for hash-chaining the next local
+    /// recovery request.
+    #[must_use]
+    pub fn prev_audit_receipt_ref(&self) -> Option<String> {
+        self.audit_chain.last().map(|r| format!("blake3:{}", r.receipt_digest_blake3))
+    }
+
+    /// Issue a machine-generated single-use expiring console challenge via
+    /// [`BreakGlassLocalRecoveryMachine::issue_console_challenge`].
     ///
     /// # Errors
-    /// Returns [`HostBreakGlassError`] fail-closed if the receipt requires network or Raft,
-    /// exceeds `<= 900s` TTL, allows delegation, carries invalid `blake3:` refs, or mismatches the
-    /// host `node_id` or `expected_generation`.
-    // r[impl molten.authority.threshold_root_and_break_glass_recovery]
-    pub fn verify_and_record_drill(
+    /// Returns [`HostBreakGlassError::Vault`] on invalid key/TTY/TTL or pending-challenge cap.
+    pub fn issue_console_challenge(
         &mut self,
-        receipt: &HostBreakGlassDrillReceipt,
-        expected_generation: u64,
+        input: &IssueConsoleChallengeInput<'_>,
+    ) -> Result<ConsoleRecoveryChallenge, HostBreakGlassError> {
+        self.machine
+            .issue_console_challenge(input)
+            .map_err(|err| HostBreakGlassError::Vault(err.to_string()))
+    }
+
+    /// Execute local zero-network, zero-Raft Break-Glass recovery through
+    /// [`BreakGlassLocalRecoveryMachine::execute`], verify the resulting hash-chained audit log
+    /// and capability MAC, persist the pending reconciliation entry via `cap-std`, and mint the
+    /// canonical [`VerifiedBreakGlassDrillWitness`] for `cohort_id`.
+    ///
+    /// # Errors
+    /// Returns [`HostBreakGlassError`] fail-closed on vault recovery denial, tampered audit chain,
+    /// invalid capability MAC, witness denial, or persistence failure.
+    // r[impl molten.authority.threshold_root_and_break_glass_recovery]
+    pub fn execute_drill_and_mint_witness(
+        &mut self,
+        cohort_id: &str,
+        request: &BreakGlassRecoveryRequest,
+        ports: &BreakGlassRecoveryPorts<'_>,
+        now_secs: u64,
+    ) -> Result<HostBreakGlassDrillExecution, HostBreakGlassError> {
+        let outcome =
+            self.machine.execute(request, ports).map_err(|err| HostBreakGlassError::Vault(err.to_string()))?;
+
+        let signing_key = derive_verification_key(&outcome, &self.anchor, ports)?;
+        let mut candidate_chain = self.audit_chain.clone();
+        candidate_chain.push(outcome.audit_receipt.clone());
+
+        let receipt_ref = format!("blake3:{}", outcome.audit_receipt.receipt_digest_blake3);
+        let ttl_secs = outcome.capability.expires_at_ms.saturating_sub(outcome.capability.issued_at_ms) / 1_000;
+        let claim = BreakGlassDrillReceiptClaim {
+            node_id: outcome.audit_receipt.node_id.clone(),
+            cohort_id: cohort_id.to_owned(),
+            target_generation: outcome.audit_receipt.generation,
+            receipt_ref: receipt_ref.clone(),
+            capability_ref: outcome.capability.capability_ref.clone(),
+            recovery_method: outcome.audit_receipt.recovery_method.clone(),
+            requires_network: outcome.audit_receipt.requires_network,
+            requires_raft_quorum: outcome.audit_receipt.requires_raft_quorum,
+            is_delegable: outcome.capability.is_delegable,
+            ttl_secs,
+            mandatory_kek_rotation_required: outcome.audit_receipt.mandatory_kek_rotation_required,
+            recorded_at_secs: outcome.audit_receipt.recorded_at_ms / 1_000,
+        };
+        let verifier = VaultAuditChainBreakGlassVerifier::new(&candidate_chain, &outcome.capability, &signing_key);
+        let drill_witness = verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
+            .map_err(HostBreakGlassError::AuthorityWitness)?;
+
+        self.append_pending_reconciliation_line(&drill_witness, &outcome.audit_receipt.recovery_method)?;
+        self.audit_chain = candidate_chain;
+        self.pending_reconciliation_refs.push(receipt_ref);
+
+        Ok(HostBreakGlassDrillExecution {
+            vault_outcome: outcome,
+            drill_witness,
+        })
+    }
+
+    /// Cryptographically verify an existing [`BreakGlassLocalAuditReceipt`] chain and
+    /// [`BreakGlassRecoveryCapability`] token MAC and mint a canonical
+    /// [`VerifiedBreakGlassDrillWitness`].
+    ///
+    /// # Errors
+    /// Returns [`HostBreakGlassError::AuthorityWitness`] fail-closed if the audit chain is
+    /// tampered, capability MAC fails, or any offline/TTL/non-delegable invariant fails.
+    pub fn verify_audit_chain_and_mint_witness(
+        cohort_id: &str,
+        audit_chain: &[BreakGlassLocalAuditReceipt],
+        capability: &BreakGlassRecoveryCapability,
+        capability_signing_key: &CapabilityAuthorityKey,
+        now_secs: u64,
     ) -> Result<VerifiedBreakGlassDrillWitness, HostBreakGlassError> {
-        let witness = verify_break_glass_drill_receipt(receipt, &self.node_id, expected_generation)?;
-        self.append_pending_reconciliation_line(&witness)?;
-        self.pending_reconciliation_refs.push(witness.audit_receipt_ref.clone());
-        Ok(witness)
+        let Some(latest) = audit_chain.last() else {
+            return Err(HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(String::from(
+                "break-glass audit chain is empty",
+            ))));
+        };
+        let ttl_secs = capability.expires_at_ms.saturating_sub(capability.issued_at_ms) / 1_000;
+        let claim = BreakGlassDrillReceiptClaim {
+            node_id: latest.node_id.clone(),
+            cohort_id: cohort_id.to_owned(),
+            target_generation: latest.generation,
+            receipt_ref: format!("blake3:{}", latest.receipt_digest_blake3),
+            capability_ref: capability.capability_ref.clone(),
+            recovery_method: latest.recovery_method.clone(),
+            requires_network: latest.requires_network,
+            requires_raft_quorum: latest.requires_raft_quorum,
+            is_delegable: capability.is_delegable,
+            ttl_secs,
+            mandatory_kek_rotation_required: latest.mandatory_kek_rotation_required,
+            recorded_at_secs: latest.recorded_at_ms / 1_000,
+        };
+        let verifier = VaultAuditChainBreakGlassVerifier::new(audit_chain, capability, capability_signing_key);
+        verify_break_glass_drill_receipt(&claim, &verifier, now_secs).map_err(HostBreakGlassError::AuthorityWitness)
     }
 
     /// Drain queued local break-glass audit refs after network connectivity returns and
@@ -223,6 +354,7 @@ impl HostBreakGlassLocalAdapter {
     fn append_pending_reconciliation_line(
         &self,
         witness: &VerifiedBreakGlassDrillWitness,
+        recovery_method: &str,
     ) -> Result<(), HostBreakGlassError> {
         let Some(dir) = &self.state_dir else {
             return Ok(());
@@ -234,12 +366,13 @@ impl HostBreakGlassLocalAdapter {
             .map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
         writeln!(
             file,
-            "node={} gen={} kind={} audit={} witness={}",
-            witness.node_id,
-            witness.target_generation,
-            witness.recovery_kind.as_str(),
-            witness.audit_receipt_ref,
-            witness.witness_digest_ref
+            "node={} cohort={} gen={} kind={} audit={} witness={}",
+            witness.node_id(),
+            witness.cohort_id(),
+            witness.target_generation(),
+            recovery_method,
+            witness.receipt_ref(),
+            witness.witness_ref()
         )
         .map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
         file.sync_all().map_err(|err| HostBreakGlassError::PersistenceFailed(err.to_string()))?;
@@ -247,76 +380,16 @@ impl HostBreakGlassLocalAdapter {
     }
 }
 
-/// Pure validation of a [`HostBreakGlassDrillReceipt`], minting a non-constructible
-/// [`VerifiedBreakGlassDrillWitness`] only when every anti-lockout invariant holds.
-///
-/// # Errors
-/// Returns exact [`HostBreakGlassError`] variants on any violation.
-// r[impl molten.authority.threshold_root_and_break_glass_recovery]
-pub fn verify_break_glass_drill_receipt(
-    receipt: &HostBreakGlassDrillReceipt,
-    expected_node_id: &str,
-    expected_generation: u64,
-) -> Result<VerifiedBreakGlassDrillWitness, HostBreakGlassError> {
-    if receipt.node_id.trim().is_empty() {
-        return Err(HostBreakGlassError::EmptyNodeId);
+fn derive_verification_key(
+    outcome: &BreakGlassRecoveryOutcome,
+    anchor: &SealedLocalRecoveryAnchor,
+    ports: &BreakGlassRecoveryPorts<'_>,
+) -> Result<CapabilityAuthorityKey, HostBreakGlassError> {
+    if let Some(kek) = &outcome.recovered_kek {
+        return Ok(CapabilityAuthorityKey::from_bytes(domain_blake3_bytes(RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes())));
     }
-    if receipt.target_generation == 0 {
-        return Err(HostBreakGlassError::InvalidGeneration);
-    }
-    if receipt.requires_network {
-        return Err(HostBreakGlassError::NetworkDependencyForbidden);
-    }
-    if receipt.requires_raft_quorum {
-        return Err(HostBreakGlassError::RaftQuorumDependencyForbidden);
-    }
-    if receipt.capability_ttl_secs == 0 {
-        return Err(HostBreakGlassError::ZeroTtlForbidden);
-    }
-    if receipt.capability_ttl_secs > MAX_BREAK_GLASS_RECOVERY_TTL_SECS {
-        return Err(HostBreakGlassError::OverTtlCeiling {
-            requested_ttl_secs: receipt.capability_ttl_secs,
-            max_ttl_secs: MAX_BREAK_GLASS_RECOVERY_TTL_SECS,
-        });
-    }
-    if receipt.is_delegable {
-        return Err(HostBreakGlassError::DelegationForbidden);
-    }
-    if !is_content_ref(&receipt.audit_receipt_ref) {
-        return Err(HostBreakGlassError::InvalidAuditReceiptRef);
-    }
-    if !is_content_ref(&receipt.capability_receipt_ref) {
-        return Err(HostBreakGlassError::InvalidCapabilityReceiptRef);
-    }
-    if receipt.node_id != expected_node_id {
-        return Err(HostBreakGlassError::NodeIdMismatch {
-            expected: expected_node_id.to_owned(),
-            actual: receipt.node_id.clone(),
-        });
-    }
-    if receipt.target_generation != expected_generation {
-        return Err(HostBreakGlassError::GenerationMismatch {
-            expected: expected_generation,
-            actual: receipt.target_generation,
-        });
-    }
-
-    let payload = format!(
-        "{}\0{}\0{}\0{}\0{}\0{}",
-        receipt.node_id,
-        receipt.target_generation,
-        receipt.recovery_kind.as_str(),
-        receipt.completed_at_tick,
-        receipt.audit_receipt_ref,
-        receipt.capability_receipt_ref
-    );
-    let witness_digest_ref = domain_ref(BREAK_GLASS_DRILL_WITNESS_DOMAIN, payload.as_bytes());
-    Ok(VerifiedBreakGlassDrillWitness {
-        node_id: receipt.node_id.clone(),
-        target_generation: receipt.target_generation,
-        recovery_kind: receipt.recovery_kind,
-        completed_at_tick: receipt.completed_at_tick,
-        audit_receipt_ref: receipt.audit_receipt_ref.clone(),
-        witness_digest_ref,
-    })
+    ports
+        .recovery_signing_key_port
+        .unseal_local_recovery_signing_key(&anchor.node_id, anchor.generation)
+        .map_err(|err| HostBreakGlassError::Vault(err.to_string()))
 }

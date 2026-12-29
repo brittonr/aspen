@@ -11,6 +11,8 @@ molten-core = { path = "../molten-core" }
 molten-engine-shell = { path = "../molten-engine-shell" }
 molten-node-host = { path = "../molten-node-host" }
 molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-retention-core = { path = "../molten-retention-core" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
 molten-world-commit-merge = { path = "../molten-world-commit-merge" }
 molten-world-snapshot = { path = "../molten-world-snapshot" }
 preserves = "5.0.0-rc.10"

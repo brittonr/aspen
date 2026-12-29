@@ -61,6 +61,7 @@ use molten_transport_fabric::hybrid_pq_mesh::MeshNld1VerifierPort;
 use molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope;
 use molten_transport_fabric::hybrid_pq_mesh::MeshVerifiedPqSecrets;
 use molten_transport_fabric::hybrid_pq_mesh::RedactedMeshKey32;
+use molten_transport_fabric::hybrid_pq_mesh::VerifiedHybridPqSignatures;
 
 const AUTHORITY_NODE: &str = "aspen-authority";
 const NS_PERSONAL: &str = "continuity.personal.britton";
@@ -306,14 +307,23 @@ impl MeshHybridPqCryptoPort for TestStubPqCryptoPort {
     fn decapsulate_and_verify(
         &self,
         _admitted_bundle: &NpkgV3BundleDescriptor,
-        _exchange: &MeshHybridPqWireExchange,
+        exchange: &MeshHybridPqWireExchange,
         _computed_transcript_ref: &str,
     ) -> Result<MeshVerifiedPqSecrets, HybridPqIssue> {
+        if !self.is_ml_dsa_87_verified {
+            return Err(HybridPqIssue::MlDsa87VerificationFailed);
+        }
+        if !self.is_lms_hss_verified {
+            return Err(HybridPqIssue::LmsHssVerificationFailed);
+        }
+        let verified_signatures = VerifiedHybridPqSignatures::from_verified_bytes(
+            &exchange.ml_dsa_87_peer_signature,
+            &exchange.lms_hss_root_signature,
+        )?;
         Ok(MeshVerifiedPqSecrets {
             x25519_shared_secret: RedactedMeshKey32::from_bytes([0x42; 32]),
             ml_kem_1024_shared_secret: RedactedMeshKey32::from_bytes([0x84; 32]),
-            is_ml_dsa_87_verified: self.is_ml_dsa_87_verified,
-            is_lms_hss_verified: self.is_lms_hss_verified,
+            verified_signatures,
         })
     }
 }
