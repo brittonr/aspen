@@ -163,6 +163,26 @@ Shapes and ownership are specified in the
 [candidate contract](wasm-component-runtime.md#contract-only-effect-request-world)
 and [inactive host boundary](wasm-component-runtime.md#inactive-effect-host-adapter).
 
+Separately from both the import-free `molten.wasm.component.v1` default and the
+contract-only `molten.wasm.component.effects.v1` (`execution_admitted=false`)
+candidate, Aspen admits the closed no-WASI `molten.wasm.component.fabric.v1`
+profile over [`wit/aspen-fabric/fabric.wit`](../wit/aspen-fabric/fabric.wit)
+(`aspen:fabric@1.0.0`, world `fabric-component`) authored in
+[`config/wasm-component-runtime/fabric-profile.ncl`](../config/wasm-component-runtime/fabric-profile.ncl).
+Its pure `#![no_std]` policy kernel lives in
+`crates/molten-wasm-policy-core/src/fabric/`, its Wasmtime 49 hostcall adapter
+and zero-adapter offline replay runtime live in
+[`src/wasm_component/fabric/`](../src/wasm_component/fabric/mod.rs), its unified
+`Local`/`Remote` Wasmtime 49 typed WIT RPC dispatcher (`molten-fabric-wit-rpc-v1`,
+ALPN `molten/fabric-wit-rpc/1`) lives in
+[`src/wasm_component/witrpc/`](../src/wasm_component/witrpc/mod.rs), and its
+official `#![no_std]` guest SDK and reference actor live in
+[`crates/aspen-sdk`](../crates/aspen-sdk/src/lib.rs),
+[`crates/aspen-sdk-macros`](../crates/aspen-sdk-macros/src/lib.rs), and
+[`examples/aspen-actor-sdk/`](../examples/aspen-actor-sdk/src/lib.rs) (38 LOC).
+See [admitted Fabric component profile](wasm-component-runtime.md#admitted-fabric-component-profile-moltenwasmcomponentfabricv1)
+and [Wasmtime 49 typed WIT RPC](component-rpc-pilot.md#successor-wasmtime-49-profile-molten-fabric-wit-rpc-v1).
+
 Published Mantle intake delegates bounded directory source-closure identity and
 copying to Mantle; every other role remains an independently measured regular
 file. Opened source and staging capabilities bridge to the published verifier,
@@ -368,6 +388,16 @@ RNG and effect sequence without dispatching unresolved requests. It does not
 resume the daemon, system extensions or the separate fabric scheduler. See
 [logical execution snapshots](world-execution-snapshots.md).
 
+For multi-node reactive state, the `#![no_std]` federated dataspace state machine in
+[`crates/molten-dataspace-core/src/federated/`](../crates/molten-dataspace-core/src/federated/machine.rs)
+owns capability-checked interest filters, atomic per-facet disconnect/expiry/revocation
+cleanup, monotonic session-generation fencing, range-based set reconciliation, and
+signed-digest anti-entropy. Its live shell, `FederatedDataspaceShell` in
+[`src/remote/dataspace/federated/`](../src/remote/dataspace/federated/mod.rs),
+drives Aspen-scoped `/iroh-gossip/1` with plaintext `PeerData` and stock
+`GossipAddressLookup` strictly suppressed so peer addressing stays confined to
+`molten-iroh-mesh-relay-v1`'s per-scope encrypted hints.
+
 ## Vat/object layer: Goblins-inspired
 
 The public local runtime model remains Syndicate/SAM-style: actors, entities, facets, assertions, retractions, `Observe` patterns, and turns. A vat is an optional internal execution structure that a Rust, Wasm, or Steel actor/service may host when it needs fine-grained object-capability state.
@@ -455,8 +485,10 @@ Consensus is scoped narrowly to control-plane state. Aspen has two in-tree conse
 
 | Path | Implementation | Callers | Read modes |
 | --- | --- | --- | --- |
-| Replicated Raft | the `no_std` `molten-raft-core` kernel (replica model, transition function, effect plans, start admission, envelope shape validation) behind the `fabric_consistency::raft` shell: election, replication, leader read index, snapshots, recovery and rejoin across replicas | reliability service hosts, collaboration-scope services | linearizable through the leader read index; retryable until the leader commits a current-term entry |
-| In-process control registry | `raft_control_plane` (`src/raft/control`): one `ControlRegistryRuntime` that appends, commits and applies control-registry commands inside one process, with no replicas and no quorum | coordination runtime (`CoordinationRuntime.raft`) for locks, leases, queues, semaphores, rate limits, elections, barriers and the service registry; `molten test coordination`; `molten raft run-fixture`; job-schedule workflows | `local-committed` (that instance's committed state, authoritative only inside it) and `local-stale` (non-authoritative); `linearizable` is denied because there is no replicated read index |
+| Replicated Raft (static & dynamic Multi-Raft) | the `no_std` `molten-raft-core` kernel (`live-raft-static-v1`, `live-raft-static-5-v1`, and default-denied single-server §4.1 `live-raft-dynamic-v1` plus Multi-Raft `(group_id, profile_id, generation)` routing keys) behind `fabric_consistency::raft` and `crates/molten-raft-runtime/src/{multiraft,coordination}/` (`MultiRaftNodeHost`, `ReplicatedCoordinationBackend`): election, replication, leader read index, snapshots, recovery, learner catch-up, and rejoin across replicas | reliability service hosts, collaboration-scope services, replicated coordination (`ReplicatedCoordinationBackend`), authoritative membership/placement epochs | `ReadMode::Linearizable` through the leader read index (retryable until the leader commits a current-term entry) and `ReadMode::LocalStale`; `ReadMode::Lease` is denied fail-closed |
+| In-process control registry | `raft_control_plane` (`crates/molten-coordination-core/src/roster/`) and `LocalOnlyCoordinationBackend` (`crates/molten-raft-runtime/src/coordination/`): one `ControlRegistryRuntime` that appends, commits and applies control-registry commands inside one process, with no replicas and no quorum | local-only coordination runtime (`CoordinationRuntime.raft`), `molten test coordination`, `molten raft run-fixture`, local job-schedule workflows | `local-committed` (that instance's committed state, authoritative only inside it) and `local-stale` (non-authoritative); `linearizable` is denied because there is no replicated read index |
+
+The `live-raft-dynamic-v1` single-server (§4.1) design model is exhaustively checked in [`verification/tla/AspenRaftDynamic.tla`](../verification/tla/AspenRaftDynamic.tla) via [`verification/tla/dynamic-raft-campaign.mjs`](../verification/tla/dynamic-raft-campaign.mjs) (39.7M distinct states across four positive baselines with 0 errors and 0 queued states, catching 4/4 mandatory safety mutants); this bounded model evidence does not prove the Rust implementation or grant production admission. See [dynamic Raft membership and Multi-Raft](distributed-system-fabric.md#dynamic-raft-membership-live-raft-dynamic-v1-and-multi-raft).
 
 The control registry's predicate receipts (`registry-append-consistency`, `registry-local-commit`, `registry-commit-advancement`, `registry-committed-read`, `registry-snapshot-restore`) carry the `in-process-registry` evaluator check and record only what that process computes. Its commit receipts name no quorum. Protected coordination operations are admitted with `local-committed`, and denied with `local-stale` or `linearizable`. Coordination state is held by that one process; it is not replicated control-plane state. The `raft` engine descriptor and group manifest still describe the Raft algorithm profile, which is model-only, denied for production and caveated `in-process-model-does-not-prove-live-quorum`; they do not make the in-process registry serve linearizable reads.
 
@@ -576,6 +608,13 @@ Iroh is the first remote substrate:
 - `iroh-blobs` for large immutable payloads.
 
 (The unused `iroh-docs` dependency was removed from `Cargo.toml` during Phase 1 dependency deduplication; mutable replicated state is modeled through Molten's own Raft/dataspace/world-head rails rather than `iroh-docs`.)
+
+Over this Iroh substrate, Aspen layers pooled multiplexed mesh transport, handle-rooted durable blob streaming, generalized cluster actor routing, and continuous daemon routing:
+
+- **Pooled QUIC mesh and encrypted hints (`molten-iroh-mesh-pool-v2`, `molten-iroh-mesh-relay-v1`).** Pure `#![no_std]` pool and relay/hint laws live in [`crates/molten-core/src/fabric_transport/mesh_pool/`](../crates/molten-core/src/fabric_transport/mesh_pool/mod.rs) (`molten/mesh-pool/2`) and [`crates/molten-core/src/fabric_transport/mesh_relay/`](../crates/molten-core/src/fabric_transport/mesh_relay/mod.rs) (per-scope encrypted `SignedAddressHint` records that keep `molten-iroh-direct-lan-stream-v1` fail-closed against relay/discovery fallback). The live pooled shell lives in [`crates/molten-fabric-transport/src/mesh_shell/`](../crates/molten-fabric-transport/src/mesh_shell/mod.rs).
+- **Handle-rooted durable `/iroh-bytes/4` and `LiveMeshTransferAdapter`.** [`DurableBlobProtocolHandler`](../src/content_store_adapter/live/iroh/serve.rs) anchors blob persistence strictly through an open `cap-std` directory handle (`PersistentBlobStore`), enforcing pre-chunk Basalt/UCAN authorization and pre-write `DirectOnly` path affinity while offloading payloads above 64 KiB to compact BLAKE3 references over control streams. [`LiveMeshTransferAdapter`](../src/content_replication/live_mesh/adapter.rs) executes deficit repairs over `/iroh-bytes/4` with strict post-submission `Uncertain` reconciliation holds.
+- **Generalized actor mesh and live membership (`ClusterActorRouter`, `MeshMembershipProvider`).** Generic `actor://<namespace>/<key>` URIs ([`crates/molten-core/src/addressable_actor/mesh/uri.rs`](../crates/molten-core/src/addressable_actor/mesh/uri.rs)) route through [`ClusterActorRouter`](../crates/molten-fabric-execution/src/cluster_router.rs) against Raft-committed placement epochs supplied by [`MeshMembershipProvider`](../crates/molten-fabric-membership/src/live_mesh/provider.rs), which separates non-authoritative authenticated peer probes from Raft-committed epochs. See [generalized cluster actor mesh](addressable-actor-runtime.md#generalized-cluster-actor-mesh) and [live mesh membership provider](fabric-membership-placement.md#live-mesh-membership-provider).
+- **Continuous event-driven daemon and `classify-v2` WAL recovery.** [`ContinuousDaemonRouter`](../src/node/daemon/listen/router.rs) and [`serve_control_live_continuous`](../src/node/daemon/service/continuous.rs) share one native `iroh::protocol::Router` mounting only implemented ALPN handlers (`molten/mesh-pool/2`, `/iroh-bytes/4`, suppressed `/iroh-gossip/1`, and optional `molten/fabric-wit-rpc/1` / `molten/observe/1` when supplied) with zero steady-state idle disk writes, while [`--unclean-restart classify-v2`](../src/node/daemon/lifecycle/recovery_v2.rs) reconciles cleanly checksummed `node-wal-intent-v1` records, projects interrupted external intents strictly as `Uncertain`, and fails closed into [`crates/molten-playback/src/wal_quarantine.rs`](../crates/molten-playback/src/wal_quarantine.rs) on any corruption or mismatch (preserving legacy bounded `--max-ticks` and `--unclean-restart deny` / `classify` v1 unchanged). See [continuous event-driven daemon mode](nixos-service-module.md#continuous-event-driven-daemon-mode-and-classify-v2-wal-recovery).
 
 Remote transport does not define semantics. Semantics come from envelope content, dataspace state, choreography endpoint state, consensus state, and policy/evidence gates. Nodes resolve persistent endpoint identity through canonical `<node-identity-v1 "molten.node.identity.v1" ...>` records and `<node-identity-receipt-v1 "molten.node.identity-receipt.v1" ...>` startup receipts that name key source class, endpoint id, backend refs, policies, drift/rotation decisions, and bootstrap/replay refs without exposing private key material; stable identity grants no capability by itself. Peer bootstrap then exchanges canonical `<peer-handshake-v1 "molten.peer.handshake.v1" ...>` records with identity refs, endpoint ids, feature vectors, resource limits, requested joins, and scoped capability offers. Negotiation emits `<peer-agreement-v1 "molten.peer.agreement.v1" ...>` plus `<peer-bootstrap-receipt-v1 "molten.peer.bootstrap-receipt.v1" ...>` evidence, selects the highest mutually admitted features, denies unsafe security downgrades unless policy allows them, and gates gossip/docs/remote-sync/protocol/job joins through explicit admitted capabilities; Iroh transport identity alone is not authority. The first federated pull-sync model keeps sync receiver-driven: peers can publish signed `<federation-announcement-v1 "molten.federation.announcement.v1" ...>` and `<federation-inventory-v1 "molten.federation.inventory.v1" ...>` hints, but receivers compute missing sets, verify local fixture signatures and content hashes, apply delegate/capability checks plus local resource/rate policies, and only then import artifacts with `<federation-receipt-v1 "molten.federation.receipt.v1" ...>` evidence. Chunk manifest announcements pull through the verified content-addressed chunk-store/Iroh path, and sync outcomes can be reflected as local federation status/import/denial dataspace assertions. Federation is not global Raft, a global dataspace, or push-import authority.
 
@@ -717,11 +756,11 @@ Persistence must preserve authority graphs. Object snapshots should not be able 
 | Fine-grained local object behavior | Vat/object layer |
 | Async calls across vats/actors/peers | Far refs + promises/vows |
 | Legal multi-party workflow shape | Trellis choreography |
-| Strongly consistent replicated control-plane state | In-tree replicated Raft (`fabric_consistency::raft`) |
-| Single-process coordination and registry state | In-process control registry (`raft_control_plane`), `local-committed` reads |
-| Large immutable content | Content refs + Iroh blobs |
-| Remote message fanout | Iroh gossip |
-| Mutable shared document/state surface | Iroh docs, with envelope evidence |
+| Strongly consistent replicated control-plane & coordination state | In-tree replicated Raft (`fabric_consistency::raft`, `MultiRaftNodeHost`, `ReplicatedCoordinationBackend` with `Linearizable`/`LocalStale`, `Lease` denied) |
+| Single-process coordination and registry state | In-process control registry (`raft_control_plane`, `LocalOnlyCoordinationBackend`), `local-committed` / `local-stale` reads |
+| Large immutable content | Content refs + handle-rooted durable `/iroh-bytes/4` (`DurableBlobProtocolHandler`, `LiveMeshTransferAdapter`) |
+| Remote message fanout & federated assertions | Aspen-scoped `/iroh-gossip/1` (`FederatedDataspaceShell`, plaintext `PeerData` suppressed) + `molten/mesh-pool/2` |
+| Mutable replicated state | Multi-Raft groups, federated dataspace, and world-head rails (`iroh-docs` removed) |
 | Static policy/config/schema gates | Nickel contracts |
 | Dynamic reviewed predicates | Steel contracts |
 | Capability enforcement | Basalt / UCAN |
@@ -787,7 +826,8 @@ two-process pull fixture and offline detached verification. `world_witness` bind
 finalization to a fresh signed external highest-state query from the separately published
 release-channel index provider. `spacewasm` is an optional feature with its own
 runtime cohort and is neither default nor production-admitted; the earlier Wasmtime 33
-`component-rpc` pilot has been retired and removed from the workspace.
+`component-rpc` pilot has been retired and removed from the workspace, succeeded by the
+Wasmtime 49 `molten-fabric-wit-rpc-v1` typed RPC dispatcher (`src/wasm_component/witrpc/`).
 
 ## Roadmap Cairn changes
 

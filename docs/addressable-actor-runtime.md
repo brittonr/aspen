@@ -216,3 +216,12 @@ The design review used `rivet-dev/actors` at revision
 `71f371ba4eab1234d8b6b6c419e6748cc6fc9911` under Apache-2.0.
 
 The review selected keyed addressability, generation fencing, sleep and rewake separation, and explicit persisted classes. It did not adopt Rivet APIs, storage formats, TypeScript behavior, benchmark values, global-key claims, transport behavior, or service guarantees.
+
+## Generalized cluster actor mesh
+
+Beyond the single-node `molten-addressable-counter` composition, Aspen generalizes addressable actor identity, placement fencing, and location-transparent invocation across a cluster mesh:
+
+- **Generic `actor://<namespace>/<key>` URIs (`crates/molten-core/src/addressable_actor/mesh/`).** [`uri.rs`](../crates/molten-core/src/addressable_actor/mesh/uri.rs) defines the `#![no_std]` `ActorUri` parser and validator (`MAX_ACTOR_NAMESPACE_BYTES = 64`, `MAX_ACTOR_URI_KEY_BYTES = 192`, `MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES = 192`) with domain-separated BLAKE3 identity (`onixresearch.molten.addressable-actor-uri.v1`). [`laws.rs`](../crates/molten-core/src/addressable_actor/mesh/laws.rs) and [`model.rs`](../crates/molten-core/src/addressable_actor/mesh/model.rs) generalize pure placement validation, advisory-vs-committed epoch separation (denying `UncommittedAdvisoryPlacement`), monotonic failover fencing, stale epoch/incarnation rejection, and logical request deduplication (denying `DedupPayloadConflict`) to any admitted actor kind.
+- **Location-transparent `ClusterActorRouter` (`crates/molten-fabric-execution/src/cluster_router/`).** [`ClusterActorRouter`](../crates/molten-fabric-execution/src/cluster_router.rs) resolves `actor://<namespace>/<key>` strictly against Raft-committed authoritative placement epochs from [`MeshMembershipProvider`](fabric-membership-placement.md#live-mesh-membership-provider), forwards remote invocations over `IrohPeerMesh` (`molten/mesh-pool/2`), wakes dormant actors from durable snapshots (`PortableActorSnapshotV1`), deduplicates retried logical requests, enforces deterministic failover fencing (`RaftFailoverRequest` / `RaftFailoverReceipt`), projects interrupted side effects strictly as `Uncertain` (`UncertainEffectRecord`), and automatically emits canonical `QuarantineReplayCapsule` records on actor trap, budget breach, or replay divergence.
+
+Cluster routing, failover, and replay capsules do not claim global exactly-once external effects or substitute for multi-host production qualification.

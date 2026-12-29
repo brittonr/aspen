@@ -314,6 +314,26 @@ records executed cases and repeatability. No effect-world execution activation,
 production actor/extension installation, durable nonce-store selection, full
 runtime adoption, host isolation or release eligibility is claimed.
 
+## Admitted Fabric component profile (`molten.wasm.component.fabric.v1`)
+
+Separately from the import-free `molten.wasm.component.v1` default and the
+contract-only `molten.wasm.component.effects.v1` (`execution_admitted = false`)
+candidate — both of which remain completely unchanged and non-fallback — Aspen
+admits `molten.wasm.component.fabric.v1` (`execution_admitted = true`) over a
+closed no-WASI Fabric world:
+
+- **Closed no-WASI WIT (`wit/aspen-fabric/fabric.wit`).** [`wit/aspen-fabric/fabric.wit`](../wit/aspen-fabric/fabric.wit) pins package `aspen:fabric@1.0.0`, world `fabric-component`, and WIT source identity `blake3:2dc4271c6c5c0b61bdd2cc1910cf9ad7ade1dc78494ac24f7785fdc0f08dcb0b`. It declares exactly six bounded capability interfaces (`aspen:fabric/dataspace@1.0.0`, `actor`, `state`, `blob`, `time`, `telemetry`) and one canonical entrypoint export `invoke: func(input: preserves-payload) -> result<preserves-payload, string>`, with `allowed_wasi_interfaces = []` (zero ambient WASI imports permitted).
+- **Profile, contracts, and budget tiers (`config/wasm-component-runtime/`).** [`fabric-profile.ncl`](../config/wasm-component-runtime/fabric-profile.ncl) is validated by [`fabric-contracts.ncl`](../config/wasm-component-runtime/fabric-contracts.ncl) and paired with [`fabric-host-policy.ncl`](../config/wasm-component-runtime/fabric-host-policy.ncl), projecting deterministically to [`generated/fabric-profile.json`](../config/wasm-component-runtime/generated/fabric-profile.json) and [`generated/fabric-host-policy.json`](../config/wasm-component-runtime/generated/fabric-host-policy.json). The profile binds three measured budget tiers (`micro-callback`, `actor-turn`, `service-handler`) covering fuel, fixed memory ceilings, per-call and cumulative hostcall byte limits, per-turn hostcall counts, guest epoch ticks, and independent host-future and cleanup deadlines.
+- **Pure policy kernel and Wasmtime 49 hostcall adapter.** [`crates/molten-wasm-policy-core/src/fabric/`](../crates/molten-wasm-policy-core/src/fabric/mod.rs) owns `#![no_std]` profile validation, capability/budget enforcement, closed denial classes, and replay verification. [`src/wasm_component/fabric/`](../src/wasm_component/fabric/mod.rs) implements the Wasmtime 49 async hostcall adapter (`Executor`, `HostSession`, `CancellationOwner`, `OfflineSession`):
+  - Every hostcall validates current policy, Basalt/UCAN authority, generation/incarnation fences, monotone request sequence, and canonical Preserves payload bounds (`max_preserves_depth = 32`, `max_preserves_nodes = 4,096`).
+  - `CancellationOwner` bounds async host futures independently of guest epoch ticks so blocked host calls cannot hang indefinitely or leak cancellation.
+  - Reservation persistence precedes external effect dispatch; outcome persistence precedes replay; any post-reservation host failure poisons the session fail-closed with zero silent retry.
+  - Offline replay (`OfflineSession`, `Executor::execute_offline_replay`) executes with zero live adapters and zero authority grants, stopping at the first divergent boundary.
+- **Typed WIT RPC (`molten-fabric-wit-rpc-v1`).** Cross-component typed invocation on Wasmtime 49 runs through [`src/wasm_component/witrpc/`](../src/wasm_component/witrpc/mod.rs) (`RpcClient` unifying `Local` and `Remote` channels over dedicated ALPN `molten/fabric-wit-rpc/1`); see [Wasmtime 49 typed WIT RPC](component-rpc-pilot.md#successor-wasmtime-49-profile-molten-fabric-wit-rpc-v1).
+- **Official `#![no_std]` guest SDK and reference actor.** [`crates/aspen-sdk`](../crates/aspen-sdk/src/lib.rs) (`#![no_std]`, `#![forbid(unsafe_code)]`) builds directly on `molten-preserves-core` so guests and host share one canonical packed Preserves codec and BLAKE3 content-reference law byte-for-byte. [`crates/aspen-sdk-macros`](../crates/aspen-sdk-macros/src/lib.rs) provides `#[aspen_sdk::actor]` and `#[aspen_sdk::service]` to generate canonical `ComponentDescriptor`, `ActorHandler` / `ServiceHandler`, and `invoke` dispatch boilerplate. [`examples/aspen-actor-sdk/src/lib.rs`](../examples/aspen-actor-sdk/src/lib.rs) (38 LOC) demonstrates a complete `#![no_std]` stateful counter actor exercising all six `aspen:fabric@1.0.0` interfaces (`dataspace`, `actor`, `state`, `blob`, `time`, `telemetry`).
+
+**Non-claims:** `molten.wasm.component.fabric.v1` admission, hostcall receipts, SDK macros, and offline replay do not establish behavioral correctness, semantic equivalence, authority, hardware side-channel immunity, whole-system safety, or multi-host production qualification.
+
 
 ## Materialization and evidence
 
@@ -387,9 +407,12 @@ themselves.
 Artifact headers are classified before execution:
 
 - `molten.wasm.abi.v1` requires a core module;
-- `molten.wasm.component.v1` requires a component;
+- `molten.wasm.component.v1` requires an import-free component;
 - `molten.wasm.component.time-sliced.v1` requires a component admitted under the
   time-sliced profile;
+- `molten.wasm.component.fabric.v1` requires a closed no-WASI `aspen:fabric@1.0.0`
+  component admitted under [`config/wasm-component-runtime/fabric-profile.ncl`](../config/wasm-component-runtime/fabric-profile.ncl);
+- `molten.wasm.component.effects.v1` remains contract-only (`execution_admitted = false`);
 - mismatches deny without fallback or silent reinterpretation.
 
 Both actor and system-extension consumer classes pass through the same

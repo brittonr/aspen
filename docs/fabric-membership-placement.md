@@ -42,6 +42,13 @@ A pending intent left by a failed or crashed execution is recovered only explici
 
 Quarantine does not brick the role slot: `initialize_quarantine_successor` admits a successor only when the `QuarantineClearance` names the exact quarantined assignment ref and the reconcile ref of its persisted record, and a fence observed through `FencingAuthorityPort` already enforces the successor's advanced epoch and token. The caller does not choose the fence strength: `minimum_quarantine_succession_enforcement` requires a node-local durable fence for a successor on the quarantined owner's node and a quorum-ordered or externally enforced fence for a successor on another node. A fabricated reconciliation ref, an unobservable fence, a fence still at the quarantined owner's epoch and token, or a fence weaker than the derived minimum denies the successor before the role slot changes owner.
 
+### Live mesh membership provider
+
+[`crates/molten-fabric-membership/src/live_mesh/`](../crates/molten-fabric-membership/src/live_mesh/mod.rs) implements [`MeshMembershipProvider`](../crates/molten-fabric-membership/src/live_mesh/provider.rs), separating advisory authenticated Iroh peer probes from Raft-committed authoritative membership and placement epochs:
+
+- **Advisory probes (`SignedPeerProbe`, `AdvisoryProbeObservation`).** Authenticated peer probes verified against `PeerProbeAuthRegistry` ([`auth.rs`](../crates/molten-fabric-membership/src/live_mesh/auth.rs)) update bounded liveness windows (`LivenessWindowConfig`) and emit strictly non-authoritative health/suspicion observations. An advisory probe or `AdvisoryAuthorityClaim` can never mutate authoritative membership, revoke capabilities, or authorize actor placement or failover.
+- **Authoritative epochs (`AuthoritativeMembershipEpoch`, `RaftEpochCommitProof`).** Membership and placement epoch transitions (`EpochTransitionProposal`, [`epoch_commit.rs`](../crates/molten-fabric-membership/src/live_mesh/epoch_commit.rs)) take effect only after a verified Raft commit proof advances the canonical epoch digest. Consumers such as [`ClusterActorRouter`](addressable-actor-runtime.md#generalized-cluster-actor-mesh) read committed epochs exclusively and reject uncommitted advisory placement fail-closed.
+
 ## Drain and replacement
 
 Planned drain first stops new work, then performs an extension-owned handoff or checkpoint when configured, stops the role, and releases the reservation after acknowledgement. Exceeding the grace boundary yields an uncertain forced-release decision.
