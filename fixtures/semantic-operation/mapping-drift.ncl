@@ -6,7 +6,7 @@ let Operation = {
 } in
 {
   schema = "molten.semantic-operation-mapping.v1",
-  kamacite_revision = "d76fe4abe543724d8fc0ac4b362187caf2e27622",
+  kamacite_revision = "e6d6c4cc58702f78b5e178a40d355c22edb86344",
   operation = Operation,
   surfaces = {
     manifest = Operation,

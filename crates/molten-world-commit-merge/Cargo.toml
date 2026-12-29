@@ -12,7 +12,7 @@ molten-core = { path = "../molten-core" }
 molten-node-host = { path = "../molten-node-host" }
 molten-preserves-shell = { path = "../molten-preserves-shell" }
 preserves = "5.0.0-rc.10"
-valence = { git = "https://github.com/OnixResearch/valence.git", rev = "9201074343cd9da0ffaf6ec9db690af5b445d663", package = "valence-core" }
+valence = { git = "https://github.com/OnixResearch/valence.git", rev = "d21f41db12e772a111e276b2aec8ea06a4a1c82b", package = "valence-core" }
 
 [dev-dependencies]
 preserves-schema = "6.0.0-rc.6"

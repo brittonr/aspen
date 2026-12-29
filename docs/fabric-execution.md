@@ -6,7 +6,7 @@ Aspen exposes bounded process execution as one application-owned fabric port. It
 
 ## Component cohort
 
-The live adapter uses `bounded-exec` revision `29dac88ecded94457572db3fdfaaaab95fa91525`.
+The live adapter uses `bounded-exec` revision `36f5a09ae5c2251decee8f86d5c8709eb015ff88`.
 
 Cargo and Nix use the catalog-advertised anonymous GitHub source at that exact pin:
 

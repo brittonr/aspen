@@ -165,7 +165,7 @@ pub fn operation_binding(
 ) -> molten_node_host::error::Result<basalt::ucan::OperationBinding> {
     let profile =
         molten_preserves_shell::record("world-head-mutation-profile-v1", vec![molten_preserves_shell::string(
-            "89675cd4f585f837323c049e4a25f7b94c903038",
+            "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         )]);
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(

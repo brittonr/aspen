@@ -19,7 +19,7 @@
       "license": "AGPL-3.0-or-later",
       "package": "bounded-exec",
       "repository": "https://github.com/OnixResearch/bounded-exec.git",
-      "revision": "29dac88ecded94457572db3fdfaaaab95fa91525"
+      "revision": "36f5a09ae5c2251decee8f86d5c8709eb015ff88"
     },
     "environment_mode": "clear",
     "executable_resolution": "exact-artifact",
@@ -63,7 +63,7 @@
       "license": "AGPL-3.0-or-later",
       "package": "bounded-exec",
       "repository": "https://github.com/OnixResearch/bounded-exec.git",
-      "revision": "29dac88ecded94457572db3fdfaaaab95fa91525"
+      "revision": "36f5a09ae5c2251decee8f86d5c8709eb015ff88"
     },
     "environment_mode": "clear",
     "executable_resolution": "exact-artifact",

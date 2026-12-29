@@ -154,6 +154,7 @@ impl authority::AuthoritySource for Authority {
         basalt::ucan_enforcement::UcanEnforcementBoundaries {
             verification_time: ucan::VerificationTime::from_unix_seconds(150),
             key_resolver: &self.keys,
+            trusted_roots: core::slice::from_ref(&self.issuer),
             proof_store: &PROOFS,
             revocations: &ucan::NoRevocations,
             caveat_policies: &Caveats,

@@ -7,7 +7,7 @@ description = "Canonical bounded-execution fabric port, live process adapter, an
 
 [dependencies]
 blake3 = "1"
-bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "29dac88ecded94457572db3fdfaaaab95fa91525", version = "0.1.0" }
+bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "36f5a09ae5c2251decee8f86d5c8709eb015ff88", version = "0.1.0" }
 molten-core = { path = "../molten-core", default-features = false }
 molten-node-host = { path = "../molten-node-host" }
 molten-preserves-shell = { path = "../molten-preserves-shell" }

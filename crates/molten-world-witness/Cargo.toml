@@ -8,7 +8,7 @@ description = "Independent world-head witness provider boundary, Basalt/UCAN liv
 [dependencies]
 artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
 artifact-auth-ed25519 = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
-basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.1.0" }
 blake3 = "1"
 durable-authority-state-redb = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
 ed25519-dalek = "2.2"
@@ -20,8 +20,8 @@ molten-transport-fabric = { path = "../molten-transport-fabric" }
 molten-world-head = { path = "../molten-world-head" }
 preserves = "5.0.0-rc.10"
 redb = "4.1.0"
-release-channel-index = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
-release-channel-witness = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
+release-channel-index = { git = "https://github.com/OnixResearch/release-channel.git", rev = "0fc7b4d182b8b0ac7847371f1197d2061422b56e", version = "0.1.0" }
+release-channel-witness = { git = "https://github.com/OnixResearch/release-channel.git", rev = "0fc7b4d182b8b0ac7847371f1197d2061422b56e", version = "0.1.0" }
 replay-ledger-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
 revocation-view-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }

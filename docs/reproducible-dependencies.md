@@ -12,7 +12,7 @@ anonymous HTTPS Git endpoint, and the two exact sources without an anonymous
 route ship as [reviewed snapshots](#vendored-exact-sources).
 Bounded Exec uses the catalog-advertised anonymous GitHub source
 `https://github.com/OnixResearch/bounded-exec.git` at unchanged revision
-`29dac88ecded94457572db3fdfaaaab95fa91525` and one matching non-flake input.
+`36f5a09ae5c2251decee8f86d5c8709eb015ff88` and one matching non-flake input.
 Other OnixResearch Cargo sources retain their reviewed pins and immutable
 archive inputs for sandboxed Nix builds.
 
@@ -263,7 +263,7 @@ reviewed release identities.
 ## Canonical Valence migration
 
 Molten consumes `valence-core` from standalone Valence revision
-`9201074343cd9da0ffaf6ec9db690af5b445d663`. This retains the standalone
+`d21f41db12e772a111e276b2aec8ea06a4a1c82b`. This retains the standalone
 identity boundary established by Octet's completed cutover and Valence's archived
 `harden-preserves-integrity-boundaries` change. It also admits actual Octet
 policy-check records as recorded provenance, without admitting them as proof
@@ -296,7 +296,7 @@ per governance tool:
 
 | Tool | Revision | Root consumers |
 | --- | --- | --- |
-| Cairn | `965591480848b144bd7e4e7288d3c17675f2ea31` | `cairn-validator` (strict validation check and app), `cairn-policy/` vendored source, Octet's Cairn input |
+| Cairn | `c1a741fcb3dcf8281479c54c96452ebe2ebee979` | `cairn-validator` (strict validation check and app), `cairn-policy/` vendored source, Octet's Cairn input |
 | Octet | `3f7abb641ee604f54629da415bc7686f89662065` | `octet-toolchain` (dev shell, workspace and startup gates, every `*-octet-deny-all` check, provider catalog, archived Valence-cutover evidence), Cairn's Octet input |
 | ChaosControl | `ec8aa799bad4735bf1028a092ca39feb08fb4bb7` | `chaoscontrol-src`, Cargo `chaoscontrol-snapshot-descriptor` and optional `chaoscontrol-smr` |
 

@@ -1,6 +1,6 @@
 # Cairn policy provenance
 
-The local lifecycle policy is vendored from the reviewed Cairn source revision `965591480848b144bd7e4e7288d3c17675f2ea31`, the same revision as the root flake's `cairn-validator` input (see [single governance pins](../docs/reproducible-dependencies.md#single-governance-pins)).
+The local lifecycle policy is vendored from the reviewed Cairn source revision `c1a741fcb3dcf8281479c54c96452ebe2ebee979`, the same revision as the root flake's `cairn-validator` input (see [single governance pins](../docs/reproducible-dependencies.md#single-governance-pins)).
 
 `contracts.ncl`, `lifecycle-store-contracts.ncl`, `nominal-evidence-identities.ncl`, `structured-lifecycle-contracts.ncl` and every fixture except `fixtures/valid-with-exemption.ncl` are byte-identical to `cairn-policy/` at that revision. `default.ncl` starts from the same revision's copy, with these local ports of Molten's policy content:
 

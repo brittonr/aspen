@@ -6,7 +6,7 @@ Molten owns mutable names for immutable world commits. A branch head does not ch
 
 Molten uses these reviewed sources:
 
-- Choregraph `choregraph-history` from `https://github.com/OnixResearch/choregraph.git` at `318d4932d743fe4a583691efb54c070e351b0c1b`.
+- Choregraph `choregraph-history` from `https://github.com/OnixResearch/choregraph.git` at `bec559fadaffd29a7f4d67d54e300d305d883e22`.
 - Artifact Auth from `https://github.com/OnixResearch/onix-artifact.git` at `5f3962d7471d1547e044f57daeda72f56621fd52`.
 
 Choregraph supplies immutable event graphs and pure generation-fenced branch plans. It does not own Molten branch policy, storage, or authority.
@@ -16,7 +16,7 @@ Artifact Auth verifies exact signer statements under supplied observations. It d
 The independent witness provider is the canonical `OnixResearch/release-channel`
 repository, selected by the user on 2026-10-29 as the dedicated governed owner of
 the shared witness/high-water contract. Molten pins the published immutable
-revision `fa389e19d5c9bd84cd75df914cc5418c70d92bfb` of `release-channel-index`
+revision `0fc7b4d182b8b0ac7847371f1197d2061422b56e` of `release-channel-index`
 and `release-channel-witness` (MIT) in `Cargo.toml`, `Cargo.lock`, `flake.nix`
 and `crate-hashes.json`. The compiled reviewed contract is
 `world_witness::provider::contract` (`release-channel-index-v1`, `MIT`, that

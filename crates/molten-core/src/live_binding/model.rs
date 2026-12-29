@@ -2,7 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 pub const ARTIFACT_BINDING_REVISION: &str = "5f3962d7471d1547e044f57daeda72f56621fd52";
-pub const KAMACITE_SEMANTIC_REVISION: &str = "d76fe4abe543724d8fc0ac4b362187caf2e27622";
+pub const KAMACITE_SEMANTIC_REVISION: &str = "e6d6c4cc58702f78b5e178a40d355c22edb86344";
 pub const ARTIFACT_BINDING_SOURCE: &str = "https://github.com/OnixResearch/onix-artifact.git";
 pub const KAMACITE_SEMANTIC_SOURCE: &str = "https://github.com/OnixResearch/kamacite.git";
 pub const IDENTIFIER_MAXIMUM_BYTES: usize = 256;
@@ -186,23 +186,23 @@ pub enum DeployDiagnostic {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticSurfaceBindings {
-    pub manifest: kamacite_core::Identity,
-    pub handler_binding: kamacite_core::Identity,
-    pub handle: kamacite_core::Identity,
-    pub request: kamacite_core::Identity,
-    pub response: kamacite_core::Identity,
-    pub effect_log: kamacite_core::Identity,
-    pub adapter_import: kamacite_core::Identity,
-    pub remote_execution: kamacite_core::Identity,
-    pub runtime_receipt: kamacite_core::Identity,
-    pub replay_identity: kamacite_core::Identity,
-    pub evaluation_cache_key: kamacite_core::Identity,
-    pub job: kamacite_core::Identity,
-    pub upgrade_check: kamacite_core::Identity,
+    pub manifest: kamacite_core::WireIdentity,
+    pub handler_binding: kamacite_core::WireIdentity,
+    pub handle: kamacite_core::WireIdentity,
+    pub request: kamacite_core::WireIdentity,
+    pub response: kamacite_core::WireIdentity,
+    pub effect_log: kamacite_core::WireIdentity,
+    pub adapter_import: kamacite_core::WireIdentity,
+    pub remote_execution: kamacite_core::WireIdentity,
+    pub runtime_receipt: kamacite_core::WireIdentity,
+    pub replay_identity: kamacite_core::WireIdentity,
+    pub evaluation_cache_key: kamacite_core::WireIdentity,
+    pub job: kamacite_core::WireIdentity,
+    pub upgrade_check: kamacite_core::WireIdentity,
 }
 
 impl SemanticSurfaceBindings {
-    pub fn identities(&self) -> [&kamacite_core::Identity; SEMANTIC_SURFACE_COUNT] {
+    pub fn identities(&self) -> [&kamacite_core::WireIdentity; SEMANTIC_SURFACE_COUNT] {
         [
             &self.manifest,
             &self.handler_binding,
@@ -224,8 +224,8 @@ impl SemanticSurfaceBindings {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticCompatibilityAdmissionInput {
     pub compatibility: kamacite_core::SemanticOperationCompatibility,
-    pub source_operation: kamacite_core::Identity,
-    pub target_operation: kamacite_core::Identity,
+    pub source_operation: kamacite_core::WireIdentity,
+    pub target_operation: kamacite_core::WireIdentity,
     pub context: kamacite_core::CompatibilityContext,
     pub molten_policy_admitted: bool,
     pub capability_admitted: bool,
@@ -235,8 +235,8 @@ pub struct SemanticCompatibilityAdmissionInput {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticCompatibilityAdmission {
-    pub source_operation: kamacite_core::Identity,
-    pub target_operation: kamacite_core::Identity,
+    pub source_operation: kamacite_core::WireIdentity,
+    pub target_operation: kamacite_core::WireIdentity,
     pub context: kamacite_core::CompatibilityContext,
     pub compatibility_admitted: bool,
     pub runtime_authorized_by_identity: bool,
@@ -269,7 +269,7 @@ impl SemanticDerivedKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticDerivedIdentityInput {
     pub kind: SemanticDerivedKind,
-    pub operation: kamacite_core::Identity,
+    pub operation: kamacite_core::WireIdentity,
     pub subject_ref: String,
     pub handler_profile_ref: String,
     pub dependency_closure_ref: String,

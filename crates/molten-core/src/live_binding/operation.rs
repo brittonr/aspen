@@ -11,24 +11,28 @@ fn semantic_error(error: impl core::fmt::Display) -> super::LiveBindingError {
 // r[impl molten.effects.semantic_operation_identity]
 // r[impl molten.effects.semantic_handler_matching]
 pub fn validate_semantic_surfaces(
-    declared_operation: &kamacite_core::Identity,
+    declared_operation: &kamacite_core::WireIdentity,
     surfaces: &super::SemanticSurfaceBindings,
 ) -> Result<(), super::LiveBindingError> {
-    declared_operation
-        .validate_domain(kamacite_core::IdentityDomain::EffectOperation)
-        .map_err(semantic_error)?;
+    let declared =
+        kamacite_core::EffectOperationIdentity::from_wire(declared_operation.clone()).map_err(semantic_error)?;
     for identity in surfaces.identities() {
-        kamacite_core::require_exact_semantic_operation(declared_operation, identity).map_err(semantic_error)?;
+        let surface = kamacite_core::EffectOperationIdentity::from_wire(identity.clone()).map_err(semantic_error)?;
+        kamacite_core::require_exact_semantic_operation(&declared, &surface).map_err(semantic_error)?;
     }
     Ok(())
 }
 
 pub fn validate_exact_handler(
-    requested_operation: &kamacite_core::Identity,
-    handled_operation: &kamacite_core::Identity,
+    requested_operation: &kamacite_core::WireIdentity,
+    handled_operation: &kamacite_core::WireIdentity,
     surfaces: &super::SemanticSurfaceBindings,
 ) -> Result<(), super::LiveBindingError> {
-    kamacite_core::require_exact_semantic_operation(requested_operation, handled_operation).map_err(semantic_error)?;
+    let requested =
+        kamacite_core::EffectOperationIdentity::from_wire(requested_operation.clone()).map_err(semantic_error)?;
+    let handled =
+        kamacite_core::EffectOperationIdentity::from_wire(handled_operation.clone()).map_err(semantic_error)?;
+    kamacite_core::require_exact_semantic_operation(&requested, &handled).map_err(semantic_error)?;
     validate_semantic_surfaces(requested_operation, surfaces)
 }
 
@@ -79,7 +83,7 @@ pub fn admit_directional_compatibility(
 // r[impl molten.effects.semantic_replay_cache_binding]
 pub fn derive_semantic_subject_identity(
     input: &super::SemanticDerivedIdentityInput,
-) -> Result<kamacite_core::Identity, super::LiveBindingError> {
+) -> Result<kamacite_core::WireIdentity, super::LiveBindingError> {
     input
         .operation
         .validate_domain(kamacite_core::IdentityDomain::EffectOperation)
@@ -111,8 +115,8 @@ pub fn derive_semantic_subject_identity(
 }
 
 pub fn diagnose_semantic_mismatch(
-    requested_operation: &kamacite_core::Identity,
-    handled_operation: &kamacite_core::Identity,
+    requested_operation: &kamacite_core::WireIdentity,
+    handled_operation: &kamacite_core::WireIdentity,
 ) -> Vec<super::DeployDiagnostic> {
     if requested_operation == handled_operation {
         Vec::new()

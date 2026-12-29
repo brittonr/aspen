@@ -1,12 +1,12 @@
 {
-  "https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg=",
-  "https://github.com/OnixResearch/bounded-exec.git?rev=29dac88ecded94457572db3fdfaaaab95fa91525#bounded-exec@0.1.0": "sha256-BVmqyUYyoNpY6LfOABxwPO3DY88ZtXeKNg3TPoGCcL0=",
-  "https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-core@0.1.0": "sha256-KK5bBPW77NuLA5lIno+YN0kf3HhArkQCTZ2itcAd9cM=",
-  "https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#kamacite-core@0.1.0": "sha256-Z6+dLkP2cziybjrAiRznP1cHUASyekhOwGl5ErWzZJc=",
-  "https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#crunch-wasm-component-core@0.1.0": "sha256-r8+7Je1MVAug312B2mrgLkjOXgd3dApvFImpJMgesrw=",
+  "https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA=",
+  "https://github.com/OnixResearch/bounded-exec.git?rev=36f5a09ae5c2251decee8f86d5c8709eb015ff88#bounded-exec@0.1.0": "sha256-dakf2Efg0nQd0btEZeQFYVRR0u4OBPH2iC/gqRcJU/M=",
+  "https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-core@0.1.0": "sha256-hlQsje8YsX1DrVESciMKDbmfrQFMJ767MgDXl1a5wDM=",
+  "https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U=",
+  "https://github.com/OnixResearch/mantle.git?rev=f272cd976ff4816a4faaebdc0dcfc02ae6408644#crunch-wasm-component-core@0.1.0": "sha256-h4A+mGvV3aSM8ll8V6WQUe/pY18D1El0qxIi4pmqd48=",
   "https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0": "sha256-Xr7ocFkPN15XYb6NA4bv3I9Q42NvoSYtXWfsrj7I3WY=",
-  "https://github.com/OnixResearch/release-channel.git?rev=fa389e19d5c9bd84cd75df914cc5418c70d92bfb#release-channel-index@0.1.0": "sha256-lEvpPJVCTFyUpavvAPJh6tVfg0dJx0eeq3MGIGAEOuA=",
-  "https://github.com/OnixResearch/valence.git?rev=9201074343cd9da0ffaf6ec9db690af5b445d663#valence-core@0.1.0": "sha256-Ruxx4JYnVIb0uJna6I//h/aW4oD/NoLB22BX/2MBMj8=",
+  "https://github.com/OnixResearch/release-channel.git?rev=0fc7b4d182b8b0ac7847371f1197d2061422b56e#release-channel-index@0.1.0": "sha256-c6HYT7I66AOeZDzk3CVL6Gi9IgajWFcMca+flzb92iM=",
+  "https://github.com/OnixResearch/valence.git?rev=d21f41db12e772a111e276b2aec8ea06a4a1c82b#valence-core@0.1.0": "sha256-OgVWMbTFKaGn78amV4Gc5B3MdOcpRcP2jcRb8ZphQ7U=",
   "https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#chaoscontrol-smr@0.1.0": "sha256-BE2LOEEOiKEtMbttrpR4qRRh00eFlBlGL45E7epz5VE=",
   "https://github.com/gattaca-com/flux?rev=2a1916465ae6649aebef3758233cfea98e5d33db#flux-communication@0.1.3": "sha256-1ZBLORVsTtOXmOWdcfkQZJ/k3Ss+KJY3BMFBJwiSQDE=",
   "https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12": "sha256-WG4R0ahvNcPQ/uOlGnAJf9QFcZ6SYPsfI+Y9rBzorrI=",
@@ -21,6 +21,7 @@
   "https://seed.radicle.garden/z4ARxEt93T6gJTrTZpUyKHMAemPiv.git?rev=5abc2b93e0f288aba251a0750ce2d716eb9757fc#bounded-http@0.1.0": "sha256-FlNyGeN9Bo6/Dv/YqisN+5XSNerpUHM2+6jqHvxYlsA=",
   "https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=eb2bd3441753af97bfcb247cef7cc22d72675b62#transactional-reconciliation-core@0.1.0": "sha256-xkZ79TBbTHfjj8jM1b4+F3k2MdtkQ9TUGBinmNOpdKY=",
   "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git?rev=2562c8aa38a034061f9af9f3e17280494a5b8de2#schema-identity-conformance@0.1.0": "sha256-gRrLAZUz+NE17zrRLSkxKMlwOwltF4yvCK0W++V63u0=",
+  "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=17a083188d360e09d0eb03b170b72a27a0977d88#content-identity-core@0.1.0": "sha256-A2oo93c3rYv/J3VXviVAR972/iAT3Pdw5ydMlxb0DB4=",
   "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=7f55597b5dc879b7601856e8d7fd0dbacaa2a498#content-identity-core@0.1.0": "sha256-dwcdRV9LBJEczU9fLN6AYT7cpLcke3auJa7ffPHmoyc=",
-  "https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-cap@0.1.0": "sha256-ZS8gQ8abQk5Pstm0VuQiGMmOrZUsK3TIJ3SItgwGoEY="
+  "https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-cap@0.1.0": "sha256-K6WTJZFd9w9HeEQxmjaygb5CTaGovOvp6Bt81aRNZu4="
 }

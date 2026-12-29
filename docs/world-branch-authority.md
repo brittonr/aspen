@@ -4,7 +4,7 @@ Molten treats branch authority as current runtime state. A world commit can stor
 
 ## Ownership
 
-Basalt revision `89675cd4f585f837323c049e4a25f7b94c903038` owns the portable policy classes and obligations.
+Basalt revision `187c1626e04d537e93447d7c4f3ac4b394af7d7e` owns the portable policy classes and obligations.
 
 Molten owns these actions:
 

@@ -8,10 +8,10 @@
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "aca3553a93ca9f2c471a5a4583eda045b64e1a74ec3f5af0393f6b7bd4a11520",
-  "inputsHash": "c4e95905ebb63cd8cd7707691d4023f83a40ce26bbbca68fcc136cc806b50375",
+  "cargoLockHash": "2ee962c3086ece53e34b95a79f9d2c3ce8f73b065fe2006018b01e0e62fdfc91",
+  "inputsHash": "28f65fdcec71c99aba9e9481165cdd22a4c883e1bd9e88636f9a1ade2fcc7ee7",
   "crates": {
-    "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
+    "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
       "version": "0.1.0",
       "edition": "2024",
@@ -19,11 +19,13 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/basalt.git",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
-        "sha256": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg="
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
+        "sha256": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA="
       },
       "features": [
-        "default"
+        "default",
+        "durable-authority",
+        "oidc-exchange"
       ],
       "dependencies": [
         {
@@ -39,12 +41,12 @@
           "externCrateName": "bounded_http"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iddqd@0.4.5",
-          "externCrateName": "iddqd"
+          "packageId": "git+https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=17a083188d360e09d0eb03b170b72a27a0977d88#content-identity-core@0.1.0",
+          "externCrateName": "content_identity_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#jsonwebtoken@11.0.0",
-          "externCrateName": "jsonwebtoken"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iddqd@0.4.5",
+          "externCrateName": "iddqd"
         },
         {
           "packageId": "git+https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git?rev=a0de79303f3f45c18a34fff535b690a85cb3cf59#replay-ledger-core@0.1.0",
@@ -53,6 +55,10 @@
         {
           "packageId": "git+https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git?rev=a0de79303f3f45c18a34fff535b690a85cb3cf59#revocation-view-core@0.1.0",
           "externCrateName": "revocation_view_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ring@0.17.14",
+          "externCrateName": "ring"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#secretspec@0.17.0",
@@ -71,15 +77,15 @@
           "externCrateName": "snafu"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan@0.1.0",
           "externCrateName": "ucan"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan-core@0.1.0",
           "externCrateName": "ucan_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan-nostr@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan-nostr@0.1.0",
           "externCrateName": "ucan_nostr"
         }
       ],
@@ -98,7 +104,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "https://github.com/OnixResearch/basalt"
     },
-    "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan-core@0.1.0": {
+    "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan-core@0.1.0": {
       "crateName": "ucan-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -106,9 +112,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/basalt.git",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "subDir": "vendor/ucan/crates/ucan-core",
-        "sha256": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg="
+        "sha256": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA="
       },
       "features": [
         "peer-auth",
@@ -146,7 +152,7 @@
       "license": "MPL-2.0",
       "repository": "https://github.com/OnixResearch/ucan"
     },
-    "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan-nostr@0.1.0": {
+    "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan-nostr@0.1.0": {
       "crateName": "ucan-nostr",
       "version": "0.1.0",
       "edition": "2024",
@@ -154,9 +160,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/basalt.git",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "subDir": "vendor/ucan/crates/ucan-nostr",
-        "sha256": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg="
+        "sha256": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA="
       },
       "features": [],
       "dependencies": [
@@ -165,7 +171,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#k256@0.13.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#k256@0.14.0",
           "externCrateName": "k256"
         },
         {
@@ -195,7 +201,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "https://github.com/OnixResearch/ucan"
     },
-    "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan@0.1.0": {
+    "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan@0.1.0": {
       "crateName": "ucan",
       "version": "0.1.0",
       "edition": "2024",
@@ -203,11 +209,13 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/basalt.git",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "subDir": "vendor/ucan",
-        "sha256": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg="
+        "sha256": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA="
       },
-      "features": [],
+      "features": [
+        "durable-authority"
+      ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
@@ -246,11 +254,11 @@
           "externCrateName": "snafu"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#ucan-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#ucan-core@0.1.0",
           "externCrateName": "ucan_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#verified-logic@0.2.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#verified-logic@0.2.0",
           "externCrateName": "verified_logic"
         },
         {
@@ -272,7 +280,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "https://github.com/OnixResearch/ucan"
     },
-    "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#verified-logic@0.2.0": {
+    "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#verified-logic@0.2.0": {
       "crateName": "verified-logic",
       "version": "0.2.0",
       "edition": "2024",
@@ -280,9 +288,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/basalt.git",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "subDir": "vendor/ucan/vendor/verified-logic",
-        "sha256": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg="
+        "sha256": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA="
       },
       "features": [
         "default"
@@ -340,7 +348,7 @@
       "license": "MPL-2.0",
       "repository": "https://github.com/OnixResearch/trellis"
     },
-    "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
+    "git+https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
       "version": "0.1.0",
       "edition": "2024",
@@ -348,9 +356,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/choregraph.git",
-        "rev": "318d4932d743fe4a583691efb54c070e351b0c1b",
+        "rev": "bec559fadaffd29a7f4d67d54e300d305d883e22",
         "subDir": "crates/choregraph-history",
-        "sha256": "sha256-KK5bBPW77NuLA5lIno+YN0kf3HhArkQCTZ2itcAd9cM="
+        "sha256": "sha256-hlQsje8YsX1DrVESciMKDbmfrQFMJ767MgDXl1a5wDM="
       },
       "features": [],
       "dependencies": [
@@ -372,7 +380,7 @@
       "description": "Pure no-std immutable branchable event history for Choregraph consumers.",
       "license": "AGPL-3.0-or-later"
     },
-    "git+https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#kamacite-core@0.1.0": {
+    "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0": {
       "crateName": "kamacite-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -380,11 +388,14 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/kamacite.git",
-        "rev": "d76fe4abe543724d8fc0ac4b362187caf2e27622",
+        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
         "subDir": "crates/kamacite-core",
-        "sha256": "sha256-Z6+dLkP2cziybjrAiRznP1cHUASyekhOwGl5ErWzZJc="
+        "sha256": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U="
       },
-      "features": [],
+      "features": [
+        "default",
+        "std"
+      ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
@@ -754,6 +765,42 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git"
     },
+    "git+https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=17a083188d360e09d0eb03b170b72a27a0977d88#content-identity-core@0.1.0": {
+      "crateName": "content-identity-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git",
+        "rev": "17a083188d360e09d0eb03b170b72a27a0977d88",
+        "sha256": "sha256-A2oo93c3rYv/J3VXviVAR972/iAT3Pdw5ydMlxb0DB4="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Product-neutral BLAKE3 identity framing based on Lattice encoding",
+      "license": "MIT",
+      "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
+    },
     "git+https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=7f55597b5dc879b7601856e8d7fd0dbacaa2a498#content-identity-core@0.1.0": {
       "crateName": "content-identity-core",
       "version": "0.1.0",
@@ -813,7 +860,7 @@
           "externCrateName": "artifact_binding_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0",
           "externCrateName": "basalt"
         },
         {
@@ -821,7 +868,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-history@0.1.0",
           "externCrateName": "choregraph_history"
         },
         {
@@ -829,7 +876,7 @@
           "externCrateName": "content_identity_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#kamacite-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0",
           "externCrateName": "kamacite_core"
         },
         {
@@ -1414,11 +1461,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/backtrace-rs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#base16ct@0.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#base16ct@1.0.0": {
       "crateName": "base16ct",
-      "version": "0.2.0",
-      "edition": "2021",
-      "sha256": "4c7f02d4ea65f2c1853089ffd8d2787bdbc63de2f0d29dedbcf8ccdfa0ccd4cf",
+      "version": "1.0.0",
+      "edition": "2024",
+      "sha256": "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6",
       "source": {
         "type": "crates-io"
       },
@@ -1440,8 +1487,9 @@
         "RustCrypto Developers"
       ],
       "description": "Pure Rust implementation of Base16 a.k.a hexadecimal (RFC 4648) which avoids any usages of data-dependent branches/LUTs and thereby provides portable 'best effort' constant-time operation and embedded-friendly no_std support ",
+      "homepage": "https://github.com/RustCrypto/formats/tree/master/base16ct",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/base16ct"
+      "repository": "https://github.com/RustCrypto/formats"
     },
     "registry+https://github.com/rust-lang/crates.io-index#base64@0.13.1": {
       "crateName": "base64",
@@ -1591,7 +1639,6 @@
       },
       "features": [
         "default",
-        "pure",
         "std"
       ],
       "dependencies": [
@@ -1668,6 +1715,38 @@
         "RustCrypto Developers"
       ],
       "description": "Buffer type for block processing of data",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/utils"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.12.0": {
+      "crateName": "block-buffer",
+      "version": "0.12.0",
+      "edition": "2024",
+      "sha256": "cdd35008169921d80bc60d3d0ab416eecb028c4cd653352907921d95084790be",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Buffer types for block processing of data",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/utils"
     },
@@ -1951,6 +2030,33 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/clap-rs/clap"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#cmov@0.5.4": {
+      "crateName": "cmov",
+      "version": "0.5.4",
+      "edition": "2024",
+      "sha256": "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Conditional move CPU intrinsics which are guaranteed on major platforms (ARM32/ARM64, x86/x86_64, RISC-V) to execute in constant-time and not be rewritten as branches by the compiler. Provides wrappers for the CMOV family of instructions on x86/x86_64 and CSEL on AArch64, along with a portable 'best-effort' pure Rust fallback implementation. ",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/utils"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#colorchoice@1.0.5": {
       "crateName": "colorchoice",
       "version": "1.0.5",
@@ -2002,6 +2108,34 @@
       "homepage": "https://github.com/mackwic/colored",
       "license": "MPL-2.0",
       "repository": "https://github.com/mackwic/colored"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.10.2": {
+      "crateName": "const-oid",
+      "version": "0.10.2",
+      "edition": "2024",
+      "sha256": "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Const-friendly implementation of the ISO/IEC Object Identifier (OID) standard as defined in ITU X.660, with support for BER/DER encoding/decoding as well as heapless no_std (i.e. embedded) support ",
+      "homepage": "https://github.com/RustCrypto/formats/tree/master/const-oid",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/formats"
     },
     "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.9.6": {
       "crateName": "const-oid",
@@ -2090,6 +2224,33 @@
       "description": "Convert strings into any case",
       "license": "MIT",
       "repository": "https://github.com/rutrum/convert-case"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#cpubits@0.1.1": {
+      "crateName": "cpubits",
+      "version": "0.1.1",
+      "edition": "2024",
+      "sha256": "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Compile-time detection heuristics for the optimal word size to use for the target CPU, which in some cases may differ from its address size a.k.a. `target_pointer_width`. Implemented as `macro_rules!` ",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/utils"
     },
     "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.2.17": {
       "crateName": "cpufeatures",
@@ -2247,26 +2408,44 @@
       "license": "MIT",
       "repository": "https://github.com/crossterm-rs/crossterm"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#crypto-bigint@0.5.5": {
+    "registry+https://github.com/rust-lang/crates.io-index#crypto-bigint@0.7.12": {
       "crateName": "crypto-bigint",
-      "version": "0.5.5",
-      "edition": "2021",
-      "sha256": "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76",
+      "version": "0.7.12",
+      "edition": "2024",
+      "sha256": "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd",
       "source": {
         "type": "crates-io"
       },
       "features": [
-        "generic-array",
+        "getrandom",
+        "hybrid-array",
         "rand_core",
+        "subtle",
         "zeroize"
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
-          "externCrateName": "generic_array"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpubits@0.1.1",
+          "externCrateName": "cpubits"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.6.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ctutils@0.4.9",
+          "externCrateName": "ctutils"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.2",
+          "externCrateName": "getrandom"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
+          "externCrateName": "num_traits"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
           "externCrateName": "rand_core"
         },
         {
@@ -2291,7 +2470,7 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "Pure Rust implementation of a big integer library which has been designed from the ground-up for use in cryptographic applications. Provides constant-time, no_std-friendly implementations of modern formulas using const generics. ",
+      "description": "Pure Rust implementation of a big integer library which has been designed from the ground-up for use in cryptographic applications. Provides constant-time, `no_std`/`no_alloc`-friendly implementations of modern formulas using const generics. Also includes optional support for heap-backed integers. ",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/crypto-bigint"
     },
@@ -2332,6 +2511,87 @@
       "description": "Common cryptographic traits",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/traits"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2": {
+      "crateName": "crypto-common",
+      "version": "0.2.2",
+      "edition": "2024",
+      "sha256": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "getrandom",
+        "rand_core"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.2",
+          "externCrateName": "getrandom"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
+          "externCrateName": "rand_core"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Common traits used by cryptographic algorithms",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/traits"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#ctutils@0.4.9": {
+      "crateName": "ctutils",
+      "version": "0.4.9",
+      "edition": "2024",
+      "sha256": "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "subtle"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cmov@0.5.4",
+          "externCrateName": "cmov"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
+          "externCrateName": "subtle"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Constant-time utility library with selection and equality testing support targeting cryptographic applications. Supports `const fn` where appropriate. Built on the `cmov` crate which provides architecture-specific predication intrinsics. Heavily inspired by the `subtle` crate. ",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/utils"
     },
     "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek-derive@0.1.1": {
       "crateName": "curve25519-dalek-derive",
@@ -2511,6 +2771,48 @@
       "description": "Pure Rust embedded-friendly implementation of the Distinguished Encoding Rules (DER) for Abstract Syntax Notation One (ASN.1) as described in ITU X.690 with full support for heapless no_std targets ",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/formats/tree/master/der"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#der@0.8.0": {
+      "crateName": "der",
+      "version": "0.8.0",
+      "edition": "2024",
+      "sha256": "71fd89660b2dc699704064e59e9dba0147b903e85319429e131620d022be411b",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "alloc",
+        "oid",
+        "std",
+        "zeroize"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.10.2",
+          "externCrateName": "const_oid"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Pure Rust embedded-friendly implementation of the Distinguished Encoding Rules (DER) for Abstract Syntax Notation One (ASN.1) as described in ITU X.690 with full support for heapless `no_std`/`no_alloc` targets ",
+      "homepage": "https://github.com/RustCrypto/formats/tree/master/der",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/formats"
     },
     "registry+https://github.com/rust-lang/crates.io-index#derive_more-impl@2.1.1": {
       "crateName": "derive_more-impl",
@@ -2912,6 +3214,50 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/traits"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3": {
+      "crateName": "digest",
+      "version": "0.11.3",
+      "edition": "2024",
+      "sha256": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "block-api",
+        "default",
+        "oid"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.12.0",
+          "externCrateName": "block_buffer"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.10.2",
+          "externCrateName": "const_oid"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2",
+          "externCrateName": "common"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Traits for cryptographic hash functions and message authentication codes",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/traits"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#displaydoc@0.2.5": {
       "crateName": "displaydoc",
       "version": "0.2.5",
@@ -3077,52 +3423,46 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/dtolnay/dyn-clone"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.16.9": {
+    "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.17.1": {
       "crateName": "ecdsa",
-      "version": "0.16.9",
-      "edition": "2021",
-      "sha256": "ee27f32b5c5292967d2d4a9d7f1e0b0aed2c15daded5a60300e4abb9d8020bca",
+      "version": "0.17.1",
+      "edition": "2024",
+      "sha256": "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53",
       "source": {
         "type": "crates-io"
       },
       "features": [
         "alloc",
-        "arithmetic",
         "der",
         "digest",
-        "hazmat",
-        "pem",
-        "pkcs8",
-        "rfc6979",
-        "signing",
+        "getrandom",
         "spki",
-        "std",
-        "verifying"
+        "std"
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#der@0.7.10",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#der@0.8.0",
           "externCrateName": "der"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
           "externCrateName": "digest"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.14.3",
           "externCrateName": "elliptic_curve"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rfc6979@0.4.0",
-          "externCrateName": "rfc6979"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@3.0.0",
           "externCrateName": "signature"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#spki@0.7.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#spki@0.8.0",
           "externCrateName": "spki"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
         }
       ],
       "buildDependencies": [],
@@ -3138,9 +3478,10 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "Pure Rust implementation of the Elliptic Curve Digital Signature Algorithm (ECDSA) as specified in FIPS 186-4 (Digital Signature Standard), providing RFC6979 deterministic signatures as well as support for added entropy ",
+      "description": "Pure Rust implementation of the Elliptic Curve Digital Signature Algorithm (ECDSA) as specified in FIPS 186-4 (Digital Signature Standard), implemented generically over elliptic curves, providing RFC6979 deterministic signing support as well as randomized signatures and signature verification ",
+      "homepage": "https://github.com/RustCrypto/signatures/tree/master/ecdsa",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/signatures/tree/master/ecdsa"
+      "repository": "https://github.com/RustCrypto/signatures"
     },
     "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0": {
       "crateName": "ed25519-dalek",
@@ -3154,7 +3495,6 @@
         "alloc",
         "default",
         "fast",
-        "pkcs8",
         "rand_core",
         "std",
         "zeroize"
@@ -3215,14 +3555,9 @@
       },
       "features": [
         "alloc",
-        "pkcs8",
         "std"
       ],
       "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pkcs8@0.10.2",
-          "externCrateName": "pkcs8"
-        },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0",
           "externCrateName": "signature"
@@ -3245,11 +3580,11 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/signatures/tree/master/ed25519"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8": {
+    "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.14.3": {
       "crateName": "elliptic-curve",
-      "version": "0.13.8",
-      "edition": "2021",
-      "sha256": "b5e6043086bf7973472e0c7dff2142ea0b680d30e18d9cc40f267efbf222bd47",
+      "version": "0.14.3",
+      "edition": "2024",
+      "sha256": "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c",
       "source": {
         "type": "crates-io"
       },
@@ -3257,58 +3592,47 @@
         "alloc",
         "arithmetic",
         "digest",
-        "ecdh",
         "ff",
+        "getrandom",
         "group",
-        "hazmat",
-        "pem",
-        "pkcs8",
         "sec1",
         "std"
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base16ct@0.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base16ct@1.0.0",
           "externCrateName": "base16ct"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-bigint@0.5.5",
-          "externCrateName": "crypto_bigint"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-bigint@0.7.12",
+          "externCrateName": "bigint"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2",
+          "externCrateName": "common"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
           "externCrateName": "digest"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.13.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.14.0",
           "externCrateName": "ff"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
-          "externCrateName": "generic_array"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#group@0.13.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#group@0.14.0",
           "externCrateName": "group"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hkdf@0.12.4",
-          "externCrateName": "hkdf"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "array"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pem-rfc7468@0.7.0",
-          "externCrateName": "pem_rfc7468"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pkcs8@0.10.2",
-          "externCrateName": "pkcs8"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.6.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
           "externCrateName": "rand_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sec1@0.7.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sec1@0.8.1",
           "externCrateName": "sec1"
         },
         {
@@ -3333,9 +3657,9 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "General purpose Elliptic Curve Cryptography (ECC) support, including types and traits for representing various elliptic curve forms, scalars, points, and public/secret keys composed thereof. ",
+      "description": "General purpose Elliptic Curve Cryptography (ECC) support, including traits and generic types for representing various elliptic curve forms, scalars, points, and public/secret keys composed thereof. ",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/traits/tree/master/elliptic-curve"
+      "repository": "https://github.com/RustCrypto/traits"
     },
     "registry+https://github.com/rust-lang/crates.io-index#equivalent@1.0.2": {
       "crateName": "equivalent",
@@ -3458,11 +3782,11 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/smol-rs/fastrand"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#ff@0.13.1": {
+    "registry+https://github.com/rust-lang/crates.io-index#ff@0.14.0": {
       "crateName": "ff",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "edition": "2021",
-      "sha256": "c0b50bfb653653f9ca9095b427bed08ab8d75a137839d9ad64eb11810d5b6393",
+      "sha256": "a1f686ab92a9fb0eaf188f6c6c87b89490baa6fdb0db4544ba4dc47f7942489f",
       "source": {
         "type": "crates-io"
       },
@@ -3471,7 +3795,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.6.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
           "externCrateName": "rand_core"
         },
         {
@@ -3680,17 +4004,12 @@
         "type": "crates-io"
       },
       "features": [
-        "more_lengths",
-        "zeroize"
+        "more_lengths"
       ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#typenum@1.20.0",
           "externCrateName": "typenum"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
-          "externCrateName": "zeroize"
         }
       ],
       "buildDependencies": [
@@ -3800,7 +4119,9 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [],
+      "features": [
+        "sys_rng"
+      ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.4",
@@ -3809,6 +4130,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
+          "externCrateName": "rand_core"
         }
       ],
       "buildDependencies": [],
@@ -3855,11 +4180,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/gimli-rs/gimli"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#group@0.13.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#group@0.14.0": {
       "crateName": "group",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "edition": "2021",
-      "sha256": "f0f9ef7462f7c099f518d754361858f86d8a07af53ba9af0fe635bbccb151a63",
+      "sha256": "7fd1a1c7a5206c5b7a3f5a0d7ccd3ff85d0c8f5133d62a02680255b0004af5f4",
       "source": {
         "type": "crates-io"
       },
@@ -3868,11 +4193,11 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.13.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.14.0",
           "externCrateName": "ff"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.6.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
           "externCrateName": "rand_core"
         },
         {
@@ -4011,39 +4336,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/withoutboats/heck"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#hkdf@0.12.4": {
-      "crateName": "hkdf",
-      "version": "0.12.4",
-      "edition": "2018",
-      "sha256": "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hmac@0.12.1",
-          "externCrateName": "hmac"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "RustCrypto Developers"
-      ],
-      "description": "HMAC-based Extract-and-Expand Key Derivation Function (HKDF)",
-      "homepage": "https://github.com/RustCrypto/KDFs/",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/RustCrypto/KDFs/"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#hmac@0.12.1": {
       "crateName": "hmac",
       "version": "0.12.1",
@@ -4052,9 +4344,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "reset"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
@@ -4107,6 +4397,50 @@
       "description": "A tiny, safe, speedy, zero-copy HTTP/1.x parser.",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/seanmonstar/httparse"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16": {
+      "crateName": "hybrid-array",
+      "version": "0.4.16",
+      "edition": "2024",
+      "sha256": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "alloc",
+        "subtle",
+        "zeroize"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
+          "externCrateName": "subtle"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#typenum@1.20.0",
+          "externCrateName": "typenum"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Hybrid typenum-based and const generic array types designed to provide the flexibility of typenum-based expressions while also allowing interoperability and a transition path to const generics ",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hybrid-array"
     },
     "registry+https://github.com/rust-lang/crates.io-index#icu_collections@2.2.0": {
       "crateName": "icu_collections",
@@ -4847,90 +5181,11 @@
       "license": "Unlicense OR MIT",
       "repository": "https://github.com/BurntSushi/jiff"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#jsonwebtoken@11.0.0": {
-      "crateName": "jsonwebtoken",
-      "version": "11.0.0",
-      "edition": "2024",
-      "sha256": "881733cbc631fc9e472e24447ce32a64bedf2da498d6d8570b08edc87de71f65",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "rust_crypto"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
-          "externCrateName": "base64"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
-          "externCrateName": "ed25519_dalek"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hmac@0.12.1",
-          "externCrateName": "hmac"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#p256@0.13.2",
-          "externCrateName": "p256"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#p384@0.13.1",
-          "externCrateName": "p384"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.8.6",
-          "externCrateName": "rand"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rsa@0.9.10",
-          "externCrateName": "rsa"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
-          "externCrateName": "serde_json"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
-          "externCrateName": "sha2"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0",
-          "externCrateName": "signature"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
-          "externCrateName": "zeroize"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Vincent Prouillet <hello@vincentprouillet.com>"
-      ],
-      "description": "Create and decode JWTs in a strongly typed way.",
-      "homepage": "https://github.com/Keats/jsonwebtoken",
-      "license": "MIT",
-      "repository": "https://github.com/Keats/jsonwebtoken"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#k256@0.13.4": {
+    "registry+https://github.com/rust-lang/crates.io-index#k256@0.14.0": {
       "crateName": "k256",
-      "version": "0.13.4",
-      "edition": "2021",
-      "sha256": "f6e3919bbaa2945715f0bb6d3934a173d1e9a59ac23767fbaaef277265a7411b",
+      "version": "0.14.0",
+      "edition": "2024",
+      "sha256": "93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8",
       "source": {
         "type": "crates-io"
       },
@@ -4939,6 +5194,7 @@
         "arithmetic",
         "digest",
         "ecdsa-core",
+        "getrandom",
         "schnorr",
         "sha2",
         "sha256",
@@ -4947,24 +5203,32 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.4",
-          "externCrateName": "cfg_if"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpubits@0.1.1",
+          "externCrateName": "cpubits"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.16.9",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.17.1",
           "externCrateName": "ecdsa_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.14.3",
           "externCrateName": "elliptic_curve"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#primeorder@0.14.0",
+          "externCrateName": "primeorder"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.0",
           "externCrateName": "sha2"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@3.0.0",
           "externCrateName": "signature"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#wnaf@0.14.1",
+          "externCrateName": "wnaf"
         }
       ],
       "buildDependencies": [],
@@ -4981,8 +5245,9 @@
         "RustCrypto Developers"
       ],
       "description": "secp256k1 elliptic curve library written in pure Rust with support for ECDSA signing/verification/public-key recovery, Taproot Schnorr signatures (BIP340), Elliptic Curve Diffie-Hellman (ECDH), and general-purpose secp256k1 elliptic curve group operations which can be used to implement arbitrary protocols ",
+      "homepage": "https://github.com/RustCrypto/elliptic-curves/tree/master/k256",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/elliptic-curves/tree/master/k256"
+      "repository": "https://github.com/RustCrypto/elliptic-curves"
     },
     "registry+https://github.com/rust-lang/crates.io-index#lazy_static@1.5.0": {
       "crateName": "lazy_static",
@@ -5875,120 +6140,6 @@
       "license": "MIT",
       "repository": "https://github.com/owo-colors/owo-colors"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#p256@0.13.2": {
-      "crateName": "p256",
-      "version": "0.13.2",
-      "edition": "2021",
-      "sha256": "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "alloc",
-        "arithmetic",
-        "default",
-        "digest",
-        "ecdsa",
-        "ecdsa-core",
-        "pem",
-        "pkcs8",
-        "sha2",
-        "sha256",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.16.9",
-          "externCrateName": "ecdsa_core"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8",
-          "externCrateName": "elliptic_curve"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#primeorder@0.13.6",
-          "externCrateName": "primeorder"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
-          "externCrateName": "sha2"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "RustCrypto Developers"
-      ],
-      "description": "Pure Rust implementation of the NIST P-256 (a.k.a. secp256r1, prime256v1) elliptic curve as defined in SP 800-186, with support for ECDH, ECDSA signing/verification, and general purpose curve arithmetic ",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/elliptic-curves/tree/master/p256"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#p384@0.13.1": {
-      "crateName": "p384",
-      "version": "0.13.1",
-      "edition": "2021",
-      "sha256": "fe42f1670a52a47d448f14b6a5c61dd78fce51856e68edaa38f7ae3a46b8d6b6",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "alloc",
-        "arithmetic",
-        "default",
-        "digest",
-        "ecdh",
-        "ecdsa",
-        "ecdsa-core",
-        "pem",
-        "pkcs8",
-        "sha2",
-        "sha384",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ecdsa@0.16.9",
-          "externCrateName": "ecdsa_core"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8",
-          "externCrateName": "elliptic_curve"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#primeorder@0.13.6",
-          "externCrateName": "primeorder"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
-          "externCrateName": "sha2"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "RustCrypto Developers",
-        "Frank Denis <github@pureftpd.org>"
-      ],
-      "description": "Pure Rust implementation of the NIST P-384 (a.k.a. secp384r1) elliptic curve as defined in SP 800-186 with support for ECDH, ECDSA signing/verification, and general purpose curve arithmetic support. ",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/elliptic-curves/tree/master/p384"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#parking_lot@0.12.5": {
       "crateName": "parking_lot",
       "version": "0.12.5",
@@ -6379,19 +6530,83 @@
       "license": "Apache-2.0",
       "repository": "https://gitlab.com/preserves/preserves-rs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#primeorder@0.13.6": {
-      "crateName": "primeorder",
-      "version": "0.13.6",
-      "edition": "2021",
-      "sha256": "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6",
+    "registry+https://github.com/rust-lang/crates.io-index#primefield@0.14.0": {
+      "crateName": "primefield",
+      "version": "0.14.0",
+      "edition": "2024",
+      "sha256": "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.13.8",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-bigint@0.7.12",
+          "externCrateName": "bigint"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2",
+          "externCrateName": "common"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.14.0",
+          "externCrateName": "ff"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
+          "externCrateName": "rand_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
+          "externCrateName": "subtle"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Generic implementation of prime fields built on `crypto-bigint`, along with macros for writing field element newtypes including ones with formally verified arithmetic using `fiat-crypto` ",
+      "homepage": "https://github.com/RustCrypto/elliptic-curves/tree/master/primefield",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/elliptic-curves"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#primeorder@0.14.0": {
+      "crateName": "primeorder",
+      "version": "0.14.0",
+      "edition": "2024",
+      "sha256": "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "alloc",
+        "std"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#elliptic-curve@0.14.3",
           "externCrateName": "elliptic_curve"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#primefield@0.14.0",
+          "externCrateName": "primefield"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#wnaf@0.14.1",
+          "externCrateName": "wnaf"
         }
       ],
       "buildDependencies": [],
@@ -6408,8 +6623,9 @@
         "RustCrypto Developers"
       ],
       "description": "Pure Rust implementation of complete addition formulas for prime order elliptic curves (Renes-Costello-Batina 2015). Generic over field elements and curve equation coefficients ",
+      "homepage": "https://github.com/RustCrypto/elliptic-curves/tree/master/primeorder",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/elliptic-curves/tree/master/primeorder"
+      "repository": "https://github.com/RustCrypto/elliptic-curves"
     },
     "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.106": {
       "crateName": "proc-macro2",
@@ -6492,18 +6708,10 @@
         "type": "crates-io"
       },
       "features": [
-        "alloc",
-        "getrandom",
-        "libc",
         "rand_chacha",
-        "std",
         "std_rng"
       ],
       "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
-          "externCrateName": "libc"
-        },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_chacha@0.3.1",
           "externCrateName": "rand_chacha"
@@ -6586,9 +6794,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "std"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#ppv-lite86@0.2.21",
@@ -6659,6 +6865,34 @@
       "homepage": "https://rust-random.github.io/book",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-random/rand"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1": {
+      "crateName": "rand_core",
+      "version": "0.10.1",
+      "edition": "2024",
+      "sha256": "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "The Rand Project Developers"
+      ],
+      "description": "Core random number generation traits and tools for implementation.",
+      "homepage": "https://rust-random.github.io/book",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-random/rand_core"
     },
     "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.6.4": {
       "crateName": "rand_core",
@@ -6937,42 +7171,6 @@
       "homepage": "https://github.com/rust-lang/regex",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/regex"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#rfc6979@0.4.0": {
-      "crateName": "rfc6979",
-      "version": "0.4.0",
-      "edition": "2021",
-      "sha256": "f8dd2a808d456c4a54e300a23e9f5a67e122c3024119acbfd73e3bf664491cb2",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hmac@0.12.1",
-          "externCrateName": "hmac"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
-          "externCrateName": "subtle"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "RustCrypto Developers"
-      ],
-      "description": "Pure Rust implementation of RFC6979: Deterministic Usage of the Digital Signature Algorithm (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA) ",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/signatures/tree/master/rfc6979"
     },
     "registry+https://github.com/rust-lang/crates.io-index#ring@0.17.14": {
       "crateName": "ring",
@@ -7359,20 +7557,19 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/bluss/scopeguard"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#sec1@0.7.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#sec1@0.8.1": {
       "crateName": "sec1",
-      "version": "0.7.3",
-      "edition": "2021",
-      "sha256": "d3e97a565f76233a6003f9f5c54be1d9c5bdfa3eccfb189469f11ec4901c47dc",
+      "version": "0.8.1",
+      "edition": "2024",
+      "sha256": "d56d437c2f19203ce5f7122e507831de96f3d2d4d3be5af44a0b0a09d8a80e4d",
       "source": {
         "type": "crates-io"
       },
       "features": [
         "alloc",
+        "ctutils",
         "default",
         "der",
-        "pem",
-        "pkcs8",
         "point",
         "std",
         "subtle",
@@ -7380,20 +7577,20 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base16ct@0.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base16ct@1.0.0",
           "externCrateName": "base16ct"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#der@0.7.10",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ctutils@0.4.9",
+          "externCrateName": "ctutils"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#der@0.8.0",
           "externCrateName": "der"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
-          "externCrateName": "generic_array"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pkcs8@0.10.2",
-          "externCrateName": "pkcs8"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
@@ -7417,9 +7614,10 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "Pure Rust implementation of SEC1: Elliptic Curve Cryptography encoding formats including ASN.1 DER-serialized private keys as well as the Elliptic-Curve-Point-to-Octet-String encoding ",
+      "description": "Pure Rust implementation of SEC1: Elliptic Curve Cryptography encoding formats including ASN.1 DER encoded private keys as well as the Elliptic-Curve-Point-to-Octet-String encoding ",
+      "homepage": "https://github.com/RustCrypto/formats/tree/master/sec1",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/sec1"
+      "repository": "https://github.com/RustCrypto/formats"
     },
     "registry+https://github.com/rust-lang/crates.io-index#secrecy@0.10.3": {
       "crateName": "secrecy",
@@ -7768,6 +7966,7 @@
         "type": "crates-io"
       },
       "features": [
+        "alloc",
         "default",
         "indexmap",
         "preserve_order",
@@ -7856,7 +8055,6 @@
       },
       "features": [
         "default",
-        "oid",
         "std"
       ],
       "dependencies": [
@@ -7870,6 +8068,46 @@
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
+          "externCrateName": "digest"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Pure Rust implementation of the SHA-2 hash function family including SHA-224, SHA-256, SHA-384, and SHA-512. ",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hashes"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.0": {
+      "crateName": "sha2",
+      "version": "0.11.0",
+      "edition": "2024",
+      "sha256": "446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.4",
+          "externCrateName": "cfg_if"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.0",
+          "externCrateName": "cpufeatures"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
           "externCrateName": "digest"
         }
       ],
@@ -8088,6 +8326,46 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/traits/tree/master/signature"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#signature@3.0.0": {
+      "crateName": "signature",
+      "version": "3.0.0",
+      "edition": "2024",
+      "sha256": "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "alloc",
+        "digest",
+        "rand_core"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
+          "externCrateName": "digest"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1",
+          "externCrateName": "rand_core"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "Traits for cryptographic signature algorithms (e.g. ECDSA, Ed25519)",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/traits"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#simd-adler32@0.3.10": {
       "crateName": "simd-adler32",
       "version": "0.3.10",
@@ -8304,6 +8582,41 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/formats/tree/master/spki"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#spki@0.8.0": {
+      "crateName": "spki",
+      "version": "0.8.0",
+      "edition": "2024",
+      "sha256": "1d9efca8738c78ee9484207732f728b1ef517bbb1833d6fc0879ca898a522f6f",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "alloc"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#der@0.8.0",
+          "externCrateName": "der"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "X.509 Subject Public Key Info (RFC5280) describing public keys as well as their associated AlgorithmIdentifiers (i.e. OIDs) ",
+      "homepage": "https://github.com/RustCrypto/formats/tree/master/spki",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/formats"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#stable_deref_trait@1.2.1": {
       "crateName": "stable_deref_trait",
       "version": "1.2.1",
@@ -8369,6 +8682,7 @@
         "type": "crates-io"
       },
       "features": [
+        "const-generics",
         "i128"
       ],
       "dependencies": [],
@@ -9087,7 +9401,9 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [],
+      "features": [
+        "const-generics"
+      ],
       "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
@@ -9781,6 +10097,51 @@
       "license": "MIT",
       "repository": "https://github.com/winnow-rs/winnow"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#wnaf@0.14.1": {
+      "crateName": "wnaf",
+      "version": "0.14.1",
+      "edition": "2024",
+      "sha256": "795ca18b3fdb5e62bf982199278341ddcf7ebf7d32e25e212ad05d496e95f6fa",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ff@0.14.0",
+          "externCrateName": "ff"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#group@0.14.0",
+          "externCrateName": "group"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "array"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#primefield@0.14.0",
+          "externCrateName": "primefield"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "description": "wNAF (w-ary non-adjacent form) variable-time scalar multiplication implemented generically over elliptic curve groups with full `no_alloc` support, including multiscalar multiplication using Straus's interleaved window method. Contains an implementation adapted from the `group` crate which has been forked and enhanced but is otherwise compatible with that crate's traits, along with the `ff` crate's traits for finite field representations ",
+      "homepage": "https://github.com/RustCrypto/elliptic-curves/tree/master/wnaf",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/elliptic-curves"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#writeable@0.6.3": {
       "crateName": "writeable",
       "version": "0.6.3",
@@ -10013,16 +10374,9 @@
       },
       "features": [
         "alloc",
-        "default",
-        "derive",
-        "zeroize_derive"
+        "default"
       ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize_derive@1.5.0",
-          "externCrateName": "zeroize_derive"
-        }
-      ],
+      "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
       "build": null,
@@ -10037,46 +10391,6 @@
         "The RustCrypto Project Developers"
       ],
       "description": "Securely clear secrets from memory with a simple trait built on stable Rust primitives which guarantee memory is zeroed using an operation will not be 'optimized away' by the compiler. Uses a portable pure Rust implementation that works everywhere, even WASM! ",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/utils"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#zeroize_derive@1.5.0": {
-      "crateName": "zeroize_derive",
-      "version": "1.5.0",
-      "edition": "2024",
-      "sha256": "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.106",
-          "externCrateName": "proc_macro2"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.45",
-          "externCrateName": "quote"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.117",
-          "externCrateName": "syn"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": true,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "proc-macro"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The RustCrypto Project Developers"
-      ],
-      "description": "Custom derive support for zeroize",
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/RustCrypto/utils"
     },

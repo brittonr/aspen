@@ -6,7 +6,7 @@ license.workspace = true
 description = "Non-default NASA SpaceWasm interpreter pilot shell with bounded allocator, UCAN authority, deterministic replay, and evidence verification for Aspen"
 
 [dependencies]
-basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.1.0" }
 blake3 = "1"
 cap-std = "3"
 molten-preserves-shell = { path = "../molten-preserves-shell" }

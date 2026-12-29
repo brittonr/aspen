@@ -35,6 +35,7 @@ pub(super) fn stage(
     let services = basalt::ucan_enforcement::UcanEnforcementBoundaries {
         verification_time: basalt::ucan::VerificationTime::from_unix_seconds(trust.unix_seconds),
         key_resolver: &trust.keys,
+        trusted_roots: core::slice::from_ref(&trust.issuer),
         proof_store: &PROOFS,
         revocations: &trust.revocations,
         caveat_policies: &basalt::ucan::token::DenyUnknownCaveats,

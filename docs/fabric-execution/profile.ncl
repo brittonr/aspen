@@ -12,7 +12,7 @@ let ConcurrencyUnits = 1 in
 let QueueUnits = 64 in
 let Component = {
   repository = "https://github.com/OnixResearch/bounded-exec.git",
-  revision = "29dac88ecded94457572db3fdfaaaab95fa91525",
+  revision = "36f5a09ae5c2251decee8f86d5c8709eb015ff88",
   license = "AGPL-3.0-or-later",
   package = "bounded-exec",
 }

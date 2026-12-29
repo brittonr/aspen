@@ -226,7 +226,7 @@ pub mod contract {
     //! consumer.
 
     /// Published `git@github.com:OnixResearch/release-channel.git` commit pinned in Cargo.toml.
-    pub const SOURCE_REVISION: &str = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb";
+    pub const SOURCE_REVISION: &str = "0fc7b4d182b8b0ac7847371f1197d2061422b56e";
     pub const CONTRACT_ID: &str = "release-channel-index-v1";
     pub const LICENSE: &str = "MIT";
 

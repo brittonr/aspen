@@ -211,12 +211,12 @@ artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git"
 artifact-auth-ed25519 = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
 artifact-binding-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
 bao-tree = "0.17.0"
-basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.1.0" }
 blake3 = "1"
-bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "29dac88ecded94457572db3fdfaaaab95fa91525", version = "0.1.0" }
+bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "36f5a09ae5c2251decee8f86d5c8709eb015ff88", version = "0.1.0" }
 durable-file-publication = { git = "https://seed.radicle.garden/z3tAR4For7qw8ZirkJzoDw1VNDDLM.git", rev = "8e05e74e24b45f752d77145c4455385daaf6d6ab", version = "0.1.0" }
-choregraph-history = { git = "https://github.com/OnixResearch/choregraph.git", rev = "318d4932d743fe4a583691efb54c070e351b0c1b", version = "0.1.0" }
-choregraph-nickel = { git = "https://github.com/OnixResearch/choregraph.git", rev = "318d4932d743fe4a583691efb54c070e351b0c1b", version = "0.1.0", optional = true }
+choregraph-history = { git = "https://github.com/OnixResearch/choregraph.git", rev = "bec559fadaffd29a7f4d67d54e300d305d883e22", version = "0.1.0" }
+choregraph-nickel = { git = "https://github.com/OnixResearch/choregraph.git", rev = "bec559fadaffd29a7f4d67d54e300d305d883e22", version = "0.1.0", optional = true }
 chaoscontrol-snapshot-descriptor = { git = "https://github.com/brittonr/chaoscontrol.git", rev = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7", version = "0.1.0" }
 chaoscontrol-smr = { git = "https://github.com/brittonr/chaoscontrol.git", rev = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7", version = "0.1.0", optional = true }
 cap-fs-ext = "3"
@@ -234,7 +234,7 @@ hmac = { version = "=0.12.1", optional = true }
 time = { version = "=0.3.47", features = ["formatting", "macros"], optional = true }
 hardened-wasmtime-runtime = { git = "https://seed.radicle.garden/z3hRCegTsS8jpJVgxYfb9psEzxHpG.git", rev = "57c834dfd0da2f092e2cbbd0e48bb60b61e2d06e", version = "0.1.0" }
 hardened-wasmtime-shell = { git = "https://seed.radicle.garden/z3hRCegTsS8jpJVgxYfb9psEzxHpG.git", rev = "57c834dfd0da2f092e2cbbd0e48bb60b61e2d06e", version = "0.1.0" }
-mantle-wasm-consumer-verifier = { git = "https://github.com/OnixResearch/mantle.git", rev = "78ec18f8fb7e7e632d20d23a52c06046fa147f07", version = "0.1.0" }
+mantle-wasm-consumer-verifier = { git = "https://github.com/OnixResearch/mantle.git", rev = "f272cd976ff4816a4faaebdc0dcfc02ae6408644", version = "0.1.0" }
 molten-core = { path = "crates/molten-core" }
 molten-node-host = { path = "crates/molten-node-host" }
 molten-preserves-core = { path = "crates/molten-preserves-core" }
@@ -304,18 +304,18 @@ clap = { version = "4", features = ["derive", "env"] }
 iroh = "1.5.0"
 iroh-blobs = "0.105.0"
 iroh-gossip = "0.102.0"
-kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "d76fe4abe543724d8fc0ac4b362187caf2e27622", version = "0.1.0" }
+kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "e6d6c4cc58702f78b5e178a40d355c22edb86344", version = "0.1.0" }
 n0-future = "0.3.2"
 nickel-eval = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5fdG9F.git", rev = "2d1fb2b59f373967cc69e13ec289759d9cd4df46", version = "0.1.0", optional = true }
 nickel-lang = "2.2.0"
-valence = { git = "https://github.com/OnixResearch/valence.git", rev = "9201074343cd9da0ffaf6ec9db690af5b445d663", package = "valence-core" }
+valence = { git = "https://github.com/OnixResearch/valence.git", rev = "d21f41db12e772a111e276b2aec8ea06a4a1c82b", package = "valence-core" }
 preserves = "5.0.0-rc.10"
 preserves-schema = "6.0.0-rc.6"
 redb = "4.1.0"
 replay-ledger-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
 revocation-view-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
-release-channel-index = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
-release-channel-witness = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
+release-channel-index = { git = "https://github.com/OnixResearch/release-channel.git", rev = "0fc7b4d182b8b0ac7847371f1197d2061422b56e", version = "0.1.0" }
+release-channel-witness = { git = "https://github.com/OnixResearch/release-channel.git", rev = "0fc7b4d182b8b0ac7847371f1197d2061422b56e", version = "0.1.0" }
 rustix = { version = "1", features = ["event", "fs", "net", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -331,7 +331,7 @@ syndicate = "0.44.0-rc.9"
 tempfile = "3"
 toml = "0.9"
 tracing = "0.1"
-trellis = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.2.0", package = "verified-logic" }
+trellis = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.2.0", package = "verified-logic" }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 zeroize = "1"
 vm-cohort-core = { path = "vendor/vm-cohort/crates/vm-cohort-core", version = "0.1.0", optional = true }
@@ -364,12 +364,6 @@ flux-profiler = { git = "https://github.com/gattaca-com/flux", rev = "2a1916465a
 
 [target.'cfg(not(all(target_arch = "x86_64", target_os = "linux")))'.dependencies]
 flux-profiler = { git = "https://github.com/gattaca-com/flux", rev = "2a1916465ae6649aebef3758233cfea98e5d33db", version = "0.1.3", optional = true, default-features = false, features = ["disable-profiling"] }
-
-# Valence 920107 declares Artifact over SSH. Redirect that transitive declaration to the
-# same immutable HTTPS source so the default graph does not require GitHub SSH credentials.
-[patch."ssh://git@github.com/OnixResearch/onix-artifact.git"]
-artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52" }
-artifact-auth-ed25519 = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52" }
 
 # nickel-lang-core declares `links = "nix"`, so a dependency graph holds one copy. Resolve the
 # embedded cohort to nickel-eval's owned import of the same reviewed archives (tracked captured,

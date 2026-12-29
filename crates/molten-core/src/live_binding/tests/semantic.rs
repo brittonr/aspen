@@ -3,11 +3,11 @@ use super::super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn operation(value: &[u8]) -> kamacite_core::Identity {
+fn operation(value: &[u8]) -> kamacite_core::WireIdentity {
     kamacite_core::compute_identity(kamacite_core::IdentityDomain::EffectOperation, value)
 }
 
-fn surfaces(identity: &kamacite_core::Identity) -> SemanticSurfaceBindings {
+fn surfaces(identity: &kamacite_core::WireIdentity) -> SemanticSurfaceBindings {
     SemanticSurfaceBindings {
         manifest: identity.clone(),
         handler_binding: identity.clone(),
@@ -26,8 +26,8 @@ fn surfaces(identity: &kamacite_core::Identity) -> SemanticSurfaceBindings {
 }
 
 fn compatibility(
-    source: &kamacite_core::Identity,
-    target: &kamacite_core::Identity,
+    source: &kamacite_core::WireIdentity,
+    target: &kamacite_core::WireIdentity,
     contexts: Vec<kamacite_core::CompatibilityContext>,
 ) -> kamacite_core::SemanticOperationCompatibility {
     kamacite_core::SemanticOperationCompatibility {

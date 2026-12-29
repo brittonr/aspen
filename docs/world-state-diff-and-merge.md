@@ -6,7 +6,7 @@ Molten compares every typed world root. It merges only roots admitted by one exa
 
 The merge core uses these reviewed inputs:
 
-- Choregraph branch history at `318d4932d743fe4a583691efb54c070e351b0c1b`.
+- Choregraph branch history at `bec559fadaffd29a7f4d67d54e300d305d883e22`.
 - Schema Migration Core at `4fe90e130f2871cf69a6febcdc70785adca98aea`.
 - Schema Identity Core at `2562c8aa38a034061f9af9f3e17280494a5b8de2`.
 

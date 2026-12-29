@@ -3,7 +3,7 @@
 Molten consumes two reviewed producer revisions:
 
 - the selected authentication and binding packages from `OnixResearch/onix-artifact` revision `5f3962d7471d1547e044f57daeda72f56621fd52`;
-- `kamacite-core` from `OnixResearch/kamacite` revision `d76fe4abe543724d8fc0ac4b362187caf2e27622`.
+- `kamacite-core` from `OnixResearch/kamacite` revision `e6d6c4cc58702f78b5e178a40d355c22edb86344`.
 
 Cargo, Nix, the Cargo and Nix locks, the release-dependency profile, and generated unit2nix plans must identify these revisions. Sibling path overrides are for explicit development only. They are not release evidence.
 

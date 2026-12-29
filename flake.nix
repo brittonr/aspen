@@ -23,15 +23,15 @@
     };
     # r[impl molten.onixpkgs_kache.source]
     onixpkgs = {
-      url = "github:OnixResearch/onixpkgs/56a93169f4ace2394dc4c474c6d28911c24c35e7";
+      url = "github:OnixResearch/onixpkgs/49595bfaae8407c5edb66d39e0010079ad7d8b6f";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     basalt-src = {
-      url = "github:OnixResearch/basalt/89675cd4f585f837323c049e4a25f7b94c903038";
+      url = "github:OnixResearch/basalt/187c1626e04d537e93447d7c4f3ac4b394af7d7e";
       flake = false;
     };
     bounded-exec-src = {
-      url = "git+https://github.com/OnixResearch/bounded-exec.git?rev=29dac88ecded94457572db3fdfaaaab95fa91525";
+      url = "git+https://github.com/OnixResearch/bounded-exec.git?rev=36f5a09ae5c2251decee8f86d5c8709eb015ff88";
       flake = false;
     };
     durable-file-publication-src = {
@@ -43,7 +43,7 @@
       flake = false;
     };
     mantle-wasm-verifier-src = {
-      url = "github:OnixResearch/mantle/78ec18f8fb7e7e632d20d23a52c06046fa147f07";
+      url = "github:OnixResearch/mantle/f272cd976ff4816a4faaebdc0dcfc02ae6408644";
       flake = false;
     };
     artifact-src = {
@@ -51,7 +51,7 @@
       flake = false;
     };
     choregraph-src = {
-      url = "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b";
+      url = "git+https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22";
       flake = false;
     };
     # The single reviewed ChaosControl revision: both Cargo packages (`chaoscontrol-snapshot-descriptor`,
@@ -65,7 +65,7 @@
       flake = false;
     };
     kamacite-src = {
-      url = "github:OnixResearch/kamacite/d76fe4abe543724d8fc0ac4b362187caf2e27622";
+      url = "github:OnixResearch/kamacite/e6d6c4cc58702f78b5e178a40d355c22edb86344";
       flake = false;
     };
     hegel-src = {
@@ -81,7 +81,7 @@
       inputs.valence.url = "github:OnixResearch/valence/7546a78b4eeef8686c6837e187aa12420f4f03bb";
     };
     valence-src = {
-      url = "github:OnixResearch/valence/9201074343cd9da0ffaf6ec9db690af5b445d663";
+      url = "github:OnixResearch/valence/d21f41db12e772a111e276b2aec8ea06a4a1c82b";
       flake = false;
     };
     schema-migration-core-src = {
@@ -101,7 +101,7 @@
       flake = false;
     };
     release-channel-src = {
-      url = "git+https://github.com/OnixResearch/release-channel.git?rev=fa389e19d5c9bd84cd75df914cc5418c70d92bfb";
+      url = "git+https://github.com/OnixResearch/release-channel.git?rev=0fc7b4d182b8b0ac7847371f1197d2061422b56e";
       flake = false;
     };
     spacewasm-src = {
@@ -125,7 +125,7 @@
     # package carries the matching generated policy export at share/cairn/cairn-policy.json, and
     # `cairn-policy/` is vendored from the same commit. Its Octet and nested Cairn inputs follow the single pins.
     cairn-validator = {
-      url = "github:OnixResearch/cairn/965591480848b144bd7e4e7288d3c17675f2ea31";
+      url = "github:OnixResearch/cairn/c1a741fcb3dcf8281479c54c96452ebe2ebee979";
       inputs.octet.follows = "octet-toolchain";
       inputs.nickel-export.inputs.cairn.follows = "cairn-validator";
     };
@@ -254,7 +254,7 @@
             && artifactWorkspace.workspace.package.license == "AGPL-3.0-or-later"
           ) "Molten Artifact Cargo/Nix source identity, package set, workspace, or license drifted";
           artifact-src;
-        boundedExecRevision = "29dac88ecded94457572db3fdfaaaab95fa91525";
+        boundedExecRevision = "36f5a09ae5c2251decee8f86d5c8709eb015ff88";
         boundedExecRepository = "https://github.com/OnixResearch/bounded-exec.git";
         boundedExecDependency = artifactRootDependencies."bounded-exec";
         boundedExecExpectedLockSource = "git+${boundedExecRepository}?rev=${boundedExecRevision}#${boundedExecRevision}";
@@ -342,7 +342,7 @@
             )
             "Molten hardened Wasmtime Cargo/Nix source identity, package set, license, or completed publication drifted";
           hardened-wasmtime-src;
-        mantleWasmVerifierRevision = "78ec18f8fb7e7e632d20d23a52c06046fa147f07";
+        mantleWasmVerifierRevision = "f272cd976ff4816a4faaebdc0dcfc02ae6408644";
         mantleWasmVerifierRepository = "https://github.com/OnixResearch/mantle.git";
         mantleWasmVerifierDependency = artifactRootDependencies.mantle-wasm-consumer-verifier;
         mantleWasmVerifierExpectedLockSource = "git+${mantleWasmVerifierRepository}?rev=${mantleWasmVerifierRevision}#${mantleWasmVerifierRevision}";
@@ -376,7 +376,7 @@
             )
             "Molten Mantle Wasm verifier Cargo/Nix source identity, package set, license, or completed publication drifted";
           mantle-wasm-verifier-src;
-        choregraphRevision = "318d4932d743fe4a583691efb54c070e351b0c1b";
+        choregraphRevision = "bec559fadaffd29a7f4d67d54e300d305d883e22";
         choregraphRepository = "https://github.com/OnixResearch/choregraph.git";
         # The focused Octet workspaces compile the same core sources against their own pins.
         choregraphCheckWorkspaces = [
@@ -540,7 +540,7 @@
             && builtins.all (binding: binding.revision == mantleExecutableExtentRevision) bindings
           ) "Molten Mantle producer fixture identity drifted";
           bindings;
-        kamaciteRevision = "d76fe4abe543724d8fc0ac4b362187caf2e27622";
+        kamaciteRevision = "e6d6c4cc58702f78b5e178a40d355c22edb86344";
         kamaciteRepository = "https://github.com/OnixResearch/kamacite.git";
         kamaciteCargoDependencies = [
           artifactRootDependencies.kamacite-core
@@ -638,11 +638,11 @@
           "${executableExtentRepository}#${executableExtentRevision}" =
             maybeCleanLocalGitSource executableExtentSource;
           "${kamaciteRepository}#${kamaciteRevision}" = maybeCleanLocalGitSource kamaciteSource;
-          "https://github.com/OnixResearch/basalt.git#89675cd4f585f837323c049e4a25f7b94c903038" =
+          "https://github.com/OnixResearch/basalt.git#187c1626e04d537e93447d7c4f3ac4b394af7d7e" =
             maybeCleanLocalGitSource basalt-src;
-          "https://github.com/OnixResearch/valence.git#9201074343cd9da0ffaf6ec9db690af5b445d663" =
+          "https://github.com/OnixResearch/valence.git#d21f41db12e772a111e276b2aec8ea06a4a1c82b" =
             maybeCleanLocalGitSource valence-src;
-          "https://github.com/OnixResearch/release-channel.git#fa389e19d5c9bd84cd75df914cc5418c70d92bfb" =
+          "https://github.com/OnixResearch/release-channel.git#0fc7b4d182b8b0ac7847371f1197d2061422b56e" =
             maybeCleanLocalGitSource release-channel-src;
           "https://github.com/hegeldev/hegel-rust#ed949b8084595cb467e983747f1089e214965ac6" =
             maybeCleanLocalGitSource hegel-src;

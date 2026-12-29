@@ -1485,7 +1485,7 @@
     ],
     "bounds": {
       "max_adapters": 3,
-      "max_command_classes": 16,
+      "max_command_classes": 32,
       "max_descriptors": 6,
       "max_file_bytes": 65536,
       "max_files_per_adapter": 16,
@@ -1496,6 +1496,26 @@
     },
     "command_catalog": [
       {
+        "command_class": "guidance-pointer",
+        "id": "agent-workflow-pointer",
+        "invocation": "cairn agent workflow pointer --root PATH"
+      },
+      {
+        "command_class": "workflow-inspect",
+        "id": "agent-workflow-show",
+        "invocation": "cairn agent workflow show <id>"
+      },
+      {
+        "command_class": "guidance",
+        "id": "agents",
+        "invocation": "cairn agents <topic>"
+      },
+      {
+        "command_class": "archive-execute",
+        "id": "archive",
+        "invocation": "cairn archive <change> --root PATH"
+      },
+      {
         "command_class": "change-create",
         "id": "change-create",
         "invocation": "cairn change create <name> --profile <profile> --root PATH"
@@ -1504,6 +1524,11 @@
         "command_class": "status",
         "id": "change-list",
         "invocation": "cairn change list --root PATH"
+      },
+      {
+        "command_class": "artifact-edit",
+        "id": "collab",
+        "invocation": "cairn collab <subcommand>"
       },
       {
         "command_class": "context",
@@ -1516,12 +1541,37 @@
         "invocation": "cairn doctor --root PATH"
       },
       {
+        "command_class": "readiness",
+        "id": "drain-plan-readiness",
+        "invocation": "cairn drain-plan --view readiness --root PATH"
+      },
+      {
+        "command_class": "gate",
+        "id": "gate-stage",
+        "invocation": "cairn gate <stage> <change> --root PATH"
+      },
+      {
         "command_class": "gate",
         "id": "gate-tasks",
         "invocation": "cairn gate tasks <change> --root PATH"
       },
       {
-        "command_class": "gate",
+        "command_class": "change-create",
+        "id": "init",
+        "invocation": "cairn init --root PATH"
+      },
+      {
+        "command_class": "change-create",
+        "id": "new",
+        "invocation": "cairn new <name> [--request TEXT] --root PATH"
+      },
+      {
+        "command_class": "context",
+        "id": "observe",
+        "invocation": "cairn observe <view> --root PATH"
+      },
+      {
+        "command_class": "readiness",
         "id": "readiness",
         "invocation": "cairn readiness <change> --root PATH"
       },
@@ -1529,6 +1579,16 @@
         "command_class": "status",
         "id": "status",
         "invocation": "cairn status --root PATH"
+      },
+      {
+        "command_class": "sync-execute",
+        "id": "sync",
+        "invocation": "cairn sync <change> --root PATH"
+      },
+      {
+        "command_class": "traceability",
+        "id": "traceability-coverage",
+        "invocation": "cairn traceability coverage --root PATH"
       },
       {
         "command_class": "status",
@@ -1566,6 +1626,14 @@
       {
         "id": "gate",
         "permission": "read"
+      },
+      {
+        "id": "guidance",
+        "permission": "read"
+      },
+      {
+        "id": "guidance-pointer",
+        "permission": "mutation"
       },
       {
         "id": "readiness",
@@ -1612,7 +1680,11 @@
         ],
         "goal": "Implement the accepted change without weakening its requirements or policy boundaries.",
         "id": "apply",
-        "immediate_action": "Run cairn readiness CHANGE, then follow cairn workflow instructions ARTIFACT --change CHANGE for the accepted artifacts before editing files.",
+        "immediate_action": "Run {command:readiness}, then follow {command:workflow-instructions} for the accepted artifacts before editing files.",
+        "immediate_action_commands": [
+          "readiness",
+          "workflow-instructions"
+        ],
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -1650,7 +1722,10 @@
         ],
         "goal": "Archive a completed change only after required gates, sync, and evidence checks pass.",
         "id": "archive",
-        "immediate_action": "Run cairn readiness CHANGE, then preview its sync and archive plans and execute only their unchanged plan hashes.",
+        "immediate_action": "Run {command:readiness}, then preview its sync and archive plans and execute only their unchanged plan hashes.",
+        "immediate_action_commands": [
+          "readiness"
+        ],
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -1691,7 +1766,12 @@
         ],
         "goal": "Complete each active change through implementation, validation, sync, and archive with bounded evidence.",
         "id": "drain",
-        "immediate_action": "Run cairn workflow status, then cairn drain-plan --view readiness for the next change and follow cairn workflow instructions ARTIFACT --change CHANGE.",
+        "immediate_action": "Run {command:workflow-status}, then {command:drain-plan-readiness} for the next change and follow {command:workflow-instructions}.",
+        "immediate_action_commands": [
+          "workflow-status",
+          "drain-plan-readiness",
+          "workflow-instructions"
+        ],
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -1729,7 +1809,10 @@
         ],
         "goal": "Inspect project lifecycle state and evidence without creating or changing lifecycle artifacts.",
         "id": "explore",
-        "immediate_action": "Run cairn status for the explicit project root, then inspect only the relevant specifications and context.",
+        "immediate_action": "Run {command:status} for the explicit project root, then inspect only the relevant specifications and context.",
+        "immediate_action_commands": [
+          "status"
+        ],
         "mutation_class": "read_only",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -1767,6 +1850,7 @@
         "goal": "Create a reviewable change package that states the problem, requirements, design, tasks, and evidence plan.",
         "id": "propose",
         "immediate_action": "Inspect current specifications and status, then preview change creation before writing the bounded package.",
+        "immediate_action_commands": [],
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -1802,7 +1886,11 @@
         ],
         "goal": "Check requirement coverage, gates, tests, and receipts without changing lifecycle artifacts.",
         "id": "verify",
-        "immediate_action": "Run cairn readiness CHANGE, then follow cairn workflow instructions ARTIFACT --change CHANGE for the recorded verification inputs.",
+        "immediate_action": "Run {command:readiness}, then follow {command:workflow-instructions} for the recorded verification inputs.",
+        "immediate_action_commands": [
+          "readiness",
+          "workflow-instructions"
+        ],
         "mutation_class": "read_only",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
@@ -3991,6 +4079,7 @@
         "plan_hash",
         "policy",
         "policy_hash",
+        "policy_selection",
         "reasons",
         "receipt_hash"
       ]
@@ -4027,6 +4116,7 @@
         "plan_hash",
         "policy",
         "policy_hash",
+        "policy_selection",
         "reasons",
         "receipt_hash"
       ]

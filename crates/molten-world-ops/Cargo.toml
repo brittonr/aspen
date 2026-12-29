@@ -7,7 +7,7 @@ description = "World branch authority, preview-first operator workflow, and Dolt
 
 [dependencies]
 blake3 = "1"
-bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "29dac88ecded94457572db3fdfaaaab95fa91525", version = "0.1.0" }
+bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "36f5a09ae5c2251decee8f86d5c8709eb015ff88", version = "0.1.0" }
 molten-core = { path = "../molten-core" }
 molten-node-host = { path = "../molten-node-host" }
 molten-preserves-core = { path = "../molten-preserves-core" }
@@ -15,5 +15,5 @@ molten-preserves-shell = { path = "../molten-preserves-shell" }
 preserves = "5.0.0-rc.10"
 
 [dev-dependencies]
-basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.1.0" }
 serde_json = "1"

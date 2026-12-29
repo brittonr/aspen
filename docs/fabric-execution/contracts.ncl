@@ -20,7 +20,7 @@ let IsProfile = fun value =>
   && value.executable_resolution == "exact-artifact"
   && value.workspace_mode == "capability-root"
   && value.component.repository == "https://github.com/OnixResearch/bounded-exec.git"
-  && value.component.revision == "29dac88ecded94457572db3fdfaaaab95fa91525"
+  && value.component.revision == "36f5a09ae5c2251decee8f86d5c8709eb015ff88"
   && value.component.license == "AGPL-3.0-or-later"
   && value.component.package == "bounded-exec"
   && std.is_array value.termination_scopes

@@ -18,7 +18,7 @@ path = "src/lib.rs"
 
 [dependencies]
 blake3 = "=1.8.5"
-choregraph-history = { git = "https://github.com/OnixResearch/choregraph.git", rev = "318d4932d743fe4a583691efb54c070e351b0c1b", version = "0.1.0" }
+choregraph-history = { git = "https://github.com/OnixResearch/choregraph.git", rev = "bec559fadaffd29a7f4d67d54e300d305d883e22", version = "0.1.0" }
 
 [patch."https://github.com/OnixResearch/choregraph.git"]
 choregraph-history = { path = "vendor/choregraph-history" }

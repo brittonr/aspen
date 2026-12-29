@@ -162,14 +162,14 @@ pub fn build_artifact(
     })
 }
 
-fn semantic_identity_text(identity: &kamacite_core::Identity) -> String {
+fn semantic_identity_text(identity: &kamacite_core::WireIdentity) -> String {
     format!("{}:{}:{}", identity.domain, identity.algorithm, identity.hex.as_str())
 }
 
 // r[impl molten.effects.semantic_operation_identity]
 // r[impl molten.effects.semantic_handler_matching]
 pub fn build_strict_semantic_operation(
-    declared_operation: &kamacite_core::Identity,
+    declared_operation: &kamacite_core::WireIdentity,
     surfaces: &molten_core::live_binding::SemanticSurfaceBindings,
 ) -> molten_node_host::error::Result<Artifact> {
     molten_core::live_binding::validate_semantic_surfaces(declared_operation, surfaces).map_err(|error| {

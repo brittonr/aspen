@@ -48,7 +48,7 @@ fn every_artifact_has_deterministic_preserves_roundtrip() {
     }
 }
 
-fn semantic_surfaces(identity: &kamacite_core::Identity) -> molten_core::live_binding::SemanticSurfaceBindings {
+fn semantic_surfaces(identity: &kamacite_core::WireIdentity) -> molten_core::live_binding::SemanticSurfaceBindings {
     molten_core::live_binding::SemanticSurfaceBindings {
         manifest: identity.clone(),
         handler_binding: identity.clone(),

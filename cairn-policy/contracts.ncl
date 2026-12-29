@@ -27,7 +27,7 @@ let Canonicalization = std.contract.from_predicate (fun value =>
 ) in
 
 let Blake3HexContract = std.contract.from_predicate (fun value =>
-  std.is_string value && std.string.is_match "^[0-9a-fA-F]{64}$" value
+  std.is_string value && std.string.is_match "^[0-9a-f]{64}$" value
 ) in
 
 let Stage = std.contract.from_predicate (fun value =>
@@ -104,6 +104,8 @@ let SafeRelativePath = std.contract.from_predicate (fun value =>
     std.string.is_match "^[A-Za-z0-9][A-Za-z0-9._/-]*$" value
     || std.string.is_match "^\\.cairn(/[A-Za-z0-9][A-Za-z0-9._/-]*)?$" value
   )
+  && !(std.string.is_match "(^|/)\\.\\.?(/|$)" value)
+  && !(std.string.is_match "//" value)
 ) in
 
 let WorkflowState = std.contract.from_predicate (fun value =>
@@ -368,6 +370,7 @@ let DeveloperLoopStatusClass = std.contract.from_predicate (fun value =>
     mutation_class | GeneratedWorkflowMutationClass,
     progress_rule | NonEmptyString,
     immediate_action | NonEmptyString,
+    immediate_action_commands | Array NonEmptyString | default = [],
     output_shape | NonEmptyString,
     constraints | NonEmptyArray | Array NonEmptyString,
     non_claims | NonEmptyArray | Array NonEmptyString,

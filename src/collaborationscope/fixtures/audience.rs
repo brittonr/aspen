@@ -74,6 +74,7 @@ impl Signers {
         let services = basalt::ucan_enforcement::UcanEnforcementBoundaries {
             verification_time: basalt::ucan::VerificationTime::from_unix_seconds(150),
             key_resolver: &self.resolver,
+            trusted_roots: core::slice::from_ref(&issuer),
             proof_store: &EMPTY_PROOFS,
             revocations: &basalt::ucan::NoRevocations,
             caveat_policies: &NoCaveats,

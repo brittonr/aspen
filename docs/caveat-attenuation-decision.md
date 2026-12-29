@@ -36,10 +36,10 @@ their owning mechanisms; this review does not close their separate implementatio
 ## Exact UCAN and Basalt cohort
 
 `Cargo.toml` and locked Cargo metadata select Basalt revision
-`89675cd4f585f837323c049e4a25f7b94c903038`. The resolved `ucan` and `ucan-core` packages
+`187c1626e04d537e93447d7c4f3ac4b394af7d7e`. The resolved `ucan` and `ucan-core` packages
 come from that same Git source's `vendor/ucan/`, not an ambient installation or the current
 sibling checkout. The following paths refer to that
-[immutable source](https://github.com/OnixResearch/basalt/tree/89675cd4f585f837323c049e4a25f7b94c903038).
+[immutable source](https://github.com/OnixResearch/basalt/tree/187c1626e04d537e93447d7c4f3ac4b394af7d7e).
 
 ### Compact UCAN profile
 

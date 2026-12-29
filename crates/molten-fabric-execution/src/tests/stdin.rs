@@ -20,14 +20,13 @@ pub(super) fn request_without_input(arguments: Vec<String>) -> ExecutionRequest 
 }
 
 // r[verify molten.fabric_execution.uncertainty]
-// Pins today's conservative mapping: the pinned bounded-exec revision reports a
-// normally exited child that closed stdin before consuming its input as a
-// `WriteStdin` error, and the adapter keeps that post-start failure unknown.
-// The follow-up that adopts bounded-exec's input-delivery observation revises
-// this test to expect the normal publication path instead.
+// bounded-exec 36f5a09ae5 adopts input-delivery observation (InputStatus::Piped) so a
+// normally exited child that closes stdin before consuming oversized input takes the
+// normal publication path instead of failing with a WriteStdin error, while duplicate
+// retries are still rejected without re-execution.
 // r[verify molten.bounded_execution.live_adapter_binding_and_no_replay]
 #[test]
-fn live_adapter_keeps_unconsumed_oversized_input_unknown_without_completion_claim() {
+fn live_adapter_publishes_normal_exit_with_unconsumed_oversized_input_without_replay() {
     let input = vec![0_u8; usize::try_from(PIPE_OVERFLOW_INPUT_BYTES).expect("fixture input fits the host")];
     let mut oversized_request = request(script_arguments("exit 0"));
     oversized_request.limits.stdin_max_bytes = PIPE_OVERFLOW_INPUT_BYTES;
@@ -36,20 +35,23 @@ fn live_adapter_keeps_unconsumed_oversized_input_unknown_without_completion_clai
     oversized_descriptor.max_stdin_bytes = PIPE_OVERFLOW_INPUT_BYTES;
     let (profile, request) = canonicalize_request_with_descriptor(&oversized_descriptor, oversized_request);
     let mut adapter = Adapter::new(profile, MemoryPublisher::default()).expect("live adapter");
-    let failure = adapter
+    let receipt = adapter
         .execute(&request, &resolved(Some(input.clone())), None)
-        .expect_err("unconsumed oversized input is not a completion");
-    assert_eq!(failure.kind, PortFailureKind::UnknownAfterStart);
-    assert!(failure.process_observation.is_none());
-    assert!(failure.receipt.is_none());
-    assert!(adapter.publisher().published.is_empty());
-    assert_eq!(adapter.reconcile(HASH_B, GENERATION), ReconciliationStatus::UnknownRequiresReconciliation);
+        .expect("bounded-exec 36f5a09ae5 completes normally when child exits without reading stdin");
+    assert_eq!(receipt.process.lifecycle, ExecutionLifecycleState::Exited);
+    assert_eq!(receipt.process.exit_code, Some(SUCCESS_EXIT_CODE));
+    assert_eq!(receipt.process.disposition, ObservedDisposition::ExitPolicyAccepted);
+    assert!(!adapter.publisher().published.is_empty());
+    assert_eq!(adapter.reconcile(HASH_B, GENERATION), ReconciliationStatus::Terminal {
+        receipt_ref: receipt.receipt_ref.clone()
+    });
 
     let retry = adapter
         .execute(&request, &resolved(Some(input)), None)
-        .expect_err("unknown work is not re-executed");
+        .expect_err("completed work is not re-executed");
     assert_eq!(retry.kind, PortFailureKind::DuplicateOperation);
     assert!(retry.process_observation.is_none());
-    assert!(adapter.publisher().published.is_empty());
-    assert_eq!(adapter.reconcile(HASH_B, GENERATION), ReconciliationStatus::UnknownRequiresReconciliation);
+    assert_eq!(adapter.reconcile(HASH_B, GENERATION), ReconciliationStatus::Terminal {
+        receipt_ref: receipt.receipt_ref
+    });
 }

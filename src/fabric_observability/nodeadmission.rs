@@ -69,7 +69,7 @@ pub fn node_observation_binding(
     selection: &NodeObservationSelection,
 ) -> crate::failures::Result<basalt::ucan::OperationBinding> {
     let profile = crate::codec::record("linux-observation-reader-profile-v1", vec![crate::codec::string(
-        "89675cd4f585f837323c049e4a25f7b94c903038",
+        "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
     )]);
     let request = node_observation_request(selection)?;
     let value = crate::codec::record("linux-observation-request-v1", vec![

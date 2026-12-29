@@ -9,10 +9,10 @@
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "aca3553a93ca9f2c471a5a4583eda045b64e1a74ec3f5af0393f6b7bd4a11520",
-  "inputsHash": "e959d05512d357dc78d4fdf8478def0d1ea73654480f63e045c3ffd8af42e736",
+  "cargoLockHash": "2ee962c3086ece53e34b95a79f9d2c3ce8f73b065fe2006018b01e0e62fdfc91",
+  "inputsHash": "06f2947fcd495ff2d67b816de42605aef29f64adda76e87d400bfa12ef31c691",
   "crates": {
-    "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
+    "git+https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
       "version": "0.1.0",
       "edition": "2024",
@@ -20,9 +20,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/choregraph.git",
-        "rev": "318d4932d743fe4a583691efb54c070e351b0c1b",
+        "rev": "bec559fadaffd29a7f4d67d54e300d305d883e22",
         "subDir": "crates/choregraph-history",
-        "sha256": "sha256-KK5bBPW77NuLA5lIno+YN0kf3HhArkQCTZ2itcAd9cM="
+        "sha256": "sha256-hlQsje8YsX1DrVESciMKDbmfrQFMJ767MgDXl1a5wDM="
       },
       "features": [],
       "dependencies": [
@@ -302,7 +302,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-history@0.1.0",
           "externCrateName": "choregraph_history"
         },
         {

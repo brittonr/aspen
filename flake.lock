@@ -86,17 +86,17 @@
     "basalt-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1787871189,
-        "narHash": "sha256-lH3qGZ/MssqWR9cIJeyv8xcSO42IfVkvOHsn+O/ddwg=",
+        "lastModified": 1797662023,
+        "narHash": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA=",
         "owner": "OnixResearch",
         "repo": "basalt",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "basalt",
-        "rev": "89675cd4f585f837323c049e4a25f7b94c903038",
+        "rev": "187c1626e04d537e93447d7c4f3ac4b394af7d7e",
         "type": "github"
       }
     },
@@ -120,16 +120,16 @@
     "bounded-exec-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1784441700,
-        "narHash": "sha256-BVmqyUYyoNpY6LfOABxwPO3DY88ZtXeKNg3TPoGCcL0=",
+        "lastModified": 1796330239,
+        "narHash": "sha256-dakf2Efg0nQd0btEZeQFYVRR0u4OBPH2iC/gqRcJU/M=",
         "ref": "refs/heads/main",
-        "rev": "29dac88ecded94457572db3fdfaaaab95fa91525",
-        "revCount": 3,
+        "rev": "36f5a09ae5c2251decee8f86d5c8709eb015ff88",
+        "revCount": 20,
         "type": "git",
         "url": "https://github.com/OnixResearch/bounded-exec.git"
       },
       "original": {
-        "rev": "29dac88ecded94457572db3fdfaaaab95fa91525",
+        "rev": "36f5a09ae5c2251decee8f86d5c8709eb015ff88",
         "type": "git",
         "url": "https://github.com/OnixResearch/bounded-exec.git"
       }
@@ -188,17 +188,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795042649,
-        "narHash": "sha256-k+oZK4kEUgcKqSvaPXPF7i/ywSdB24p2akqNUxW6KlE=",
+        "lastModified": 1798323192,
+        "narHash": "sha256-I4QZ6/caUPRHN1jfw0dTaOzt9jWCexkVZIwfDyX8JxY=",
         "owner": "OnixResearch",
         "repo": "cairn",
-        "rev": "965591480848b144bd7e4e7288d3c17675f2ea31",
+        "rev": "c1a741fcb3dcf8281479c54c96452ebe2ebee979",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "cairn",
-        "rev": "965591480848b144bd7e4e7288d3c17675f2ea31",
+        "rev": "c1a741fcb3dcf8281479c54c96452ebe2ebee979",
         "type": "github"
       }
     },
@@ -261,16 +261,16 @@
     "choregraph-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795102202,
-        "narHash": "sha256-KK5bBPW77NuLA5lIno+YN0kf3HhArkQCTZ2itcAd9cM=",
+        "lastModified": 1797292012,
+        "narHash": "sha256-hlQsje8YsX1DrVESciMKDbmfrQFMJ767MgDXl1a5wDM=",
         "ref": "refs/heads/main",
-        "rev": "318d4932d743fe4a583691efb54c070e351b0c1b",
-        "revCount": 76,
+        "rev": "bec559fadaffd29a7f4d67d54e300d305d883e22",
+        "revCount": 90,
         "type": "git",
         "url": "https://github.com/OnixResearch/choregraph.git"
       },
       "original": {
-        "rev": "318d4932d743fe4a583691efb54c070e351b0c1b",
+        "rev": "bec559fadaffd29a7f4d67d54e300d305d883e22",
         "type": "git",
         "url": "https://github.com/OnixResearch/choregraph.git"
       }
@@ -515,6 +515,22 @@
         "type": "github"
       }
     },
+    "flake-compat_5": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -538,6 +554,28 @@
       }
     },
     "flake-parts_2": {
+      "inputs": {
+        "nixpkgs-lib": [
+          "onixpkgs",
+          "nix-onix",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1782949081,
+        "narHash": "sha256-vp6Y/Grm98ESt6ceOkWiHWyZRDV3J1RID4w+6NWK9yA=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "17c9d6cdfc60c64f4ee8d306f9bc0b4ccb51481e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "flake-parts_3": {
       "inputs": {
         "nixpkgs-lib": [
           "unit2nix",
@@ -720,6 +758,32 @@
         "type": "github"
       }
     },
+    "git-hooks-nix": {
+      "inputs": {
+        "flake-compat": [
+          "onixpkgs",
+          "nix-onix"
+        ],
+        "nixpkgs": [
+          "onixpkgs",
+          "nix-onix",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1783008725,
+        "narHash": "sha256-jGiy6+sxjNWXSjp25uoJuNfyH9zBK1PEDY0lVoL4ibQ=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "bca82caa46d5ec0f5d422c61fb1e30bc51313cbe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
     "gitignore": {
       "inputs": {
         "nixpkgs": [
@@ -843,17 +907,17 @@
     "kamacite-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1785176269,
-        "narHash": "sha256-Z6+dLkP2cziybjrAiRznP1cHUASyekhOwGl5ErWzZJc=",
+        "lastModified": 1797830907,
+        "narHash": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U=",
         "owner": "OnixResearch",
         "repo": "kamacite",
-        "rev": "d76fe4abe543724d8fc0ac4b362187caf2e27622",
+        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "kamacite",
-        "rev": "d76fe4abe543724d8fc0ac4b362187caf2e27622",
+        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
         "type": "github"
       }
     },
@@ -936,17 +1000,17 @@
     "mantle-wasm-verifier-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798498379,
-        "narHash": "sha256-Iyutr6RQgMll6IuUpeqdKkKNU3Mcb158CDUs0rlnAEM=",
+        "lastModified": 1798502292,
+        "narHash": "sha256-h4A+mGvV3aSM8ll8V6WQUe/pY18D1El0qxIi4pmqd48=",
         "owner": "OnixResearch",
         "repo": "mantle",
-        "rev": "78ec18f8fb7e7e632d20d23a52c06046fa147f07",
+        "rev": "f272cd976ff4816a4faaebdc0dcfc02ae6408644",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "mantle",
-        "rev": "78ec18f8fb7e7e632d20d23a52c06046fa147f07",
+        "rev": "f272cd976ff4816a4faaebdc0dcfc02ae6408644",
         "type": "github"
       }
     },
@@ -1096,6 +1160,30 @@
         "type": "github"
       }
     },
+    "nix-onix": {
+      "inputs": {
+        "flake-compat": "flake-compat_5",
+        "flake-parts": "flake-parts_2",
+        "git-hooks-nix": "git-hooks-nix",
+        "nixpkgs": "nixpkgs_10",
+        "nixpkgs-23-11": "nixpkgs-23-11",
+        "nixpkgs-regression": "nixpkgs-regression"
+      },
+      "locked": {
+        "lastModified": 1786485367,
+        "narHash": "sha256-sxgxa7OyG4WPBehA05IfYrgs1REwnIS3m+SW6utVX+A=",
+        "owner": "onixcomputer",
+        "repo": "nix",
+        "rev": "f93f28ad9dce007baae13aa461c16abf656d1171",
+        "type": "github"
+      },
+      "original": {
+        "owner": "onixcomputer",
+        "repo": "nix",
+        "rev": "f93f28ad9dce007baae13aa461c16abf656d1171",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1765472234,
@@ -1110,6 +1198,67 @@
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
+      }
+    },
+    "nixpkgs-23-11": {
+      "locked": {
+        "lastModified": 1717159533,
+        "narHash": "sha256-oamiKNfr2MS6yH64rUn99mIZjc45nGJlj9eGth/3Xuw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "a62e6edd6d5e1fa0329b8653c801147986f8d446",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "a62e6edd6d5e1fa0329b8653c801147986f8d446",
+        "type": "github"
+      }
+    },
+    "nixpkgs-penpot": {
+      "locked": {
+        "lastModified": 1793826729,
+        "narHash": "sha256-D5H7H+qMoTGI/jJtxKP4u7BdjkFnUyhOovTrf3pTOr0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "6dadaf4375be35033e1c84395adbd53ff5fded96",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "6dadaf4375be35033e1c84395adbd53ff5fded96",
+        "type": "github"
+      }
+    },
+    "nixpkgs-regression": {
+      "locked": {
+        "lastModified": 1643052045,
+        "narHash": "sha256-uGJ0VXIhWKGXxkeNnq4TvV3CIOkUJ3PAoLZ3HMzNVMw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "215d4d0fd80ca5163643b03a33fde804a29cc1e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "215d4d0fd80ca5163643b03a33fde804a29cc1e2",
+        "type": "github"
+      }
+    },
+    "nixpkgs_10": {
+      "locked": {
+        "lastModified": 1783148766,
+        "narHash": "sha256-H9+N+GFtsbVC8ZniHliChM7ndizxtqVZs6bnGOLM3WQ=",
+        "rev": "a50de1b7d8a586adc18d2395c19de7d6058e6030",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.4193.a50de1b7d8a5/nixexprs.tar.xz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-26.05/nixexprs.tar.xz"
       }
     },
     "nixpkgs_2": {
@@ -1275,24 +1424,26 @@
       "inputs": {
         "horizon": "horizon",
         "llm-agents": "llm-agents",
+        "nix-onix": "nix-onix",
         "nixpkgs": [
           "nixpkgs"
         ],
+        "nixpkgs-penpot": "nixpkgs-penpot",
         "treefmt-nix": "treefmt-nix_2",
         "wrappers": "wrappers"
       },
       "locked": {
-        "lastModified": 1790539518,
-        "narHash": "sha256-jOmVibE6UP1Az4O1xqyAnwNaRrMny+1JpGUX9NJA4sU=",
+        "lastModified": 1796329991,
+        "narHash": "sha256-xXXxUD+rgBlUmlXD0u9cxWDkAAVE/nfQ0C66J1jl7uo=",
         "owner": "OnixResearch",
         "repo": "onixpkgs",
-        "rev": "56a93169f4ace2394dc4c474c6d28911c24c35e7",
+        "rev": "49595bfaae8407c5edb66d39e0010079ad7d8b6f",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "onixpkgs",
-        "rev": "56a93169f4ace2394dc4c474c6d28911c24c35e7",
+        "rev": "49595bfaae8407c5edb66d39e0010079ad7d8b6f",
         "type": "github"
       }
     },
@@ -1387,16 +1538,16 @@
     "release-channel-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793361071,
-        "narHash": "sha256-lEvpPJVCTFyUpavvAPJh6tVfg0dJx0eeq3MGIGAEOuA=",
+        "lastModified": 1796329995,
+        "narHash": "sha256-c6HYT7I66AOeZDzk3CVL6Gi9IgajWFcMca+flzb92iM=",
         "ref": "refs/heads/main",
-        "rev": "fa389e19d5c9bd84cd75df914cc5418c70d92bfb",
-        "revCount": 1,
+        "rev": "0fc7b4d182b8b0ac7847371f1197d2061422b56e",
+        "revCount": 3,
         "type": "git",
         "url": "https://github.com/OnixResearch/release-channel.git"
       },
       "original": {
-        "rev": "fa389e19d5c9bd84cd75df914cc5418c70d92bfb",
+        "rev": "0fc7b4d182b8b0ac7847371f1197d2061422b56e",
         "type": "git",
         "url": "https://github.com/OnixResearch/release-channel.git"
       }
@@ -1822,7 +1973,7 @@
     },
     "unit2nix": {
       "inputs": {
-        "flake-parts": "flake-parts_2",
+        "flake-parts": "flake-parts_3",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -1864,17 +2015,17 @@
     "valence-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793235842,
-        "narHash": "sha256-Ruxx4JYnVIb0uJna6I//h/aW4oD/NoLB22BX/2MBMj8=",
+        "lastModified": 1797831384,
+        "narHash": "sha256-OgVWMbTFKaGn78amV4Gc5B3MdOcpRcP2jcRb8ZphQ7U=",
         "owner": "OnixResearch",
         "repo": "valence",
-        "rev": "9201074343cd9da0ffaf6ec9db690af5b445d663",
+        "rev": "d21f41db12e772a111e276b2aec8ea06a4a1c82b",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "valence",
-        "rev": "9201074343cd9da0ffaf6ec9db690af5b445d663",
+        "rev": "d21f41db12e772a111e276b2aec8ea06a4a1c82b",
         "type": "github"
       }
     },

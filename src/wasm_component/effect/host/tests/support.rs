@@ -144,6 +144,7 @@ impl Fixture {
         basalt::ucan_enforcement::UcanEnforcementBoundaries {
             verification_time: basalt::ucan::VerificationTime::from_unix_seconds(150),
             key_resolver: &self.keys.resolver,
+            trusted_roots: core::slice::from_ref(&self.keys.issuer),
             proof_store: &EMPTY_PROOFS,
             revocations: &basalt::ucan::NoRevocations,
             caveat_policies: &NoCaveats,

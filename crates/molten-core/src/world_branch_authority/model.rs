@@ -14,7 +14,7 @@ pub const MAXIMUM_REALIZATION_EVIDENCE: usize = 16;
 pub const MAXIMUM_DIAGNOSTICS: usize = 16;
 pub const WORLD_BRANCH_AUTHORITY_PLAN_SCHEMA: &str = "molten.world-branch-authority-plan.v1";
 pub const WORLD_BRANCH_AUTHORITY_ACTIVATION_SCHEMA: &str = "molten.world-branch-authority-activation.v1";
-pub const BASALT_BRANCH_AUTHORITY_REVISION: &str = "89675cd4f585f837323c049e4a25f7b94c903038";
+pub const BASALT_BRANCH_AUTHORITY_REVISION: &str = "187c1626e04d537e93447d7c4f3ac4b394af7d7e";
 
 pub const WORLD_BRANCH_AUTHORITY_NON_CLAIMS: &[&str] = &[
     "policy decisions do not mint or move capabilities",

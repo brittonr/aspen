@@ -54,7 +54,7 @@ name = "worldsnapshot"
 path = "../../tests/worldsnapshot.rs"
 
 [dependencies]
-basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "187c1626e04d537e93447d7c4f3ac4b394af7d7e", version = "0.1.0" }
 base64 = "0.22"
 blake3 = "1"
 cap-fs-ext = "3"
