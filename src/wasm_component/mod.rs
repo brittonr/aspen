@@ -2,12 +2,14 @@ pub(crate) mod admission;
 pub mod consumer;
 mod effect;
 mod evidence;
+pub mod fabric;
 mod imports;
 mod migration;
 mod model;
 mod profile;
 pub(crate) mod runtime;
 mod slicing;
+pub mod witrpc;
 
 pub use admission::ArtifactFacts;
 pub use admission::COMPONENT_INVOKE_EXPORT;
