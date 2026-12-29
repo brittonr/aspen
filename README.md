@@ -112,6 +112,18 @@ Consensus is scoped to control-plane state. The replicated Raft and single-proce
 
 Read the [system atlas](docs/atlas.md), [architecture guide](docs/architecture.md), and [core/adapter/extension boundaries](docs/distributed-system-fabric.md) for the detailed design.
 
+## Local dev clusters and operator workflows
+
+Aspen enforces strict compile-time and wire-domain separation between local development and production authority:
+
+- **Non-interconvertible trust anchors:** `DevTrustAnchor` (`aspen.trust.dev-ephemeral.v1`, `dev-ephemeral-startup-receipt-v1`) and `ProductionTrustAnchor` (`aspen.trust.production.v1`, minted exclusively by `ProductionTrustLoader::verify_and_mint` after verified signed-source admission) carry private constructors and incompatible Rust types in [`crates/molten-capability-authority-core/src/isolation/`](crates/molten-capability-authority-core/src/isolation/mod.rs). Dev tokens are rejected at compile time and wire admission by production paths.
+- **Operational-grant hot-reload:** [`OperationalGrantHub`](crates/molten-authority-shell/src/hot_reload.rs) and zero-buffering `OperationalGrantWatcher` rotate operational UCAN grants in place without restarting the node while holding the once-per-start `StartupProductionDecision` immutable for the process lifetime.
+- **Strictly read-only status inspection:** `molten status --state-root <dir>` and `molten node status --state-root <dir> --read-only` open existing state roots through [`NodeStateView`](crates/molten-authority-shell/src/state_view.rs), which exposes zero write, create, remove, or lock APIs and succeeds against read-only (`0o555`) state roots.
+- **Ephemeral local dev noun:** `molten dev up`, `molten dev build`, `molten dev deploy`, and `molten dev down` ([`crates/molten-cli/src/cli/ops/dev/`](crates/molten-cli/src/cli/ops/dev/args.rs)) provision loopback-only `DevTrustAnchor` clusters and verify pinned Mantle bundles without cross-builds or production trust fabrication.
+- **Bounded cluster init and single-use join:** `molten cluster init <topology.ncl>` ([`crates/molten-cli/src/cli/ops/cluster/ops/topology/`](crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs)) validates bounded Nickel cluster topology manifests fail-closed (rejecting ambient `import` and authority-fabrication keys), and `molten cluster join <join-token>` ([`crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs`](crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs)) redeems single-use `aspen.join-token.v2:...` tokens over [`DurableNonceStore`](crates/molten-authority-shell/src/nonce_store.rs), rejecting unsigned Iroh tickets, post-restart replay, and Raft voter promotion (`--promote-voter`).
+
+See the [runtime and CLI reference](docs/runtime-reference.md#dev-clusters-trust-domain-isolation-and-read-only-status) and [production operator runbooks](docs/production-operator-runbooks.md#trust-domain-isolation-credential-hot-reload-and-bounded-cluster-onboarding) for exact arguments, schemas, and boundaries.
+
 ## Project name and compatibility
 
 **Aspen is the project name and the name used for public releases. Molten is its development codename.** The current branch, executable, Cargo packages, Nix attributes, and wire/schema identifiers still use `molten`. Use those exact identifiers in commands and integrations until a separately documented compatibility migration changes them.

@@ -44,6 +44,16 @@ observation remains a startup fact, not a gate or proof of current host health.
 
 This is a one-window startup path. It does not start a polling daemon or qualify a continuously supervised installed observer. The disposable VM evidence above was produced with the standalone consumer, not with this node entry point.
 
+## Continuous bounded host-observation stream
+
+Alongside the one-window startup path above, [`LinuxHostObservationStream`](../crates/molten-node-host/src/observability/ebpf_stream.rs) provides a bounded continuous host-observation stream adapter for ingesting ongoing `EbpfWindow` frames without blocking node serving, crashing the daemon, or fabricating metrics:
+
+- **Bounded retention:** retains at most `MAX_EBPF_RETAINED_PROJECTIONS = 1_024` projected windows and `MAX_EBPF_GAP_WATERMARKS = 1_024` gap watermarks (`EbpfGapWatermark`).
+- **Truthful stream state (`EbpfStreamState`):** tracks `AwaitingInitialFrame`, `Connected { generation }`, `Unavailable { reason }`, and `Reconnecting { attempt, reason }` explicitly.
+- **Explicit gap accounting (`EbpfStreamGapReason`):** collector disconnect (`CollectorDisconnected`), frame truncation (`FrameTruncated`), malformed input (`FrameMalformed`), rejected projection (`ProjectionRejected(EbpfIssue)`), incomplete accounting (`IncompleteAccounting`), and collector generation rollover (`CollectorRestarted { previous_generation, new_generation }`) transition state explicitly and record bounded gap watermarks instead of fabricating zero counts or claiming continuous health.
+
+This continuous stream adapter composes the same pure `project_ebpf_window` validation boundary and remains strictly read-only and non-authoritative. It does not change the 2026-10-29 physical-host observation below or qualify an installed production collector endpoint.
+
 For offline conformance, set `MOLTEN_TEST_EBPF_REPLAY_ROOT` to the guarded retained capture directory and run
 `cargo test -p molten --lib retained_vm_epochs_match_recorded_projection -- --ignored --nocapture`.
 The test uses the recorded endpoint bindings and window ticks, compares sample and health references to the

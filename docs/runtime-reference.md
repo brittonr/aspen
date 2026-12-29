@@ -352,6 +352,81 @@ molten node show target/node/startup-receipt.preserves
 
 `init` writes canonical `node-config-v1` and node identity receipts under the explicit state root. `run` validates the source gate, starts required adapters in deterministic dependency order, writes an active startup-bound node lock, and emits `node-startup-receipt-v1` plus adapter receipts. `control-submit` persists canonical requests in the explicit state-root inbox and writes queue receipts; `control-ingress-build`/`publish`/`deliver` provide deterministic local-Iroh ingress that validates peer bootstrap, authority, policy, resource, and delivery-idempotency evidence before enqueue; `control-ingress-live-build` and `control-ingress-live-loopback` exercise the real `iroh-gossip` transport with canonical envelope bytes and live transport receipts while still feeding the durable ingress path, where live peer bootstrap refs must resolve to admitted `node-control-live-peer-admission-v1` ticket evidence and live authority refs must resolve to admitted `node-control-authority-grant-v1` ledger artifacts. `live-ticket-export` and `live-peer-admit` provide deterministic peer bootstrap tickets/admissions; `live-ticket-import` imports receiver tickets and optional peer-admission receipts into another explicit state root after node/topic/endpoint/peer/freshness validation; `authority-grant-fixture` emits/imports deterministic grants for local live-ingress workflows, and `authority-grant-import` imports moved grants after peer/node/operation/scope/epoch/revocation validation. Import receipts are operational evidence only: they do not replace peer admissions, grants, policy/resource, or provenance refs. Transport identity and neighbor evidence never count as bootstrap or authority. `control-ingress-live-send` uses a bound live ticket from `serve --live-ticket-out` to join the receiver's real `iroh-gossip` topic, publish canonical live ingress bytes, and emit `node-control-live-send-receipt-v1` plus live transport receipts without satisfying authority or provenance by transport alone. It also exposes an `--operation-id` guard over the derived envelope operation ref, `--expected-node`/`--expected-topic`/`--expected-endpoint` ticket guards, sender-state-root preflight for imported peer admissions and authority grants, bounded `--max-attempts`, canonical live-send retry receipts, and duplicate-send receipts that suppress repeat broadcasts when a prior pass send receipt already exists. Missing imports, wrong ticket bindings, unsupported addresses, operation mismatches, and join/publish failures are classified in live-send receipt checks (`receiver-ticket-expected`, `receiver-address-supported`, `operation-id-bound`, `sender-state-root-evidence`, `join-or-publish-succeeded`) with deterministic import guidance. `live-workflow-bundle-export` packages a ticket, peer admission, authority grant, and supporting receipts into a canonical `node-control-live-workflow-bundle-v1` handoff artifact; `live-workflow-bundle-verify` checks the handoff offline and emits a non-authority verify receipt; `live-workflow-bundle-gate` rechecks the bundle and optionally requires a current matching verify receipt before import; `live-workflow-bundle-apply` revalidates the gate, imports ticket/admission/grant members, optionally dry-runs a request preflight, and only sends over live Iroh when `--send` is explicitly provided while emitting a non-authority apply receipt; `live-workflow-bundle-reconcile` checks apply/send evidence against receiver ingress, queue, and optional control receipts so operators can prove enqueue/dispatch outcomes without making reconcile receipts authoritative; `live-workflow-bundle-ack-export` packages reconcile plus receiver evidence into a portable non-authority ack bundle, and `live-workflow-bundle-ack-import` imports that ack into the sender ledger after ref/operation/request guards; `live-workflow-bundle-protocol-gate` projects bundle handoff, apply evidence, and ack evidence through a finite Trellis sender/receiver protocol and emits a `protocol-session-gate-receipt-v1` that also denies on failed or mismatched workflow evidence while remaining non-authority/non-provenance; `live-workflow-bundle-import` validates that handoff and imports the underlying ticket/admission/grant artifacts into the sender state root while keeping bundle receipts non-authority. `live-workflow-bundle` ties ticket, peer admission, authority grant, send, receive/listener, and service-run receipts into a canonical `node-control-live-workflow-receipt-v1` operator runbook receipt. `supervisor-policy-fixture` emits/imports canonical `node-control-supervisor-policy-v1` bounds for restart attempts, restart windows, heartbeat timeouts, shutdown drain, and stale-lock recovery. `serve` acquires a separate service lock, emits service heartbeat/run receipts, scans local-Iroh ingress in deterministic order, and drains via the existing bounded control loop until the tick bound or shutdown stop; optional `--supervisor-policy` imports the policy, emits supervisor receipts for restart admission/denial, stale-lock recovery, duplicate-runner denial, and shutdown drain bounds, and fails closed when a stale service lock lacks recovery policy or restart bounds are exceeded; `serve --live-iroh` writes `--live-ticket-out` as soon as the endpoint is bound, so a separate peer can send while the listener waits, then runs a bounded live Iroh listener, records neighbor/session observations and live transport receipts, then drains through the same supervised control loop; `control-dispatch` requires the active lock, emits dispatch receipts, routes `status`/`shutdown`, and dispatches side-effecting `install`/`run`/`gate` operations through ledger-resolved payloads before importing operation subreceipts into the node ledger. `control-request` accepts explicit `--evidence` refs, and `provenance-fixture` emits a synthetic reviewed `provenance-record-v1` for local tests. `run-loop` drains the inbox in deterministic path order up to `--max-requests`, emits heartbeat and loop receipts, returns prior receipts for duplicate request refs, and stops after a passing shutdown dispatch removes the active lock. `install` writes node-control artifacts into the node registry only after reviewed/reproducible/policy-trusted provenance for the payload ref passes; `run` executes a node-local job execution request only after admitted provenance for the job ref passes; and `gate` validates strict Octet source-gate evidence for the target subject. Missing peer bootstrap, live ticket admission, authority, policy, resource, provenance, operation-required target/payload, duplicate service lock, live delegation grant, or ledger evidence fails closed before enqueue or operation side effects. `control-history` is a read-only listing of the node's latest delivery outcome per received envelope, its pending inbox requests, and its processed requests with their control-receipt decisions. `status` and `stop` are convenience paths over local Preserves control requests whose rendered text is non-normative; the canonical evidence is the emitted service/ingress/queue/control/health/shutdown/provenance/authority receipts imported into the node ledger.
 
+## Dev clusters, trust-domain isolation, and read-only status
+
+### Non-interconvertible trust domains
+
+[`crates/molten-capability-authority-core/src/isolation/`](../crates/molten-capability-authority-core/src/isolation/mod.rs) enforces compile-time and wire-level isolation between local development and production trust domains:
+
+- **`DevTrustAnchor`** ([`local.rs`](../crates/molten-capability-authority-core/src/isolation/local.rs)): binds wire domain `aspen.trust.dev-ephemeral.v1`, prefix `aspen.trust.dev-ephemeral.v1:`, receipt schema `dev-ephemeral-startup-receipt-v1`, and label `trust=dev-ephemeral`.
+- **`ProductionTrustAnchor`** ([`verified.rs`](../crates/molten-capability-authority-core/src/isolation/verified.rs)): binds wire domain `aspen.trust.production.v1`, prefix `aspen.trust.production.v1:`, and label `trust=production`. Its fields and constructor are private; only `ProductionTrustLoader::verify_and_mint` can construct one after signed-source admission (`is_signed_source_verified = true`) and canonical ref validation (`source_binding_ref`, `committed_policy_ref`, `trust_bundle_ref`, `ca_key_ref`).
+- **Cross-domain rejection** ([`gate.rs`](../crates/molten-capability-authority-core/src/isolation/gate.rs)): passing a `DevTrustAnchor` into `admit_production_wire_token` or converting between anchor types fails at compile time (`E0308`/`E0451`), and offering a dev wire token to a production endpoint fails wire-domain verification fail-closed.
+
+### Operational-grant hot-reload with immutable startup decision
+
+[`crates/molten-authority-shell/src/hot_reload.rs`](../crates/molten-authority-shell/src/hot_reload.rs) provides `OperationalGrantHub` and zero-buffering `OperationalGrantWatcher` (`O(1)` memory per watcher via latest-generation coalescing, `MAX_HUB_REVOKED_REFS = 8_192`). Operational UCAN grant sets (`ActiveOperationalGrantSet`) swap in place via `apply_operational_grant_swap` and gate runtime effects via `admit_operational_effect` without restarting the node, while `StartupProductionDecision` is stored immutably once per process start so hot-reloading operational grants can never weaken or override production startup source admission.
+
+### Strictly read-only status inspection
+
+Top-level `molten status` ([`crates/molten-cli/src/cli/ops/status.rs`](../crates/molten-cli/src/cli/ops/status.rs)) and `molten node status --read-only` open an existing state root exclusively through [`NodeStateView`](../crates/molten-authority-shell/src/state_view.rs) and `NamespaceReadView`:
+
+```sh
+molten status --state-root target/node --json
+molten node status --state-root target/node --read-only
+```
+
+`NodeStateView` holds its `DirectoryRoot` privately and exposes zero write, create, publish, remove, or lock APIs. It never creates directories, lockfiles, or receipts, and succeeds against read-only (`0o555`) state roots with zero filesystem writes.
+
+### Ephemeral local dev workflow (`molten dev`)
+
+[`crates/molten-cli/src/cli/ops/dev/`](../crates/molten-cli/src/cli/ops/dev/args.rs) exposes a consolidated local developer noun bound exclusively to `DevTrustAnchor` and loopback listeners (`127.0.0.1:<port>` or `[::1]:<port>`):
+
+```sh
+molten dev up --root target/dev-cluster --nodes 2 --cluster-id dev-local --json
+molten dev build --bundle path/to/materialization-bundle.json --out target/dev-build.json --json
+molten dev deploy --root target/dev-cluster --bundle path/to/materialization-bundle.json --json
+molten dev down --root target/dev-cluster --json
+```
+
+`dev build` inspects and verifies a pinned Mantle bundle (`mantle-wasm-component-materialization-bundle-v1`) with canonical `dev-mantle-build-receipt-v1` readback and performs zero cross-builds. Dev cluster state and receipts remain strictly non-production and cannot satisfy `ProductionTrustAnchor` admission.
+
+### Bounded `cluster init <topology.ncl>` and single-use `cluster join <join-token>`
+
+- **Bounded topology initialization** ([`crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs)): `molten cluster init <topology.ncl> [--state-root <dir>] [--max-topology-bytes <n>] [--force] [--json]` parses bounded Nickel `aspen.cluster-topology.v1` manifests (up to 16 nodes, bounded size/line/depth/field limits) fail-closed before initializing state. Ambient `import`, unbounded recursion, and authority-fabrication keys (`production_trust_anchor`, `source_gate_trust`, `signed_source_override`, `allow_unsigned`, `auto_promote_voter`, `raft_voter_auto_promote`) are rejected fail-closed. Emits `aspen.cluster-topology-init-receipt.v1` without fabricating production source trust or Raft voter promotion.
+- **Single-use join tokens over `DurableNonceStore`** ([`crates/molten-authority-shell/src/nonce_store.rs`](../crates/molten-authority-shell/src/nonce_store.rs), [`crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs)):
+
+```sh
+molten cluster issue-join-token \
+  --cluster-id prod-a --token-id tok-1 --role learner \
+  --expires-at-epoch 1800000000 --nonce-blake3 blake3:<64-hex> \
+  --issuer-ref blake3:<64-hex> --cluster-secret-ref blake3:<64-hex> \
+  --target-endpoint 127.0.0.1:7400 --config-epoch 1 \
+  --wire-domain aspen.trust.production.v1
+
+molten cluster join "aspen.join-token.v2:..." \
+  --state-root target/cluster --node-id node-learner-1 \
+  --cluster-id prod-a --cluster-secret-ref blake3:<64-hex> \
+  --target-endpoint 127.0.0.1:7400 --config-epoch 1 --json
+```
+
+`DurableNonceStore` persists two-phase nonce reservations (`Reserved` -> `Consumed`) atomically in `ledger/join-token-nonces.v1` (`0600`) under an exclusive lock before credential issuance and rehydrates persisted records fail-closed across restarts to prevent concurrent double-redemption and post-restart replay. `reject_unsigned_iroh_ticket` rejects unsigned `iroh_tickets::endpoint::EndpointTicket` and `iroh_blobs::ticket::BlobTicket` payloads fail-closed. `cluster join` onboards peers strictly as non-voting learners (`aspen.cluster-learner-onboarding-receipt.v1`) and refuses `--promote-voter` fail-closed.
+
+### Live trace capture and offline time-travel debugging (`molten trace`)
+
+[`crates/molten-cli/src/cli/ops/trace.rs`](../crates/molten-cli/src/cli/ops/trace.rs) wires live flight-recorder capsule sealing and offline time-travel inspection to [`FlightRecorder`](../crates/molten-node-host/src/observability/flight_recorder.rs), [`TimeTravelSession`](../crates/molten-core/src/fabric_observability/stepper/mod.rs), and the read-only diagnostic TUI in [`crates/aspen-tui/`](../crates/aspen-tui/src/lib.rs):
+
+```sh
+molten trace capture --capsule-id cap-1 --kind diagnostic-redacted \
+  --grant-id grant-1 --scope observe:trace-capture --grant-generation 1 \
+  --out target/cap-1.capsule --json
+
+molten trace debug target/cap-replay.capsule \
+  --empty-state-root target/empty-debug-root --jump 2 \
+  --replay-against target/cap-candidate.capsule --json
+```
+
+See [fabric observability](fabric-observability.md) and [world replay capsules](world-replay-capsules.md#live-flight-recorder-capsules-and-offline-time-travel-debugging) for `CapsuleKind` boundaries, grant-generation fencing, and `aspen-tui` views.
+
 ## Iroh endpoint identity persistence
 
 Node startup selects Iroh endpoint key material through a pure resolution core before shell-owned secret effects: explicit key, managed secret backend, restricted persisted state file, policy-admitted generate-and-persist, or fail-closed denial. Receipts bind public endpoint identity, redacted source metadata, permission diagnostics, and admitted rotation refs; they do not expose private key bytes, bearer tokens, raw tickets, or sensitive paths. Endpoint identity is transport continuity evidence only and never replaces peer admission, capability, authority, policy, resource, provenance, source-gate, retention, or execution checks.

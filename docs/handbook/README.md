@@ -37,6 +37,14 @@ Read decisions inside canonical receipts rather than treating successful parsing
 - **Local operations:** Node workflows → Cluster workflows → Delivery workflows → Evidence workflows.
 - **Runtime integration:** Extension workflows → World workflows → Retention workflows → Release workflows.
 
+## Consolidated operator, observability, and qualification references
+
+For the latest landed runtime surfaces alongside the 20 handbook topics below:
+
+- **Developer & operator authority workflows:** Non-interconvertible `DevTrustAnchor` vs `ProductionTrustAnchor`, operational-grant hot-reload with immutable `StartupProductionDecision`, strictly read-only `NodeStateView` (`molten status` / `molten node status --read-only`), `molten dev up/down/deploy/build`, bounded `molten cluster init <topology.ncl>`, and single-use `molten cluster join <join-token>` over `DurableNonceStore` are documented in [Runtime and CLI reference](../runtime-reference.md#dev-clusters-trust-domain-isolation-and-read-only-status) and [Production operator runbooks](../production-operator-runbooks.md#trust-domain-isolation-credential-hot-reload-and-bounded-cluster-onboarding).
+- **Live observability, flight-recorder capsules, and read-only TUI:** `ActorIncarnation` / `CausalParentRef`, `CardinalityBudget`, `RedactionPolicy`, `MetricsScrapeHandler`, `NonBlockingOtlpExporter`, `ObserveStreamHub` (`molten/observe/1`), `FlightRecorder`, `CapsuleKind::{DiagnosticRedacted, ReplayComplete}`, `TimeTravelSession`, `molten trace capture/debug`, `crates/aspen-tui`, and `LinuxHostObservationStream` are documented in [Fabric observability](../fabric-observability.md), [World replay capsules](../world-replay-capsules.md#live-flight-recorder-capsules-and-offline-time-travel-debugging), and [Linux eBPF observation boundary](../linux-ebpf-observability.md#continuous-bounded-host-observation-stream).
+- **Dynamic qualification rails and issue boundaries:** `dynamic-environment-declaration.v1`, `onix-home-lan-4vm-dynamic-v1.ncl`, `onix-local-nixos-vm-dynamic-v1.ncl`, `src/harness/dynamic_evidence/` (11 planted negative provenance controls), `tools/capability-report.rs`, locked `workflows/{lattice,golden-multihost-fabric}.ncl`, and open-issue dispositions (`#15`, `#19`, `#20`, `#31`) are tracked in [Capability qualification report](../capability-qualification-report.md), [External pilot tracker](../external-pilot-tracker.md), [Release status](../release-status.md), and [Open issue triage](../open-issue-triage.md).
+
 ## Topics
 
 ### Contributing

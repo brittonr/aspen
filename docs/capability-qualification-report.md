@@ -168,16 +168,88 @@ no timestamps, process IDs, path-derived subjects or input-order dependence.
 Native producers exist for the harness simulation and for the same-process or
 distinct-process families of `durable-state-recovery`, `effect-uncertainty`
 (distinct-process only), `cross-process-transport`,
-`world-replay-promotion-restore` and `control-plane-failover`. These families
-remain **unqualified** (no producer; `not-recorded` or `unsupported`, never
-observed): `post-effect-uncertainty-same-process`, every `*-nixos-vm` family,
-every `*-cross-host` family and `cross-host-transport`. The
-`native_effect_uncertainty` scenarios are partial: the service host runs with a
-producer-owned runtime port around a real child-process effect, not the native
-supervisor. Generic verification-run wrappers, source gates, performance
-experiments, model receipts and the harness simulation cannot fill these gaps;
-VM startup failure and cross-host ownership evidence keep their bounded scope. A
-missing external checker cohort remains unavailable, never invented.
+`world-replay-promotion-restore` and `control-plane-failover`. Dedicated
+per-family provenance verifiers and producers for the five `*-nixos-vm` families
+and four `*-cross-host` families now live in
+[`src/harness/dynamic_evidence/`](../src/harness/dynamic_evidence/mod.rs) and
+wire into [`tools/capability-report.rs`](../tools/capability-report.rs) via
+`--dynamic-declaration` and `--dynamic-bundle-root` (see below). However,
+authoring those verifiers, declarations, and orchestration DAGs is **not** an
+executed qualification run: `post-effect-uncertainty-same-process` has no
+producer, and every unexecuted `*-nixos-vm` or `*-cross-host` family remains
+strictly `not-recorded` (never `bounded-observed` without actual verified run
+evidence). Generic verification-run wrappers, source gates, performance
+experiments, model receipts, cassette replays, and the harness simulation cannot
+fill these gaps; VM startup failure and cross-host ownership evidence keep their
+bounded scope. A missing external checker cohort remains unavailable, never
+invented.
+
+## Dynamic multi-host and NixOS-VM provenance (`dynamic-environment-declaration.v1`)
+
+Versioned dynamic Raft and multi-family qualification declarations live in
+[`config/consensus-production-admission/dynamic-declaration.ncl`](../config/consensus-production-admission/dynamic-declaration.ncl)
+(`molten.consensus.dynamic-environment-declaration.v1`, profile
+`live-raft-dynamic-v1`). This contract is strictly disjoint from static H1
+(`declaration.ncl` / `live-raft-static-v1` / `PRODUCTION_EVIDENCE_CLASSES`) and
+never modifies or broadens static H1 admission:
+
+- **Execution-rail separation:**
+  - `multi-host-lan` —
+    [`onix-home-lan-4vm-dynamic-v1.ncl`](../config/consensus-production-admission/environments/onix-home-lan-4vm-dynamic-v1.ncl):
+    declares four isolated Cloud Hypervisor guests across four distinct physical
+    hosts and fault domains with `3 -> 4 -> 3` dynamic single-server
+    reconfiguration, partition, `SIGKILL`, VM reboot, mandatory
+    `single-member-disk-loss`, and independent host-layer physical placement
+    readback. Admissible only for executed `*-cross-host` families
+    (`durable-restart-cross-host`, `post-effect-uncertainty-cross-host`,
+    `remote-frame-cross-host`, `quorum-loss-and-recovery-cross-host`), and never
+    for `*-nixos-vm` rows.
+  - `hermetic-nixos-vm` —
+    [`onix-local-nixos-vm-dynamic-v1.ncl`](../config/consensus-production-admission/environments/onix-local-nixos-vm-dynamic-v1.ncl):
+    declares four isolated QEMU NixOS VMs on a hermetic NixOS test VLAN inside
+    one builder host. Admissible only for executed `*-nixos-vm` families
+    (`durable-restart-nixos-vm`, `post-effect-uncertainty-nixos-vm`,
+    `frame-and-fencing-nixos-vm`, `restore-current-admission-nixos-vm`,
+    `quorum-loss-and-recovery-nixos-vm`) and strictly forbids every
+    `*-cross-host` family (`cross_host_admissible = false`).
+- **Dynamic evidence verifier and 11 planted negative provenance controls**
+  ([`src/harness/dynamic_evidence/mod.rs`](../src/harness/dynamic_evidence/mod.rs),
+  [`negative_controls_raft.rs`](../src/harness/dynamic_evidence/tests/negative_controls_raft.rs),
+  [`negative_controls_family.rs`](../src/harness/dynamic_evidence/tests/negative_controls_family.rs)):
+  enforces disjoint dynamic classes (`DYNAMIC_EVIDENCE_CLASSES`), exact
+  `binding_ref`, row-matched environment, cross-family isolation, independent
+  physical placement readback, network pre-flight, actor failover judgement
+  (`judge_actor_failover`), and Lattice promotion gating
+  (`evaluate_lattice_promotion_gate`). Eleven planted negative controls verify
+  fail-closed rejection of: (1) dynamic bundle offered to static verifier,
+  (2) static bundle offered to dynamic verifier, (3) valid Raft bundle offered
+  for an unrelated capability row, (4) same physical host or guest-signature-only
+  placement offered for `*-cross-host`, (5) self-supplied keys absent from the
+  declaration, (6) valid digest with wrong run kind, (7) `vm-reboot` substituted
+  for `single-member-disk-loss`, (8) bare-metal, `patchbay`, or NixOS-VM
+  evidence offered for `*-cross-host`, (9) loopback path or mismatched
+  `binding_ref`, (10) Lattice failed stage, soak gap, or cassette replay halting
+  promotion, and (11) zero progress, stale incarnation, or unauthorized dial.
+- **`tools/capability-report.rs` dynamic evaluation:** pass
+  `--dynamic-declaration <exported-declaration.json>` and optional
+  `--dynamic-bundle-root <dir>` when evaluating `nixos-vm` or `cross-host`
+  inputs. Every supplied family artifact is verified through
+  `molten::testbed::dynamic_evidence`, and unexecuted rows remain strictly
+  `not-recorded`. `tools/capability-report.rs --self-test` exercises both the
+  local controls and the dynamic provenance self-test.
+- **Locked Lattice orchestration DAG**
+  ([`workflows/lattice.ncl`](../workflows/lattice.ncl),
+  [`workflows/golden-multihost-fabric.ncl`](../workflows/golden-multihost-fabric.ncl)):
+  invokes compiled Rust executables only (zero Python/Bash multi-stage
+  orchestration glue) from an isolated empty `data_dir` with
+  `effect_authority = null` fail-closed until an operator supplies an explicit
+  authority profile after `authority inspect`. Cassette replay
+  (`--replay-cassette`) verifies DAG determinism only and never emits fresh
+  multi-host or NixOS-VM evidence.
+
+No 4-host physical LAN qualification execution or production policy commitment
+is claimed here: physical multi-host runs require actual executed host
+evidence, independent physical placement readback, and explicit operator review.
 
 ## Regression controls (not recorded live qualification)
 

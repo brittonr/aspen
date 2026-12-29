@@ -115,9 +115,16 @@ molten node init \
 
 No-profile `molten node init` remains available for local fixtures, but the stored profile resolution carries the `local-fixture-config` caveat and cannot satisfy release profile evidence.
 
+## Trust-domain isolation, credential hot-reload, and bounded cluster onboarding
+
+- **Non-interconvertible trust anchors:** Production admission accepts only `ProductionTrustAnchor` (`aspen.trust.production.v1`, `trust=production`), minted exclusively through `ProductionTrustLoader::verify_and_mint` ([`isolation/verified.rs`](../crates/molten-capability-authority-core/src/isolation/verified.rs)) after verified signed-source admission. Ephemeral `DevTrustAnchor` material (`aspen.trust.dev-ephemeral.v1`, `dev-ephemeral-startup-receipt-v1`) produced by `molten dev up/deploy` ([`dev/args.rs`](../crates/molten-cli/src/cli/ops/dev/args.rs)) is rejected at compile time and wire admission and is never valid production evidence.
+- **In-place operational-grant hot-reload:** Renew expiring operational UCAN grants through `OperationalGrantHub` / `OperationalGrantWatcher` ([`hot_reload.rs`](../crates/molten-authority-shell/src/hot_reload.rs)) without restarting the node. The once-per-start `StartupProductionDecision` remains immutable for the process lifetime: hot-reloading operational grants never downgrades or bypasses production signed-source startup admission.
+- **Strictly read-only status inspection:** When inspecting a live or read-only (`0o555`) state root without writing lockfiles or receipts, use `molten status --state-root <dir> [--json]` or `molten node status --state-root <dir> --read-only`, both backed by `NodeStateView` ([`state_view.rs`](../crates/molten-authority-shell/src/state_view.rs)) with zero mutating APIs.
+- **Bounded topology init and single-use learner join:** Initialize multi-node layouts via `molten cluster init <topology.ncl>` ([`topology/mod.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs)), which enforces bounded Nickel limits fail-closed and rejects ambient `import` and authority-fabrication keys. Onboard additional nodes with single-use `aspen.join-token.v2:...` tokens via `molten cluster join <join-token>` ([`bound_join.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs)) over [`DurableNonceStore`](../crates/molten-authority-shell/src/nonce_store.rs). `DurableNonceStore` persists two-phase nonce consumption (`Reserved` -> `Consumed`) atomically in `ledger/join-token-nonces.v1` (`0600`) before credential issuance, denies post-restart replay and unsigned Iroh tickets fail-closed, onboards peers strictly as non-voting learners, and rejects `--promote-voter` fail-closed.
+
 ## Init, run, status, stop
 
-Follow the normal node path and bind the profile/source-gate receipts in the operator review bundle:
+Follow the normal node path and bind the profile/source-gate receipts in the operator review bundle (use `molten status --state-root target/node --json` or `molten node status --state-root target/node --read-only` when strict zero-write inspection is required):
 
 ```sh
 molten node init --state-root target/node --node-id node:pilot
