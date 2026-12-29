@@ -28,7 +28,8 @@ use super::support::*;
 
 async fn wait_for_node_leader(node: &ReplicatedCoordinationBackend, timeout: Duration) -> TestResult<u64> {
     const POLL_MS: u64 = 25;
-    let max_polls = usize::try_from(timeout.as_millis() / u128::from(POLL_MS)).unwrap_or(1).saturating_add(64);
+    let raw_polls = timeout.as_millis().checked_div(u128::from(POLL_MS)).ok_or("invalid zero poll interval")?;
+    let max_polls = usize::try_from(raw_polls).map_err(|_| "poll count overflow".to_owned())?.saturating_add(64);
     let result = tokio::time::timeout(timeout, async {
         for _ in 0..max_polls {
             let t = node.telemetry();
@@ -42,7 +43,7 @@ async fn wait_for_node_leader(node: &ReplicatedCoordinationBackend, timeout: Dur
     .await;
     match result {
         Ok(Some(term)) => Ok(term),
-        _ => Err(format!("timed out waiting for node leader; telemetry={:?}", node.telemetry())),
+        Ok(None) | Err(_) => Err(format!("timed out waiting for node leader; telemetry={:?}", node.telemetry())),
     }
 }
 
@@ -51,7 +52,8 @@ async fn wait_for_any_leader(
     timeout: Duration,
 ) -> TestResult<(usize, u64)> {
     const POLL_MS: u64 = 25;
-    let max_polls = usize::try_from(timeout.as_millis() / u128::from(POLL_MS)).unwrap_or(1).saturating_add(64);
+    let raw_polls = timeout.as_millis().checked_div(u128::from(POLL_MS)).ok_or("invalid zero poll interval")?;
+    let max_polls = usize::try_from(raw_polls).map_err(|_| "poll count overflow".to_owned())?.saturating_add(64);
     let result = tokio::time::timeout(timeout, async {
         for _ in 0..max_polls {
             for (idx, slot) in nodes.iter().enumerate() {
@@ -69,7 +71,7 @@ async fn wait_for_any_leader(
     .await;
     match result {
         Ok(Some(leader)) => Ok(leader),
-        _ => Err("timed out waiting for ready Raft leader".to_owned()),
+        Ok(None) | Err(_) => Err("timed out waiting for ready Raft leader".to_owned()),
     }
 }
 

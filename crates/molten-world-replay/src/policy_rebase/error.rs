@@ -44,6 +44,9 @@ pub enum PolicyRebaseError {
     },
     PlanCountMismatch,
     UnsortedDecisions,
+    LengthOverflow {
+        field: &'static str,
+    },
 }
 
 impl fmt::Display for PolicyRebaseError {
@@ -95,6 +98,9 @@ impl fmt::Display for PolicyRebaseError {
             }
             Self::UnsortedDecisions => {
                 write!(f, "policy rebase plan decisions must be strictly sorted by vat_id")
+            }
+            Self::LengthOverflow { field } => {
+                write!(f, "policy rebase digest field '{field}' length exceeds u64::MAX")
             }
         }
     }

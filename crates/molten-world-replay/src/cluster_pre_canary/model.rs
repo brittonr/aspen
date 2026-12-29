@@ -68,6 +68,9 @@ pub enum ClusterPreCanaryError {
     UnsupportedSchema {
         schema_version: String,
     },
+    LengthOverflow {
+        field: &'static str,
+    },
 }
 
 impl fmt::Display for ClusterPreCanaryError {
@@ -134,6 +137,9 @@ impl fmt::Display for ClusterPreCanaryError {
             }
             Self::UnsupportedSchema { schema_version } => {
                 write!(f, "unsupported pre-canary replay schema '{schema_version}'")
+            }
+            Self::LengthOverflow { field } => {
+                write!(f, "pre-canary replay field '{field}' length exceeds u64::MAX")
             }
         }
     }

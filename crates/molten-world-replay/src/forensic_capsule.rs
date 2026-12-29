@@ -182,7 +182,8 @@ pub fn pin_forensic_capsule_in_ledger(
     hold_ttl_ticks: u64,
 ) -> Result<ForensicCapsuleRetentionPin, ForensicCapsuleError> {
     let hold_name = forensic_capsule_hold_name(&capsule.capsule_ref);
-    let byte_len = u64::try_from(capsule.canonical_bytes.len()).unwrap_or(u64::MAX);
+    let byte_len = u64::try_from(capsule.canonical_bytes.len())
+        .map_err(|err| ForensicCapsuleError::RetentionHoldPinFailed(format!("capsule byte length overflow: {err}")))?;
     let capsule_blob = MantleCasBlobRef::parse(&capsule.capsule_ref, None, byte_len)
         .map_err(|err| ForensicCapsuleError::RetentionHoldPinFailed(err.to_string()))?;
     let boundary_blob = MantleCasBlobRef::parse(&capsule.replay_boundary_ref, None, 0)

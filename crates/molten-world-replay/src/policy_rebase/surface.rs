@@ -90,7 +90,7 @@ impl VatCapabilitySurfaceDigest {
             canonical_entries.insert(entry);
         }
 
-        let surface_digest = compute_surface_digest(&vat_id, &canonical_entries);
+        let surface_digest = compute_surface_digest(&vat_id, &canonical_entries)?;
         Ok(Self {
             vat_id,
             policy_tree_hash,

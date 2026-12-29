@@ -43,30 +43,34 @@ pub(super) fn validate_vat_id(vat_id: &str) -> Result<(), PolicyRebaseError> {
     }
 }
 
-fn update_part(hasher: &mut blake3::Hasher, value: &[u8]) {
-    let length = u64::try_from(value.len()).unwrap_or(u64::MAX);
+fn update_part(hasher: &mut blake3::Hasher, field: &'static str, value: &[u8]) -> Result<(), PolicyRebaseError> {
+    let length = u64::try_from(value.len()).map_err(|_| PolicyRebaseError::LengthOverflow { field })?;
     hasher.update(&length.to_le_bytes());
     hasher.update(value);
+    Ok(())
 }
 
-fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8]) {
-    update_part(hasher, label.as_bytes());
-    update_part(hasher, value);
+fn update_field(hasher: &mut blake3::Hasher, label: &'static str, value: &[u8]) -> Result<(), PolicyRebaseError> {
+    update_part(hasher, label, label.as_bytes())?;
+    update_part(hasher, label, value)
 }
 
-pub(super) fn compute_surface_digest(vat_id: &str, entries: &BTreeSet<&VatCapabilitySliceEntry>) -> String {
+pub(super) fn compute_surface_digest(
+    vat_id: &str,
+    entries: &BTreeSet<&VatCapabilitySliceEntry>,
+) -> Result<String, PolicyRebaseError> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(VAT_CAPABILITY_SURFACE_DOMAIN_V1.as_bytes());
-    update_field(&mut hasher, "vat_id", vat_id.as_bytes());
-    let count = u64::try_from(entries.len()).unwrap_or(u64::MAX);
-    update_field(&mut hasher, "entry_count", &count.to_le_bytes());
+    update_field(&mut hasher, "vat_id", vat_id.as_bytes())?;
+    let count = u64::try_from(entries.len()).map_err(|_| PolicyRebaseError::LengthOverflow { field: "entry_count" })?;
+    update_field(&mut hasher, "entry_count", &count.to_le_bytes())?;
     for entry in entries {
-        update_field(&mut hasher, "capability_action", entry.capability_action.as_bytes());
-        update_field(&mut hasher, "resource_scope", entry.resource_scope.as_bytes());
-        update_field(&mut hasher, "policy_rule_digest", entry.policy_rule_digest.as_bytes());
-        update_field(&mut hasher, "revocation_epoch_digest", entry.revocation_epoch_digest.as_bytes());
+        update_field(&mut hasher, "capability_action", entry.capability_action.as_bytes())?;
+        update_field(&mut hasher, "resource_scope", entry.resource_scope.as_bytes())?;
+        update_field(&mut hasher, "policy_rule_digest", entry.policy_rule_digest.as_bytes())?;
+        update_field(&mut hasher, "revocation_epoch_digest", entry.revocation_epoch_digest.as_bytes())?;
     }
-    hasher.finalize().to_hex().to_string()
+    Ok(hasher.finalize().to_hex().to_string())
 }
 
 pub(super) fn compute_plan_digest(
@@ -75,22 +79,23 @@ pub(super) fn compute_plan_digest(
     decisions: &[VatRebaseDecision],
     early_cutoff_count: usize,
     replay_required_count: usize,
-) -> String {
+) -> Result<String, PolicyRebaseError> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(POLICY_REBASE_PLAN_DOMAIN_V1.as_bytes());
-    update_field(&mut hasher, "old_policy_tree_hash", old_policy_tree_hash.as_bytes());
-    update_field(&mut hasher, "new_policy_tree_hash", new_policy_tree_hash.as_bytes());
-    update_field(
-        &mut hasher,
-        "early_cutoff_count",
-        &u64::try_from(early_cutoff_count).unwrap_or(u64::MAX).to_le_bytes(),
-    );
-    update_field(
-        &mut hasher,
-        "replay_required_count",
-        &u64::try_from(replay_required_count).unwrap_or(u64::MAX).to_le_bytes(),
-    );
-    update_field(&mut hasher, "decision_count", &u64::try_from(decisions.len()).unwrap_or(u64::MAX).to_le_bytes());
+    update_field(&mut hasher, "old_policy_tree_hash", old_policy_tree_hash.as_bytes())?;
+    update_field(&mut hasher, "new_policy_tree_hash", new_policy_tree_hash.as_bytes())?;
+    let early_cutoff_u64 = u64::try_from(early_cutoff_count).map_err(|_| PolicyRebaseError::LengthOverflow {
+        field: "early_cutoff_count",
+    })?;
+    update_field(&mut hasher, "early_cutoff_count", &early_cutoff_u64.to_le_bytes())?;
+    let replay_required_u64 = u64::try_from(replay_required_count).map_err(|_| PolicyRebaseError::LengthOverflow {
+        field: "replay_required_count",
+    })?;
+    update_field(&mut hasher, "replay_required_count", &replay_required_u64.to_le_bytes())?;
+    let decision_count_u64 = u64::try_from(decisions.len()).map_err(|_| PolicyRebaseError::LengthOverflow {
+        field: "decision_count",
+    })?;
+    update_field(&mut hasher, "decision_count", &decision_count_u64.to_le_bytes())?;
     for decision in decisions {
         match decision {
             VatRebaseDecision::SkipEarlyCutoff {
@@ -98,10 +103,10 @@ pub(super) fn compute_plan_digest(
                 surface_digest,
                 reused_final_state_hash,
             } => {
-                update_field(&mut hasher, "kind", b"skip_early_cutoff");
-                update_field(&mut hasher, "vat_id", vat_id.as_bytes());
-                update_field(&mut hasher, "surface_digest", surface_digest.as_bytes());
-                update_field(&mut hasher, "reused_final_state_hash", reused_final_state_hash.as_bytes());
+                update_field(&mut hasher, "kind", b"skip_early_cutoff")?;
+                update_field(&mut hasher, "vat_id", vat_id.as_bytes())?;
+                update_field(&mut hasher, "surface_digest", surface_digest.as_bytes())?;
+                update_field(&mut hasher, "reused_final_state_hash", reused_final_state_hash.as_bytes())?;
             }
             VatRebaseDecision::ReplayRequired {
                 vat_id,
@@ -109,21 +114,21 @@ pub(super) fn compute_plan_digest(
                 new_surface_digest,
                 reason,
             } => {
-                update_field(&mut hasher, "kind", b"replay_required");
-                update_field(&mut hasher, "vat_id", vat_id.as_bytes());
+                update_field(&mut hasher, "kind", b"replay_required")?;
+                update_field(&mut hasher, "vat_id", vat_id.as_bytes())?;
                 match old_surface_digest {
                     Some(old) => {
-                        update_field(&mut hasher, "has_old_surface", &[1]);
-                        update_field(&mut hasher, "old_surface_digest", old.as_bytes());
+                        update_field(&mut hasher, "has_old_surface", &[1])?;
+                        update_field(&mut hasher, "old_surface_digest", old.as_bytes())?;
                     }
                     None => {
-                        update_field(&mut hasher, "has_old_surface", &[0]);
+                        update_field(&mut hasher, "has_old_surface", &[0])?;
                     }
                 }
-                update_field(&mut hasher, "new_surface_digest", new_surface_digest.as_bytes());
-                update_field(&mut hasher, "reason", reason.as_str().as_bytes());
+                update_field(&mut hasher, "new_surface_digest", new_surface_digest.as_bytes())?;
+                update_field(&mut hasher, "reason", reason.as_str().as_bytes())?;
             }
         }
     }
-    hasher.finalize().to_hex().to_string()
+    Ok(hasher.finalize().to_hex().to_string())
 }

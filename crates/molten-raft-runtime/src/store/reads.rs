@@ -101,9 +101,12 @@ impl RedbRaftStore {
         let log_table = read
             .open_table(LOG_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
-        let log_len =
-            usize::try_from(log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?)
-                .unwrap_or(usize::MAX);
+        let raw_log_len = log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?;
+        let log_len = usize::try_from(raw_log_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "log table exceeds maximum persisted entries: {raw_log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
+            ))
+        })?;
         if log_len > MAX_PERSISTED_LOG_ENTRIES {
             return Err(RuntimeError::Storage(format!(
                 "log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
@@ -125,10 +128,13 @@ impl RedbRaftStore {
         let payload_table = read
             .open_table(PAYLOAD_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
-        let payload_len = usize::try_from(
-            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?,
-        )
-        .unwrap_or(usize::MAX);
+        let raw_payload_len =
+            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?;
+        let payload_len = usize::try_from(raw_payload_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "payload table exceeds maximum persisted payloads: {raw_payload_len} > {MAX_PERSISTED_PAYLOADS}"
+            ))
+        })?;
         if payload_len > MAX_PERSISTED_PAYLOADS {
             return Err(RuntimeError::Storage(format!(
                 "payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_PAYLOADS}"
@@ -216,9 +222,12 @@ impl RedbRaftStore {
         let log_table = read
             .open_table(LOG_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
-        let log_len =
-            usize::try_from(log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?)
-                .unwrap_or(usize::MAX);
+        let raw_log_len = log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?;
+        let log_len = usize::try_from(raw_log_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "log table exceeds maximum persisted entries: {raw_log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
+            ))
+        })?;
         if log_len > MAX_PERSISTED_LOG_ENTRIES {
             return Err(RuntimeError::Storage(format!(
                 "log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
@@ -240,10 +249,13 @@ impl RedbRaftStore {
         let payload_table = read
             .open_table(PAYLOAD_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
-        let payload_len = usize::try_from(
-            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?,
-        )
-        .unwrap_or(usize::MAX);
+        let raw_payload_len =
+            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?;
+        let payload_len = usize::try_from(raw_payload_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "payload table exceeds maximum persisted payloads: {raw_payload_len} > {MAX_PERSISTED_PAYLOADS}"
+            ))
+        })?;
         if payload_len > MAX_PERSISTED_PAYLOADS {
             return Err(RuntimeError::Storage(format!(
                 "payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_PAYLOADS}"

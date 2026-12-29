@@ -41,10 +41,18 @@ pub struct SpawnedRaftChild {
     finished: bool,
 }
 
+fn terminate_child(child: &mut std::process::Child) -> TestResult<()> {
+    if let Err(err) = child.kill()
+        && err.kind() != std::io::ErrorKind::InvalidInput
+    {
+        return Err(format!("failed to kill raft child: {err}"));
+    }
+    child.wait().map(|_| ()).map_err(|err| format!("failed to wait for raft child: {err}"))
+}
+
 impl SpawnedRaftChild {
     pub fn kill_abruptly(mut self) -> TestResult<()> {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        terminate_child(&mut self.child)?;
         self.finished = true;
         Ok(())
     }
@@ -94,14 +102,12 @@ pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<Sp
         Ok(Ok(Some(ready))) => ready,
         Ok(Err(err)) => return Err(err),
         Ok(Ok(None)) | Err(_) => {
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_child(&mut child)?;
             return Err("timed out waiting for raft child ready file".to_owned());
         }
     };
     if ready.pid == std::process::id() {
-        let _ = child.kill();
-        let _ = child.wait();
+        terminate_child(&mut child)?;
         return Err("raft child PID matched parent PID".to_owned());
     }
     Ok(SpawnedRaftChild {
@@ -140,12 +146,16 @@ pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
     std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
 
-    let _ = tokio::time::timeout(Duration::from_secs(35), async {
+    let is_timed_out = tokio::time::timeout(Duration::from_secs(35), async {
         while !cfg.stop_file.exists() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
-    .await;
+    .await
+    .is_err();
     backend.shutdown().await;
+    if is_timed_out {
+        return Err("child raft node timed out waiting for stop file".to_owned());
+    }
     Ok(())
 }

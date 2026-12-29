@@ -56,50 +56,74 @@ pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
 
-    let (stdout_res, stderr_buf): (Result<Vec<u8>, VcsStoreError>, Vec<u8>) = std::thread::scope(|scope| {
-        let stderr_handle = scope.spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut stderr) = stderr_pipe {
-                // Drain up to MAX_STDERR_BYTES into `buf`, then discard any excess bytes so
-                // the child process can never block on a full stderr pipe.
-                let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
-                let _ = limited.read_to_end(&mut buf);
-                let mut sink = std::io::sink();
-                let _ = std::io::copy(&mut stderr, &mut sink);
-            }
-            buf
-        });
-
-        let stdout_res = (|| -> Result<Vec<u8>, VcsStoreError> {
-            let mut stdout_buf = Vec::new();
-            if let Some(stdout) = stdout_pipe {
-                let mut limited = stdout.take((max_stdout as u64).saturating_add(1));
-                limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
-                    context: format!("read git stdout {args:?}"),
-                    message: err.to_string(),
-                })?;
-                if stdout_buf.len() > max_stdout {
-                    let _ = child.kill();
-                    return Err(VcsStoreError::OutputLimitExceeded {
-                        program: "git",
-                        limit_bytes: max_stdout,
-                    });
+    let (stdout_res, stderr_res): (Result<Vec<u8>, VcsStoreError>, Result<Vec<u8>, std::io::Error>) =
+        std::thread::scope(|scope| {
+            let stderr_handle = scope.spawn(move || -> Result<Vec<u8>, std::io::Error> {
+                let mut buf = Vec::new();
+                if let Some(mut stderr) = stderr_pipe {
+                    // Drain up to MAX_STDERR_BYTES into `buf`, then discard any excess bytes so
+                    // the child process can never block on a full stderr pipe.
+                    let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
+                    limited.read_to_end(&mut buf)?;
+                    let mut sink = std::io::sink();
+                    std::io::copy(&mut stderr, &mut sink)?;
                 }
-            }
-            Ok(stdout_buf)
-        })();
+                Ok(buf)
+            });
 
-        let stderr_buf = stderr_handle.join().unwrap_or_default();
-        (stdout_res, stderr_buf)
-    });
+            let stdout_res = (|| -> Result<Vec<u8>, VcsStoreError> {
+                let mut stdout_buf = Vec::new();
+                if let Some(stdout) = stdout_pipe {
+                    let max_stdout_u64 = u64::try_from(max_stdout).map_err(|err| VcsStoreError::Io {
+                        context: format!("convert max_stdout for git {args:?}"),
+                        message: err.to_string(),
+                    })?;
+                    let mut limited = stdout.take(max_stdout_u64.saturating_add(1));
+                    limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
+                        context: format!("read git stdout {args:?}"),
+                        message: err.to_string(),
+                    })?;
+                    if stdout_buf.len() > max_stdout {
+                        if let Err(kill_err) = child.kill()
+                            && kill_err.kind() != std::io::ErrorKind::InvalidInput
+                        {
+                            return Err(VcsStoreError::Io {
+                                context: format!("kill oversized git {args:?}"),
+                                message: kill_err.to_string(),
+                            });
+                        }
+                        return Err(VcsStoreError::OutputLimitExceeded {
+                            program: "git",
+                            limit_bytes: max_stdout,
+                        });
+                    }
+                }
+                Ok(stdout_buf)
+            })();
+
+            let stderr_res = match stderr_handle.join() {
+                Ok(res) => res,
+                Err(_) => Err(std::io::Error::other("git stderr reader thread panicked")),
+            };
+            (stdout_res, stderr_res)
+        });
 
     let stdout_buf = match stdout_res {
         Ok(buf) => buf,
         Err(err) => {
-            let _ = child.wait();
+            if let Err(wait_err) = child.wait() {
+                return Err(VcsStoreError::Io {
+                    context: format!("wait git {args:?} after error: {err}"),
+                    message: wait_err.to_string(),
+                });
+            }
             return Err(err);
         }
     };
+    let stderr_buf = stderr_res.map_err(|err| VcsStoreError::Io {
+        context: format!("read git stderr {args:?}"),
+        message: err.to_string(),
+    })?;
 
     let status = child.wait().map_err(|err| VcsStoreError::Io {
         context: format!("wait git {args:?}"),

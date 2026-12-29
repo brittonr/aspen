@@ -204,51 +204,57 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
     ) {
         if let Some(err) = self.halted_error() {
-            let _ = reply.send(Err(err));
+            self.send_reply(reply, Err(err));
             return;
         }
         if self.replica.role != ReplicaRole::Leader {
-            let _ = reply.send(Err(RuntimeError::NotLeader {
+            let err = RuntimeError::NotLeader {
                 node_id: self.replica.node_id.clone(),
                 term: self.replica.current_term,
                 leader_hint: self.replica.leader_id.clone(),
-            }));
+            };
+            self.send_reply(reply, Err(err));
             return;
         }
         if !self.seeded
             || self.needs_genesis_snapshot
             || self.replica.quorum_confirmed_term != Some(self.replica.current_term)
         {
-            let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+            let err = RuntimeError::LeaderNotReady {
                 term: self.replica.current_term,
-            }));
+            };
+            self.send_reply(reply, Err(err));
             return;
         }
         let Some(active_fence) = self.term_fence.as_ref().filter(|f| f.term == self.replica.current_term) else {
-            let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+            let err = RuntimeError::LeaderNotReady {
                 term: self.replica.current_term,
-            }));
+            };
+            self.send_reply(reply, Err(err));
             return;
         };
         if is_cut_off_leader(&self.replica) {
-            let _ = reply.send(Err(RuntimeError::QuorumUnavailable {
+            let err = RuntimeError::QuorumUnavailable {
                 term: self.replica.current_term,
-            }));
+            };
+            self.send_reply(reply, Err(err));
             return;
         }
         if let Some((exp_term, exp_token)) = expected_fence {
             if exp_token < active_fence.token || exp_term < active_fence.term {
-                let _ = reply.send(Err(RuntimeError::StaleFence {
+                let err = RuntimeError::StaleFence {
                     presented: exp_token,
                     current: active_fence.token,
-                }));
+                };
+                self.send_reply(reply, Err(err));
                 return;
             }
             if exp_token > active_fence.token || exp_term > active_fence.term {
-                let _ = reply.send(Err(RuntimeError::UnknownFence {
+                let err = RuntimeError::UnknownFence {
                     presented: exp_token,
                     current: active_fence.token,
-                }));
+                };
+                self.send_reply(reply, Err(err));
                 return;
             }
         }
@@ -281,38 +287,45 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         reply: oneshot::Sender<Result<ReadBarrierOutcome, RuntimeError>>,
     ) {
         if let Some(err) = self.halted_error() {
-            let _ = reply.send(Err(err));
+            self.send_reply(reply, Err(err));
             return;
         }
         if mode == ReadMode::Lease {
-            let _ = reply.send(Err(RuntimeError::UnsupportedReadMode {
-                mode,
-                reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
-            }));
+            self.send_reply(
+                reply,
+                Err(RuntimeError::UnsupportedReadMode {
+                    mode,
+                    reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions"
+                        .to_owned(),
+                }),
+            );
             return;
         }
         if mode == ReadMode::Linearizable {
             if self.replica.role != ReplicaRole::Leader {
-                let _ = reply.send(Err(RuntimeError::NotLeader {
+                let err = RuntimeError::NotLeader {
                     node_id: self.replica.node_id.clone(),
                     term: self.replica.current_term,
                     leader_hint: self.replica.leader_id.clone(),
-                }));
+                };
+                self.send_reply(reply, Err(err));
                 return;
             }
             if !self.seeded
                 || self.needs_genesis_snapshot
                 || self.replica.quorum_confirmed_term != Some(self.replica.current_term)
             {
-                let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+                let err = RuntimeError::LeaderNotReady {
                     term: self.replica.current_term,
-                }));
+                };
+                self.send_reply(reply, Err(err));
                 return;
             }
             if is_cut_off_leader(&self.replica) {
-                let _ = reply.send(Err(RuntimeError::QuorumUnavailable {
+                let err = RuntimeError::QuorumUnavailable {
                     term: self.replica.current_term,
-                }));
+                };
+                self.send_reply(reply, Err(err));
                 return;
             }
         }

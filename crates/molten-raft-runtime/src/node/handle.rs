@@ -40,6 +40,7 @@ pub struct RaftNode {
     telemetry: Arc<SharedTelemetry>,
     isolated: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
+    driver_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl std::fmt::Debug for RaftNode {
@@ -87,7 +88,8 @@ impl RaftNode {
         let deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
         let initial_election_ticks = deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr), deprioritized);
 
-        let tick_ms = u64::try_from(config.tick.as_millis()).unwrap_or(u64::MAX);
+        let tick_ms = u64::try_from(config.tick.as_millis())
+            .map_err(|_| RuntimeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;
         let initial_telemetry = build_telemetry(&TelemetryInput {
             replica: &replica,
             local_addr,
@@ -147,12 +149,13 @@ impl RaftNode {
             transfer_cooldown_ticks: 0,
             pending_proposals: BTreeMap::new(),
             pending_reads: BTreeMap::new(),
+            dropped_replies: 0,
             telemetry: Arc::clone(&telemetry),
             isolated: Arc::clone(&isolated),
             shutdown: Arc::clone(&shutdown),
         };
 
-        tokio::spawn(driver.run(ingress_rx, cmd_rx));
+        let driver_task = tokio::spawn(driver.run(ingress_rx, cmd_rx));
 
         Ok(Self {
             local_addr,
@@ -160,6 +163,7 @@ impl RaftNode {
             telemetry,
             isolated,
             shutdown,
+            driver_task: Mutex::new(Some(driver_task)),
         })
     }
 
@@ -277,8 +281,31 @@ impl RaftNode {
     pub async fn shutdown(&self) {
         self.shutdown.store(true, Ordering::Release);
         let (ack_tx, ack_rx) = oneshot::channel();
-        if self.cmd_tx.send(DriverCommand::Shutdown { ack: ack_tx }).await.is_ok() {
-            let _ = tokio::time::timeout(Duration::from_secs(5), ack_rx).await;
+        let is_ack_timed_out = if self.cmd_tx.send(DriverCommand::Shutdown { ack: ack_tx }).await.is_ok() {
+            tokio::time::timeout(Duration::from_secs(5), ack_rx).await.is_err()
+        } else {
+            false
+        };
+        let handle = self.driver_task.lock().ok().and_then(|mut guard| guard.take());
+        if let Some(mut handle) = handle {
+            let join_res = if is_ack_timed_out {
+                handle.abort();
+                handle.await
+            } else {
+                match tokio::time::timeout(Duration::from_secs(5), &mut handle).await {
+                    Ok(res) => res,
+                    Err(_) => {
+                        handle.abort();
+                        handle.await
+                    }
+                }
+            };
+            if let Err(err) = join_res
+                && !err.is_cancelled()
+                && let Ok(mut guard) = self.telemetry.snapshot.lock()
+            {
+                guard.last_error = Some(format!("raft driver task join failed during shutdown: {err}"));
+            }
         }
     }
 }

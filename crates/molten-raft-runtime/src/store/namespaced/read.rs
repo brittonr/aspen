@@ -76,9 +76,12 @@ impl GroupNamespaceStore {
         let log_table = read
             .open_table(TableDefinition::<u64, &[u8]>::new(&self.log_table))
             .map_err(|err| RuntimeError::Storage(format!("open group log: {err}")))?;
-        let log_len =
-            usize::try_from(log_table.len().map_err(|err| RuntimeError::Storage(format!("len group log: {err}")))?)
-                .unwrap_or(usize::MAX);
+        let raw_log_len = log_table.len().map_err(|err| RuntimeError::Storage(format!("len group log: {err}")))?;
+        let log_len = usize::try_from(raw_log_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "group log table exceeds maximum persisted entries: {raw_log_len} > {MAX_PERSISTED_GROUP_LOG_ENTRIES}"
+            ))
+        })?;
         if log_len > MAX_PERSISTED_GROUP_LOG_ENTRIES {
             return Err(RuntimeError::Storage(format!(
                 "group log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_GROUP_LOG_ENTRIES}"
@@ -100,10 +103,13 @@ impl GroupNamespaceStore {
         let payload_table = read
             .open_table(TableDefinition::<&str, &[u8]>::new(&self.payload_table))
             .map_err(|err| RuntimeError::Storage(format!("open group payloads: {err}")))?;
-        let payload_len = usize::try_from(
-            payload_table.len().map_err(|err| RuntimeError::Storage(format!("len group payloads: {err}")))?,
-        )
-        .unwrap_or(usize::MAX);
+        let raw_payload_len =
+            payload_table.len().map_err(|err| RuntimeError::Storage(format!("len group payloads: {err}")))?;
+        let payload_len = usize::try_from(raw_payload_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "group payload table exceeds maximum persisted payloads: {raw_payload_len} > {MAX_PERSISTED_GROUP_PAYLOADS}"
+            ))
+        })?;
         if payload_len > MAX_PERSISTED_GROUP_PAYLOADS {
             return Err(RuntimeError::Storage(format!(
                 "group payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_GROUP_PAYLOADS}"
@@ -132,10 +138,13 @@ impl GroupNamespaceStore {
         let config_table = read
             .open_table(TableDefinition::<u64, &[u8]>::new(&self.config_table))
             .map_err(|err| RuntimeError::Storage(format!("open group configs: {err}")))?;
-        let config_len = usize::try_from(
-            config_table.len().map_err(|err| RuntimeError::Storage(format!("len group configs: {err}")))?,
-        )
-        .unwrap_or(usize::MAX);
+        let raw_config_len =
+            config_table.len().map_err(|err| RuntimeError::Storage(format!("len group configs: {err}")))?;
+        let config_len = usize::try_from(raw_config_len).map_err(|_| {
+            RuntimeError::Storage(format!(
+                "group config table exceeds maximum persisted entries: {raw_config_len} > {MAX_PERSISTED_GROUP_CONFIG_ENTRIES}"
+            ))
+        })?;
         if config_len > MAX_PERSISTED_GROUP_CONFIG_ENTRIES {
             return Err(RuntimeError::Storage(format!(
                 "group config table exceeds maximum persisted entries: {config_len} > {MAX_PERSISTED_GROUP_CONFIG_ENTRIES}"

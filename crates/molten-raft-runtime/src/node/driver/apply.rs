@@ -65,7 +65,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                     Err(err) => {
                         let halted_err = self.halt_on_apply_error(err.to_string());
                         if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                            let _ = pending.reply.send(Err(halted_err.clone()));
+                            self.send_reply(pending.reply, Err(halted_err.clone()));
                         }
                         return Err(halted_err);
                     }
@@ -76,7 +76,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                     format!("missing command payload for committed entry {} ({})", entry.index, entry.command_ref);
                 let err = self.halt_on_apply_error(msg);
                 if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                    let _ = pending.reply.send(Err(err.clone()));
+                    self.send_reply(pending.reply, Err(err.clone()));
                 }
                 return Err(err);
             };
@@ -98,12 +98,12 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                         self.replica.last_applied = prev_applied;
                         self.halt_on_storage_error(&err);
                         if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                            let _ = pending.reply.send(Err(err.clone()));
+                            self.send_reply(pending.reply, Err(err.clone()));
                         }
                         return Err(err);
                     }
                     if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                        let _ = pending.reply.send(Ok(CommitOutcome {
+                        let outcome = CommitOutcome {
                             leader_node: self.replica.node_id.clone(),
                             term: entry.term,
                             log_index: entry.index,
@@ -111,7 +111,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                             commit_receipt_ref,
                             command_ref: entry.command_ref.clone(),
                             response,
-                        }));
+                        };
+                        self.send_reply(pending.reply, Ok(outcome));
                     }
                 }
                 Err(msg) => {
@@ -119,7 +120,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                     // do NOT advance `last_applied`, and do NOT persist a skipped index.
                     let err = self.halt_on_apply_error(format!("state machine apply failed at {}: {msg}", entry.index));
                     if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                        let _ = pending.reply.send(Err(err.clone()));
+                        self.send_reply(pending.reply, Err(err.clone()));
                     }
                     return Err(err);
                 }

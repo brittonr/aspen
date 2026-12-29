@@ -246,13 +246,22 @@ impl ReplicatedCoordinationMachine {
     }
 
     fn reap_extra_leases(&mut self, now_tick: u64) -> u64 {
-        let prev_services = self.services.len();
-        self.services.retain(|_, entry| entry.lease_expires_tick > now_tick);
-        let prev_jobs = self.jobs.len();
-        self.jobs.retain(|_, entry| entry.lease_expires_tick > now_tick);
-        let expired_services = prev_services.saturating_sub(self.services.len());
-        let expired_jobs = prev_jobs.saturating_sub(self.jobs.len());
-        u64::try_from(expired_services.saturating_add(expired_jobs)).unwrap_or(u64::MAX)
+        let mut expired = 0_u64;
+        self.services.retain(|_, entry| {
+            let is_active = entry.lease_expires_tick > now_tick;
+            if !is_active {
+                expired = expired.saturating_add(1);
+            }
+            is_active
+        });
+        self.jobs.retain(|_, entry| {
+            let is_active = entry.lease_expires_tick > now_tick;
+            if !is_active {
+                expired = expired.saturating_add(1);
+            }
+            is_active
+        });
+        expired
     }
 }
 

@@ -53,7 +53,11 @@ impl ReplicatedCoordinationMachine {
             released: false,
         });
         entry.arrived.insert(participant_id);
-        let arrived_count = u64::try_from(entry.arrived.len()).unwrap_or(u64::MAX);
+        let Ok(arrived_count) = u64::try_from(entry.arrived.len()) else {
+            return AppliedCoordinationResult::Denied(CoordinationDenial::Rejected(
+                "barrier arrived participant count exceeds u64::MAX".to_owned(),
+            ));
+        };
         if arrived_count >= entry.required_participants {
             entry.released = true;
         }

@@ -130,7 +130,11 @@ pub(super) fn cmd_tx_seed(addr: SocketAddr) -> u64 {
 
 pub(super) fn deterministic_election_ticks(voters: &[String], salt: u64, deprioritized: bool) -> u64 {
     let span = ELECTION_MAX_TICKS.saturating_sub(ELECTION_MIN_TICKS).saturating_add(1).max(1);
-    let mix = salt.wrapping_add(u64::try_from(voters.len()).unwrap_or(3));
-    let base = ELECTION_MIN_TICKS.saturating_add(mix % span);
+    let voter_count = voters.iter().fold(0_u64, |acc, _| acc.saturating_add(1));
+    let mix = salt.wrapping_add(voter_count);
+    let base = match mix.checked_rem(span) {
+        Some(rem) => ELECTION_MIN_TICKS.saturating_add(rem),
+        None => ELECTION_MIN_TICKS,
+    };
     if deprioritized { base.saturating_mul(2) } else { base }
 }

@@ -40,6 +40,7 @@ pub struct IrohRaftTransport {
     pub(super) counters: Arc<TransportCounters>,
     pub(super) isolated: Arc<AtomicBool>,
     pub(super) shutdown: Arc<AtomicBool>,
+    pub(super) tasks: Vec<tokio::task::JoinHandle<()>>,
 }
 
 impl std::fmt::Debug for IrohRaftTransport {
@@ -139,13 +140,33 @@ impl IrohRaftTransport {
         }
     }
 
-    /// Gracefully close all pooled connections and the underlying Iroh QUIC endpoint.
+    /// Gracefully close all pooled connections, background transport tasks, and the underlying
+    /// Iroh QUIC endpoint.
     pub async fn close(self) {
         self.shutdown.store(true, Ordering::Release);
         for peer in self.peers.values() {
             peer.snapshot_slot.notify.notify_waiters();
         }
+        drop(self.peers);
         self.pool.clear().await;
         self.endpoint.close().await;
+        for mut handle in self.tasks {
+            match tokio::time::timeout(Duration::from_secs(2), &mut handle).await {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => {
+                    if !err.is_cancelled() {
+                        self.counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+                Err(_) => {
+                    handle.abort();
+                    if let Err(err) = handle.await
+                        && !err.is_cancelled()
+                    {
+                        self.counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
     }
 }

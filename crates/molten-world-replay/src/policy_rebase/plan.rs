@@ -123,7 +123,7 @@ impl PolicyRebasePlan {
             &decisions,
             early_cutoff_count,
             replay_required_count,
-        );
+        )?;
 
         Ok(Self {
             old_policy_tree_hash,
@@ -212,7 +212,7 @@ impl PolicyRebasePlan {
             &self.decisions,
             self.early_cutoff_count,
             self.replay_required_count,
-        );
+        )?;
         if self.plan_digest != recomputed {
             return Err(PolicyRebaseError::PlanDigestMismatch {
                 expected: self.plan_digest.clone(),

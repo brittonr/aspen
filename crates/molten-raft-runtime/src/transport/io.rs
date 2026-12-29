@@ -45,14 +45,24 @@ impl LatestSnapshotSlot {
     }
 }
 
-pub(super) fn spawn_control_sender(
-    endpoint: iroh::Endpoint,
-    pool: Arc<PeerConnectionPool>,
-    peer_addr: iroh::EndpointAddr,
-    mut rx: mpsc::Receiver<Vec<u8>>,
-    isolated: Arc<AtomicBool>,
-    shutdown: Arc<AtomicBool>,
-) {
+pub(super) struct ControlSenderConfig {
+    pub(super) endpoint: iroh::Endpoint,
+    pub(super) pool: Arc<PeerConnectionPool>,
+    pub(super) peer_addr: iroh::EndpointAddr,
+    pub(super) rx: mpsc::Receiver<Vec<u8>>,
+    pub(super) isolated: Arc<AtomicBool>,
+    pub(super) shutdown: Arc<AtomicBool>,
+}
+
+pub(super) fn spawn_control_sender(config: ControlSenderConfig) -> tokio::task::JoinHandle<()> {
+    let ControlSenderConfig {
+        endpoint,
+        pool,
+        peer_addr,
+        mut rx,
+        isolated,
+        shutdown,
+    } = config;
     tokio::spawn(async move {
         while let Some(bytes) = rx.recv().await {
             if shutdown.load(Ordering::Acquire) {
@@ -67,17 +77,29 @@ pub(super) fn spawn_control_sender(
                 while rx.try_recv().is_ok() {}
             }
         }
-    });
+    })
 }
 
-pub(super) fn spawn_snapshot_sender(
-    endpoint: iroh::Endpoint,
-    pool: Arc<PeerConnectionPool>,
-    peer_addr: iroh::EndpointAddr,
-    slot: Arc<LatestSnapshotSlot>,
-    isolated: Arc<AtomicBool>,
-    shutdown: Arc<AtomicBool>,
-) {
+pub(super) struct SnapshotSenderConfig {
+    pub(super) endpoint: iroh::Endpoint,
+    pub(super) pool: Arc<PeerConnectionPool>,
+    pub(super) peer_addr: iroh::EndpointAddr,
+    pub(super) slot: Arc<LatestSnapshotSlot>,
+    pub(super) counters: Arc<TransportCounters>,
+    pub(super) isolated: Arc<AtomicBool>,
+    pub(super) shutdown: Arc<AtomicBool>,
+}
+
+pub(super) fn spawn_snapshot_sender(config: SnapshotSenderConfig) -> tokio::task::JoinHandle<()> {
+    let SnapshotSenderConfig {
+        endpoint,
+        pool,
+        peer_addr,
+        slot,
+        counters,
+        isolated,
+        shutdown,
+    } = config;
     tokio::spawn(async move {
         while !shutdown.load(Ordering::Acquire) {
             if let Some(bytes) = slot.take() {
@@ -85,12 +107,14 @@ pub(super) fn spawn_snapshot_sender(
                     let _ = pool.evict_peer(&peer_addr.id).await;
                     continue;
                 }
-                let _ = send_one_pooled_frame(&endpoint, &pool, &peer_addr, &bytes, SNAPSHOT_IO_TIMEOUT).await;
+                if send_one_pooled_frame(&endpoint, &pool, &peer_addr, &bytes, SNAPSHOT_IO_TIMEOUT).await.is_err() {
+                    counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                }
             } else {
                 slot.notify.notified().await;
             }
         }
-    });
+    })
 }
 
 async fn send_one_pooled_frame(
@@ -133,7 +157,9 @@ pub(super) struct IngressLoopConfig {
     pub(super) shutdown: Arc<AtomicBool>,
 }
 
-pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) {
+const MAX_ACTIVE_INGRESS_CONN_TASKS: usize = 256;
+
+pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::JoinHandle<()> {
     let IngressLoopConfig {
         endpoint,
         local_node_id,
@@ -145,9 +171,21 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) {
         shutdown,
     } = config;
     tokio::spawn(async move {
+        let mut conn_tasks: tokio::task::JoinSet<()> = tokio::task::JoinSet::new();
         while let Some(incoming) = endpoint.accept().await {
+            while let Some(res) = conn_tasks.try_join_next() {
+                if let Err(err) = res
+                    && !err.is_cancelled()
+                {
+                    counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                }
+            }
             if shutdown.load(Ordering::Acquire) {
                 break;
+            }
+            if conn_tasks.len() >= MAX_ACTIVE_INGRESS_CONN_TASKS {
+                counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                continue;
             }
             let local_node_id = local_node_id.clone();
             let key = key.clone();
@@ -157,7 +195,7 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) {
             let isolated = Arc::clone(&isolated);
             let shutdown = Arc::clone(&shutdown);
 
-            tokio::spawn(async move {
+            let _abort = conn_tasks.spawn(async move {
                 let Ok(conn) = tokio::time::timeout(IO_TIMEOUT, incoming).await else {
                     return;
                 };
@@ -170,52 +208,71 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) {
                     return;
                 };
 
-                // Spawn bidirectional stream handler for pooled compact-digest-ACK exchanges
-                // alongside unidirectional Raft consensus streams on the same QUIC connection.
-                let bi_conn = conn.clone();
-                let bi_local = local_node_id.clone();
-                let bi_expected = expected_peer_id.clone();
-                let bi_key = key.clone();
-                let bi_tx = ingress_tx.clone();
-                let bi_counters = Arc::clone(&counters);
-                let bi_isolated = Arc::clone(&isolated);
-                let bi_shutdown = Arc::clone(&shutdown);
-                tokio::spawn(async move {
-                    while !bi_shutdown.load(Ordering::Acquire) {
-                        let Ok((mut send, mut recv)) = bi_conn.accept_bi().await else {
+                // Run bidirectional compact-digest-ACK handler and unidirectional Raft consensus
+                // stream handler concurrently on the same bounded connection task.
+                let bi_loop = async {
+                    while !shutdown.load(Ordering::Acquire) {
+                        let Ok((mut send, mut recv)) = conn.accept_bi().await else {
                             break;
                         };
-                        if bi_isolated.load(Ordering::Acquire) {
+                        if isolated.load(Ordering::Acquire) {
                             continue;
                         }
                         let Ok(raw) = read_framed(&mut recv, SNAPSHOT_IO_TIMEOUT).await else {
-                            bi_counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
+                            counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
                             continue;
                         };
-                        if handle_inbound_raw_frame(&bi_key, &bi_expected, &bi_local, &raw, &bi_tx, &bi_counters) {
+                        if handle_inbound_raw_frame(
+                            &key,
+                            &expected_peer_id,
+                            &local_node_id,
+                            &raw,
+                            &ingress_tx,
+                            &counters,
+                        ) {
                             let compact_ack = compute_compact_digest_ack(&raw);
-                            let _ = write_framed(&mut send, &compact_ack, IO_TIMEOUT).await;
+                            if write_framed(&mut send, &compact_ack, IO_TIMEOUT).await.is_err() {
+                                counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                            }
                         }
                     }
-                });
+                };
 
-                while !shutdown.load(Ordering::Acquire) {
-                    let Ok(mut recv) = conn.accept_uni().await else {
-                        break;
-                    };
-                    if isolated.load(Ordering::Acquire) {
-                        continue;
+                let uni_loop = async {
+                    while !shutdown.load(Ordering::Acquire) {
+                        let Ok(mut recv) = conn.accept_uni().await else {
+                            break;
+                        };
+                        if isolated.load(Ordering::Acquire) {
+                            continue;
+                        }
+                        let Ok(raw) = read_framed(&mut recv, SNAPSHOT_IO_TIMEOUT).await else {
+                            counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        };
+                        let _ = handle_inbound_raw_frame(
+                            &key,
+                            &expected_peer_id,
+                            &local_node_id,
+                            &raw,
+                            &ingress_tx,
+                            &counters,
+                        );
                     }
-                    let Ok(raw) = read_framed(&mut recv, SNAPSHOT_IO_TIMEOUT).await else {
-                        counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
-                        continue;
-                    };
-                    let _ =
-                        handle_inbound_raw_frame(&key, &expected_peer_id, &local_node_id, &raw, &ingress_tx, &counters);
-                }
+                };
+
+                tokio::join!(bi_loop, uni_loop);
             });
         }
-    });
+        conn_tasks.abort_all();
+        while let Some(res) = conn_tasks.join_next().await {
+            if let Err(err) = res
+                && !err.is_cancelled()
+            {
+                counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    })
 }
 
 fn handle_inbound_raw_frame(

@@ -120,8 +120,8 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     assert_eq!(trail_err.reason, ContinuityFrameDenialReason::NonCanonicalOrOversizedPreserves);
 
     // 3. Oversized payload exceeding lens max_frame_bytes denies.
-    let oversized_len = (continuity_port_wire_spec(MESH_LENS_PORT_ID).expect("lens").ceilings.max_frame_bytes as usize)
-        .saturating_add(16);
+    let max_frame_bytes = continuity_port_wire_spec(MESH_LENS_PORT_ID).expect("lens").ceilings.max_frame_bytes;
+    let oversized_len = usize::try_from(max_frame_bytes).expect("max_frame_bytes fits in usize").saturating_add(16);
     let oversized_val = PackedValue::ByteString(vec![0x42; oversized_len]);
     let oversized_bytes = encode_canonical(&oversized_val);
     let size_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {

@@ -222,7 +222,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 }
             }
             ReplicaEffect::ApplyCommitted { entries } => {
-                let _ = self.apply_committed_entries(&entries);
+                if let Err(err) = self.apply_committed_entries(&entries) {
+                    self.last_error = Some(err.to_string());
+                }
             }
             ReplicaEffect::ProposalOutcome {
                 request_ref,
@@ -240,7 +242,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                         },
                         other => RuntimeError::Apply(format!("proposal rejected: {other:?}")),
                     };
-                    let _ = pending.reply.send(Err(err));
+                    self.send_reply(pending.reply, Err(err));
                 }
             }
             ReplicaEffect::ReadOutcome {
@@ -285,7 +287,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                         }
                         ReadDisposition::Denied => Err(RuntimeError::Apply("raft read denied".to_owned())),
                     };
-                    let _ = pending.reply.send(result);
+                    self.send_reply(pending.reply, result);
                 }
             }
             ReplicaEffect::LifecycleChanged { .. }

@@ -18,8 +18,10 @@ use super::PeerPoolLimits;
 use super::RAFT_RUNTIME_ALPN;
 use super::TransportCounters;
 use super::endpoint::PeerHandle;
+use super::io::ControlSenderConfig;
 use super::io::IngressLoopConfig;
 use super::io::LatestSnapshotSlot;
+use super::io::SnapshotSenderConfig;
 use super::io::spawn_control_sender;
 use super::io::spawn_ingress_loop;
 use super::io::spawn_snapshot_sender;
@@ -120,6 +122,8 @@ impl IrohRaftTransport {
         let pool = Arc::new(PeerConnectionPool::new(pool_limits, Arc::clone(&counters))?);
         let mut allowed_sender_entries: Vec<(iroh::EndpointId, String)> = Vec::with_capacity(peer_addrs.len());
         let mut peer_entries: Vec<(String, PeerHandle)> = Vec::with_capacity(peer_addrs.len());
+        let mut tasks: Vec<tokio::task::JoinHandle<()>> =
+            Vec::with_capacity(peer_addrs.len().saturating_mul(2).saturating_add(1));
 
         for (peer_id, peer_socket) in peer_addrs {
             if peer_id == node_id {
@@ -138,22 +142,23 @@ impl IrohRaftTransport {
             }
             let peer_addr = iroh::EndpointAddr::from_parts(remote_id, transport_addrs);
 
-            spawn_control_sender(
-                endpoint.clone(),
-                Arc::clone(&pool),
-                peer_addr.clone(),
-                control_rx,
-                Arc::clone(&isolated),
-                Arc::clone(&shutdown),
-            );
-            spawn_snapshot_sender(
-                endpoint.clone(),
-                Arc::clone(&pool),
-                peer_addr.clone(),
-                Arc::clone(&snapshot_slot),
-                Arc::clone(&isolated),
-                Arc::clone(&shutdown),
-            );
+            tasks.push(spawn_control_sender(ControlSenderConfig {
+                endpoint: endpoint.clone(),
+                pool: Arc::clone(&pool),
+                peer_addr: peer_addr.clone(),
+                rx: control_rx,
+                isolated: Arc::clone(&isolated),
+                shutdown: Arc::clone(&shutdown),
+            }));
+            tasks.push(spawn_snapshot_sender(SnapshotSenderConfig {
+                endpoint: endpoint.clone(),
+                pool: Arc::clone(&pool),
+                peer_addr: peer_addr.clone(),
+                slot: Arc::clone(&snapshot_slot),
+                counters: Arc::clone(&counters),
+                isolated: Arc::clone(&isolated),
+                shutdown: Arc::clone(&shutdown),
+            }));
 
             peer_entries.push((peer_id.clone(), PeerHandle {
                 endpoint_addr: peer_addr,
@@ -165,7 +170,7 @@ impl IrohRaftTransport {
         let peers: BTreeMap<String, PeerHandle> = peer_entries.into_iter().collect();
 
         let (ingress_tx, ingress_rx) = mpsc::channel::<RuntimeFrame>(INGRESS_CHANNEL_CAPACITY);
-        spawn_ingress_loop(IngressLoopConfig {
+        tasks.push(spawn_ingress_loop(IngressLoopConfig {
             endpoint: endpoint.clone(),
             local_node_id: node_id.to_owned(),
             key: key.clone(),
@@ -174,7 +179,7 @@ impl IrohRaftTransport {
             counters: Arc::clone(&counters),
             isolated: Arc::clone(&isolated),
             shutdown: Arc::clone(&shutdown),
-        });
+        }));
 
         Ok((
             Self {
@@ -187,6 +192,7 @@ impl IrohRaftTransport {
                 counters,
                 isolated,
                 shutdown,
+                tasks,
             },
             ingress_rx,
         ))

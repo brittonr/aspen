@@ -84,9 +84,16 @@ pub(super) struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
     pub(super) transfer_cooldown_ticks: u64,
     pub(super) pending_proposals: BTreeMap<String, PendingProposal>,
     pub(super) pending_reads: BTreeMap<String, PendingRead>,
+    pub(super) dropped_replies: u64,
     pub(super) telemetry: Arc<SharedTelemetry>,
     pub(super) isolated: Arc<AtomicBool>,
     pub(super) shutdown: Arc<AtomicBool>,
+}
+
+pub(super) fn send_reply_counted<V>(reply: oneshot::Sender<V>, value: V, dropped_replies: &mut u64) {
+    if reply.send(value).is_err() {
+        *dropped_replies = dropped_replies.saturating_add(1);
+    }
 }
 
 impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
@@ -130,7 +137,7 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
                         }
                         Some(DriverCommand::TransferLeadership { target_id, reply }) => {
                             let res = self.on_transfer_request(target_id);
-                            let _ = reply.send(res);
+                            self.send_reply(reply, res);
                         }
                         Some(DriverCommand::Shutdown { ack }) => {
                             shutdown_ack = Some(ack);
@@ -150,7 +157,7 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
         // immediate restarts or store inspections never race `drop(self.store)`.
         drop(self.store);
         if let Some(ack) = shutdown_ack {
-            let _ = ack.send(());
+            send_reply_counted(ack, (), &mut self.dropped_replies);
         }
     }
 }
@@ -252,31 +259,41 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
             deterministic_election_ticks(&self.replica.membership.voters, salt, deprioritized);
     }
 
+    pub(super) fn send_reply<V>(&mut self, reply: oneshot::Sender<V>, value: V) {
+        send_reply_counted(reply, value, &mut self.dropped_replies);
+    }
+
     pub(super) fn fail_pending_leadership_lost(&mut self) {
         let drained = std::mem::take(&mut self.pending_proposals);
         for (_, pending) in drained {
-            let _ = pending.reply.send(Err(RuntimeError::LeadershipLost {
-                term: pending.term,
-                log_index: pending.log_index,
-            }));
+            self.send_reply(
+                pending.reply,
+                Err(RuntimeError::LeadershipLost {
+                    term: pending.term,
+                    log_index: pending.log_index,
+                }),
+            );
         }
         let drained_reads = std::mem::take(&mut self.pending_reads);
         for (_, pending) in drained_reads {
-            let _ = pending.reply.send(Err(RuntimeError::LeadershipLost {
-                term: pending.term,
-                log_index: self.verified_last_applied,
-            }));
+            self.send_reply(
+                pending.reply,
+                Err(RuntimeError::LeadershipLost {
+                    term: pending.term,
+                    log_index: self.verified_last_applied,
+                }),
+            );
         }
     }
 
     pub(super) fn fail_all_pending(&mut self, err: RuntimeError) {
         let drained = std::mem::take(&mut self.pending_proposals);
         for (_, pending) in drained {
-            let _ = pending.reply.send(Err(err.clone()));
+            self.send_reply(pending.reply, Err(err.clone()));
         }
         let drained_reads = std::mem::take(&mut self.pending_reads);
         for (_, pending) in drained_reads {
-            let _ = pending.reply.send(Err(err.clone()));
+            self.send_reply(pending.reply, Err(err.clone()));
         }
     }
 

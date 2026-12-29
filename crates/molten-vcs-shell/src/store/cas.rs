@@ -197,10 +197,17 @@ impl AspenVcsStore {
             Ok(())
         })();
 
-        if write_result.is_err() {
-            let _ = fs::remove_file(&tmp_path);
+        if let Err(err) = write_result {
+            if let Err(cleanup_err) = fs::remove_file(&tmp_path)
+                && cleanup_err.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(VcsStoreError::Io {
+                    context: format!("{err}; failed to remove temp blob {}", tmp_path.display()),
+                    message: cleanup_err.to_string(),
+                });
+            }
+            return Err(err);
         }
-        write_result?;
         Ok(digest)
     }
 

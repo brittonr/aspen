@@ -207,9 +207,10 @@ impl PeerConnectionPool {
             let mut cache = self.cache.lock().await;
             std::mem::take(&mut *cache).into_values().collect()
         };
-        let count = u64::try_from(drained.len()).unwrap_or(u64::MAX);
+        let mut count = 0_u64;
         for entry in drained {
             entry.connection.close(0u8.into(), b"mesh-pool-cleared");
+            count = count.saturating_add(1);
         }
         if count > 0 {
             self.counters.pool_evictions.fetch_add(count, Ordering::Relaxed);

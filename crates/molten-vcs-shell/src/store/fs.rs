@@ -26,19 +26,32 @@ pub fn read_regular_file_bounded(path: &Path, max_bytes: usize, kind: &str) -> R
             path: path.display().to_string(),
         });
     }
-    if meta.len() > max_bytes as u64 {
-        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
-            kind: kind.to_string(),
-            actual: usize::try_from(meta.len()).unwrap_or(usize::MAX),
-            max: max_bytes,
-        }));
-    }
+    let meta_len = match usize::try_from(meta.len()) {
+        Ok(len) if len <= max_bytes => len,
+        Ok(len) => {
+            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                kind: kind.to_string(),
+                actual: len,
+                max: max_bytes,
+            }));
+        }
+        Err(_) => {
+            return Err(VcsStoreError::Io {
+                context: format!("file length exceeds addressable usize {}", path.display()),
+                message: format!("length {} exceeds usize::MAX", meta.len()),
+            });
+        }
+    };
     let file = File::open(path).map_err(|err| VcsStoreError::Io {
         context: format!("open {}", path.display()),
         message: err.to_string(),
     })?;
-    let mut limited = file.take((max_bytes as u64).saturating_add(1));
-    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0).min(max_bytes));
+    let max_bytes_u64 = u64::try_from(max_bytes).map_err(|err| VcsStoreError::Io {
+        context: format!("convert max_bytes for {}", path.display()),
+        message: err.to_string(),
+    })?;
+    let mut limited = file.take(max_bytes_u64.saturating_add(1));
+    let mut bytes = Vec::with_capacity(meta_len);
     limited.read_to_end(&mut bytes).map_err(|err| VcsStoreError::Io {
         context: format!("read {}", path.display()),
         message: err.to_string(),
