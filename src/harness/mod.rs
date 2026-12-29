@@ -1,6 +1,7 @@
 #[path = "wasm/executor.rs"]
 mod component;
 pub mod composition;
+pub mod dynamic_evidence;
 mod executor;
 mod gate;
 #[path = "steel/executor.rs"]
