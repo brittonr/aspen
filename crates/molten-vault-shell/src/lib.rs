@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
 //! Native Aspen Vault Authority runtime: durable envelope-encrypted catalog store, wire-compatible
 //! HTTP `/v1/secrets/*` server & client (`hyper`), and direct-LAN Iroh ALPN `/onix/secrets/1`.
 //!
@@ -207,7 +209,28 @@ pub trait VaultClock: Send + Sync + std::fmt::Debug {
     fn now_ms(&self) -> u64;
 }
 
-/// Deterministic monotonic logical clock (zero ambient `SystemTime::now()` reads).
+/// Single live OS wall-clock adapter for `aspen-vault` / `molten vault serve`.
+///
+/// Fails closed to `u64::MAX` if the host clock predates `UNIX_EPOCH` or overflows `u64`
+/// milliseconds so capability token expiry checks (`now_ms >= claims.expires_ms`) can never fail
+/// open.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemVaultClock;
+
+impl VaultClock for SystemVaultClock {
+    #[allow(
+        tigerstyle::ambient_clock,
+        reason = "SystemVaultClock is the single live OS wall-clock adapter for aspen-vault; core token validation receives injected now_ms"
+    )]
+    fn now_ms(&self) -> u64 {
+        match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(dur) => u64::try_from(dur.as_millis()).unwrap_or(u64::MAX),
+            Err(_) => u64::MAX,
+        }
+    }
+}
+
+/// Deterministic monotonic logical clock for tests and simulations (zero ambient clock reads).
 #[derive(Debug)]
 pub struct MonotonicVaultClock {
     next_ms: std::sync::atomic::AtomicU64,

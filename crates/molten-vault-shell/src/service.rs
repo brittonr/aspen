@@ -20,14 +20,16 @@ pub struct VaultAuthorityService {
 
 impl VaultAuthorityService {
     /// Wrap a durable [`crate::store::VaultStore`] into a request-dispatching
-    /// authority service backed by a deterministic [`crate::MonotonicVaultClock`].
+    /// authority service backed by [`crate::SystemVaultClock`] for live Unix-epoch token expiry.
+    ///
+    /// Tests and deterministic simulations may override the clock via [`Self::with_clock`].
     #[must_use]
     pub fn new(store: std::sync::Arc<crate::store::VaultStore>) -> Self {
         Self {
             store,
             default_actor: String::from("aspen-vault-operator"),
             uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(false)),
-            clock: std::sync::Arc::new(crate::MonotonicVaultClock::default()),
+            clock: std::sync::Arc::new(crate::SystemVaultClock),
         }
     }
 
