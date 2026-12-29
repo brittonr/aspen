@@ -21,7 +21,9 @@ mod consumer;
 pub mod cross_process;
 pub mod mesh_shell;
 mod ports;
+pub mod revocation_lane;
 mod shell;
+pub mod unix_peercred;
 
 #[cfg(test)]
 mod tests;

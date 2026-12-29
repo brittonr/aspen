@@ -6,4 +6,7 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod fabric;
+pub mod hybrid_pq_mesh;
+pub mod revocation;
 pub mod transport;
+pub mod unix_peercred;

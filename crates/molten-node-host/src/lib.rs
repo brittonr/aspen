@@ -15,6 +15,16 @@ pub mod local_store;
 pub mod node_state;
 pub mod observability;
 pub mod serve_loop;
+pub mod zero_trust;
+
+pub mod continuity_dataspace {
+    pub use molten_dataspace_core::continuity::*;
+}
+
+pub mod continuity_holds {
+    pub use molten_preserves_core::identity::ContentRef;
+    pub use molten_retention_core::continuity_holds::*;
+}
 
 pub mod core_api {
     pub use molten_core::*;

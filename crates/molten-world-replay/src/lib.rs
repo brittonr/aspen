@@ -21,6 +21,7 @@
 mod adapters;
 mod boundary;
 pub mod cluster_pre_canary;
+pub mod forensic_capsule;
 pub mod policy_rebase;
 mod ports;
 pub mod quarantine;
@@ -30,6 +31,7 @@ mod service;
 pub use adapters::*;
 pub use boundary::*;
 pub use cluster_pre_canary::*;
+pub use forensic_capsule::*;
 pub use policy_rebase::*;
 pub use ports::*;
 pub use quarantine::*;

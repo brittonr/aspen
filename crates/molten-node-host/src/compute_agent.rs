@@ -5,7 +5,7 @@ mod agent;
 mod cgroup;
 mod ledger;
 mod offer;
-mod probe;
+pub(crate) mod probe;
 #[cfg(test)]
 mod tests;
 

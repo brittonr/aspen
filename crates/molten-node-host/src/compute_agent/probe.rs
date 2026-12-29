@@ -150,7 +150,7 @@ pub fn read_symlink_basename(path: &Path) -> Option<String> {
 
 /// Verify that `base_dir` and every non-empty ancestor component on disk is a real directory
 /// and never a symlink.
-pub(super) fn validate_no_symlink_ancestors(base_dir: &Path, label: &str) -> Result<()> {
+pub(crate) fn validate_no_symlink_ancestors(base_dir: &Path, label: &str) -> Result<()> {
     if base_dir.as_os_str().is_empty() {
         return Err(Failure::invalid_harness(format!("{label} base path must not be empty")));
     }
