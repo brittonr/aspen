@@ -6,8 +6,8 @@ pub(super) struct Cli {
 }
 
 #[derive(Debug, clap::Subcommand)]
-pub(super) enum Top {
-    /// Progressive local developer commands (`dev up`).
+pub(crate) enum Top {
+    /// Progressive local developer commands (`dev up`, `dev down`, `dev deploy`, `dev build`).
     Dev {
         #[command(subcommand)]
         command: crate::cli_dev::DevCommand,

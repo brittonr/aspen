@@ -49,6 +49,7 @@ pub use molten_capability_authority_core::hot_rotation::UcanHotRotationDecision;
 pub use molten_capability_authority_core::hot_rotation::UcanHotRotationPlan;
 pub use molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy;
 pub use molten_capability_authority_core::hot_rotation::evaluate_hot_rotation;
+pub use molten_capability_authority_core::isolation;
 pub use molten_capability_authority_core::join_token::CLUSTER_JOIN_TOKEN_DOMAIN;
 pub use molten_capability_authority_core::join_token::ClusterJoinToken;
 pub use molten_capability_authority_core::join_token::JoinRole;

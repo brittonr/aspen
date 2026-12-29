@@ -201,3 +201,84 @@ pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Pat
     assert_eq!(installed.decision, "pass");
     context_ref
 }
+
+pub(super) const C5_REF_A: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
+pub(super) const C5_REF_B: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
+pub(super) const C5_REF_C: &str = "blake3:3333333333333333333333333333333333333333333333333333333333333333";
+pub(super) const C5_REF_D: &str = "blake3:4444444444444444444444444444444444444444444444444444444444444444";
+pub(super) const C5_NONCE_1: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+pub(super) const C5_NONCE_2: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+pub(super) fn c5_fixture_bundle() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json")
+}
+
+pub(super) fn c5_dev_up_args(
+    root: std::path::PathBuf,
+    nodes: u16,
+    cluster_id: &str,
+    listener: Option<&str>,
+) -> crate::cli_dev::DevUp {
+    crate::cli_dev::DevUp {
+        root,
+        nodes_count: Some(nodes),
+        node_ids: Vec::new(),
+        cluster_id: String::from(cluster_id),
+        listener: listener.map(String::from),
+        force: false,
+        json: false,
+    }
+}
+
+pub(super) fn c5_join_args(
+    root: &Path,
+    raw: &str,
+    node: &str,
+    now: u64,
+    promote_voter: bool,
+) -> crate::cli_cluster::BoundClusterJoinInput {
+    crate::cli_cluster::BoundClusterJoinInput {
+        state_root: root.to_path_buf(),
+        raw_token: String::from(raw),
+        node_id: String::from(node),
+        audience: String::from("aspen-prod"),
+        target_endpoint: String::from("127.0.0.1:9443"),
+        wire_domain: String::from(molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN),
+        config_epoch: 3,
+        cluster_secret_ref: String::from(C5_REF_A),
+        now_epoch: now,
+        promote_voter,
+    }
+}
+
+pub(super) fn c5_topo_args(
+    topology: std::path::PathBuf,
+    state_root: std::path::PathBuf,
+    max_topology_bytes: u64,
+) -> crate::cli_cluster::Init {
+    crate::cli_cluster::Init {
+        topology: Some(topology),
+        state_root: Some(state_root),
+        nodes: Vec::new(),
+        max_topology_bytes,
+        json: false,
+        force: false,
+    }
+}
+
+pub(super) fn c5_issue_test_token(token_id: &str, nonce: &str) -> String {
+    crate::cli_cluster::issue_bound_join_token_wire(&molten::delegation::nonce_store::BoundJoinTokenIssueInput {
+        token_id,
+        audience: "aspen-prod",
+        target_endpoint: "127.0.0.1:9443",
+        role: molten::delegation::nonce_store::BootstrapJoinRole::Learner,
+        config_epoch: 3,
+        expires_at_epoch: 5_000,
+        nonce_blake3: nonce,
+        issuer_ref: C5_REF_B,
+        wire_domain: molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN,
+        cluster_secret_ref: C5_REF_A,
+    })
+    .expect("issue bound join token")
+}

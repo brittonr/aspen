@@ -4,9 +4,37 @@ use super::super::read_plan;
 use super::super::write_manifest;
 use super::args::Init;
 use super::args::Root;
+use super::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
+use super::topology::ClusterTopologyInitReceipt;
+use super::topology::load_bounded_topology;
+use super::topology::write_topology_receipt;
 
 pub(super) fn init(input: Init) -> molten::failures::Result<()> {
-    let plan = molten::cluster::plan(&input.state_root, &input.nodes)?;
+    if input.topology.is_some() {
+        let receipt = init_from_topology(&input)?;
+        if input.json {
+            let encoded = serde_json::to_string_pretty(&receipt)
+                .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+            println!("{encoded}");
+        } else {
+            println!(
+                "cluster init ok schema={} cluster={} epoch={} nodes={} state_root={} digest={} authority_fabricated={}",
+                receipt.schema,
+                receipt.cluster_id,
+                receipt.config_epoch,
+                receipt.initialized_nodes.len(),
+                receipt.state_root,
+                receipt.topology_digest_blake3,
+                receipt.authority_fabricated,
+            );
+        }
+        return Ok(());
+    }
+
+    let state_root = input.state_root.ok_or_else(|| {
+        molten::failures::Failure::invalid_harness("cluster init requires `<topology.ncl>` or `--state-root <dir>`")
+    })?;
+    let plan = molten::cluster::plan(&state_root, &input.nodes)?;
     prepare_init(&plan, input.force)?;
     let mut initialized_count = 0usize;
     for node in &plan.nodes {
@@ -26,6 +54,53 @@ pub(super) fn init(input: Init) -> molten::failures::Result<()> {
     write_manifest(&plan)?;
     println!("cluster init nodes={} state_root={}", initialized_count, plan.state_root.display());
     Ok(())
+}
+
+/// Validate a bounded `<topology.ncl>` manifest fail-closed and initialize the planned cluster
+/// nodes without fabricating any production authority.
+// r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
+pub(crate) fn init_from_topology(input: &Init) -> molten::failures::Result<ClusterTopologyInitReceipt> {
+    let topology_path = input.topology.as_deref().ok_or_else(|| {
+        molten::failures::Failure::invalid_harness("init_from_topology requires a `<topology.ncl>` path")
+    })?;
+    if !input.nodes.is_empty() {
+        return Err(molten::failures::Failure::invalid_harness(
+            "cluster init `<topology.ncl>` cannot be combined with explicit `--node` flags",
+        ));
+    }
+    let validated = load_bounded_topology(topology_path, input.max_topology_bytes)?;
+    let state_root = input.state_root.clone().or(validated.state_root.clone()).ok_or_else(|| {
+        molten::failures::Failure::invalid_harness(
+            "cluster init `<topology.ncl>` requires `--state-root <dir>` or a `state_root` field in the topology",
+        )
+    })?;
+    let node_ids: Vec<String> = validated.nodes.iter().map(|node| node.id.clone()).collect();
+    let plan = molten::cluster::plan(&state_root, &node_ids)?;
+    prepare_init(&plan, input.force)?;
+
+    let mut initialized_nodes = Vec::with_capacity(plan.nodes.len());
+    for node in &plan.nodes {
+        let _init = molten::daemon_core::init_local(&molten::daemon_core::InitInput {
+            state_root: &node.state_root,
+            node_id: &node.node_id,
+        })?;
+        initialized_nodes.push(node.node_id.clone());
+    }
+    write_manifest(&plan)?;
+
+    let receipt = ClusterTopologyInitReceipt {
+        schema: String::from(CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
+        cluster_id: validated.cluster_id,
+        config_epoch: validated.config_epoch,
+        algorithm_profile: validated.algorithm_profile,
+        quorum_size: validated.quorum_size,
+        state_root: plan.state_root.display().to_string(),
+        topology_digest_blake3: validated.topology_digest_blake3,
+        initialized_nodes,
+        authority_fabricated: false,
+    };
+    write_topology_receipt(&plan.state_root, &receipt)?;
+    Ok(receipt)
 }
 
 pub(super) fn start(input: Root) -> molten::failures::Result<()> {

@@ -16,9 +16,29 @@ fn write_sample_token(path: &std::path::Path) {
         nonce_blake3: String::from(NONCE_REF),
         issuer_ref: String::from(ISSUER_REF),
         cluster_secret_ref: String::from(SECRET_REF),
+        target_endpoint: None,
+        config_epoch: None,
+        wire_domain: None,
         out: Some(path.to_path_buf()),
     })
     .expect("issue sample join token");
+}
+
+fn legacy_join_input(state_root: std::path::PathBuf, token_file: std::path::PathBuf, node_id: &str, now: u64) -> Join {
+    Join {
+        join_token: None,
+        state_root,
+        token_file: Some(token_file),
+        node_id: String::from(node_id),
+        cluster_id: String::from("aspen-prod"),
+        cluster_secret_ref: String::from(SECRET_REF),
+        target_endpoint: None,
+        config_epoch: None,
+        wire_domain: None,
+        promote_voter: false,
+        now_epoch: Some(now),
+        json: false,
+    }
 }
 
 #[test]
@@ -32,43 +52,15 @@ fn cluster_join_rejects_mismatched_empty_ledger_and_replays() {
     std::fs::create_dir_all(&wrong_root).expect("mkdir");
     std::fs::write(wrong_root.join("join-ledger.json"), r#"{"cluster_id":"aspen-other","redemptions":[]}"#)
         .expect("write mismatched empty ledger");
-    assert!(
-        join(Join {
-            state_root: wrong_root,
-            token_file: token_path.clone(),
-            node_id: String::from("node-2"),
-            cluster_id: String::from("aspen-prod"),
-            cluster_secret_ref: String::from(SECRET_REF),
-            now_epoch: Some(1_000),
-        })
-        .is_err()
-    );
+    assert!(join(legacy_join_input(wrong_root, token_path.clone(), "node-2", 1_000)).is_err());
 
     // Valid join succeeds and persists ledger atomically; replay fails closed.
     let good_root = dir.path().join("good-cluster");
-    join(Join {
-        state_root: good_root.clone(),
-        token_file: token_path.clone(),
-        node_id: String::from("node-2"),
-        cluster_id: String::from("aspen-prod"),
-        cluster_secret_ref: String::from(SECRET_REF),
-        now_epoch: Some(1_000),
-    })
-    .expect("first join");
+    join(legacy_join_input(good_root.clone(), token_path.clone(), "node-2", 1_000)).expect("first join");
     assert!(good_root.join("join-ledger.json").is_file());
     assert!(!good_root.join(".join-ledger.lock").exists());
 
-    assert!(
-        join(Join {
-            state_root: good_root,
-            token_file: token_path,
-            node_id: String::from("node-3"),
-            cluster_id: String::from("aspen-prod"),
-            cluster_secret_ref: String::from(SECRET_REF),
-            now_epoch: Some(1_001),
-        })
-        .is_err()
-    );
+    assert!(join(legacy_join_input(good_root, token_path, "node-3", 1_001)).is_err());
 }
 
 #[cfg(unix)]
@@ -81,31 +73,11 @@ fn cluster_join_rejects_symlink_token_and_symlink_ledger() {
     std::os::unix::fs::symlink(&real_token, &sym_token).expect("symlink token");
 
     let state_root = dir.path().join("state");
-    assert!(
-        join(Join {
-            state_root: state_root.clone(),
-            token_file: sym_token,
-            node_id: String::from("node-2"),
-            cluster_id: String::from("aspen-prod"),
-            cluster_secret_ref: String::from(SECRET_REF),
-            now_epoch: Some(1_000),
-        })
-        .is_err()
-    );
+    assert!(join(legacy_join_input(state_root.clone(), sym_token, "node-2", 1_000)).is_err());
 
     std::fs::create_dir_all(&state_root).expect("mkdir state");
     let decoy = dir.path().join("decoy.json");
     std::fs::write(&decoy, r#"{"cluster_id":"aspen-prod","redemptions":[]}"#).expect("decoy");
     std::os::unix::fs::symlink(&decoy, state_root.join("join-ledger.json")).expect("symlink ledger");
-    assert!(
-        join(Join {
-            state_root,
-            token_file: real_token,
-            node_id: String::from("node-2"),
-            cluster_id: String::from("aspen-prod"),
-            cluster_secret_ref: String::from(SECRET_REF),
-            now_epoch: Some(1_000),
-        })
-        .is_err()
-    );
+    assert!(join(legacy_join_input(state_root, real_token, "node-2", 1_000)).is_err());
 }

@@ -2,6 +2,24 @@ mod helpers;
 mod ops;
 
 use self::helpers::*;
+#[cfg(test)]
+pub(crate) use self::ops::BoundClusterJoinInput;
+#[cfg(test)]
+pub(crate) use self::ops::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
 pub(crate) use self::ops::Command;
+#[cfg(test)]
+pub(crate) use self::ops::Init;
+#[cfg(test)]
+pub(crate) use self::ops::LEARNER_ONBOARDING_RECEIPT_SCHEMA;
+#[cfg(test)]
+pub(crate) use self::ops::MAX_CLUSTER_TOPOLOGY_BYTES;
 use self::ops::RUNNING_STATUS;
+#[cfg(test)]
+pub(crate) use self::ops::init_from_topology;
+#[cfg(test)]
+pub(crate) use self::ops::issue_bound_join_token_wire;
+#[cfg(test)]
+pub(crate) use self::ops::redeem_bound_cluster_join;
+#[cfg(test)]
+pub(crate) use self::ops::redeem_bound_join_with_store;
 pub(crate) use self::ops::run;

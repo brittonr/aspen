@@ -4,6 +4,17 @@ mod command;
 pub(crate) type RuntimeCommand = command::Runtime;
 #[cfg(test)]
 pub(crate) type TestCommand = command::Test;
+#[cfg(test)]
+pub(crate) type TopCommand = command::Top;
+
+#[cfg(test)]
+pub(crate) fn try_parse_cli<I, T>(args: I) -> Result<Option<TopCommand>, clap::Error>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    <command::Cli as clap::Parser>::try_parse_from(args).map(|cli| cli.command)
+}
 
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct RetentionEvidenceArgs {
