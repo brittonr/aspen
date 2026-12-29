@@ -73,21 +73,31 @@ pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<Sp
         .spawn()
         .map_err(|e| e.to_string())?;
 
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(12);
-    let ready: ChildRaftReady = loop {
-        if ready_file.exists() {
-            let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
-            break serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    const READY_TIMEOUT_SECS: u64 = 12;
+    const READY_POLL_MS: u64 = 20;
+    const MAX_READY_POLLS: usize = 664;
+    let ready_result = tokio::time::timeout(Duration::from_secs(READY_TIMEOUT_SECS), async {
+        for _ in 0..MAX_READY_POLLS {
+            if ready_file.exists() {
+                let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
+                return serde_json::from_slice::<ChildRaftReady>(&raw).map(Some).map_err(|e| e.to_string());
+            }
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                return Err(format!("raft child exited before ready: {status}"));
+            }
+            tokio::time::sleep(Duration::from_millis(READY_POLL_MS)).await;
         }
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            return Err(format!("raft child exited before ready: {status}"));
-        }
-        if tokio::time::Instant::now() >= deadline {
+        Ok(None)
+    })
+    .await;
+    let ready: ChildRaftReady = match ready_result {
+        Ok(Ok(Some(ready))) => ready,
+        Ok(Err(err)) => return Err(err),
+        Ok(Ok(None)) | Err(_) => {
             let _ = child.kill();
             let _ = child.wait();
             return Err("timed out waiting for raft child ready file".to_owned());
         }
-        tokio::time::sleep(Duration::from_millis(20)).await;
     };
     if ready.pid == std::process::id() {
         let _ = child.kill();
@@ -130,10 +140,12 @@ pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
     std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
 
-    let max_lifetime = tokio::time::Instant::now() + Duration::from_secs(35);
-    while !cfg.stop_file.exists() && tokio::time::Instant::now() < max_lifetime {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    let _ = tokio::time::timeout(Duration::from_secs(35), async {
+        while !cfg.stop_file.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
     backend.shutdown().await;
     Ok(())
 }

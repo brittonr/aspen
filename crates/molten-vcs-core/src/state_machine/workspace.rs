@@ -165,7 +165,7 @@ impl VcsStateMachine {
     }
 
     pub(super) fn apply_expire_workspace_leases(&mut self, now_tick: u64) -> VcsApplyOutcome {
-        let mut expired_workspace_ids = Vec::new();
+        let mut expired_workspace_ids = Vec::with_capacity(self.workspaces.len());
         for (workspace_id, lease) in &mut self.workspaces {
             if lease.active && now_tick >= lease.expires_at_tick {
                 lease.active = false;

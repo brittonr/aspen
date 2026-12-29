@@ -21,7 +21,7 @@ use molten_vcs_shell::reap_workspaces;
 use molten_vcs_shell::sync_jj_repo;
 use tempfile::TempDir;
 
-fn git_in(dir: &Path, args: &[&str]) -> String {
+fn git_in(dir: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
     let out = Command::new("git")
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Aspen Test")
@@ -30,42 +30,41 @@ fn git_in(dir: &Path, args: &[&str]) -> String {
         .env("GIT_COMMITTER_EMAIL", "test@onix.dev")
         .env("GIT_TERMINAL_PROMPT", "0")
         .args(args)
-        .output()
-        .expect("spawn git");
+        .output()?;
     assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn create_sample_git_repo(dir: &Path) -> (String, String) {
-    git_in(dir, &["init", "-b", "main"]);
-    fs::create_dir_all(dir.join("src")).expect("mkdir src");
-    fs::write(dir.join("README.md"), b"# Aspen VCS\n").expect("write readme");
-    fs::write(dir.join("src/lib.rs"), b"pub fn answer() -> u64 { 42 }\n").expect("write lib.rs");
-    git_in(dir, &["add", "."]);
-    git_in(dir, &["commit", "-m", "initial commit"]);
-    let first_oid = git_in(dir, &["rev-parse", "HEAD"]);
+fn create_sample_git_repo(dir: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
+    git_in(dir, &["init", "-b", "main"])?;
+    fs::create_dir_all(dir.join("src"))?;
+    fs::write(dir.join("README.md"), b"# Aspen VCS\n")?;
+    fs::write(dir.join("src/lib.rs"), b"pub fn answer() -> u64 { 42 }\n")?;
+    git_in(dir, &["add", "."])?;
+    git_in(dir, &["commit", "-m", "initial commit"])?;
+    let first_oid = git_in(dir, &["rev-parse", "HEAD"])?;
 
-    fs::write(dir.join("src/extra.txt"), b"hello aspen cas\n").expect("write extra");
-    git_in(dir, &["add", "."]);
-    git_in(dir, &["commit", "-m", "add extra file"]);
-    let head_oid = git_in(dir, &["rev-parse", "HEAD"]);
+    fs::write(dir.join("src/extra.txt"), b"hello aspen cas\n")?;
+    git_in(dir, &["add", "."])?;
+    git_in(dir, &["commit", "-m", "add extra file"])?;
+    let head_oid = git_in(dir, &["rev-parse", "HEAD"])?;
 
     // Add an annotated tag.
-    git_in(dir, &["tag", "-a", "v0.1.0", "-m", "release v0.1.0"]);
+    git_in(dir, &["tag", "-a", "v0.1.0", "-m", "release v0.1.0"])?;
 
     // Add a Radicle COB ref under `refs/namespaces/<nid>/refs/cobs/<type>/<id>`.
     let cob_json = r#"{"title":"Migrate to Aspen VCS","state":"open"}"#;
     let cob_blob_path = dir.join(".tmp-cob.json");
-    fs::write(&cob_blob_path, cob_json.as_bytes()).expect("write tmp cob");
-    let cob_oid = git_in(dir, &["hash-object", "-w", ".tmp-cob.json"]);
-    fs::remove_file(&cob_blob_path).expect("cleanup tmp cob");
+    fs::write(&cob_blob_path, cob_json.as_bytes())?;
+    let cob_oid = git_in(dir, &["hash-object", "-w", ".tmp-cob.json"])?;
+    fs::remove_file(&cob_blob_path)?;
     git_in(dir, &[
         "update-ref",
         "refs/namespaces/z6MkCreatorNode/refs/cobs/cairn.change/chg-001",
         &cob_oid,
-    ]);
+    ])?;
 
-    (first_oid, head_oid)
+    Ok((first_oid, head_oid))
 }
 
 #[test]
@@ -73,7 +72,7 @@ fn git_roundtrip_import_export_and_corrupted_cas_blob_fails_closed() {
     let tmp = TempDir::new().expect("tempdir");
     let git_repo = tmp.path().join("repo");
     fs::create_dir_all(&git_repo).expect("mkdir repo");
-    let (_first_oid, head_oid) = create_sample_git_repo(&git_repo);
+    let (_first_oid, head_oid) = create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("aspen-store");
     let mut store = AspenVcsStore::open(&store_dir).expect("open store");
@@ -149,7 +148,7 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     let tmp = TempDir::new().expect("tempdir");
     let git_repo = tmp.path().join("repo");
     fs::create_dir_all(&git_repo).expect("mkdir repo");
-    create_sample_git_repo(&git_repo);
+    create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("aspen-store");
     let mut store = AspenVcsStore::open(&store_dir).expect("open store");
@@ -265,8 +264,8 @@ fn cli_migrate_fleet_cob_advance_ref_and_status_end_to_end() {
     let repo_b = tmp.path().join("repo-b");
     fs::create_dir_all(&repo_a).expect("mkdir a");
     fs::create_dir_all(&repo_b).expect("mkdir b");
-    create_sample_git_repo(&repo_a);
-    create_sample_git_repo(&repo_b);
+    create_sample_git_repo(&repo_a).expect("create sample repo a");
+    create_sample_git_repo(&repo_b).expect("create sample repo b");
 
     let store_dir = tmp.path().join("cli-store");
     let store_str = store_dir.to_string_lossy().to_string();
@@ -458,7 +457,7 @@ fn import_git_repo_computes_touched_paths_and_enforces_se_approval_on_protected_
     let tmp = TempDir::new().expect("tempdir");
     let git_repo = tmp.path().join("repo");
     fs::create_dir_all(&git_repo).expect("mkdir repo");
-    create_sample_git_repo(&git_repo);
+    create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("aspen-store");
     let mut store = AspenVcsStore::open(&store_dir).expect("open store");
@@ -472,8 +471,8 @@ fn import_git_repo_computes_touched_paths_and_enforces_se_approval_on_protected_
     // Commit a change touching `cairn-policy/rules.ncl` in Git.
     fs::create_dir_all(git_repo.join("cairn-policy")).expect("mkdir cairn-policy");
     fs::write(git_repo.join("cairn-policy/rules.ncl"), b"{ allow = true }\n").expect("write policy");
-    git_in(&git_repo, &["add", "."]);
-    git_in(&git_repo, &["commit", "-m", "touch protected cairn policy"]);
+    git_in(&git_repo, &["add", "."]).expect("git add");
+    git_in(&git_repo, &["commit", "-m", "touch protected cairn policy"]).expect("git commit");
 
     // Proof bundle WITHOUT se_approval_digest MUST fail closed!
     let bundle_without_se = ProofCarryingMergeBundle {
@@ -537,7 +536,7 @@ fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
     let tmp = TempDir::new().expect("tempdir");
     let git_repo = tmp.path().join("repo");
     fs::create_dir_all(&git_repo).expect("mkdir repo");
-    create_sample_git_repo(&git_repo);
+    create_sample_git_repo(&git_repo).expect("create sample git repo");
 
     let store_dir = tmp.path().join("store");
     let mut store = AspenVcsStore::open(&store_dir).expect("open store");
@@ -582,4 +581,27 @@ fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
         .expect_err("tampered manifest base_commit must fail closed");
     assert!(matches!(err_commit, VcsStoreError::InvalidData { .. }));
     assert!(matches!(store.get_blob(&secret_digest), Err(VcsStoreError::ObjectNotFound { .. })));
+}
+
+#[test]
+fn cli_clock_dependent_commands_reject_ambient_clock_and_accept_injected_clock() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store_dir = tmp.path().join("cli-clock-store");
+    let store_str = store_dir.to_string_lossy().to_string();
+
+    let init_args = RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &store_str, "init"]).expect("parse init");
+    execute_args(init_args).expect("exec init");
+
+    // Omitting --now-tick without an injected clock MUST fail closed (no ambient wall clock).
+    let reap_no_tick =
+        RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &store_str, "workspace", "reap"]).expect("parse reap");
+    let err = execute_args(reap_no_tick).expect_err("omitting --now-tick must fail closed");
+    assert!(matches!(err, VcsStoreError::InvalidData { .. }));
+
+    // Providing an explicit injected clock succeeds deterministically.
+    let reap_injected =
+        RootArgs::try_parse_from(["aspen-vcs", "--store-dir", &store_str, "workspace", "reap"]).expect("parse reap");
+    let out = molten_vcs_shell::cli::execute_args_with_clock(reap_injected, Some(1_700_000_000))
+        .expect("exec reap with injected clock");
+    assert_eq!(out["now_tick"], 1_700_000_000);
 }

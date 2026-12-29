@@ -108,17 +108,25 @@ impl IrohRaftTransport {
 
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
 
+        const MAX_RAFT_TRANSPORT_PEERS: usize = 64;
+        if peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
+            return Err(RuntimeError::Transport(format!(
+                "raft transport peer count exceeds maximum: {} > {MAX_RAFT_TRANSPORT_PEERS}",
+                peer_addrs.len()
+            )));
+        }
+
         let counters = Arc::new(TransportCounters::default());
         let pool = Arc::new(PeerConnectionPool::new(pool_limits, Arc::clone(&counters))?);
-        let mut allowed_senders: BTreeMap<iroh::EndpointId, String> = BTreeMap::new();
-        let mut peers = BTreeMap::new();
+        let mut allowed_sender_entries: Vec<(iroh::EndpointId, String)> = Vec::with_capacity(peer_addrs.len());
+        let mut peer_entries: Vec<(String, PeerHandle)> = Vec::with_capacity(peer_addrs.len());
 
         for (peer_id, peer_socket) in peer_addrs {
             if peer_id == node_id {
                 continue;
             }
             let remote_id = key.derive_iroh_endpoint_id(peer_id);
-            allowed_senders.insert(remote_id, peer_id.clone());
+            allowed_sender_entries.push((remote_id, peer_id.clone()));
 
             let (control_tx, control_rx) = mpsc::channel::<Vec<u8>>(CONTROL_CHANNEL_CAPACITY);
             let snapshot_slot = Arc::new(LatestSnapshotSlot::default());
@@ -147,12 +155,14 @@ impl IrohRaftTransport {
                 Arc::clone(&shutdown),
             );
 
-            peers.insert(peer_id.clone(), PeerHandle {
+            peer_entries.push((peer_id.clone(), PeerHandle {
                 endpoint_addr: peer_addr,
                 control_tx,
                 snapshot_slot,
-            });
+            }));
         }
+        let allowed_senders: BTreeMap<iroh::EndpointId, String> = allowed_sender_entries.into_iter().collect();
+        let peers: BTreeMap<String, PeerHandle> = peer_entries.into_iter().collect();
 
         let (ingress_tx, ingress_rx) = mpsc::channel::<RuntimeFrame>(INGRESS_CHANNEL_CAPACITY);
         spawn_ingress_loop(IngressLoopConfig {

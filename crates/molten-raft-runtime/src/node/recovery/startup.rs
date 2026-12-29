@@ -178,20 +178,19 @@ pub(in crate::node) fn recover_startup_state(
         // Rebuild bounded idempotency window from recovered snapshot + applied log suffix.
         let window_floor =
             replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
-        let mut completed = BTreeMap::new();
-        if let Some(snap) = &replica.snapshot {
-            for (req, idx) in &snap.completed_requests {
-                if *idx >= window_floor && *idx <= replica.last_applied {
-                    completed.insert(req.clone(), *idx);
-                }
-            }
-        }
-        for entry in &replica.log {
-            if !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= replica.last_applied {
-                completed.insert(entry.request_ref.clone(), entry.index);
-            }
-        }
-        replica.completed_requests = completed;
+        let last_applied = replica.last_applied;
+        let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
+            snap.completed_requests
+                .iter()
+                .filter(move |(_, idx)| **idx >= window_floor && **idx <= last_applied)
+                .map(|(req, idx)| (req.clone(), *idx))
+        });
+        let log_completed = replica
+            .log
+            .iter()
+            .filter(move |entry| !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= last_applied)
+            .map(|entry| (entry.request_ref.clone(), entry.index));
+        replica.completed_requests = snapshot_completed.chain(log_completed).collect();
         // Refresh active election timer ref for recovered term/sequence.
         replica.active_election_timer_ref = identity
             .election_timer_ref(&molten_raft_core::identity::ElectionTimer {

@@ -149,9 +149,9 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
 }
 
 fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
-    let mut entries = Vec::new();
     let cpu_root = Path::new("/sys/devices/system/cpu");
     let names = host_fs::list_dir_names_with_prefix_sorted(cpu_root, "cpu", MAX_SCANNED_CPUS);
+    let mut entries = Vec::with_capacity(names.len());
     for name in names {
         let Some(suffix) = name.strip_prefix("cpu") else {
             continue;
@@ -187,8 +187,8 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
     let names = host_fs::list_dir_names_sorted(drm_root, 128);
     let kfd_targets_by_minor = collect_kfd_gfx_targets_by_minor();
 
-    let mut cards = Vec::new();
-    let mut connectors = Vec::new();
+    let mut cards = Vec::with_capacity(names.len());
+    let mut connectors = Vec::with_capacity(names.len());
     for name in names {
         if let Some(rest) = name.strip_prefix("card") {
             if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
@@ -234,39 +234,42 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
 }
 
 fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String> {
+    const MAX_KFD_NODES: usize = 64;
     let nodes_root = Path::new("/sys/class/kfd/kfd/topology/nodes");
-    let mut targets = std::collections::BTreeMap::new();
-    for name in host_fs::list_dir_names_sorted(nodes_root, 64) {
-        let props_path = nodes_root.join(&name).join("properties");
-        let Some(text) = host_fs::read_bounded_text(&props_path, 16_384) else {
-            continue;
-        };
-        let mut gfx_ver: Option<u64> = None;
-        let mut render_minor: Option<u32> = None;
-        for line in text.lines() {
-            if let Some(val) = line.strip_prefix("gfx_target_version ") {
-                gfx_ver = val.trim().parse::<u64>().ok();
-            } else if let Some(val) = line.strip_prefix("drm_render_minor ") {
-                render_minor = val.trim().parse::<u32>().ok();
+    host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
+        .into_iter()
+        .filter_map(|name| {
+            let props_path = nodes_root.join(&name).join("properties");
+            let text = host_fs::read_bounded_text(&props_path, 16_384)?;
+            let mut gfx_ver: Option<u64> = None;
+            let mut render_minor: Option<u32> = None;
+            for line in text.lines() {
+                if let Some(val) = line.strip_prefix("gfx_target_version ") {
+                    gfx_ver = val.trim().parse::<u64>().ok();
+                } else if let Some(val) = line.strip_prefix("drm_render_minor ") {
+                    render_minor = val.trim().parse::<u32>().ok();
+                }
             }
-        }
-        if let (Some(minor), Some(ver)) = (render_minor, gfx_ver)
-            && minor > 0
-            && ver > 0
-        {
+            let (Some(minor), Some(ver)) = (render_minor, gfx_ver) else {
+                return None;
+            };
+            if minor == 0 || ver == 0 {
+                return None;
+            }
             let major = ver / 10_000;
             let minor_v = (ver / 100) % 100;
             let stepping = ver % 100;
-            targets.insert(minor, format!("gfx{major}{minor_v:x}{stepping:x}"));
-        }
-    }
-    targets
+            Some((minor, format!("gfx{major}{minor_v:x}{stepping:x}")))
+        })
+        .collect()
 }
 
 fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
+    const MAX_TENSTORRENT_CHIPS: usize = 64;
     let dev_root = Path::new("/dev/tenstorrent");
-    let mut chips = Vec::new();
-    for name in host_fs::list_dir_names_sorted(dev_root, 64) {
+    let names = host_fs::list_dir_names_sorted(dev_root, MAX_TENSTORRENT_CHIPS);
+    let mut chips = Vec::with_capacity(names.len());
+    for name in names {
         if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
@@ -291,9 +294,11 @@ fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
 }
 
 fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
+    const MAX_ACCEL_DEVICES: usize = 64;
     let dev_root = Path::new("/dev/accel");
-    let mut devices = Vec::new();
-    for name in host_fs::list_dir_names_sorted(dev_root, 64) {
+    let names = host_fs::list_dir_names_sorted(dev_root, MAX_ACCEL_DEVICES);
+    let mut devices = Vec::with_capacity(names.len());
+    for name in names {
         if !name.starts_with("accel") {
             continue;
         }
@@ -314,14 +319,15 @@ fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
 }
 
 fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
+    const MAX_NVIDIA_GPUS: usize = 32;
     const MAX_NVIDIA_INDEX: u32 = 32;
     let proc_gpus = Path::new("/proc/driver/nvidia/gpus");
-    let info_texts: Vec<String> = host_fs::list_dir_names_sorted(proc_gpus, 32)
+    let info_texts: Vec<String> = host_fs::list_dir_names_sorted(proc_gpus, MAX_NVIDIA_GPUS)
         .into_iter()
         .filter_map(|pci_dir| host_fs::read_bounded_text(&proc_gpus.join(pci_dir).join("information"), 8_192))
         .collect();
 
-    let mut gpus = Vec::new();
+    let mut gpus = Vec::with_capacity(MAX_NVIDIA_GPUS);
     for index in 0..MAX_NVIDIA_INDEX {
         let dev_path_str = format!("/dev/nvidia{index}");
         if !host_fs::is_device_node_present(Path::new(&dev_path_str)) {
@@ -338,9 +344,11 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
 }
 
 fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
+    const MAX_INFINIBAND_DEVICES: usize = 64;
     let ib_root = Path::new("/sys/class/infiniband");
-    let mut devices = Vec::new();
-    for name in host_fs::list_dir_names_sorted(ib_root, 64) {
+    let names = host_fs::list_dir_names_sorted(ib_root, MAX_INFINIBAND_DEVICES);
+    let mut devices = Vec::with_capacity(names.len());
+    for name in names {
         let port_dir = ib_root.join(&name).join("ports/1");
         let state = read_trimmed(&port_dir.join("state"));
         let mtu = read_trimmed(&port_dir.join("active_mtu"))
@@ -351,9 +359,11 @@ fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
 }
 
 fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
+    const MAX_VIDEO_DEVICES: usize = 64;
     let v4l_root = Path::new("/sys/class/video4linux");
-    let mut devices = Vec::new();
-    for name in host_fs::list_dir_names_sorted(v4l_root, 64) {
+    let names = host_fs::list_dir_names_sorted(v4l_root, MAX_VIDEO_DEVICES);
+    let mut devices = Vec::with_capacity(names.len());
+    for name in names {
         if !name.starts_with("video") {
             continue;
         }
@@ -371,9 +381,11 @@ fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
 }
 
 fn collect_net_links() -> Vec<NetLinkSnapshot> {
+    const MAX_NET_LINKS: usize = 128;
     let net_root = Path::new("/sys/class/net");
-    let mut links = Vec::new();
-    for name in host_fs::list_dir_names_sorted(net_root, 128) {
+    let names = host_fs::list_dir_names_sorted(net_root, MAX_NET_LINKS);
+    let mut links = Vec::with_capacity(names.len());
+    for name in names {
         let link_dir = net_root.join(&name);
         let mtu = read_trimmed(&link_dir.join("mtu")).and_then(|s| s.parse::<u32>().ok());
         let operstate = read_trimmed(&link_dir.join("operstate"));

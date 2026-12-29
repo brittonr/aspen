@@ -64,12 +64,10 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     ];
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["coord-a", "coord-b", "coord-c"];
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
+    let peers: BTreeMap<String, SocketAddr> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
 
-    let mut cluster: Vec<Option<ReplicatedCoordinationBackend>> = Vec::new();
+    let mut cluster: Vec<Option<ReplicatedCoordinationBackend>> = Vec::with_capacity(names.len());
     for ((name, addr), dir) in names.iter().zip(addrs.iter()).zip(dirs.iter()) {
         let cfg = RaftNodeConfig {
             group_name: "test-replicated-coord".to_owned(),

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use super::VcsStateError;
+use crate::model::MAX_TREE_ENTRIES;
 use crate::model::VcsDigest;
 use crate::model::VcsModelError;
 use crate::model::VcsTree;
@@ -223,15 +224,27 @@ impl OverlayDelta {
     /// Applies this overlay delta on top of `base_tree`, yielding a canonical [`VcsTree`].
     pub fn apply_to_tree(&self, base_tree: &VcsTree) -> Result<VcsTree, VcsModelError> {
         self.validate()?;
-        let mut merged: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
-        for entry in &base_tree.entries {
-            if !self.deletes.contains(&entry.path) {
-                merged.insert(entry.path.clone(), entry.clone());
-            }
+        if base_tree.entries.len() > MAX_TREE_ENTRIES {
+            return Err(VcsModelError::PayloadTooLarge {
+                kind: "base_tree_entries".to_string(),
+                actual: base_tree.entries.len(),
+                max: MAX_TREE_ENTRIES,
+            });
         }
-        for (path, entry) in &self.upserts {
-            merged.insert(path.clone(), entry.clone());
+        if self.upserts.len() > MAX_TREE_ENTRIES {
+            return Err(VcsModelError::PayloadTooLarge {
+                kind: "overlay_upserts".to_string(),
+                actual: self.upserts.len(),
+                max: MAX_TREE_ENTRIES,
+            });
         }
+        let merged = base_tree
+            .entries
+            .iter()
+            .filter(|entry| !self.deletes.contains(&entry.path))
+            .map(|entry| (entry.path.clone(), entry.clone()))
+            .chain(self.upserts.iter().map(|(path, entry)| (path.clone(), entry.clone())))
+            .collect::<BTreeMap<String, VcsTreeEntry>>();
         VcsTree::from_entries(merged.into_values().collect())
     }
 }

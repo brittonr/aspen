@@ -29,12 +29,14 @@ pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
     }
 }
 
+const MAX_CPUINFO_PROCESSORS: usize = 4_096;
+
 fn parse_cpuinfo(text: &str) -> (u32, String, BTreeSet<String>, BTreeMap<u32, String>, bool) {
     let mut processors = 0_u32;
     let mut current_proc: Option<u32> = None;
     let mut model = String::new();
     let mut flags = BTreeSet::new();
-    let mut parts = BTreeMap::new();
+    let mut part_entries = Vec::with_capacity(MAX_CPUINFO_PROCESSORS.min(text.lines().count()));
     let mut is_apple_impl = false;
 
     for line in text.lines() {
@@ -60,13 +62,16 @@ fn parse_cpuinfo(text: &str) -> (u32, String, BTreeSet<String>, BTreeMap<u32, St
                 is_apple_impl = true;
             }
             "CPU part" => {
-                if let Some(pid) = current_proc {
-                    parts.insert(pid, val.to_ascii_lowercase());
+                if let Some(pid) = current_proc
+                    && part_entries.len() < MAX_CPUINFO_PROCESSORS
+                {
+                    part_entries.push((pid, val.to_ascii_lowercase()));
                 }
             }
             _ => {}
         }
     }
+    let parts = part_entries.into_iter().collect::<BTreeMap<_, _>>();
     (processors, model, flags, parts, is_apple_impl)
 }
 
@@ -130,7 +135,7 @@ fn build_cpu_banks(
     let min_freq = entries.iter().filter_map(|e| e.max_freq_khz).min();
     let has_asymmetric_freq = matches!((min_freq, max_freq), (Some(lo), Some(hi)) if lo < hi);
 
-    let mut banks: Vec<CpuCoreBank> = Vec::new();
+    let mut banks: Vec<CpuCoreBank> = Vec::with_capacity(entries.len());
     for entry in entries {
         let kind = classify_core_kind(entry, cpuinfo_parts, has_asymmetric_cap, max_cap, has_asymmetric_freq, max_freq);
         let should_merge = banks.last().is_some_and(|prev| {

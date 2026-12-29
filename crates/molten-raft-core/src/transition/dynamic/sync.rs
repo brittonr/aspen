@@ -45,7 +45,7 @@ pub(super) fn cancel_stale_reads(state: &mut ReplicaState, max_outcomes: usize) 
     if let Some(dynamic) = state.dynamic_membership.as_mut() {
         let _cancelled = dynamic.rounds_mut().cancel_kind(QuorumRoundKind::ReadProbe);
     }
-    let mut outcomes = Vec::new();
+    let mut outcomes = Vec::with_capacity(pending.len().min(max_outcomes));
     for read in pending.into_iter().take(max_outcomes) {
         outcomes.push(ReplicaEffect::ReadOutcome {
             request_ref: read.request_ref,

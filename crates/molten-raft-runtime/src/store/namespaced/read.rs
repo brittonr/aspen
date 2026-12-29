@@ -9,7 +9,12 @@ use molten_raft_core::reconfig::ConfigLogEntry;
 use molten_raft_core::reconfig::SnapshotConfigBoundary;
 use redb::ReadableDatabase;
 use redb::ReadableTable;
+use redb::ReadableTableMetadata;
 use redb::TableDefinition;
+
+const MAX_PERSISTED_GROUP_LOG_ENTRIES: usize = 65_536;
+const MAX_PERSISTED_GROUP_PAYLOADS: usize = 65_536;
+const MAX_PERSISTED_GROUP_CONFIG_ENTRIES: usize = 65_536;
 
 use super::GroupNamespaceStore;
 use super::KEY_SNAPSHOT_CONFIG;
@@ -71,8 +76,21 @@ impl GroupNamespaceStore {
         let log_table = read
             .open_table(TableDefinition::<u64, &[u8]>::new(&self.log_table))
             .map_err(|err| RuntimeError::Storage(format!("open group log: {err}")))?;
-        let mut log = Vec::new();
+        let log_len =
+            usize::try_from(log_table.len().map_err(|err| RuntimeError::Storage(format!("len group log: {err}")))?)
+                .unwrap_or(usize::MAX);
+        if log_len > MAX_PERSISTED_GROUP_LOG_ENTRIES {
+            return Err(RuntimeError::Storage(format!(
+                "group log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_GROUP_LOG_ENTRIES}"
+            )));
+        }
+        let mut log = Vec::with_capacity(log_len);
         for row in log_table.iter().map_err(|err| RuntimeError::Storage(format!("iter group log: {err}")))? {
+            if log.len() >= MAX_PERSISTED_GROUP_LOG_ENTRIES {
+                return Err(RuntimeError::Storage(format!(
+                    "group log table exceeded maximum persisted entries ({MAX_PERSISTED_GROUP_LOG_ENTRIES})"
+                )));
+            }
             let (_, val) = row.map_err(|err| RuntimeError::Storage(format!("read log row: {err}")))?;
             let stored: StoredEntry = serde_json::from_slice(val.value())
                 .map_err(|err| RuntimeError::Storage(format!("decode log entry: {err}")))?;
@@ -82,22 +100,54 @@ impl GroupNamespaceStore {
         let payload_table = read
             .open_table(TableDefinition::<&str, &[u8]>::new(&self.payload_table))
             .map_err(|err| RuntimeError::Storage(format!("open group payloads: {err}")))?;
-        let mut payloads = BTreeMap::new();
-        for row in payload_table.iter().map_err(|err| RuntimeError::Storage(format!("iter payloads: {err}")))? {
-            let (k, v) = row.map_err(|err| RuntimeError::Storage(format!("read payload row: {err}")))?;
-            let cmd_ref = k.value().to_owned();
-            let bytes = v.value().to_vec();
-            if content_ref_bytes(&bytes) != cmd_ref {
-                return Err(RuntimeError::Storage(format!("corrupted group payload for {cmd_ref}")));
-            }
-            payloads.insert(cmd_ref, bytes);
+        let payload_len = usize::try_from(
+            payload_table.len().map_err(|err| RuntimeError::Storage(format!("len group payloads: {err}")))?,
+        )
+        .unwrap_or(usize::MAX);
+        if payload_len > MAX_PERSISTED_GROUP_PAYLOADS {
+            return Err(RuntimeError::Storage(format!(
+                "group payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_GROUP_PAYLOADS}"
+            )));
         }
+        let payloads = payload_table
+            .iter()
+            .map_err(|err| RuntimeError::Storage(format!("iter payloads: {err}")))?
+            .enumerate()
+            .map(|(idx, row)| {
+                if idx >= MAX_PERSISTED_GROUP_PAYLOADS {
+                    return Err(RuntimeError::Storage(format!(
+                        "group payload table exceeded maximum persisted payloads ({MAX_PERSISTED_GROUP_PAYLOADS})"
+                    )));
+                }
+                let (k, v) = row.map_err(|err| RuntimeError::Storage(format!("read payload row: {err}")))?;
+                let cmd_ref = k.value().to_owned();
+                let bytes = v.value().to_vec();
+                if content_ref_bytes(&bytes) != cmd_ref {
+                    return Err(RuntimeError::Storage(format!("corrupted group payload for {cmd_ref}")));
+                }
+                Ok((cmd_ref, bytes))
+            })
+            .collect::<Result<BTreeMap<_, _>, RuntimeError>>()?;
 
         let config_table = read
             .open_table(TableDefinition::<u64, &[u8]>::new(&self.config_table))
             .map_err(|err| RuntimeError::Storage(format!("open group configs: {err}")))?;
-        let mut config_entries = Vec::new();
+        let config_len = usize::try_from(
+            config_table.len().map_err(|err| RuntimeError::Storage(format!("len group configs: {err}")))?,
+        )
+        .unwrap_or(usize::MAX);
+        if config_len > MAX_PERSISTED_GROUP_CONFIG_ENTRIES {
+            return Err(RuntimeError::Storage(format!(
+                "group config table exceeds maximum persisted entries: {config_len} > {MAX_PERSISTED_GROUP_CONFIG_ENTRIES}"
+            )));
+        }
+        let mut config_entries = Vec::with_capacity(config_len);
         for row in config_table.iter().map_err(|err| RuntimeError::Storage(format!("iter configs: {err}")))? {
+            if config_entries.len() >= MAX_PERSISTED_GROUP_CONFIG_ENTRIES {
+                return Err(RuntimeError::Storage(format!(
+                    "group config table exceeded maximum persisted entries ({MAX_PERSISTED_GROUP_CONFIG_ENTRIES})"
+                )));
+            }
             let (_, val) = row.map_err(|err| RuntimeError::Storage(format!("read config row: {err}")))?;
             let stored: StoredConfigLogEntry = serde_json::from_slice(val.value())
                 .map_err(|err| RuntimeError::Storage(format!("decode config entry: {err}")))?;

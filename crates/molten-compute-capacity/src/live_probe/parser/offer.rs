@@ -22,8 +22,10 @@ pub(super) fn build_canonical_offer(
     observed_at: u64,
 ) -> FabricPortResult<Offer> {
     let authority_id = sanitize_token(&config.authority_id, "authority:local");
-    let mut pools = Vec::new();
-    let mut views = Vec::new();
+    let max_pools = 1usize.saturating_add(inv.accelerators.len().saturating_mul(2));
+    let max_views = 2usize.saturating_add(inv.accelerators.len());
+    let mut pools = Vec::with_capacity(max_pools);
+    let mut views = Vec::with_capacity(max_views);
 
     let has_unified = inv
         .accelerators
@@ -56,7 +58,7 @@ pub(super) fn build_canonical_offer(
         is_grouping_enforced: true,
     });
 
-    let mut tt_pool_ids = Vec::new();
+    let mut tt_pool_ids = Vec::with_capacity(inv.accelerators.len());
     for dev in &inv.accelerators {
         match dev.kind {
             AcceleratorKind::TenstorrentBlackhole => {

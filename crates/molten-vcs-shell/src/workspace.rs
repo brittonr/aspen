@@ -280,10 +280,8 @@ pub fn flush_workspace(
     }
 
     let base_tree = store.get_tree(&authoritative_base_tree)?;
-    let mut base_by_path: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
-    for entry in &base_tree.entries {
-        base_by_path.insert(entry.path.clone(), entry.clone());
-    }
+    let base_by_path: BTreeMap<String, VcsTreeEntry> =
+        base_tree.entries.iter().map(|entry| (entry.path.clone(), entry.clone())).collect();
 
     let mut upserts: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
     let mut seen_paths: BTreeSet<String> = BTreeSet::new();
@@ -403,7 +401,7 @@ fn scan_and_stage_workspace_changes(
             })?;
         entries.sort_by_key(fs::DirEntry::file_name);
 
-        let mut subdirs = Vec::new();
+        let mut subdirs = Vec::with_capacity(entries.len());
         for entry in entries {
             let name_os = entry.file_name();
             let name = name_os.to_string_lossy();

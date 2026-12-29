@@ -48,8 +48,15 @@ pub(super) fn persist_step_effects(
     effects: &[ReplicaEffect],
     transient_snapshot_bytes: Option<&[u8]>,
 ) -> Result<(), MultiRaftRuntimeError> {
+    let total_entries: usize = effects
+        .iter()
+        .map(|effect| match effect {
+            ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
+            _ => 0,
+        })
+        .sum();
     let mut truncate_from: Option<u64> = None;
-    let mut entries: Vec<ReplicatedEntry> = Vec::new();
+    let mut entries: Vec<ReplicatedEntry> = Vec::with_capacity(total_entries);
     let mut snapshot_effect: Option<(ReplicaSnapshot, bool)> = None;
     let mut needs_hard_state = false;
 
@@ -84,7 +91,7 @@ pub(super) fn persist_step_effects(
         return Ok(());
     }
 
-    let mut config_entries: Vec<ConfigLogEntry> = Vec::new();
+    let mut config_entries: Vec<ConfigLogEntry> = Vec::with_capacity(entries.len());
     if let Some(dynamic) = next_state.dynamic_membership.as_ref() {
         for entry in &entries {
             if let Some(cfg_entry) = dynamic.config_log().get(&entry.index) {
@@ -135,7 +142,7 @@ pub(super) fn collect_outbound_frames(
     next_state: &ReplicaState,
     effects: &[ReplicaEffect],
 ) -> Vec<ScopedWireFrame> {
-    let mut frames = Vec::new();
+    let mut frames = Vec::with_capacity(effects.len());
     for effect in effects {
         let ReplicaEffect::Send { envelope } = effect else {
             continue;
@@ -244,20 +251,19 @@ pub(super) fn apply_loaded_group_state(
     }
 
     let window_floor = replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
-    let mut completed = BTreeMap::new();
-    if let Some(snap) = &replica.snapshot {
-        for (req, idx) in &snap.completed_requests {
-            if *idx >= window_floor && *idx <= replica.last_applied {
-                completed.insert(req.clone(), *idx);
-            }
-        }
-    }
-    for entry in &replica.log {
-        if !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= replica.last_applied {
-            completed.insert(entry.request_ref.clone(), entry.index);
-        }
-    }
-    replica.completed_requests = completed;
+    let last_applied = replica.last_applied;
+    let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
+        snap.completed_requests
+            .iter()
+            .filter(move |(_, idx)| **idx >= window_floor && **idx <= last_applied)
+            .map(|(req, idx)| (req.clone(), *idx))
+    });
+    let log_completed = replica
+        .log
+        .iter()
+        .filter(move |entry| !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= last_applied)
+        .map(|entry| (entry.request_ref.clone(), entry.index));
+    replica.completed_requests = snapshot_completed.chain(log_completed).collect();
     replica.active_election_timer_ref = identity
         .election_timer_ref(&ElectionTimer {
             group_binding_ref: &replica.profile.group_binding_ref,

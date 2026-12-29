@@ -10,8 +10,15 @@ pub(super) fn parse_accelerators(
     snapshot: &HostSysfsSnapshot,
     raw_mem_total: u64,
 ) -> (Vec<AcceleratorDevice>, Vec<HardwareEncoder>) {
-    let mut devices = Vec::new();
-    let mut encoders = Vec::new();
+    let max_devices = snapshot
+        .drm_cards
+        .len()
+        .saturating_add(snapshot.tenstorrent_chips.len())
+        .saturating_add(snapshot.accel_devices.len())
+        .saturating_add(snapshot.nvidia_gpus.len());
+    let max_encoders = snapshot.drm_cards.len().saturating_add(snapshot.nvidia_gpus.len());
+    let mut devices = Vec::with_capacity(max_devices);
+    let mut encoders = Vec::with_capacity(max_encoders);
 
     for (idx, card) in snapshot.drm_cards.iter().enumerate() {
         let vendor_l = card.vendor_hex.as_deref().unwrap_or("").to_ascii_lowercase();

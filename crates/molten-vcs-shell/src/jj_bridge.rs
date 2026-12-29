@@ -89,7 +89,7 @@ pub fn sync_jj_repo(
 
     // Capture the working-copy files (excluding `.git`, `.jj`, and `.aspen-workspace.json`).
     let mut wc_entries: Vec<VcsTreeEntry> = Vec::new();
-    let mut registered_digests: Vec<VcsDigest> = Vec::new();
+    let mut registered_digests: Vec<VcsDigest> = Vec::with_capacity(op_store_entries.len());
     scan_working_tree(repo_dir, repo_dir, &mut wc_entries, &mut registered_digests, store)?;
     let working_copy_files_captured = wc_entries.len() as u64;
     let wc_tree = VcsTree::from_entries(wc_entries)?;
@@ -228,7 +228,7 @@ fn capture_dir_blobs(
             })?;
         entries.sort_by_key(fs::DirEntry::file_name);
 
-        let mut subdirs = Vec::new();
+        let mut subdirs = Vec::with_capacity(entries.len());
         for entry in entries {
             let path = entry.path();
             let meta = fs::symlink_metadata(&path).map_err(|err| VcsStoreError::Io {
@@ -308,7 +308,7 @@ fn scan_working_tree(
             })?;
         entries.sort_by_key(fs::DirEntry::file_name);
 
-        let mut subdirs = Vec::new();
+        let mut subdirs = Vec::with_capacity(entries.len());
         for entry in entries {
             let file_name = entry.file_name();
             let name = file_name.to_string_lossy();

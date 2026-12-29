@@ -2,10 +2,12 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use molten_vcs_core::MAX_TREE_ENTRIES;
 use molten_vcs_core::VcsCommand;
 use molten_vcs_core::VcsCommit;
 use molten_vcs_core::VcsDigest;
 use molten_vcs_core::VcsFileMode;
+use molten_vcs_core::VcsModelError;
 use molten_vcs_core::VcsTree;
 use molten_vcs_core::VcsTreeEntry;
 use molten_vcs_core::validate_git_oid;
@@ -15,6 +17,8 @@ use super::process::run_git;
 use crate::store::AspenVcsStore;
 use crate::store::MAX_BLOB_BYTES;
 use crate::store::VcsStoreError;
+
+const MAX_COMMIT_PARENTS: usize = 256;
 
 pub(super) struct SingleCommitStats {
     pub(super) trees_added: u64,
@@ -45,8 +49,16 @@ pub(super) fn import_single_commit(
         context: "commit parents utf8".to_string(),
         message: err.to_string(),
     })?;
-    let mut parents = Vec::new();
-    for parent_git_oid in parents_str.split_whitespace() {
+    let parent_oids: Vec<&str> = parents_str.split_whitespace().collect();
+    if parent_oids.len() > MAX_COMMIT_PARENTS {
+        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            kind: "commit_parents".to_string(),
+            actual: parent_oids.len(),
+            max: MAX_COMMIT_PARENTS,
+        }));
+    }
+    let mut parents = Vec::with_capacity(parent_oids.len());
+    for parent_git_oid in parent_oids {
         validate_git_oid(parent_git_oid)?;
         let Some(parent_aspen) = store.lookup_aspen_by_git(repo_name, parent_git_oid)? else {
             return Err(VcsStoreError::InvalidData {
@@ -68,9 +80,17 @@ pub(super) fn import_single_commit(
     let message = String::from_utf8_lossy(msg_b).trim_end_matches('\n').to_string();
 
     let ls_tree_raw = run_git(git_dir, &["ls-tree", "-r", "-z", commit_oid], MAX_GIT_META_BYTES)?;
-    let mut entries = Vec::new();
+    let ls_tree_count = ls_tree_raw.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
+    if ls_tree_count > MAX_TREE_ENTRIES {
+        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            kind: "tree_entries".to_string(),
+            actual: ls_tree_count,
+            max: MAX_TREE_ENTRIES,
+        }));
+    }
+    let mut entries = Vec::with_capacity(ls_tree_count);
     let mut blobs_added = 0u64;
-    let mut registered_digests = Vec::new();
+    let mut registered_digests = Vec::with_capacity(ls_tree_count);
 
     for record in ls_tree_raw.split(|b| *b == 0) {
         if record.is_empty() {
@@ -155,14 +175,10 @@ pub(super) fn compute_touched_paths(
     let old_tree = store.get_tree(&old_commit.tree_digest)?;
     let new_tree = store.get_tree(&new_commit.tree_digest)?;
 
-    let mut old_by_path: BTreeMap<&str, &VcsTreeEntry> = BTreeMap::new();
-    for entry in &old_tree.entries {
-        old_by_path.insert(entry.path.as_str(), entry);
-    }
-    let mut new_by_path: BTreeMap<&str, &VcsTreeEntry> = BTreeMap::new();
-    for entry in &new_tree.entries {
-        new_by_path.insert(entry.path.as_str(), entry);
-    }
+    let old_by_path: BTreeMap<&str, &VcsTreeEntry> =
+        old_tree.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
+    let new_by_path: BTreeMap<&str, &VcsTreeEntry> =
+        new_tree.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
 
     let mut touched = BTreeSet::new();
     for (path, old_entry) in &old_by_path {

@@ -17,33 +17,37 @@ impl LiveComputeActuator {
     /// Construct an actuator pre-populated from a real [`ProbedHostCapacity`] snapshot.
     #[must_use]
     pub fn from_probed(probed: &ProbedHostCapacity, cgroup_root: Option<PathBuf>, initial_epoch: u64) -> Self {
-        let mut pool_quotas = BTreeMap::new();
-        for pool in &probed.offer.pools {
-            let matched_dev = probed.inventory.accelerators.iter().find(|dev| {
-                pool.id == format!("pool:{}", dev.id)
-                    || pool.id == format!("pool:{}-memory", dev.id)
-                    || pool.id == format!("pool:{}-chip", dev.id)
-                    || pool.id == format!("pool:{}-vram", dev.id)
-            });
-            let (is_exclusive, device_path, accelerator_kind, device_index) = match matched_dev {
-                Some(dev) => (
-                    dev.is_exclusive || pool.kind == PoolKind::Chips,
-                    Some(dev.device_path.clone()),
-                    Some(dev.kind),
-                    parse_trailing_index(&dev.id),
-                ),
-                None => (pool.kind == PoolKind::Chips, None, None, None),
-            };
-            pool_quotas.insert(pool.id.clone(), PoolQuota {
-                pool_id: pool.id.clone(),
-                kind: pool.kind,
-                total: pool.allocatable,
-                is_exclusive,
-                device_path,
-                accelerator_kind,
-                device_index,
-            });
-        }
+        let pool_quotas = probed
+            .offer
+            .pools
+            .iter()
+            .map(|pool| {
+                let matched_dev = probed.inventory.accelerators.iter().find(|dev| {
+                    pool.id == format!("pool:{}", dev.id)
+                        || pool.id == format!("pool:{}-memory", dev.id)
+                        || pool.id == format!("pool:{}-chip", dev.id)
+                        || pool.id == format!("pool:{}-vram", dev.id)
+                });
+                let (is_exclusive, device_path, accelerator_kind, device_index) = match matched_dev {
+                    Some(dev) => (
+                        dev.is_exclusive || pool.kind == PoolKind::Chips,
+                        Some(dev.device_path.clone()),
+                        Some(dev.kind),
+                        parse_trailing_index(&dev.id),
+                    ),
+                    None => (pool.kind == PoolKind::Chips, None, None, None),
+                };
+                (pool.id.clone(), PoolQuota {
+                    pool_id: pool.id.clone(),
+                    kind: pool.kind,
+                    total: pool.allocatable,
+                    is_exclusive,
+                    device_path,
+                    accelerator_kind,
+                    device_index,
+                })
+            })
+            .collect::<BTreeMap<_, _>>();
 
         // Prefer Performance-core bank CPUs when present (for example M2 Ultra P-core banks),
         // falling back to all discovered CPU IDs.
@@ -60,33 +64,30 @@ impl LiveComputeActuator {
         }
 
         let arch = probed.inventory.cpu.architecture.as_str();
-        let mut vulkan_icd_by_kind = BTreeMap::new();
-        for dev in &probed.inventory.accelerators {
-            match dev.kind {
-                AcceleratorKind::AmdRocmVulkanGpu => {
-                    if arch.starts_with("x86_64") {
-                        vulkan_icd_by_kind.insert(
-                            AcceleratorKind::AmdRocmVulkanGpu,
-                            String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json"),
-                        );
-                    } else if arch.starts_with("aarch64") {
-                        vulkan_icd_by_kind.insert(
-                            AcceleratorKind::AmdRocmVulkanGpu,
-                            String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.aarch64.json"),
-                        );
-                    }
-                }
-                AcceleratorKind::AppleG14dGpu => {
-                    if arch.starts_with("aarch64") {
-                        vulkan_icd_by_kind.insert(
-                            AcceleratorKind::AppleG14dGpu,
-                            String::from("/run/opengl-driver/share/vulkan/icd.d/asahi_icd.aarch64.json"),
-                        );
-                    }
-                }
-                AcceleratorKind::TenstorrentBlackhole | AcceleratorKind::AmdXdna2Npu | AcceleratorKind::NvidiaEgpu => {}
-            }
-        }
+        let vulkan_icd_by_kind = probed
+            .inventory
+            .accelerators
+            .iter()
+            .filter_map(|dev| match dev.kind {
+                AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("x86_64") => Some((
+                    AcceleratorKind::AmdRocmVulkanGpu,
+                    String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json"),
+                )),
+                AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("aarch64") => Some((
+                    AcceleratorKind::AmdRocmVulkanGpu,
+                    String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.aarch64.json"),
+                )),
+                AcceleratorKind::AppleG14dGpu if arch.starts_with("aarch64") => Some((
+                    AcceleratorKind::AppleG14dGpu,
+                    String::from("/run/opengl-driver/share/vulkan/icd.d/asahi_icd.aarch64.json"),
+                )),
+                AcceleratorKind::AmdRocmVulkanGpu
+                | AcceleratorKind::AppleG14dGpu
+                | AcceleratorKind::TenstorrentBlackhole
+                | AcceleratorKind::AmdXdna2Npu
+                | AcceleratorKind::NvidiaEgpu => None,
+            })
+            .collect::<BTreeMap<_, _>>();
 
         Self::new(ActuatorConfig {
             cgroup_root,

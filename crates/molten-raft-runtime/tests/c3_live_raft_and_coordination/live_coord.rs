@@ -27,16 +27,22 @@ use super::child::*;
 use super::support::*;
 
 async fn wait_for_node_leader(node: &ReplicatedCoordinationBackend, timeout: Duration) -> TestResult<u64> {
-    let deadline = tokio::time::Instant::now() + timeout;
-    loop {
-        let t = node.telemetry();
-        if t.role == "leader" && t.leader_ready {
-            return Ok(t.term);
+    const POLL_MS: u64 = 25;
+    let max_polls = usize::try_from(timeout.as_millis() / u128::from(POLL_MS)).unwrap_or(1).saturating_add(64);
+    let result = tokio::time::timeout(timeout, async {
+        for _ in 0..max_polls {
+            let t = node.telemetry();
+            if t.role == "leader" && t.leader_ready {
+                return Some(t.term);
+            }
+            tokio::time::sleep(Duration::from_millis(POLL_MS)).await;
         }
-        if tokio::time::Instant::now() >= deadline {
-            return Err(format!("timed out waiting for node leader; telemetry={t:?}"));
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        None
+    })
+    .await;
+    match result {
+        Ok(Some(term)) => Ok(term),
+        _ => Err(format!("timed out waiting for node leader; telemetry={:?}", node.telemetry())),
     }
 }
 
@@ -44,20 +50,26 @@ async fn wait_for_any_leader(
     nodes: &[Option<ReplicatedCoordinationBackend>],
     timeout: Duration,
 ) -> TestResult<(usize, u64)> {
-    let deadline = tokio::time::Instant::now() + timeout;
-    loop {
-        for (idx, slot) in nodes.iter().enumerate() {
-            if let Some(node) = slot {
-                let t = node.telemetry();
-                if t.role == "leader" && t.leader_ready {
-                    return Ok((idx, t.term));
+    const POLL_MS: u64 = 25;
+    let max_polls = usize::try_from(timeout.as_millis() / u128::from(POLL_MS)).unwrap_or(1).saturating_add(64);
+    let result = tokio::time::timeout(timeout, async {
+        for _ in 0..max_polls {
+            for (idx, slot) in nodes.iter().enumerate() {
+                if let Some(node) = slot {
+                    let t = node.telemetry();
+                    if t.role == "leader" && t.leader_ready {
+                        return Some((idx, t.term));
+                    }
                 }
             }
+            tokio::time::sleep(Duration::from_millis(POLL_MS)).await;
         }
-        if tokio::time::Instant::now() >= deadline {
-            return Err("timed out waiting for ready Raft leader".to_owned());
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        None
+    })
+    .await;
+    match result {
+        Ok(Some(leader)) => Ok(leader),
+        _ => Err("timed out waiting for ready Raft leader".to_owned()),
     }
 }
 
@@ -279,11 +291,9 @@ async fn live_raft_leader_kill_failover_advances_term_and_denies_local_only_line
     ];
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["lf-a", "lf-b", "lf-c"];
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
-    let mut cluster: Vec<Option<ReplicatedCoordinationBackend>> = Vec::new();
+    let peers: BTreeMap<String, _> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
+    let mut cluster: Vec<Option<ReplicatedCoordinationBackend>> = Vec::with_capacity(names.len());
     for ((name, addr), dir) in names.iter().zip(addrs.iter()).zip(dirs.iter()) {
         let backend = ReplicatedCoordinationBackend::start(RaftNodeConfig {
             group_name: "c3-leader-failover".to_owned(),

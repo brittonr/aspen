@@ -216,14 +216,17 @@ pub struct LearnerReplicationTracker {
 impl LearnerReplicationTracker {
     pub fn new_for_learners(learners: &[String], leader_next_index: u64) -> Self {
         let next_index = leader_next_index.max(INITIAL_LOG_INDEX);
-        let mut progress = alloc::collections::BTreeMap::new();
-        for learner in learners {
-            progress.insert(learner.clone(), LearnerProgress {
-                next_index,
-                match_index: INITIAL_COMMIT_INDEX,
-                caught_up: false,
-            });
-        }
+        let progress = learners
+            .iter()
+            .take(MAX_STATIC_LEARNERS)
+            .map(|learner| {
+                (learner.clone(), LearnerProgress {
+                    next_index,
+                    match_index: INITIAL_COMMIT_INDEX,
+                    caught_up: false,
+                })
+            })
+            .collect::<alloc::collections::BTreeMap<_, _>>();
         Self { progress }
     }
 

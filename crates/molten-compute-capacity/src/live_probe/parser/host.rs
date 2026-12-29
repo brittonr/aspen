@@ -90,7 +90,7 @@ pub(super) fn append_video_encoders(snapshot: &HostSysfsSnapshot, encoders: &mut
 }
 
 pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<InterconnectLink> {
-    let mut links = Vec::new();
+    let mut links = Vec::with_capacity(snapshot.net_links.len().saturating_add(snapshot.infiniband_devices.len()));
     let mut seen = BTreeSet::new();
     for link in &snapshot.net_links {
         if link.name == "lo" {

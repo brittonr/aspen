@@ -29,10 +29,11 @@ pub(super) fn partition_effects(effects: Vec<ReplicaEffect>) -> (Vec<ReplicaEffe
     //    commit_index or hard state referencing them is persisted.
     // 2. Snapshots (`PersistSnapshot`) so compacted prefixes are durable before metadata commits.
     // 3. Hard state & commit markers (`PersistRebuildMarker`, `PersistHardState`, `PersistCommit`).
-    let mut entries_and_flush = Vec::new();
-    let mut snapshots = Vec::new();
-    let mut hard_state_and_commit = Vec::new();
-    let mut post_persist = Vec::with_capacity(effects.len());
+    let cap = effects.len();
+    let mut entries_and_flush = Vec::with_capacity(cap);
+    let mut snapshots = Vec::with_capacity(cap);
+    let mut hard_state_and_commit = Vec::with_capacity(cap);
+    let mut post_persist = Vec::with_capacity(cap);
     for effect in effects {
         match effect {
             ReplicaEffect::PersistEntries { .. } | ReplicaEffect::FlushLog { .. } => entries_and_flush.push(effect),
@@ -59,8 +60,15 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         if effects.is_empty() {
             return Ok(());
         }
+        let total_entries: usize = effects
+            .iter()
+            .map(|effect| match effect {
+                ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
+                _ => 0,
+            })
+            .sum();
         let mut truncate_from: Option<u64> = None;
-        let mut entries: Vec<ReplicatedEntry> = Vec::new();
+        let mut entries: Vec<ReplicatedEntry> = Vec::with_capacity(total_entries);
         let mut snapshot_effect: Option<(ReplicaSnapshot, bool)> = None;
         let mut hard_state: Option<PersistedHardState> = None;
 

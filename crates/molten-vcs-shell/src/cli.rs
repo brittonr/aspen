@@ -2,8 +2,6 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use clap::Parser;
 use clap::Subcommand;
@@ -212,7 +210,19 @@ pub fn run_entrypoint() -> ExitCode {
 }
 
 /// Executes parsed [`RootArgs`] and returns the structured JSON response.
+///
+/// Subcommands that record timestamps or lease ticks require an explicit CLI flag unless invoked
+/// through [`execute_args_with_clock`]; no ambient wall clock is consulted.
 pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> {
+    execute_args_with_clock(args, None)
+}
+
+/// Executes parsed [`RootArgs`] using an explicit injected fallback epoch timestamp when a
+/// subcommand's `--timestamp-epoch` or `--now-tick` flag is omitted.
+pub fn execute_args_with_clock(
+    args: RootArgs,
+    default_now_epoch_secs: Option<u64>,
+) -> Result<serde_json::Value, VcsStoreError> {
     let Some(store_dir) = args.store_dir else {
         return Err(VcsStoreError::InvalidData {
             context: "CLI arguments".to_string(),
@@ -283,7 +293,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
             timestamp_epoch,
         } => {
             let mut store = AspenVcsStore::open(&store_dir)?;
-            let ts = timestamp_epoch.unwrap_or_else(current_unix_epoch_secs);
+            let ts = resolve_explicit_tick(timestamp_epoch, default_now_epoch_secs, "jj-sync --timestamp-epoch")?;
             let receipt = sync_jj_repo(&repo, &repo_dir, &origin_node, ts, &mut store)?;
             to_json_value(&receipt)
         }
@@ -308,7 +318,7 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
                     lease_ttl,
                     workspace_dir,
                 } => {
-                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let tick = resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace create --now-tick")?;
                     let manifest = match workspace_id {
                         Some(id) => create_workspace_with_id(
                             &id,
@@ -332,12 +342,12 @@ pub fn execute_args(args: RootArgs) -> Result<serde_json::Value, VcsStoreError> 
                     message,
                     now_tick,
                 } => {
-                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let tick = resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace flush --now-tick")?;
                     let receipt = flush_workspace(&workspace_id, &workspace_dir, &message, tick, &mut store)?;
                     to_json_value(&receipt)
                 }
                 WorkspaceSubcommand::Reap { now_tick } => {
-                    let tick = now_tick.unwrap_or_else(current_unix_epoch_secs);
+                    let tick = resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace reap --now-tick")?;
                     let receipt = reap_workspaces(tick, &mut store)?;
                     to_json_value(&receipt)
                 }
@@ -430,6 +440,13 @@ fn to_json_value<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, Vc
     })
 }
 
-fn current_unix_epoch_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+fn resolve_explicit_tick(
+    flag_value: Option<u64>,
+    default_now_epoch_secs: Option<u64>,
+    flag_context: &str,
+) -> Result<u64, VcsStoreError> {
+    flag_value.or(default_now_epoch_secs).ok_or_else(|| VcsStoreError::InvalidData {
+        context: flag_context.to_string(),
+        message: format!("explicit {flag_context} (or injected clock) is required; ambient wall clock is disabled"),
+    })
 }

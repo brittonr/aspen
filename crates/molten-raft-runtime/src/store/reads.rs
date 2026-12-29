@@ -6,6 +6,10 @@ use molten_raft_core::model::ReplicaSnapshot;
 use molten_raft_core::model::ReplicatedEntry;
 use redb::ReadableDatabase;
 use redb::ReadableTable;
+use redb::ReadableTableMetadata;
+
+const MAX_PERSISTED_LOG_ENTRIES: usize = 65_536;
+const MAX_PERSISTED_PAYLOADS: usize = 65_536;
 
 use super::KEY_GENESIS_SEED_BYTES;
 use super::KEY_GENESIS_SEED_META;
@@ -97,8 +101,21 @@ impl RedbRaftStore {
         let log_table = read
             .open_table(LOG_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
-        let mut log = Vec::new();
+        let log_len =
+            usize::try_from(log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?)
+                .unwrap_or(usize::MAX);
+        if log_len > MAX_PERSISTED_LOG_ENTRIES {
+            return Err(RuntimeError::Storage(format!(
+                "log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
+            )));
+        }
+        let mut log = Vec::with_capacity(log_len);
         for row in log_table.iter().map_err(|error| RuntimeError::Storage(format!("iter log table: {error}")))? {
+            if log.len() >= MAX_PERSISTED_LOG_ENTRIES {
+                return Err(RuntimeError::Storage(format!(
+                    "log table exceeded maximum persisted entries ({MAX_PERSISTED_LOG_ENTRIES})"
+                )));
+            }
             let (_index, value) = row.map_err(|error| RuntimeError::Storage(format!("read log row: {error}")))?;
             let stored: StoredEntry = serde_json::from_slice(value.value())
                 .map_err(|error| RuntimeError::Storage(format!("decode log entry: {error}")))?;
@@ -108,19 +125,34 @@ impl RedbRaftStore {
         let payload_table = read
             .open_table(PAYLOAD_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
-        let mut payloads = BTreeMap::new();
-        for row in payload_table
+        let payload_len = usize::try_from(
+            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?,
+        )
+        .unwrap_or(usize::MAX);
+        if payload_len > MAX_PERSISTED_PAYLOADS {
+            return Err(RuntimeError::Storage(format!(
+                "payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_PAYLOADS}"
+            )));
+        }
+        let payloads = payload_table
             .iter()
             .map_err(|error| RuntimeError::Storage(format!("iter payload table: {error}")))?
-        {
-            let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
-            let command_ref = key.value().to_owned();
-            let bytes = value.value().to_vec();
-            if content_ref_bytes(&bytes) != command_ref {
-                return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
-            }
-            payloads.insert(command_ref, bytes);
-        }
+            .enumerate()
+            .map(|(idx, row)| {
+                if idx >= MAX_PERSISTED_PAYLOADS {
+                    return Err(RuntimeError::Storage(format!(
+                        "payload table exceeded maximum persisted payloads ({MAX_PERSISTED_PAYLOADS})"
+                    )));
+                }
+                let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
+                let command_ref = key.value().to_owned();
+                let bytes = value.value().to_vec();
+                if content_ref_bytes(&bytes) != command_ref {
+                    return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
+                }
+                Ok((command_ref, bytes))
+            })
+            .collect::<Result<BTreeMap<_, _>, RuntimeError>>()?;
 
         Ok(LoadedStoreState {
             hard_state,
@@ -184,8 +216,21 @@ impl RedbRaftStore {
         let log_table = read
             .open_table(LOG_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
-        let mut log = Vec::new();
+        let log_len =
+            usize::try_from(log_table.len().map_err(|error| RuntimeError::Storage(format!("len log table: {error}")))?)
+                .unwrap_or(usize::MAX);
+        if log_len > MAX_PERSISTED_LOG_ENTRIES {
+            return Err(RuntimeError::Storage(format!(
+                "log table exceeds maximum persisted entries: {log_len} > {MAX_PERSISTED_LOG_ENTRIES}"
+            )));
+        }
+        let mut log = Vec::with_capacity(log_len);
         for row in log_table.iter().map_err(|error| RuntimeError::Storage(format!("iter log table: {error}")))? {
+            if log.len() >= MAX_PERSISTED_LOG_ENTRIES {
+                return Err(RuntimeError::Storage(format!(
+                    "log table exceeded maximum persisted entries ({MAX_PERSISTED_LOG_ENTRIES})"
+                )));
+            }
             let (_index, value) = row.map_err(|error| RuntimeError::Storage(format!("read log row: {error}")))?;
             let stored: StoredEntry = serde_json::from_slice(value.value())
                 .map_err(|error| RuntimeError::Storage(format!("decode log entry: {error}")))?;
@@ -195,19 +240,34 @@ impl RedbRaftStore {
         let payload_table = read
             .open_table(PAYLOAD_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
-        let mut payloads = BTreeMap::new();
-        for row in payload_table
+        let payload_len = usize::try_from(
+            payload_table.len().map_err(|error| RuntimeError::Storage(format!("len payload table: {error}")))?,
+        )
+        .unwrap_or(usize::MAX);
+        if payload_len > MAX_PERSISTED_PAYLOADS {
+            return Err(RuntimeError::Storage(format!(
+                "payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_PAYLOADS}"
+            )));
+        }
+        let payloads = payload_table
             .iter()
             .map_err(|error| RuntimeError::Storage(format!("iter payload table: {error}")))?
-        {
-            let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
-            let command_ref = key.value().to_owned();
-            let bytes = value.value().to_vec();
-            if content_ref_bytes(&bytes) != command_ref {
-                return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
-            }
-            payloads.insert(command_ref, bytes);
-        }
+            .enumerate()
+            .map(|(idx, row)| {
+                if idx >= MAX_PERSISTED_PAYLOADS {
+                    return Err(RuntimeError::Storage(format!(
+                        "payload table exceeded maximum persisted payloads ({MAX_PERSISTED_PAYLOADS})"
+                    )));
+                }
+                let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
+                let command_ref = key.value().to_owned();
+                let bytes = value.value().to_vec();
+                if content_ref_bytes(&bytes) != command_ref {
+                    return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
+                }
+                Ok((command_ref, bytes))
+            })
+            .collect::<Result<BTreeMap<_, _>, RuntimeError>>()?;
 
         Ok(LoadedStoreMetadata {
             hard_state,

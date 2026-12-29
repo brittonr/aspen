@@ -284,7 +284,7 @@ fn fleet_profile_aspen3_strix_halo_xdna2_and_hotplug_rtx5080() {
 
 #[test]
 fn fleet_profile_britton_mac_pro_m2_ultra_pe_banks_amx_g14d_and_avd() {
-    let mut cpu_entries = Vec::new();
+    let mut cpu_entries = Vec::with_capacity(24);
     for id in 0..24_u32 {
         let is_e_core = (0..=3).contains(&id) || (12..=15).contains(&id);
         let cluster_id = match id {

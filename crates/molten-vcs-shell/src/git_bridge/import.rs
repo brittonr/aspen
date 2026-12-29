@@ -5,9 +5,12 @@ use std::path::PathBuf;
 use molten_vcs_core::ProofCarryingMergeBundle;
 use molten_vcs_core::VcsCommand;
 use molten_vcs_core::VcsDigest;
+use molten_vcs_core::VcsModelError;
 use molten_vcs_core::validate_git_oid;
 use molten_vcs_core::validate_ref_name;
 use molten_vcs_core::validate_repo_name;
+
+const MAX_IMPORT_REFS: usize = 1_000_000;
 
 use super::cob::extract_cob_payload_json;
 use super::cob::parse_radicle_cob_ref;
@@ -57,8 +60,16 @@ pub fn import_git_repo_with_proof(
         MAX_GIT_META_BYTES,
     )?;
 
-    let mut standard_refs: Vec<(String, String, String)> = Vec::new();
-    let mut cob_refs: Vec<(String, String, String)> = Vec::new();
+    let ref_line_count = refs_raw.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count();
+    if ref_line_count > MAX_IMPORT_REFS {
+        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            kind: "git_import_refs".to_string(),
+            actual: ref_line_count,
+            max: MAX_IMPORT_REFS,
+        }));
+    }
+    let mut standard_refs: Vec<(String, String, String)> = Vec::with_capacity(ref_line_count);
+    let mut cob_refs: Vec<(String, String, String)> = Vec::with_capacity(ref_line_count);
 
     for line in refs_raw.split(|b| *b == b'\n') {
         if line.is_empty() {

@@ -80,10 +80,8 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["voter-a", "voter-b", "voter-c"];
 
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
+    let peers: BTreeMap<String, SocketAddr> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
 
     let sms = [
         Arc::new(KvStateMachine::default()),
@@ -91,7 +89,7 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
         Arc::new(KvStateMachine::default()),
     ];
 
-    let mut nodes = Vec::new();
+    let mut nodes = Vec::with_capacity(names.len());
     for ((name, addr), (dir, sm)) in names.iter().zip(addrs.iter()).zip(dirs.iter().zip(sms.iter())) {
         let cfg = RaftNodeConfig {
             group_name: "test-iroh-raft".to_owned(),
@@ -218,10 +216,8 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["voter-a", "voter-b", "voter-c"];
 
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
+    let peers: BTreeMap<String, SocketAddr> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
 
     let sms = [
         Arc::new(KvStateMachine::default()),
@@ -229,7 +225,7 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
         Arc::new(KvStateMachine::default()),
     ];
 
-    let mut nodes = Vec::new();
+    let mut nodes = Vec::with_capacity(2);
     for i in 0..2 {
         let cfg = RaftNodeConfig {
             group_name: "test-iroh-snapshot".to_owned(),
@@ -340,10 +336,8 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["seed-a", "follower-b", "follower-c"];
 
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
+    let peers: BTreeMap<String, SocketAddr> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
 
     let sm_a = Arc::new(KvStateMachine::default());
     sm_a.entries.lock().map_err(|_| "lock poisoned")?.insert("pre".to_owned(), "seeded".to_owned());
@@ -442,10 +436,8 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
     let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
     let names = ["seed-a", "follower-b", "follower-c"];
 
-    let mut peers = BTreeMap::new();
-    for (name, addr) in names.iter().zip(addrs.iter()) {
-        peers.insert((*name).to_owned(), *addr);
-    }
+    let peers: BTreeMap<String, SocketAddr> =
+        names.iter().zip(addrs.iter()).map(|(name, addr)| ((*name).to_owned(), *addr)).collect();
 
     let sm_a = Arc::new(KvStateMachine::default());
     sm_a.entries.lock().map_err(|_| "lock poisoned")?.insert("pre".to_owned(), "seeded".to_owned());

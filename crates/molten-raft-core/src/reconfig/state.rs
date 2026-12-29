@@ -131,10 +131,11 @@ impl DynamicMembershipState {
             reconstructed.active_config.config_epoch,
             reconstructed.active_config.config_ref.clone(),
         );
-        let mut config_log = BTreeMap::new();
-        for entry in retained_suffix_configs.into_iter().take(crate::model::MAX_REPLICA_LOG_ENTRIES) {
-            config_log.insert(entry.log_index, entry);
-        }
+        let config_log = retained_suffix_configs
+            .into_iter()
+            .take(crate::model::MAX_REPLICA_LOG_ENTRIES)
+            .map(|entry| (entry.log_index, entry))
+            .collect::<BTreeMap<_, _>>();
         Ok(Self {
             min_safe_voters,
             require_learner_caught_up: true,

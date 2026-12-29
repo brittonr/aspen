@@ -114,14 +114,15 @@ pub fn build_dynamic_cluster(
     group_id: MultiRaftGroupId,
     voters: &[&str],
 ) -> TestResult<BTreeMap<String, MultiRaftNodeHost>> {
-    let mut hosts = BTreeMap::new();
-    for &node in voters {
-        let mut host = MultiRaftNodeHost::new(MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?);
-        let cfg = dynamic_config(group_id, node, voters, &[])?;
-        let _ = host.register_group(cfg).map_err(|e| e.to_string())?;
-        hosts.insert(node.to_owned(), host);
-    }
-    Ok(hosts)
+    voters
+        .iter()
+        .map(|&node| {
+            let mut host = MultiRaftNodeHost::new(MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?);
+            let cfg = dynamic_config(group_id, node, voters, &[])?;
+            let _ = host.register_group(cfg).map_err(|e| e.to_string())?;
+            Ok((node.to_owned(), host))
+        })
+        .collect()
 }
 
 pub fn deliver_all(hosts: &mut BTreeMap<String, MultiRaftNodeHost>, initial: Vec<ScopedWireFrame>) -> TestResult<()> {

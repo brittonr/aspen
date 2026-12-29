@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use molten_vcs_core::MAX_TREE_ENTRIES;
 use molten_vcs_core::VcsDigest;
+use molten_vcs_core::VcsModelError;
 use molten_vcs_core::validate_git_oid;
 
 use super::process::MAX_GIT_META_BYTES;
@@ -45,7 +47,15 @@ pub(super) fn extract_cob_payload_json(
 
     if obj_type == "commit" {
         let ls_tree = run_git(git_dir, &["ls-tree", "-r", "-z", git_oid], MAX_GIT_META_BYTES)?;
-        let mut entries_map: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+        let record_count = ls_tree.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
+        if record_count > MAX_TREE_ENTRIES {
+            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                kind: "cob_tree_entries".to_string(),
+                actual: record_count,
+                max: MAX_TREE_ENTRIES,
+            }));
+        }
+        let mut entries_vec: Vec<(String, serde_json::Value)> = Vec::with_capacity(record_count);
         for record in ls_tree.split(|b| *b == 0) {
             if record.is_empty() {
                 continue;
@@ -71,15 +81,16 @@ pub(super) fn extract_cob_payload_json(
             let parsed_json = String::from_utf8(blob_bytes.clone())
                 .ok()
                 .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
-            entries_map.insert(
+            entries_vec.push((
                 path,
                 serde_json::json!({
                     "blob_digest": blob_digest,
                     "size_bytes": blob_bytes.len(),
                     "json": parsed_json,
                 }),
-            );
+            ));
         }
+        let entries_map: BTreeMap<String, serde_json::Value> = entries_vec.into_iter().collect();
         return serde_json::to_string(&serde_json::json!({
             "git_oid": git_oid,
             "actor_id": actor_id,

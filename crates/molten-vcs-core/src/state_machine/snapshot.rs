@@ -33,6 +33,11 @@ use crate::model::validate_identifier;
 use crate::model::validate_ref_name;
 use crate::model::validate_repo_name;
 
+/// Maximum number of ref records admitted in a single VCS snapshot.
+pub const MAX_SNAPSHOT_REFS: usize = 1_000_000;
+/// Maximum number of COB records admitted in a single VCS snapshot.
+pub const MAX_SNAPSHOT_COBS: usize = 1_000_000;
+
 impl VcsStateMachine {
     /// Encodes a deterministic canonical JSON snapshot of this state machine.
     ///
@@ -168,27 +173,47 @@ impl SnapshotWire {
                 message: format!("unsupported VCS snapshot schema_version {}", self.schema_version),
             });
         }
-        let mut refs = BTreeMap::new();
-        for rec in self.refs {
-            validate_repo_name(&rec.repo)?;
-            validate_ref_name(&rec.ref_name)?;
-            refs.insert((rec.repo.clone(), rec.ref_name.clone()), rec);
+        if self.refs.len() > MAX_SNAPSHOT_REFS {
+            return Err(VcsModelError::PayloadTooLarge {
+                kind: "snapshot_refs".to_string(),
+                actual: self.refs.len(),
+                max: MAX_SNAPSHOT_REFS,
+            });
         }
-        let mut cobs = BTreeMap::new();
-        for cob in self.cobs {
-            validate_repo_name(&cob.repo)?;
-            validate_identifier("cob_type", &cob.cob_type)?;
-            validate_identifier("object_id", &cob.object_id)?;
-            validate_identifier("actor_id", &cob.actor_id)?;
-            if cob.payload_json.len() > MAX_COB_PAYLOAD_BYTES {
-                return Err(VcsModelError::PayloadTooLarge {
-                    kind: "cob_payload_json".to_string(),
-                    actual: cob.payload_json.len(),
-                    max: MAX_COB_PAYLOAD_BYTES,
-                });
-            }
-            cobs.insert((cob.repo.clone(), cob.cob_type.clone(), cob.object_id.clone()), cob);
+        let refs = self
+            .refs
+            .into_iter()
+            .map(|rec| {
+                validate_repo_name(&rec.repo)?;
+                validate_ref_name(&rec.ref_name)?;
+                Ok(((rec.repo.clone(), rec.ref_name.clone()), rec))
+            })
+            .collect::<Result<BTreeMap<_, _>, VcsModelError>>()?;
+        if self.cobs.len() > MAX_SNAPSHOT_COBS {
+            return Err(VcsModelError::PayloadTooLarge {
+                kind: "snapshot_cobs".to_string(),
+                actual: self.cobs.len(),
+                max: MAX_SNAPSHOT_COBS,
+            });
         }
+        let cobs = self
+            .cobs
+            .into_iter()
+            .map(|cob| {
+                validate_repo_name(&cob.repo)?;
+                validate_identifier("cob_type", &cob.cob_type)?;
+                validate_identifier("object_id", &cob.object_id)?;
+                validate_identifier("actor_id", &cob.actor_id)?;
+                if cob.payload_json.len() > MAX_COB_PAYLOAD_BYTES {
+                    return Err(VcsModelError::PayloadTooLarge {
+                        kind: "cob_payload_json".to_string(),
+                        actual: cob.payload_json.len(),
+                        max: MAX_COB_PAYLOAD_BYTES,
+                    });
+                }
+                Ok(((cob.repo.clone(), cob.cob_type.clone(), cob.object_id.clone()), cob))
+            })
+            .collect::<Result<BTreeMap<_, _>, VcsModelError>>()?;
         for lease in self.workspaces.values() {
             validate_identifier("workspace_id", &lease.workspace_id)?;
             validate_repo_name(&lease.repo)?;
