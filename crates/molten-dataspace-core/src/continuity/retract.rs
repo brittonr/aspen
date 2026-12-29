@@ -1,4 +1,4 @@
-//! Lease-bound convergent retraction transitions and replicated event application (`#![no_std]`).
+//! Authenticated, fence-bounded lease-bound convergent retraction transitions (`#![no_std]`).
 
 use alloc::collections::BTreeSet;
 
@@ -50,17 +50,30 @@ pub struct ContinuityRetractionOutcome {
 
 impl ContinuityDataspaceReplica {
     /// Deterministically retracts all assertions owned by `(namespace_id, origin_node,
-    /// owner_session)` on owner disconnect and fences `<= generation`.
+    /// owner_session)` on owner disconnect after authorizing `authenticated_sender` and bounding
+    /// `input.generation` against the current active fence.
     // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
     pub fn retract_owner_disconnect(
         &mut self,
+        authenticated_sender: &str,
         input: &ContinuityDisconnectInput,
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
+        let ns_gen = self.authorize_session_retraction(
+            authenticated_sender,
+            &input.namespace_id,
+            &input.origin_node,
+            &input.owner_session,
+            now_tick,
+        )?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
+        let current_fence = prior.active_generation.max(ns_gen);
+        check_bounded_fence_advance(current_fence, input.generation)?;
+        self.ensure_session_fence_capacity(&key)?;
+
+        let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
         let fence_epoch = prior.active_lease_epoch.max(input.generation);
         let report = self
             .federated
@@ -72,12 +85,12 @@ impl ContinuityDataspaceReplica {
             .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
         let next_gen = prior.fenced_through_generation.map_or(input.generation, |p| p.max(input.generation));
         let next_epoch = prior.fenced_through_lease_epoch.map_or(fence_epoch, |p| p.max(fence_epoch));
-        self.session_fences.insert(key, ContinuitySessionFence {
+        self.upsert_session_fence(key, ContinuitySessionFence {
             active_generation: prior.active_generation.max(next_gen),
             fenced_through_generation: Some(next_gen),
             active_lease_epoch: prior.active_lease_epoch.max(next_epoch),
             fenced_through_lease_epoch: Some(next_epoch),
-        });
+        })?;
         let receipt = build_retraction_receipt(RetractionReceiptInput {
             namespace_id: &input.namespace_id,
             origin_node: &input.origin_node,
@@ -94,30 +107,38 @@ impl ContinuityDataspaceReplica {
         })
     }
 
-    /// Deterministically retracts superseded assertions on generation rotation and fences
-    /// `<= superseded_generation` while admitting `new_generation`.
+    /// Deterministically retracts superseded assertions on generation rotation after authorizing
+    /// `authenticated_sender` and enforcing single-step bounded generation advance.
     // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
     pub fn retract_generation_rotation(
         &mut self,
+        authenticated_sender: &str,
         input: &ContinuityGenerationRotationInput,
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        if input.new_generation <= input.superseded_generation {
-            return Err(ContinuityDataspaceError::StaleGeneration {
-                min_generation: input.superseded_generation.saturating_add(1),
-                presented_generation: input.new_generation,
-            });
-        }
-        let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
+        let ns_gen = self.authorize_session_retraction(
+            authenticated_sender,
+            &input.namespace_id,
+            &input.origin_node,
+            &input.owner_session,
+            now_tick,
+        )?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
+        validate_rotation_bounds(
+            prior.active_generation.max(ns_gen),
+            input.superseded_generation,
+            input.new_generation,
+        )?;
+        self.ensure_session_fence_capacity(&key)?;
+
         let fence_epoch = prior.active_lease_epoch.max(input.superseded_generation);
         let report = self
             .federated
             .apply_facet_cleanup(FacetCleanupInput::Disconnect {
                 origin_node: input.origin_node.clone(),
-                facet_id,
+                facet_id: namespace_facet_id(&input.namespace_id, &input.owner_session),
                 session_generation: fence_epoch,
             })
             .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
@@ -125,12 +146,12 @@ impl ContinuityDataspaceReplica {
             .fenced_through_generation
             .map_or(input.superseded_generation, |p| p.max(input.superseded_generation));
         let next_epoch = prior.fenced_through_lease_epoch.map_or(fence_epoch, |p| p.max(fence_epoch));
-        self.session_fences.insert(key, ContinuitySessionFence {
+        self.upsert_session_fence(key, ContinuitySessionFence {
             active_generation: prior.active_generation.max(input.new_generation),
             fenced_through_generation: Some(next_gen),
             active_lease_epoch: prior.active_lease_epoch.max(next_epoch),
             fenced_through_lease_epoch: Some(next_epoch),
-        });
+        })?;
         let receipt = build_retraction_receipt(RetractionReceiptInput {
             namespace_id: &input.namespace_id,
             origin_node: &input.origin_node,
@@ -147,14 +168,23 @@ impl ContinuityDataspaceReplica {
         })
     }
 
-    /// Deterministically retracts assertions bound to a revoked capability or authority loss.
+    /// Deterministically retracts assertions bound to a revoked capability after verifying
+    /// `authenticated_sender` holds revocation authority and bounding `revocation_epoch`.
     // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
     pub fn retract_authority_loss(
         &mut self,
+        authenticated_sender: &str,
         input: &ContinuityAuthorityLossInput,
         now_tick: u64,
     ) -> Result<ContinuityRetractionOutcome, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
+        let ns_gen = self.authorize_authority_revocation(authenticated_sender, input, now_tick)?;
+        let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
+        let prior = self.session_fences.get(&key).copied().unwrap_or_default();
+        let current_fence = prior.active_generation.max(prior.active_lease_epoch).max(ns_gen);
+        check_bounded_fence_advance(current_fence, input.revocation_epoch)?;
+        self.ensure_session_fence_capacity(&key)?;
+
         let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
         let report = self
             .federated
@@ -168,19 +198,17 @@ impl ContinuityDataspaceReplica {
                 reason: input.reason.clone(),
             })
             .map_err(|err| ContinuityDataspaceError::FederatedFault(format!("{err}")))?;
-        self.revoked_capabilities.insert(input.capability_id.clone());
-        let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
-        let prior = self.session_fences.get(&key).copied().unwrap_or_default();
+        self.insert_revoked_capability(input.capability_id.clone())?;
         let next_gen =
             prior.fenced_through_generation.map_or(input.revocation_epoch, |p| p.max(input.revocation_epoch));
         let next_epoch =
             prior.fenced_through_lease_epoch.map_or(input.revocation_epoch, |p| p.max(input.revocation_epoch));
-        self.session_fences.insert(key, ContinuitySessionFence {
+        self.upsert_session_fence(key, ContinuitySessionFence {
             active_generation: prior.active_generation.max(next_gen),
             fenced_through_generation: Some(next_gen),
             active_lease_epoch: prior.active_lease_epoch.max(next_epoch),
             fenced_through_lease_epoch: Some(next_epoch),
-        });
+        })?;
         let receipt = build_retraction_receipt(RetractionReceiptInput {
             namespace_id: &input.namespace_id,
             origin_node: &input.origin_node,
@@ -230,12 +258,12 @@ impl ContinuityDataspaceReplica {
             let prior = self.session_fences.get(&key).copied().unwrap_or_default();
             let fenced_epoch = report.fenced_through_generation.unwrap_or(prior.active_lease_epoch);
             let next_epoch = prior.fenced_through_lease_epoch.map_or(fenced_epoch, |p| p.max(fenced_epoch));
-            self.session_fences.insert(key, ContinuitySessionFence {
+            self.upsert_session_fence(key, ContinuitySessionFence {
                 active_generation: prior.active_generation,
                 fenced_through_generation: prior.fenced_through_generation,
                 active_lease_epoch: prior.active_lease_epoch.max(next_epoch),
                 fenced_through_lease_epoch: Some(next_epoch),
-            });
+            })?;
             let receipt = build_retraction_receipt(RetractionReceiptInput {
                 namespace_id: &namespace_id,
                 origin_node: &origin_node,
@@ -254,29 +282,131 @@ impl ContinuityDataspaceReplica {
         Ok(outcomes)
     }
 
-    /// Applies one replicated Continuity event deterministically (shared by live and simulated
-    /// `IrohPeerMesh` transport adapters).
+    /// Applies one replicated Continuity event deterministically under transport-authenticated
+    /// `authenticated_sender` (shared by live and simulated `IrohPeerMesh` transport adapters).
     pub fn apply_replicated_event(
         &mut self,
+        authenticated_sender: &str,
         event: &ContinuityReplicationEvent,
         now_tick: u64,
     ) -> Result<String, Box<ContinuityDenialReceipt>> {
         match event {
             ContinuityReplicationEvent::Assert(envelope) => {
-                self.admit_assertion(envelope, now_tick).map(|o| o.state_hash)
+                self.admit_assertion(authenticated_sender, envelope, now_tick).map(|o| o.state_hash)
             }
             ContinuityReplicationEvent::OwnerDisconnect(input) => self
-                .retract_owner_disconnect(input, now_tick)
+                .retract_owner_disconnect(authenticated_sender, input, now_tick)
                 .map(|o| o.receipt.post_retraction_state_hash)
-                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, &input.origin_node, err))),
+                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
             ContinuityReplicationEvent::GenerationRotation(input) => self
-                .retract_generation_rotation(input, now_tick)
+                .retract_generation_rotation(authenticated_sender, input, now_tick)
                 .map(|o| o.receipt.post_retraction_state_hash)
-                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, &input.origin_node, err))),
+                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
             ContinuityReplicationEvent::AuthorityLoss(input) => self
-                .retract_authority_loss(input, now_tick)
+                .retract_authority_loss(authenticated_sender, input, now_tick)
                 .map(|o| o.receipt.post_retraction_state_hash)
-                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, &input.origin_node, err))),
+                .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
         }
     }
+
+    fn authorize_session_retraction(
+        &self,
+        authenticated_sender: &str,
+        namespace_id: &str,
+        origin_node: &str,
+        owner_session: &str,
+        now_tick: u64,
+    ) -> Result<u64, ContinuityDataspaceError> {
+        let Some(namespace) = self.namespaces.get(namespace_id) else {
+            return Err(ContinuityDataspaceError::UnknownNamespace(namespace_id.to_string()));
+        };
+        if namespace.authority_nodes.contains(authenticated_sender)
+            || self.has_active_revoke_grant(namespace_id, authenticated_sender, now_tick)
+        {
+            return Ok(namespace.active_generation);
+        }
+        let key = (namespace_id.to_string(), origin_node.to_string(), owner_session.to_string());
+        if authenticated_sender == origin_node && self.grants.contains_key(&key) {
+            return Ok(namespace.active_generation);
+        }
+        Err(ContinuityDataspaceError::UnauthorizedRetraction {
+            authenticated_sender: authenticated_sender.to_string(),
+            namespace_id: namespace_id.to_string(),
+            detail: "sender is neither the owning peer session nor an admitted namespace authority".to_string(),
+        })
+    }
+
+    fn authorize_authority_revocation(
+        &self,
+        authenticated_sender: &str,
+        input: &ContinuityAuthorityLossInput,
+        now_tick: u64,
+    ) -> Result<u64, ContinuityDataspaceError> {
+        let Some(namespace) = self.namespaces.get(&input.namespace_id) else {
+            return Err(ContinuityDataspaceError::UnknownNamespace(input.namespace_id.clone()));
+        };
+        if authenticated_sender != input.revoked_by_node {
+            return Err(ContinuityDataspaceError::SpoofedOriginSender {
+                authenticated_sender: authenticated_sender.to_string(),
+                claimed_origin: input.revoked_by_node.clone(),
+            });
+        }
+        if namespace.authority_nodes.contains(authenticated_sender)
+            || self.has_active_revoke_grant(&input.namespace_id, authenticated_sender, now_tick)
+        {
+            return Ok(namespace.active_generation);
+        }
+        let owner_key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
+        if authenticated_sender == input.origin_node
+            && self.grants.get(&owner_key).is_some_and(|g| g.capability_id == input.capability_id)
+        {
+            return Ok(namespace.active_generation);
+        }
+        Err(ContinuityDataspaceError::UnauthorizedRetraction {
+            authenticated_sender: authenticated_sender.to_string(),
+            namespace_id: input.namespace_id.clone(),
+            detail: "sender lacks revocation authority for target namespace and capability".to_string(),
+        })
+    }
+
+    fn has_active_revoke_grant(&self, namespace_id: &str, sender: &str, now_tick: u64) -> bool {
+        self.grants.values().any(|grant| {
+            grant.namespace_id == namespace_id
+                && grant.peer_node == sender
+                && grant.can_revoke
+                && grant.expires_tick > now_tick
+        })
+    }
+}
+
+fn validate_rotation_bounds(
+    current_fence: u64,
+    superseded_generation: u64,
+    new_generation: u64,
+) -> Result<(), ContinuityDataspaceError> {
+    if new_generation <= superseded_generation {
+        return Err(ContinuityDataspaceError::StaleGeneration {
+            min_generation: superseded_generation.saturating_add(1),
+            presented_generation: new_generation,
+        });
+    }
+    check_bounded_fence_advance(current_fence, superseded_generation)?;
+    check_bounded_fence_advance(superseded_generation, new_generation)
+}
+
+fn check_bounded_fence_advance(current_fence: u64, presented_fence: u64) -> Result<(), ContinuityDataspaceError> {
+    if presented_fence == u64::MAX {
+        return Err(ContinuityDataspaceError::FenceJumpOutOfBounds {
+            current_fence,
+            presented_fence,
+        });
+    }
+    let max_allowed = current_fence.saturating_add(1);
+    if presented_fence > max_allowed {
+        return Err(ContinuityDataspaceError::FenceJumpOutOfBounds {
+            current_fence,
+            presented_fence,
+        });
+    }
+    Ok(())
 }

@@ -20,7 +20,12 @@ pub const MAX_CONTINUITY_ASSERTION_DEPTH: u64 = 16;
 pub const MAX_CONTINUITY_ASSERTION_NODES: u64 = 2_048;
 pub const MAX_CONTINUITY_ASSERTION_ITEMS: u64 = 256;
 pub const MAX_CONTINUITY_NAMESPACES: usize = 64;
+pub const MAX_CONTINUITY_AUTHORITY_NODES: usize = 32;
+pub const MAX_CONTINUITY_GRANTS: usize = 512;
+pub const MAX_CONTINUITY_SESSION_FENCES: usize = 1_024;
+pub const MAX_CONTINUITY_REVOKED_CAPABILITIES: usize = 4_096;
 pub const MAX_CONTINUITY_LEASE_TTL_TICKS: u64 = 86_400;
+pub const MAX_CONTINUITY_GRANT_TTL_TICKS: u64 = MAX_CONTINUITY_LEASE_TTL_TICKS;
 
 /// Closed set of workload-neutral Continuity assertion record labels admitted by Aspen.
 ///
@@ -114,6 +119,7 @@ pub struct ContinuityNamespaceDescriptor {
     pub owning_extension: String,
     pub active_generation: u64,
     pub capability_scope: String,
+    pub authority_nodes: BTreeSet<String>,
     pub allowed_schema_refs: BTreeSet<String>,
     pub allowed_record_kinds: BTreeSet<ContinuityAssertionKind>,
     pub shape_bounds: ContinuityShapeBounds,
@@ -137,15 +143,22 @@ impl ContinuityNamespaceDescriptor {
             owning_extension: owning_extension.into(),
             active_generation,
             capability_scope: capability_scope.into(),
+            authority_nodes: BTreeSet::new(),
             allowed_schema_refs,
             allowed_record_kinds: ContinuityAssertionKind::ALL.into_iter().collect(),
             shape_bounds: ContinuityShapeBounds::default(),
             max_lease_ttl_ticks,
         }
     }
+
+    /// Registers an explicitly admitted revocation authority node for this namespace.
+    pub fn with_authority_node(mut self, authority_node: impl Into<String>) -> Self {
+        self.authority_nodes.insert(authority_node.into());
+        self
+    }
 }
 
-/// Explicit per-peer namespace capability grant.
+/// Explicit per-peer namespace capability grant with finite bounded lifetime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityPeerGrant {
     pub peer_node: String,
@@ -157,6 +170,7 @@ pub struct ContinuityPeerGrant {
     pub can_assert: bool,
     pub can_observe: bool,
     pub can_query_lens: bool,
+    pub can_revoke: bool,
     pub expires_tick: u64,
 }
 
@@ -180,6 +194,7 @@ impl ContinuityPeerGrant {
             can_assert: true,
             can_observe: true,
             can_query_lens: true,
+            can_revoke: false,
             expires_tick,
         }
     }
@@ -219,11 +234,28 @@ pub enum ContinuityDataspaceError {
         ttl_ticks: u64,
         max_ticks: u64,
     },
+    InvalidGrantTtl {
+        ttl_ticks: u64,
+        max_ticks: u64,
+    },
     UnknownNamespace(String),
+    SpoofedOriginSender {
+        authenticated_sender: String,
+        claimed_origin: String,
+    },
     UnauthorizedNamespace {
         peer_node: String,
         namespace_id: String,
         detail: String,
+    },
+    UnauthorizedRetraction {
+        authenticated_sender: String,
+        namespace_id: String,
+        detail: String,
+    },
+    FenceJumpOutOfBounds {
+        current_fence: u64,
+        presented_fence: u64,
     },
     UndeclaredSchemaRef {
         schema_ref: String,
@@ -263,8 +295,12 @@ impl ContinuityDataspaceError {
             Self::EmptyAllowlist(_) => "empty-allowlist",
             Self::CapacityExceeded(_) => "capacity-exceeded",
             Self::InvalidLeaseTtl { .. } => "invalid-lease-ttl",
+            Self::InvalidGrantTtl { .. } => "invalid-grant-ttl",
             Self::UnknownNamespace(_) => "unknown-namespace",
+            Self::SpoofedOriginSender { .. } => "spoofed-origin-sender",
             Self::UnauthorizedNamespace { .. } => "unauthorized-namespace",
+            Self::UnauthorizedRetraction { .. } => "unauthorized-retraction",
+            Self::FenceJumpOutOfBounds { .. } => "fence-jump-out-of-bounds",
             Self::UndeclaredSchemaRef { .. } => "undeclared-schema-ref",
             Self::UndeclaredRecordKind { .. } => "undeclared-record-kind",
             Self::NonCanonicalOrOversizedPayload { .. } => "noncanonical-or-oversized-payload",
@@ -286,6 +322,12 @@ pub fn validate_namespace_descriptor(
     check_continuity_token("namespace_id", &descriptor.namespace_id)?;
     check_continuity_token("owning_extension", &descriptor.owning_extension)?;
     check_continuity_token("capability_scope", &descriptor.capability_scope)?;
+    if descriptor.authority_nodes.len() > MAX_CONTINUITY_AUTHORITY_NODES {
+        return Err(ContinuityDataspaceError::CapacityExceeded("authority_nodes"));
+    }
+    for authority in &descriptor.authority_nodes {
+        check_continuity_token("authority_node", authority)?;
+    }
     if descriptor.allowed_schema_refs.is_empty() {
         return Err(ContinuityDataspaceError::EmptyAllowlist("allowed_schema_refs"));
     }

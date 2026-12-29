@@ -26,6 +26,7 @@ pub struct ContinuityPortBindInput<'a> {
 /// Input parameters for preflighting one inbound Continuity fabric frame.
 #[derive(Debug, Clone, Copy)]
 pub struct ContinuityFramePreflightInput<'a> {
+    pub authenticated_peer_id: &'a str,
     pub port_id: &'a str,
     pub service_generation: u64,
     pub raw_packed_bytes: &'a [u8],
@@ -44,6 +45,7 @@ pub struct CanonicalContinuityPortBinding {
 /// Strict preflight result for a canonical packed Preserves frame traversing an `onix.mesh.*` port.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdmittedContinuityFrame {
+    pub authenticated_peer_id: String,
     pub port_id: String,
     pub service_generation: u64,
     pub alpn: &'static str,
@@ -55,6 +57,7 @@ pub struct AdmittedContinuityFrame {
 /// Fail-closed reason an inbound Continuity fabric frame was denied before delivery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContinuityFrameDenialReason {
+    UnauthenticatedPeer,
     UnsolicitedPortFrame,
     GenerationMismatch,
     NonCanonicalOrOversizedPreserves,
@@ -65,6 +68,7 @@ pub enum ContinuityFrameDenialReason {
 impl ContinuityFrameDenialReason {
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::UnauthenticatedPeer => "unauthenticated-peer",
             Self::UnsolicitedPortFrame => "unsolicited-port-frame",
             Self::GenerationMismatch => "generation-mismatch",
             Self::NonCanonicalOrOversizedPreserves => "noncanonical-or-oversized-preserves",
@@ -120,6 +124,7 @@ pub fn preflight_continuity_frame(
     router: &ContinuityPortRouter,
     input: ContinuityFramePreflightInput<'_>,
 ) -> Result<AdmittedContinuityFrame, Box<ContinuityFrameDenialReceipt>> {
+    validate_authenticated_peer(input.port_id, input.authenticated_peer_id)?;
     let active = admit_active_route(router, input.port_id, input.service_generation)?;
     let limits = DecodeLimits {
         max_bytes: active.wire_spec.ceilings.max_frame_bytes,
@@ -141,6 +146,7 @@ pub fn preflight_continuity_frame(
         input.expected_digest,
     )?;
     Ok(AdmittedContinuityFrame {
+        authenticated_peer_id: input.authenticated_peer_id.to_string(),
         port_id: active.wire_spec.port_id.to_string(),
         service_generation: active.service_generation,
         alpn: active.wire_spec.alpn,
@@ -148,6 +154,25 @@ pub fn preflight_continuity_frame(
         payload,
         canonical_bytes: input.raw_packed_bytes.to_vec(),
     })
+}
+
+fn validate_authenticated_peer(
+    port_id: &str,
+    authenticated_peer_id: &str,
+) -> Result<(), Box<ContinuityFrameDenialReceipt>> {
+    if authenticated_peer_id.is_empty()
+        || authenticated_peer_id.len() > 256
+        || !authenticated_peer_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+    {
+        return Err(Box::new(build_denial_receipt(
+            port_id,
+            ContinuityFrameDenialReason::UnauthenticatedPeer,
+            "inbound continuity frame requires a valid transport-authenticated peer identity",
+        )));
+    }
+    Ok(())
 }
 
 fn admit_active_route<'a>(

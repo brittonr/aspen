@@ -12,6 +12,10 @@ use super::capture::*;
 pub const CONTINUITY_RESTORE_PLAN_SCHEMA: &str = "molten.world-commit.continuity-restore-plan.v1";
 
 /// Pure input for planning a Continuity or Workspace `WorldCommit` restore.
+///
+/// Note (Wave 2 typed-witness debt): `is_current_authority_admitted` and
+/// `is_current_schema_admitted` mirror existing boolean admission gates and will be tightened to
+/// verified `molten-capability-authority-core` witness tokens once Phase 4 lands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityRestoreRequest<'a> {
     pub commit: &'a CanonicalContinuityCommit,

@@ -1,5 +1,5 @@
-//! Pure `#![no_std]` Continuity dataspace replica: admission, namespace-isolated observers,
-//! `onix.mesh.lens.v1` queries, and canonical state hashing.
+//! Pure `#![no_std]` Continuity dataspace replica: transport-authenticated admission,
+//! namespace-isolated observers, `onix.mesh.lens.v1` queries, bounded state, and canonical hashing.
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
@@ -102,8 +102,9 @@ pub enum ContinuityReplicationEvent {
     AuthorityLoss(ContinuityAuthorityLossInput),
 }
 
-/// Pure `#![no_std]` Continuity dataspace replica enforcing namespace isolation, schema-ref
-/// allowlists, injected logical time, and lease-bound convergent retraction.
+/// Pure `#![no_std]` Continuity dataspace replica enforcing transport-authenticated sender
+/// binding, namespace isolation, schema-ref allowlists, bounded grants/fences, injected logical
+/// time, and lease-bound convergent retraction.
 // r[impl molten.remote_dataspace.continuity_namespaces]
 // r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -150,8 +151,14 @@ impl ContinuityDataspaceReplica {
         Ok(())
     }
 
-    /// Admits an explicit per-peer namespace capability grant.
-    pub fn admit_peer_grant(&mut self, grant: ContinuityPeerGrant) -> Result<(), ContinuityDataspaceError> {
+    /// Admits an explicit per-peer namespace capability grant with finite bounded TTL and
+    /// explicit collection capacity ceiling.
+    pub fn admit_peer_grant(
+        &mut self,
+        grant: ContinuityPeerGrant,
+        now_tick: u64,
+    ) -> Result<(), ContinuityDataspaceError> {
+        self.advance_tick(now_tick)?;
         check_continuity_token("peer_node", &grant.peer_node)?;
         check_continuity_token("owner_session", &grant.owner_session)?;
         check_continuity_token("namespace_id", &grant.namespace_id)?;
@@ -159,27 +166,58 @@ impl ContinuityDataspaceReplica {
         if !self.namespaces.contains_key(&grant.namespace_id) {
             return Err(ContinuityDataspaceError::UnknownNamespace(grant.namespace_id));
         }
+        if grant.expires_tick <= now_tick {
+            return Err(ContinuityDataspaceError::InvalidGrantTtl {
+                ttl_ticks: 0,
+                max_ticks: MAX_CONTINUITY_GRANT_TTL_TICKS,
+            });
+        }
+        let ttl = grant.expires_tick.saturating_sub(now_tick);
+        if ttl > MAX_CONTINUITY_GRANT_TTL_TICKS {
+            return Err(ContinuityDataspaceError::InvalidGrantTtl {
+                ttl_ticks: ttl,
+                max_ticks: MAX_CONTINUITY_GRANT_TTL_TICKS,
+            });
+        }
         let key = (grant.namespace_id.clone(), grant.peer_node.clone(), grant.owner_session.clone());
+        if !self.grants.contains_key(&key) && self.grants.len() >= MAX_CONTINUITY_GRANTS {
+            return Err(ContinuityDataspaceError::CapacityExceeded("grants"));
+        }
         self.grants.insert(key, grant);
         Ok(())
     }
 
-    /// Admits one lease-fenced Continuity assertion at injected logical time `now_tick`.
+    /// Admits one lease-fenced Continuity assertion at injected logical time `now_tick`, strictly
+    /// binding `envelope.origin_node` to the transport-authenticated `authenticated_sender`.
     pub fn admit_assertion(
         &mut self,
+        authenticated_sender: &str,
         envelope: &ContinuityAssertionEnvelope,
         now_tick: u64,
     ) -> Result<ContinuityAdmitOutcome, Box<ContinuityDenialReceipt>> {
+        if authenticated_sender != envelope.origin_node {
+            return Err(Box::new(denial_from_err(
+                &envelope.namespace_id,
+                authenticated_sender,
+                ContinuityDataspaceError::SpoofedOriginSender {
+                    authenticated_sender: authenticated_sender.to_string(),
+                    claimed_origin: envelope.origin_node.clone(),
+                },
+            )));
+        }
         self.advance_tick(now_tick)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
         let (namespace, grant) = self
             .lookup_assert_scope(envelope)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
         self.check_assertion_fences(&namespace, &grant, envelope, now_tick)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
         let validated = validate_continuity_payload(&namespace, &grant, &envelope.schema_ref, &envelope.packed_bytes)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
 
+        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+        self.ensure_session_fence_capacity(&key)
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
         let assertion = FederatedAssertion {
             origin_node: envelope.origin_node.clone(),
             facet_id: namespace_facet_id(&envelope.namespace_id, &envelope.owner_session),
@@ -191,11 +229,11 @@ impl ContinuityDataspaceReplica {
         let notifications = self.federated.apply_assert(assertion).map_err(|err| {
             Box::new(denial_from_err(
                 &envelope.namespace_id,
-                &envelope.origin_node,
+                authenticated_sender,
                 ContinuityDataspaceError::FederatedFault(format!("{err}")),
             ))
         })?;
-        self.record_active_session_fence(envelope);
+        self.record_active_session_fence(key, envelope);
         Ok(ContinuityAdmitOutcome {
             assertion_ref: validated.value.value_ref().to_string(),
             kind: validated.kind,
@@ -304,6 +342,33 @@ impl ContinuityDataspaceReplica {
         Ok(())
     }
 
+    pub(super) fn ensure_session_fence_capacity(&self, key: &SessionKey) -> Result<(), ContinuityDataspaceError> {
+        if !self.session_fences.contains_key(key) && self.session_fences.len() >= MAX_CONTINUITY_SESSION_FENCES {
+            return Err(ContinuityDataspaceError::CapacityExceeded("session_fences"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn upsert_session_fence(
+        &mut self,
+        key: SessionKey,
+        fence: ContinuitySessionFence,
+    ) -> Result<(), ContinuityDataspaceError> {
+        self.ensure_session_fence_capacity(&key)?;
+        self.session_fences.insert(key, fence);
+        Ok(())
+    }
+
+    pub(super) fn insert_revoked_capability(&mut self, capability_id: String) -> Result<(), ContinuityDataspaceError> {
+        if !self.revoked_capabilities.contains(&capability_id)
+            && self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES
+        {
+            return Err(ContinuityDataspaceError::CapacityExceeded("revoked_capabilities"));
+        }
+        self.revoked_capabilities.insert(capability_id);
+        Ok(())
+    }
+
     fn lookup_assert_scope(
         &self,
         envelope: &ContinuityAssertionEnvelope,
@@ -367,8 +432,7 @@ impl ContinuityDataspaceReplica {
         Ok((namespace, grant))
     }
 
-    fn record_active_session_fence(&mut self, envelope: &ContinuityAssertionEnvelope) {
-        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+    fn record_active_session_fence(&mut self, key: SessionKey, envelope: &ContinuityAssertionEnvelope) {
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         self.session_fences.insert(key, ContinuitySessionFence {
             active_generation: prior.active_generation.max(envelope.service_generation),

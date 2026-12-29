@@ -4,6 +4,7 @@ use molten_preserves_core::writer::encode_canonical;
 use super::*;
 
 const CONFORMANCE_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
+const PEER_TILE: &str = "tile-desktop";
 
 // r[verify molten.fabric_transport.continuity_workspace_port_registry]
 // r[verify molten.fabric_transport.continuity_workspace_workload_neutrality]
@@ -39,15 +40,28 @@ fn canonical_continuity_binding_projects_iroh_mesh_pool_v2_and_admits_canonical_
     let raw = encode_canonical(&payload);
     let expected = continuity_frame_digest(CONTINUITY_DATASPACE_PORT_ID, &raw).expect("digest");
     let admitted = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: CONTINUITY_DATASPACE_PORT_ID,
         service_generation: 11,
         raw_packed_bytes: &raw,
         expected_digest: Some(&expected),
     })
     .expect("canonical packed frame admits");
+    assert_eq!(admitted.authenticated_peer_id, PEER_TILE);
     assert_eq!(admitted.alpn, IROH_MESH_POOL_ALPN);
     assert_eq!(admitted.digest_ref, expected);
     assert_eq!(admitted.payload, payload);
+
+    // Unauthenticated (empty) peer identity denies fail-closed before dispatch.
+    let unauth = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: "",
+        port_id: CONTINUITY_DATASPACE_PORT_ID,
+        service_generation: 11,
+        raw_packed_bytes: &raw,
+        expected_digest: Some(&expected),
+    })
+    .expect_err("unauthenticated peer must deny");
+    assert_eq!(unauth.reason, ContinuityFrameDenialReason::UnauthenticatedPeer);
 }
 
 // r[verify molten.fabric_transport.continuity_workspace_port_registry]
@@ -82,6 +96,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     annotated.extend_from_slice(&encode_canonical(&molten_preserves_core::build::string("ann")));
     annotated.extend_from_slice(&inner);
     let ann_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: MESH_DROP_PORT_ID,
         service_generation: 1,
         raw_packed_bytes: &annotated,
@@ -95,6 +110,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     let mut trailing = inner.clone();
     trailing.push(0x80);
     let trail_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: MESH_DROP_PORT_ID,
         service_generation: 1,
         raw_packed_bytes: &trailing,
@@ -109,6 +125,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     let oversized_val = PackedValue::ByteString(vec![0x42; oversized_len]);
     let oversized_bytes = encode_canonical(&oversized_val);
     let size_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: MESH_LENS_PORT_ID,
         service_generation: 1,
         raw_packed_bytes: &oversized_bytes,
@@ -124,6 +141,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     }
     let deep_bytes = encode_canonical(&deep);
     let depth_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: MESH_LENS_PORT_ID,
         service_generation: 1,
         raw_packed_bytes: &deep_bytes,
@@ -135,6 +153,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     // 5. Uppercase or mismatched digest denies.
     let uppercase = "blake3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     let digest_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+        authenticated_peer_id: PEER_TILE,
         port_id: MESH_DROP_PORT_ID,
         service_generation: 1,
         raw_packed_bytes: &inner,
@@ -151,6 +170,7 @@ fn default_off_router_emits_canonical_denial_receipt_for_unsolicited_frames() {
     let payload = encode_canonical(&molten_preserves_core::build::string("unsolicited"));
     for port_id in CONTINUITY_WORKSPACE_PORT_IDS {
         let denial = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
+            authenticated_peer_id: PEER_TILE,
             port_id,
             service_generation: 1,
             raw_packed_bytes: &payload,

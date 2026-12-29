@@ -86,6 +86,10 @@ pub struct ContinuitySnapshotHold {
 }
 
 /// Authority-gated request to release an active named retention hold.
+///
+/// Note (Wave 2 typed-witness debt): `has_retention_authority` mirrors the existing
+/// [`crate::holds::anchor::UnpinInput`] bool gate and will be replaced by a verified
+/// `molten-capability-authority-core` witness token once Phase 4 lands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityHoldReleaseRequest {
     pub hold_name: String,
