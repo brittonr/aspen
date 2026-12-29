@@ -121,6 +121,25 @@ The multiprocess adapter sends exact content bytes through two child processes. 
 
 The transport harness indexes the request and payload inputs. Offline verification binds the parent receipt, child receipts, payload, and operation request.
 
+## Handle-rooted durable `/iroh-bytes/4` data plane
+
+Large content payloads and snapshots above `CONTROL_FRAME_BLOB_REF_THRESHOLD_BYTES` (64 KiB) travel as compact BLAKE3 references over control streams and stream Bao-verified bytes over Aspen's handle-rooted `/iroh-bytes/4` data plane rather than in-memory `MemStore` copies:
+
+- **Capability-rooted durable storage** ([`src/chunk/store/blob_store.rs`](../src/chunk/store/blob_store.rs)): `PersistentBlobStore` anchors persistence strictly through an open `cap-std` directory capability handle (`DirectoryRoot::chunk_store` / `CapabilityChunkRoot`), surviving outer root-path replacement without path-reconstructed ambient `FsStore::load`.
+- **Provider node and pre-chunk authorization** ([`src/content_store_adapter/live/iroh/server.rs`](../src/content_store_adapter/live/iroh/server.rs), [`serve.rs`](../src/content_store_adapter/live/iroh/serve.rs), [`auth.rs`](../src/content_store_adapter/live/iroh/auth.rs)): `DurableBlobNode` mounts `DurableBlobProtocolHandler` on `iroh_blobs::ALPN` (`/iroh-bytes/4`). Before reading storage or streaming a single Bao chunk, `BasaltBlobGate` (`ProviderAccessGate::BasaltUcan`) verifies the peer's UCAN token, issuer/holder key binding, expiration, revocations, and Basalt `blob/get` contract (`molten://blob/<ref>`), aborting unauthorized or revoked fetches with `AbortReason::Permission` (`ERR_PERMISSION`).
+- **Pre-write direct-only path affinity** ([`src/content_store_adapter/live/iroh/serve.rs`](../src/content_store_adapter/live/iroh/serve.rs)): under `BulkStreamPathPolicy::DirectOnly`, `DurableBlobProtocolHandler` checks `Connection::paths()` for an actively selected non-relay IP path before writing any chunk and aborts fail-closed (`ERR_LIMIT`) with zero wire bytes written if the direct path is lost.
+- **Bao-verified client fetch and commit** ([`src/content_store_adapter/live/iroh/client.rs`](../src/content_store_adapter/live/iroh/client.rs)): `fetch_and_commit_durable_blob` verifies the Bao Merkle tree and final BLAKE3 digest incrementally against the expected ref and length bound before durably committing into the receiver's capability-rooted `PersistentBlobStore` and returning `DurableBlobFetchReceipt`. Multi-megabyte restart persistence, outer root-path replacement, tampered-chunk Bao rejection, unauthorized fetch `AbortReason::Permission` denial, and direct-path-loss refusal are verified in [`src/content_store_adapter/live/iroh/tests/mod.rs`](../src/content_store_adapter/live/iroh/tests/mod.rs).
+
+## Live pooled mesh replication adapter (`LiveMeshTransferAdapter`)
+
+[`src/content_replication/live_mesh/`](../src/content_replication/live_mesh/mod.rs) bridges handle-rooted `/iroh-bytes/4` blob streaming and `molten-iroh-mesh-pool-v2` uncertainty semantics into `content_replication::TransportPort` via `LiveMeshTransferAdapter` (`adapter.rs`, `classification.rs`, `reconcile.rs`, `terminal.rs`, `content.rs`):
+
+- **Strict terminal classification (`classify_live_mesh_transfer`)**:
+  1. **Verified durable commit (`Delivered`)**: a valid post-transfer Bao-verified `DurableCommitReceipt` establishes `DeliveryOutcome::Delivered` (`is_durable_repair_verified = true`) and is **never** downgraded by a subsequent stream drop or transport error.
+  2. **Proven pre-effect failure (`NotDelivered`)**: `DeliveryOutcome::NotDelivered` is permitted **only** before submission (`SubmissionProgress::PreSubmit`), such as pre-dial admission denial.
+  3. **Post-submission uncertainty (`Uncertain`)**: once submitted (`SubmissionProgress::Submitted`), a bare compact transport ACK proves only `AckBoundaryClaim::TransportWriteOnly` (not durable repair), and any missing or unverified terminal outcome—including a lost final ACK after receiver commit—classifies strictly as `DeliveryOutcome::Uncertain` (`RetryDisposition::UnsafeWithoutReconciliation`).
+- **Durable receiver reconciliation (`DurableReconciliationLedger`)**: every `Uncertain` transfer records an `UncertainDeficitHold` keyed by `(target_peer, content_ref)` that refuses blind automatic retry until `LiveMeshTransferAdapter::reconcile_uncertain_receiver` independently verifies the receiver's capability-rooted `PersistentBlobStore`, emitting either `DurableReconciliationOutcome::AlreadyDurablyPresent` (clearing the deficit without re-transferring) or `DurableReconciliationOutcome::ConfirmedAbsentRetryAdmitted` (lifting the hold for a fresh bounded attempt). End-to-end positive and planted negative scenarios are verified in [`src/content_replication/tests/live_mesh.rs`](../src/content_replication/tests/live_mesh.rs).
+
 ## Operator status
 
 The bounded operator view reports these facts:
