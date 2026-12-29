@@ -13,6 +13,10 @@ path = "src/lib.rs"
 name = "molten"
 path = "src/main.rs"
 
+[[bin]]
+name = "aspen"
+path = "src/aspen_main.rs"
+
 [features]
 chaoscontrol-conformance = ["molten/chaoscontrol-conformance"]
 profiler = ["molten/profiler"]

@@ -28,6 +28,9 @@ mod cli_cluster {
 mod cli_compute {
     pub(crate) use crate::cli::ops::compute::*;
 }
+mod cli_contract {
+    pub(crate) use crate::cli::ops::contract::*;
+}
 pub use crate::cli::ops::compute::ComputeServeSummary;
 pub use crate::cli::ops::compute::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use crate::cli::ops::compute::PersistedReservation;
@@ -36,6 +39,12 @@ pub use crate::cli::ops::compute::probe_live_host_readonly;
 pub use crate::cli::ops::compute::render_compute_top;
 pub use crate::cli::ops::compute::render_offers_json;
 pub use crate::cli::ops::compute::render_offers_text;
+pub use crate::cli::ops::contract::ContractFormat;
+pub use crate::cli::ops::contract::DEFAULT_CONTRACT_PATH;
+pub use crate::cli::ops::contract::MOLTEN_CLI_CONTRACT_SCHEMA;
+pub use crate::cli::ops::contract::check_contract_bytes;
+pub use crate::cli::ops::contract::check_contract_file;
+pub use crate::cli::ops::contract::export_contract_json;
 mod cli_dev {
     pub(crate) use crate::cli::ops::dev::*;
 }
@@ -246,6 +255,18 @@ pub(crate) fn run_test_command(command: TestCommand) -> molten::failures::Result
     cli_root::run_test_command(command)
 }
 
+pub use crate::entrypoint::aspen::ASPEN_TOP_LEVEL_NOUNS;
+
+#[must_use]
+pub fn aspen_command() -> clap::Command {
+    crate::entrypoint::aspen::command()
+}
+
+#[must_use]
+pub fn molten_command() -> clap::Command {
+    cli_root::command()
+}
+
 pub fn run() -> molten::failures::Result<()> {
     cli_root::run()
 }
@@ -254,6 +275,20 @@ pub fn run_entrypoint() -> std::process::ExitCode {
     // r[impl dev_profiling.placement]
     molten::profiling::enable_development_profiler();
     if let Err(error) = run() {
+        eprintln!("error: {error}");
+        return std::process::ExitCode::FAILURE;
+    }
+    std::process::ExitCode::SUCCESS
+}
+
+pub fn run_aspen() -> molten::failures::Result<()> {
+    crate::entrypoint::aspen::run()
+}
+
+pub fn run_aspen_entrypoint() -> std::process::ExitCode {
+    // r[impl dev_profiling.placement]
+    molten::profiling::enable_development_profiler();
+    if let Err(error) = run_aspen() {
         eprintln!("error: {error}");
         return std::process::ExitCode::FAILURE;
     }

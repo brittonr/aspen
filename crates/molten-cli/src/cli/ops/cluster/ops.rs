@@ -9,11 +9,12 @@ mod tests;
 mod topology;
 
 pub(crate) use self::args::Command;
-#[cfg(test)]
 pub(crate) use self::args::Init;
+pub(crate) use self::args::IssueJoinToken;
+pub(crate) use self::args::Join;
+pub(crate) use self::args::Root;
 #[cfg(test)]
 pub(crate) use self::bound_join::BoundClusterJoinInput;
-#[cfg(test)]
 pub(crate) use self::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::bound_join::issue_bound_join_token_wire;
@@ -23,7 +24,6 @@ pub(crate) use self::bound_join::redeem_bound_cluster_join;
 pub(crate) use self::bound_join::redeem_bound_join_with_store;
 #[cfg(test)]
 pub(crate) use self::lifecycle::init_from_topology;
-#[cfg(test)]
 pub(crate) use self::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::topology::MAX_CLUSTER_TOPOLOGY_BYTES;

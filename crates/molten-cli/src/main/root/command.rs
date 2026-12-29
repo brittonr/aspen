@@ -141,6 +141,11 @@ pub(crate) enum Top {
         #[command(subcommand)]
         command: crate::cli_mantle_coord::MantleCoordCommand,
     },
+    /// Export and verify the locked `molten` & `aspen` CLI and JSON/Preserves envelope contract.
+    Contract {
+        #[command(subcommand)]
+        command: crate::cli_contract::ContractCommand,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]

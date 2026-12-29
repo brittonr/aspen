@@ -27,13 +27,10 @@ pub(crate) use self::deploy::deploy_bundle_to_dev_cluster;
 pub(crate) use self::lifecycle::dev_down_cluster;
 #[cfg(test)]
 pub(crate) use self::lifecycle::dev_up_cluster;
-#[cfg(test)]
 pub(crate) use self::receipts::DEV_DEPLOY_RECEIPT_SCHEMA;
-#[cfg(test)]
 pub(crate) use self::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::receipts::DEV_SESSION_TOKEN_REL;
-#[cfg(test)]
 pub(crate) use self::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::receipts::DEV_STARTUP_RECEIPT_FILE;

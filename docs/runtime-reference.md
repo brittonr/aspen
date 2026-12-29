@@ -366,16 +366,31 @@ molten node show target/node/startup-receipt.preserves
 
 [`crates/molten-authority-shell/src/hot_reload.rs`](../crates/molten-authority-shell/src/hot_reload.rs) provides `OperationalGrantHub` and zero-buffering `OperationalGrantWatcher` (`O(1)` memory per watcher via latest-generation coalescing, `MAX_HUB_REVOKED_REFS = 8_192`). Operational UCAN grant sets (`ActiveOperationalGrantSet`) swap in place via `apply_operational_grant_swap` and gate runtime effects via `admit_operational_effect` without restarting the node, while `StartupProductionDecision` is stored immutably once per process start so hot-reloading operational grants can never weaken or override production startup source admission.
 
-### Strictly read-only status inspection
+### Strictly read-only status inspection and primary `aspen` CLI
 
-Top-level `molten status` ([`crates/molten-cli/src/cli/ops/status.rs`](../crates/molten-cli/src/cli/ops/status.rs)) and `molten node status --read-only` open an existing state root exclusively through [`NodeStateView`](../crates/molten-authority-shell/src/state_view.rs) and `NamespaceReadView`:
+The primary [`aspen`](../crates/molten-cli/src/main/aspen/command.rs) binary (`crates/molten-cli`) organizes operator and developer workflows into ten top-level nouns (`dev`, `node`, `cluster`, `actor`, `dataspace`, `world`, `blob`, `trace`, `verify`, `policy`), exposes `aspen dev build`, and excludes all `*Fixture*` and internal harness runners. The `molten` compatibility binary preserves all accepted literal `molten reliability`, `molten dogfood local-node`, and `molten test` commands verbatim.
+
+`aspen node status`, top-level `molten status` ([`crates/molten-cli/src/cli/ops/status.rs`](../crates/molten-cli/src/cli/ops/status.rs)), and `molten node status --read-only` open an existing state root exclusively through [`NodeStateView`](../crates/molten-authority-shell/src/state_view.rs) and `NamespaceReadView`:
 
 ```sh
+aspen node status --state-root target/node --json
 molten status --state-root target/node --json
 molten node status --state-root target/node --read-only
 ```
 
 `NodeStateView` holds its `DirectoryRoot` privately and exposes zero write, create, publish, remove, or lock APIs. It never creates directories, lockfiles, or receipts, and succeeds against read-only (`0o555`) state roots with zero filesystem writes.
+
+### Locked CLI and JSON/Preserves contract export (`molten contract export`)
+
+[`crates/molten-cli/src/cli/ops/contract/`](../crates/molten-cli/src/cli/ops/contract/mod.rs) introspects the compiled `molten` and `aspen` Clap parsers alongside Kamacite `kamacite-preserves-packed-canonical-v2` surface schemas (`rising-tide`, `mantle-coord`, `source-gate-trust`, `fabric-time`, and `node-runtime-ops`) to produce and verify the BLAKE3-pinned [`contracts/molten-cli-contract.v1.json`](../contracts/molten-cli-contract.v1.json) manifest:
+
+```sh
+molten contract export --format json --check
+aspen policy contract export --format json --check
+molten contract export --format json --out contracts/molten-cli-contract.v1.json
+```
+
+`--check` verifies canonical lowercase 64-hex `contract_blake3`, byte-for-byte determinism, and exact subcommand/flag/schema parity, exiting non-zero with a structured diff on any unrecorded drift so `onixcomputer/onix-core` can validate against the pinned contract at build time.
 
 ### Ephemeral local dev workflow (`molten dev`)
 

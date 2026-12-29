@@ -4,16 +4,16 @@ mod ops;
 use self::helpers::*;
 #[cfg(test)]
 pub(crate) use self::ops::BoundClusterJoinInput;
-#[cfg(test)]
 pub(crate) use self::ops::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
 pub(crate) use self::ops::Command;
-#[cfg(test)]
 pub(crate) use self::ops::Init;
-#[cfg(test)]
+pub(crate) use self::ops::IssueJoinToken;
+pub(crate) use self::ops::Join;
 pub(crate) use self::ops::LEARNER_ONBOARDING_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::ops::MAX_CLUSTER_TOPOLOGY_BYTES;
 use self::ops::RUNNING_STATUS;
+pub(crate) use self::ops::Root;
 #[cfg(test)]
 pub(crate) use self::ops::init_from_topology;
 #[cfg(test)]

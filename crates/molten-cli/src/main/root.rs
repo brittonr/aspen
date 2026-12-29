@@ -59,6 +59,10 @@ impl RetentionEvidenceArgs {
         }
     }
 }
+pub(crate) fn command() -> clap::Command {
+    <command::Cli as clap::CommandFactory>::command()
+}
+
 pub(crate) fn run() -> molten::failures::Result<()> {
     let cli = <command::Cli as clap::Parser>::parse();
     match cli.command {
@@ -115,6 +119,7 @@ pub(crate) fn run() -> molten::failures::Result<()> {
         }
         Some(command::Top::RisingTide { command }) => crate::cli_rising_tide::run_rising_tide_command(command),
         Some(command::Top::MantleCoord { command }) => crate::cli_mantle_coord::run_mantle_coord_command(command),
+        Some(command::Top::Contract { command }) => crate::cli_contract::run(command),
     }
 }
 
