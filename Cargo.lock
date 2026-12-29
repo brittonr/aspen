@@ -5094,11 +5094,14 @@ dependencies = [
  "cap-fs-ext 3.4.5",
  "cap-std 3.4.5",
  "cap-tempfile",
+ "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
  "molten-core",
  "molten-dataspace-core",
  "molten-preserves-core",
  "molten-retention-core",
+ "molten-service-fsm-core",
+ "molten-vault-core",
  "toml 0.9.12+spec-1.1.0",
 ]
 
@@ -5517,6 +5520,8 @@ dependencies = [
  "molten-engine-shell",
  "molten-node-host",
  "molten-preserves-shell",
+ "molten-retention-core",
+ "molten-service-fsm-core",
  "molten-world-commit-merge",
  "molten-world-snapshot",
  "preserves",

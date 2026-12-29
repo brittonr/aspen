@@ -21,6 +21,7 @@
     "path+file:///workspace/crates/molten-cells#0.1.0",
     "path+file:///workspace/crates/molten-cli#0.1.0",
     "path+file:///workspace/crates/molten-cli#0.1.0",
+    "path+file:///workspace/crates/molten-cli#0.1.0",
     "path+file:///workspace/crates/molten-composition-core#0.1.0",
     "path+file:///workspace/crates/molten-compute-capacity#0.1.0",
     "path+file:///workspace/crates/molten-coordination-core#0.1.0",
@@ -161,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "2ee962c3086ece53e34b95a79f9d2c3ce8f73b065fe2006018b01e0e62fdfc91",
-  "inputsHash": "5d5bdfa2675aad454e9d983b2a9ff48bfbc59920ffad01211d8a832fc75cfdd9",
+  "cargoLockHash": "059c3a6f5c7ba5d6bf53215f2b75e3cd225b14bb859163441ebebbef73be4431",
+  "inputsHash": "d0526088cab2773153745754311eead405dafe39eee924c689ac0c38103f0a1a",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -3086,6 +3087,10 @@
       "features": [],
       "dependencies": [
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "externCrateName": "ed25519_dalek"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-actions#0.1.0",
           "externCrateName": "molten_actions"
         },
@@ -3468,6 +3473,10 @@
         "lib"
       ],
       "crateBin": [
+        {
+          "name": "aspen",
+          "path": "src/aspen_main.rs"
+        },
         {
           "name": "molten",
           "path": "src/main.rs"
@@ -4911,6 +4920,10 @@
           "externCrateName": "cap_std"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
+          "externCrateName": "molten_capability_authority_core"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
           "externCrateName": "molten_catalog_upgrades_core"
         },
@@ -4929,6 +4942,14 @@
         {
           "packageId": "path+file:///workspace/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+          "externCrateName": "molten_service_fsm_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
+          "externCrateName": "molten_vault_core"
         }
       ],
       "buildDependencies": [],
@@ -5755,6 +5776,10 @@
       },
       "features": [],
       "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-authority-shell#0.1.0",
+          "externCrateName": "molten_authority_shell"
+        },
         {
           "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
           "externCrateName": "molten_coordination_core"
@@ -6679,6 +6704,14 @@
         {
           "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
           "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-retention-core#0.1.0",
+          "externCrateName": "molten_retention_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+          "externCrateName": "molten_service_fsm_core"
         },
         {
           "packageId": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
