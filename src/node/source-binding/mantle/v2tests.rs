@@ -561,3 +561,75 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     )
     .expect("legacy JSON admits only when explicitly gated for $PREV_GEN rollback");
 }
+
+#[test]
+fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
+    let fixture = V2Fixture::new("daemon-v2-load-measured").expect("create fixture");
+    let operator_key = compiled_operator_key();
+    let attacker_key = ed25519_dalek::SigningKey::from_bytes(&[0x9d; 32]);
+    let pinned_set =
+        build_compiled_pinned_trust_root_set(compiled_operator_anchors()).expect("compiled operator root set");
+
+    let bin_bytes = std::fs::read(&fixture.bin_file).expect("read bin");
+    let bin_hash = blake3::hash(&bin_bytes);
+    let valid_wire =
+        seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &operator_key).expect("seal valid");
+
+    // Write ONLY `source-gate-trust.v2.preserves` (no legacy `source-gate-trust.json`).
+    std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE), &valid_wire).expect("write v2 only");
+    assert!(!fixture.root_path.join(SOURCE_GATE_TRUST_FILE).exists());
+
+    let root = crate::node_state::DirectoryRoot::open_existing(&fixture.root_path).expect("open root");
+
+    // 1. Live `load_measured` discovers the v2-only file and fails closed on empty compiled anchors
+    //    (NOT "missing source-gate-trust.json").
+    let live_err = format!(
+        "{:?}",
+        super::super::super::admission::load_measured(&root, Measurement::SelectedOutput)
+            .expect_err("empty COMPILED_TCB_TRUST_ANCHORS must fail closed")
+    );
+    assert!(
+        live_err.contains("compiled TCB PinnedTrustRootSet unavailable"),
+        "expected compiled-anchor denial for v2-only root, got: {live_err}"
+    );
+
+    // 2. With compiled `PinnedTrustRootSet`, `load_measured_with_v2_roots` admits v2-only root without
+    //    any legacy JSON or legacy pubkey env/files!
+    let accepted = super::super::super::admission::load_measured_with_v2_roots(
+        &root,
+        Measurement::SelectedOutput,
+        Some(&pinned_set),
+        &fixture.fs(),
+    )
+    .expect("load_measured_with_v2_roots must admit v2-only state root");
+    assert_eq!(accepted.binding_ref, crate::codec::content_ref_from_bytes(&valid_wire));
+
+    // 3. Generation-keyed `.v2.preserves` ONLY on CurrentProcess admits through
+    //    `load_measured_with_v2_roots`.
+    std::fs::remove_file(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE)).expect("remove primary v2");
+    let proc_hash = super::super::super::measure::executing_hash().expect("executing hash");
+    let proc_wire =
+        seal_v2_for_fixture(&fixture, &fixture.store_bin_path, proc_hash, &operator_key).expect("seal proc");
+    let gen_v2_file = generation_keyed_trust_v2_filename(proc_hash);
+    std::fs::write(fixture.root_path.join(&gen_v2_file), &proc_wire).expect("write gen v2");
+    super::super::super::admission::load_measured_with_v2_roots(
+        &root,
+        Measurement::CurrentProcess,
+        Some(&pinned_set),
+        &fixture.fs(),
+    )
+    .expect("load_measured_with_v2_roots must admit generation-keyed v2-only rollback root");
+
+    // 4. Self-signed attacker `.v2.preserves` in a v2-only root DENIES through
+    //    `load_measured_with_v2_roots`.
+    let attacker_wire =
+        seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &attacker_key).expect("seal attacker");
+    std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE), &attacker_wire).expect("write attacker v2");
+    super::super::super::admission::load_measured_with_v2_roots(
+        &root,
+        Measurement::SelectedOutput,
+        Some(&pinned_set),
+        &fixture.fs(),
+    )
+    .expect_err("self-signed attacker v2 envelope must deny through load_measured_with_v2_roots");
+}

@@ -25,8 +25,11 @@ mod validate;
 pub(super) use admission::admit_measured;
 #[cfg(test)]
 pub(super) use admission::admit_measured_with_fs;
+pub(super) use admission::admit_root_v2_with_generation_fallback;
 pub(super) use admission::admit_root_with_generation_fallback;
 pub use admission::generation_keyed_trust_filename;
+pub(super) use admission::generation_keyed_trust_v2_filename;
+pub(super) use admission::load_compiled_pinned_trust_root_set;
 pub use admission::seal_mantle_trust_from_digests;
 pub use admission::seal_mantle_trust_paths;
 pub use keys::canonical_signing_message;
@@ -39,6 +42,7 @@ pub use keys::parse_ed25519_seed;
 pub use keys::parse_trusted_ed25519_public_keys_env;
 pub use keys::parse_trusted_ed25519_public_keys_json;
 pub use keys::random_staging_nonce;
+pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
 pub use npkg::validate_npkg_v3_bytes;
 pub use pins::validate_fleet_tcb_pins_bytes;
 pub use types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
@@ -52,7 +56,6 @@ pub(super) use types::LiveMantleFs;
 pub use types::MANTLE_PRODUCER_PROFILE;
 pub use types::MANTLE_TRUST_SCHEMA;
 pub use types::MantleAdmissionNonClaims;
-#[cfg(test)]
 pub(super) use types::MantleFs;
 pub use types::MantleTrust;
 pub use types::NFAT_HEADER_SIZE;

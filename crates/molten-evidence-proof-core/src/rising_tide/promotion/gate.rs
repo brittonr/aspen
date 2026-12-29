@@ -1,5 +1,6 @@
 //! Verdict types and top-level fail-closed world promotion gate evaluation.
 
+use super::slots::MAX_PROMOTION_SLOTS;
 use super::slots::apply_promotion_slots;
 use super::slots::select_latest_promotion_slots;
 use crate::rising_tide::HardwareBreakGlass;
@@ -86,6 +87,16 @@ pub fn evaluate_world_promotion(
     )
 }
 
+struct PromotionEvalInput<'a> {
+    candidate_gen: &'a str,
+    expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    required_classes: &'a [RisingTideProvenanceClass],
+    receipts: &'a [RisingTideReceipt],
+    now_unix_secs: u64,
+    hardware_break_glass: Option<HardwareBreakGlass>,
+    trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
+}
+
 /// Same fail-closed promotion gate as [`evaluate_world_promotion`], requiring a non-empty
 /// `trusted_pubkeys` trust-root set.
 pub fn evaluate_world_promotion_with_trusted_keys(
@@ -97,6 +108,33 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     hardware_break_glass: Option<HardwareBreakGlass>,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> RisingTidePromotionVerdict {
+    evaluate_world_promotion_with_slot_limit(
+        PromotionEvalInput {
+            candidate_gen,
+            expected_repo_revs,
+            required_classes,
+            receipts,
+            now_unix_secs,
+            hardware_break_glass,
+            trusted_pubkeys,
+        },
+        MAX_PROMOTION_SLOTS,
+    )
+}
+
+fn evaluate_world_promotion_with_slot_limit(
+    input: PromotionEvalInput<'_>,
+    max_slots: usize,
+) -> RisingTidePromotionVerdict {
+    let PromotionEvalInput {
+        candidate_gen,
+        expected_repo_revs,
+        required_classes,
+        receipts,
+        now_unix_secs,
+        hardware_break_glass,
+        trusted_pubkeys,
+    } = input;
     let dedup_required = dedup_classes(required_classes);
     let mut verdict = RisingTidePromotionVerdict {
         schema: alloc::string::String::from(RISING_TIDE_PROMOTION_VERDICT_SCHEMA),
@@ -129,8 +167,14 @@ pub fn evaluate_world_promotion_with_trusted_keys(
         return verdict;
     }
 
-    let (latest_by_slot, initial_rejected) =
-        select_latest_promotion_slots(receipts, candidate_gen, expected_repo_revs, now_unix_secs, trusted_pubkeys);
+    let (latest_by_slot, initial_rejected, slot_limit_exceeded) = select_latest_promotion_slots(
+        receipts,
+        candidate_gen,
+        expected_repo_revs,
+        now_unix_secs,
+        trusted_pubkeys,
+        max_slots,
+    );
     verdict.rejected_receipts.extend(initial_rejected);
 
     let applied = apply_promotion_slots(&latest_by_slot, &dedup_required);
@@ -156,13 +200,23 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     verdict.uncovered_repos =
         expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
 
-    if verdict.missing_classes.is_empty() && verdict.uncovered_repos.is_empty() && failed_required_classes.is_empty() {
+    if !slot_limit_exceeded
+        && verdict.missing_classes.is_empty()
+        && verdict.uncovered_repos.is_empty()
+        && failed_required_classes.is_empty()
+    {
         verdict.allowed = true;
         verdict.decision = PromotionDecision::Allow;
         verdict
             .reasons
             .push(alloc::string::String::from("all required provenance classes and expected repo revisions verified"));
         return verdict;
+    }
+
+    if slot_limit_exceeded {
+        verdict.reasons.push(alloc::format!(
+            "promotion slot capacity exceeded ({max_slots}); failing closed instead of dropping receipts"
+        ));
     }
 
     for failed_class in &failed_required_classes {
@@ -200,4 +254,82 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     }
 
     verdict
+}
+
+#[cfg(test)]
+mod slot_bound_tests {
+    use super::*;
+    use crate::rising_tide::RISING_TIDE_RECEIPT_SCHEMA;
+    use crate::rising_tide::ReceiptRejectionReason;
+    use crate::rising_tide::RisingTideStatus;
+
+    fn signed_receipt(
+        host: &str,
+        status: RisingTideStatus,
+        gen_hex: &str,
+        signing_key: &ed25519_dalek::SigningKey,
+    ) -> Result<RisingTideReceipt, RisingTideError> {
+        let mut receipt = RisingTideReceipt {
+            schema: alloc::string::String::from(RISING_TIDE_RECEIPT_SCHEMA),
+            repo: alloc::string::String::from("Aspen"),
+            git_rev: alloc::string::String::from("rev-1"),
+            host: alloc::string::String::from(host),
+            arch: alloc::string::String::from("x86_64-linux"),
+            generation_blake3: alloc::string::String::from(gen_hex),
+            provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+            status,
+            recorded_at_unix_secs: 1_000,
+            ttl_secs: 3_600,
+            fabric_logical_tick: 1,
+            profile: Some(alloc::string::String::from("aspen-rising-tide-v1")),
+            replay_digest_blake3: Some(alloc::string::String::from(gen_hex)),
+            guest_image_closure_digest: Some(alloc::string::String::from(gen_hex)),
+            non_claims: alloc::vec![alloc::string::String::from("slot bound test")],
+            signer_key_id: alloc::string::String::new(),
+            signature_hex: alloc::string::String::new(),
+        };
+        receipt.sign_with_key(signing_key)?;
+        Ok(receipt)
+    }
+
+    #[test]
+    fn promotion_slot_capacity_overflow_fails_closed_even_when_overflowing_receipt_is_failed() {
+        let key = ed25519_dalek::SigningKey::from_bytes(&[0x31; 32]);
+        let trusted = [key.verifying_key()];
+        let gen_hex = alloc::string::String::from(blake3::hash(b"slot-cap-gen").to_hex().as_str());
+        let expected_revs = alloc::collections::BTreeMap::from([(
+            alloc::string::String::from("Aspen"),
+            alloc::string::String::from("rev-1"),
+        )]);
+        let receipts = [
+            signed_receipt("host-a", RisingTideStatus::Verified, &gen_hex, &key).expect("sign host-a"),
+            signed_receipt("host-b", RisingTideStatus::Failed, &gen_hex, &key).expect("sign host-b"),
+        ];
+
+        // With max_slots = 1, slot #2 (`host-b`, Failed) overflows the slot table; gate MUST Deny.
+        let verdict = evaluate_world_promotion_with_slot_limit(
+            PromotionEvalInput {
+                candidate_gen: &gen_hex,
+                expected_repo_revs: &expected_revs,
+                required_classes: &[RisingTideProvenanceClass::DeterministicChaosControlVm],
+                receipts: &receipts,
+                now_unix_secs: 1_100,
+                hardware_break_glass: None,
+                trusted_pubkeys: &trusted,
+            },
+            1,
+        );
+        assert!(!verdict.allowed, "slot overflow must never fail open");
+        assert_eq!(verdict.decision, PromotionDecision::Deny);
+        assert!(
+            verdict.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::SlotCapacityExceeded),
+            "expected SlotCapacityExceeded in rejected_receipts: {:?}",
+            verdict.rejected_receipts
+        );
+        assert!(
+            verdict.reasons.iter().any(|r| r.contains("slot capacity exceeded")),
+            "expected capacity-exceeded reason: {:?}",
+            verdict.reasons
+        );
+    }
 }

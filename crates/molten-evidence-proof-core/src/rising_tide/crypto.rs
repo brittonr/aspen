@@ -35,6 +35,7 @@ pub enum ReceiptRejectionReason {
     TtlExpired,
     StatusNotVerified,
     ProvenanceSubstitution,
+    SlotCapacityExceeded,
 }
 
 /// Audit record of a receipt rejected during promotion or matrix evaluation.

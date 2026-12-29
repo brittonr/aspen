@@ -20,40 +20,111 @@ pub(super) fn load_measured(
     root: &crate::node_state::DirectoryRoot,
     measurement: super::Measurement,
 ) -> crate::failures::Result<super::Accepted> {
-    let path = crate::node_state::RelativePath::parse(super::mantle::SOURCE_GATE_TRUST_FILE)?;
-    if !root.try_exists(&path)? {
-        if matches!(measurement, super::Measurement::CurrentProcess) {
-            let current_hash = super::measure::executing_hash()?;
-            let gen_name = super::mantle::generation_keyed_trust_filename(current_hash);
+    load_measured_with_v2_roots(root, measurement, None, &super::mantle::LiveMantleFs)
+}
+
+pub(super) fn load_measured_with_v2_roots(
+    root: &crate::node_state::DirectoryRoot,
+    measurement: super::Measurement,
+    injected_v2_roots: Option<&molten_authority_shell::noble_admit::PinnedTrustRootSet>,
+    fs: &dyn super::mantle::MantleFs,
+) -> crate::failures::Result<super::Accepted> {
+    let current_bin_hash = if matches!(measurement, super::Measurement::CurrentProcess) {
+        Some(super::measure::executing_hash()?)
+    } else {
+        None
+    };
+
+    // Prefer canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust.v2.preserves`
+    // (and generation-keyed `source-gate-trust.<prefix16>.v2.preserves` on CurrentProcess rollback)
+    // verified strictly through `noble-admit-core` + `&PinnedTrustRootSet` without requiring legacy
+    // JSON pubkey env/files.
+    let v2_path = crate::node_state::RelativePath::parse(super::mantle::SOURCE_GATE_TRUST_V2_FILE)?;
+    let has_v2_primary = root.try_exists(&v2_path)?;
+    let has_v2_gen = match current_bin_hash {
+        Some(hash) => {
+            let gen_v2_name = super::mantle::generation_keyed_trust_v2_filename(hash);
+            let gen_v2_path = crate::node_state::RelativePath::parse(&gen_v2_name)?;
+            root.try_exists(&gen_v2_path)?
+        }
+        None => false,
+    };
+
+    let legacy_path = crate::node_state::RelativePath::parse(super::mantle::SOURCE_GATE_TRUST_FILE)?;
+    let has_legacy_primary = root.try_exists(&legacy_path)?;
+    let has_legacy_gen = match current_bin_hash {
+        Some(hash) => {
+            let gen_name = super::mantle::generation_keyed_trust_filename(hash);
             let gen_path = crate::node_state::RelativePath::parse(&gen_name)?;
-            if root.try_exists(&gen_path)? {
-                let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
-                return super::mantle::admit_root_with_generation_fallback(
+            root.try_exists(&gen_path)?
+        }
+        None => false,
+    };
+
+    if has_v2_primary || has_v2_gen {
+        if let Some(pinned_roots) = injected_v2_roots {
+            return super::mantle::admit_root_v2_with_generation_fallback(
+                root,
+                current_bin_hash,
+                measurement,
+                pinned_roots,
+                None,
+                fs,
+            );
+        }
+        match super::mantle::load_compiled_pinned_trust_root_set() {
+            Ok(compiled_roots) => {
+                return super::mantle::admit_root_v2_with_generation_fallback(
                     root,
-                    Some(current_hash),
+                    current_bin_hash,
                     measurement,
-                    &trusted_pubkeys,
-                    &super::mantle::LiveMantleFs,
+                    &compiled_roots,
+                    None,
+                    fs,
                 );
             }
+            Err(compiled_err) => {
+                // If no legacy `.json` rollback file exists alongside `.v2.preserves`, fail closed
+                // with the exact compiled-anchor-unavailable error instead of misreporting a missing
+                // legacy JSON file.
+                if !has_legacy_primary && !has_legacy_gen {
+                    return Err(compiled_err);
+                }
+            }
         }
-        return Err(super::invalid(format!("missing {}", super::mantle::SOURCE_GATE_TRUST_FILE)));
     }
-    let trust_bytes = root.read(&path, 16_384)?;
-    if is_mantle_trust_v2(&trust_bytes) {
-        // Mantle v2 admission requires pinned operator Ed25519 trust roots outside
-        // `source-gate-trust.json` and full `.npkg v3` bundle verification inside `fleet_tcb_ca_dir`.
-        // On CurrentProcess startup, if `source-gate-trust.json` belongs to another generation (e.g.
-        // after rolling back to `$PREV_GEN`), fall back to `source-gate-trust.<b3_prefix16>.json`.
-        if matches!(measurement, super::Measurement::CurrentProcess) {
-            let current_hash = super::measure::executing_hash()?;
+
+    if !has_legacy_primary {
+        if has_legacy_gen && let Some(current_hash) = current_bin_hash {
             let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
             return super::mantle::admit_root_with_generation_fallback(
                 root,
                 Some(current_hash),
                 measurement,
                 &trusted_pubkeys,
-                &super::mantle::LiveMantleFs,
+                fs,
+            );
+        }
+        return Err(super::invalid(format!(
+            "missing {} and {}",
+            super::mantle::SOURCE_GATE_TRUST_V2_FILE,
+            super::mantle::SOURCE_GATE_TRUST_FILE
+        )));
+    }
+    let trust_bytes = root.read(&legacy_path, 16_384)?;
+    if is_mantle_trust_v2(&trust_bytes) {
+        // Legacy Mantle v2 JSON fallback requires pinned operator Ed25519 trust roots outside
+        // `source-gate-trust.json` and full `.npkg v3` bundle verification inside `fleet_tcb_ca_dir`.
+        // On CurrentProcess startup, if `source-gate-trust.json` belongs to another generation (e.g.
+        // after rolling back to `$PREV_GEN`), fall back to `source-gate-trust.<b3_prefix16>.json`.
+        if let Some(current_hash) = current_bin_hash {
+            let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
+            return super::mantle::admit_root_with_generation_fallback(
+                root,
+                Some(current_hash),
+                measurement,
+                &trusted_pubkeys,
+                fs,
             );
         }
         return super::mantle::admit_measured(&trust_bytes, measurement);

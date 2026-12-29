@@ -8,6 +8,7 @@ use super::cells::build_provenance_cell;
 use super::cells::build_world_promotion_cell;
 use crate::rising_tide::RISING_TIDE_MATRIX_SCHEMA;
 use crate::rising_tide::RISING_TIDE_REPOS;
+use crate::rising_tide::ReceiptRejectionReason;
 use crate::rising_tide::RejectedReceipt;
 use crate::rising_tide::RisingTideProvenanceClass;
 use crate::rising_tide::RisingTideReceipt;
@@ -45,6 +46,24 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> FleetCapabilityMatrix {
+    project_fleet_capability_matrix_with_slot_limit(
+        receipts,
+        expected_repo_revs,
+        expected_host_gens,
+        now_unix_secs,
+        trusted_pubkeys,
+        MAX_RISING_TIDE_MATRIX_SLOTS,
+    )
+}
+
+fn project_fleet_capability_matrix_with_slot_limit(
+    receipts: &[RisingTideReceipt],
+    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    now_unix_secs: u64,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
+    max_slots: usize,
+) -> FleetCapabilityMatrix {
     let mut rejected_receipts = alloc::vec::Vec::with_capacity(receipts.len());
     let mut unmapped_receipt_blake3s = alloc::vec::Vec::with_capacity(receipts.len());
 
@@ -80,8 +99,17 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
             if candidate_order > existing_order {
                 *existing_slot = (receipt_id, receipt);
             }
-        } else if latest_by_slot.len() < MAX_RISING_TIDE_MATRIX_SLOTS {
+        } else if latest_by_slot.len() < max_slots {
             latest_by_slot.insert(key, (receipt_id, receipt));
+        } else {
+            rejected_receipts.push(RejectedReceipt {
+                receipt_blake3: receipt_id,
+                repo: receipt.repo.clone(),
+                host: receipt.host.clone(),
+                provenance_class: receipt.provenance_class,
+                reason: ReceiptRejectionReason::SlotCapacityExceeded,
+                detail: alloc::format!("matrix slot capacity exceeded ({max_slots}); receipt rejected fail-closed"),
+            });
         }
     }
 
@@ -118,5 +146,51 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
         rows,
         rejected_receipts,
         unmapped_receipt_blake3s,
+    }
+}
+
+#[cfg(test)]
+mod slot_bound_tests {
+    use super::*;
+    use crate::rising_tide::RISING_TIDE_RECEIPT_SCHEMA;
+    use crate::rising_tide::RisingTideStatus;
+
+    #[test]
+    fn matrix_slot_capacity_overflow_records_rejected_receipt_fail_closed() {
+        let key = ed25519_dalek::SigningKey::from_bytes(&[0x32; 32]);
+        let trusted = [key.verifying_key()];
+        let gen_hex = alloc::string::String::from(blake3::hash(b"matrix-slot-gen").to_hex().as_str());
+        let mut r1 = RisingTideReceipt {
+            schema: alloc::string::String::from(RISING_TIDE_RECEIPT_SCHEMA),
+            repo: alloc::string::String::from("Aspen"),
+            git_rev: alloc::string::String::from("rev-1"),
+            host: alloc::string::String::from("host-a"),
+            arch: alloc::string::String::from("x86_64-linux"),
+            generation_blake3: gen_hex.clone(),
+            provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+            status: RisingTideStatus::Verified,
+            recorded_at_unix_secs: 1_000,
+            ttl_secs: 3_600,
+            fabric_logical_tick: 1,
+            profile: Some(alloc::string::String::from("aspen-rising-tide-v1")),
+            replay_digest_blake3: Some(gen_hex.clone()),
+            guest_image_closure_digest: Some(gen_hex),
+            non_claims: alloc::vec![alloc::string::String::from("matrix slot test")],
+            signer_key_id: alloc::string::String::new(),
+            signature_hex: alloc::string::String::new(),
+        };
+        let mut r2 = r1.clone();
+        r2.host = alloc::string::String::from("host-b");
+        r1.sign_with_key(&key).expect("sign r1");
+        r2.sign_with_key(&key).expect("sign r2");
+
+        let empty_map = alloc::collections::BTreeMap::new();
+        let matrix =
+            project_fleet_capability_matrix_with_slot_limit(&[r1, r2], &empty_map, &empty_map, 1_100, &trusted, 1);
+        assert!(
+            matrix.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::SlotCapacityExceeded),
+            "expected SlotCapacityExceeded rejection: {:?}",
+            matrix.rejected_receipts
+        );
     }
 }

@@ -23,7 +23,7 @@ pub(super) struct AppliedSlots {
 }
 
 /// Maximum distinct `(repo, provenance_class, host)` slots retained during promotion evaluation.
-const MAX_PROMOTION_SLOTS: usize = 16_384;
+pub(super) const MAX_PROMOTION_SLOTS: usize = 16_384;
 
 pub(super) fn select_latest_promotion_slots<'a>(
     receipts: &'a [RisingTideReceipt],
@@ -31,9 +31,11 @@ pub(super) fn select_latest_promotion_slots<'a>(
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> (PromotionSlotMap<'a>, alloc::vec::Vec<RejectedReceipt>) {
+    max_slots: usize,
+) -> (PromotionSlotMap<'a>, alloc::vec::Vec<RejectedReceipt>, bool) {
     let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
     let mut rejected_out = alloc::vec::Vec::with_capacity(receipts.len());
+    let mut slot_limit_exceeded = false;
     for receipt in receipts {
         match check_receipt_freshness_for_promotion(
             receipt,
@@ -54,14 +56,24 @@ pub(super) fn select_latest_promotion_slots<'a>(
                     if candidate_order > existing_order {
                         *existing_slot = (receipt_id, receipt);
                     }
-                } else if latest_by_slot.len() < MAX_PROMOTION_SLOTS {
+                } else if latest_by_slot.len() < max_slots {
                     latest_by_slot.insert(slot_key, (receipt_id, receipt));
+                } else {
+                    slot_limit_exceeded = true;
+                    rejected_out.push(RejectedReceipt {
+                        receipt_blake3: receipt_id,
+                        repo: receipt.repo.clone(),
+                        host: receipt.host.clone(),
+                        provenance_class: receipt.provenance_class,
+                        reason: ReceiptRejectionReason::SlotCapacityExceeded,
+                        detail: alloc::format!("promotion slot capacity exceeded ({max_slots}); failing closed"),
+                    });
                 }
             }
             Err(rejected) => rejected_out.push(rejected),
         }
     }
-    (latest_by_slot, rejected_out)
+    (latest_by_slot, rejected_out, slot_limit_exceeded)
 }
 
 pub(super) fn apply_promotion_slots(
