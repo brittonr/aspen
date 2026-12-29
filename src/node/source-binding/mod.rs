@@ -83,6 +83,7 @@ pub use mantle::canonical_signing_message;
 pub use mantle::generate_ed25519_seed;
 pub use mantle::generate_ed25519_seed_with;
 pub use mantle::generation_keyed_trust_filename;
+pub use mantle::install_captured_trusted_pubkeys_env;
 pub use mantle::load_operator_trusted_ed25519_public_keys;
 pub use mantle::load_operator_trusted_ed25519_public_keys_from_env_value;
 pub use mantle::load_trusted_ed25519_public_keys_from_file;

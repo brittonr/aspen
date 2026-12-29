@@ -35,6 +35,7 @@ pub use admission::seal_mantle_trust_paths;
 pub use keys::canonical_signing_message;
 pub use keys::generate_ed25519_seed;
 pub use keys::generate_ed25519_seed_with;
+pub use keys::install_captured_trusted_pubkeys_env;
 pub use keys::load_operator_trusted_ed25519_public_keys;
 #[cfg(test)]
 pub(super) use keys::load_operator_trusted_ed25519_public_keys_from;

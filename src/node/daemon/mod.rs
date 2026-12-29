@@ -170,6 +170,7 @@ pub use source_binding::gate_validation_with_root;
 pub use source_binding::generate_ed25519_seed;
 pub use source_binding::generate_ed25519_seed_with;
 pub use source_binding::generation_keyed_trust_filename;
+pub use source_binding::install_captured_trusted_pubkeys_env;
 pub use source_binding::load_operator_trusted_ed25519_public_keys;
 pub use source_binding::load_operator_trusted_ed25519_public_keys_from_env_value;
 pub use source_binding::load_trusted_ed25519_public_keys_from_file;

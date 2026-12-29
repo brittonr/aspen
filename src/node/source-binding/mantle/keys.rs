@@ -191,6 +191,13 @@ pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> cra
     parse_trusted_ed25519_public_keys_json(&bytes)
 }
 
+static CAPTURED_TRUSTED_PUBKEYS_ENV: std::sync::OnceLock<Option<std::ffi::OsString>> = std::sync::OnceLock::new();
+
+/// Captures the process-boundary `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS` value once from `fn main()`.
+pub fn install_captured_trusted_pubkeys_env(raw_env: Option<std::ffi::OsString>) {
+    let _installed = CAPTURED_TRUSTED_PUBKEYS_ENV.get_or_init(|| raw_env);
+}
+
 /// Loads the operator-pinned Ed25519 public-key allowlist from an explicitly captured
 /// `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS` value or `/etc/molten/trusted-source-gate-pubkeys.json`,
 /// failing closed if unconfigured or empty.
@@ -203,10 +210,11 @@ pub fn load_operator_trusted_ed25519_public_keys_from_env_value(
     )
 }
 
-/// Legacy compatibility wrapper that reads `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS` directly before
-/// delegating to [`load_operator_trusted_ed25519_public_keys_from_env_value`].
+/// Loads the operator-pinned Ed25519 public-key allowlist using the environment value captured at
+/// process startup (`install_captured_trusted_pubkeys_env`) or falling back to
+/// `/etc/molten/trusted-source-gate-pubkeys.json`.
 pub fn load_operator_trusted_ed25519_public_keys() -> crate::failures::Result<Vec<String>> {
-    let raw_env = std::env::var_os(TRUSTED_SOURCE_GATE_PUBKEYS_ENV);
+    let raw_env = CAPTURED_TRUSTED_PUBKEYS_ENV.get().and_then(Clone::clone);
     load_operator_trusted_ed25519_public_keys_from_env_value(raw_env)
 }
 
