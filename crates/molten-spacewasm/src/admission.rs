@@ -222,13 +222,15 @@ pub struct Credential<'a> {
     pub policy_json: &'a str,
 }
 
+const MAX_ALLOWED_HOSTCALLS: usize = 2;
+
 /// Verifies live tokens and local policy; submitted receipt refs cannot mint grants.
 pub fn verify_authority<'a>(
     current: Current<'a>,
     credentials: &[Credential<'_>],
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
 ) -> Result<Authority<'a>, String> {
-    if credentials.len() > 2 || !is_ref(current.authority_ref) || !is_ref(current.resource_ref) {
+    if credentials.len() > MAX_ALLOWED_HOSTCALLS || !is_ref(current.authority_ref) || !is_ref(current.resource_ref) {
         return Err("invalid current authority envelope".into());
     }
     if !is_nominal_actor(current.actor) {
@@ -275,6 +277,9 @@ pub fn verify_authority<'a>(
             )]);
         if !basalt::enforce(&policy, &request).map_err(|_| "Basalt evaluation failed")?.is_allowed() {
             return Err("Basalt hostcall denied".into());
+        }
+        if allowed_hostcalls.len() >= MAX_ALLOWED_HOSTCALLS {
+            return Err("allowed hostcall set exceeded bound".into());
         }
         allowed_hostcalls.push(credential.hostcall.into());
     }

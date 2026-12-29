@@ -9,6 +9,7 @@ mod orchestrator;
 mod ports;
 pub mod producer;
 mod record;
+pub mod shadow_upgrade;
 mod store;
 
 pub use orchestrator::ConsumeError;

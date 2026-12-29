@@ -104,6 +104,11 @@ impl PortableActorSnapshotV1 {
                 }
             };
             let value = CanonicalGlobalValue::decode_le(&mut cursor)?;
+            if globals_canonical.len() >= MAX_PORTABLE_GLOBALS {
+                return Err(WasmtimeHostError::InvalidSnapshot(format!(
+                    "decoded globals count exceeds ceiling {MAX_PORTABLE_GLOBALS}"
+                )));
+            }
             globals_canonical.push(CanonicalGlobalEntry { name, mutable, value });
         }
         let committed_seq = cursor.read_u64()?;

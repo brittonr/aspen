@@ -7,9 +7,9 @@
 ## Phase 2: Silicon-to-Commit UKI + GF(256) Threshold Vault & Linearizable DAG Mesh
 
 - [x] [serial] Bind `aspen-vault` (`molten-vault-core/src/{uki_attest,threshold}.rs`) `ApprovedUkiHash` (`UkiGeneration.uki_blake3`) + GF(256) $k$-of-$n$ Shamir KEK unseal (`UKI_THRESHOLD_STATUS=UNSEALED_ATTESTED`) to Mantle Ed25519 quorum, Noble LMS/HSS, and Lattice UCAN signers, with negative unapproved-UKI and `< k`-share tests failing closed. r[aspen.w9.uki_threshold_vault]
-- [ ] [parallel] Replicate world commits, Prolly subtrees, and Derive-the-World evidence proofs via `molten-dag-sync` + `molten-dedupe` + `molten-evidence-cluster-shell` anchored to `molten-raft-runtime` linearizable heads. r[aspen.w9.dag_sync_raft_mesh]
+- [x] [parallel] Replicate world commits, Prolly subtrees, and Derive-the-World evidence proofs via `molten-dag-sync` + `molten-dedupe` + `molten-evidence-cluster-shell` anchored to `molten-raft-runtime` linearizable heads. r[aspen.w9.dag_sync_raft_mesh]
 
 ## Phase 3: Shadow-Rebased Live Upgrades & Whole-Cluster Deterministic Time-Travel Replay
 
-- [ ] [parallel] Implement shadow-rebased live service upgrades over `molten-executable-extent` + `molten-spacewasm` + `molten-wasm-policy-core` + `molten-catalog-upgrades-core` gated by `molten-world-verification` and `molten-reliability-model-core`. r[aspen.w9.shadow_live_upgrade]
+- [x] [parallel] Implement shadow-rebased live service upgrades over `molten-executable-extent` + `molten-spacewasm` + `molten-wasm-policy-core` + `molten-catalog-upgrades-core` gated by `molten-world-verification` and `molten-reliability-model-core`. r[aspen.w9.shadow_live_upgrade]
 - [x] [serial] Implement whole-cluster recorded-trace rebasing over `molten-fabric-time` + `molten-protocol-cluster-core` + `molten-distributed-multinode-core` + `molten-world-replay` prior to Kiln `canary_rollout.rs`, passing `workflows/derive-world-wave9-aspen-world.ncl`. r[aspen.w9.cluster_time_travel]

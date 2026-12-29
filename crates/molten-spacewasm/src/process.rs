@@ -1,13 +1,15 @@
 /// Execute only a previously pinned immutable verifier; callers own authority and argv.
 #[cfg(target_os = "linux")]
 pub(super) fn run(mut command: std::process::Command) -> Result<(), String> {
+    const VERIFIER_POLL_INTERVAL_MS: u64 = 10;
+    const VERIFIER_MAX_POLL_STEPS: u32 = 3_500;
+
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = Child {
         process: command.spawn().map_err(|error| format!("verifier launch: {error}"))?,
         active: true,
     };
-    let started = std::time::Instant::now();
-    loop {
+    for _ in 0..VERIFIER_MAX_POLL_STEPS {
         match child.process.try_wait().map_err(|error| format!("verifier wait: {error}"))? {
             Some(status) => {
                 child.active = false;
@@ -17,12 +19,10 @@ pub(super) fn run(mut command: std::process::Command) -> Result<(), String> {
                     Err(format!("external verifier denied: {status}"))
                 };
             }
-            None if started.elapsed() >= std::time::Duration::from_secs(35) => {
-                return Err("external verifier exceeded 35-second process bound".into());
-            }
-            None => std::thread::sleep(std::time::Duration::from_millis(10)),
+            None => std::thread::sleep(std::time::Duration::from_millis(VERIFIER_POLL_INTERVAL_MS)),
         }
     }
+    Err("external verifier exceeded 35-second process bound".into())
 }
 
 #[cfg(not(target_os = "linux"))]

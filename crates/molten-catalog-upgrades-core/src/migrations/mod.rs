@@ -22,6 +22,7 @@ mod issuance;
 mod limits;
 mod records;
 mod ripple;
+pub mod shadow_rebase;
 
 #[cfg(test)]
 mod tests;
@@ -36,3 +37,4 @@ pub use issuance::*;
 pub use limits::*;
 pub use records::*;
 pub use ripple::*;
+pub use shadow_rebase::*;

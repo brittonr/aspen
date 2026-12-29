@@ -91,15 +91,15 @@ struct SharedMockBackend {
 }
 
 impl SharedMockBackend {
-    fn snapshot_counts(&self) -> (usize, usize, usize) {
-        let guard = self.inner.lock().unwrap();
-        (guard.total_executed, guard.kv.len(), guard.telemetry.len())
+    fn snapshot_counts(&self) -> Result<(usize, usize, usize), String> {
+        let guard = self.inner.lock().map_err(|_| "mock backend lock poisoned".to_string())?;
+        Ok((guard.total_executed, guard.kv.len(), guard.telemetry.len()))
     }
 }
 
 impl EffectBackend for SharedMockBackend {
     fn execute_effect(&mut self, _actor_id: &str, request: &EffectRequest) -> Result<EffectResponse, String> {
-        let mut guard = self.inner.lock().unwrap();
+        let mut guard = self.inner.lock().map_err(|_| "mock backend lock poisoned".to_string())?;
         guard.total_executed += 1;
         match request {
             EffectRequest::KvRead { key } => Ok(EffectResponse::KvValue(guard.kv.get(key).cloned())),
@@ -122,11 +122,13 @@ impl EffectBackend for SharedMockBackend {
     }
 }
 
-fn load_effect_request(host: &mut WasmtimeEffectHost<SharedMockBackend>, req: &EffectRequest) {
-    let encoded = req.encode_canonical().unwrap();
-    let len_le = (encoded.len() as i32).to_le_bytes();
-    host.write_linear_memory(1020, &len_le).unwrap();
-    host.write_linear_memory(1024, &encoded).unwrap();
+fn load_effect_request(host: &mut WasmtimeEffectHost<SharedMockBackend>, req: &EffectRequest) -> Result<(), String> {
+    let encoded = req.encode_canonical().map_err(|error| format!("encode effect request: {error:?}"))?;
+    let encoded_len = i32::try_from(encoded.len()).map_err(|_| "encoded request exceeds i32 length".to_string())?;
+    let len_le = encoded_len.to_le_bytes();
+    host.write_linear_memory(1020, &len_le).map_err(|error| format!("write request length: {error}"))?;
+    host.write_linear_memory(1024, &encoded).map_err(|error| format!("write request body: {error}"))?;
+    Ok(())
 }
 
 #[test]
@@ -158,7 +160,8 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     load_effect_request(&mut source_host, &EffectRequest::KvWrite {
         key: "ledger/balance".into(),
         value: 110u64.to_le_bytes().to_vec(),
-    });
+    })
+    .expect("load kv write request");
     let turn1 = source_host.execute_turn_idempotent("cmd-1", "step_turn", 10).unwrap();
     assert_eq!(turn1.return_value, 110);
     assert!(!turn1.deduplicated);
@@ -168,7 +171,8 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     load_effect_request(&mut source_host, &EffectRequest::EmitTelemetry {
         metric: "actor.balance".into(),
         value: 135,
-    });
+    })
+    .expect("load telemetry request");
     let turn2 = source_host.execute_turn_idempotent("cmd-2", "step_turn", 25).unwrap();
     assert_eq!(turn2.return_value, 135);
     assert!(!turn2.deduplicated);
@@ -178,12 +182,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     let turn2_dup = source_host.execute_turn_idempotent("cmd-2", "step_turn", 25).unwrap();
     assert!(turn2_dup.deduplicated);
     assert_eq!(turn2_dup.committed_seq, 2);
-    assert_eq!(shared_backend.snapshot_counts(), (2, 1, 1));
+    assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
 
     // Unauthorized capability (BlobPut) fails closed and emits a DeniedCapability audit receipt.
     load_effect_request(&mut source_host, &EffectRequest::BlobPut {
         payload: b"unauthorized".to_vec(),
-    });
+    })
+    .expect("load blob put request");
     let denied = source_host.execute_turn_idempotent("cmd-denied", "step_turn", 999);
     assert!(matches!(
         denied,
@@ -261,20 +266,21 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     assert!(dup1.deduplicated);
     let dup2 = target_host.execute_turn_idempotent("cmd-2", "step_turn", 25).unwrap();
     assert!(dup2.deduplicated);
-    assert_eq!(shared_backend.snapshot_counts(), (2, 1, 1));
+    assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
 
     // Continue executing new stateful turn + capability-gated effect on restored host.
     load_effect_request(&mut target_host, &EffectRequest::EmitTelemetry {
         metric: "actor.post_migration".into(),
         value: 175,
-    });
+    })
+    .expect("load post-migration telemetry request");
     let turn3 = target_host.execute_turn_idempotent("cmd-3", "step_turn", 40).unwrap();
     assert_eq!(turn3.return_value, 175);
     assert!(!turn3.deduplicated);
     assert_eq!(turn3.committed_seq, 3);
     assert_eq!(target_host.call_export_i64("read_turn_count", 0).unwrap().0, 3);
     assert_eq!(target_host.call_export_i64("read_f64_gauge_bits", 0).unwrap().0, 2.25f64.to_bits() as i64);
-    assert_eq!(shared_backend.snapshot_counts(), (3, 1, 2));
+    assert_eq!(shared_backend.snapshot_counts(), Ok((3, 1, 2)));
 
     // 6. Negative oracle checks: tampered snapshot bytes, memory, globals, or module digest fail
     //    closed!

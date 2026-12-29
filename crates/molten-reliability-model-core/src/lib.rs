@@ -19,6 +19,7 @@ pub mod generator;
 pub mod history;
 pub mod mechanism;
 pub mod profile;
+pub mod shadow_slo;
 
 #[cfg(test)]
 mod tests;

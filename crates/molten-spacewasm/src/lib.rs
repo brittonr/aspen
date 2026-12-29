@@ -42,6 +42,8 @@ pub mod receipt;
 #[forbid(unsafe_code)]
 pub mod replay;
 #[forbid(unsafe_code)]
+pub mod shadow_rebase;
+#[forbid(unsafe_code)]
 pub mod status;
 #[forbid(unsafe_code)]
 pub mod store_path;

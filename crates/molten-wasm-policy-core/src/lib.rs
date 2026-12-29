@@ -19,6 +19,7 @@ pub mod fabric;
 pub mod guest_sdk;
 pub mod performance;
 pub mod refs;
+pub mod shadow_upgrade;
 pub mod witrpc;
 
 #[cfg(test)]
