@@ -165,14 +165,16 @@ pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
         contract_blake3,
         non_claims: vec![
             String::from(
-                "rising-tide receipts, mantle-coord leases/fences/receipts/replays, and source-gate-trust v2 \
-                 envelopes emit kamacite-preserves-packed-canonical-v2 vein_envelope wire records; CLI --json \
-                 stdout remains a lossless operator-inspection projection whose digests cover canonical Preserves bytes",
+                "rising-tide receipts and mantle-coord leases/fences/receipts/replays emit \
+                 kamacite-preserves-packed-canonical-v2 vein_envelope wire records; CLI --json stdout remains a \
+                 lossless operator-inspection projection whose digests cover canonical Preserves bytes",
             ),
             String::from(
-                "fabric-time currently emits preserves-text-v1 records and does NOT claim \
-                 kamacite-preserves-packed-canonical-v2 framing yet; node-runtime-ops receipts and legacy-audit \
-                 source-gate-trust.json remain legacy-json-v1",
+                "source-gate-trust seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 envelopes \
+                 alongside legacy-json-v1 source-gate-trust.json; node daemon admission \
+                 (src/node/source-binding/mantle/admission.rs) and production compiled PinnedTrustRoot anchor tables \
+                 remain on legacy-json-v1 pending operator cutover; fabric-time currently emits preserves-text-v1 \
+                 and node-runtime-ops remains legacy-json-v1",
             ),
         ],
         payload,

@@ -3,10 +3,10 @@
   "contract_version": 1,
   "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
   "hash_algorithm": "blake3",
-  "contract_blake3": "daad4bc8615fa608582ec8d4d01e93ac5b5dd4bcba6738a6569690dfa4b80338",
+  "contract_blake3": "fb411b5ad9b21a7d094f37135b873dd93ff1103839af72d47dea68e9f03ae43c",
   "non_claims": [
-    "rising-tide receipts, mantle-coord leases/fences/receipts/replays, and source-gate-trust v2 envelopes emit kamacite-preserves-packed-canonical-v2 vein_envelope wire records; CLI --json stdout remains a lossless operator-inspection projection whose digests cover canonical Preserves bytes",
-    "fabric-time currently emits preserves-text-v1 records and does NOT claim kamacite-preserves-packed-canonical-v2 framing yet; node-runtime-ops receipts and legacy-audit source-gate-trust.json remain legacy-json-v1"
+    "rising-tide receipts and mantle-coord leases/fences/receipts/replays emit kamacite-preserves-packed-canonical-v2 vein_envelope wire records; CLI --json stdout remains a lossless operator-inspection projection whose digests cover canonical Preserves bytes",
+    "source-gate-trust seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 envelopes alongside legacy-json-v1 source-gate-trust.json; node daemon admission (src/node/source-binding/mantle/admission.rs) and production compiled PinnedTrustRoot anchor tables remain on legacy-json-v1 pending operator cutover; fabric-time currently emits preserves-text-v1 and node-runtime-ops remains legacy-json-v1"
   ],
   "payload": {
     "exit_codes": {
@@ -14840,9 +14840,9 @@
           "verify-attestation",
           "verify-mantle-trust"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "legacy-json-v1",
         "non_claims": [
-          "source-gate-trust v2 envelopes use kamacite-preserves-packed-canonical-v2 verified against PinnedTrustRoot with Ed25519 verify_strict; legacy source-gate-trust.json is read-only --legacy-audit only and never admits; fleet-tcb-pins.json remains legacy-json-v1"
+          "seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 aspen.source-gate-trust.v2 envelopes alongside legacy-json-v1 source-gate-trust.json for node daemon compatibility; node daemon (src/node/source-binding/mantle/admission.rs) and production compiled PinnedTrustRoot anchor tables are NOT yet migrated off legacy-json-v1"
         ],
         "envelope_schemas": {
           "fleet_tcb_pins": {
@@ -14869,7 +14869,7 @@
               "schema",
               "signature_hex"
             ],
-            "trust_boundary": "read-only-legacy-audit-only"
+            "trust_boundary": "pinned-tcb-trust-root"
           },
           "source_gate_trust_v2": {
             "schema_id": "aspen.source-gate-trust.v2",

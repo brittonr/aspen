@@ -187,8 +187,10 @@ pub(crate) struct SealMantleTrust {
     /// `--signing-key-file` does not exist.
     #[arg(long)]
     pub(crate) generate_key: bool,
-    /// Destination path for the sealed `source-gate-trust.v2.preserves` envelope (written
-    /// atomically).
+    /// Destination path for the sealed trust artifact (written atomically). A `.json` path writes
+    /// the daemon-compatible `source-gate-trust.json` + `$PREV_GEN` companion alongside a sibling
+    /// `.v2.preserves` canonical Preserves v2 envelope; a `.preserves` path writes the canonical
+    /// Preserves v2 envelope directly.
     #[arg(long)]
     pub(crate) out: std::path::PathBuf,
 }

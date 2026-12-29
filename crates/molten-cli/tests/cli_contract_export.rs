@@ -99,7 +99,7 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
     for (surface, expected_encoding) in [
         ("rising-tide", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         ("mantle-coord", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        ("source-gate-trust", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        ("source-gate-trust", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
         ("fabric-time", molten_cli::CURRENT_PRESERVES_TEXT_ENCODING),
         ("node-runtime-ops", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
     ] {

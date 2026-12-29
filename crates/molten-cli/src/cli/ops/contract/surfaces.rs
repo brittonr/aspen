@@ -374,7 +374,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
     });
     schemas.insert(
         String::from("mantle_trust"),
-        json_env_schema(molten::daemon_core::MANTLE_TRUST_SCHEMA, &mantle_trust, "read-only-legacy-audit-only")?,
+        json_env_schema(molten::daemon_core::MANTLE_TRUST_SCHEMA, &mantle_trust, "pinned-tcb-trust-root")?,
     );
     schemas.insert(
         String::from("fleet_tcb_pins"),
@@ -398,11 +398,12 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
             String::from("verify-attestation"),
             String::from("verify-mantle-trust"),
         ],
-        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
-            "source-gate-trust v2 envelopes use kamacite-preserves-packed-canonical-v2 verified against \
-             PinnedTrustRoot with Ed25519 verify_strict; legacy source-gate-trust.json is read-only --legacy-audit \
-             only and never admits; fleet-tcb-pins.json remains legacy-json-v1",
+            "seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 aspen.source-gate-trust.v2 \
+             envelopes alongside legacy-json-v1 source-gate-trust.json for node daemon compatibility; node daemon \
+             (src/node/source-binding/mantle/admission.rs) and production compiled PinnedTrustRoot anchor tables \
+             are NOT yet migrated off legacy-json-v1",
         )],
         envelope_schemas: schemas,
     })

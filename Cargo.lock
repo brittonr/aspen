@@ -4662,6 +4662,7 @@ dependencies = [
 name = "molten-authority-shell"
 version = "0.1.0"
 dependencies = [
+ "ed25519-dalek 2.2.0",
  "hegeltest",
  "molten-actions",
  "molten-capabilities-shell",
@@ -5296,6 +5297,7 @@ name = "molten-runtime-policy-shell"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+ "molten-authority-shell",
  "molten-coordination-core",
  "molten-evidence-cluster-shell",
  "molten-evidence-proof-core",

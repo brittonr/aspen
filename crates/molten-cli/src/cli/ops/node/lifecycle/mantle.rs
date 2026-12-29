@@ -60,17 +60,56 @@ pub(crate) fn seal_mantle_trust(input: super::super::command::base::SealMantleTr
     })?;
 
     let wire = envelope.canonical_bytes();
-    write_atomic(&out, wire)?;
+    let out_name = out
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("seal-mantle-trust --out must have a UTF-8 leaf"))?;
+    let prefix16 = &validated.molten_bin_blake3[..16];
 
-    let out_name = out.file_name().and_then(std::ffi::OsStr::to_str);
-    if matches!(out_name, Some(SOURCE_GATE_TRUST_V2_FILE) | Some(molten::daemon_core::SOURCE_GATE_TRUST_FILE)) {
-        let prefix16 = &validated.molten_bin_blake3[..16];
-        let companion_name = format!("source-gate-trust.{prefix16}.v2.preserves");
-        let companion_path = out.with_file_name(companion_name);
-        write_atomic(&companion_path, wire)?;
-    }
+    let v2_out_path = if out_name.ends_with(".json") {
+        // Keep legacy JSON + `$PREV_GEN` rollback companion in sync with the node daemon
+        // (`src/node/source-binding/mantle/admission.rs`) while emitting the canonical Preserves v2
+        // `vein_envelope` alongside it so node startup and rollback never break.
+        let mut rendered_json = serde_json::to_string_pretty(&validated)
+            .map_err(|error| molten::failures::Failure::invalid_harness(format!("serialize mantle trust: {error}")))?;
+        rendered_json.push('\n');
+        write_atomic(&out, rendered_json.as_bytes())?;
 
-    println!("{}", format_public_summary(&validated, &envelope, &out));
+        if out_name == molten::daemon_core::SOURCE_GATE_TRUST_FILE
+            && let Ok(bin_bytes) = hex::decode(&validated.molten_bin_blake3)
+            && let Ok(arr) = <[u8; 32]>::try_from(bin_bytes)
+        {
+            let legacy_companion_name =
+                molten::daemon_core::generation_keyed_trust_filename(blake3::Hash::from_bytes(arr));
+            write_atomic(&out.with_file_name(legacy_companion_name), rendered_json.as_bytes())?;
+        }
+
+        let v2_sibling_name = if out_name == molten::daemon_core::SOURCE_GATE_TRUST_FILE {
+            String::from(SOURCE_GATE_TRUST_V2_FILE)
+        } else {
+            format!("{}.v2.preserves", out_name.trim_end_matches(".json"))
+        };
+        let v2_sibling_path = out.with_file_name(v2_sibling_name);
+        write_atomic(&v2_sibling_path, wire)?;
+        if out_name == molten::daemon_core::SOURCE_GATE_TRUST_FILE {
+            write_atomic(&out.with_file_name(format!("source-gate-trust.{prefix16}.v2.preserves")), wire)?;
+        }
+        v2_sibling_path
+    } else if out_name.ends_with(".preserves") {
+        write_atomic(&out, wire)?;
+        if out_name == SOURCE_GATE_TRUST_V2_FILE {
+            write_atomic(&out.with_file_name(format!("source-gate-trust.{prefix16}.v2.preserves")), wire)?;
+        }
+        out.clone()
+    } else {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "seal-mantle-trust --out `{}` must end with `.json` (daemon-compatible + sibling `.v2.preserves`) or \
+             `.preserves` (canonical v2 envelope only)",
+            out.display()
+        )));
+    };
+
+    println!("{}", format_public_summary(&validated, &envelope, &out, &v2_out_path));
     Ok(())
 }
 
@@ -144,10 +183,11 @@ fn format_public_summary(
     trust: &molten::daemon_core::MantleTrust,
     envelope: &VeinEnvelope,
     out: &std::path::Path,
+    v2_out: &std::path::Path,
 ) -> String {
     format!(
         "node seal-mantle-trust format={} schema={} host={} molten_bin_blake3={} fleet_tcb_pins_blake3={} \
-         ed25519_public_key={} envelope_digest={} out={}",
+         ed25519_public_key={} envelope_digest={} out={} v2_out={}",
         KAMACITE_PRESERVES_FORMAT_V2,
         envelope.schema_id(),
         trust.host,
@@ -155,7 +195,8 @@ fn format_public_summary(
         trust.fleet_tcb_pins_blake3,
         trust.ed25519_public_key,
         envelope.envelope_digest().as_hex(),
-        out.display()
+        out.display(),
+        v2_out.display()
     )
 }
 
@@ -595,12 +636,118 @@ mod tests {
             &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
         )
         .expect("decode fixed");
-        let summary = super::format_public_summary(&validated, &fixed_env, &out_fixed);
+        let summary = super::format_public_summary(&validated, &fixed_env, &out_fixed, &out_fixed);
         assert!(summary.contains("kamacite-preserves-packed-canonical-v2"));
         assert!(summary.contains(&validated.host));
         assert!(summary.contains(&validated.molten_bin_blake3));
         assert!(summary.contains(&validated.fleet_tcb_pins_blake3));
         assert!(!summary.contains(&hex::encode(fixed_seed)), "summary must never print secret key bytes");
+
+        // Reject unsupported output extension fail-closed.
+        let bad_ext = workspace.join("state/source-gate-trust.txt");
+        assert!(
+            super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
+                host: "britton-mac-pro".to_owned(),
+                molten_bin: Some(bin_path.clone()),
+                fleet_tcb_ca_dir: ca_dir.clone(),
+                signing_key_file: workspace.join("keys/fixed.key"),
+                generate_key: false,
+                out: bad_ext.clone(),
+            })
+            .is_err()
+        );
+        assert!(!bad_ext.exists());
+
+        // Daemon-compatible `.json` output writes legacy JSON + `$PREV_GEN` rollback companions
+        // alongside sibling `.v2.preserves` envelopes so dual-generation rollback and daemon
+        // startup never break.
+        let daemon_state = workspace.join("daemon-state");
+        let json_out = daemon_state.join(molten::daemon_core::SOURCE_GATE_TRUST_FILE);
+        let bin_gen_a = workspace.join("molten-gen-a");
+        let bin_gen_b = workspace.join("molten-gen-b");
+        let gen_a_bytes = b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-a";
+        let gen_b_bytes = b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-b";
+        std::fs::write(&bin_gen_a, gen_a_bytes).expect("write gen a");
+        std::fs::write(&bin_gen_b, gen_b_bytes).expect("write gen b");
+        let hash_a = blake3::hash(gen_a_bytes);
+        let hash_b = blake3::hash(gen_b_bytes);
+
+        super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
+            host: "aspen1".to_owned(),
+            molten_bin: Some(bin_gen_a),
+            fleet_tcb_ca_dir: ca_dir.clone(),
+            signing_key_file: workspace.join("keys/fixed.key"),
+            generate_key: false,
+            out: json_out.clone(),
+        })
+        .expect("seal gen A to source-gate-trust.json");
+        super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
+            host: "aspen1".to_owned(),
+            molten_bin: Some(bin_gen_b),
+            fleet_tcb_ca_dir: ca_dir.clone(),
+            signing_key_file: workspace.join("keys/fixed.key"),
+            generate_key: false,
+            out: json_out.clone(),
+        })
+        .expect("seal gen B to source-gate-trust.json");
+
+        // Primary `source-gate-trust.json` parses cleanly as daemon `MantleTrust` for Gen B,
+        // and BOTH `$PREV_GEN` rollback JSON companions coexist with valid Ed25519 signatures!
+        let primary_json: molten::daemon_core::MantleTrust =
+            serde_json::from_slice(&std::fs::read(&json_out).expect("read primary json")).expect("parse primary json");
+        assert_eq!(primary_json.schema, molten::daemon_core::MANTLE_TRUST_SCHEMA);
+        assert_eq!(primary_json.molten_bin_blake3, hash_b.to_hex().as_str());
+        for (expected_hash, label) in [(hash_a, "gen-a"), (hash_b, "gen-b")] {
+            let companion_json_path =
+                daemon_state.join(molten::daemon_core::generation_keyed_trust_filename(expected_hash));
+            let companion: molten::daemon_core::MantleTrust =
+                serde_json::from_slice(&std::fs::read(&companion_json_path).expect("read companion json"))
+                    .expect("parse companion json");
+            assert_eq!(companion.schema, molten::daemon_core::MANTLE_TRUST_SCHEMA, "{label}");
+            assert_eq!(companion.molten_bin_blake3, expected_hash.to_hex().as_str(), "{label}");
+            let msg = molten::daemon_core::canonical_signing_message(
+                &companion.host,
+                &companion.molten_bin_path,
+                &companion.molten_bin_blake3,
+                &companion.fleet_tcb_ca_dir,
+                &companion.fleet_tcb_pins_blake3,
+            );
+            let sig_bytes: [u8; 64] =
+                hex::decode(&companion.signature_hex).expect("sig hex").try_into().expect("64-byte sig");
+            let sig = ed25519_dalek::Signature::from_bytes(&sig_bytes);
+            fixed_signing
+                .verifying_key()
+                .verify_strict(msg.as_bytes(), &sig)
+                .expect("companion JSON signature verifies strictly under pinned operator key");
+
+            let companion_v2_path =
+                daemon_state.join(format!("source-gate-trust.{}.v2.preserves", &expected_hash.to_hex().as_str()[..16]));
+            let admitted_v2 = super::verify_mantle_trust_file_with_roots(&companion_v2_path, &pinned_set, false)
+                .expect("companion v2 envelope verifies strictly under pinned root");
+            assert_eq!(admitted_v2.claims.molten_bin_blake3.as_hex(), expected_hash.to_hex().as_str(), "{label}");
+        }
+        let sibling_v2 = daemon_state.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE);
+        let admitted_primary_v2 = super::verify_mantle_trust_file_with_roots(&sibling_v2, &pinned_set, false)
+            .expect("sibling source-gate-trust.v2.preserves verifies");
+        assert_eq!(admitted_primary_v2.claims.molten_bin_blake3.as_hex(), hash_b.to_hex().as_str());
+
+        // Exercise the live daemon admission entrypoint directly against `daemon_state` to prove
+        // `source-gate-trust.json` hits `is_mantle_trust_v2` + `parse_and_validate_mantle_trust`
+        // (failing only at the `/nix/store` immutable path check on our temp workspace, never at
+        // legacy JSON parsing or `source trust selection`).
+        let daemon_root = molten::node_state::DirectoryRoot::open_existing(&daemon_state).expect("open daemon state");
+        let Err(daemon_err) = molten::daemon_core::verify_selected_node_output_with_root(&daemon_root) else {
+            panic!("temp workspace path must fail /nix/store check after mantle JSON parse succeeds");
+        };
+        let daemon_err_text = format!("{daemon_err:#}");
+        assert!(
+            daemon_err_text.contains("/nix/store") || daemon_err_text.contains("molten_bin_path"),
+            "daemon admission must recognize sealed source-gate-trust.json as MantleTrust v2; got: {daemon_err_text}"
+        );
+        assert!(
+            !daemon_err_text.contains("source trust selection") && !daemon_err_text.contains("parse failed"),
+            "daemon admission must not fail JSON parsing on sealed source-gate-trust.json; got: {daemon_err_text}"
+        );
 
         // Re-sealing with a 64-hex key file produces bit-identical canonical v2 envelope bytes.
         let hex_key_path = workspace.join("keys/mantle.hex");
