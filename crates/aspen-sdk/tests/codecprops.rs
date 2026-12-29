@@ -44,10 +44,15 @@ impl DetRng {
         let Some(span) = span_opt else {
             return 0;
         };
-        let raw = self.next_u64() % span;
+        let Some(raw) = self.next_u64().checked_rem(span) else {
+            return 0;
+        };
         let value_res = usize::try_from(raw);
         assert!(value_res.is_ok(), "bounded remainder fits usize");
-        value_res.unwrap_or(0)
+        match value_res {
+            Ok(value) => value,
+            Err(_) => 0,
+        }
     }
 
     fn next_ascii_string(&mut self, max_len: usize) -> String {
