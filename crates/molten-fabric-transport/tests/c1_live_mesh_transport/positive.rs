@@ -191,7 +191,16 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
             molten_fabric_transport::MeshTickMs::new(5),
         )
         .await;
-    assert!(sat_res.is_err(), "3rd connection beyond max_ingress_connections=2 must be refused");
+    let is_excess_refused = matches!(
+        sat_res,
+        Err(molten_fabric_transport::mesh_shell::FrameError::TransportIo(_)
+            | molten_fabric_transport::mesh_shell::FrameError::Timeout(_)
+            | molten_fabric_transport::mesh_shell::FrameError::Saturated)
+    );
+    assert!(
+        is_excess_refused,
+        "3rd connection beyond max_ingress_connections=2 must be refused, got {sat_res:?}"
+    );
 
     drop(_stalled_send);
     drop(_stalled_recv);
@@ -209,11 +218,11 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
         observed_outcome: serde_json::json!({
             "cancelled_outcome": format!("{:?}", cancel_verdict.outcome),
             "healthy_unblocked": healthy_after.verdict.outcome == molten_fabric_transport::DeliveryOutcome::Delivered,
-            "excess_refused": sat_res.is_err(),
+            "excess_refused": is_excess_refused,
             "rejected_saturated_connections": stats.rejected_saturated_connections,
         }),
         pass_predicate: "sibling_isolated && healthy_unblocked && excess_refused && rejected_saturated_connections >= 1",
-        passed: sat_res.is_err() && stats.rejected_saturated_connections >= 1,
+        passed: is_excess_refused && stats.rejected_saturated_connections >= 1,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     std::sync::Arc::try_unwrap(client).map_err(|_| "client still shared".to_owned())?.close().await;

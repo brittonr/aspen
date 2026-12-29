@@ -198,14 +198,17 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     let mut stale_hint = hint1.clone();
     stale_hint.membership_epoch = molten_fabric_transport::MembershipEpoch::new(1).map_err(re)?;
     let sealed_stale = seal_signed_hint(&signer, &rotated_key, &stale_hint, [0x5Bu8; 24]).map_err(|e| e.to_string())?;
-    assert!(
-        lookup_east
-            .ingest_sealed_hint(
-                &sealed_stale,
-                molten_fabric_transport::TimestampMs::new(12_000),
-                molten_fabric_transport::MeshGeneration::new(1).map_err(pe)?
-            )
-            .is_err()
+    let stale_epoch_res = lookup_east.ingest_sealed_hint(
+        &sealed_stale,
+        molten_fabric_transport::TimestampMs::new(12_000),
+        molten_fabric_transport::MeshGeneration::new(1).map_err(pe)?,
+    );
+    assert_eq!(
+        stale_epoch_res,
+        Err(FrameError::Relay(molten_fabric_transport::MeshRelayIssue::StaleMembershipEpoch {
+            current: 2,
+            observed: 1,
+        }))
     );
 
     // Prohibited loopback address denied fail-closed under `LoopbackAddressPolicy::Prohibited`.
@@ -216,9 +219,9 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
         molten_fabric_transport::TimestampMs::new(12_000),
         molten_fabric_transport::MeshGeneration::new(1).map_err(pe)?,
     );
-    assert!(
-        prohibited_addr_err.is_err(),
-        "loopback address must deny fail-closed when LoopbackAddressPolicy::Prohibited"
+    assert_eq!(
+        prohibited_addr_err,
+        Err(FrameError::Relay(molten_fabric_transport::MeshRelayIssue::ProhibitedAddress))
     );
 
     let _ = lookup_east

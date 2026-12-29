@@ -94,10 +94,18 @@ async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_close
             molten_fabric_transport::MeshTickMs::new(1),
         )
         .await;
-    assert!(matches!(
+    let is_client_bound_denied = matches!(
         oversized_err,
-        Err(FrameError::Pool(molten_fabric_transport::MeshPoolIssue::BoundExceeded { .. }))
-    ));
+        Err(FrameError::Pool(molten_fabric_transport::MeshPoolIssue::BoundExceeded {
+            field: "max-frame-bytes",
+            actual: 1_025,
+            maximum: 1_024,
+        }))
+    );
+    assert!(
+        is_client_bound_denied,
+        "expected BoundExceeded(max-frame-bytes, 1025 > 1024), got {oversized_err:?}"
+    );
 
     // Planted fault 2 & 3: raw wire oversized header (4096 > 1024) + truncated header + truncated body.
     let raw_ep = bind_raw_endpoint(0x27).await?;
@@ -160,12 +168,12 @@ async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_close
         initial_state: serde_json::json!({"max_frame_bytes": 1_024}),
         planted_fault: "client_oversized_1025 + wire_oversized_4096 + truncated_header + truncated_body",
         observed_outcome: serde_json::json!({
-            "client_bound_denied": oversized_err.is_err(),
+            "client_bound_denied": is_client_bound_denied,
             "server_streams_rejected": stats.streams_rejected,
             "healthy_frames_acked": stats.frames_acked,
         }),
         pass_predicate: "client_bound_denied && server_streams_rejected >= 3 && healthy_frames_acked == 1",
-        passed: oversized_err.is_err() && stats.streams_rejected >= 3 && stats.frames_acked == 1,
+        passed: is_client_bound_denied && stats.streams_rejected >= 3 && stats.frames_acked == 1,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())

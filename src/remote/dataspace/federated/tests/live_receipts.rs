@@ -163,14 +163,15 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
     let stale_err = mesh.nodes.get_mut("node-a").ok_or("missing a")?.handle_frame(FederatedGossipFrame::Assert(
         WireAssertion::from_core(&make_assertion("node-b", "facet-db", 1, 550, service_value("db", "stale"))),
     ));
-    assert!(matches!(
+    let is_stale_fenced = matches!(
         stale_err,
         Err(FederatedShellError::Core(FederatedDataspaceError::StaleLeaseEpoch {
             min_epoch: 2,
             presented_epoch: 1,
             ..
         }))
-    ));
+    );
+    assert!(is_stale_fenced, "expected StaleLeaseEpoch, got {stale_err:?}");
 
     // 3. Planted negative: cross-namespace assertion (`<secrets "root">`) denied with zero mutation.
     let before_count = mesh.nodes["node-a"].state().assertions().len();
@@ -181,10 +182,11 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
     let cross_ns_err = mesh.nodes.get_mut("node-a").ok_or("missing a")?.handle_frame(FederatedGossipFrame::Assert(
         WireAssertion::from_core(&make_assertion("node-b", "evil", 1, 500, cross_ns)),
     ));
-    assert!(matches!(
+    let is_cross_ns_denied = matches!(
         cross_ns_err,
         Err(FederatedShellError::Core(FederatedDataspaceError::UnauthorizedOperation { action: "assert", .. }))
-    ));
+    );
+    assert!(is_cross_ns_denied, "expected UnauthorizedOperation(assert), got {cross_ns_err:?}");
     assert_eq!(mesh.nodes["node-a"].state().assertions().len(), before_count);
 
     // 4. Planted negative: over-bound pattern depth (> 4) denied fail-closed.
@@ -200,10 +202,11 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
         facet_id: "deep".to_owned(),
         pattern: RuntimeValue::new(deep.to_value()),
     });
-    assert!(matches!(
+    let is_over_depth_denied = matches!(
         over_depth_err,
         Err(FederatedShellError::Core(FederatedDataspaceError::InvalidInterestPattern { .. }))
-    ));
+    );
+    assert!(is_over_depth_denied, "expected InvalidInterestPattern, got {over_depth_err:?}");
 
     // 5. Planted negative: tampered Ed25519 signed digest rejected fail-closed.
     let FederatedGossipFrame::Digest(mut tampered) = mesh.nodes["node-b"].signed_digest_frame() else {
@@ -215,7 +218,8 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
         .get_mut("node-a")
         .ok_or("missing a")?
         .handle_frame(FederatedGossipFrame::Digest(tampered));
-    assert!(matches!(tampered_err, Err(FederatedShellError::InvalidSignature { .. })));
+    let is_tampered_denied = matches!(tampered_err, Err(FederatedShellError::InvalidSignature { .. }));
+    assert!(is_tampered_denied, "expected InvalidSignature, got {tampered_err:?}");
 
     // 6. Out-of-scope admitted-member confidentiality during live IP rebind + gossip traffic.
     let rebind_ip = "198.51.100.77";
@@ -239,7 +243,8 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
     let vault_ref = mesh.nodes["node-b"].hint_vault().ok_or("missing vault")?;
     assert!(vault_ref.open_rebind_hint("node-a", 1, &sealed).map_err(|e| e.to_string())?.contains(rebind_ip));
     let out_of_scope_err = vault_ref.open_rebind_hint("node-d", 1, &sealed);
-    assert!(matches!(out_of_scope_err, Err(FederatedShellError::HintScopeDenied(_))));
+    let is_out_of_scope_denied = matches!(out_of_scope_err, Err(FederatedShellError::HintScopeDenied(_)));
+    assert!(is_out_of_scope_denied, "expected HintScopeDenied, got {out_of_scope_err:?}");
 
     let peer_d_packets = mesh.observed_wire_packets_for_peer.get("node-d").cloned().unwrap_or_default();
     assert!(!peer_d_packets.is_empty());
@@ -260,21 +265,22 @@ fn c3_phase5_federated_sync_persistence_retraction_and_negative_controls_emit_re
         observed_outcome: serde_json::json!({
             "persisted_reloaded_frames": reloaded.len(),
             "retracted_keys": cleanup.retracted_keys.len(),
-            "stale_fenced": stale_err.is_err(),
-            "cross_ns_denied": cross_ns_err.is_err(),
-            "tampered_digest_denied": tampered_err.is_err(),
-            "out_of_scope_denied": out_of_scope_err.is_err(),
+            "stale_fenced": is_stale_fenced,
+            "cross_ns_denied": is_cross_ns_denied,
+            "over_depth_denied": is_over_depth_denied,
+            "tampered_digest_denied": is_tampered_denied,
+            "out_of_scope_denied": is_out_of_scope_denied,
             "wire_leak_clean": leak_audit.is_clean(),
             "peer_data_bytes": mesh.nodes["node-b"].gossip().suppression_stats().local_peer_data_bytes_configured,
         }),
-        pass_predicate: "persisted_roundtrip && retraction_atomic && all_negatives_denied && zero_wire_leak",
+        pass_predicate: "persisted_roundtrip && retraction_atomic && all_typed_negatives_denied && zero_wire_leak",
         passed: reloaded.len() == 2
             && cleanup.retracted_keys.len() == 1
-            && stale_err.is_err()
-            && cross_ns_err.is_err()
-            && over_depth_err.is_err()
-            && tampered_err.is_err()
-            && out_of_scope_err.is_err()
+            && is_stale_fenced
+            && is_cross_ns_denied
+            && is_over_depth_denied
+            && is_tampered_denied
+            && is_out_of_scope_denied
             && leak_audit.is_clean(),
     };
     let _ = record_receipt(&receipt)?;

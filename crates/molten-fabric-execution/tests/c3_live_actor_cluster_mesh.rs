@@ -12,6 +12,7 @@
 use molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA;
 use molten_core::addressable_actor::ActorIncarnationFence;
 use molten_core::addressable_actor::ActorInvocationOutcomeClass;
+use molten_core::addressable_actor::ActorMeshIssue;
 use molten_core::addressable_actor::ActorPlacementAuthority;
 use molten_core::addressable_actor::ActorUri;
 use molten_core::addressable_actor::CommittedActorPlacement;
@@ -266,7 +267,17 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         },
         &mut handler,
     );
-    assert!(matches!(stale_fence_err, Err(ClusterRouterError::StaleIncarnationFence { .. })));
+    let is_stale_fence_denied = matches!(
+        stale_fence_err,
+        Err(ClusterRouterError::StaleIncarnationFence {
+            expected_epoch: 2,
+            expected_incarnation: 3,
+            actual_epoch: 1,
+            actual_incarnation: 2,
+            ..
+        })
+    );
+    assert!(is_stale_fence_denied, "expected StaleIncarnationFence, got {stale_fence_err:?}");
 
     // Planted negative: dedup payload conflict on same logical_request_id denies fail-closed.
     let conflict_err = router.invoke_actor_uri(
@@ -280,7 +291,8 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         &mut handler,
         &mut transport,
     );
-    assert!(matches!(conflict_err, Err(ClusterRouterError::DedupPayloadConflict { .. })));
+    let is_conflict_denied = matches!(conflict_err, Err(ClusterRouterError::DedupPayloadConflict { .. }));
+    assert!(is_conflict_denied, "expected DedupPayloadConflict, got {conflict_err:?}");
 
     let _ = emit_receipt(
         "actor_cluster_routing_failover_and_stale_incarnation",
@@ -288,7 +300,7 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         "owner_crash + stale_incarnation_fence + dedup_payload_conflict",
         "rerouted=node-c,epoch=2,inc=3,dedup_exact=true,stale_denied=true,conflict_denied=true",
         "rerouted_to_c && exact_once_dedup && stale_fence_denied && conflict_denied",
-        r2_dup.deduplicated && stale_fence_err.is_err() && conflict_err.is_err(),
+        r2_dup.deduplicated && is_stale_fence_denied && is_conflict_denied,
     )?;
     Ok(())
 }
@@ -297,9 +309,11 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
 fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail_closed() -> TestResult<()> {
     // 1. Oversized URI namespace / key / logical_request_id bounds denied fail-closed.
     let long_ns = format!("actor://{}/k", "a".repeat(MAX_ACTOR_NAMESPACE_BYTES + 1));
-    assert!(ActorUri::parse(&long_ns).is_err(), "oversized namespace must deny");
+    let is_long_ns_denied = matches!(ActorUri::parse(&long_ns), Err(ActorMeshIssue::MalformedNamespace));
+    assert!(is_long_ns_denied, "oversized namespace must deny with MalformedNamespace");
     let long_key = format!("actor://orders/{}", "k".repeat(MAX_ACTOR_URI_KEY_BYTES + 1));
-    assert!(ActorUri::parse(&long_key).is_err(), "oversized key must deny");
+    let is_long_key_denied = matches!(ActorUri::parse(&long_key), Err(ActorMeshIssue::MalformedKey));
+    assert!(is_long_key_denied, "oversized key must deny with MalformedKey");
 
     let uri_poison = "actor://orders/poison-case";
     let mut router = setup_router(uri_poison)?;
@@ -318,7 +332,11 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         &mut handler,
         &mut transport,
     );
-    assert!(req_bound_err.is_err(), "oversized logical_request_id must deny fail-closed");
+    let is_req_bound_denied = matches!(
+        req_bound_err,
+        Err(ClusterRouterError::InvalidActorUri { ref reason, .. }) if reason == ActorMeshIssue::MalformedLogicalRequestId.code()
+    );
+    assert!(is_req_bound_denied, "expected MalformedLogicalRequestId denial, got {req_bound_err:?}");
 
     // 2. Uncommitted advisory placement MUST be denied fail-closed.
     let advisory_placement = CommittedActorPlacement {
@@ -335,7 +353,8 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         },
     };
     let advisory_err = router.admit_committed_actor_placement(advisory_placement, Vec::new(), 1);
-    assert!(advisory_err.is_err(), "advisory gossip placement must deny fail-closed");
+    let is_advisory_denied = matches!(advisory_err, Err(ClusterRouterError::UncommittedAdvisoryPlacement { .. }));
+    assert!(is_advisory_denied, "expected UncommittedAdvisoryPlacement, got {advisory_err:?}");
 
     // 3. Oversized payload envelope (> MAX_ACTOR_ENVELOPE_BYTES) quarantines with budget capsule.
     let uri_over = "actor://orders/oversized-env";
@@ -392,7 +411,8 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         &mut handler,
         &mut transport,
     );
-    assert!(matches!(blocked_after, Err(ClusterRouterError::ActorQuarantined { .. })));
+    let is_blocked_after = matches!(blocked_after, Err(ClusterRouterError::ActorQuarantined { .. }));
+    assert!(is_blocked_after, "expected ActorQuarantined after poison trap, got {blocked_after:?}");
 
     // 5. Replay divergence during failover emits replay-divergence quarantine capsule.
     let uri_div = "actor://orders/divergence";
@@ -438,12 +458,14 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         "max_envelope_bytes=4096",
         "oversized_uri + oversized_req_id + advisory_placement + oversized_payload + poison_message + replay_divergence",
         "all_6_planted_negatives_denied_fail_closed_with_quarantine_capsules",
-        "req_bound_err && advisory_err && over_quarantined && poison_quarantined && blocked_after && div_quarantined",
-        req_bound_err.is_err()
-            && advisory_err.is_err()
+        "long_ns_denied && long_key_denied && req_bound_denied && advisory_denied && over_quarantined && poison_quarantined && blocked_after && div_quarantined",
+        is_long_ns_denied
+            && is_long_key_denied
+            && is_req_bound_denied
+            && is_advisory_denied
             && over_quarantined
             && poison_quarantined
-            && blocked_after.is_err()
+            && is_blocked_after
             && div_quarantined,
     )?;
     Ok(())

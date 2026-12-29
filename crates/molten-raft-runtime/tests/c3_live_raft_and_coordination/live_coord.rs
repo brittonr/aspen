@@ -18,6 +18,7 @@ use molten_raft_runtime::LocalOnlyCoordinationBackend;
 use molten_raft_runtime::MeshRelayPolicy;
 use molten_raft_runtime::RaftNodeConfig;
 use molten_raft_runtime::ReplicatedCoordinationBackend;
+use molten_raft_runtime::RuntimeError;
 use molten_raft_runtime::labeled_ref;
 use molten_raft_runtime::molten_raft_core::model::ReadMode;
 use tempfile::TempDir;
@@ -150,7 +151,8 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
 
     // Planted negative: ReadMode::Lease MUST deny fail-closed.
     let lease_err = node_a.read(labeled_ref("mp-read", "lease-deny"), ReadMode::Lease, timeout).await;
-    assert!(matches!(lease_err, Err(CoordinationBackendError::LeaseReadDenied { .. })));
+    let is_lease_denied = matches!(lease_err, Err(CoordinationBackendError::LeaseReadDenied { .. }));
+    assert!(is_lease_denied, "expected LeaseReadDenied, got {lease_err:?}");
 
     // 2. SIGKILL distinct child process C -> surviving 2-of-3 quorum still commits & serves
     //    linearizable reads.
@@ -203,10 +205,9 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
             timeout,
         )
         .await;
-    assert!(matches!(
-        stale_err,
-        Err(CoordinationBackendError::Denied(CoordinationDenial::StaleFenceToken { .. }))
-    ));
+    let is_stale_fence_denied =
+        matches!(stale_err, Err(CoordinationBackendError::Denied(CoordinationDenial::StaleFenceToken { .. })));
+    assert!(is_stale_fence_denied, "expected StaleFenceToken, got {stale_err:?}");
 
     // 3. Planted negative (quorum loss): SIGKILL child process B -> only 1-of-3 alive; both write
     //    commit AND linearizable read MUST refuse/fail-closed without quorum!
@@ -224,11 +225,23 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
             short_timeout,
         )
         .await;
-    assert!(write_no_quorum.is_err(), "write without quorum must fail closed");
+    let is_no_quorum_write_refused = matches!(
+        write_no_quorum,
+        Err(CoordinationBackendError::Runtime(
+            RuntimeError::Timeout(_) | RuntimeError::QuorumUnavailable { .. } | RuntimeError::LeadershipLost { .. }
+        ))
+    );
+    assert!(is_no_quorum_write_refused, "expected quorum-loss write refusal, got {write_no_quorum:?}");
 
     let read_no_quorum =
         node_a.read(labeled_ref("mp-read", "no-quorum-linear"), ReadMode::Linearizable, short_timeout).await;
-    assert!(read_no_quorum.is_err(), "linearizable read without quorum must fail closed");
+    let is_no_quorum_read_refused = matches!(
+        read_no_quorum,
+        Err(CoordinationBackendError::Runtime(
+            RuntimeError::Timeout(_) | RuntimeError::QuorumUnavailable { .. } | RuntimeError::LeadershipLost { .. }
+        ))
+    );
+    assert!(is_no_quorum_read_refused, "expected quorum-loss linearizable read refusal, got {read_no_quorum:?}");
 
     node_a.shutdown().await;
 
@@ -243,14 +256,14 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
         }),
         planted_fault: "lease_read + sigkill_1_peer + stale_fence + sigkill_2nd_peer_quorum_loss",
         observed_outcome: serde_json::json!({
-            "lease_denied": lease_err.is_err(),
+            "lease_denied": is_lease_denied,
             "two_of_three_linearizable_ok": linear.snapshot.locks.contains_key("k-mp"),
-            "stale_fence_rejected": stale_err.is_err(),
-            "no_quorum_write_refused": write_no_quorum.is_err(),
-            "no_quorum_linear_read_refused": read_no_quorum.is_err(),
+            "stale_fence_rejected": is_stale_fence_denied,
+            "no_quorum_write_refused": is_no_quorum_write_refused,
+            "no_quorum_linear_read_refused": is_no_quorum_read_refused,
         }),
         pass_predicate: "distinct_pids && lease_denied && two_of_three_ok && stale_fence_rejected && quorum_loss_refused",
-        passed: lease_err.is_err() && stale_err.is_err() && write_no_quorum.is_err() && read_no_quorum.is_err(),
+        passed: is_lease_denied && is_stale_fence_denied && is_no_quorum_write_refused && is_no_quorum_read_refused,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())
@@ -363,21 +376,19 @@ async fn live_raft_leader_kill_failover_advances_term_and_denies_local_only_line
             timeout,
         )
         .await;
-    assert!(matches!(
-        stale_job,
-        Err(CoordinationBackendError::Denied(CoordinationDenial::StaleFenceToken { .. }))
-    ));
+    let is_stale_job_denied =
+        matches!(stale_job, Err(CoordinationBackendError::Denied(CoordinationDenial::StaleFenceToken { .. })));
+    assert!(is_stale_job_denied, "expected StaleFenceToken on job stage advance, got {stale_job:?}");
 
     // Local-only coordination backend denies both Linearizable and Lease fail-closed.
     let local = LocalOnlyCoordinationBackend::new();
-    assert!(matches!(
+    let is_local_linear_denied = matches!(
         local.read_with_raft_mode(ReadMode::Linearizable),
         Err(CoordinationBackendError::LinearizableDeniedInLocalOnlyMode { .. })
-    ));
-    assert!(matches!(
-        local.read_with_raft_mode(ReadMode::Lease),
-        Err(CoordinationBackendError::LeaseReadDenied { .. })
-    ));
+    );
+    let is_local_lease_denied =
+        matches!(local.read_with_raft_mode(ReadMode::Lease), Err(CoordinationBackendError::LeaseReadDenied { .. }));
+    assert!(is_local_linear_denied && is_local_lease_denied);
 
     for slot in &mut cluster {
         if let Some(node) = slot.take() {
@@ -393,10 +404,15 @@ async fn live_raft_leader_kill_failover_advances_term_and_denies_local_only_line
         observed_outcome: serde_json::json!({
             "new_leader_idx": new_leader_idx,
             "term_after": term_after,
-            "stale_job_rejected": stale_job.is_err(),
+            "stale_job_rejected": is_stale_job_denied,
+            "local_only_denied": is_local_linear_denied && is_local_lease_denied,
         }),
-        pass_predicate: "new_leader_idx != leader_idx && term_after > term_before && stale_job_rejected",
-        passed: new_leader_idx != leader_idx && term_after > term_before && stale_job.is_err(),
+        pass_predicate: "new_leader_idx != leader_idx && term_after > term_before && stale_job_rejected && local_only_denied",
+        passed: new_leader_idx != leader_idx
+            && term_after > term_before
+            && is_stale_job_denied
+            && is_local_linear_denied
+            && is_local_lease_denied,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())

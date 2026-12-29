@@ -295,7 +295,8 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
     })?;
     forged.auth_tag = b3_ref("forged-mac")?;
     let forged_err = provider.ingest_probe(&forged, 110);
-    assert!(matches!(forged_err, Err(LiveMeshError::UnauthenticatedProbe { .. })));
+    let is_forged_denied = matches!(forged_err, Err(LiveMeshError::UnauthenticatedProbe { .. }));
+    assert!(is_forged_denied, "expected UnauthenticatedProbe for forged MAC, got {forged_err:?}");
 
     // 2. Unregistered rogue peer join intent denied.
     let rogue = sign_peer_probe(
@@ -311,13 +312,15 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
     )
     .map_err(|e| e.to_string())?;
     let rogue_err = provider.ingest_probe(&rogue, 110);
-    assert!(matches!(rogue_err, Err(LiveMeshError::UnauthenticatedProbe { .. })));
+    let is_rogue_denied = matches!(rogue_err, Err(LiveMeshError::UnauthenticatedProbe { .. }));
+    assert!(is_rogue_denied, "expected UnauthenticatedProbe for rogue join, got {rogue_err:?}");
 
     // 3. Revoked peer probe denied.
     provider.auth_registry_mut().revoke_peer("node-c");
     let revoked = signed_probe("node-c", 115, PeerProbeKind::DrainIntent)?;
     let revoked_err = provider.ingest_probe(&revoked, 115);
-    assert!(matches!(revoked_err, Err(LiveMeshError::RevokedPeer { .. })));
+    let is_revoked_denied = matches!(revoked_err, Err(LiveMeshError::RevokedPeer { .. }));
+    assert!(is_revoked_denied, "expected RevokedPeer, got {revoked_err:?}");
     assert_eq!(provider.rejected_probe_count(), 3);
     assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
 
@@ -331,11 +334,13 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
         )
         .map_err(|e| e.to_string())?;
     let adv_err = provider.authorize_placement_from_advisory(&advisory);
-    assert!(matches!(adv_err, Err(LiveMeshError::UncommittedAdvisoryObservation { .. })));
+    let is_advisory_denied = matches!(adv_err, Err(LiveMeshError::UncommittedAdvisoryObservation { .. }));
+    assert!(is_advisory_denied, "expected UncommittedAdvisoryObservation, got {adv_err:?}");
 
     // 5. Uncommitted future epoch & invalid zero-term Raft commit proof deny fail-closed.
     let future_err = provider.authorize_placement(&req, 2);
-    assert!(matches!(future_err, Err(LiveMeshError::NonMonotonicEpoch { .. })));
+    let is_future_denied = matches!(future_err, Err(LiveMeshError::NonMonotonicEpoch { .. }));
+    assert!(is_future_denied, "expected NonMonotonicEpoch, got {future_err:?}");
     let drain_prop = provider
         .ingest_probe(&signed_probe("node-b", 125, PeerProbeKind::DrainIntent)?, 125)
         .map_err(|e| e.to_string())?
@@ -351,7 +356,8 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
         proposal_digest_ref: drain_prop.proposal_digest_ref.clone(),
     };
     let bad_proof_err = provider.commit_raft_epoch(&drain_prop, bad_proof, 125);
-    assert!(matches!(bad_proof_err, Err(LiveMeshError::InvalidCommitProof { .. })));
+    let is_bad_proof_denied = matches!(bad_proof_err, Err(LiveMeshError::InvalidCommitProof { .. }));
+    assert!(is_bad_proof_denied, "expected InvalidCommitProof, got {bad_proof_err:?}");
     assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
 
     let _ = emit_receipt(
@@ -359,13 +365,13 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
         "epoch=1,admitted={node-a,node-b,node-c}",
         "forged_mac + rogue_join + revoked_peer + uncommitted_advisory + future_epoch + zero_term_proof",
         "rejected_probes=3,epoch_unchanged=1,all_6_negatives_denied",
-        "forged_err && rogue_err && revoked_err && adv_err && future_err && bad_proof_err && epoch == 1",
-        forged_err.is_err()
-            && rogue_err.is_err()
-            && revoked_err.is_err()
-            && adv_err.is_err()
-            && future_err.is_err()
-            && bad_proof_err.is_err()
+        "forged_denied && rogue_denied && revoked_denied && advisory_denied && future_denied && bad_proof_denied && epoch == 1",
+        is_forged_denied
+            && is_rogue_denied
+            && is_revoked_denied
+            && is_advisory_denied
+            && is_future_denied
+            && is_bad_proof_denied
             && provider.authoritative_epoch().membership_epoch == 1,
     )?;
     Ok(())

@@ -15,6 +15,7 @@ use molten_raft_runtime::MultiRaftRuntimeError;
 use molten_raft_runtime::ReconfigAuthorization;
 use molten_raft_runtime::ScopedWireFrame;
 use molten_raft_runtime::labeled_ref;
+use molten_raft_runtime::molten_raft_core::denial::ReplicaError;
 use molten_raft_runtime::molten_raft_core::model::Message;
 use molten_raft_runtime::molten_raft_core::model::RaftEngineProfile;
 use molten_raft_runtime::molten_raft_core::model::ReadMode;
@@ -25,6 +26,7 @@ use molten_raft_runtime::molten_raft_core::model::ReplicaEvent;
 use molten_raft_runtime::molten_raft_core::model::ReplicaMessageEnvelope;
 use molten_raft_runtime::molten_raft_core::model::ReplicaRejoin;
 use molten_raft_runtime::molten_raft_core::model::StaticVoterCount;
+use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftError;
 use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId;
 use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey;
 use molten_raft_runtime::molten_raft_core::reconfig::CommittedRemovalAttestation;
@@ -58,7 +60,8 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
     let auth = auth_for(group_id);
     let mut hosts = build_dynamic_cluster(group_id, &[NODE_A, NODE_B, NODE_C])?;
 
-    // Planted negative 1: premature reconfig before current-term commit barrier MUST deny.
+    // Planted negative 1: premature reconfig before current-term commit barrier MUST deny with the
+    // exact current-term commit barrier error (not an election or auth error).
     elect_leader(&mut hosts, group_id, NODE_A, false)?;
     let premature = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
@@ -66,7 +69,13 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         ConfigChange::AddLearner(NODE_D.to_owned()),
         &auth,
     );
-    assert!(premature.is_err(), "premature reconfig before current-term commit must deny");
+    let is_premature_denied = matches!(
+        premature,
+        Err(MultiRaftRuntimeError::Router(MultiRaftError::Replica(ReplicaError::Denied(
+            "dynamic Raft leader must commit an entry in its current term before proposing a membership change"
+        ))))
+    );
+    assert!(is_premature_denied, "expected current-term commit barrier denial, got {premature:?}");
 
     // Planted negative 2: unauthorized wrong-group capability MUST deny.
     let bad_auth = ReconfigAuthorization {
@@ -80,7 +89,8 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         ConfigChange::AddLearner(NODE_D.to_owned()),
         &bad_auth,
     );
-    assert!(matches!(unauth, Err(MultiRaftRuntimeError::UnauthorizedReconfig { .. })));
+    let is_unauth_denied = matches!(unauth, Err(MultiRaftRuntimeError::UnauthorizedReconfig { .. }));
+    assert!(is_unauth_denied, "expected UnauthorizedReconfig, got {unauth:?}");
 
     // Commit current-term no-op + workload command.
     step_heartbeat(&mut hosts, group_id, NODE_A)?;
@@ -92,8 +102,9 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
     deliver_all(&mut hosts, cmd.outbound_frames)?;
     step_heartbeat(&mut hosts, group_id, NODE_A)?;
 
-    // Planted negative 3: zero-term AppendEntries errors fail-closed, and after advancing to term >= 2,
-    // stale nonzero term=1 AppendEntries receives AppendResponse { success: false, term: current_term }
+    // Planted negative 3: zero-term AppendEntries errors fail-closed with the exact term-zero
+    // denial, and after advancing to term >= 2 via TransferLeadership, stale nonzero term=1
+    // AppendEntries receives AppendResponse { success: false, term: current_term }
     // without mutating log or term.
     let zero_term_state = hosts.get(NODE_A).and_then(|h| h.group_state(group_id)).ok_or("missing A state")?;
     let zero_frame = ScopedWireFrame {
@@ -119,7 +130,14 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         snapshot_config: None,
         snapshot_bytes: None,
     };
-    assert!(hosts.get_mut(NODE_A).ok_or("missing A")?.deliver_scoped_frame(zero_frame).is_err());
+    let zero_term_res = hosts.get_mut(NODE_A).ok_or("missing A")?.deliver_scoped_frame(zero_frame);
+    let is_zero_term_denied = matches!(
+        zero_term_res,
+        Err(MultiRaftRuntimeError::Router(MultiRaftError::Replica(ReplicaError::Denied(
+            "Raft protocol message cannot use term zero"
+        ))))
+    );
+    assert!(is_zero_term_denied, "expected term-zero denial, got {zero_term_res:?}");
 
     // Transfer leadership NODE_A -> NODE_B -> NODE_A via Raft §3.10 TimeoutNow so current_term >= 2.
     let xfer_ab = hosts
@@ -193,7 +211,13 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         ConfigChange::AddLearner(NODE_E.to_owned()),
         &auth,
     );
-    assert!(overlap.is_err(), "overlapping uncommitted config change must deny");
+    let is_overlap_denied = matches!(
+        overlap,
+        Err(MultiRaftRuntimeError::Router(MultiRaftError::Replica(ReplicaError::Denied(
+            "dynamic Raft allows at most one uncommitted configuration change in flight"
+        ))))
+    );
+    assert!(is_overlap_denied, "expected overlapping uncommitted config denial, got {overlap:?}");
     deliver_all(&mut hosts, step_add_d.outbound_frames)?;
     step_heartbeat(&mut hosts, group_id, NODE_A)?;
 
@@ -203,7 +227,8 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         ConfigChange::PromoteVoter(NODE_D.to_owned()),
         &auth,
     );
-    assert!(matches!(early_promote, Err(MultiRaftRuntimeError::LearnerNotCaughtUp { .. })));
+    let is_early_promote_denied = matches!(early_promote, Err(MultiRaftRuntimeError::LearnerNotCaughtUp { .. }));
+    assert!(is_early_promote_denied, "expected LearnerNotCaughtUp, got {early_promote:?}");
 
     let _ = hosts
         .get_mut(NODE_A)
@@ -330,26 +355,45 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
             .get_mut(NODE_A)
             .ok_or("missing A")?
             .read_index(group_id, labeled_ref("r", "lease"), ReadMode::Lease);
-    assert!(matches!(
+    let is_lease_denied = matches!(
         lease_err,
         Err(MultiRaftRuntimeError::UnsupportedReadMode {
             mode: ReadMode::Lease,
             ..
         })
-    ));
+    );
+    assert!(is_lease_denied, "expected UnsupportedReadMode(Lease), got {lease_err:?}");
 
     let receipt = C3LiveReceipt {
         schema: RECEIPT_SCHEMA,
         scenario: "dynamic_3_4_5_4_3_reconfig_restart_and_negative_controls",
-        initial_state: serde_json::json!({"initial_voters": 3, "group": "control-plane"}),
-        planted_fault: "premature_reconfig + unauthorized_reconfig + stale_term_append + overlap_reconfig + early_promote + corrupt_snapshot + lease_read",
+        initial_state: serde_json::json!({
+            "initial_voters": 3,
+            "group": "control-plane",
+            "driver": "in-process-multiraft-redb",
+        }),
+        planted_fault: "premature_reconfig + unauthorized_reconfig + zero_term_append + stale_term_append + overlap_reconfig + early_promote + corrupt_snapshot + lease_read",
         observed_outcome: serde_json::json!({
             "distinct_config_refs": distinct_refs.len(),
             "recovered_d_config_epoch": summary_d.config_epoch,
+            "premature_barrier_denied": is_premature_denied,
+            "unauthorized_denied": is_unauth_denied,
+            "zero_term_denied": is_zero_term_denied,
             "stale_term_rejected": rejected_stale,
+            "overlap_denied": is_overlap_denied,
+            "early_promote_denied": is_early_promote_denied,
+            "lease_denied": is_lease_denied,
         }),
-        pass_predicate: "distinct_config_refs == 6 && recovered_d_config_epoch == expected && all_negatives_denied",
-        passed: distinct_refs.len() == 6 && summary_d.config_epoch == expected_d_epoch && rejected_stale,
+        pass_predicate: "distinct_config_refs == 6 && recovered_d_config_epoch == expected && all_typed_negatives_denied",
+        passed: distinct_refs.len() == 6
+            && summary_d.config_epoch == expected_d_epoch
+            && is_premature_denied
+            && is_unauth_denied
+            && is_zero_term_denied
+            && rejected_stale
+            && is_overlap_denied
+            && is_early_promote_denied
+            && is_lease_denied,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())
@@ -373,7 +417,14 @@ fn mixed_profile_denial_and_dynamic_disk_loss_rebuild_proven_vs_unproven_subset(
         ConfigChange::AddLearner(NODE_D.to_owned()),
         &auth_for(MultiRaftGroupId::ControlPlane),
     );
-    assert!(matches!(static_reconfig, Err(MultiRaftRuntimeError::StaticProfileForbidsDynamicOp { .. })));
+    let is_static_reconfig_denied = matches!(
+        static_reconfig,
+        Err(MultiRaftRuntimeError::StaticProfileForbidsDynamicOp {
+            group_id: MultiRaftGroupId::ControlPlane,
+            profile: RaftEngineProfile::Static(StaticVoterCount::Three),
+        })
+    );
+    assert!(is_static_reconfig_denied, "expected StaticProfileForbidsDynamicOp, got {static_reconfig:?}");
 
     // 2. Dynamic disk-loss rebuild: unproven subset proof denies fail-closed; proven quorum removal
     //    advances C_auth & fences strictly at max+1.
@@ -464,7 +515,11 @@ fn mixed_profile_denial_and_dynamic_disk_loss_rebuild_proven_vs_unproven_subset(
         },
         &MoltenRaftIdentity,
     );
-    assert!(subset_denied.is_err(), "unproven 2-of-4 subset removal proof must deny fail-closed");
+    let is_subset_denied = matches!(
+        subset_denied,
+        Err(ReplicaError::Denied("cannot advance C_auth past removed voter without proven committed removal"))
+    );
+    assert!(is_subset_denied, "expected unproven committed removal denial, got {subset_denied:?}");
 
     let valid_proof = CommittedRemovalProof::QuorumReports {
         removed_voter: NODE_A.to_owned(),
@@ -504,15 +559,15 @@ fn mixed_profile_denial_and_dynamic_disk_loss_rebuild_proven_vs_unproven_subset(
     let receipt = C3LiveReceipt {
         schema: RECEIPT_SCHEMA,
         scenario: "mixed_profile_denial_and_dynamic_disk_loss_rebuild",
-        initial_state: serde_json::json!({"c_auth_voters": 4, "reported_max_term": 5}),
+        initial_state: serde_json::json!({"c_auth_voters": 4, "reported_max_term": 5, "driver": "in-process-multiraft-redb"}),
         planted_fault: "static_dynamic_reconfig + unproven_subset_removal_proof",
         observed_outcome: serde_json::json!({
-            "static_reconfig_denied": static_reconfig.is_err(),
-            "unproven_subset_denied": subset_denied.is_err(),
+            "static_reconfig_denied": is_static_reconfig_denied,
+            "unproven_subset_denied": is_subset_denied,
             "proven_removal_fence_term": fence_term,
         }),
         pass_predicate: "static_reconfig_denied && unproven_subset_denied && proven_removal_fence_term == 6",
-        passed: static_reconfig.is_err() && subset_denied.is_err() && fence_term == 6,
+        passed: is_static_reconfig_denied && is_subset_denied && fence_term == 6,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())
