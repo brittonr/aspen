@@ -210,8 +210,8 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
         }
         molten_preserves_shell::required_content_ref_string(&fields[2], "replay receipt")
             .map_err(|error| error.to_string())?;
-        let left = validate(&molten_preserves_shell::value_to_iovalue(&fields[0]), Kind::Execution, &profiles[..1])?;
-        let right = validate(&molten_preserves_shell::value_to_iovalue(&fields[1]), Kind::Execution, &profiles[1..])?;
+        let left = validate_leaf(&molten_preserves_shell::value_to_iovalue(&fields[0]), Kind::Execution, profiles[0])?;
+        let right = validate_leaf(&molten_preserves_shell::value_to_iovalue(&fields[1]), Kind::Execution, profiles[1])?;
         if left.0 != right.0 {
             return Err("replay fixture identities differ".into());
         }
@@ -220,6 +220,10 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
     if profiles.len() != 1 {
         return Err("one expected profile required".into());
     }
+    validate_leaf(value, kind, profiles[0])
+}
+
+fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str) -> Result<(String, bool), String> {
     let (label, arity, profile_index, passed_index, production_index) = match kind {
         Kind::Execution => (EXECUTION_SCHEMA, 25, 5, 13, 23),
         Kind::AdmissionDenial => ("molten-spacewasm-fixture-admission-status-v1", 15, 4, 10, 13),
@@ -229,7 +233,7 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
         molten_preserves_shell::simple_record_fields(value, label, arity).map_err(|error| error.to_string())?;
     if fields[0].as_string().as_deref() != Some(profile::ID)
         || fields[1].as_string().as_deref() != Some(profile::REVISION)
-        || fields[profile_index].as_string().as_deref() != Some(profiles[0])
+        || fields[profile_index].as_string().as_deref() != Some(expected_profile)
     {
         return Err("status profile or source cohort mismatch".into());
     }

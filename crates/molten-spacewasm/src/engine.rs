@@ -81,16 +81,22 @@ impl Engine {
         if molten_preserves_shell::content_ref_from_bytes(bytes) != start.plan.artifact_ref {
             return Err(continuation::Failure::Denied("artifact changed after admission".into()));
         }
-        let budget = allocation::Budget::enter(limits.allocation_bytes as usize)
+        let allocation_bytes = usize::try_from(limits.allocation_bytes)
+            .map_err(|_| continuation::Failure::Allocation("allocation-limit-overflow".into()))?;
+        let budget = allocation::Budget::enter(allocation_bytes)
             .map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
-        budget
-            .limit_ir(limits.ir_bytes as usize)
+        let ir_bytes = usize::try_from(limits.ir_bytes)
             .map_err(|_| continuation::Failure::Allocation("IR-allocation-bound".into()))?;
+        budget
+            .limit_ir(ir_bytes)
+            .map_err(|_| continuation::Failure::Allocation("IR-allocation-bound".into()))?;
+        let hostcall_bytes = usize::try_from(limits.hostcall_bytes)
+            .map_err(|_| continuation::Failure::Allocation("hostcall-limit-overflow".into()))?;
         let shared = rc::Rc::new(host::Shared {
             binding: start.binding.clone(),
             current: start.current,
             port: start.host,
-            limit: limits.hostcall_bytes as usize,
+            limit: hostcall_bytes,
             calls: cell::RefCell::new(Vec::new()),
             failure: cell::RefCell::new(None),
             pending: cell::Cell::new(None),
@@ -99,7 +105,11 @@ impl Engine {
         let mut store =
             ::spacewasm::Store::new(1, [host]).map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
         let mut builder = ::spacewasm::CodeBuilder::<128>::new();
-        let allocator = ::spacewasm::Rc::new(allocation::GuestAllocator::new(limits.memory_pages as usize * 65536))
+        let memory_bytes = usize::try_from(limits.memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(65536))
+            .ok_or_else(|| continuation::Failure::Allocation("guest-memory-limit-overflow".into()))?;
+        let allocator = ::spacewasm::Rc::new(allocation::GuestAllocator::new(memory_bytes))
             .map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?
             .into_wasm_memory_allocator();
         let mut stream = stream::BorrowedStream::new(bytes, 1024)
@@ -120,16 +130,12 @@ impl Engine {
             return Err(continuation::Failure::Denied("IR bound".into()));
         }
         store.push_module(module);
-        let mut state = store
-            .allocate(limits.stack_bytes as usize / 4)
-            .map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
-        machine::invoke(
-            &mut state,
-            "molten_alloc",
-            &[::spacewasm::Value::I32(start.input.len() as i32)],
-            limits.stack_bytes as usize,
-        )
-        .map_err(continuation::Failure::Denied)?;
+        let stack_bytes = usize::try_from(limits.stack_bytes)
+            .map_err(|_| continuation::Failure::Allocation("stack-limit-overflow".into()))?;
+        let mut state =
+            store.allocate(stack_bytes / 4).map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
+        machine::invoke(&mut state, "molten_alloc", &[::spacewasm::Value::I32(start.input.len() as i32)], stack_bytes)
+            .map_err(continuation::Failure::Denied)?;
         let machine = Some(machine::Machine::capture(state));
         drop(stream);
         let mut engine = Self {
@@ -289,7 +295,8 @@ impl Engine {
         let (next, name, args) = match self.phase {
             Phase::Allocate => {
                 self.input_ptr = value.ok_or(continuation::Failure::Memory)?.read_32();
-                memory.store(self.input_ptr as usize, &self.input).map_err(|_| continuation::Failure::Memory)?;
+                let input_offset = usize::try_from(self.input_ptr).map_err(|_| continuation::Failure::Memory)?;
+                memory.store(input_offset, &self.input).map_err(|_| continuation::Failure::Memory)?;
                 (Phase::Run, "molten_run", vec![
                     ::spacewasm::Value::I32(self.input_ptr as i32),
                     ::spacewasm::Value::I32(self.input.len() as i32),
@@ -297,12 +304,14 @@ impl Engine {
             }
             Phase::Run => {
                 let packed = value.ok_or(continuation::Failure::Memory)?.read_64();
-                self.output_ptr = (packed >> 32) as u32;
-                let length = (packed & 0xffff_ffff) as usize;
-                if length as u64 > self.plan.profile.limits.output_bytes {
+                self.output_ptr = u32::try_from(packed >> 32).map_err(|_| continuation::Failure::Memory)?;
+                let length_u32 = u32::try_from(packed & 0xffff_ffff).map_err(|_| continuation::Failure::Memory)?;
+                if u64::from(length_u32) > self.plan.profile.limits.output_bytes {
                     return Err(continuation::Failure::Memory);
                 }
-                let bytes = memory.load(self.output_ptr as usize, length).map_err(|_| continuation::Failure::Memory)?;
+                let length = usize::try_from(length_u32).map_err(|_| continuation::Failure::Memory)?;
+                let output_offset = usize::try_from(self.output_ptr).map_err(|_| continuation::Failure::Memory)?;
+                let bytes = memory.load(output_offset, length).map_err(|_| continuation::Failure::Memory)?;
                 let mut captured = Vec::new();
                 captured
                     .try_reserve_exact(length)
@@ -337,8 +346,9 @@ impl Engine {
                 return Ok(self.terminate(None));
             }
         };
-        machine::invoke(&mut state, name, &args, self.plan.profile.limits.stack_bytes as usize)
-            .map_err(continuation::Failure::Denied)?;
+        let stack_bytes = usize::try_from(self.plan.profile.limits.stack_bytes)
+            .map_err(|_| continuation::Failure::Allocation("stack-limit-overflow".into()))?;
+        machine::invoke(&mut state, name, &args, stack_bytes).map_err(continuation::Failure::Denied)?;
         self.machine = Some(machine::Machine::capture(state));
         self.phase = next;
         self.check_retention()?;

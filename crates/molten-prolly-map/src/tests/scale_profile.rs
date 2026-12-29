@@ -40,7 +40,7 @@ fn measure_partitioned(store: &mut LocalProllyBlockStore, profile: &ProllyProfil
     let mut mid_shard_root: Option<PublishedProllyRoot> = None;
     let mut mid_shard_snapshot: Option<MapSnapshot> = None;
     let mid_global_index = total_entries / 2;
-    let mid_shard_idx = mid_global_index / shard_cap;
+    let mid_shard_idx = mid_global_index.checked_div(shard_cap).expect("non-zero shard_cap");
 
     for shard in 0..shard_count {
         let start = shard * shard_cap;
@@ -110,7 +110,8 @@ fn measure_partitioned(store: &mut LocalProllyBlockStore, profile: &ProllyProfil
     let shard_len = ((mid_shard_idx + 1) * shard_cap).min(total_entries) - shard_start;
     let lookup_start = Instant::now();
     for sample in 0..POINT_LOOKUP_SAMPLES {
-        let idx = shard_start + (sample * 17) % shard_len;
+        let offset = (sample * 17).checked_rem(shard_len).expect("non-zero shard_len");
+        let idx = shard_start + offset;
         let key = format!("rec:{idx:08}").into_bytes();
         let found = point_read(profile, &loaded.snapshot, &key).expect("point read").expect("entry present");
         if idx == mid_global_index {

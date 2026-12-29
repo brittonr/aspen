@@ -176,8 +176,9 @@ impl PortableActorSnapshotV1 {
                 limit: capped_pages,
             });
         }
-        let expected_len = (self.linear_memory_pages as usize)
-            .checked_mul(WASM_PAGE_SIZE_BYTES)
+        let expected_len = usize::try_from(self.linear_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
             .ok_or_else(|| WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
         if self.linear_memory.len() != expected_len {
             return Err(WasmtimeHostError::InvalidSnapshot(format!(

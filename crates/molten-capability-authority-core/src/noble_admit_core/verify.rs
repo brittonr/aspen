@@ -181,7 +181,7 @@ pub fn inspect_legacy_json_audit_only(raw_bytes: &[u8]) -> LegacyAuditDiagnostic
             trimmed.starts_with('{') && trimmed.ends_with('}')
         })
         .unwrap_or(false);
-    let byte_len = u64::try_from(raw_bytes.len()).unwrap_or(u64::MAX);
+    let byte_len = raw_bytes.len() as u64;
     LegacyAuditDiagnostic {
         is_admitted: false,
         raw_bytes_blake3: CanonicalBlake3Hex::of_bytes(raw_bytes),

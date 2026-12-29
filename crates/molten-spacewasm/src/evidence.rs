@@ -334,7 +334,7 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
         .map(|pair| {
             let upper = (pair[0] as char).to_digit(16).ok_or("invalid output hex")?;
             let lower = (pair[1] as char).to_digit(16).ok_or("invalid output hex")?;
-            Ok((upper * 16 + lower) as u8)
+            u8::try_from(upper * 16 + lower).map_err(|_| "invalid output hex".to_string())
         })
         .collect()
 }

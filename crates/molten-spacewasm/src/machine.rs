@@ -52,7 +52,9 @@ pub(crate) fn function(store: &::spacewasm::Store, name: &str) -> Result<::space
             module: ::spacewasm::ModuleRef(0),
             index,
         }),
-        _ => Err("ABI export must be module function".into()),
+        Some(::spacewasm::Ref::Host { .. } | ::spacewasm::Ref::Extern { .. }) | None => {
+            Err("ABI export must be module function".into())
+        }
     }
 }
 
@@ -63,7 +65,7 @@ pub(crate) fn invoke(
     stack_bytes: usize,
 ) -> Result<(), String> {
     let reference = function(state.store, name)?;
-    let function = &state.store.modules()[0].functions[reference.index as usize];
+    let function = &state.store.modules()[0].functions[usize::from(reference.index)];
     let argument_words: usize = args
         .iter()
         .map(|arg| match arg {

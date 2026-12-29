@@ -49,8 +49,9 @@ impl WasmtimeHostLimits {
     }
 
     pub(super) fn max_memory_bytes(&self) -> Result<usize, WasmtimeHostError> {
-        (self.max_memory_pages as usize)
-            .checked_mul(WASM_PAGE_SIZE_BYTES)
+        usize::try_from(self.max_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
             .ok_or_else(|| WasmtimeHostError::InvalidLimits("memory byte limit overflow".into()))
     }
 }

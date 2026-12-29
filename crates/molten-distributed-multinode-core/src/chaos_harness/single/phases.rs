@@ -14,7 +14,7 @@ impl ChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
         self.record_trace("place-actor", 1, 1, 0, 0);
-        let initial_writes = 3 + self.rng.next_range(3) as usize;
+        let initial_writes = 3 + self.rng.next_range(3);
         // Inject an asymmetric partition from current owner (node-b) to one follower (node-a)
         // so active replication packets hit the asymmetric link drop while remaining peers keep quorum.
         let asym_from = 1;
@@ -68,7 +68,7 @@ impl ChaosSim {
             self.record_ownership(1, 1);
         }
 
-        let failover_writes = 3 + self.rng.next_range(3) as usize;
+        let failover_writes = 3 + self.rng.next_range(3);
         for i in 0..failover_writes {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let cmd = format!("c2-cmd-{i}");
@@ -84,7 +84,7 @@ impl ChaosSim {
         let _ = stale_ok;
 
         let victim_idx = if self.nodes.len() == 5 {
-            3 + (self.rng.next_range(2) as usize) // node-d or node-e
+            if self.rng.next_range(2) == 0 { 3 } else { 4 } // node-d or node-e
         } else {
             0 // node-a
         };
@@ -129,7 +129,7 @@ impl ChaosSim {
         // Resend an already-committed command to verify zero duplicate side effects after failback.
         let _ = self.commit_on_owner(1, 3, "c2-cmd-0".into(), 100);
 
-        let failback_writes = 2 + self.rng.next_range(3) as usize;
+        let failback_writes = 2 + self.rng.next_range(3);
         for i in 0..failback_writes {
             let delta = (self.rng.next_range(19) as i64) + 1;
             let cmd = format!("b3-cmd-{i}");

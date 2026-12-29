@@ -14,29 +14,34 @@ pub struct BorrowedStream<'a> {
     position: usize,
     pointer: ptr::NonNull<u8>,
     capacity: u32,
+    capacity_bytes: usize,
+    layout: Option<alloc::Layout>,
     loaned: bool,
     poisoned: bool,
 }
 
 impl<'a> BorrowedStream<'a> {
     pub fn new(input: &'a [u8], chunk_size: usize) -> Result<Self, StreamError> {
-        if chunk_size == 0 || chunk_size > u32::MAX as usize {
+        if chunk_size == 0 || u32::try_from(chunk_size).is_err() {
             return Err(StreamError::InvalidChunkSize);
         }
-        let capacity = chunk_size.min(input.len()) as u32;
-        let pointer = if capacity == 0 {
-            ptr::NonNull::dangling()
+        let capacity_bytes = chunk_size.min(input.len());
+        let capacity = u32::try_from(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
+        let (pointer, layout) = if capacity == 0 {
+            (ptr::NonNull::dangling(), None)
         } else {
-            let layout = alloc::Layout::array::<u8>(capacity as usize).map_err(|_| StreamError::InvalidChunkSize)?;
+            let layout = alloc::Layout::array::<u8>(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
             let raw = unsafe { ::spacewasm::Allocator::alloc(&::spacewasm::GlobalAllocator, layout) }
                 .map_err(|_| StreamError::AllocationFailed)?;
-            ptr::NonNull::new(raw).ok_or(StreamError::AllocationFailed)?
+            (ptr::NonNull::new(raw).ok_or(StreamError::AllocationFailed)?, Some(layout))
         };
         Ok(Self {
             input,
             position: 0,
             pointer,
             capacity,
+            capacity_bytes,
+            layout,
             loaned: false,
             poisoned: false,
         })
@@ -48,10 +53,11 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         if self.loaned || self.poisoned {
             return Err(1);
         }
-        let count = (self.input.len() - self.position).min(self.capacity as usize);
+        let count = (self.input.len() - self.position).min(self.capacity_bytes);
         if count == 0 {
             return Ok(None);
         }
+        let len = u32::try_from(count).map_err(|_| 1u8)?;
         unsafe {
             ptr::copy_nonoverlapping(self.input.as_ptr().add(self.position), self.pointer.as_ptr(), count);
         }
@@ -60,7 +66,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         Ok(Some(::spacewasm::InnerVec {
             ptr: self.pointer.as_ptr(),
             capacity: self.capacity,
-            len: count as u32,
+            len,
         }))
     }
 
@@ -83,9 +89,8 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
 
 impl Drop for BorrowedStream<'_> {
     fn drop(&mut self) {
-        if self.capacity != 0 {
+        if let Some(layout) = self.layout {
             // The allocation is always owned here, even while NASA has its loan.
-            let layout = unsafe { alloc::Layout::from_size_align_unchecked(self.capacity as usize, 1) };
             unsafe {
                 ::spacewasm::Allocator::dealloc(&::spacewasm::GlobalAllocator, self.pointer.as_ptr(), layout);
             }

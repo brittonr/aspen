@@ -30,7 +30,7 @@ impl SplitMix64 {
         if upper_exclusive <= 1 {
             return 0;
         }
-        self.next_u64() % upper_exclusive
+        self.next_u64().checked_rem(upper_exclusive).unwrap_or_default()
     }
 
     pub fn chance_percent(&mut self, percent: u8) -> bool {

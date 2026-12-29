@@ -86,10 +86,12 @@ fn invoke(
     let [::spacewasm::Value::I32(ptr), ::spacewasm::Value::I32(len)] = args else {
         return Err(continuation::Failure::Trap("hostcall-signature".into()));
     };
-    if *ptr < 0 || *len < 0 || *len as usize > shared.limit {
+    let ptr = usize::try_from(*ptr).map_err(|_| continuation::Failure::Memory)?;
+    let len = usize::try_from(*len).map_err(|_| continuation::Failure::Memory)?;
+    if len > shared.limit {
         return Err(continuation::Failure::Memory);
     }
-    let bytes = state.memory.load(*ptr as usize, *len as usize).map_err(|_| continuation::Failure::Memory)?;
+    let bytes = state.memory.load(ptr, len).map_err(|_| continuation::Failure::Memory)?;
     let request = molten_preserves_shell::parse_canonical_bytes(bytes)
         .map_err(|_| continuation::Failure::Trap("noncanonical-hostcall-request".into()))?;
     if shared.current.current().map_err(continuation::Failure::Denied)? != shared.binding {

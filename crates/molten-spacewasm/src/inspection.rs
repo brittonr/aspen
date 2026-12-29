@@ -29,11 +29,17 @@ pub fn inspect(bytes: &[u8], profile: &super::profile::Profile) -> Result<Inspec
         observe(payload.map_err(parse_error)?, &mut surface)?;
     }
     validate_surface(&surface, profile)?;
+    let memory_maximum = surface.memories[0].maximum.ok_or("explicit bounded MVP memory maximum required")?;
+    let memory_pages = u32::try_from(memory_maximum).map_err(|_| "memory page maximum exceeds u32")?;
+    let table_elements = match surface.tables.first().and_then(|table| table.maximum) {
+        Some(maximum) => u32::try_from(maximum).map_err(|_| "table element maximum exceeds u32")?,
+        None => 0,
+    };
     Ok(Inspection {
         artifact_ref: format!("blake3:{}", blake3::hash(bytes).to_hex()),
         hostcalls: surface.hostcalls,
-        memory_pages: surface.memories[0].maximum.unwrap_or(0) as u32,
-        table_elements: surface.tables.first().and_then(|table| table.maximum).unwrap_or(0) as u32,
+        memory_pages,
+        table_elements,
     })
 }
 
@@ -142,7 +148,8 @@ fn export(
         if *kind != wasmparser::ExternalKind::Func {
             return Err(format!("wrong export kind {name}"));
         }
-        let ty = surface.functions.get(*index as usize).ok_or("function index out of bounds")?;
+        let func_index = usize::try_from(*index).map_err(|_| "function index out of bounds")?;
+        let ty = surface.functions.get(func_index).ok_or("function index out of bounds")?;
         signature(surface, *ty, params, results)
     } else if *kind == wasmparser::ExternalKind::Memory && *index == 0 {
         Ok(())
@@ -157,7 +164,8 @@ fn signature(
     params: &[wasmparser::ValType],
     results: &[wasmparser::ValType],
 ) -> Result<(), String> {
-    let ty = surface.types.get(index as usize).ok_or("type index out of bounds")?;
+    let type_index = usize::try_from(index).map_err(|_| "type index out of bounds")?;
+    let ty = surface.types.get(type_index).ok_or("type index out of bounds")?;
     if ty.params() != params || ty.results() != results {
         return Err("ABI function signature mismatch".into());
     }

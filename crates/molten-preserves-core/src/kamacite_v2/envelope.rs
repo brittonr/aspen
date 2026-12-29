@@ -115,7 +115,7 @@ impl VeinEnvelope {
         validate_non_empty_tag(domain_tag, "domain_tag")?;
 
         let payload_bytes = encode_canonical(&payload);
-        let payload_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes);
+        let payload_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes)?;
         let envelope_value = PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, vec![
             PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
             PackedValue::string(schema_id),
@@ -165,7 +165,7 @@ impl VeinEnvelope {
             CanonicalBlake3Hex::parse_bare(claimed_digest_raw).map_err(VeinEnvelopeError::InvalidPayloadDigest)?;
 
         let payload_bytes = encode_canonical(&payload);
-        let expected_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes);
+        let expected_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes)?;
         if !claimed_digest.ct_eq(&expected_digest) {
             return Err(VeinEnvelopeError::PayloadDigestMismatch {
                 expected: String::from(expected_digest.as_hex()),
@@ -262,17 +262,22 @@ fn validate_non_empty_tag(value: &str, field: &'static str) -> Result<(), VeinEn
 
 /// Computes the domain-separated payload digest over `(KAMACITE_PRESERVES_FORMAT_V2, schema_id,
 /// domain_tag, payload_canonical_bytes)` using length-prefixed framing.
-fn compute_payload_digest(schema_id: &str, domain_tag: &str, payload_canonical_bytes: &[u8]) -> CanonicalBlake3Hex {
+fn compute_payload_digest(
+    schema_id: &str,
+    domain_tag: &str,
+    payload_canonical_bytes: &[u8],
+) -> Result<CanonicalBlake3Hex, VeinEnvelopeError> {
     let mut hasher = blake3::Hasher::new_derive_key(VEIN_ENVELOPE_DIGEST_DOMAIN);
-    hash_len_prefixed(&mut hasher, KAMACITE_PRESERVES_FORMAT_V2.as_bytes());
-    hash_len_prefixed(&mut hasher, schema_id.as_bytes());
-    hash_len_prefixed(&mut hasher, domain_tag.as_bytes());
-    hash_len_prefixed(&mut hasher, payload_canonical_bytes);
-    CanonicalBlake3Hex::from_hash(hasher.finalize())
+    hash_len_prefixed(&mut hasher, KAMACITE_PRESERVES_FORMAT_V2.as_bytes())?;
+    hash_len_prefixed(&mut hasher, schema_id.as_bytes())?;
+    hash_len_prefixed(&mut hasher, domain_tag.as_bytes())?;
+    hash_len_prefixed(&mut hasher, payload_canonical_bytes)?;
+    Ok(CanonicalBlake3Hex::from_hash(hasher.finalize()))
 }
 
-fn hash_len_prefixed(hasher: &mut blake3::Hasher, bytes: &[u8]) {
-    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+fn hash_len_prefixed(hasher: &mut blake3::Hasher, bytes: &[u8]) -> Result<(), VeinEnvelopeError> {
+    let len = u64::try_from(bytes.len()).map_err(|_| VeinEnvelopeError::MalformedField("length"))?;
     hasher.update(&len.to_be_bytes());
     hasher.update(bytes);
+    Ok(())
 }

@@ -72,10 +72,12 @@ impl PortableActorSnapshotV1 {
                 limit: capped_pages,
             });
         }
-        let expected_mem_len = (linear_memory_pages as usize)
-            .checked_mul(WASM_PAGE_SIZE_BYTES)
+        let expected_mem_len = usize::try_from(linear_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
             .ok_or_else(|| WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
-        let declared_mem_len = cursor.read_u32()? as usize;
+        let declared_mem_len = usize::try_from(cursor.read_u32()?)
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("declared linear memory length overflow".into()))?;
         if declared_mem_len != expected_mem_len {
             return Err(WasmtimeHostError::InvalidSnapshot(format!(
                 "declared linear memory length {declared_mem_len} != expected {expected_mem_len} ({linear_memory_pages} pages)"
@@ -83,7 +85,8 @@ impl PortableActorSnapshotV1 {
         }
         let linear_memory = cursor.read_slice(declared_mem_len)?.to_vec();
         let linear_memory_blake3 = cursor.read_string()?;
-        let globals_len = cursor.read_u32()? as usize;
+        let globals_len = usize::try_from(cursor.read_u32()?)
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("declared globals count overflow".into()))?;
         if globals_len > MAX_PORTABLE_GLOBALS || globals_len > cursor.remaining() / MIN_WIRE_GLOBAL_BYTES {
             return Err(WasmtimeHostError::InvalidSnapshot(format!(
                 "declared globals count {globals_len} exceeds wire/ceiling bounds"
@@ -112,7 +115,8 @@ impl PortableActorSnapshotV1 {
             globals_canonical.push(CanonicalGlobalEntry { name, mutable, value });
         }
         let committed_seq = cursor.read_u64()?;
-        let keys_len = cursor.read_u32()? as usize;
+        let keys_len = usize::try_from(cursor.read_u32()?)
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("declared idempotency keys count overflow".into()))?;
         if keys_len > MAX_PORTABLE_IDEMPOTENCY_KEYS || keys_len > cursor.remaining() / MIN_WIRE_KEY_BYTES {
             return Err(WasmtimeHostError::InvalidSnapshot(format!(
                 "declared idempotency keys count {keys_len} exceeds wire/ceiling bounds"
@@ -217,7 +221,8 @@ impl<'a> WireCursor<'a> {
     }
 
     fn read_bytes(&mut self) -> Result<Vec<u8>, WasmtimeHostError> {
-        let len = self.read_u32()? as usize;
+        let len = usize::try_from(self.read_u32()?)
+            .map_err(|_| WasmtimeHostError::InvalidSnapshot("wire byte length overflow".into()))?;
         Ok(self.read_slice(len)?.to_vec())
     }
 

@@ -48,8 +48,10 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
                 let max_resp = caller.data().dispatcher.budget().max_payload_bytes;
                 let available = mem_len.saturating_sub(HOSTCALL_RESPONSE_OFFSET);
                 let clamped_cap = max_resp.min(available);
-                let resp_cap = i32::try_from(clamped_cap).unwrap_or(i32::MAX);
-                let resp_ptr = i32::try_from(HOSTCALL_RESPONSE_OFFSET).unwrap_or(4096);
+                let resp_cap = i32::try_from(clamped_cap)
+                    .map_err(|_| wasmtime::format_err!("hostcall response capacity exceeds i32"))?;
+                let resp_ptr = i32::try_from(HOSTCALL_RESPONSE_OFFSET)
+                    .map_err(|_| wasmtime::format_err!("hostcall response offset exceeds i32"))?;
                 let written = handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)?;
                 let packed = ((HOSTCALL_RESPONSE_OFFSET as u64) << 32) | (written as u64);
                 Ok(packed as i64)
@@ -66,13 +68,14 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     resp_ptr: i32,
     resp_cap: i32,
 ) -> wasmtime::Result<i32> {
-    if req_ptr < 0 || req_len < 0 || resp_ptr < 0 || resp_cap < 0 {
-        return Err(wasmtime::format_err!("negative pointer or length in typed effect hostcall"));
-    }
-    let req_offset = req_ptr as usize;
-    let req_size = req_len as usize;
-    let resp_offset = resp_ptr as usize;
-    let resp_capacity = resp_cap as usize;
+    let req_offset = usize::try_from(req_ptr)
+        .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
+    let req_size = usize::try_from(req_len)
+        .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
+    let resp_offset = usize::try_from(resp_ptr)
+        .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
+    let resp_capacity = usize::try_from(resp_cap)
+        .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
 
     let max_payload = caller.data().dispatcher.budget().max_payload_bytes;
     if req_size > max_payload {

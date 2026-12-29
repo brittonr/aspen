@@ -55,7 +55,7 @@ impl Budget {
             if previous.usage.allocated != 0 {
                 return Err(BudgetError::OutstandingAllocations);
             }
-            if limit > i32::MAX as usize {
+            if i32::try_from(limit).is_err() {
                 return Err(BudgetError::LimitTooLarge);
             }
             state.set(State {

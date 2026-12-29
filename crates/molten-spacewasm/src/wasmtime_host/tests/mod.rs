@@ -130,8 +130,8 @@ fn wasmtime_host_bridges_legacy_hostcall_namespace_through_typed_dispatcher() {
     .unwrap();
     host.write_linear_memory(1024, &req).unwrap();
     let outcome = host.execute_turn_idempotent("hc-1", "ping", req.len() as i64).unwrap();
-    let resp_ptr = ((outcome.return_value as u64) >> 32) as usize;
-    let resp_len = ((outcome.return_value as u64) & 0xffff_ffff) as usize;
+    let resp_ptr = usize::try_from((outcome.return_value as u64) >> 32).unwrap();
+    let resp_len = usize::try_from((outcome.return_value as u64) & 0xffff_ffff).unwrap();
     assert_eq!(resp_ptr, HOSTCALL_RESPONSE_OFFSET);
     let resp_bytes = host.read_linear_memory(resp_ptr, resp_len).unwrap();
     assert_eq!(EffectResponse::decode_canonical(&resp_bytes, 65_536).unwrap(), EffectResponse::Ack);

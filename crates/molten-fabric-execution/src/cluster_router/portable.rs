@@ -90,12 +90,13 @@ impl PortableActorSnapshotV1 {
         idempotency_keys: BTreeSet<String>,
     ) -> Result<Self, ClusterRouterError> {
         let actor_id = actor_id.into();
-        let expected_len = (linear_memory_pages as usize).checked_mul(WASM_PAGE_SIZE_BYTES).ok_or_else(|| {
-            ClusterRouterError::PortableSnapshotInvalid {
+        let expected_len = usize::try_from(linear_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
+            .ok_or_else(|| ClusterRouterError::PortableSnapshotInvalid {
                 actor_id: actor_id.clone(),
                 reason: "linear memory length overflow".into(),
-            }
-        })?;
+            })?;
         if linear_memory_pages == 0
             || linear_memory_pages > MAX_PORTABLE_MEMORY_PAGES
             || linear_memory.len() != expected_len
@@ -223,12 +224,13 @@ impl PortableActorSnapshotV1 {
                 ),
             });
         }
-        let expected_len = (self.linear_memory_pages as usize).checked_mul(WASM_PAGE_SIZE_BYTES).ok_or_else(|| {
-            ClusterRouterError::PortableSnapshotInvalid {
+        let expected_len = usize::try_from(self.linear_memory_pages)
+            .ok()
+            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
+            .ok_or_else(|| ClusterRouterError::PortableSnapshotInvalid {
                 actor_id: expected_actor_id.to_string(),
                 reason: "linear memory size overflow".into(),
-            }
-        })?;
+            })?;
         if self.linear_memory.len() != expected_len {
             return Err(ClusterRouterError::PortableSnapshotInvalid {
                 actor_id: expected_actor_id.to_string(),

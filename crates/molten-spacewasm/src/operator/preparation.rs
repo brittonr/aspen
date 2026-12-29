@@ -163,7 +163,7 @@ fn rejected_bytes(hex: &str) -> Result<Vec<u8>, String> {
         .map(|pair| {
             let high = (pair[0] as char).to_digit(16).ok_or("invalid rejected output hex")?;
             let low = (pair[1] as char).to_digit(16).ok_or("invalid rejected output hex")?;
-            Ok((high * 16 + low) as u8)
+            u8::try_from(high * 16 + low).map_err(|_| "invalid rejected output hex".to_string())
         })
         .collect::<Result<Vec<_>, String>>()?;
     if molten_preserves_shell::parse_canonical_bytes(&bytes).is_ok() {

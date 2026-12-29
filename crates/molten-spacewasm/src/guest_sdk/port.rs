@@ -95,14 +95,20 @@ impl<'a, B: EffectBackend> GuestContext<'a, B> {
     pub fn kv_read(&mut self, key: impl Into<String>) -> Result<Option<Vec<u8>>, EffectDispatchError> {
         match self.dispatcher.dispatch(EffectRequest::KvRead { key: key.into() })? {
             EffectResponse::KvValue(v) => Ok(v),
-            _ => Err(EffectDispatchError::UnexpectedResponse { expected: "KvValue" }),
+            EffectResponse::Ack
+            | EffectResponse::DataspaceHandle(_)
+            | EffectResponse::BlobBytes(_)
+            | EffectResponse::BlobStored { .. } => Err(EffectDispatchError::UnexpectedResponse { expected: "KvValue" }),
         }
     }
 
     pub fn kv_write(&mut self, key: impl Into<String>, value: Vec<u8>) -> Result<(), EffectDispatchError> {
         match self.dispatcher.dispatch(EffectRequest::KvWrite { key: key.into(), value })? {
             EffectResponse::Ack => Ok(()),
-            _ => Err(EffectDispatchError::UnexpectedResponse { expected: "Ack" }),
+            EffectResponse::KvValue(_)
+            | EffectResponse::DataspaceHandle(_)
+            | EffectResponse::BlobBytes(_)
+            | EffectResponse::BlobStored { .. } => Err(EffectDispatchError::UnexpectedResponse { expected: "Ack" }),
         }
     }
 
@@ -112,7 +118,10 @@ impl<'a, B: EffectBackend> GuestContext<'a, B> {
             value,
         })? {
             EffectResponse::Ack => Ok(()),
-            _ => Err(EffectDispatchError::UnexpectedResponse { expected: "Ack" }),
+            EffectResponse::KvValue(_)
+            | EffectResponse::DataspaceHandle(_)
+            | EffectResponse::BlobBytes(_)
+            | EffectResponse::BlobStored { .. } => Err(EffectDispatchError::UnexpectedResponse { expected: "Ack" }),
         }
     }
 }

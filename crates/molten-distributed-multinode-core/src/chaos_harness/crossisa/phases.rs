@@ -19,7 +19,7 @@ impl CrossIsaChaosSim {
         // Phase 1: aspen1 (x86_64-linux, idx 1) owns actor at epoch 1 under asymmetric partition + SIGKILL.
         self.record_trace("place-actor-x86", 1, 1, 0, 0);
         self.network.block_link(1, 0, &mut self.stats);
-        let p1_writes = 3 + self.rng.next_range(3) as usize;
+        let p1_writes = 3 + self.rng.next_range(3);
         for i in 0..p1_writes {
             let delta = (self.rng.next_range(19) as i64) + 1;
             let _ = self.commit_on_owner(1, 1, format!("x86-e1-cmd-{i}"), delta, false);
@@ -58,14 +58,14 @@ impl CrossIsaChaosSim {
 
         // Commit writes on britton-mac-pro (aarch64-linux, epoch 2) under asymmetric partition to aspen3.
         self.network.block_link(4, 3, &mut self.stats);
-        let p2_writes = 3 + self.rng.next_range(3) as usize;
+        let p2_writes = 3 + self.rng.next_range(3);
         for i in 0..p2_writes {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let _ = self.commit_on_owner(4, 2, format!("arm-e2-cmd-{i}"), delta, false);
         }
 
         // Phase 3: SIGKILL + single-member-disk-loss on an x86_64 voter while aarch64-linux leads.
-        let victim_idx = 2 + (self.rng.next_range(2) as usize); // aspen2 or aspen3
+        let victim_idx = if self.rng.next_range(2) == 0 { 2 } else { 3 }; // aspen2 or aspen3
         self.nodes[victim_idx].sigkill();
         self.stats.sigkill_crashes = self.stats.sigkill_crashes.saturating_add(1);
         self.nodes[victim_idx].durable.wipe();
@@ -107,7 +107,7 @@ impl CrossIsaChaosSim {
         // Duplicate delivery of aarch64-committed command onto x86_64-linux deduplicates cleanly.
         let _ = self.commit_on_owner(2, 3, "arm-e2-cmd-0".into(), 42, false);
 
-        let p4_writes = 2 + self.rng.next_range(3) as usize;
+        let p4_writes = 2 + self.rng.next_range(3);
         for i in 0..p4_writes {
             let delta = (self.rng.next_range(17) as i64) + 1;
             let _ = self.commit_on_owner(2, 3, format!("x86-e3-cmd-{i}"), delta, false);

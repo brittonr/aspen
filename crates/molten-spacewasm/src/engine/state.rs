@@ -7,8 +7,12 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, continu
         return Err(continuation::Failure::Proof("terminal-module-state-unavailable".into()));
     }
     let memory = store.get_memory(::spacewasm::ModuleRef(0));
+    let byte_len = usize::try_from(memory.size())
+        .ok()
+        .and_then(|pages| pages.checked_mul(65536))
+        .ok_or_else(|| continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
     let bytes = memory
-        .load(0, memory.size() as usize * 65536)
+        .load(0, byte_len)
         .map_err(|_| continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
     let memory_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     let globals = store.modules()[0]
