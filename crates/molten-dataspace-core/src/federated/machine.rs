@@ -258,12 +258,15 @@ impl FederatedDataspaceState {
                 return Err(FederatedDataspaceError::CapacityExceeded("peer-observers"));
             }
         }
-        let mut notifications = Vec::new();
+        let mut notifications = Vec::with_capacity(self.assertions.len().min(MAX_FEDERATED_ASSERTIONS));
         let mut seen_values = BTreeSet::new();
         for assertion in self.assertions.values() {
             if crate::dataspace::staging::observe_value_matches(&observer.pattern, &assertion.value)
                 && seen_values.insert(assertion.value.value_ref().to_owned())
             {
+                if notifications.len() >= MAX_FEDERATED_ASSERTIONS {
+                    return Err(FederatedDataspaceError::CapacityExceeded("observer-notifications"));
+                }
                 notifications.push(FederatedNotification::Asserted {
                     observer_node: observer.observer_node.clone(),
                     observer_facet: observer.facet_id.clone(),

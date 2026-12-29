@@ -208,7 +208,11 @@ impl FederatedDataspaceState {
         removed: &[FederatedAssertion],
         reason: RetractionReason,
     ) -> Vec<FederatedNotification> {
-        let mut notifications = Vec::new();
+        let max_notifications = removed
+            .len()
+            .min(MAX_FEDERATED_ASSERTIONS)
+            .saturating_mul(self.observers.len().min(MAX_FEDERATED_OBSERVERS));
+        let mut notifications = Vec::with_capacity(max_notifications);
         let mut notified_values = BTreeSet::new();
         for assertion in removed {
             if self.is_value_visible(&assertion.value) {
@@ -218,6 +222,9 @@ impl FederatedDataspaceState {
                 continue;
             }
             for observer in &self.observers {
+                if notifications.len() >= max_notifications {
+                    break;
+                }
                 if crate::dataspace::staging::observe_value_matches(&observer.pattern, &assertion.value) {
                     notifications.push(FederatedNotification::Retracted {
                         observer_node: observer.observer_node.clone(),

@@ -119,11 +119,11 @@ pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failur
 }
 
 pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(MAX_DIR_ENTRIES.min(256));
     let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
         visited += 1;
-        if visited > MAX_DIR_ENTRIES {
+        if visited > MAX_DIR_ENTRIES || out.len() >= MAX_DIR_ENTRIES {
             return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} entry bound", dir.display())));
         }
         let entry = entry.map_err(molten::failures::Failure::from)?;

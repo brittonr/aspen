@@ -191,6 +191,9 @@ impl FederatedDataspaceState {
         for assertion in self.assertions.values() {
             let coord = ReconcileKey::from_assertion(assertion);
             if bounds.contains(&coord) {
+                if indexed.len() >= super::MAX_FEDERATED_ASSERTIONS {
+                    break;
+                }
                 indexed.insert(coord, assertion);
             }
         }

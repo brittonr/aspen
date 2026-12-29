@@ -17,15 +17,12 @@ fn molten_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_molten"))
 }
 
-fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("canonical workspace root")
+fn repo_root() -> std::io::Result<PathBuf> {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()
 }
 
-fn fixture_bundle() -> PathBuf {
-    repo_root().join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json")
+fn fixture_bundle() -> std::io::Result<PathBuf> {
+    Ok(repo_root()?.join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json"))
 }
 
 fn collect_subcommand_paths(command: &clap::Command, prefix: &str, out: &mut Vec<String>) {
@@ -161,7 +158,7 @@ fn aspen_node_status_is_strictly_readonly_on_0555_state_root() {
 fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path().join("dev-3node");
-    let bundle = fixture_bundle();
+    let bundle = fixture_bundle().expect("canonical fixture bundle");
 
     // 1. `aspen dev build --bundle ... --json`
     let build = Command::new(aspen_bin())

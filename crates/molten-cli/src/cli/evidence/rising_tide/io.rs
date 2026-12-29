@@ -79,9 +79,16 @@ fn check_optional_regular_dir(dir: &std::path::Path, label: &str) -> molten::fai
     }
 }
 
+const MAX_DIR_ENTRIES: usize = 65_536;
+
 pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(MAX_DIR_ENTRIES.min(256));
+    let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
+        visited = visited.saturating_add(1);
+        if visited > MAX_DIR_ENTRIES || out.len() >= MAX_DIR_ENTRIES {
+            return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} entry bound", dir.display())));
+        }
         let entry = entry.map_err(molten::failures::Failure::from)?;
         let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
         if file_type.is_symlink() {
@@ -113,8 +120,13 @@ pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Re
 }
 
 pub(super) fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(MAX_DIR_ENTRIES.min(256));
+    let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
+        visited = visited.saturating_add(1);
+        if visited > MAX_DIR_ENTRIES || out.len() >= MAX_DIR_ENTRIES {
+            return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} entry bound", dir.display())));
+        }
         let entry = entry.map_err(molten::failures::Failure::from)?;
         let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
         if file_type.is_symlink() {
@@ -216,10 +228,8 @@ pub(super) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::fail
 }
 
 pub(super) fn current_unix_secs() -> molten::failures::Result<u64> {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .map_err(|error| invalid(format!("system clock before UNIX_EPOCH: {error}")))
+    let mut clock = molten::world_witness::live_clock()?;
+    molten::world_witness::WallClock::unix_seconds(&mut clock)
 }
 
 pub(super) fn invalid(message: impl Into<String>) -> molten::failures::Failure {

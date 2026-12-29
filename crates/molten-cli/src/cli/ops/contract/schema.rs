@@ -214,6 +214,9 @@ fn build_exit_codes() -> BTreeMap<String, ExitCodeSpec> {
     map
 }
 
+const MAX_CONTRACT_SUBCOMMANDS: usize = 256;
+const MAX_CONTRACT_ARGS: usize = 256;
+
 fn introspect_binary(
     binary: &str,
     command: &clap::Command,
@@ -224,6 +227,11 @@ fn introspect_binary(
         let name = sub.get_name();
         if name == "help" || sub.is_hide_set() || excluded_top.contains(&name) {
             continue;
+        }
+        if subcommands.len() >= MAX_CONTRACT_SUBCOMMANDS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "binary `{binary}` exceeds {MAX_CONTRACT_SUBCOMMANDS} top-level subcommands bound"
+            )));
         }
         subcommands.insert(String::from(name), introspect_command(sub)?);
     }
@@ -240,6 +248,12 @@ fn introspect_command(command: &clap::Command) -> molten::failures::Result<Comma
         let id = arg.get_id().as_str();
         if id == "help" || id == "version" || arg.is_hide_set() {
             continue;
+        }
+        if args.len() >= MAX_CONTRACT_ARGS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "command `{}` exceeds {MAX_CONTRACT_ARGS} arguments bound",
+                command.get_name()
+            )));
         }
         let key = if let Some(long) = arg.get_long() {
             format!("--{long}")
@@ -278,6 +292,12 @@ fn introspect_command(command: &clap::Command) -> molten::failures::Result<Comma
         let name = sub.get_name();
         if name == "help" || sub.is_hide_set() {
             continue;
+        }
+        if subcommands.len() >= MAX_CONTRACT_SUBCOMMANDS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "command `{}` exceeds {MAX_CONTRACT_SUBCOMMANDS} subcommands bound",
+                command.get_name()
+            )));
         }
         subcommands.insert(String::from(name), introspect_command(sub)?);
     }

@@ -8,20 +8,38 @@ use super::MAX_HOST_PROBE_FILE_BYTES;
 use crate::error::Failure;
 use crate::error::Result;
 
+/// Unix epoch time in whole seconds read from an explicit [`cap_std::time::SystemClock`].
+#[must_use]
+pub fn epoch_seconds_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
+    clock
+        .now()
+        .into_std()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs())
+}
+
+/// Unix epoch time in milliseconds read from an explicit [`cap_std::time::SystemClock`].
+#[must_use]
+pub fn epoch_millis_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
+    clock
+        .now()
+        .into_std()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+}
+
 /// Current Unix epoch time in whole seconds (monotonic-clamped to `0` before Unix epoch).
 #[must_use]
 pub fn now_epoch_seconds() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_secs())
+    let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
+    epoch_seconds_from_clock(&clock)
 }
 
 /// Current Unix epoch time in milliseconds (monotonic-clamped to `0` before Unix epoch).
 #[must_use]
 pub fn now_epoch_millis() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+    let clock = cap_std::time::SystemClock::new(cap_std::ambient_authority());
+    epoch_millis_from_clock(&clock)
 }
 
 /// Read the local kernel hostname from `/proc/sys/kernel/hostname` (bounded).
@@ -104,9 +122,9 @@ pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries:
     let Ok(iter) = dir.read_dir(".") else {
         return Vec::new();
     };
-    let mut names = Vec::new();
+    let mut names = Vec::with_capacity(cap.min(MAX_DIR_SCAN_ENTRIES));
     for (scanned, entry) in iter.flatten().enumerate() {
-        if scanned >= MAX_DIR_SCAN_ENTRIES {
+        if scanned >= MAX_DIR_SCAN_ENTRIES || names.len() >= MAX_DIR_SCAN_ENTRIES {
             break;
         }
         if let Some(name) = entry.file_name().to_str()

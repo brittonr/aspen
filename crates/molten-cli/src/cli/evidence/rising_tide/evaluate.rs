@@ -129,8 +129,8 @@ fn load_receipts(
     let mut paths = list_envelope_files(dir)?;
     paths.sort();
 
-    let mut receipts = Vec::new();
-    let mut tampered = Vec::new();
+    let mut receipts = Vec::with_capacity(paths.len());
+    let mut tampered = Vec::with_capacity(paths.len());
     for path in paths {
         let stem = path
             .file_stem()
@@ -162,6 +162,7 @@ fn parse_kv_pairs(
     raw_items: &[String],
     flag_name: &str,
 ) -> molten::failures::Result<std::collections::BTreeMap<String, String>> {
+    const MAX_CLI_KV_PAIRS: usize = 256;
     let mut map = std::collections::BTreeMap::new();
     for item in raw_items {
         let Some((key, value)) = item.split_once('=') else {
@@ -169,6 +170,9 @@ fn parse_kv_pairs(
         };
         if key.trim().is_empty() || value.trim().is_empty() {
             return Err(invalid(format!("invalid --{flag_name} `{item}`: key and value must not be empty")));
+        }
+        if map.len() >= MAX_CLI_KV_PAIRS && !map.contains_key(key) {
+            return Err(invalid(format!("--{flag_name} exceeds {MAX_CLI_KV_PAIRS} pair bound")));
         }
         map.insert(key.to_owned(), value.to_owned());
     }

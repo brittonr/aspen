@@ -168,7 +168,7 @@ impl MetricsScrapeHandler {
     ) -> Result<OpenMetricsScrapeResponse, MetricsHandlerError> {
         verify_scrape_capability(capability, &self.policy, now_ms)?;
         let mut redacted_labels = 0_u32;
-        let mut admitted_rows = Vec::new();
+        let mut admitted_rows = Vec::with_capacity(samples.len());
         let mut overflow_buckets: BTreeMap<Vec<(String, String)>, u64> = BTreeMap::new();
 
         for sample in samples {

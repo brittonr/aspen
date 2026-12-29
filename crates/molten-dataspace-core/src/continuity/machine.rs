@@ -281,12 +281,19 @@ impl ContinuityDataspaceReplica {
     ) -> Result<Vec<RuntimeValue>, Box<ContinuityDenialReceipt>> {
         let (_pattern_val, parsed) = self.prepare_query(input, true)?;
         let ns_prefix = format!("{}::", input.namespace_id);
-        let mut results = Vec::new();
+        let mut results = Vec::with_capacity(self.federated.assertions().len().min(MAX_FEDERATED_ASSERTIONS));
         for assertion in self.federated.assertions().values() {
             if assertion.facet_id.starts_with(&ns_prefix)
                 && assertion.lease_expires_tick > input.now_tick
                 && matches!(parsed.matches_value(&assertion.value), Ok((true, _)))
             {
+                if results.len() >= MAX_FEDERATED_ASSERTIONS {
+                    return Err(Box::new(denial_from_err(
+                        input.namespace_id,
+                        input.peer_node,
+                        ContinuityDataspaceError::FederatedFault(String::from("lens query result bound exceeded")),
+                    )));
+                }
                 results.push(assertion.value.clone());
             }
         }

@@ -73,7 +73,7 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
     let allocation_id = format!("alloc-{operation_id}");
     validate_cli_id(&allocation_id, "allocation_id")?;
 
-    let mut authority_ids = Vec::new();
+    let mut authority_ids = Vec::with_capacity(claims.len());
     for claim in &claims {
         if let Some(pool) = probed.offer.pools.iter().find(|p| p.id == claim.pool_id)
             && !authority_ids.contains(&pool.authority_id)

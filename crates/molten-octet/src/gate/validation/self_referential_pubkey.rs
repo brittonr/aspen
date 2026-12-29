@@ -31,6 +31,8 @@ pub const SELF_REFERENTIAL_PUBKEY_REMEDIATION: &str = "Route signature verificat
 
 const MAX_SCAN_RUST_FILES: usize = 4_096;
 const MAX_SCAN_DIR_DEPTH: usize = 32;
+const MAX_SCAN_DIR_ENTRIES: usize = 4_096;
+const MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS: usize = 4_096;
 
 const PUBKEY_FIELD_NAMES: &[&str] = &[
     "pubkey",
@@ -130,9 +132,13 @@ pub fn lint_rust_source_for_self_referential_pubkey(
 
 /// Scans an explicit list of `(file_label, rust_source)` pairs and emits a fail-closed report.
 pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -> SelfReferentialPubkeyScanReport {
-    let mut findings = Vec::new();
+    let mut findings = Vec::with_capacity(sources.len().min(MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS));
     for &(file_label, source) in sources {
-        findings.extend(lint_rust_source_for_self_referential_pubkey(file_label, source));
+        if findings.len() >= MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS {
+            break;
+        }
+        let remaining = MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS.saturating_sub(findings.len());
+        findings.extend(lint_rust_source_for_self_referential_pubkey(file_label, source).into_iter().take(remaining));
     }
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
@@ -171,11 +177,14 @@ fn scan_dir_bounded(
     if depth > MAX_SCAN_DIR_DEPTH {
         return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded directory depth bound"));
     }
-    let mut entries = Vec::new();
+    let mut entries = Vec::with_capacity(64);
     for entry in dir
         .entries()
         .map_err(|error| MoltenError::invalid_harness(format!("read dir `{prefix}`: {error}")))?
     {
+        if entries.len() >= MAX_SCAN_DIR_ENTRIES {
+            return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded directory entry bound"));
+        }
         let entry = entry.map_err(|error| MoltenError::invalid_harness(format!("dir entry `{prefix}`: {error}")))?;
         let name = entry.file_name().to_string_lossy().into_owned();
         if name == "target" || name == ".git" {

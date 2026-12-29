@@ -209,7 +209,14 @@ impl FederatedDataspaceState {
     }
 
     fn fences_fingerprint(&self) -> String {
-        let mut bytes = Vec::new();
+        let peer_bytes: usize = self
+            .peer_retracted_through_epoch
+            .keys()
+            .fold(8_usize, |acc, peer| acc.saturating_add(16).saturating_add(peer.len()));
+        let session_bytes: usize = self.facet_sessions.keys().fold(8_usize, |acc, (peer, facet)| {
+            acc.saturating_add(33).saturating_add(peer.len()).saturating_add(facet.len())
+        });
+        let mut bytes = Vec::with_capacity(peer_bytes.saturating_add(session_bytes));
         bytes.extend_from_slice(&(self.peer_retracted_through_epoch.len() as u64).to_le_bytes());
         for (peer, epoch) in &self.peer_retracted_through_epoch {
             append_len_str(&mut bytes, peer);

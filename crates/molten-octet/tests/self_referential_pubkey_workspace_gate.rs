@@ -70,7 +70,8 @@ fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() 
     assert!(crates_report.files_scanned > 50, "expected full crates/ workspace scan");
     assert!(src_report.files_scanned > 20, "expected full src/ workspace scan");
 
-    let mut observed: Vec<(String, String, SelfReferentialPubkeyFinding)> = Vec::new();
+    let total_findings = crates_report.findings.len().saturating_add(src_report.findings.len());
+    let mut observed: Vec<(String, String, SelfReferentialPubkeyFinding)> = Vec::with_capacity(total_findings);
     for finding in crates_report.findings {
         let rel = format!("crates/{}", finding.file);
         observed.push((rel, finding.symbol.clone(), finding));
@@ -83,14 +84,14 @@ fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() 
     let baseline: BTreeSet<(&str, &str)> = RATCHETED_PREEXISTING_OFFENDERS.iter().copied().collect();
     let observed_keys: BTreeSet<(String, String)> = observed.iter().map(|(f, s, _)| (f.clone(), s.clone())).collect();
 
-    let mut unexpected = Vec::new();
+    let mut unexpected = Vec::with_capacity(observed.len());
     for (file, symbol, finding) in &observed {
         if !baseline.contains(&(file.as_str(), symbol.as_str())) {
             unexpected.push(format!("({file:?}, {symbol:?}) -> {}", finding.format_diagnostic()));
         }
     }
 
-    let mut stale = Vec::new();
+    let mut stale = Vec::with_capacity(RATCHETED_PREEXISTING_OFFENDERS.len());
     for &(file, symbol) in RATCHETED_PREEXISTING_OFFENDERS {
         if !observed_keys.contains(&(file.to_owned(), symbol.to_owned())) {
             stale.push(format!("({file:?}, {symbol:?})"));

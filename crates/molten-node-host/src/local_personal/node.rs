@@ -2,7 +2,6 @@
 //! [`LocalPersonalNode`].
 
 use std::collections::BTreeSet;
-use std::time::Instant;
 
 use molten_core::fabric::FabricPortRegistry;
 use molten_core::fabric::FabricPortRequirement;
@@ -67,7 +66,18 @@ impl LocalPersonalNode {
     /// local UCAN trust root, validates all `fabric-port-descriptor-v1` entries
     /// fail-closed, and recovers any persisted logical tick monotonically.
     pub fn open(root: &DirectoryRoot, config: LocalPersonalNodeConfig) -> Result<Self> {
-        let started = Instant::now();
+        let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
+        Self::open_with_clock(root, config, &clock)
+    }
+
+    /// Open or bootstrap a single-node personal-vault host profile under `root` using an explicit
+    /// monotonic clock capability.
+    pub fn open_with_clock(
+        root: &DirectoryRoot,
+        config: LocalPersonalNodeConfig,
+        clock: &cap_std::time::MonotonicClock,
+    ) -> Result<Self> {
+        let started = clock.now();
         validate_node_id(&config.node_id)?;
         if config.session_ttl_ticks == 0 {
             return Err(Failure::invalid_harness("local personal node session_ttl_ticks must be positive"));
@@ -93,7 +103,7 @@ impl LocalPersonalNode {
         let (logical_tick, recovered_logical_tick) = load_or_init_logical_tick(&ledger_scope)?;
 
         let startup_metrics = ColdStartMetrics {
-            elapsed: started.elapsed(),
+            elapsed: clock.now().duration_since(started),
             bootstrapped_trust_root,
             recovered_logical_tick,
             raft_quorum_wait_ms: 0,

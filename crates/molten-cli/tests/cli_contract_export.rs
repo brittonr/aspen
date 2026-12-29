@@ -15,17 +15,16 @@ fn aspen_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_aspen"))
 }
 
-fn locked_contract_path() -> PathBuf {
+fn locked_contract_path() -> std::io::Result<PathBuf> {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../contracts/molten-cli-contract.v1.json")
         .canonicalize()
-        .expect("checked-in contracts/molten-cli-contract.v1.json")
 }
 
 // r[verify molten.contracts.locked_cli_and_json_export]
 #[test]
 fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodings() {
-    let contract_path = locked_contract_path();
+    let contract_path = locked_contract_path().expect("checked-in contracts/molten-cli-contract.v1.json");
 
     // 1. `molten contract export --format json --check` passes on checked-in contract.
     let check_molten = Command::new(molten_bin())
@@ -128,9 +127,10 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
 // r[verify molten.contracts.locked_cli_and_json_export]
 #[test]
 fn envelope_required_fields_track_live_serialized_structs_and_catch_field_renames() {
-    let checked_in: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(locked_contract_path()).expect("read checked-in contract"))
-            .expect("parse checked-in contract");
+    let checked_in: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(locked_contract_path().expect("checked-in contract path")).expect("read checked-in contract"),
+    )
+    .expect("parse checked-in contract");
 
     let hex = "0000000000000000000000000000000000000000000000000000000000000000";
     let real_receipt = molten::rising_tide::RisingTideReceipt {
@@ -229,9 +229,10 @@ fn envelope_required_fields_track_live_serialized_structs_and_catch_field_rename
 #[test]
 fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let baseline: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(locked_contract_path()).expect("read checked-in contract"))
-            .expect("parse baseline");
+    let baseline: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(locked_contract_path().expect("checked-in contract path")).expect("read checked-in contract"),
+    )
+    .expect("parse baseline");
 
     // Case 1: Unrecorded flag rename on `molten mantle-coord gc-plan-check`.
     let mut flag_drift = baseline.clone();

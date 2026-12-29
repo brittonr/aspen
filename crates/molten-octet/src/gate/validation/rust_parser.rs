@@ -48,14 +48,23 @@ pub(super) fn collect_deserializable_types(tokens: &[Token]) -> BTreeSet<String>
     types
 }
 
+const MAX_PARSED_FUNCTIONS: usize = 8_192;
+const MAX_BOUND_IDENTIFIERS: usize = 256;
+const MAX_TOP_LEVEL_PARTS: usize = 4_096;
+
 pub(super) fn collect_functions<'a>(tokens: &'a [Token], self_type: Option<&str>) -> Vec<ParsedFunction<'a>> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity((tokens.len() >> 4).min(MAX_PARSED_FUNCTIONS));
     let mut idx = 0_usize;
-    while idx < tokens.len() {
+    while idx < tokens.len() && out.len() < MAX_PARSED_FUNCTIONS {
         if tokens[idx].is_ident("impl")
             && let Some((target_type, open_brace, close_brace)) = parse_impl_block(tokens, idx)
         {
-            out.extend(collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type)));
+            let remaining = MAX_PARSED_FUNCTIONS.saturating_sub(out.len());
+            out.extend(
+                collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type))
+                    .into_iter()
+                    .take(remaining),
+            );
             idx = close_brace.saturating_add(1);
             continue;
         }
@@ -85,10 +94,13 @@ pub(super) fn extract_receiver_slice(tokens: &[Token], dot_idx: usize) -> &[Toke
 }
 
 pub(super) fn extract_bound_identifiers(pat: &[Token]) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(pat.len().min(MAX_BOUND_IDENTIFIERS));
     let mut is_after_type_colon = false;
     let mut brace_depth = 0_usize;
     for (idx, tok) in pat.iter().enumerate() {
+        if out.len() >= MAX_BOUND_IDENTIFIERS {
+            break;
+        }
         if tok.is_punct('{') {
             brace_depth = brace_depth.saturating_add(1);
             continue;
@@ -136,12 +148,15 @@ pub(super) fn find_top_level_punct(tokens: &[Token], target: char) -> Option<usi
 }
 
 pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Vec<&[Token]> {
-    let mut parts = Vec::new();
+    let mut parts = Vec::with_capacity((tokens.len() >> 1).clamp(1, MAX_TOP_LEVEL_PARTS));
     let mut start = 0_usize;
     let mut paren = 0_usize;
     let mut brace = 0_usize;
     let mut bracket = 0_usize;
     for (idx, tok) in tokens.iter().enumerate() {
+        if parts.len() >= MAX_TOP_LEVEL_PARTS {
+            break;
+        }
         match tok.kind {
             TokenKind::Punct('(') => paren = paren.saturating_add(1),
             TokenKind::Punct(')') => paren = paren.saturating_sub(1),
@@ -266,8 +281,9 @@ fn parse_fn_item<'a>(
 }
 
 fn parse_params(tokens: &[Token]) -> Vec<(String, &[Token])> {
-    let mut params = Vec::new();
-    for segment in split_top_level(tokens, ',') {
+    let segments = split_top_level(tokens, ',');
+    let mut params = Vec::with_capacity(segments.len());
+    for segment in segments {
         if segment.is_empty() {
             continue;
         }

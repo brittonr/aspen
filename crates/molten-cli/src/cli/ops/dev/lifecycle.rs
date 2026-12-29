@@ -30,7 +30,6 @@ use super::receipts::DevNodeStartupRecord;
 use super::receipts::DevShutdownReceipt;
 use super::receipts::compute_startup_receipt_digest;
 use super::receipts::create_restricted_dir;
-use super::receipts::current_unix_epoch_secs;
 use super::receipts::domain_blake3_ref;
 use super::receipts::load_and_verify_startup_receipt;
 use super::receipts::reconstruct_dev_anchor;
@@ -91,7 +90,7 @@ pub(super) fn run_down(input: DevDown) -> molten::failures::Result<()> {
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 // r[impl molten.authority.trust_domain_isolation]
 pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClusterStartupReceipt> {
-    let started_at = std::time::Instant::now();
+    let mut startup_clock = molten::world_witness::live_clock()?;
     reject_if_symlink(&input.root)?;
     let node_ids = resolve_dev_node_ids(input.nodes_count, &input.node_ids)?;
     prepare_isolated_dev_root(&input.root, input.force)?;
@@ -125,7 +124,7 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
     })
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev trust anchor denied: {err}")))?;
 
-    let now_secs = current_unix_epoch_secs()?;
+    let now_secs = molten::world_witness::WallClock::unix_seconds(&mut startup_clock)?;
     let session_subject_ref = domain_blake3_ref("aspen.dev.session-subject.v1", input.cluster_id.as_bytes());
     let nonce_bytes = molten::daemon_core::random_staging_nonce()?;
     let nonce_ref = domain_blake3_ref("aspen.dev.session-nonce.v1", &nonce_bytes);
@@ -181,7 +180,8 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
         nodes.push(record);
     }
 
-    let elapsed_ms = u64::try_from(started_at.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let elapsed_ns = startup_clock.observe_monotonic()?.ticks;
+    let elapsed_ms = u64::try_from(std::time::Duration::from_nanos(elapsed_ns).as_millis()).unwrap_or(u64::MAX);
     let mut receipt = DevClusterStartupReceipt {
         schema: String::from(DEV_EPHEMERAL_RECEIPT_SCHEMA),
         trust: String::from(DEV_RECEIPT_TRUST_LABEL),

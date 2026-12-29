@@ -138,12 +138,6 @@ pub(super) fn write_atomic_0600(path: &std::path::Path, contents: &[u8]) -> molt
 }
 
 pub(super) fn current_unix_epoch_secs() -> molten::failures::Result<u64> {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|dur| dur.as_secs())
-        .map_err(|err| {
-            molten::failures::Failure::invalid_harness(format!(
-                "system clock is before UNIX_EPOCH; refusing join token expiry check: {err}"
-            ))
-        })
+    let mut clock = molten::world_witness::live_clock()?;
+    molten::world_witness::WallClock::unix_seconds(&mut clock)
 }

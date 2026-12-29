@@ -37,14 +37,16 @@ impl Token {
     }
 }
 
+const MAX_LEXED_TOKENS: usize = 1_048_576;
+
 /// Tokenizes Rust source text into a bounded stream of code tokens with 1-based line numbers.
 pub(super) fn tokenize_rust(source: &str) -> Vec<Token> {
     let bytes = source.as_bytes();
     let mut index = 0_usize;
     let mut line = 1_u64;
-    let mut tokens = Vec::new();
+    let mut tokens = Vec::with_capacity((bytes.len() >> 2).min(MAX_LEXED_TOKENS));
 
-    while index < bytes.len() {
+    while index < bytes.len() && tokens.len() < MAX_LEXED_TOKENS {
         let byte = bytes[index];
         if byte == b'\n' {
             line = line.saturating_add(1);

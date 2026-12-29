@@ -143,7 +143,7 @@ impl ObserveStreamHub {
             recorded_at_ms,
         };
         let mut delivered = 0_u64;
-        let mut evicted_ids = Vec::new();
+        let mut evicted_ids = Vec::with_capacity(self.subscribers.len());
         for slot in self.subscribers.values_mut() {
             if slot.terminated || slot.evicted || &slot.kind != kind {
                 continue;

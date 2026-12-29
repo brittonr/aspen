@@ -34,7 +34,7 @@ pub(crate) struct ComputeOffersArgs {
     #[arg(long)]
     pub(crate) json: bool,
     /// Offer projection format (`default` or `fleet-gres`).
-    #[arg(long, value_enum, default_value_t = ComputeOffersFormat::Default)]
+    #[arg(long, value_enum, default_value = "default")]
     pub(crate) format: ComputeOffersFormat,
     /// Optional logical host identifier override.
     #[arg(long)]
