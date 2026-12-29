@@ -191,7 +191,7 @@ async fn live_metrics_http_auth_cardinality_burst_and_zero_secret_leakage() {
     assert!(authorized.contains("[REDACTED]"));
     assert!(!authorized.contains("live-root-bearer-secret-999"));
     assert!(authorized.ends_with("# EOF\n"));
-    let _ = server.await;
+    server.await.expect("metrics HTTP server task exited cleanly");
 }
 
 #[test]

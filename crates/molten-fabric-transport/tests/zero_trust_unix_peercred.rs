@@ -31,10 +31,15 @@ const CAP_PROOF: &str = "blake3:111111111111111111111111111111111111111111111111
 
 static TEST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
-fn unique_socket_path(label: &str) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+fn unique_socket_path(
+    base_dir: &std::path::Path,
+    label: &str,
+) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let seq = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("molten-zt-unix-{label}-{}-{seq}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = base_dir.join(format!("molten-zt-unix-{label}-{}-{seq}", std::process::id()));
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| format!("remove stale socket temp dir: {e}"))?;
+    }
     std::fs::create_dir_all(&dir).map_err(|e| format!("create socket temp dir: {e}"))?;
     let sock = dir.join("fabric.sock");
     Ok((dir, sock))
@@ -91,7 +96,7 @@ fn base_policy(uid: u32, cgroup: &str, unit: &str, generation: u64) -> LocalPeer
 #[tokio::test]
 async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
     let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance().expect("peercred provenance");
-    let (dir, sock) = unique_socket_path("positive").expect("unique socket path");
+    let (dir, sock) = unique_socket_path(&std::env::temp_dir(), "positive").expect("unique socket path");
     let policy = base_policy(uid, &cgroup, &unit, 11);
 
     let server = Arc::new(
@@ -134,14 +139,14 @@ async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
     assert_eq!(admission.receipt.receipt_ref, receipt_ref);
     assert_eq!(admission.receipt.socket_generation, 11);
 
-    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::remove_dir_all(&dir).expect("clean up positive socket temp dir");
 }
 
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
 #[tokio::test]
 async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() {
     let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance().expect("peercred provenance");
-    let (dir, sock) = unique_socket_path("negatives").expect("unique socket path");
+    let (dir, sock) = unique_socket_path(&std::env::temp_dir(), "negatives").expect("unique socket path");
 
     // 1. Loopback HTTP listener bind in Enforce mode MUST deny with exact
     //    LoopbackHttpForbiddenInEnforce.
@@ -174,7 +179,7 @@ async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() 
     let srv_err = cross_task.await.expect("join cross-uid server").expect_err("server must reject cross-UID peer");
     assert_eq!(srv_err.policy_issue(), Some(LocalPeerCredIssue::UidNotAdmitted));
     drop(cross_uid_server);
-    let _ = std::fs::remove_file(&sock);
+    std::fs::remove_file(&sock).expect("remove cross-uid socket file");
 
     // 3. Shared server for capability, generation, pidfd-missing, and PID-race planted negatives.
     let server = Arc::new(
@@ -194,7 +199,9 @@ async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() 
             requested_port: String::from("molten.fabric.control.v1"),
         },
     };
-    let _ = LocalUnixPeerCredClient::connect_and_handshake(&sock, &bad_cap_hs).await;
+    let _bad_cap_client_err = LocalUnixPeerCredClient::connect_and_handshake(&sock, &bad_cap_hs)
+        .await
+        .expect_err("bad capability client must be denied");
     let err1 = t1.await.expect("join t1").expect_err("missing cap proof must deny");
     assert_eq!(err1.policy_issue(), Some(LocalPeerCredIssue::MissingCapabilityProof));
 
@@ -210,7 +217,9 @@ async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() 
             requested_port: String::from("molten.fabric.control.v1"),
         },
     };
-    let _ = LocalUnixPeerCredClient::connect_and_handshake(&sock, &stale_hs).await;
+    let _stale_client_err = LocalUnixPeerCredClient::connect_and_handshake(&sock, &stale_hs)
+        .await
+        .expect_err("stale generation client must be denied");
     let err2 = t2.await.expect("join t2").expect_err("stale generation must deny");
     assert_eq!(err2.policy_issue(), Some(LocalPeerCredIssue::StaleSocketGeneration));
 
@@ -227,16 +236,20 @@ async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() 
             requested_port: String::from("molten.fabric.control.v1"),
         },
     };
-    let _ = LocalUnixPeerCredClient::connect_and_handshake(&sock, &valid_hs).await;
+    let _unverified_pidfd_client_err = LocalUnixPeerCredClient::connect_and_handshake(&sock, &valid_hs)
+        .await
+        .expect_err("unverified pidfd client must be denied");
     let err3 = t3.await.expect("join t3").expect_err("SoPeerCredOnly must deny");
     assert_eq!(err3.policy_issue(), Some(LocalPeerCredIssue::MissingPidfdVerification));
 
     // 3d. PID reuse race detected -> LocalUnixTransportError::Host(PidReuseRaceDetected).
     let s4 = Arc::clone(&server);
     let t4 = tokio::spawn(async move { s4.accept_admitted(&PidRaceDetectingPort).await });
-    let _ = LocalUnixPeerCredClient::connect_and_handshake(&sock, &valid_hs).await;
+    let _pid_race_client_err = LocalUnixPeerCredClient::connect_and_handshake(&sock, &valid_hs)
+        .await
+        .expect_err("PID reuse race client must be denied");
     let err4 = t4.await.expect("join t4").expect_err("PID race must deny");
     assert!(matches!(err4, LocalUnixTransportError::Host(LocalUnixHostError::PidReuseRaceDetected { .. })));
 
-    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::remove_dir_all(&dir).expect("clean up negatives socket temp dir");
 }

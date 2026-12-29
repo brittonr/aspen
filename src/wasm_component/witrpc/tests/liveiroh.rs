@@ -91,11 +91,13 @@ fn spawn_witrpc_server(
             };
             bi_tasks.spawn(async move {
                 let mut stream = tokio::io::join(recv, send);
-                let _ = super::super::channel::serve_framed_stream(&mut stream, &meta, router_ref.as_ref()).await;
+                super::super::channel::serve_framed_stream(&mut stream, &meta, router_ref.as_ref())
+                    .await
+                    .expect("serve framed witrpc stream");
             });
         }
         while let Some(done) = bi_tasks.join_next().await {
-            let _ = done;
+            done.expect("witrpc bi-stream handler task completed cleanly");
         }
     })
 }
@@ -183,7 +185,7 @@ async fn live_cross_node_iroh_concurrent_witrpc_and_cross_alpn_denial() {
     assert_eq!(dispatcher.transcripts().len(), 4);
 
     conn.close(0_u32.into(), b"done");
-    let _ = server_task.await;
+    server_task.await.expect("witrpc server task completed cleanly");
     client_ep.close().await;
     server_ep.close().await;
 }

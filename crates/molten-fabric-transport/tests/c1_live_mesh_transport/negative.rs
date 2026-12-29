@@ -12,7 +12,7 @@ use super::support::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-neg-auth")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-neg-auth")?;
     let cfg = default_child_cfg(dir.path(), 0x21, "auth-srv", vec![0x22], ChildFaultSpec::Normal);
     let server = spawn_child_server(dir.path(), cfg).await?;
 
@@ -78,7 +78,7 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_closed() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-neg-wire")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-neg-wire")?;
     let mut cfg = default_child_cfg(dir.path(), 0x25, "wire-srv", vec![0x26, 0x27], ChildFaultSpec::Normal);
     cfg.max_frame_bytes = 1_024;
     let server = spawn_child_server(dir.path(), cfg).await?;
@@ -181,7 +181,7 @@ async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_close
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_ack_anomalies_disconnect_reconnect_and_revocation() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-neg-ack-reconn")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-neg-ack-reconn")?;
     let anomaly_cases = [
         (
             0x31u8,

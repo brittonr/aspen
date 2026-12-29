@@ -117,7 +117,7 @@ fn provision_and_rotate(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_controls() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-relay-rebind")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-relay-rebind")?;
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let pe = |e: molten_fabric_transport::MeshPoolIssue| e.code().to_owned();
     let old_key = ScopeSecretKey::from_bytes([0x41u8; 32]).map_err(|e| e.to_string())?;

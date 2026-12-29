@@ -271,7 +271,11 @@ impl PersistentBlobStore {
                 "persistent blob {blob_ref} truncated or length mismatch: on-disk {on_disk_len}, expected {exp}"
             )));
         }
-        let capacity = usize::try_from(on_disk_len.min(max_u64)).unwrap_or(0);
+        let capacity = usize::try_from(on_disk_len).map_err(|_| {
+            crate::failures::Failure::invalid_harness(format!(
+                "persistent blob {blob_ref} length {on_disk_len} does not fit usize"
+            ))
+        })?;
         let mut bytes = Vec::with_capacity(capacity);
         let mut bounded = file.take(max_u64.saturating_add(1));
         bounded.read_to_end(&mut bytes).map_err(|error| {

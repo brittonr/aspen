@@ -133,9 +133,12 @@ impl LocalUnixPeerCredServer {
         use std::os::unix::fs::PermissionsExt as _;
         let perms = std::fs::Permissions::from_mode(0o600);
         if let Err(err) = std::fs::set_permissions(socket_path, perms) {
-            let _ = std::fs::remove_file(socket_path);
+            let cleanup_detail = match std::fs::remove_file(socket_path) {
+                Ok(()) => String::new(),
+                Err(cleanup_err) => format!("; cleanup remove_file failed: {cleanup_err}"),
+            };
             return Err(LocalUnixTransportError::Io(format!(
-                "failed to set 0600 mode on {}: {err}",
+                "failed to set 0600 mode on {}: {err}{cleanup_detail}",
                 socket_path.display()
             )));
         }
@@ -174,7 +177,7 @@ impl LocalUnixPeerCredServer {
                     LocalPeerCredIssue::MissingCapabilityProof,
                     "missing or malformed capability proofset frame",
                 ));
-                let _ = write_denial_reply(&mut stream, &denial).await;
+                send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
@@ -183,7 +186,7 @@ impl LocalUnixPeerCredServer {
             Ok(frame) => frame,
             Err(issue) => {
                 let denial = Box::new(build_local_peer_denial(issue, issue.code()));
-                let _ = write_denial_reply(&mut stream, &denial).await;
+                send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
@@ -203,13 +206,13 @@ impl LocalUnixPeerCredServer {
             Ok(obs) => obs,
             Err(LocalUnixHostError::Policy(issue)) => {
                 let denial = Box::new(build_local_peer_denial(issue, issue.code()));
-                let _ = write_denial_reply(&mut stream, &denial).await;
+                send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
             Err(host_err) => {
                 let denial =
                     Box::new(build_local_peer_denial(LocalPeerCredIssue::InvalidObservationPid, &host_err.to_string()));
-                let _ = write_denial_reply(&mut stream, &denial).await;
+                send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::Host(host_err));
             }
         };
@@ -226,14 +229,14 @@ impl LocalUnixPeerCredServer {
                 detail: "tokio UnixStream SO_PEERCRED changed during provenance extraction",
             };
             let denial = Box::new(build_local_peer_denial(LocalPeerCredIssue::InvalidObservationPid, &err.to_string()));
-            let _ = write_denial_reply(&mut stream, &denial).await;
+            send_denial_reply_best_effort(&mut stream, &denial).await;
             return Err(LocalUnixTransportError::Host(err));
         }
 
         let admission = match admit_local_unix_request(&self.policy, &observation, &handshake) {
             Ok(admitted) => admitted,
             Err(denial) => {
-                let _ = write_denial_reply(&mut stream, &denial).await;
+                send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
@@ -306,7 +309,9 @@ async fn read_bounded_frame(
 ) -> Result<Vec<u8>, LocalUnixTransportError> {
     let mut header = [0_u8; 4];
     stream.read_exact(&mut header).await.map_err(|err| LocalUnixTransportError::Io(err.to_string()))?;
-    let len = usize::try_from(u32::from_be_bytes(header)).unwrap_or(usize::MAX);
+    let raw_len = u32::from_be_bytes(header);
+    let len = usize::try_from(raw_len)
+        .map_err(|_| LocalUnixTransportError::Io(format!("frame length {raw_len} exceeds platform address space")))?;
     if len > max_bytes {
         return Err(LocalUnixTransportError::FrameTooLarge { len, max: max_bytes });
     }
@@ -326,6 +331,17 @@ async fn write_admit_reply(
     payload.push(STATUS_ADMIT);
     payload.extend_from_slice(receipt.receipt_ref.as_bytes());
     write_framed_bytes(stream, &payload).await
+}
+
+#[cfg(unix)]
+async fn send_denial_reply_best_effort(stream: &mut tokio::net::UnixStream, denial: &CanonicalLocalPeerDenial) {
+    match write_denial_reply(stream, denial).await {
+        Ok(()) => {}
+        Err(_reply_err) => {
+            // Peer closed or rejected the denial frame; caller returns the primary policy/host
+            // denial error without masking it behind a secondary write failure.
+        }
+    }
 }
 
 #[cfg(unix)]

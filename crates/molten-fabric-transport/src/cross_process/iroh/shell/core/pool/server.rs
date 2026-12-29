@@ -125,7 +125,12 @@ impl MeshPoolServer {
         }
         // Wait for the client to finish reading the final ACK and close or rotate the connection
         // so dropping `connection` never aborts an in-flight ACK stream.
-        let _ = tokio::time::timeout(timeout, connection.closed()).await;
+        match tokio::time::timeout(timeout, connection.closed()).await {
+            Ok(_close_reason) => {}
+            Err(_elapsed) => {
+                connection.close(0_u32.into(), b"serve-complete-timeout");
+            }
+        }
         Ok(received_frames)
     }
 

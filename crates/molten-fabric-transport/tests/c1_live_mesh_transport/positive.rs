@@ -9,7 +9,7 @@ use super::support::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_heartbeat() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-pos-mux")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-mux")?;
     let child_cfg = default_child_cfg(dir.path(), 0x11, "mux-srv", vec![0x12], ChildFaultSpec::Normal);
     let server = spawn_child_server(dir.path(), child_cfg).await?;
     let client =
@@ -107,7 +107,7 @@ async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_he
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolation() -> TestResult<()> {
-    let dir = TempDirGuard::new("c1-pos-iso")?;
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-iso")?;
     let mut cfg =
         default_child_cfg(dir.path(), 0x15, "iso-srv", vec![0x16, 0x17, 0x18], ChildFaultSpec::DelayBeforeAckMs(160));
     cfg.max_ingress_connections = 2;

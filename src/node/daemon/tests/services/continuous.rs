@@ -175,7 +175,8 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
     assert!(outcome.has_stopped);
     assert_eq!(outcome.active_work_turns, 0);
     assert!(outcome.idle_cycles >= 100, "expected >=100 idle cycles, got {}", outcome.idle_cycles);
-    let bytes_per_sec = idle_bytes.get() / (total_virtual_ms / 1_000);
+    let total_virtual_secs = total_virtual_ms / 1_000;
+    let bytes_per_sec = idle_bytes.get().checked_div(total_virtual_secs).expect("non-zero virtual duration");
     assert_eq!(idle_bytes.get(), 0, "continuous idle liveness must write zero steady-state bytes");
     assert!(
         bytes_per_sec <= super::super::super::settings::CONTINUOUS_DAEMON_IDLE_WRITE_BUDGET_BYTES_PER_SEC,
@@ -227,7 +228,7 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
         }
         // Allow at least one paced idle liveness cycle after the active work turn completes.
         tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-        let _ = shutdown_tx.send(());
+        shutdown_tx.send(()).expect("continuous daemon still awaiting shutdown signal");
     });
 
     let outcome = super::super::super::continuous::serve_control_live_continuous(
@@ -243,7 +244,7 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
         },
         wakeup,
         async move {
-            let _ = shutdown_rx.await;
+            shutdown_rx.await.expect("shutdown trigger task sent signal");
         },
     )
     .await

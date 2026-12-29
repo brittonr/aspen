@@ -34,14 +34,17 @@ pub use admission::seal_mantle_trust_from_digests;
 pub use admission::seal_mantle_trust_paths;
 pub use keys::canonical_signing_message;
 pub use keys::generate_ed25519_seed;
+pub use keys::generate_ed25519_seed_with;
 pub use keys::load_operator_trusted_ed25519_public_keys;
 #[cfg(test)]
 pub(super) use keys::load_operator_trusted_ed25519_public_keys_from;
+pub use keys::load_operator_trusted_ed25519_public_keys_from_env_value;
 pub use keys::load_trusted_ed25519_public_keys_from_file;
 pub use keys::parse_ed25519_seed;
 pub use keys::parse_trusted_ed25519_public_keys_env;
 pub use keys::parse_trusted_ed25519_public_keys_json;
 pub use keys::random_staging_nonce;
+pub use keys::random_staging_nonce_with;
 pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
 pub use npkg::validate_npkg_v3_bytes;
 pub use pins::validate_fleet_tcb_pins_bytes;

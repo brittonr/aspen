@@ -6,17 +6,18 @@ use super::build_valid_npkg_v3;
 use super::reseal_npkg_v3_headers;
 use super::seal_nld1_internal_digest;
 
+fn read_le_usize(bytes: &[u8], start: usize, label: &str) -> usize {
+    let raw = u64::from_le_bytes(bytes[start..start + 8].try_into().expect(label));
+    usize::try_from(raw).expect(label)
+}
+
 #[test]
 fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers() {
     let valid_base = build_valid_npkg_v3(b"base-valid-npkg", 2);
-    let table_offset = u64::from_le_bytes(valid_base[512..520].try_into().expect("offset")) as usize;
-    let first_nld1_rel =
-        u64::from_le_bytes(valid_base[table_offset + 16 + 160..table_offset + 16 + 168].try_into().expect("nld1 off"))
-            as usize;
+    let table_offset = read_le_usize(&valid_base, 512, "offset");
+    let first_nld1_rel = read_le_usize(&valid_base, table_offset + 16 + 160, "nld1 off");
     let first_nld1_abs = table_offset + first_nld1_rel;
-    let first_nld1_len =
-        u64::from_le_bytes(valid_base[table_offset + 16 + 168..table_offset + 16 + 176].try_into().expect("nld1 len"))
-            as usize;
+    let first_nld1_len = read_le_usize(&valid_base, table_offset + 16 + 168, "nld1 len");
 
     let mut cases: Vec<(&str, Vec<u8>, &str)> = Vec::new();
 
@@ -211,12 +212,10 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     let valid = build_valid_npkg_v3(b"split-brain-check", 2);
     binding::mantle::validate_npkg_v3_bytes(&valid).expect("valid bound container passes");
 
-    let payload_off = u64::from_le_bytes(valid[176..184].try_into().expect("payload_off")) as usize;
-    let payload_len = u64::from_le_bytes(valid[184..192].try_into().expect("payload_len")) as usize;
-    let slice0_rel =
-        u64::from_le_bytes(valid[payload_off + 16 + 8..payload_off + 16 + 16].try_into().expect("s0 off")) as usize;
-    let slice0_len =
-        u64::from_le_bytes(valid[payload_off + 16 + 16..payload_off + 16 + 24].try_into().expect("s0 len")) as usize;
+    let payload_off = read_le_usize(&valid, 176, "payload_off");
+    let payload_len = read_le_usize(&valid, 184, "payload_len");
+    let slice0_rel = read_le_usize(&valid, payload_off + 16 + 8, "s0 off");
+    let slice0_len = read_le_usize(&valid, payload_off + 16 + 16, "s0 len");
     let slice0_abs = payload_off + slice0_rel;
 
     // 1. Split-brain attack: mutate ELF64 PF_X code byte inside NFAT slice 0, then faithfully recompute

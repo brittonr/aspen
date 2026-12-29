@@ -115,7 +115,11 @@ impl FederatedMeshHarness {
                 }
                 GossipOutboundAction::DeliverFrame { payload_bytes, .. } => {
                     if let Ok(frame) = decode_frame(&payload_bytes) {
-                        let _ = self.nodes.get_mut(&sender_id).expect("node exists").handle_frame(frame);
+                        self.nodes
+                            .get_mut(&sender_id)
+                            .expect("node exists")
+                            .handle_frame(frame)
+                            .expect("handle delivered gossip frame");
                     }
                 }
                 GossipOutboundAction::ScheduleTimer { .. }

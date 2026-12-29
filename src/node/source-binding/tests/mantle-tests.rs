@@ -42,9 +42,10 @@ fn seal_nld1_internal_digest(nld1: &mut [u8]) {
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     let ehdr_size: usize = 64;
     let phent_size: usize = 56;
+    let p_offset_usize: usize = 4096;
     let p_offset: u64 = 4096;
     let p_vaddr: u64 = 0x40_1000;
-    let mut elf = vec![0u8; p_offset as usize + pf_x_code.len()];
+    let mut elf = vec![0u8; p_offset_usize + pf_x_code.len()];
     elf[0..4].copy_from_slice(b"\x7fELF");
     elf[4] = 2; // ELFCLASS64
     elf[5] = 1; // ELFDATA2LSB
@@ -68,7 +69,7 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     ph[40..48].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
-    elf[p_offset as usize..p_offset as usize + pf_x_code.len()].copy_from_slice(pf_x_code);
+    elf[p_offset_usize..p_offset_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
     elf
 }
 
@@ -85,7 +86,8 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
 
     // Symtab: 2 entries (x86_64-baseline + aarch64-neon).
     let sym_count: u32 = 2;
-    let mut symtab = vec![0u8; (sym_count as usize) * (super::mantle::NPKG_SYMTAB_ENTRY_SIZE as usize)];
+    let symtab_entry_size = usize::try_from(super::mantle::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
+    let mut symtab = vec![0u8; usize::try_from(sym_count).expect("sym_count") * symtab_entry_size];
     {
         let e0 = &mut symtab[0..128];
         e0[0..6].copy_from_slice(b"k_main");
@@ -134,7 +136,8 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
 
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
 
-    let dir_end = super::mantle::NPTB_HEADER_SIZE + (entry_count as usize) * super::mantle::NPTB_ENTRY_SIZE;
+    let dir_end = super::mantle::NPTB_HEADER_SIZE
+        + usize::try_from(entry_count).expect("entry_count") * super::mantle::NPTB_ENTRY_SIZE;
     let mut proof_table = vec![0u8; dir_end];
     proof_table[0..8].copy_from_slice(super::mantle::NPTB_V1_MAGIC);
     proof_table[8..12].copy_from_slice(&entry_count.to_le_bytes());
@@ -157,7 +160,8 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
         let nld1_b3 = blake3::hash(&nld1);
         proof_table.extend_from_slice(&nld1);
 
-        let rec_off = super::mantle::NPTB_HEADER_SIZE + (idx as usize) * super::mantle::NPTB_ENTRY_SIZE;
+        let rec_off =
+            super::mantle::NPTB_HEADER_SIZE + usize::try_from(idx).expect("idx") * super::mantle::NPTB_ENTRY_SIZE;
         let rec = &mut proof_table[rec_off..rec_off + super::mantle::NPTB_ENTRY_SIZE];
         rec[128..160].copy_from_slice(nld1_b3.as_bytes());
         rec[160..168].copy_from_slice(&nld1_off.to_le_bytes());
@@ -229,8 +233,10 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
 }
 
 fn reseal_npkg_v3_headers(bytes: &mut [u8]) {
-    let table_offset = u64::from_le_bytes(bytes[512..520].try_into().expect("offset")) as usize;
-    let table_len = u64::from_le_bytes(bytes[520..528].try_into().expect("len")) as usize;
+    let table_offset = usize::try_from(u64::from_le_bytes(bytes[512..520].try_into().expect("offset")))
+        .expect("table_offset fits usize");
+    let table_len =
+        usize::try_from(u64::from_le_bytes(bytes[520..528].try_into().expect("len"))).expect("table_len fits usize");
     if table_offset + table_len <= bytes.len() {
         let table_hash = blake3::hash(&bytes[table_offset..table_offset + table_len]);
         bytes[544..576].copy_from_slice(table_hash.as_bytes());

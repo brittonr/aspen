@@ -40,10 +40,10 @@ pub struct TempDirGuard {
 }
 
 impl TempDirGuard {
-    pub fn new(label: &str) -> TestResult<Self> {
+    pub fn new(base_dir: &std::path::Path, label: &str) -> TestResult<Self> {
         static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let nonce = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("molten-c1-live-{label}-{}-{nonce}", std::process::id()));
+        let path = base_dir.join(format!("molten-c1-live-{label}-{}-{nonce}", std::process::id()));
         if path.exists() {
             std::fs::remove_dir_all(&path).map_err(|e| e.to_string())?;
         }

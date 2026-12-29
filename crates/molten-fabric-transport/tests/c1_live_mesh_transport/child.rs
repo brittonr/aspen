@@ -110,10 +110,13 @@ impl SpawnedChildServer {
         match wait_result {
             Ok(inner) => inner?,
             Err(_elapsed) => {
-                let _ = self.child.kill();
-                let _ = self.child.wait();
                 self.finished = true;
-                return Err("timed out waiting for child server clean shutdown".to_owned());
+                return match terminate_child(&mut self.child) {
+                    Ok(()) => Err("timed out waiting for child server clean shutdown".to_owned()),
+                    Err(cleanup_err) => {
+                        Err(format!("timed out waiting for child server clean shutdown ({cleanup_err})"))
+                    }
+                };
             }
         }
         let bytes = std::fs::read(&self.stats_file).map_err(|e| e.to_string())?;
@@ -121,11 +124,22 @@ impl SpawnedChildServer {
     }
 
     pub fn kill_abruptly(mut self) -> TestResult<()> {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        terminate_child(&mut self.child)?;
         self.finished = true;
         Ok(())
     }
+}
+
+fn terminate_child(child: &mut std::process::Child) -> TestResult<()> {
+    if child.try_wait().map_err(|e| format!("poll child server: {e}"))?.is_none() {
+        if let Err(err) = child.kill()
+            && err.kind() != std::io::ErrorKind::InvalidInput
+        {
+            return Err(format!("kill child server: {err}"));
+        }
+        child.wait().map_err(|e| format!("reap child server: {e}"))?;
+    }
+    Ok(())
 }
 
 impl Drop for SpawnedChildServer {
@@ -170,16 +184,18 @@ pub async fn spawn_child_server(dir: &std::path::Path, cfg: ChildServerConfig) -
     let ready: ChildReadyInfo = match ready_result {
         Ok(inner) => inner?,
         Err(_elapsed) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("timed out waiting for child server ready file".to_owned());
+            return match terminate_child(&mut child) {
+                Ok(()) => Err("timed out waiting for child server ready file".to_owned()),
+                Err(cleanup_err) => Err(format!("timed out waiting for child server ready file ({cleanup_err})")),
+            };
         }
     };
     let endpoint_id: iroh::EndpointId = ready.endpoint_id.parse().map_err(|e: iroh::KeyParsingError| e.to_string())?;
     if ready.pid == std::process::id() {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err("child server PID matched parent process PID".to_owned());
+        return match terminate_child(&mut child) {
+            Ok(()) => Err("child server PID matched parent process PID".to_owned()),
+            Err(cleanup_err) => Err(format!("child server PID matched parent process PID ({cleanup_err})")),
+        };
     }
     Ok(SpawnedChildServer {
         child,

@@ -45,6 +45,22 @@ impl MeshPoolRouterHandler {
     }
 }
 
+async fn handle_ack_stream(
+    connection: &iroh::endpoint::Connection,
+    ack_payload: &[u8],
+) -> std::result::Result<(), iroh::protocol::AcceptError> {
+    let Ok((mut send, mut recv)) = connection.accept_bi().await else {
+        return Ok(());
+    };
+    let _request = recv.read_to_end(64 * 1024).await.map_err(iroh::protocol::AcceptError::from_err)?;
+    send.write_all(ack_payload).await.map_err(iroh::protocol::AcceptError::from_err)?;
+    send.finish().map_err(iroh::protocol::AcceptError::from_err)?;
+    match send.stopped().await {
+        Ok(_reset_code) => Ok(()),
+        Err(_closed) => Ok(()),
+    }
+}
+
 impl ProtocolHandler for MeshPoolRouterHandler {
     async fn accept(
         &self,
@@ -62,13 +78,7 @@ impl ProtocolHandler for MeshPoolRouterHandler {
         if let Some(notify) = &self.wakeup {
             notify.notify_one();
         }
-        if let Ok((mut send, mut recv)) = connection.accept_bi().await {
-            let _ = recv.read_to_end(64 * 1024).await;
-            let _ = send.write_all(b"molten-mesh-pool-v2-ack").await;
-            let _ = send.finish();
-            let _ = send.stopped().await;
-        }
-        Ok(())
+        handle_ack_stream(&connection, b"molten-mesh-pool-v2-ack").await
     }
 }
 
@@ -134,12 +144,6 @@ impl ProtocolHandler for AspenSuppressedGossipHandler {
         if let Some(notify) = &self.wakeup {
             notify.notify_one();
         }
-        if let Ok((mut send, mut recv)) = connection.accept_bi().await {
-            let _ = recv.read_to_end(64 * 1024).await;
-            let _ = send.write_all(b"aspen-suppressed-gossip-v1-ack").await;
-            let _ = send.finish();
-            let _ = send.stopped().await;
-        }
-        Ok(())
+        handle_ack_stream(&connection, b"aspen-suppressed-gossip-v1-ack").await
     }
 }

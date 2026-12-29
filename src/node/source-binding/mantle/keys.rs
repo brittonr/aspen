@@ -61,18 +61,40 @@ pub fn canonical_signing_message(
     )
 }
 
-/// Generates a fresh 32-byte Ed25519 signing seed from the OS CSPRNG.
-pub fn generate_ed25519_seed() -> crate::failures::Result<[u8; 32]> {
+/// Generates a fresh 32-byte Ed25519 signing seed using an explicit
+/// [`crate::fabric_time::CryptographicEntropySource`] port.
+pub fn generate_ed25519_seed_with(
+    entropy: &mut impl crate::fabric_time::CryptographicEntropySource,
+) -> crate::failures::Result<[u8; 32]> {
     let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed).map_err(|error| super::super::invalid(format!("OS CSPRNG failure: {error}")))?;
+    entropy
+        .fill_secret(&mut seed)
+        .map_err(|error| super::super::invalid(format!("OS CSPRNG failure: {error}")))?;
     Ok(seed)
 }
 
-/// Generates an 8-byte OS CSPRNG nonce for atomic staging filenames.
-pub fn random_staging_nonce() -> crate::failures::Result<[u8; 8]> {
+/// Generates a fresh 32-byte Ed25519 signing seed from the OS CSPRNG via
+/// [`crate::fabric_time::OperatingSystemEntropySource`].
+pub fn generate_ed25519_seed() -> crate::failures::Result<[u8; 32]> {
+    generate_ed25519_seed_with(&mut crate::fabric_time::OperatingSystemEntropySource)
+}
+
+/// Generates an 8-byte staging nonce using an explicit
+/// [`crate::fabric_time::CryptographicEntropySource`] port.
+pub fn random_staging_nonce_with(
+    entropy: &mut impl crate::fabric_time::CryptographicEntropySource,
+) -> crate::failures::Result<[u8; 8]> {
     let mut nonce = [0u8; 8];
-    getrandom::fill(&mut nonce).map_err(|error| super::super::invalid(format!("OS CSPRNG failure: {error}")))?;
+    entropy
+        .fill_secret(&mut nonce)
+        .map_err(|error| super::super::invalid(format!("OS CSPRNG failure: {error}")))?;
     Ok(nonce)
+}
+
+/// Generates an 8-byte OS CSPRNG nonce for atomic staging filenames via
+/// [`crate::fabric_time::OperatingSystemEntropySource`].
+pub fn random_staging_nonce() -> crate::failures::Result<[u8; 8]> {
+    random_staging_nonce_with(&mut crate::fabric_time::OperatingSystemEntropySource)
 }
 
 /// Parses an Ed25519 32-byte signing seed from either 32 raw bytes or 64 ASCII hex characters.
@@ -169,13 +191,23 @@ pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> cra
     parse_trusted_ed25519_public_keys_json(&bytes)
 }
 
-/// Loads the operator-pinned Ed25519 public-key allowlist from `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS`
-/// or `/etc/molten/trusted-source-gate-pubkeys.json`, failing closed if unconfigured or empty.
-pub fn load_operator_trusted_ed25519_public_keys() -> crate::failures::Result<Vec<String>> {
+/// Loads the operator-pinned Ed25519 public-key allowlist from an explicitly captured
+/// `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS` value or `/etc/molten/trusted-source-gate-pubkeys.json`,
+/// failing closed if unconfigured or empty.
+pub fn load_operator_trusted_ed25519_public_keys_from_env_value(
+    raw_env: Option<std::ffi::OsString>,
+) -> crate::failures::Result<Vec<String>> {
     load_operator_trusted_ed25519_public_keys_from(
-        std::env::var_os(TRUSTED_SOURCE_GATE_PUBKEYS_ENV),
+        raw_env,
         std::path::Path::new(DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE),
     )
+}
+
+/// Legacy compatibility wrapper that reads `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS` directly before
+/// delegating to [`load_operator_trusted_ed25519_public_keys_from_env_value`].
+pub fn load_operator_trusted_ed25519_public_keys() -> crate::failures::Result<Vec<String>> {
+    let raw_env = std::env::var_os(TRUSTED_SOURCE_GATE_PUBKEYS_ENV);
+    load_operator_trusted_ed25519_public_keys_from_env_value(raw_env)
 }
 
 pub(in super::super) fn load_operator_trusted_ed25519_public_keys_from(

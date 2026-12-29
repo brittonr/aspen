@@ -122,7 +122,7 @@ impl V2Fixture {
 }
 
 fn pad_to(buf: &mut Vec<u8>, align: usize) {
-    let rem = buf.len() % align;
+    let rem = buf.len().checked_rem(align).expect("alignment must be non-zero");
     if rem != 0 {
         buf.resize(buf.len() + (align - rem), 0);
     }
