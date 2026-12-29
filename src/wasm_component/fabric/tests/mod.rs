@@ -3,5 +3,9 @@
 // r[verify molten.system_extension.fabric_component_execution]
 
 mod adapter;
+mod hegelbudget;
+mod hegelprops;
+mod livefixtures;
+mod liveruntime;
 mod replay;
 mod support;
