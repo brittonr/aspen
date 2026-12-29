@@ -9,7 +9,9 @@
 extern crate alloc;
 
 pub mod attest;
+pub mod break_glass_recovery;
 pub mod crypto;
+pub mod frost_custody;
 pub mod identity;
 pub mod journal;
 pub mod ledger;
@@ -23,6 +25,8 @@ pub mod uki_attest;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_zero_trust;
 
 pub use attest::CONFIDENTIAL_LABEL_SECRET;
 pub use attest::RevealReceiptInput;
@@ -79,6 +83,51 @@ pub use policy::SecretPlaintext;
 pub use policy::SecretRecord;
 /// Alias naming [`SecretAcl`] as a policy record for Aspen vault callers.
 pub type SecretPolicy = policy::SecretAcl;
+pub use break_glass_recovery::AdmittedHardwareRecoveryKey;
+pub use break_glass_recovery::BREAK_GLASS_LOCAL_AUDIT_RECEIPT_SCHEMA;
+pub use break_glass_recovery::BREAK_GLASS_LOCAL_CAPABILITY_SCHEMA;
+pub use break_glass_recovery::BREAK_GLASS_MAX_RECOVERY_TTL_SECS;
+pub use break_glass_recovery::BreakGlassLocalAuditReceipt;
+pub use break_glass_recovery::BreakGlassLocalRecoveryMachine;
+pub use break_glass_recovery::BreakGlassRecoveryCapability;
+pub use break_glass_recovery::BreakGlassRecoveryOutcome;
+pub use break_glass_recovery::BreakGlassRecoveryPhase;
+pub use break_glass_recovery::BreakGlassRecoveryProof;
+pub use break_glass_recovery::BreakGlassRecoveryRequest;
+pub use break_glass_recovery::BreakGlassRecoveryScope;
+pub use break_glass_recovery::HardwareConsoleMacInput;
+pub use break_glass_recovery::MAX_ADMITTED_HARDWARE_RECOVERY_KEYS;
+pub use break_glass_recovery::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA;
+pub use break_glass_recovery::SealedLocalRecoveryAnchor;
+pub use break_glass_recovery::compute_hardware_console_response_mac;
+pub use break_glass_recovery::verify_break_glass_audit_chain;
+pub use frost_custody::CustodyDomainSlot;
+pub use frost_custody::DOMAIN_THRESHOLD_KEK_RECEIPT_SCHEMA;
+pub use frost_custody::DomainAssignedKekShare;
+pub use frost_custody::DomainThresholdKekReceipt;
+pub use frost_custody::EphemeralVaultLeaseRequest;
+pub use frost_custody::FROST_CRYPTO_NON_CLAIMS;
+pub use frost_custody::FROST_ROOT_QUORUM_RECEIPT_SCHEMA;
+pub use frost_custody::FrostCryptoNonClaim;
+pub use frost_custody::FrostPartialSignatureSubmission;
+pub use frost_custody::FrostRootActionKind;
+pub use frost_custody::FrostRootQuorumReceipt;
+pub use frost_custody::FrostRootQuorumRequest;
+pub use frost_custody::FrostSignatureVerifierPort;
+pub use frost_custody::HardwareAttestationEvidence;
+pub use frost_custody::HardwareAttestationRootKind;
+pub use frost_custody::MAX_ATTESTATION_AGE_MS;
+pub use frost_custody::MAX_EPHEMERAL_LEASE_TTL_MS;
+pub use frost_custody::MAX_EPHEMERAL_LEASE_TTL_SECS;
+pub use frost_custody::MAX_SECONDARY_APPROVERS;
+pub use frost_custody::ROOT_CUSTODY_THRESHOLD_K;
+pub use frost_custody::ROOT_CUSTODY_TOTAL_N;
+pub use frost_custody::RootCustodyDomainPolicy;
+pub use frost_custody::SecondaryApproverEnrollment;
+pub use frost_custody::reconstruct_root_kek_two_of_four;
+pub use frost_custody::split_root_kek_two_of_four;
+pub use frost_custody::validate_ephemeral_vault_lease_request;
+pub use frost_custody::verify_frost_root_quorum;
 pub use replicated::BreakGlassCustodianAttestation;
 pub use replicated::DEFAULT_CUSTODY_COUNT;
 pub use replicated::DEFAULT_CUSTODY_THRESHOLD;

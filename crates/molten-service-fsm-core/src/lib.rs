@@ -47,6 +47,7 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+pub mod auto_containment;
 pub mod bindings;
 #[path = "error.rs"]
 pub mod denial;

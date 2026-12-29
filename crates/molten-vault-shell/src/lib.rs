@@ -10,6 +10,7 @@
 //! - On Iroh ALPN `/onix/secrets/1`, peer Ed25519 `EndpointId` is verified against the configured
 //!   peer map; any machine-identity mismatch fails closed with `403 secret_machine_spoof`.
 
+pub mod break_glass;
 pub mod cli;
 pub mod client;
 pub mod http;
@@ -23,6 +24,11 @@ pub mod unix_socket;
 #[cfg(test)]
 mod tests;
 
+pub use break_glass::BREAK_GLASS_AUDIT_LOG_FILENAME;
+pub use break_glass::LOCAL_RECOVERY_ANCHOR_FILENAME;
+pub use break_glass::LocalBreakGlassRunner;
+pub use break_glass::LocalHardwareKeyRecoveryInput;
+pub use break_glass::LocalOfflineShareRecoveryInput;
 pub use client::VaultClientReply;
 pub use client::VaultHttpClient;
 pub use http::MEASURED_UKI_HEADER;

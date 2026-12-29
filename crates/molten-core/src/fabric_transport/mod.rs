@@ -6,18 +6,22 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
+pub mod hybrid_pq;
 mod intake;
 mod interprocess;
 mod lan;
+pub mod local_unix_peercred;
 pub mod mesh_pool;
 pub mod mesh_relay;
 mod model;
 mod transition;
 mod validation;
 
+pub use hybrid_pq::*;
 pub use intake::*;
 pub use interprocess::*;
 pub use lan::*;
+pub use local_unix_peercred::*;
 pub use mesh_pool::*;
 pub use mesh_relay::*;
 pub use model::*;
