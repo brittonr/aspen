@@ -767,6 +767,9 @@
         # Molten-owned crates trap integer overflow in release builds, matching the Cargo release-profile
         # package overrides; buildRustCrate does not read Cargo profiles.
         moltenOwnedCrates = [
+          "aspen-sdk"
+          "aspen-sdk-macros"
+          "aspen-tui"
           "molten"
           "molten-actions"
           "molten-artifacts"

@@ -8,8 +8,8 @@
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "b8d3f978d9040d7a3fd583570f3710b4afbb912eb166a0964ecd5b336dcae2e5",
-  "inputsHash": "19eb4c7abbc808f101b1c6fdf8235fdf487b48d492441c2d8fa1f6f4720b18c5",
+  "cargoLockHash": "aca3553a93ca9f2c471a5a4583eda045b64e1a74ec3f5af0393f6b7bd4a11520",
+  "inputsHash": "ecec05e4c65ed0abd1d654cfceb0dd1700da5671f7a1e58e728bb8d096673d9b",
   "crates": {
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",

@@ -2,6 +2,9 @@
   "version": 1,
   "workspaceRoot": "/workspace",
   "roots": [
+    "path+file:///workspace/crates/aspen-sdk#0.1.0",
+    "path+file:///workspace/crates/aspen-sdk-macros#0.1.0",
+    "path+file:///workspace/crates/aspen-tui#0.1.0",
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace#molten@0.1.0",
@@ -69,6 +72,9 @@
     "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+    "path+file:///workspace/crates/molten-vcs-core#0.1.0",
+    "path+file:///workspace/crates/molten-vcs-shell#0.1.0",
+    "path+file:///workspace/crates/molten-vcs-shell#0.1.0",
     "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
     "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "path+file:///workspace/crates/molten-world-head#0.1.0",
@@ -81,6 +87,9 @@
     "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
   "workspaceMembers": {
+    "aspen-sdk": "path+file:///workspace/crates/aspen-sdk#0.1.0",
+    "aspen-sdk-macros": "path+file:///workspace/crates/aspen-sdk-macros#0.1.0",
+    "aspen-tui": "path+file:///workspace/crates/aspen-tui#0.1.0",
     "molten": "path+file:///workspace#molten@0.1.0",
     "molten-actions": "path+file:///workspace/crates/molten-actions#0.1.0",
     "molten-artifacts": "path+file:///workspace/crates/molten-artifacts#0.1.0",
@@ -139,6 +148,8 @@
     "molten-transport-fabric": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
     "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+    "molten-vcs-core": "path+file:///workspace/crates/molten-vcs-core#0.1.0",
+    "molten-vcs-shell": "path+file:///workspace/crates/molten-vcs-shell#0.1.0",
     "molten-wasm-policy-core": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
     "molten-world-commit-merge": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "molten-world-head": "path+file:///workspace/crates/molten-world-head#0.1.0",
@@ -150,8 +161,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "789c098f3f678195899ef0a1171615fa20ed504b22cd121a809e093fd69456d9",
-  "inputsHash": "60c2af03840c4b2129eff71fdf9517e95882972eff12478524b5cc9652a24609",
+  "cargoLockHash": "aca3553a93ca9f2c471a5a4583eda045b64e1a74ec3f5af0393f6b7bd4a11520",
+  "inputsHash": "8b38b8cbe9d5078e6a851ea5f43253cde0003ffba157e670678c4940c0c04024",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -623,7 +634,7 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/OnixResearch/kamacite"
     },
-    "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#crunch-wasm-component-core@0.1.0": {
+    "git+https://github.com/OnixResearch/mantle.git?rev=78ec18f8fb7e7e632d20d23a52c06046fa147f07#crunch-wasm-component-core@0.1.0": {
       "crateName": "crunch-wasm-component-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -631,9 +642,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/mantle.git",
-        "rev": "dd2bebab894688d07e7a29c75c1437f4ecc120df",
+        "rev": "78ec18f8fb7e7e632d20d23a52c06046fa147f07",
         "subDir": "crates/crunch-wasm-component-core",
-        "sha256": "sha256-r8+7Je1MVAug312B2mrgLkjOXgd3dApvFImpJMgesrw="
+        "sha256": "0cbv7p47i82z12cjgplfd36mqfi1jgh2mh6993i6haffyjzgawll"
       },
       "features": [],
       "dependencies": [
@@ -662,7 +673,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#mantle-wasm-consumer-verifier@0.1.0": {
+    "git+https://github.com/OnixResearch/mantle.git?rev=78ec18f8fb7e7e632d20d23a52c06046fa147f07#mantle-wasm-consumer-verifier@0.1.0": {
       "crateName": "mantle-wasm-consumer-verifier",
       "version": "0.1.0",
       "edition": "2024",
@@ -670,9 +681,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/mantle.git",
-        "rev": "dd2bebab894688d07e7a29c75c1437f4ecc120df",
+        "rev": "78ec18f8fb7e7e632d20d23a52c06046fa147f07",
         "subDir": "crates/mantle-wasm-consumer-verifier",
-        "sha256": "sha256-r8+7Je1MVAug312B2mrgLkjOXgd3dApvFImpJMgesrw="
+        "sha256": "0cbv7p47i82z12cjgplfd36mqfi1jgh2mh6993i6haffyjzgawll"
       },
       "features": [
         "default",
@@ -684,11 +695,11 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-cap@0.1.0",
+          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-cap@0.1.0",
           "externCrateName": "bounded_tree_cap"
         },
         {
-          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-core@0.1.0",
+          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-core@0.1.0",
           "externCrateName": "bounded_tree_core"
         },
         {
@@ -700,7 +711,7 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#crunch-wasm-component-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/mantle.git?rev=78ec18f8fb7e7e632d20d23a52c06046fa147f07#crunch-wasm-component-core@0.1.0",
           "externCrateName": "crunch_wasm_component_core"
         },
         {
@@ -2159,7 +2170,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-cap@0.1.0": {
+    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-cap@0.1.0": {
       "crateName": "bounded-tree-cap",
       "version": "0.1.0",
       "edition": "2024",
@@ -2167,9 +2178,9 @@
       "source": {
         "type": "git",
         "url": "https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git",
-        "rev": "250f3b25d0933c2fa106aa82d1cc17a496716f06",
+        "rev": "4d5e4edd56d33427f3530a65e55c4fa62a73c354",
         "subDir": "crates/bounded-tree-cap",
-        "sha256": "sha256-ZS8gQ8abQk5Pstm0VuQiGMmOrZUsK3TIJ3SItgwGoEY="
+        "sha256": "06x3c3rdgcali24sfncq5gpvarlx5ymkp19p7gpnk5w8s7pccfra"
       },
       "features": [],
       "dependencies": [
@@ -2178,7 +2189,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-core@0.1.0",
+          "packageId": "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-core@0.1.0",
           "externCrateName": "bounded_tree_core"
         },
         {
@@ -2204,7 +2215,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "rad:zqhtZvsteJhxCJE96dMAZSZ9y1PX"
     },
-    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=250f3b25d0933c2fa106aa82d1cc17a496716f06#bounded-tree-core@0.1.0": {
+    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=4d5e4edd56d33427f3530a65e55c4fa62a73c354#bounded-tree-core@0.1.0": {
       "crateName": "bounded-tree-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2212,9 +2223,9 @@
       "source": {
         "type": "git",
         "url": "https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git",
-        "rev": "250f3b25d0933c2fa106aa82d1cc17a496716f06",
+        "rev": "4d5e4edd56d33427f3530a65e55c4fa62a73c354",
         "subDir": "crates/bounded-tree-core",
-        "sha256": "sha256-ZS8gQ8abQk5Pstm0VuQiGMmOrZUsK3TIJ3SItgwGoEY="
+        "sha256": "06x3c3rdgcali24sfncq5gpvarlx5ymkp19p7gpnk5w8s7pccfra"
       },
       "features": [],
       "dependencies": [],
@@ -2346,7 +2357,7 @@
           "externCrateName": "kamacite_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/mantle.git?rev=dd2bebab894688d07e7a29c75c1437f4ecc120df#mantle-wasm-consumer-verifier@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/mantle.git?rev=78ec18f8fb7e7e632d20d23a52c06046fa147f07#mantle-wasm-consumer-verifier@0.1.0",
           "externCrateName": "mantle_wasm_consumer_verifier"
         },
         {
@@ -2792,6 +2803,113 @@
       ],
       "links": null,
       "description": "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/aspen-sdk#0.1.0": {
+      "crateName": "aspen-sdk",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/aspen-sdk"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/aspen-sdk-macros#0.1.0",
+          "externCrateName": "aspen_sdk_macros"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std guest actor and service SDK for the aspen:fabric@1.0.0 Wasm component world",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/aspen-sdk-macros#0.1.0": {
+      "crateName": "aspen-sdk-macros",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/aspen-sdk-macros"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.106",
+          "externCrateName": "proc_macro2"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.45",
+          "externCrateName": "quote"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.117",
+          "externCrateName": "syn"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": true,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "proc-macro"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Procedural attribute macros (#[actor], #[service]) for the Aspen Fabric Wasm SDK",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/aspen-tui#0.1.0": {
+      "crateName": "aspen-tui",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/aspen-tui"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crossterm@0.29.0",
+          "externCrateName": "crossterm"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Read-only live observability TUI and offline deterministic time-travel debugger for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-actions#0.1.0": {
@@ -4022,8 +4140,20 @@
       "features": [],
       "dependencies": [
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "externCrateName": "ed25519_dalek"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
         }
       ],
       "buildDependencies": [],
@@ -5826,6 +5956,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#wasmparser@0.240.0",
           "externCrateName": "wasmparser"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#wasmtime@49.0.5",
+          "externCrateName": "wasmtime"
         }
       ],
       "buildDependencies": [],
@@ -6033,6 +6167,107 @@
       ],
       "links": null,
       "description": "Aspen Vault Authority imperative shell (HTTP, Iroh /onix/secrets/1, durable store, standalone aspen-vault binary)",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-vcs-core#0.1.0": {
+      "crateName": "molten-vcs-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-vcs-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std content-addressed VCS model and proof-carrying Multi-Raft ref, jj op-log, COB, and CoW workspace state machine for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-vcs-shell#0.1.0": {
+      "crateName": "molten-vcs-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-vcs-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#clap@4.6.1",
+          "externCrateName": "clap"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-vcs-core#0.1.0",
+          "externCrateName": "molten_vcs_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [
+        {
+          "name": "aspen-vcs",
+          "path": "src/main.rs"
+        }
+      ],
+      "links": null,
+      "description": "Aspen-backed VCS imperative shell: BLAKE3 CAS + Redb store, Git/Radicle COB mirror, Jujutsu shared op-log sync, CoW agent workspaces, and aspen-vcs CLI",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0": {

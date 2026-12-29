@@ -298,6 +298,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "aspen-sdk"
+version = "0.1.0"
+dependencies = [
+ "aspen-sdk-macros",
+ "molten-preserves-core",
+]
+
+[[package]]
+name = "aspen-sdk-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+]
+
+[[package]]
+name = "aspen-tui"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "molten-core",
+ "molten-node-host",
+]
+
+[[package]]
 name = "async-trait"
 version = "0.1.89"
 source = "registry+https://github.com/rust-lang/crates.io-index"

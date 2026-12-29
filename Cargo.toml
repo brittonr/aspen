@@ -1,7 +1,14 @@
 [workspace]
-# Every `crates/molten-*` directory is a workspace member; other leftover directories under `crates/`
-# (for example untracked non-package trees) are not.
-members = [".", "crates/molten-*"]
+# Every `crates/molten-*` directory and the explicitly listed `crates/aspen-*` packages are
+# workspace members; other leftover directories under `crates/` (for example untracked non-package
+# trees) are not.
+members = [
+  ".",
+  "crates/aspen-sdk",
+  "crates/aspen-sdk-macros",
+  "crates/aspen-tui",
+  "crates/molten-*",
+]
 exclude = ["vendor"]
 resolver = "3"
 
@@ -11,6 +18,9 @@ license = "AGPL-3.0-or-later"
 
 [workspace.metadata.octet]
 default_scope = [
+  "-p", "aspen-sdk",
+  "-p", "aspen-sdk-macros",
+  "-p", "aspen-tui",
   "-p", "molten",
   "-p", "molten-cli",
   "-p", "molten-core",
@@ -371,6 +381,9 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 # Molten-owned crates trap integer overflow in release builds; flake.nix passes the same option to
 # these crates because nixpkgs buildRustCrate ignores Cargo profiles (docs/development.md).
 [profile.release.package]
+aspen-sdk = { overflow-checks = true }
+aspen-sdk-macros = { overflow-checks = true }
+aspen-tui = { overflow-checks = true }
 molten = { overflow-checks = true }
 molten-actions = { overflow-checks = true }
 molten-artifacts = { overflow-checks = true }
