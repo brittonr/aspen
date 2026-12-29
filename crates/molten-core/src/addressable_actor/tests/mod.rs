@@ -3,6 +3,7 @@
 use crate::no_std_prelude::*;
 mod boundaries;
 mod lifecycle;
+mod mesh;
 
 use super::*;
 

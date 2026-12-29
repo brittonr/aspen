@@ -13,6 +13,7 @@ mod fields;
 mod health;
 mod mirror;
 mod model;
+mod quorum;
 mod tenure;
 
 pub use admission::*;
@@ -22,6 +23,7 @@ use fields::*;
 pub use health::*;
 pub use mirror::*;
 pub use model::*;
+pub use quorum::*;
 pub use tenure::*;
 
 pub const MEMBERSHIP_SOURCE_PROFILE_SCHEMA: &str = "molten.fabric.membership.source-profile.v1";

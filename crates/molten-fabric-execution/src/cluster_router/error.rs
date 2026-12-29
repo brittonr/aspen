@@ -64,6 +64,47 @@ pub enum ClusterRouterError {
         snapshot_seq: u64,
         committed_seq: u64,
     },
+    InvalidActorUri {
+        uri: String,
+        reason: String,
+    },
+    UncommittedAdvisoryPlacement {
+        actor_uri: String,
+        reason: String,
+    },
+    CommittedMembershipEpochRequired,
+    InvalidCommittedEpoch {
+        reason: String,
+    },
+    StaleIncarnationFence {
+        actor_uri: String,
+        node_id: String,
+        expected_epoch: u64,
+        expected_incarnation: u64,
+        actual_epoch: u64,
+        actual_incarnation: u64,
+    },
+    DedupPayloadConflict {
+        actor_uri: String,
+        logical_request_id: String,
+        committed_payload_ref: String,
+        incoming_payload_ref: String,
+    },
+    SnapshotIntegrityMismatch {
+        actor_uri: String,
+        expected_ref: String,
+        actual_ref: String,
+    },
+    UncertainPostEffectPending {
+        actor_uri: String,
+        logical_request_id: String,
+        effect_ref: String,
+    },
+    ForwardTransportRejected {
+        caller_node: String,
+        target_node: String,
+        reason: String,
+    },
     Quarantined(Box<QuarantineReplayCapsule>),
 }
 
@@ -137,6 +178,59 @@ impl fmt::Display for ClusterRouterError {
                 f,
                 "stale snapshot sequence for actor '{actor_id}': snapshot seq {snapshot_seq} < committed seq {committed_seq}"
             ),
+            Self::InvalidActorUri { uri, reason } => {
+                write!(f, "invalid actor URI '{uri}': {reason}")
+            }
+            Self::UncommittedAdvisoryPlacement { actor_uri, reason } => {
+                write!(f, "uncommitted advisory placement denied for '{actor_uri}': {reason}")
+            }
+            Self::CommittedMembershipEpochRequired => {
+                f.write_str("Raft-committed membership epoch is required before location-transparent routing")
+            }
+            Self::InvalidCommittedEpoch { reason } => {
+                write!(f, "invalid Raft-committed membership epoch: {reason}")
+            }
+            Self::StaleIncarnationFence {
+                actor_uri,
+                node_id,
+                expected_epoch,
+                expected_incarnation,
+                actual_epoch,
+                actual_incarnation,
+            } => write!(
+                f,
+                "stale incarnation fence for '{actor_uri}' on '{node_id}': expected ({expected_epoch}, {expected_incarnation}), got ({actual_epoch}, {actual_incarnation})"
+            ),
+            Self::DedupPayloadConflict {
+                actor_uri,
+                logical_request_id,
+                committed_payload_ref,
+                incoming_payload_ref,
+            } => write!(
+                f,
+                "deduplication payload conflict for '{actor_uri}' request '{logical_request_id}': committed {committed_payload_ref} != incoming {incoming_payload_ref}"
+            ),
+            Self::SnapshotIntegrityMismatch {
+                actor_uri,
+                expected_ref,
+                actual_ref,
+            } => write!(
+                f,
+                "durable snapshot integrity mismatch for '{actor_uri}': expected {expected_ref}, actual {actual_ref}"
+            ),
+            Self::UncertainPostEffectPending {
+                actor_uri,
+                logical_request_id,
+                effect_ref,
+            } => write!(
+                f,
+                "uncertain post-effect pending for '{actor_uri}' request '{logical_request_id}' (effect={effect_ref}); automatic replay refused"
+            ),
+            Self::ForwardTransportRejected {
+                caller_node,
+                target_node,
+                reason,
+            } => write!(f, "remote forward '{caller_node}' -> '{target_node}' rejected: {reason}"),
             Self::Quarantined(capsule) => write!(
                 f,
                 "actor '{}' quarantined on '{}' at epoch {} seq {} ({})",

@@ -1,12 +1,18 @@
 //! [`ClusterActorRouter`] state, topology registration, placement, lease renewal, and accessors.
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use molten_core::addressable_actor::CommittedActorPlacement;
+use molten_core::fabric_membership::CommittedEpochToken;
 
 use super::digest::blake3_ref;
 use super::digest::build_lease;
 use super::digest::is_valid_blake3_ref;
 use super::digest::validate_epoch_and_owner;
 use super::error::ClusterRouterError;
+use super::mesh::ClusterInvocationReceipt;
+use super::mesh::UncertainEffectRecord;
 use super::portable::PortableActorSnapshotV1;
 use super::types::ActorExecutionReceipt;
 use super::types::ActorLogEntry;
@@ -39,6 +45,11 @@ pub struct ClusterActorRouter {
     pub(super) node_replicas: BTreeMap<(String, String), NodeLocalReplica>,
     pub(super) applied_commands: BTreeMap<(String, String), ActorExecutionReceipt>,
     pub(super) quarantines: BTreeMap<String, QuarantineReplayCapsule>,
+    pub(super) committed_epoch: Option<CommittedEpochToken>,
+    pub(super) actor_placements: BTreeMap<String, CommittedActorPlacement>,
+    pub(super) dormant_actors: BTreeSet<String>,
+    pub(super) invocation_dedup_records: BTreeMap<(String, String), ClusterInvocationReceipt>,
+    pub(super) uncertain_effects: BTreeMap<(String, String), UncertainEffectRecord>,
 }
 
 impl ClusterActorRouter {
@@ -61,6 +72,11 @@ impl ClusterActorRouter {
             node_replicas: BTreeMap::new(),
             applied_commands: BTreeMap::new(),
             quarantines: BTreeMap::new(),
+            committed_epoch: None,
+            actor_placements: BTreeMap::new(),
+            dormant_actors: BTreeSet::new(),
+            invocation_dedup_records: BTreeMap::new(),
+            uncertain_effects: BTreeMap::new(),
         })
     }
 
@@ -184,6 +200,21 @@ impl ClusterActorRouter {
     /// Returns all emitted [`QuarantineReplayCapsule`] records indexed by `actor_id`.
     pub fn quarantines(&self) -> &BTreeMap<String, QuarantineReplayCapsule> {
         &self.quarantines
+    }
+
+    /// Returns the currently installed Raft-committed membership epoch token, if any.
+    pub fn committed_epoch(&self) -> Option<&CommittedEpochToken> {
+        self.committed_epoch.as_ref()
+    }
+
+    /// Returns whether `actor_uri` is currently marked dormant awaiting snapshot wake.
+    pub fn is_actor_dormant(&self, actor_uri: &str) -> bool {
+        self.dormant_actors.contains(actor_uri)
+    }
+
+    /// Returns the committed actor placement record for `actor_uri`, if admitted.
+    pub fn actor_placement(&self, actor_uri: &str) -> Option<&CommittedActorPlacement> {
+        self.actor_placements.get(actor_uri)
     }
 
     /// Renews an actor's placement lease for the current healthy owner at the exact current epoch.

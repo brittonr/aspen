@@ -19,12 +19,14 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod identity;
+mod mesh;
 mod model;
 mod status;
 mod transition;
 mod validation;
 
 pub use identity::*;
+pub use mesh::*;
 pub use model::*;
 pub use status::*;
 pub use transition::*;

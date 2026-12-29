@@ -15,6 +15,14 @@ use super::types::ClusterNodeState;
 use super::types::FailoverReceipt;
 use super::types::QuarantineReason;
 
+pub(super) struct TransferOwnershipPlan<'a> {
+    pub(super) actor_id: &'a str,
+    pub(super) current: &'a ActorPlacementLease,
+    pub(super) target_node: &'a str,
+    pub(super) new_epoch: u64,
+    pub(super) now_tick: u64,
+}
+
 impl ClusterActorRouter {
     /// Fails over `actor_id` to `target_node` once the previous lease has expired (or the
     /// previous owner is `Draining`), replaying the committed log/snapshot onto `target_node`
@@ -38,7 +46,19 @@ impl ClusterActorRouter {
                 now_tick,
             });
         }
-        self.transfer_ownership(actor_id, &current, target_node, now_tick, replay_handler)
+        let new_epoch = current.placement_epoch.checked_add(1).ok_or_else(|| ClusterRouterError::EpochOverflow {
+            actor_id: actor_id.to_string(),
+        })?;
+        self.transfer_ownership_at_epoch(
+            TransferOwnershipPlan {
+                actor_id,
+                current: &current,
+                target_node,
+                new_epoch,
+                now_tick,
+            },
+            replay_handler,
+        )
     }
 
     /// Performs a graceful drain and failback (`C -> B`) after `target_node` recovers and
@@ -65,20 +85,36 @@ impl ClusterActorRouter {
                 actual_owner: current.owner_node,
             });
         }
+        let new_epoch = current.placement_epoch.checked_add(1).ok_or_else(|| ClusterRouterError::EpochOverflow {
+            actor_id: actor_id.to_string(),
+        })?;
         self.set_node_state(source_node, ClusterNodeState::Draining)?;
-        let result = self.transfer_ownership(actor_id, &current, target_node, now_tick, replay_handler);
+        let result = self.transfer_ownership_at_epoch(
+            TransferOwnershipPlan {
+                actor_id,
+                current: &current,
+                target_node,
+                new_epoch,
+                now_tick,
+            },
+            replay_handler,
+        );
         self.set_node_state(source_node, ClusterNodeState::Healthy)?;
         result
     }
 
-    fn transfer_ownership<H: ClusterActorHandler>(
+    pub(super) fn transfer_ownership_at_epoch<H: ClusterActorHandler>(
         &mut self,
-        actor_id: &str,
-        current: &ActorPlacementLease,
-        target_node: &str,
-        now_tick: u64,
+        plan: TransferOwnershipPlan<'_>,
         replay_handler: &mut H,
     ) -> Result<FailoverReceipt, ClusterRouterError> {
+        let TransferOwnershipPlan {
+            actor_id,
+            current,
+            target_node,
+            new_epoch,
+            now_tick,
+        } = plan;
         let log = self
             .committed_logs
             .get(actor_id)
@@ -109,9 +145,6 @@ impl ClusterActorRouter {
             }
         };
 
-        let new_epoch = current.placement_epoch.checked_add(1).ok_or_else(|| ClusterRouterError::EpochOverflow {
-            actor_id: actor_id.to_string(),
-        })?;
         let mut replayed = 0usize;
         for entry in log.iter().filter(|e| e.seq > start_seq) {
             match replay_handler.apply(&state_bytes, &entry.command_id, &entry.payload) {

@@ -1,7 +1,9 @@
 //! Unit tests for [`super::ClusterActorRouter`].
 
 mod failover;
+mod mesh;
 mod migration;
+mod negative;
 
 use super::digest::blake3_ref;
 use super::*;

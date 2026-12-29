@@ -8,6 +8,7 @@ use crate::no_std_prelude::*;
 mod custody;
 mod duties;
 mod intake;
+mod quorum;
 mod scale;
 mod triage;
 
