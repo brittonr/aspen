@@ -1,0 +1,446 @@
+//! Static structural Rust lint banning self-referential public-key signature verification.
+//!
+//! Parses Rust tokens, `#[derive(Deserialize)]` structs, `impl` blocks, `fn` parameter lists,
+//! `let` taint bindings (including struct destructuring and key-decoding helpers), and call
+//! expressions to detect signature verification callsites whose verifying public key originates
+//! from an untrusted deserialized payload rather than an externally supplied `PinnedTrustRoot`
+//! verified through `noble_admit_core`.
+//!
+//! Scope note: this rule runs deterministically inside `molten-octet` with zero third-party parser
+//! crates (mirroring rule `self_referential_pubkey_verification` in upstream `cargo-octet`).
+// r[impl molten.trust.octet_ban_self_referential_pubkey_verify]
+
+use std::collections::BTreeSet;
+
+use super::super::*;
+use super::rust_lexer::Token;
+use super::rust_lexer::find_matching_delim;
+use super::rust_lexer::tokenize_rust;
+use super::rust_parser::ParsedFunction;
+use super::rust_parser::collect_deserializable_types;
+use super::rust_parser::collect_functions;
+use super::rust_parser::extract_bound_identifiers;
+use super::rust_parser::extract_receiver_slice;
+use super::rust_parser::find_top_level_punct;
+use super::rust_parser::render_tokens;
+use super::rust_parser::split_top_level;
+
+pub const SELF_REFERENTIAL_PUBKEY_VERIFY_RULE: &str = "self_referential_pubkey_verification";
+pub const SELF_REFERENTIAL_PUBKEY_REMEDIATION: &str = "Route signature verification through `noble_admit_core` accepting an externally supplied `&PinnedTrustRoot` (or `&PinnedTrustRootSet`), never a public key extracted from the untrusted payload.";
+
+const MAX_SCAN_RUST_FILES: usize = 4_096;
+const MAX_SCAN_DIR_DEPTH: usize = 32;
+
+const PUBKEY_FIELD_NAMES: &[&str] = &[
+    "pubkey",
+    "public_key",
+    "ed25519_public_key",
+    "verifying_key",
+    "signer_key",
+    "signer_key_id",
+    "signer_pubkey",
+    "claimed_signer_pubkey",
+    "root_pubkey",
+    "key_hex",
+];
+
+const SIGNATURE_VERIFY_CALLEES: &[&str] = &[
+    "verify",
+    "verify_strict",
+    "verify_signature",
+    "verify_signature_strict",
+    "verify_ed25519",
+    "verify_ed25519_strict",
+    "verify_detached",
+    "verify_trust",
+];
+
+const DESERIALIZE_CALLEES: &[&str] = &[
+    "from_slice",
+    "from_str",
+    "from_reader",
+    "from_bytes",
+    "from_value",
+    "deserialize",
+    "decode_canonical",
+    "parse_and_validate_mantle_trust",
+    "parse_untrusted",
+];
+
+const PINNED_ROOT_TYPES: &[&str] = &["PinnedTrustRoot", "PinnedTrustRootSet", "PinnedEd25519Allowlist"];
+
+const SAFE_PINNED_LOOKUP_METHODS: &[&str] = &[
+    "lookup",
+    "find_matching_root",
+    "matches_public_key",
+    "from_compiled_anchor",
+    "from_attested_store",
+    "from_pinned_roots",
+    "from_hex_keys",
+];
+
+/// A single violation of the self-referential public-key signature verification rule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelfReferentialPubkeyFinding {
+    pub rule: &'static str,
+    pub file: String,
+    pub line: u64,
+    pub symbol: String,
+    pub offending_expression: String,
+    pub remediation: &'static str,
+}
+
+impl SelfReferentialPubkeyFinding {
+    pub fn format_diagnostic(&self) -> String {
+        format!(
+            "[{}] {}:{}: in `{}`: self-referential public-key signature verification via `{}`; {}",
+            self.rule, self.file, self.line, self.symbol, self.offending_expression, self.remediation
+        )
+    }
+}
+
+/// Deterministic summary emitted by scanning one or more Rust source units.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelfReferentialPubkeyScanReport {
+    pub decision: String,
+    pub files_scanned: u64,
+    pub findings: Vec<SelfReferentialPubkeyFinding>,
+    pub diagnostics: Vec<String>,
+}
+
+/// Lints a single Rust source string for self-referential public-key signature verification.
+pub fn lint_rust_source_for_self_referential_pubkey(
+    file_label: &str,
+    source: &str,
+) -> Vec<SelfReferentialPubkeyFinding> {
+    let tokens = tokenize_rust(source);
+    let deserializable_types = collect_deserializable_types(&tokens);
+    let functions = collect_functions(&tokens, None);
+    let mut findings = Vec::new();
+    for function in functions {
+        analyze_function(file_label, &function, &deserializable_types, &mut findings);
+    }
+    findings
+}
+
+/// Scans an explicit list of `(file_label, rust_source)` pairs and emits a fail-closed report.
+pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -> SelfReferentialPubkeyScanReport {
+    let mut findings = Vec::new();
+    for &(file_label, source) in sources {
+        findings.extend(lint_rust_source_for_self_referential_pubkey(file_label, source));
+    }
+    let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
+    let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
+    let files_scanned = u64::try_from(sources.len()).unwrap_or(u64::MAX);
+    SelfReferentialPubkeyScanReport {
+        decision,
+        files_scanned,
+        findings,
+        diagnostics,
+    }
+}
+
+/// Bounded recursive directory scan checking every `.rs` file under `root` for self-referential
+/// public-key signature verification.
+pub fn scan_directory_for_self_referential_pubkey(root: &cap_std::fs::Dir) -> Result<SelfReferentialPubkeyScanReport> {
+    let mut findings = Vec::new();
+    let mut files_scanned = 0_u64;
+    scan_dir_bounded(root, "", 0, &mut files_scanned, &mut findings)?;
+    let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
+    let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
+    Ok(SelfReferentialPubkeyScanReport {
+        decision,
+        files_scanned,
+        findings,
+        diagnostics,
+    })
+}
+
+fn scan_dir_bounded(
+    dir: &cap_std::fs::Dir,
+    prefix: &str,
+    depth: usize,
+    files_scanned: &mut u64,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) -> Result<()> {
+    if depth > MAX_SCAN_DIR_DEPTH {
+        return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded directory depth bound"));
+    }
+    let mut entries = Vec::new();
+    for entry in dir
+        .entries()
+        .map_err(|error| MoltenError::invalid_harness(format!("read dir `{prefix}`: {error}")))?
+    {
+        let entry = entry.map_err(|error| MoltenError::invalid_harness(format!("dir entry `{prefix}`: {error}")))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "target" || name == ".git" {
+            continue;
+        }
+        let file_type = entry
+            .file_type()
+            .map_err(|error| MoltenError::invalid_harness(format!("file type `{name}`: {error}")))?;
+        entries.push((name, file_type));
+    }
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+
+    for (name, file_type) in entries {
+        let rel_path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if file_type.is_dir() {
+            let child = dir
+                .open_dir(&name)
+                .map_err(|error| MoltenError::invalid_harness(format!("open dir `{rel_path}`: {error}")))?;
+            scan_dir_bounded(&child, &rel_path, depth.saturating_add(1), files_scanned, findings)?;
+        } else if file_type.is_file() && name.ends_with(RUST_SOURCE_EXTENSION) {
+            if *files_scanned >= u64::try_from(MAX_SCAN_RUST_FILES).unwrap_or(u64::MAX) {
+                return Err(MoltenError::invalid_harness("self-referential pubkey scan exceeded file count bound"));
+            }
+            let source = dir
+                .read_to_string(&name)
+                .map_err(|error| MoltenError::invalid_harness(format!("read `{rel_path}`: {error}")))?;
+            *files_scanned = files_scanned.saturating_add(1);
+            findings.extend(lint_rust_source_for_self_referential_pubkey(&rel_path, &source));
+        }
+    }
+    Ok(())
+}
+
+struct TaintState {
+    untrusted_payload_vars: BTreeSet<String>,
+    tainted_pubkey_vars: BTreeSet<String>,
+    pinned_root_vars: BTreeSet<String>,
+}
+
+struct CallSite<'a> {
+    file_label: &'a str,
+    symbol: &'a str,
+    tokens: &'a [Token],
+    callee_idx: usize,
+    callee: &'a str,
+    args: &'a [Token],
+}
+
+fn analyze_function(
+    file_label: &str,
+    function: &ParsedFunction<'_>,
+    deserializable_types: &BTreeSet<String>,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) {
+    let mut state = TaintState {
+        untrusted_payload_vars: BTreeSet::new(),
+        tainted_pubkey_vars: BTreeSet::new(),
+        pinned_root_vars: BTreeSet::new(),
+    };
+    if let Some(self_ty) = function.enclosing_self_type.as_deref()
+        && deserializable_types.contains(self_ty)
+    {
+        state.untrusted_payload_vars.insert("self".to_owned());
+    }
+    for (name, ty_tokens) in &function.params {
+        if tokens_mention_any(ty_tokens, PINNED_ROOT_TYPES) {
+            state.pinned_root_vars.insert(name.clone());
+        } else if ty_tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| deserializable_types.contains(id))) {
+            state.untrusted_payload_vars.insert(name.clone());
+        }
+    }
+    analyze_block(file_label, &function.symbol, function.body, &mut state, findings);
+}
+
+fn analyze_block(
+    file_label: &str,
+    symbol: &str,
+    tokens: &[Token],
+    state: &mut TaintState,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) {
+    for stmt in split_top_level(tokens, ';') {
+        if stmt.is_empty() {
+            continue;
+        }
+        if stmt.first().is_some_and(|tok| tok.is_ident("let")) {
+            process_let_statement(stmt, state);
+        }
+        scan_calls_in_tokens(file_label, symbol, stmt, state, findings);
+        let mut idx = 0_usize;
+        while idx < stmt.len() {
+            if stmt[idx].is_punct('{')
+                && let Some(close) = find_matching_delim(stmt, idx, '{', '}')
+            {
+                analyze_block(file_label, symbol, &stmt[idx + 1..close], state, findings);
+                idx = close.saturating_add(1);
+                continue;
+            }
+            idx = idx.saturating_add(1);
+        }
+    }
+}
+
+fn process_let_statement(stmt: &[Token], state: &mut TaintState) {
+    let Some(eq_pos) = find_top_level_punct(stmt, '=') else {
+        return;
+    };
+    let pat = &stmt[1..eq_pos];
+    let rhs = &stmt[eq_pos + 1..];
+    let bound_names = extract_bound_identifiers(pat);
+
+    if is_pinned_root_expression(rhs, state) {
+        for name in bound_names {
+            state.pinned_root_vars.insert(name.clone());
+            state.tainted_pubkey_vars.remove(&name);
+        }
+        return;
+    }
+    if expression_carries_tainted_pubkey(rhs, state) {
+        for name in bound_names {
+            state.tainted_pubkey_vars.insert(name);
+        }
+        return;
+    }
+    if is_deserialization_expression(rhs) {
+        for name in bound_names {
+            state.untrusted_payload_vars.insert(name);
+        }
+        return;
+    }
+    if pat.iter().any(|tok| tok.is_punct('{')) && rhs_mentions_untrusted_var(rhs, state) {
+        for name in bound_names {
+            if PUBKEY_FIELD_NAMES.contains(&name.as_str()) {
+                state.tainted_pubkey_vars.insert(name);
+            }
+        }
+    }
+}
+
+fn scan_calls_in_tokens(
+    file_label: &str,
+    symbol: &str,
+    tokens: &[Token],
+    state: &TaintState,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) {
+    let mut idx = 0_usize;
+    while idx < tokens.len() {
+        if tokens[idx].is_punct('(')
+            && idx > 0
+            && let Some(close_paren) = find_matching_delim(tokens, idx, '(', ')')
+            && let Some(callee) = tokens[idx - 1].as_ident()
+        {
+            let site = CallSite {
+                file_label,
+                symbol,
+                tokens,
+                callee_idx: idx - 1,
+                callee,
+                args: &tokens[idx + 1..close_paren],
+            };
+            check_call_site(&site, state, findings);
+        }
+        idx = idx.saturating_add(1);
+    }
+}
+
+fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Vec<SelfReferentialPubkeyFinding>) {
+    if !SIGNATURE_VERIFY_CALLEES.contains(&site.callee) {
+        return;
+    }
+    let line = site.tokens[site.callee_idx].line;
+
+    if site.callee_idx >= 2 && site.tokens[site.callee_idx - 1].is_punct('.') {
+        let receiver = extract_receiver_slice(site.tokens, site.callee_idx - 1);
+        if is_pinned_root_expression(receiver, state) {
+            return;
+        }
+        if expression_carries_tainted_pubkey(receiver, state) {
+            findings.push(SelfReferentialPubkeyFinding {
+                rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
+                file: site.file_label.to_owned(),
+                line,
+                symbol: site.symbol.to_owned(),
+                offending_expression: format!("{}.{}(...)", render_tokens(receiver), site.callee),
+                remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
+            });
+            return;
+        }
+    }
+
+    for arg in split_top_level(site.args, ',') {
+        if is_pinned_root_expression(arg, state) {
+            continue;
+        }
+        if expression_carries_tainted_pubkey(arg, state) {
+            findings.push(SelfReferentialPubkeyFinding {
+                rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
+                file: site.file_label.to_owned(),
+                line,
+                symbol: site.symbol.to_owned(),
+                offending_expression: format!("{}({})", site.callee, render_tokens(arg)),
+                remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
+            });
+            return;
+        }
+    }
+}
+
+fn is_pinned_root_expression(tokens: &[Token], state: &TaintState) -> bool {
+    if tokens_mention_any(tokens, PINNED_ROOT_TYPES) || tokens.iter().any(|tok| tok.is_ident("noble_admit_core")) {
+        return true;
+    }
+    for (idx, tok) in tokens.iter().enumerate() {
+        if let Some(ident) = tok.as_ident()
+            && state.pinned_root_vars.contains(ident)
+        {
+            return true;
+        }
+        if tok.is_punct('.')
+            && let Some(method) = tokens.get(idx + 1).and_then(Token::as_ident)
+            && SAFE_PINNED_LOOKUP_METHODS.contains(&method)
+            && idx > 0
+            && tokens[idx - 1].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_deserialization_expression(tokens: &[Token]) -> bool {
+    tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| DESERIALIZE_CALLEES.contains(&id)))
+}
+
+fn rhs_mentions_untrusted_var(tokens: &[Token], state: &TaintState) -> bool {
+    tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)))
+}
+
+fn expression_carries_tainted_pubkey(tokens: &[Token], state: &TaintState) -> bool {
+    for (idx, tok) in tokens.iter().enumerate() {
+        if let Some(ident) = tok.as_ident()
+            && state.tainted_pubkey_vars.contains(ident)
+            && !tokens.get(idx.saturating_sub(1)).is_some_and(|prev| prev.is_punct('.'))
+        {
+            return true;
+        }
+        if tok.is_punct('.')
+            && let Some(field) = tokens.get(idx + 1).and_then(Token::as_ident)
+            && PUBKEY_FIELD_NAMES.contains(&field)
+            && idx > 0
+        {
+            if tokens[idx - 1].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)) {
+                return true;
+            }
+            if idx >= 3
+                && tokens[idx - 2].is_punct('.')
+                && tokens[idx - 3].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn tokens_mention_any(tokens: &[Token], needles: &[&str]) -> bool {
+    tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| needles.contains(&id)))
+}

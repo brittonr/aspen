@@ -126,6 +126,7 @@ pub(in super::super) const CRITICAL_LINTS: &[&str] = &[
     "harness_backdoor",
     "authority_typing",
     "adapter_boundary_gate",
+    "self_referential_pubkey_verification",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

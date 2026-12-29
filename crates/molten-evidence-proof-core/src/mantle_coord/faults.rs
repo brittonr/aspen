@@ -34,6 +34,13 @@ pub enum MantleCoordError {
     GenerationFenceOverflow {
         host: alloc::string::String,
     },
+    StaleGenerationFence {
+        host: alloc::string::String,
+        submitted_fence: u64,
+        required_min_fence: u64,
+    },
+    Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError),
+    MalformedEnvelopePayload(&'static str),
 }
 
 impl core::fmt::Display for MantleCoordError {
@@ -64,7 +71,25 @@ impl core::fmt::Display for MantleCoordError {
             Self::GenerationFenceOverflow { host } => {
                 write!(formatter, "host `{host}` GC generation_fence overflow")
             }
+            Self::StaleGenerationFence {
+                host,
+                submitted_fence,
+                required_min_fence,
+            } => write!(
+                formatter,
+                "host `{host}` GC generation_fence {submitted_fence} is stale (required >= {required_min_fence})"
+            ),
+            Self::Envelope(error) => write!(formatter, "canonical Preserves v2 envelope error: {error}"),
+            Self::MalformedEnvelopePayload(detail) => {
+                write!(formatter, "malformed mantle_coord envelope payload: {detail}")
+            }
         }
+    }
+}
+
+impl From<molten_preserves_core::kamacite_v2::VeinEnvelopeError> for MantleCoordError {
+    fn from(error: molten_preserves_core::kamacite_v2::VeinEnvelopeError) -> Self {
+        Self::Envelope(error)
     }
 }
 

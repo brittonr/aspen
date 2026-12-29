@@ -1,6 +1,7 @@
 use super::*;
 
 mod breakglass;
+mod envelopes;
 mod matrix;
 mod promotion;
 mod receipt;

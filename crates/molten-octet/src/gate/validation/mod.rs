@@ -2,5 +2,8 @@ pub(super) mod closure;
 pub(super) mod corpus;
 pub(super) mod findings;
 pub(super) mod receipts;
+pub(super) mod rust_lexer;
+pub(super) mod rust_parser;
+pub(super) mod self_referential_pubkey;
 pub(super) mod source_gate;
 pub(super) mod workspace;

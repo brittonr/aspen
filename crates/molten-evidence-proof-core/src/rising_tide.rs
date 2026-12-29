@@ -5,6 +5,7 @@
 
 mod breakglass;
 mod crypto;
+mod envelope;
 mod error;
 mod matrix;
 mod promotion;
@@ -46,6 +47,10 @@ pub use crypto::RejectedReceipt;
 pub use crypto::parse_verifying_key_id;
 pub use crypto::validate_blake3_hex;
 pub use crypto::verifying_key_id;
+pub use envelope::RISING_TIDE_ENVELOPE_DOMAIN;
+pub use envelope::decode_and_verify_rising_tide_receipt_envelope;
+pub use envelope::decode_rising_tide_receipt_envelope;
+pub use envelope::encode_rising_tide_receipt_envelope;
 pub use error::RisingTideError;
 pub use matrix::FleetCapabilityMatrix;
 pub use matrix::MatrixCell;

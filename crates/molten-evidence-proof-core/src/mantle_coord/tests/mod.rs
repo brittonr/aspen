@@ -1,6 +1,7 @@
 //! Unit tests for Mantle GC coordination and Flake-Replay index.
 
 mod cases;
+mod envelopes;
 
 use super::*;
 

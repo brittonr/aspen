@@ -51,8 +51,11 @@ pub mod denial;
 pub mod hot_rotation;
 pub mod isolation;
 pub mod join_token;
+pub mod noble_admit_core;
 pub mod onboarding;
 pub mod wire;
+
+pub use crate::noble_admit_core::PinnedTrustRoot;
 
 #[cfg(test)]
 mod tests;

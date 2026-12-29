@@ -1,0 +1,65 @@
+//! Shell bridge tests for `kamacite-preserves-packed-canonical-v2` `vein_envelope` and JSON
+//! projections.
+// r[verify molten.preserves.kamacite_envelope_canonical_v2]
+
+use molten_preserves_core::kamacite_v2::DigestPrefixPolicy;
+use molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
+use molten_preserves_core::kamacite_v2::VeinEnvelope;
+
+use super::*;
+use crate::kamacite_v2::*;
+
+#[test]
+fn iovalue_vein_envelope_matches_core_bytes_and_carries_exact_json_projection_digest() {
+    let io_payload =
+        record("rising-tide-receipt", vec![string("aspen.rising-tide.receipt.v1"), u64_value(42), bool_value(true)]);
+    let sealed = seal_iovalue_vein_envelope("aspen.rising-tide.receipt.v1", "aspen.world.v2", &io_payload)
+        .expect("seal IOValue envelope");
+
+    let core_payload = packed_from_iovalue(&io_payload).expect("convert to PackedValue");
+    let core_sealed =
+        VeinEnvelope::seal("aspen.rising-tide.receipt.v1", "aspen.world.v2", core_payload).expect("seal core envelope");
+
+    assert_eq!(sealed.canonical_bytes, core_sealed.canonical_bytes());
+    assert_eq!(sealed.payload_digest, *core_sealed.payload_digest());
+    assert_eq!(sealed.envelope_digest, *core_sealed.envelope_digest());
+
+    let decoded = decode_iovalue_vein_envelope_for_schema(
+        &sealed.canonical_bytes,
+        "aspen.rising-tide.receipt.v1",
+        "aspen.world.v2",
+    )
+    .expect("decode IOValue envelope");
+    assert_eq!(decoded, sealed);
+
+    let projection = decoded.to_json_projection().expect("json projection");
+    assert_eq!(projection.format, KAMACITE_PRESERVES_FORMAT_V2);
+    assert_eq!(projection.envelope_digest_blake3, sealed.envelope_digest.as_hex());
+    assert_eq!(projection.payload_digest_blake3, sealed.payload_digest.as_hex());
+    assert_eq!(projection.envelope_ref, sealed.envelope_digest.to_blake3_prefixed());
+
+    let json_text = serde_json::to_string(&projection).expect("serialize projection");
+    let reparsed: JsonEnvelopeProjection = serde_json::from_str(&json_text).expect("deserialize projection");
+    assert_eq!(reparsed.envelope_digest_blake3, sealed.envelope_digest.as_hex());
+}
+
+#[test]
+fn shell_vein_envelope_denies_trailing_bytes_double_b3_and_tampered_bytes() {
+    let io_payload = record("sample", vec![string("hello")]);
+    let sealed = seal_iovalue_vein_envelope("aspen.sample.v1", "aspen.domain.v2", &io_payload).expect("seal");
+
+    let mut trailing = sealed.canonical_bytes.clone();
+    trailing.push(0x81);
+    assert!(decode_iovalue_vein_envelope(&trailing).is_err());
+
+    let mut mutated = sealed.canonical_bytes.clone();
+    if let Some(pos) = mutated.windows(5).position(|window| window == b"hello") {
+        mutated[pos] = b'j';
+    }
+    assert!(decode_iovalue_vein_envelope(&mutated).is_err());
+
+    let hex = sealed.envelope_digest.as_hex();
+    assert!(parse_canonical_blake3_hex(&format!("b3:b3:{hex}"), DigestPrefixPolicy::OptionalSingleB3).is_err());
+    assert!(parse_canonical_blake3_hex(&hex.to_ascii_uppercase(), DigestPrefixPolicy::BareOnly).is_err());
+    assert!(parse_canonical_blake3_hex(&format!("b3:{hex}"), DigestPrefixPolicy::OptionalSingleB3).is_ok());
+}

@@ -11,6 +11,7 @@ use self::validation::closure;
 use self::validation::corpus;
 use self::validation::findings;
 use self::validation::receipts;
+use self::validation::self_referential_pubkey;
 use self::validation::source_gate;
 use self::validation::workspace;
 mod evaluate;
@@ -29,6 +30,7 @@ pub use self::receipts::*;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::scope::manifest_override;
 pub use self::scope::*;
+pub use self::self_referential_pubkey::*;
 pub use self::source_gate::*;
 pub use self::types::*;
 use self::workspace::*;

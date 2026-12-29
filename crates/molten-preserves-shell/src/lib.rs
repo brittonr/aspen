@@ -24,6 +24,7 @@ mod builders;
 mod encoding;
 mod fields;
 mod inspection;
+pub mod kamacite_v2;
 mod scan;
 mod schemas;
 mod toolkit;

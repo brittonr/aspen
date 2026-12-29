@@ -3,6 +3,7 @@ mod capacity;
 mod deadlines;
 mod durable_schedule;
 mod entropyevidence;
+mod envelopes;
 mod fixtures;
 mod properties;
 mod replay;

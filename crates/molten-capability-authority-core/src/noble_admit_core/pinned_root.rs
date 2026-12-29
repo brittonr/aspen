@@ -1,0 +1,217 @@
+//! Non-deserializable [`PinnedTrustRoot`] and [`PinnedTrustRootSet`] trust anchors.
+// r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
+use molten_preserves_core::kamacite_v2::VeinEnvelope;
+use molten_preserves_core::kamacite_v2::constant_time_eq;
+use molten_preserves_core::kamacite_v2::domain_blake3_hex;
+
+use super::envelope::STORE_ATTESTATION_ENVELOPE_DOMAIN;
+use super::envelope::STORE_ATTESTATION_ENVELOPE_SCHEMA;
+use super::envelope::StoreAnchorAttestationClaims;
+use super::error::NobleAdmitError;
+use super::verify::TrustSignatureVerifier;
+
+/// Domain tag for computing canonical 64-hex [`PinnedTrustRoot`] fingerprints.
+pub const PINNED_ROOT_FINGERPRINT_DOMAIN: &str = "aspen.noble-admit.pinned-trust-root.v1";
+/// Maximum number of pinned trust roots permitted in a [`PinnedTrustRootSet`].
+pub const MAX_PINNED_TRUST_ROOTS: usize = 64;
+
+/// Provenance of a [`PinnedTrustRoot`] anchor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrustAnchorOrigin {
+    /// Compiled directly into the TCB binary (`from_compiled_anchor`).
+    CompiledAnchor,
+    /// Delegated from an audited store attestation cryptographically verified under a
+    /// [`TrustAnchorOrigin::CompiledAnchor`] parent (never raw trust-on-file).
+    AttestedStore {
+        parent_root_fingerprint: CanonicalBlake3Hex,
+        attestation_envelope_digest: CanonicalBlake3Hex,
+    },
+}
+
+/// Externally pinned TCB trust root for `source-gate-trust` verification.
+///
+/// This type intentionally does **NOT** implement `serde::Deserialize` or any untrusted payload
+/// decoder. Any attempt to deserialize `PinnedTrustRoot` from untrusted JSON or Preserves bytes
+/// MUST fail at compile time:
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRoot;
+///
+/// fn try_deserialize_untrusted<T: core::str::FromStr>(raw: &str) -> Result<T, T::Err> {
+///     raw.parse()
+/// }
+///
+/// let _ = try_deserialize_untrusted::<PinnedTrustRoot>("untrusted-payload");
+/// ```
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRoot;
+/// use molten_preserves_core::model::PackedValue;
+///
+/// fn try_decode_from_preserves<T: TryFrom<PackedValue>>(value: PackedValue) -> Result<T, T::Error> {
+///     T::try_from(value)
+/// }
+///
+/// let _ = try_decode_from_preserves::<PinnedTrustRoot>(PackedValue::string("untrusted"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedTrustRoot {
+    anchor_label: String,
+    public_key_bytes: [u8; 32],
+    fingerprint: CanonicalBlake3Hex,
+    origin: TrustAnchorOrigin,
+}
+
+impl PinnedTrustRoot {
+    /// Constructs a [`PinnedTrustRoot`] bound to a compiled TCB trust anchor.
+    ///
+    /// Rejects empty labels and all-zero public keys fail-closed.
+    pub fn from_compiled_anchor(
+        anchor_label: &'static str,
+        public_key_bytes: [u8; 32],
+    ) -> Result<Self, NobleAdmitError> {
+        validate_anchor_label(anchor_label)?;
+        validate_nonzero_key(&public_key_bytes)?;
+        let fingerprint = fingerprint_public_key(&public_key_bytes);
+        Ok(Self {
+            anchor_label: String::from(anchor_label),
+            public_key_bytes,
+            fingerprint,
+            origin: TrustAnchorOrigin::CompiledAnchor,
+        })
+    }
+
+    /// Constructs an attested-store [`PinnedTrustRoot`] only when `attestation_envelope_bytes` is
+    /// a valid canonical `kamacite-preserves-packed-canonical-v2` delegation envelope
+    /// cryptographically verified under `compiled_parent` (whose origin MUST be
+    /// [`TrustAnchorOrigin::CompiledAnchor`]).
+    ///
+    /// This prevents trust-on-file regressions: no unauthenticated file on disk can ever construct
+    /// a [`PinnedTrustRoot`].
+    pub fn from_attested_store(
+        compiled_parent: &Self,
+        attestation_envelope_bytes: &[u8],
+        verifier: &impl TrustSignatureVerifier,
+    ) -> Result<Self, NobleAdmitError> {
+        if compiled_parent.origin != TrustAnchorOrigin::CompiledAnchor {
+            return Err(NobleAdmitError::ParentAnchorNotCompiled);
+        }
+        let envelope = VeinEnvelope::decode_canonical_for_schema(
+            attestation_envelope_bytes,
+            STORE_ATTESTATION_ENVELOPE_SCHEMA,
+            STORE_ATTESTATION_ENVELOPE_DOMAIN,
+            &VeinEnvelope::default_limits(),
+        )?;
+        let claims = StoreAnchorAttestationClaims::from_packed(envelope.payload())?;
+        if !compiled_parent.matches_public_key(&claims.parent_signer_pubkey) {
+            return Err(NobleAdmitError::UntrustedSignerRootMismatch {
+                expected_root_fingerprint: String::from(compiled_parent.fingerprint_hex()),
+                claimed_signer_fingerprint: String::from(fingerprint_public_key(&claims.parent_signer_pubkey).as_hex()),
+            });
+        }
+        let signing_message = claims.canonical_signing_bytes();
+        verifier.verify_against_pinned_root(compiled_parent, &signing_message, &claims.signature)?;
+
+        validate_anchor_label(&claims.store_anchor_label)?;
+        validate_nonzero_key(&claims.attested_public_key_bytes)?;
+        let fingerprint = fingerprint_public_key(&claims.attested_public_key_bytes);
+        Ok(Self {
+            anchor_label: claims.store_anchor_label,
+            public_key_bytes: claims.attested_public_key_bytes,
+            fingerprint,
+            origin: TrustAnchorOrigin::AttestedStore {
+                parent_root_fingerprint: compiled_parent.fingerprint.clone(),
+                attestation_envelope_digest: envelope.envelope_digest().clone(),
+            },
+        })
+    }
+
+    pub fn anchor_label(&self) -> &str {
+        &self.anchor_label
+    }
+
+    pub fn public_key_bytes(&self) -> &[u8; 32] {
+        &self.public_key_bytes
+    }
+
+    pub fn fingerprint(&self) -> &CanonicalBlake3Hex {
+        &self.fingerprint
+    }
+
+    pub fn fingerprint_hex(&self) -> &str {
+        self.fingerprint.as_hex()
+    }
+
+    pub fn origin(&self) -> &TrustAnchorOrigin {
+        &self.origin
+    }
+
+    /// Constant-time public-key equality check against `candidate`.
+    pub fn matches_public_key(&self, candidate: &[u8; 32]) -> bool {
+        constant_time_eq(&self.public_key_bytes, candidate)
+    }
+}
+
+/// Non-empty, bounded set of externally pinned [`PinnedTrustRoot`] anchors (non-deserializable).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedTrustRootSet {
+    roots: Vec<PinnedTrustRoot>,
+}
+
+impl PinnedTrustRootSet {
+    /// Builds a validated pinned root set from externally constructed [`PinnedTrustRoot`]s.
+    pub fn from_pinned_roots(roots: Vec<PinnedTrustRoot>) -> Result<Self, NobleAdmitError> {
+        if roots.is_empty() {
+            return Err(NobleAdmitError::EmptyPinnedRootSet);
+        }
+        if roots.len() > MAX_PINNED_TRUST_ROOTS {
+            let limit = u64::try_from(MAX_PINNED_TRUST_ROOTS).unwrap_or(64);
+            return Err(NobleAdmitError::PinnedRootSetTooLarge { limit });
+        }
+        Ok(Self { roots })
+    }
+
+    /// Constant-time lookup returning the pinned [`PinnedTrustRoot`] matching `claimed_pubkey`.
+    ///
+    /// Always returns the pinned root instance (never the untrusted input slice).
+    pub fn find_matching_root(&self, claimed_pubkey: &[u8; 32]) -> Option<&PinnedTrustRoot> {
+        let mut matched: Option<&PinnedTrustRoot> = None;
+        for root in &self.roots {
+            if root.matches_public_key(claimed_pubkey) {
+                matched = Some(root);
+            }
+        }
+        matched
+    }
+
+    pub fn roots(&self) -> &[PinnedTrustRoot] {
+        &self.roots
+    }
+}
+
+pub(super) fn fingerprint_public_key(public_key_bytes: &[u8; 32]) -> CanonicalBlake3Hex {
+    domain_blake3_hex(PINNED_ROOT_FINGERPRINT_DOMAIN, public_key_bytes)
+}
+
+fn validate_anchor_label(label: &str) -> Result<(), NobleAdmitError> {
+    if label.trim().is_empty() || label.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
+        return Err(NobleAdmitError::InvalidTrustAnchor("anchor_label must be non-empty printable UTF-8"));
+    }
+    Ok(())
+}
+
+fn validate_nonzero_key(key: &[u8; 32]) -> Result<(), NobleAdmitError> {
+    let mut or_all = 0_u8;
+    for &byte in key {
+        or_all |= byte;
+    }
+    if or_all == 0 {
+        return Err(NobleAdmitError::InvalidTrustAnchor("public_key_bytes must not be all-zero"));
+    }
+    Ok(())
+}

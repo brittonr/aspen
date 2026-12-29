@@ -1,0 +1,285 @@
+//! Structural Rust item & statement parser helpers for `molten-octet` static source rules.
+// r[impl molten.trust.octet_ban_self_referential_pubkey_verify]
+
+use std::collections::BTreeSet;
+
+use super::rust_lexer::Token;
+use super::rust_lexer::TokenKind;
+use super::rust_lexer::find_matching_delim;
+
+pub(super) struct ParsedFunction<'a> {
+    pub(super) symbol: String,
+    pub(super) enclosing_self_type: Option<String>,
+    pub(super) params: Vec<(String, &'a [Token])>,
+    pub(super) body: &'a [Token],
+}
+
+pub(super) fn collect_deserializable_types(tokens: &[Token]) -> BTreeSet<String> {
+    let mut types = BTreeSet::new();
+    let mut idx = 0_usize;
+    let mut is_deserialize_pending = false;
+
+    while idx < tokens.len() {
+        if tokens[idx].is_punct('#')
+            && tokens.get(idx + 1).is_some_and(|tok| tok.is_punct('['))
+            && let Some(close) = find_matching_delim(tokens, idx + 1, '[', ']')
+        {
+            if attribute_derives_deserialize(&tokens[idx + 2..close]) {
+                is_deserialize_pending = true;
+            }
+            idx = close.saturating_add(1);
+            continue;
+        }
+        if tokens[idx].is_ident("struct") || tokens[idx].is_ident("enum") {
+            if is_deserialize_pending && let Some(name) = tokens.get(idx + 1).and_then(Token::as_ident) {
+                types.insert(name.to_owned());
+            }
+            is_deserialize_pending = false;
+        } else if tokens[idx].is_ident("fn") || tokens[idx].is_ident("impl") || tokens[idx].is_ident("mod") {
+            is_deserialize_pending = false;
+        }
+        if tokens[idx].is_ident("impl")
+            && let Some(for_ty) = parse_impl_deserialize_target(tokens, idx)
+        {
+            types.insert(for_ty);
+        }
+        idx = idx.saturating_add(1);
+    }
+    types
+}
+
+pub(super) fn collect_functions<'a>(tokens: &'a [Token], self_type: Option<&str>) -> Vec<ParsedFunction<'a>> {
+    let mut out = Vec::new();
+    let mut idx = 0_usize;
+    while idx < tokens.len() {
+        if tokens[idx].is_ident("impl")
+            && let Some((target_type, open_brace, close_brace)) = parse_impl_block(tokens, idx)
+        {
+            out.extend(collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type)));
+            idx = close_brace.saturating_add(1);
+            continue;
+        }
+        if tokens[idx].is_ident("fn")
+            && let Some((parsed, next_idx)) = parse_fn_item(tokens, idx, self_type)
+        {
+            out.push(parsed);
+            idx = next_idx;
+            continue;
+        }
+        idx = idx.saturating_add(1);
+    }
+    out
+}
+
+pub(super) fn extract_receiver_slice(tokens: &[Token], dot_idx: usize) -> &[Token] {
+    let mut start = dot_idx;
+    while start > 0 {
+        let prev = &tokens[start - 1];
+        if prev.is_punct('.') || prev.as_ident().is_some() || matches!(prev.kind, TokenKind::ColonColon) {
+            start = start.saturating_sub(1);
+        } else {
+            break;
+        }
+    }
+    &tokens[start..dot_idx]
+}
+
+pub(super) fn extract_bound_identifiers(pat: &[Token]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut is_after_type_colon = false;
+    let mut brace_depth = 0_usize;
+    for (idx, tok) in pat.iter().enumerate() {
+        if tok.is_punct('{') {
+            brace_depth = brace_depth.saturating_add(1);
+            continue;
+        }
+        if tok.is_punct('}') {
+            brace_depth = brace_depth.saturating_sub(1);
+            continue;
+        }
+        if brace_depth == 0 && tok.is_punct(':') {
+            is_after_type_colon = true;
+        }
+        if is_after_type_colon {
+            continue;
+        }
+        if let Some(ident) = tok.as_ident()
+            && ident != "mut"
+            && ident != "ref"
+            && !pat
+                .get(idx + 1)
+                .is_some_and(|next| next.is_punct('{') || matches!(next.kind, TokenKind::ColonColon))
+        {
+            out.push(ident.to_owned());
+        }
+    }
+    out
+}
+
+pub(super) fn find_top_level_punct(tokens: &[Token], target: char) -> Option<usize> {
+    let mut paren = 0_usize;
+    let mut brace = 0_usize;
+    let mut bracket = 0_usize;
+    for (idx, tok) in tokens.iter().enumerate() {
+        match tok.kind {
+            TokenKind::Punct('(') => paren = paren.saturating_add(1),
+            TokenKind::Punct(')') => paren = paren.saturating_sub(1),
+            TokenKind::Punct('{') => brace = brace.saturating_add(1),
+            TokenKind::Punct('}') => brace = brace.saturating_sub(1),
+            TokenKind::Punct('[') => bracket = bracket.saturating_add(1),
+            TokenKind::Punct(']') => bracket = bracket.saturating_sub(1),
+            TokenKind::Punct(ch) if ch == target && paren == 0 && brace == 0 && bracket == 0 => return Some(idx),
+            _ => {}
+        }
+    }
+    None
+}
+
+pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Vec<&[Token]> {
+    let mut parts = Vec::new();
+    let mut start = 0_usize;
+    let mut paren = 0_usize;
+    let mut brace = 0_usize;
+    let mut bracket = 0_usize;
+    for (idx, tok) in tokens.iter().enumerate() {
+        match tok.kind {
+            TokenKind::Punct('(') => paren = paren.saturating_add(1),
+            TokenKind::Punct(')') => paren = paren.saturating_sub(1),
+            TokenKind::Punct('{') => brace = brace.saturating_add(1),
+            TokenKind::Punct('}') => brace = brace.saturating_sub(1),
+            TokenKind::Punct('[') => bracket = bracket.saturating_add(1),
+            TokenKind::Punct(']') => bracket = bracket.saturating_sub(1),
+            TokenKind::Punct(ch) if ch == delimiter && paren == 0 && brace == 0 && bracket == 0 => {
+                parts.push(&tokens[start..idx]);
+                start = idx.saturating_add(1);
+            }
+            _ => {}
+        }
+    }
+    if start < tokens.len() {
+        parts.push(&tokens[start..]);
+    }
+    parts
+}
+
+pub(super) fn render_tokens(tokens: &[Token]) -> String {
+    let mut rendered = String::new();
+    for tok in tokens {
+        match &tok.kind {
+            TokenKind::Ident(ident) => rendered.push_str(ident),
+            TokenKind::Literal => rendered.push_str("<lit>"),
+            TokenKind::ColonColon => rendered.push_str("::"),
+            TokenKind::Arrow => rendered.push_str("->"),
+            TokenKind::FatArrow => rendered.push_str("=>"),
+            TokenKind::Punct(ch) => rendered.push(*ch),
+        }
+    }
+    rendered
+}
+
+fn attribute_derives_deserialize(attr_tokens: &[Token]) -> bool {
+    let has_derive = attr_tokens.first().is_some_and(|tok| tok.is_ident("derive"));
+    has_derive && attr_tokens.iter().any(|tok| tok.is_ident("Deserialize"))
+}
+
+fn parse_impl_deserialize_target(tokens: &[Token], impl_idx: usize) -> Option<String> {
+    let mut cursor = impl_idx.saturating_add(1);
+    let mut has_deserialize = false;
+    while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
+        if tokens[cursor].is_ident("Deserialize") {
+            has_deserialize = true;
+        }
+        if has_deserialize && tokens[cursor].is_ident("for") {
+            return tokens.get(cursor + 1).and_then(Token::as_ident).map(ToOwned::to_owned);
+        }
+        cursor = cursor.saturating_add(1);
+    }
+    None
+}
+
+fn parse_impl_block(tokens: &[Token], impl_idx: usize) -> Option<(String, usize, usize)> {
+    let mut cursor = impl_idx.saturating_add(1);
+    let mut last_type_ident: Option<String> = None;
+    let mut angle_depth = 0_usize;
+    while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
+        if tokens[cursor].is_punct('<') {
+            angle_depth = angle_depth.saturating_add(1);
+        } else if tokens[cursor].is_punct('>') {
+            angle_depth = angle_depth.saturating_sub(1);
+        } else if angle_depth == 0 {
+            if tokens[cursor].is_ident("where") {
+                break;
+            }
+            if let Some(ident) = tokens[cursor].as_ident()
+                && ident != "for"
+                && ident != "unsafe"
+                && ident != "const"
+            {
+                last_type_ident = Some(ident.to_owned());
+            }
+        }
+        cursor = cursor.saturating_add(1);
+    }
+    while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
+        cursor = cursor.saturating_add(1);
+    }
+    let close_brace = find_matching_delim(tokens, cursor, '{', '}')?;
+    Some((last_type_ident.unwrap_or_else(|| "Impl".to_owned()), cursor, close_brace))
+}
+
+fn parse_fn_item<'a>(
+    tokens: &'a [Token],
+    fn_idx: usize,
+    self_type: Option<&str>,
+) -> Option<(ParsedFunction<'a>, usize)> {
+    let fn_name = tokens.get(fn_idx + 1)?.as_ident()?;
+    let mut cursor = fn_idx.saturating_add(2);
+    while cursor < tokens.len() && !tokens[cursor].is_punct('(') {
+        if tokens[cursor].is_punct(';') || tokens[cursor].is_punct('{') {
+            return None;
+        }
+        cursor = cursor.saturating_add(1);
+    }
+    let close_paren = find_matching_delim(tokens, cursor, '(', ')')?;
+    let params = parse_params(&tokens[cursor + 1..close_paren]);
+    let mut body_cursor = close_paren.saturating_add(1);
+    while body_cursor < tokens.len() && !tokens[body_cursor].is_punct('{') {
+        if tokens[body_cursor].is_punct(';') {
+            return None;
+        }
+        body_cursor = body_cursor.saturating_add(1);
+    }
+    let close_brace = find_matching_delim(tokens, body_cursor, '{', '}')?;
+    let symbol = match self_type {
+        Some(ty) => format!("{ty}::{fn_name}"),
+        None => fn_name.to_owned(),
+    };
+    Some((
+        ParsedFunction {
+            symbol,
+            enclosing_self_type: self_type.map(ToOwned::to_owned),
+            params,
+            body: &tokens[body_cursor + 1..close_brace],
+        },
+        close_brace.saturating_add(1),
+    ))
+}
+
+fn parse_params(tokens: &[Token]) -> Vec<(String, &[Token])> {
+    let mut params = Vec::new();
+    for segment in split_top_level(tokens, ',') {
+        if segment.is_empty() {
+            continue;
+        }
+        if segment.iter().any(|tok| tok.is_ident("self")) && !segment.iter().any(|tok| tok.is_punct(':')) {
+            params.push(("self".to_owned(), segment));
+            continue;
+        }
+        if let Some(colon_pos) = segment.iter().position(|tok| tok.is_punct(':'))
+            && let Some(name) = segment[..colon_pos].iter().rev().find_map(Token::as_ident)
+        {
+            params.push((name.to_owned(), &segment[colon_pos + 1..]));
+        }
+    }
+    params
+}

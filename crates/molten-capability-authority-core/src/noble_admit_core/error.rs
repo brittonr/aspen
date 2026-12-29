@@ -1,0 +1,93 @@
+//! Fail-closed error types for `noble-admit-core` trust-root admission.
+// r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
+
+use alloc::string::String;
+
+use molten_preserves_core::kamacite_v2::CanonicalDigestError;
+use molten_preserves_core::kamacite_v2::VeinEnvelopeError;
+
+/// Fail-closed admission error returned by `noble-admit-core`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NobleAdmitError {
+    InvalidTrustAnchor(&'static str),
+    ParentAnchorNotCompiled,
+    EmptyPinnedRootSet,
+    PinnedRootSetTooLarge {
+        limit: u64,
+    },
+    Envelope(VeinEnvelopeError),
+    InvalidDigest {
+        field: &'static str,
+        error: CanonicalDigestError,
+    },
+    MalformedClaim(&'static str),
+    UntrustedSignerRootMismatch {
+        expected_root_fingerprint: String,
+        claimed_signer_fingerprint: String,
+    },
+    UntrustedSignerNotInPinnedSet {
+        claimed_signer_fingerprint: String,
+    },
+    SignatureVerificationFailed(&'static str),
+}
+
+impl From<VeinEnvelopeError> for NobleAdmitError {
+    fn from(error: VeinEnvelopeError) -> Self {
+        Self::Envelope(error)
+    }
+}
+
+impl core::fmt::Display for NobleAdmitError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::InvalidTrustAnchor(detail) => write!(formatter, "invalid pinned trust anchor: {detail}"),
+            Self::ParentAnchorNotCompiled => {
+                formatter.write_str("attested store root requires a CompiledAnchor parent (trust-on-file is forbidden)")
+            }
+            Self::EmptyPinnedRootSet => formatter.write_str("pinned trust root set must not be empty"),
+            Self::PinnedRootSetTooLarge { limit } => {
+                write!(formatter, "pinned trust root set exceeds maximum bound of {limit} anchors")
+            }
+            Self::Envelope(error) => write!(formatter, "source-gate-trust envelope rejected: {error}"),
+            Self::InvalidDigest { field, error } => {
+                write!(formatter, "source-gate-trust digest `{field}` is not canonical: {error}")
+            }
+            Self::MalformedClaim(detail) => write!(formatter, "malformed source-gate-trust claim: {detail}"),
+            Self::UntrustedSignerRootMismatch {
+                expected_root_fingerprint,
+                claimed_signer_fingerprint,
+            } => write!(
+                formatter,
+                "untrusted signer root mismatch: pinned root `{expected_root_fingerprint}` != claimed `{claimed_signer_fingerprint}`"
+            ),
+            Self::UntrustedSignerNotInPinnedSet {
+                claimed_signer_fingerprint,
+            } => write!(
+                formatter,
+                "untrusted signer `{claimed_signer_fingerprint}` is not present in pinned trust root set"
+            ),
+            Self::SignatureVerificationFailed(detail) => {
+                write!(formatter, "source-gate-trust signature verification failed under PinnedTrustRoot: {detail}")
+            }
+        }
+    }
+}
+
+impl core::error::Error for NobleAdmitError {}
+
+impl molten_preserves_core::fault::Classified for NobleAdmitError {
+    fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
+        match self {
+            Self::Envelope(error) => error.failure_kind(),
+            Self::InvalidTrustAnchor(_)
+            | Self::ParentAnchorNotCompiled
+            | Self::EmptyPinnedRootSet
+            | Self::PinnedRootSetTooLarge { .. }
+            | Self::InvalidDigest { .. }
+            | Self::MalformedClaim(_)
+            | Self::UntrustedSignerRootMismatch { .. }
+            | Self::UntrustedSignerNotInPinnedSet { .. }
+            | Self::SignatureVerificationFailed(_) => molten_preserves_core::fault::FailureKind::InvalidHarness,
+        }
+    }
+}

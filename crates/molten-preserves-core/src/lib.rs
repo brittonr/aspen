@@ -34,6 +34,7 @@ pub mod fault;
 pub mod identity;
 pub mod incremental;
 pub mod inspect;
+pub mod kamacite_v2;
 pub mod model;
 pub mod reader;
 pub mod schema;
