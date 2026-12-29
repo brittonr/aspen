@@ -446,7 +446,7 @@ pub struct BreakGlassLocalRecoveryMachine {
     anchor: SealedLocalRecoveryAnchor,
     phase: BreakGlassRecoveryPhase,
     pending_challenges: alloc::collections::BTreeMap<[u8; 32], ConsoleRecoveryChallenge>,
-    used_challenge_nonces: alloc::collections::BTreeSet<[u8; 32]>,
+    used_challenge_nonces: alloc::collections::BTreeMap<[u8; 32], u64>,
 }
 
 impl BreakGlassLocalRecoveryMachine {
@@ -460,13 +460,23 @@ impl BreakGlassLocalRecoveryMachine {
             anchor,
             phase: BreakGlassRecoveryPhase::Idle,
             pending_challenges: alloc::collections::BTreeMap::new(),
-            used_challenge_nonces: alloc::collections::BTreeSet::new(),
+            used_challenge_nonces: alloc::collections::BTreeMap::new(),
         })
     }
 
     #[must_use]
     pub const fn phase(&self) -> BreakGlassRecoveryPhase {
         self.phase
+    }
+
+    #[must_use]
+    pub fn pending_challenge_count(&self) -> usize {
+        self.pending_challenges.len()
+    }
+
+    #[must_use]
+    pub fn active_used_nonce_count(&self) -> usize {
+        self.used_challenge_nonces.len()
     }
 
     /// Structural anti-lockout invariant: local recovery NEVER requires network reachability.
@@ -518,12 +528,15 @@ impl BreakGlassLocalRecoveryMachine {
             .ok_or_else(|| crate::identity::SecretError::validation("console challenge expiry overflow"))?;
 
         self.pending_challenges.retain(|_, ch| input.now_ms < ch.expires_at_ms);
+        self.used_challenge_nonces.retain(|_, expires_at_ms| input.now_ms < *expires_at_ms);
         if (self.pending_challenges.len() as u64) >= MAX_PENDING_CONSOLE_CHALLENGES {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "pending console recovery challenge limit exceeded",
             )));
         }
-        if self.used_challenge_nonces.contains(&input.entropy) || self.pending_challenges.contains_key(&input.entropy) {
+        if self.used_challenge_nonces.contains_key(&input.entropy)
+            || self.pending_challenges.contains_key(&input.entropy)
+        {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "console challenge nonce was already issued or consumed",
             )));
@@ -621,9 +634,10 @@ impl BreakGlassLocalRecoveryMachine {
         &mut self,
         req: &HardwareConsoleVerificationRequest<'_>,
     ) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
+        self.used_challenge_nonces.retain(|_, expires_at_ms| req.now_ms < *expires_at_ms);
         let nonce_bytes =
             crate::identity::encoding::decode_lower_hex_32(req.challenge_nonce_hex, "challenge_nonce_hex")?;
-        if self.used_challenge_nonces.contains(&nonce_bytes) {
+        if self.used_challenge_nonces.contains_key(&nonce_bytes) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "console challenge nonce was already consumed (replay denied)",
             )));
@@ -633,15 +647,21 @@ impl BreakGlassLocalRecoveryMachine {
                 "console challenge is unknown or was not issued by this recovery machine",
             )));
         };
+        if req.now_ms >= challenge.expires_at_ms {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console recovery challenge has expired",
+            )));
+        }
         if (self.used_challenge_nonces.len() as u64) >= MAX_USED_CONSOLE_NONCES {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "consumed console challenge nonce ledger is full (fail-closed)",
             )));
         }
-        // Consume single-use challenge immediately regardless of downstream check outcome.
-        self.used_challenge_nonces.insert(nonce_bytes);
+        // Consume unexpired single-use challenge immediately regardless of downstream check outcome
+        // and retain until its expiry so expired entries are pruned on long-lived nodes.
+        self.used_challenge_nonces.insert(nonce_bytes, challenge.expires_at_ms);
 
-        if req.now_ms < challenge.issued_at_ms || req.now_ms >= challenge.expires_at_ms {
+        if req.now_ms < challenge.issued_at_ms {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "console recovery challenge has expired",
             )));

@@ -4,6 +4,7 @@
 
 mod actions;
 mod authority;
+mod continuity_lease;
 mod credential;
 mod progressive;
 mod support;

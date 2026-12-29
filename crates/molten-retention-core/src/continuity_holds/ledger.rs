@@ -5,6 +5,7 @@ use alloc::collections::BTreeSet;
 
 use molten_preserves_core::identity::ContentRef;
 
+use super::authority::RetentionAuthorityAction;
 use super::model::*;
 use crate::failure::KernelError;
 #[cfg(not(test))]
@@ -180,12 +181,12 @@ impl ContinuityRetentionLedger {
         }
         self.logical_tick = now_tick;
         let manifest_before = self.gc_root_manifest();
-        if !request.has_retention_authority || request.authority_evidence_refs.is_empty() {
+        if let Some(denial_reason) = validate_release_authority_witness(request, now_tick) {
             return Err(Box::new(build_release_receipt(
                 "deny",
                 &request.hold_name,
                 &request.hold_ref,
-                "missing-retention-authority",
+                denial_reason,
                 &manifest_before.manifest_ref,
             )));
         }
@@ -248,4 +249,26 @@ impl ContinuityRetentionLedger {
         self.logical_tick = now_tick;
         Ok(())
     }
+}
+
+fn validate_release_authority_witness(request: &ContinuityHoldReleaseRequest, now_tick: u64) -> Option<&'static str> {
+    let Some(witness) = request.authority_witness.as_ref() else {
+        return Some("missing-retention-authority");
+    };
+    if request.authority_evidence_refs.is_empty() || witness.evidence_refs().is_empty() {
+        return Some("missing-retention-authority");
+    }
+    if witness.action() != RetentionAuthorityAction::ReleaseHold {
+        return Some("invalid-retention-authority-action");
+    }
+    if !witness.is_valid_at(now_tick) {
+        return Some("expired-retention-authority-witness");
+    }
+    if witness.actor_ref() != &request.requester_ref
+        || witness.target_hold_name() != request.hold_name
+        || witness.target_hold_ref() != Some(&request.hold_ref)
+    {
+        return Some("retention-authority-binding-mismatch");
+    }
+    None
 }

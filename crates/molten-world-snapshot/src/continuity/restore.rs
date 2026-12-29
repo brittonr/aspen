@@ -7,22 +7,25 @@ use molten_core::world_commit::plan_restore;
 use molten_core::world_commit::validate_closure;
 use preserves::IOValue;
 
+use super::authority::VerifiedRestoreAuthorityWitness;
+use super::authority::VerifiedRestoreSchemaWitness;
 use super::capture::*;
 
 pub const CONTINUITY_RESTORE_PLAN_SCHEMA: &str = "molten.world-commit.continuity-restore-plan.v1";
 
 /// Pure input for planning a Continuity or Workspace `WorldCommit` restore.
 ///
-/// Note (Wave 2 typed-witness debt): `is_current_authority_admitted` and
-/// `is_current_schema_admitted` mirror existing boolean admission gates and will be tightened to
-/// verified `molten-capability-authority-core` witness tokens once Phase 4 lands.
+/// Requires non-constructible [`VerifiedRestoreAuthorityWitness`] and
+/// [`VerifiedRestoreSchemaWitness`] witnesses minted by verified admission helpers (never raw
+/// caller-asserted booleans).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityRestoreRequest<'a> {
     pub commit: &'a CanonicalContinuityCommit,
     pub closure_request: &'a ClosureRequest,
     pub mantle_blobs: &'a [MantleCasBlobObservation],
-    pub is_current_authority_admitted: bool,
-    pub is_current_schema_admitted: bool,
+    pub authority_witness: Option<&'a VerifiedRestoreAuthorityWitness>,
+    pub schema_witness: Option<&'a VerifiedRestoreSchemaWitness>,
+    pub now_tick: u64,
 }
 
 /// Canonical pure restore plan bound to the verified `WorldCommit` closure and Mantle CAS blobs.
@@ -43,12 +46,7 @@ pub struct CanonicalContinuityRestorePlan {
 pub fn plan_continuity_snapshot_restore(
     request: ContinuityRestoreRequest<'_>,
 ) -> Result<CanonicalContinuityRestorePlan, Box<ContinuitySnapshotDenial>> {
-    if !request.is_current_authority_admitted || !request.is_current_schema_admitted {
-        return Err(Box::new(build_snapshot_denial(
-            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
-            "continuity snapshot restore requires current authority and schema admission",
-        )));
-    }
+    let (authority_witness, schema_witness) = verify_restore_witnesses(&request)?;
     let verified_mantle_blobs = verify_mantle_cas_closure(request.mantle_blobs)?;
     if verified_mantle_blobs != request.commit.mantle_blob_refs {
         return Err(Box::new(build_snapshot_denial(
@@ -74,6 +72,8 @@ pub fn plan_continuity_snapshot_restore(
         field("kind", molten_preserves_shell::string(request.commit.kind.as_str())),
         field("steps", molten_preserves_shell::sequence(steps)),
         field("verified-mantle-blobs", molten_preserves_shell::sequence(blobs)),
+        field("authority-witness-ref", molten_preserves_shell::string(authority_witness.witness_ref())),
+        field("schema-witness-ref", molten_preserves_shell::string(schema_witness.witness_ref())),
         field(
             "current-admission-required",
             molten_preserves_shell::bool_value(world_commit_plan.current_admission_required),
@@ -92,4 +92,42 @@ pub fn plan_continuity_snapshot_restore(
         plan_ref,
         plan_value,
     })
+}
+
+fn verify_restore_witnesses<'a>(
+    request: &ContinuityRestoreRequest<'a>,
+) -> Result<(&'a VerifiedRestoreAuthorityWitness, &'a VerifiedRestoreSchemaWitness), Box<ContinuitySnapshotDenial>> {
+    let Some(authority_witness) = request.authority_witness else {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore requires verified current authority witness",
+        )));
+    };
+    let Some(schema_witness) = request.schema_witness else {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore requires verified current schema witness",
+        )));
+    };
+    if !authority_witness.is_valid_at(request.now_tick) {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore authority witness is expired or inactive",
+        )));
+    }
+    if authority_witness.commit_ref() != request.commit.commit_ref.as_str() {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore authority witness commit_ref mismatch",
+        )));
+    }
+    if schema_witness.commit_ref() != request.commit.commit_ref.as_str()
+        || schema_witness.profile_ref() != request.commit.core.profile.profile_ref.as_str()
+    {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore schema witness commit_ref or profile_ref mismatch",
+        )));
+    }
+    Ok((authority_witness, schema_witness))
 }

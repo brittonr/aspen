@@ -5,6 +5,8 @@ use molten_preserves_core::build;
 use molten_preserves_core::identity::ContentRef;
 use molten_preserves_core::model::PackedValue;
 
+use super::authority::RetentionAuthorityAction;
+use super::authority::VerifiedRetentionAuthorityWitness;
 use crate::failure::KernelError;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -65,7 +67,7 @@ pub struct ContinuitySnapshotHoldRequest {
     pub policy_refs: Vec<ContentRef>,
     pub evidence_refs: Vec<ContentRef>,
     pub expires_at_tick: u64,
-    pub has_authority: bool,
+    pub authority_witness: VerifiedRetentionAuthorityWitness,
 }
 
 /// Active named retention hold recorded in [`super::ContinuityRetentionLedger`].
@@ -87,16 +89,15 @@ pub struct ContinuitySnapshotHold {
 
 /// Authority-gated request to release an active named retention hold.
 ///
-/// Note (Wave 2 typed-witness debt): `has_retention_authority` mirrors the existing
-/// [`crate::holds::anchor::UnpinInput`] bool gate and will be replaced by a verified
-/// `molten-capability-authority-core` witness token once Phase 4 lands.
+/// Requires a non-constructible [`VerifiedRetentionAuthorityWitness`] minted by
+/// [`super::admit_retention_authority`] (never a caller-asserted boolean).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityHoldReleaseRequest {
     pub hold_name: String,
     pub hold_ref: ContentRef,
     pub requester_ref: ContentRef,
     pub authority_evidence_refs: Vec<ContentRef>,
-    pub has_retention_authority: bool,
+    pub authority_witness: Option<VerifiedRetentionAuthorityWitness>,
 }
 
 /// Canonical Mantle CAS GC-root manifest exported to host garbage collection (`onixos-gc.timer`).
@@ -148,8 +149,19 @@ pub(super) fn validate_hold_request(
 ) -> crate::failure::Result<()> {
     validate_hold_name(&request.hold_name)?;
     validate_class(&request.retention_class)?;
-    if !request.has_authority {
-        return Err(KernelError::invalid_harness("continuity snapshot hold requires affirmative retention authority"));
+    let witness = &request.authority_witness;
+    if witness.action() != RetentionAuthorityAction::RegisterHold {
+        return Err(KernelError::invalid_harness("continuity snapshot hold requires RegisterHold authority witness"));
+    }
+    if !witness.is_valid_at(now_tick) {
+        return Err(KernelError::invalid_harness(
+            "continuity snapshot hold authority witness is expired or not active",
+        ));
+    }
+    if witness.target_hold_name() != request.hold_name || witness.actor_ref() != &request.owner_ref {
+        return Err(KernelError::invalid_harness(
+            "continuity snapshot hold authority witness does not match hold_name or owner_ref",
+        ));
     }
     if request.policy_refs.is_empty() || request.evidence_refs.is_empty() {
         return Err(KernelError::invalid_harness("continuity snapshot hold requires policy and evidence refs"));
@@ -268,7 +280,7 @@ pub(super) fn build_release_receipt(
     }
 }
 
-fn validate_hold_name(name: &str) -> crate::failure::Result<()> {
+pub(super) fn validate_hold_name(name: &str) -> crate::failure::Result<()> {
     if name.is_empty()
         || name.len() > 128
         || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))

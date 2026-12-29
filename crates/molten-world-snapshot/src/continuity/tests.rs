@@ -23,6 +23,79 @@ fn b3_id(id: u64) -> String {
     format!("blake3:{id:064x}")
 }
 
+struct TestRestoreAuthorityVerifier {
+    allowed_grant_ref: String,
+}
+
+impl RestoreAuthorityVerifierPort for TestRestoreAuthorityVerifier {
+    fn is_authority_verifier_wired(&self) -> bool {
+        true
+    }
+
+    fn verify_restore_authority(
+        &self,
+        claim: &ContinuityRestoreAuthorityClaim,
+        _now_tick: u64,
+    ) -> Result<(), RestoreAdmissionError> {
+        if claim.authority_grant_ref == self.allowed_grant_ref {
+            Ok(())
+        } else {
+            Err(RestoreAdmissionError::AuthorityVerifierDenied("untrusted authority grant".to_string()))
+        }
+    }
+}
+
+struct TestRestoreSchemaVerifier;
+
+impl RestoreSchemaVerifierPort for TestRestoreSchemaVerifier {
+    fn is_schema_verifier_wired(&self) -> bool {
+        true
+    }
+
+    fn verify_restore_schema(&self, claim: &ContinuityRestoreSchemaClaim) -> Result<(), RestoreAdmissionError> {
+        if claim.schema_id == "molten-world-commit-v1" {
+            Ok(())
+        } else {
+            Err(RestoreAdmissionError::SchemaVerifierDenied("unsupported schema".to_string()))
+        }
+    }
+}
+
+fn mint_restore_witnesses(
+    commit: &CanonicalContinuityCommit,
+    granted_at_tick: u64,
+    expires_at_tick: u64,
+    now_tick: u64,
+) -> (VerifiedRestoreAuthorityWitness, VerifiedRestoreSchemaWitness) {
+    let auth_verifier = TestRestoreAuthorityVerifier {
+        allowed_grant_ref: b3('f'),
+    };
+    let auth = admit_continuity_restore_authority(
+        &ContinuityRestoreAuthorityClaim {
+            commit_ref: commit.commit_ref.as_str().to_string(),
+            namespace_id: "continuity.personal.alice".to_string(),
+            requester_ref: b3('1'),
+            authority_grant_ref: b3('f'),
+            granted_at_tick,
+            expires_at_tick,
+        },
+        &auth_verifier,
+        now_tick,
+    )
+    .expect("mint restore authority witness");
+    let schema = admit_continuity_restore_schema(
+        &ContinuityRestoreSchemaClaim {
+            commit_ref: commit.commit_ref.as_str().to_string(),
+            profile_ref: commit.core.profile.profile_ref.as_str().to_string(),
+            schema_id: "molten-world-commit-v1".to_string(),
+            schema_digest_ref: b3('2'),
+        },
+        &TestRestoreSchemaVerifier,
+    )
+    .expect("mint restore schema witness");
+    (auth, schema)
+}
+
 fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<RootObservation> {
     let mut observations = Vec::new();
     for (idx, kind) in SnapshotProfileKind::Logical.required_roots().iter().copied().enumerate() {
@@ -122,12 +195,14 @@ fn complete_workspace_and_drop_snapshots_publish_world_commit_and_plan_pure_rest
             parent_graph: Vec::new(),
             bounds: WorldCommitBounds::default(),
         };
+        let (auth_witness, schema_witness) = mint_restore_witnesses(&commit, 100, 500, 150);
         let restore_plan = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
             commit: &commit,
             closure_request: &closure_request,
             mantle_blobs: &req.mantle_blobs,
-            is_current_authority_admitted: true,
-            is_current_schema_admitted: true,
+            authority_witness: Some(&auth_witness),
+            schema_witness: Some(&schema_witness),
+            now_tick: 150,
         })
         .expect("pure restore plan succeeds");
         assert!(restore_plan.plan_ref.starts_with("blake3:"));
@@ -183,13 +258,97 @@ fn missing_mantle_closure_ambient_paths_drifted_fence_and_revoked_authority_fail
         parent_graph: Vec::new(),
         bounds: WorldCommitBounds::default(),
     };
+    let (auth_witness, schema_witness) = mint_restore_witnesses(&commit, 100, 500, 150);
+
+    // 5a. Unwired authority and schema verifiers MUST deny fail-closed.
+    assert_eq!(
+        admit_continuity_restore_authority(
+            &ContinuityRestoreAuthorityClaim {
+                commit_ref: commit.commit_ref.as_str().to_string(),
+                namespace_id: "continuity.personal.alice".to_string(),
+                requester_ref: b3('1'),
+                authority_grant_ref: b3('f'),
+                granted_at_tick: 100,
+                expires_at_tick: 500,
+            },
+            &UnwiredRestoreAuthorityVerifier,
+            150,
+        ),
+        Err(RestoreAdmissionError::UnwiredAuthorityVerifier)
+    );
+    assert_eq!(
+        admit_continuity_restore_schema(
+            &ContinuityRestoreSchemaClaim {
+                commit_ref: commit.commit_ref.as_str().to_string(),
+                profile_ref: commit.core.profile.profile_ref.as_str().to_string(),
+                schema_id: "molten-world-commit-v1".to_string(),
+                schema_digest_ref: b3('2'),
+            },
+            &UnwiredRestoreSchemaVerifier,
+        ),
+        Err(RestoreAdmissionError::UnwiredSchemaVerifier)
+    );
+
+    // 5b. Missing authority witness (`None`) denies fail-closed.
     let denied = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
         commit: &commit,
         closure_request: &closure_request,
         mantle_blobs: &valid_req.mantle_blobs,
-        is_current_authority_admitted: false,
-        is_current_schema_admitted: true,
+        authority_witness: None,
+        schema_witness: Some(&schema_witness),
+        now_tick: 150,
     })
-    .expect_err("revoked authority must deny restore plan");
+    .expect_err("missing authority witness must deny restore plan");
     assert_eq!(denied.kind, ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied);
+
+    // 5c. Missing schema witness (`None`) denies fail-closed.
+    let denied_schema = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
+        commit: &commit,
+        closure_request: &closure_request,
+        mantle_blobs: &valid_req.mantle_blobs,
+        authority_witness: Some(&auth_witness),
+        schema_witness: None,
+        now_tick: 150,
+    })
+    .expect_err("missing schema witness must deny restore plan");
+    assert_eq!(denied_schema.kind, ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied);
+
+    // 5d. Expired authority witness denies fail-closed.
+    let denied_expired = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
+        commit: &commit,
+        closure_request: &closure_request,
+        mantle_blobs: &valid_req.mantle_blobs,
+        authority_witness: Some(&auth_witness),
+        schema_witness: Some(&schema_witness),
+        now_tick: 500,
+    })
+    .expect_err("expired authority witness must deny restore plan");
+    assert_eq!(denied_expired.kind, ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied);
+
+    // 5e. Witness minted for a different commit_ref denies fail-closed (cross-commit replay).
+    let wrong_commit_auth = admit_continuity_restore_authority(
+        &ContinuityRestoreAuthorityClaim {
+            commit_ref: b3('9'),
+            namespace_id: "continuity.personal.alice".to_string(),
+            requester_ref: b3('1'),
+            authority_grant_ref: b3('f'),
+            granted_at_tick: 100,
+            expires_at_tick: 500,
+        },
+        &TestRestoreAuthorityVerifier {
+            allowed_grant_ref: b3('f'),
+        },
+        150,
+    )
+    .expect("mint witness for other commit");
+    let denied_mismatch = plan_continuity_snapshot_restore(ContinuityRestoreRequest {
+        commit: &commit,
+        closure_request: &closure_request,
+        mantle_blobs: &valid_req.mantle_blobs,
+        authority_witness: Some(&wrong_commit_auth),
+        schema_witness: Some(&schema_witness),
+        now_tick: 150,
+    })
+    .expect_err("wrong commit_ref witness must deny restore plan");
+    assert_eq!(denied_mismatch.kind, ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied);
 }

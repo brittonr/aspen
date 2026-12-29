@@ -540,3 +540,160 @@ fn break_glass_hardware_console_rejects_expired_challenge() {
     let exp_err = machine.execute(&exp_req, &ports).expect_err("expired challenge must deny");
     assert!(matches!(exp_err, crate::SecretError::Unauthorized(ref m) if m.contains("expired")));
 }
+
+fn nonce_for_index(idx: u64) -> [u8; 32] {
+    let mut entropy = [0u8; 32];
+    entropy[..8].copy_from_slice(&idx.to_le_bytes());
+    entropy[31] = 0xA5;
+    entropy
+}
+
+// r[verify molten.authority.threshold_root_and_break_glass_recovery]
+#[test]
+fn break_glass_pending_challenge_spam_evicts_expired_entries_without_lockout() {
+    let kek = ClusterKek::from_bytes([0x7E; 32]);
+    let oracle = TestHardwareConsoleOracle {
+        is_asymmetric: true,
+        device_private_key: [0xAB; 32],
+    };
+    let mut machine =
+        BreakGlassLocalRecoveryMachine::new(sample_recovery_anchor(&kek, &oracle.public_key())).expect("init");
+    let t0 = 1_700_000_000_000;
+    let ttl_ms = 5_000;
+
+    for i in 1..=crate::MAX_PENDING_CONSOLE_CHALLENGES {
+        let _ = machine
+            .issue_console_challenge(&IssueConsoleChallengeInput {
+                key_id: "yubikey-console",
+                local_console_tty: "/dev/ttyS0",
+                entropy: nonce_for_index(i),
+                now_ms: t0,
+                ttl_ms,
+            })
+            .expect("slot within 64 pending cap succeeds");
+    }
+    assert_eq!(machine.pending_challenge_count(), 64);
+
+    // 65th concurrent unexpired challenge MUST deny fail-closed.
+    let overflow_err = machine
+        .issue_console_challenge(&IssueConsoleChallengeInput {
+            key_id: "yubikey-console",
+            local_console_tty: "/dev/ttyS0",
+            entropy: nonce_for_index(999),
+            now_ms: t0 + 1_000,
+            ttl_ms,
+        })
+        .expect_err("exceeding 64 active pending challenges must deny");
+    assert!(matches!(overflow_err, crate::SecretError::Unauthorized(ref m) if m.contains("limit exceeded")));
+
+    // Once the 64 spammed challenges expire, issuing a new challenge evicts them (anti-lockout).
+    let fresh = machine
+        .issue_console_challenge(&IssueConsoleChallengeInput {
+            key_id: "yubikey-console",
+            local_console_tty: "/dev/ttyS0",
+            entropy: nonce_for_index(1_000),
+            now_ms: t0 + ttl_ms,
+            ttl_ms,
+        })
+        .expect("expired pending challenges must be evicted on issue");
+    assert_eq!(machine.pending_challenge_count(), 1);
+    assert_eq!(fresh.issued_at_ms, t0 + ttl_ms);
+}
+
+// r[verify molten.authority.threshold_root_and_break_glass_recovery]
+#[test]
+fn break_glass_used_nonce_ledger_prunes_expired_entries_while_denying_unexpired_replay() {
+    let kek = ClusterKek::from_bytes([0x7E; 32]);
+    let oracle = TestHardwareConsoleOracle {
+        is_asymmetric: true,
+        device_private_key: [0xAB; 32],
+    };
+    let tpm_key_port = TestTpmSealedKeyPort([0x88; 32]);
+    let ports = BreakGlassRecoveryPorts {
+        hardware_assertion_verifier: &oracle,
+        recovery_signing_key_port: &tpm_key_port,
+    };
+    let mut machine =
+        BreakGlassLocalRecoveryMachine::new(sample_recovery_anchor(&kek, &oracle.public_key())).expect("init");
+
+    let base_ms = 1_700_000_000_000;
+    let ttl_ms = 5_000;
+
+    // Consume MAX_USED_CONSOLE_NONCES (1,024) single-use challenges over advancing time on a
+    // long-lived node: expired entries are pruned so the 1,025th recovery NEVER locks out!
+    let mut last_challenge_nonce = [0u8; 32];
+    let mut last_challenge_hex = alloc::string::String::new();
+    let mut last_now_ms = base_ms;
+    for i in 1..=(crate::MAX_USED_CONSOLE_NONCES + 5) {
+        let now_ms = base_ms + (i * 10_000);
+        let nonce = nonce_for_index(i);
+        let challenge = machine
+            .issue_console_challenge(&IssueConsoleChallengeInput {
+                key_id: "yubikey-console",
+                local_console_tty: "/dev/ttyS0",
+                entropy: nonce,
+                now_ms,
+                ttl_ms,
+            })
+            .expect("long-lived node challenge must never lock out");
+        let sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &nonce);
+        let req = BreakGlassRecoveryRequest {
+            actor: alloc::string::String::from("britton"),
+            reason: alloc::string::String::from("long-lived-drill"),
+            requested_scopes: alloc::vec![BreakGlassRecoveryScope::Repair],
+            requested_ttl_secs: 300,
+            is_delegation_requested: false,
+            prev_audit_receipt_ref: None,
+            now_ms: now_ms + 1_000,
+            proof: BreakGlassRecoveryProof::PhysicalHardwareKeyConsole {
+                key_id: alloc::string::String::from("yubikey-console"),
+                root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
+                local_console_tty: alloc::string::String::from("/dev/ttyS0"),
+                challenge_nonce_hex: challenge.nonce_hex.clone(),
+                signature_bytes: sig,
+            },
+        };
+        let _ = machine.execute(&req, &ports).expect("recovery beyond 1024 lifetime drills succeeds");
+        assert_eq!(machine.active_used_nonce_count(), 1);
+        last_challenge_nonce = nonce;
+        last_challenge_hex = challenge.nonce_hex;
+        last_now_ms = now_ms + 1_000;
+    }
+
+    // Replaying the most recent UNEXPIRED consumed nonce MUST STILL deny with replay error!
+    let replay_sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &last_challenge_nonce);
+    let replay_req = BreakGlassRecoveryRequest {
+        actor: alloc::string::String::from("britton"),
+        reason: alloc::string::String::from("unexpired-replay-attempt"),
+        requested_scopes: alloc::vec![BreakGlassRecoveryScope::Repair],
+        requested_ttl_secs: 300,
+        is_delegation_requested: false,
+        prev_audit_receipt_ref: None,
+        now_ms: last_now_ms + 500,
+        proof: BreakGlassRecoveryProof::PhysicalHardwareKeyConsole {
+            key_id: alloc::string::String::from("yubikey-console"),
+            root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
+            local_console_tty: alloc::string::String::from("/dev/ttyS0"),
+            challenge_nonce_hex: last_challenge_hex.clone(),
+            signature_bytes: replay_sig.clone(),
+        },
+    };
+    let replay_err = machine.execute(&replay_req, &ports).expect_err("unexpired replay must deny");
+    assert!(matches!(replay_err, crate::SecretError::Unauthorized(ref m) if m.contains("replay denied")));
+
+    // Replaying that same nonce AFTER expiry ALSO denies (pruned from used map AND absent from
+    // pending map -> unknown/not-issued).
+    let expired_replay_req = BreakGlassRecoveryRequest {
+        now_ms: last_now_ms + ttl_ms + 1_000,
+        proof: BreakGlassRecoveryProof::PhysicalHardwareKeyConsole {
+            key_id: alloc::string::String::from("yubikey-console"),
+            root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
+            local_console_tty: alloc::string::String::from("/dev/ttyS0"),
+            challenge_nonce_hex: last_challenge_hex,
+            signature_bytes: replay_sig,
+        },
+        ..replay_req
+    };
+    let post_exp_err = machine.execute(&expired_replay_req, &ports).expect_err("expired replay must deny");
+    assert!(matches!(post_exp_err, crate::SecretError::Unauthorized(ref m) if m.contains("not issued")));
+}
