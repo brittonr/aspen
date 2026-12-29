@@ -21,11 +21,9 @@ pub fn epoch_seconds_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
 /// Unix epoch time in milliseconds read from an explicit [`cap_std::time::SystemClock`].
 #[must_use]
 pub fn epoch_millis_from_clock(clock: &cap_std::time::SystemClock) -> u64 {
-    clock
-        .now()
-        .into_std()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+    clock.now().into_std().duration_since(std::time::UNIX_EPOCH).map_or(0, |duration| {
+        duration.as_secs().saturating_mul(1_000).saturating_add(u64::from(duration.subsec_millis()))
+    })
 }
 
 /// Current Unix epoch time in whole seconds (monotonic-clamped to `0` before Unix epoch).

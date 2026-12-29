@@ -1,7 +1,6 @@
 //! Capability-gated, bounded Prometheus 0.0.4 text exposition formatter for Aspen nodes.
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use super::DEFAULT_METRICS_SCRAPE_SCOPE;
 use super::MAX_PROMETHEUS_EXPOSITION_BYTES;
@@ -164,64 +163,44 @@ pub fn render_prometheus_metrics_with_compute(
         return Err(ScrapeAuthError::InvalidNodeId);
     }
 
-    let node_label = escape_prom_label(&snapshot.node_id);
-    let mut out = String::with_capacity(1_024);
-
-    let _ = writeln!(&mut out, "# HELP aspen_raft_term Current Raft consensus term.");
-    let _ = writeln!(&mut out, "# TYPE aspen_raft_term gauge");
-    let _ = writeln!(&mut out, "aspen_raft_term{{node=\"{node_label}\"}} {}", snapshot.raft_term);
-
-    let _ = writeln!(&mut out, "# HELP aspen_raft_commit_index Highest committed Raft log index.");
-    let _ = writeln!(&mut out, "# TYPE aspen_raft_commit_index counter");
-    let _ = writeln!(&mut out, "aspen_raft_commit_index{{node=\"{node_label}\"}} {}", snapshot.raft_commit_index);
-
-    let _ = writeln!(&mut out, "# HELP aspen_raft_role Active Raft role indicator (1 for active role).");
-    let _ = writeln!(&mut out, "# TYPE aspen_raft_role gauge");
-    let _ = writeln!(&mut out, "aspen_raft_role{{node=\"{node_label}\",role=\"{}\"}} 1", snapshot.raft_role.as_str());
-
-    let _ = writeln!(&mut out, "# HELP aspen_peers_healthy Number of healthy cluster peers.");
-    let _ = writeln!(&mut out, "# TYPE aspen_peers_healthy gauge");
-    let _ = writeln!(&mut out, "aspen_peers_healthy{{node=\"{node_label}\"}} {}", snapshot.peers_healthy);
-
-    let _ = writeln!(&mut out, "# HELP aspen_peers_total Total configured cluster peers.");
-    let _ = writeln!(&mut out, "# TYPE aspen_peers_total gauge");
-    let _ = writeln!(&mut out, "aspen_peers_total{{node=\"{node_label}\"}} {}", snapshot.peers_total);
-
-    let _ = writeln!(&mut out, "# HELP aspen_vault_reveals_total Total authorized vault secret reveals.");
-    let _ = writeln!(&mut out, "# TYPE aspen_vault_reveals_total counter");
-    let _ = writeln!(&mut out, "aspen_vault_reveals_total{{node=\"{node_label}\"}} {}", snapshot.vault_reveals_total);
-
-    let _ = writeln!(&mut out, "# HELP aspen_vault_denials_total Total denied vault secret access attempts.");
-    let _ = writeln!(&mut out, "# TYPE aspen_vault_denials_total counter");
-    let _ = writeln!(&mut out, "aspen_vault_denials_total{{node=\"{node_label}\"}} {}", snapshot.vault_denials_total);
-
-    let _ = writeln!(
-        &mut out,
-        "# HELP aspen_vault_kek_rotation_required 1 if post-break-glass KEK rotation is mandatory."
+    let mut writer = PromWriter::new(escape_prom_label(&snapshot.node_id));
+    writer.push("aspen_raft_term", "Current Raft consensus term.", "gauge", snapshot.raft_term);
+    writer.push(
+        "aspen_raft_commit_index",
+        "Highest committed Raft log index.",
+        "counter",
+        snapshot.raft_commit_index,
     );
-    let _ = writeln!(&mut out, "# TYPE aspen_vault_kek_rotation_required gauge");
-    let _ = writeln!(
-        &mut out,
-        "aspen_vault_kek_rotation_required{{node=\"{node_label}\"}} {}",
-        u8::from(snapshot.mandatory_kek_rotation_required)
+    writer.push_role(snapshot.raft_role.as_str());
+    writer.push("aspen_peers_healthy", "Number of healthy cluster peers.", "gauge", snapshot.peers_healthy);
+    writer.push("aspen_peers_total", "Total configured cluster peers.", "gauge", snapshot.peers_total);
+    writer.push(
+        "aspen_vault_reveals_total",
+        "Total authorized vault secret reveals.",
+        "counter",
+        snapshot.vault_reveals_total,
     );
-
-    let _ = writeln!(&mut out, "# HELP aspen_actors_active Number of active hosted actors.");
-    let _ = writeln!(&mut out, "# TYPE aspen_actors_active gauge");
-    let _ = writeln!(&mut out, "aspen_actors_active{{node=\"{node_label}\"}} {}", snapshot.actors_active);
-
-    let _ = writeln!(&mut out, "# HELP aspen_schedules_active Number of active schedules.");
-    let _ = writeln!(&mut out, "# TYPE aspen_schedules_active gauge");
-    let _ = writeln!(&mut out, "aspen_schedules_active{{node=\"{node_label}\"}} {}", snapshot.schedules_active);
-
-    let _ = writeln!(&mut out, "# HELP aspen_leases_active Number of active leases.");
-    let _ = writeln!(&mut out, "# TYPE aspen_leases_active gauge");
-    let _ = writeln!(&mut out, "aspen_leases_active{{node=\"{node_label}\"}} {}", snapshot.leases_active);
+    writer.push(
+        "aspen_vault_denials_total",
+        "Total denied vault secret access attempts.",
+        "counter",
+        snapshot.vault_denials_total,
+    );
+    writer.push(
+        "aspen_vault_kek_rotation_required",
+        "1 if post-break-glass KEK rotation is mandatory.",
+        "gauge",
+        u64::from(snapshot.mandatory_kek_rotation_required),
+    );
+    writer.push("aspen_actors_active", "Number of active hosted actors.", "gauge", snapshot.actors_active);
+    writer.push("aspen_schedules_active", "Number of active schedules.", "gauge", snapshot.schedules_active);
+    writer.push("aspen_leases_active", "Number of active leases.", "gauge", snapshot.leases_active);
 
     if let Some(compute_metrics) = compute {
-        write_compute_metrics(&mut out, &node_label, compute_metrics);
+        writer.write_compute_metrics(compute_metrics);
     }
 
+    let out = writer.out;
     if out.len() > MAX_PROMETHEUS_EXPOSITION_BYTES {
         return Err(ScrapeAuthError::PayloadExceedsBound {
             actual: out.len(),
@@ -231,44 +210,79 @@ pub fn render_prometheus_metrics_with_compute(
     Ok(out)
 }
 
-fn write_compute_metrics(
-    out: &mut String,
-    node_label: &str,
-    compute_metrics: &crate::compute_agent::ComputeMetricsSnapshot,
-) {
-    let _ = writeln!(out, "# HELP aspen_compute_offers_published_total Total periodic compute offers published.");
-    let _ = writeln!(out, "# TYPE aspen_compute_offers_published_total counter");
-    let _ = writeln!(
-        out,
-        "aspen_compute_offers_published_total{{node=\"{node_label}\"}} {}",
-        compute_metrics.offers_published_total
-    );
+struct PromWriter {
+    out: String,
+    node_label: String,
+}
 
-    let _ = writeln!(out, "# HELP aspen_compute_offer_revision Latest published compute offer revision.");
-    let _ = writeln!(out, "# TYPE aspen_compute_offer_revision gauge");
-    let _ =
-        writeln!(out, "aspen_compute_offer_revision{{node=\"{node_label}\"}} {}", compute_metrics.last_offer_revision);
+impl PromWriter {
+    fn new(node_label: String) -> Self {
+        Self {
+            out: String::with_capacity(1_024),
+            node_label,
+        }
+    }
 
-    let _ = writeln!(out, "# HELP aspen_compute_pools_advertised Number of advertised hardware compute pools.");
-    let _ = writeln!(out, "# TYPE aspen_compute_pools_advertised gauge");
-    let _ =
-        writeln!(out, "aspen_compute_pools_advertised{{node=\"{node_label}\"}} {}", compute_metrics.pools_advertised);
+    fn push(&mut self, name: &str, help: &str, kind: &str, value: u64) {
+        self.out.push_str("# HELP ");
+        self.out.push_str(name);
+        self.out.push(' ');
+        self.out.push_str(help);
+        self.out.push_str("\n# TYPE ");
+        self.out.push_str(name);
+        self.out.push(' ');
+        self.out.push_str(kind);
+        self.out.push('\n');
+        self.out.push_str(name);
+        self.out.push_str("{node=\"");
+        self.out.push_str(&self.node_label);
+        self.out.push_str("\"} ");
+        self.out.push_str(&value.to_string());
+        self.out.push('\n');
+    }
 
-    let _ = writeln!(out, "# HELP aspen_compute_reservations_active Active compute reservations held by node.");
-    let _ = writeln!(out, "# TYPE aspen_compute_reservations_active gauge");
-    let _ = writeln!(
-        out,
-        "aspen_compute_reservations_active{{node=\"{node_label}\"}} {}",
-        compute_metrics.reservations_active
-    );
+    fn push_role(&mut self, role: &str) {
+        self.out.push_str("# HELP aspen_raft_role Active Raft role indicator (1 for active role).\n");
+        self.out.push_str("# TYPE aspen_raft_role gauge\n");
+        self.out.push_str("aspen_raft_role{node=\"");
+        self.out.push_str(&self.node_label);
+        self.out.push_str("\",role=\"");
+        self.out.push_str(role);
+        self.out.push_str("\"} 1\n");
+    }
 
-    let _ = writeln!(out, "# HELP aspen_compute_reservations_reaped_total Total expired compute reservations reaped.");
-    let _ = writeln!(out, "# TYPE aspen_compute_reservations_reaped_total counter");
-    let _ = writeln!(
-        out,
-        "aspen_compute_reservations_reaped_total{{node=\"{node_label}\"}} {}",
-        compute_metrics.reservations_reaped_total
-    );
+    fn write_compute_metrics(&mut self, compute_metrics: &crate::compute_agent::ComputeMetricsSnapshot) {
+        self.push(
+            "aspen_compute_offers_published_total",
+            "Total periodic compute offers published.",
+            "counter",
+            compute_metrics.offers_published_total,
+        );
+        self.push(
+            "aspen_compute_offer_revision",
+            "Latest published compute offer revision.",
+            "gauge",
+            compute_metrics.last_offer_revision,
+        );
+        self.push(
+            "aspen_compute_pools_advertised",
+            "Number of advertised hardware compute pools.",
+            "gauge",
+            compute_metrics.pools_advertised,
+        );
+        self.push(
+            "aspen_compute_reservations_active",
+            "Active compute reservations held by node.",
+            "gauge",
+            compute_metrics.reservations_active,
+        );
+        self.push(
+            "aspen_compute_reservations_reaped_total",
+            "Total expired compute reservations reaped.",
+            "counter",
+            compute_metrics.reservations_reaped_total,
+        );
+    }
 }
 
 fn escape_prom_label(raw: &str) -> String {

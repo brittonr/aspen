@@ -7,7 +7,6 @@
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use molten_core::fabric_observability::CapsuleClosure;
 use molten_core::fabric_observability::CapsuleEffectRecord;
@@ -24,66 +23,81 @@ const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 /// Encode a [`FlightCapsule`] into a deterministic line-oriented text format.
 #[must_use]
 pub fn encode_capsule_text(capsule: &FlightCapsule) -> String {
-    let mut out = String::with_capacity(512);
-    let _ = writeln!(&mut out, "{CAPSULE_CODEC_HEADER}");
-    let _ = writeln!(
-        &mut out,
-        "META|{}|{}|{}|{}|{}|{}|{}|{}",
-        capsule.schema,
-        capsule.capsule_id,
+    let mut out = RecordBuffer(String::with_capacity(512));
+    out.push_line(&[CAPSULE_CODEC_HEADER]);
+    out.push_line(&[
+        "META",
+        &capsule.schema,
+        &capsule.capsule_id,
         capsule.kind.as_str(),
-        capsule.capture_grant_generation,
-        capsule.eviction_watermark.evicted_turn_count,
-        capsule.eviction_watermark.earliest_retained_turn_index,
-        capsule.closure.starting_state_root,
-        u8::from(capsule.closure.is_closure_complete),
-    );
+        &capsule.capture_grant_generation.to_string(),
+        &capsule.eviction_watermark.evicted_turn_count.to_string(),
+        &capsule.eviction_watermark.earliest_retained_turn_index.to_string(),
+        &capsule.closure.starting_state_root,
+        bool_flag(capsule.closure.is_closure_complete),
+    ]);
     for r in &capsule.closure.artifact_refs {
-        let _ = writeln!(&mut out, "CLOSURE_ARTIFACT|{r}");
+        out.push_line(&["CLOSURE_ARTIFACT", r]);
     }
     for r in &capsule.closure.schema_refs {
-        let _ = writeln!(&mut out, "CLOSURE_SCHEMA|{r}");
+        out.push_line(&["CLOSURE_SCHEMA", r]);
     }
     for r in &capsule.closure.policy_refs {
-        let _ = writeln!(&mut out, "CLOSURE_POLICY|{r}");
+        out.push_line(&["CLOSURE_POLICY", r]);
     }
     for (k, v) in &capsule.closure.starting_state_entries {
-        let _ = writeln!(&mut out, "START_STATE|{}|{}", encode_hex(k.as_bytes()), encode_hex(v));
+        out.push_line(&["START_STATE", &encode_hex(k.as_bytes()), &encode_hex(v)]);
     }
     for turn in &capsule.turns {
         let inc = turn.actor_incarnation_id.as_deref().unwrap_or("-");
         let actor_gen = turn.actor_generation.map_or_else(|| String::from("-"), |g| g.to_string());
         let parent = turn.causal_parent_ref.as_deref().unwrap_or("-");
-        let _ = writeln!(
-            &mut out,
-            "TURN|{}|{}|{}|{}|{}|{}|{}|{}|{}",
-            turn.turn_index,
-            turn.turn_ref,
-            encode_hex(turn.actor.as_bytes()),
+        out.push_line(&[
+            "TURN",
+            &turn.turn_index.to_string(),
+            &turn.turn_ref,
+            &encode_hex(turn.actor.as_bytes()),
             inc,
-            actor_gen,
-            encode_hex(turn.cause_kind.as_bytes()),
+            &actor_gen,
+            &encode_hex(turn.cause_kind.as_bytes()),
             parent,
-            turn.before_state_root,
-            turn.after_state_root,
-        );
+            &turn.before_state_root,
+            &turn.after_state_root,
+        ]);
         for (k, v) in &turn.state_entries_after {
-            let _ = writeln!(&mut out, "TURN_STATE|{}|{}", encode_hex(k.as_bytes()), encode_hex(v));
+            out.push_line(&["TURN_STATE", &encode_hex(k.as_bytes()), &encode_hex(v)]);
         }
         for eff in &turn.effects {
-            let _ = writeln!(
-                &mut out,
-                "EFFECT|{}|{}|{}|{}|{}|{}",
-                eff.sequence,
-                encode_hex(eff.effect_kind.as_bytes()),
-                encode_hex(&eff.input_bytes),
-                encode_hex(&eff.output_bytes),
-                u8::from(eff.is_redacted),
-                u8::from(eff.is_non_exportable),
-            );
+            out.push_line(&[
+                "EFFECT",
+                &eff.sequence.to_string(),
+                &encode_hex(eff.effect_kind.as_bytes()),
+                &encode_hex(&eff.input_bytes),
+                &encode_hex(&eff.output_bytes),
+                bool_flag(eff.is_redacted),
+                bool_flag(eff.is_non_exportable),
+            ]);
         }
     }
-    out
+    out.0
+}
+
+struct RecordBuffer(String);
+
+impl RecordBuffer {
+    fn push_line(&mut self, fields: &[&str]) {
+        for (idx, field) in fields.iter().enumerate() {
+            if idx > 0 {
+                self.0.push('|');
+            }
+            self.0.push_str(field);
+        }
+        self.0.push('\n');
+    }
+}
+
+const fn bool_flag(flag: bool) -> &'static str {
+    if flag { "1" } else { "0" }
 }
 
 /// Decode a [`FlightCapsule`] from canonical text produced by [`encode_capsule_text`].

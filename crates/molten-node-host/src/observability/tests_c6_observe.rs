@@ -128,7 +128,9 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
         .expect("seal diagnostic");
 
     let empty_dir = std::env::temp_dir().join(format!("molten-empty-replay-root-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&empty_dir);
+    if let Err(err) = std::fs::remove_dir_all(&empty_dir) {
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "cleanup pre-existing empty root: {err}");
+    }
     std::fs::create_dir_all(&empty_dir).expect("create empty root");
     assert!(matches!(
         open_offline_time_travel_in_empty_root(diag_capsule, &empty_dir),
@@ -185,5 +187,5 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
             if matches!(issues.as_slice(), [CapsuleIssue::GrantRevokedAtSeal { .. }])
     ));
 
-    let _ = std::fs::remove_dir_all(&empty_dir);
+    std::fs::remove_dir_all(&empty_dir).expect("cleanup empty root");
 }

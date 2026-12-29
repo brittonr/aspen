@@ -105,18 +105,23 @@ impl<'a> ServeLoopController<'a> {
         let wal_status = if self.config.wal_check_enabled {
             let status = wal_check()?;
             if let WalRecoveryStatus::Corrupted { ref detail } = status {
-                let _ = self.sink.emit(
+                let emit_note = match self.sink.emit(
                     &TelemetryEvent::new(0, TelemetryLevel::Error, "serve-loop", "wal_corrupted")
                         .with_field("detail", detail.clone()),
-                );
+                ) {
+                    Ok(()) => String::new(),
+                    Err(emit_err) => format!(" (telemetry emit failed: {emit_err})"),
+                };
                 return Err(crate::error::Failure::invalid_harness(format!(
-                    "refusing to start serve loop with corrupted WAL: {detail}"
+                    "refusing to start serve loop with corrupted WAL: {detail}{emit_note}"
                 )));
             }
-            let _ = self.sink.emit(
-                &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "wal_verified")
-                    .with_field("status", format!("{status:?}")),
-            );
+            self.sink
+                .emit(
+                    &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "wal_verified")
+                        .with_field("status", format!("{status:?}")),
+                )
+                .map_err(crate::error::Failure::from)?;
             status
         } else {
             WalRecoveryStatus::Clean { verified_entries: 0 }
@@ -126,9 +131,12 @@ impl<'a> ServeLoopController<'a> {
             ServeLoopMode::Continuous => String::from("continuous"),
             ServeLoopMode::MaxTicks(limit) => format!("max_ticks:{limit}"),
         };
-        let _ = self.sink.emit(
-            &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "serve_started").with_field("mode", mode_label),
-        );
+        self.sink
+            .emit(
+                &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "serve_started")
+                    .with_field("mode", mode_label),
+            )
+            .map_err(crate::error::Failure::from)?;
 
         let mut ticks_executed = 0_u64;
         let mut total_processed = 0_u64;
@@ -146,10 +154,12 @@ impl<'a> ServeLoopController<'a> {
             let outcome = match on_tick(next_tick) {
                 Ok(outcome) => outcome,
                 Err(error) => {
-                    let _ = self.sink.emit(
+                    if let Err(emit_err) = self.sink.emit(
                         &TelemetryEvent::new(next_tick, TelemetryLevel::Error, "serve-loop", "tick_failed")
                             .with_field("error", error.to_string()),
-                    );
+                    ) {
+                        return Err(attach_telemetry_error(error, &emit_err));
+                    }
                     return Err(error);
                 }
             };
@@ -175,12 +185,14 @@ impl<'a> ServeLoopController<'a> {
             }
         };
 
-        let _ = self.sink.emit(
-            &TelemetryEvent::new(ticks_executed, TelemetryLevel::Info, "serve-loop", "serve_exited")
-                .with_field("ticks", ticks_executed.to_string())
-                .with_field("processed", total_processed.to_string())
-                .with_field("exit_reason", format!("{exit_reason:?}")),
-        );
+        self.sink
+            .emit(
+                &TelemetryEvent::new(ticks_executed, TelemetryLevel::Info, "serve-loop", "serve_exited")
+                    .with_field("ticks", ticks_executed.to_string())
+                    .with_field("processed", total_processed.to_string())
+                    .with_field("exit_reason", format!("{exit_reason:?}")),
+            )
+            .map_err(crate::error::Failure::from)?;
 
         Ok(ServeLoopSummary {
             mode: self.config.mode,
@@ -215,5 +227,14 @@ impl<'a> ServeLoopController<'a> {
             let _ = compute_agent.tick_publish(now_ms, self.sink, &mut probe_offer)?;
             on_tick(tick)
         })
+    }
+}
+
+fn attach_telemetry_error(primary: crate::error::Failure, emit_err: &std::io::Error) -> crate::error::Failure {
+    match primary {
+        crate::error::Failure::Classified { class, message } => {
+            crate::error::Failure::classified(class, format!("{message}; telemetry emit failed: {emit_err}"))
+        }
+        other => crate::error::Failure::Io(format!("{other}; telemetry emit failed: {emit_err}")),
     }
 }

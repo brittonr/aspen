@@ -166,19 +166,24 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
     })();
     drop(file);
     if let Err(err) = write_result {
-        let _ = parent_dir.remove_file(&tmp_name);
-        return Err(err);
+        return Err(remove_stage_on_error(&parent_dir, &tmp_name, err));
     }
 
     if let Err(err) = reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path) {
-        let _ = parent_dir.remove_file(&tmp_name);
-        return Err(err);
+        return Err(remove_stage_on_error(&parent_dir, &tmp_name, err));
     }
     if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
-        let _ = parent_dir.remove_file(&tmp_name);
-        return Err(Failure::from(err));
+        return Err(remove_stage_on_error(&parent_dir, &tmp_name, Failure::from(err)));
     }
     Ok(bytes.len())
+}
+
+fn remove_stage_on_error(parent_dir: &cap_std::fs::Dir, tmp_name: &str, primary: Failure) -> Failure {
+    match parent_dir.remove_file(tmp_name) {
+        Ok(()) => primary,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => primary,
+        Err(cleanup_err) => Failure::Io(format!("{primary} (failed to remove temp stage {tmp_name}: {cleanup_err})")),
+    }
 }
 
 fn reject_symlink_or_non_regular_target(

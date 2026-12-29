@@ -1,6 +1,5 @@
 //! Symlink-safe cgroup v2 leaf directory materialization and teardown.
 
-use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
@@ -55,31 +54,40 @@ pub fn materialize_cgroup_v2(
             write_cgroup_control(&leaf_dir, "cpu.max", cpu_quota.as_bytes())?;
         }
         if let Some(mem_bytes) = memory_max_bytes {
-            let mut rendered = String::new();
-            let _ = write!(&mut rendered, "{mem_bytes}");
+            let rendered = mem_bytes.to_string();
             write_cgroup_control(&leaf_dir, "memory.max", rendered.as_bytes())?;
         }
         Ok(())
     })();
     if let Err(err) = write_result {
-        cleanup_new_leaf(&root, leaf_name);
+        if let Some(cleanup_note) = cleanup_new_leaf(&root, leaf_name) {
+            return Err(Failure::Io(format!("{err} (rollback cleanup also failed: {cleanup_note})")));
+        }
         return Err(err);
     }
     Ok(base_dir.join(leaf_name))
 }
 
-fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) {
+fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) -> Option<String> {
+    let mut notes = Vec::new();
     if let Ok(leaf_dir) = root.open_dir_nofollow(leaf_name) {
         for control in ["cpu.max", "memory.max"] {
             if let Ok(meta) = leaf_dir.symlink_metadata(control)
                 && !meta.file_type().is_symlink()
                 && meta.is_file()
+                && let Err(err) = leaf_dir.remove_file(control)
+                && err.kind() != std::io::ErrorKind::NotFound
             {
-                let _ = leaf_dir.remove_file(control);
+                notes.push(format!("remove {control}: {err}"));
             }
         }
     }
-    let _ = root.remove_dir(leaf_name);
+    if let Err(err) = root.remove_dir(leaf_name)
+        && err.kind() != std::io::ErrorKind::NotFound
+    {
+        notes.push(format!("remove dir {leaf_name}: {err}"));
+    }
+    if notes.is_empty() { None } else { Some(notes.join("; ")) }
 }
 
 /// Tear down a cgroup v2 leaf directory previously materialized under `base_dir` without

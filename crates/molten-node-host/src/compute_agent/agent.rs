@@ -84,11 +84,12 @@ impl ComputeAgent {
         let now_secs = now_ms / 1_000;
         let reaped = self.ledger.reap_expired(now_secs);
         if !reaped.is_empty() {
-            let _ = sink.emit(
+            sink.emit(
                 &TelemetryEvent::new(now_ms, TelemetryLevel::Info, "compute-agent", "reservations_reaped")
                     .with_field("host_id", self.config.host_id.clone())
                     .with_field("count", reaped.len().to_string()),
-            );
+            )
+            .map_err(Failure::from)?;
         }
 
         if let Some(last_ms) = self.ledger.last_publish_ms() {
@@ -110,13 +111,14 @@ impl ComputeAgent {
         let views = offer.views.len();
         self.ledger.record_offer(offer, now_ms)?;
 
-        let _ = sink.emit(
+        sink.emit(
             &TelemetryEvent::new(now_ms, TelemetryLevel::Info, "compute-agent", "offer_published")
                 .with_field("host_id", self.config.host_id.clone())
                 .with_field("revision", revision.to_string())
                 .with_field("pools", pools.to_string())
                 .with_field("views", views.to_string()),
-        );
+        )
+        .map_err(Failure::from)?;
 
         Ok(ComputeOfferPublishOutcome::Published { revision, pools, views })
     }

@@ -221,7 +221,7 @@ impl LocalPersonalNode {
             issued_at_tick,
             expires_at_tick,
             session_nonce,
-        });
+        })?;
 
         Ok(SessionUcanDelegation {
             token_ref,
@@ -276,7 +276,7 @@ impl LocalPersonalNode {
             issued_at_tick: delegation.issued_at_tick,
             expires_at_tick: delegation.expires_at_tick,
             session_nonce: delegation.session_nonce,
-        });
+        })?;
         if expected != delegation.token_ref {
             return Err(Failure::classified(
                 FailureClass::CapabilityUnavailable,
@@ -300,14 +300,14 @@ impl LocalPersonalNode {
         }
         let descriptors = self.port_registry.descriptors().to_vec();
         let mut payload = Vec::new();
-        push_field(&mut payload, self.node_id.as_bytes());
-        push_field(&mut payload, self.trust_root_ref.as_bytes());
-        push_field(&mut payload, cluster_trust_ref.as_bytes());
+        push_field(&mut payload, self.node_id.as_bytes())?;
+        push_field(&mut payload, self.trust_root_ref.as_bytes())?;
+        push_field(&mut payload, cluster_trust_ref.as_bytes())?;
         payload.extend_from_slice(&self.logical_tick.to_be_bytes());
         for descriptor in &descriptors {
-            push_field(&mut payload, descriptor.port_id.as_bytes());
-            push_field(&mut payload, descriptor.version.as_bytes());
-            push_field(&mut payload, descriptor.implementation_profile.as_bytes());
+            push_field(&mut payload, descriptor.port_id.as_bytes())?;
+            push_field(&mut payload, descriptor.version.as_bytes())?;
+            push_field(&mut payload, descriptor.implementation_profile.as_bytes())?;
         }
         let handoff_ref = domain_ref(UPGRADE_HANDOFF_DOMAIN, &payload);
         Ok(ClusterUpgradeHandoff {

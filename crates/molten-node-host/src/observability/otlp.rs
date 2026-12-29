@@ -199,13 +199,15 @@ impl NonBlockingOtlpExporter {
 
         let mut dropped_oldest = false;
         while guard.queue.len() >= self.capacity {
-            let _ = guard.queue.pop_front();
+            if guard.queue.pop_front().is_some() {
+                guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_sub(1);
+            }
             guard.accounting.dropped_queue_full = guard.accounting.dropped_queue_full.saturating_add(1);
             dropped_oldest = true;
         }
         guard.queue.push_back(span);
         guard.accounting.enqueued_total = guard.accounting.enqueued_total.saturating_add(1);
-        guard.accounting.queued_depth = u64::try_from(guard.queue.len()).unwrap_or(u64::MAX);
+        guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_add(1);
         if dropped_oldest {
             OtlpEnqueueOutcome::EnqueuedAfterDroppingOldest
         } else {
@@ -220,23 +222,24 @@ impl NonBlockingOtlpExporter {
     #[must_use]
     pub fn flush_once(&self, sink: &dyn OtlpSinkPort, max_batch: usize) -> OtlpFlushReport {
         let limit = max_batch.clamp(1, MAX_OTLP_QUEUE_CAPACITY);
-        let batch = {
+        let (batch, attempted) = {
             let mut guard = match self.state.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
             let take_count = guard.queue.len().min(limit);
             let mut drained = Vec::with_capacity(take_count);
+            let mut count = 0_u64;
             for _ in 0..take_count {
                 if let Some(item) = guard.queue.pop_front() {
                     drained.push(item);
+                    count = count.saturating_add(1);
+                    guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_sub(1);
                 }
             }
-            guard.accounting.queued_depth = u64::try_from(guard.queue.len()).unwrap_or(u64::MAX);
-            drained
+            (drained, count)
         };
 
-        let attempted = u64::try_from(batch.len()).unwrap_or(u64::MAX);
         if batch.is_empty() {
             return OtlpFlushReport {
                 attempted: 0,

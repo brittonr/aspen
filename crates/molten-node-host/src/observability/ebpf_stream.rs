@@ -212,6 +212,10 @@ impl LinuxHostObservationStream {
                 }
             };
 
+        let Ok(sample_count) = u64::try_from(projection.samples.len()) else {
+            return self.record_unavailability(EbpfStreamGapReason::FrameMalformed, now_tick);
+        };
+
         let mut gap_recorded = None;
         if let Some(previous_generation) = self.last_generation
             && window.generation != previous_generation
@@ -229,7 +233,6 @@ impl LinuxHostObservationStream {
         self.reconnect_attempts = 0;
 
         let complete = projection.complete && projection.health.state == HealthState::Healthy;
-        let sample_count = u64::try_from(projection.samples.len()).unwrap_or(u64::MAX);
         if !complete {
             let dropped = window
                 .accounting

@@ -5,7 +5,6 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::net::SocketAddr;
 
 use molten_core::fabric_observability::CardinalityBudget;
@@ -302,14 +301,24 @@ fn render_openmetrics_body(
     let mut declared = BTreeSet::new();
     for (metric_name, help, metric_type, labels, value) in admitted {
         if declared.insert(metric_name.as_str()) {
-            let _ = writeln!(&mut out, "# HELP {metric_name} {help}");
-            let _ = writeln!(&mut out, "# TYPE {metric_name} {metric_type}");
+            out.push_str("# HELP ");
+            out.push_str(metric_name);
+            out.push(' ');
+            out.push_str(help);
+            out.push_str("\n# TYPE ");
+            out.push_str(metric_name);
+            out.push(' ');
+            out.push_str(metric_type);
+            out.push('\n');
         }
         write_labeled_sample(&mut out, metric_name, labels, *value);
     }
     if !overflow_buckets.is_empty() {
-        let _ = writeln!(&mut out, "# HELP {OVERFLOW_SERIES_METRIC} Folded high-cardinality telemetry series count.");
-        let _ = writeln!(&mut out, "# TYPE {OVERFLOW_SERIES_METRIC} counter");
+        out.push_str("# HELP ");
+        out.push_str(OVERFLOW_SERIES_METRIC);
+        out.push_str(" Folded high-cardinality telemetry series count.\n# TYPE ");
+        out.push_str(OVERFLOW_SERIES_METRIC);
+        out.push_str(" counter\n");
         for (labels, count) in overflow_buckets {
             write_labeled_sample(&mut out, OVERFLOW_SERIES_METRIC, labels, *count);
         }
@@ -346,5 +355,7 @@ fn write_labeled_sample(out: &mut String, metric_name: &str, labels: &[(String, 
         }
         out.push('}');
     }
-    let _ = writeln!(out, " {value}");
+    out.push(' ');
+    out.push_str(&value.to_string());
+    out.push('\n');
 }

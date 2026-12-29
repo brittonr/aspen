@@ -264,9 +264,13 @@ impl LocalUnixPeerCredListener {
         use std::os::unix::fs::PermissionsExt as _;
         let perms = std::fs::Permissions::from_mode(0o600);
         if let Err(err) = std::fs::set_permissions(socket_path, perms) {
-            let _ = std::fs::remove_file(socket_path);
+            let cleanup_note = match std::fs::remove_file(socket_path) {
+                Ok(()) => String::new(),
+                Err(rm_err) if rm_err.kind() == std::io::ErrorKind::NotFound => String::new(),
+                Err(rm_err) => format!("; cleanup unlink failed: {rm_err}"),
+            };
             return Err(LocalUnixHostError::ListenerBindFailed(format!(
-                "failed to restrict AF_UNIX socket mode to 0600: {err}"
+                "failed to restrict AF_UNIX socket mode to 0600: {err}{cleanup_note}"
             )));
         }
         Ok(Self { listener, policy })

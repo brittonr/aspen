@@ -181,28 +181,30 @@ fn read_os_entropy() -> Result<[u8; TRUST_ROOT_SECRET_BYTES]> {
     }
 }
 
-pub(super) fn compute_session_token_ref(input: &SessionTokenInput<'_>) -> String {
+pub(super) fn compute_session_token_ref(input: &SessionTokenInput<'_>) -> Result<String> {
     let mut payload = Vec::with_capacity(256);
-    push_field(&mut payload, input.secret);
-    push_field(&mut payload, input.node_id.as_bytes());
+    push_field(&mut payload, input.secret)?;
+    push_field(&mut payload, input.node_id.as_bytes())?;
     payload.extend_from_slice(&input.bound_uid.to_be_bytes());
-    push_field(&mut payload, input.binding.key.port_id.as_bytes());
-    push_field(&mut payload, input.binding.key.version.as_bytes());
-    push_field(&mut payload, input.binding.class.as_str().as_bytes());
-    push_field(&mut payload, input.binding.implementation_profile.as_bytes());
+    push_field(&mut payload, input.binding.key.port_id.as_bytes())?;
+    push_field(&mut payload, input.binding.key.version.as_bytes())?;
+    push_field(&mut payload, input.binding.class.as_str().as_bytes())?;
+    push_field(&mut payload, input.binding.implementation_profile.as_bytes())?;
     for scope in input.scopes {
-        push_field(&mut payload, scope.as_bytes());
+        push_field(&mut payload, scope.as_bytes())?;
     }
     payload.extend_from_slice(&input.issued_at_tick.to_be_bytes());
     payload.extend_from_slice(&input.expires_at_tick.to_be_bytes());
     payload.extend_from_slice(&input.session_nonce.to_be_bytes());
-    domain_ref(SESSION_UCAN_DOMAIN, &payload)
+    Ok(domain_ref(SESSION_UCAN_DOMAIN, &payload))
 }
 
-pub(super) fn push_field(target: &mut Vec<u8>, bytes: &[u8]) {
-    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+pub(super) fn push_field(target: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
+    let len = u64::try_from(bytes.len())
+        .map_err(|_| Failure::invalid_harness("local personal field length exceeds u64 range"))?;
     target.extend_from_slice(&len.to_be_bytes());
     target.extend_from_slice(bytes);
+    Ok(())
 }
 
 fn encode_hex(bytes: &[u8]) -> String {

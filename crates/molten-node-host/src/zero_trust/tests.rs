@@ -88,10 +88,11 @@ fn cref(raw: &str) -> ContentRef {
 }
 
 fn hex_32(bytes: &[u8; 32]) -> String {
+    const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(64);
-    for b in bytes {
-        use core::fmt::Write as _;
-        let _ = write!(&mut out, "{b:02x}");
+    for &b in bytes {
+        out.push(char::from(HEX_LOWER[usize::from(b >> 4)]));
+        out.push(char::from(HEX_LOWER[usize::from(b & 0x0f)]));
     }
     out
 }
@@ -169,9 +170,11 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     };
 
     let sock_dir = std::env::temp_dir().join(format!("molten-host-unix-test-{pid}-{}", temp.open_dir(".").is_ok()));
-    let _ = std::fs::create_dir_all(&sock_dir);
+    std::fs::create_dir_all(&sock_dir).expect("create sock dir");
     let sock_path = sock_dir.join("control.sock");
-    let _ = std::fs::remove_file(&sock_path);
+    if let Err(err) = std::fs::remove_file(&sock_path) {
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "remove stale socket: {err}");
+    }
 
     let loopback_err =
         LocalUnixPeerCredListener::bind(&sock_path, LocalListenerBindingKind::LoopbackHttpLegacy, policy.clone())
@@ -215,7 +218,7 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     let _client_stream3 = client_thread3.join().expect("join client 3").expect("client connect 3");
     assert_eq!(stale_err, LocalUnixHostError::Policy(LocalPeerCredIssue::StaleSocketGeneration));
 
-    let _ = std::fs::remove_dir_all(&sock_dir);
+    std::fs::remove_dir_all(&sock_dir).expect("cleanup sock dir");
 }
 
 // ---------------------------------------------------------------------------

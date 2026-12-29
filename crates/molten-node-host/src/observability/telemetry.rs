@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::collections::VecDeque;
-use std::fmt::Write as _;
 use std::io::Write as _;
 
 use super::MAX_TELEMETRY_BUFFER_EVENTS;
@@ -73,7 +72,7 @@ impl TelemetryEvent {
     pub fn to_json_line(&self) -> String {
         let mut out = String::with_capacity(160);
         out.push_str("{\"ts_ms\":");
-        let _ = write!(&mut out, "{}", self.timestamp_ms);
+        out.push_str(&self.timestamp_ms.to_string());
         out.push_str(",\"level\":\"");
         out.push_str(self.level.as_str());
         out.push_str("\",\"component\":\"");
@@ -178,7 +177,7 @@ fn push_json_escaped(out: &mut String, raw: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if c.is_control() => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             other => out.push(other),
         }

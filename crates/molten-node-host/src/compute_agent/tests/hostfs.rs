@@ -1,6 +1,12 @@
 use super::super::MAX_COMPUTE_OFFER_PUBLISH_BYTES;
 use super::super::host_fs;
 
+fn remove_dir_if_exists(path: &std::path::Path) {
+    if let Err(err) = std::fs::remove_dir_all(path) {
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "cleanup {}: {err}", path.display());
+    }
+}
+
 #[test]
 fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
     let dir = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("tempdir");
@@ -13,7 +19,7 @@ fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
     // Materialize, reject duplicate leaf (atomic create_dir), fail closed on non-empty
     // teardown, then cleanly tear down once emptied.
     let base = std::env::temp_dir().join(format!("aspen-cg-test-{}", host_fs::now_epoch_millis()));
-    let _ = std::fs::remove_dir_all(&base);
+    remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
     let leaf_path = host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", Some("100000 100000"), Some(4096))
         .expect("materialize cgroup");
@@ -42,7 +48,7 @@ fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
         assert!(host_fs::materialize_cgroup_v2(&link_dir.join("child"), "aspen-leaf-2", None, None).is_err());
     }
 
-    let _ = std::fs::remove_dir_all(&base);
+    std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
 
 #[test]
@@ -52,7 +58,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
         std::process::id(),
         host_fs::now_epoch_millis()
     ));
-    let _ = std::fs::remove_dir_all(&base);
+    remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
 
     // 1. Atomic write into a not-yet-existing nested directory creates regular file with 0644.
@@ -110,7 +116,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
         assert!(!real_dir.join("nested/compute-offer.v1.json").exists());
     }
 
-    let _ = std::fs::remove_dir_all(&base);
+    std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
 
 #[test]
@@ -120,7 +126,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
         std::process::id(),
         host_fs::now_epoch_millis()
     ));
-    let _ = std::fs::remove_dir_all(&base);
+    remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
 
     let pid = std::process::id();
@@ -179,5 +185,5 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
         assert_eq!(std::fs::read_to_string(&path).expect("collider preserved"), format!("KEEP-{idx}"));
     }
 
-    let _ = std::fs::remove_dir_all(&base);
+    std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
