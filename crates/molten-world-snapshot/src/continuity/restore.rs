@@ -1,0 +1,91 @@
+//! Pure Continuity & Workspace `WorldCommit` restore planning with closure and current
+//! authority/schema admission verification.
+
+use molten_core::world_commit::ClosureRequest;
+use molten_core::world_commit::RestorePlan;
+use molten_core::world_commit::plan_restore;
+use molten_core::world_commit::validate_closure;
+use preserves::IOValue;
+
+use super::capture::*;
+
+pub const CONTINUITY_RESTORE_PLAN_SCHEMA: &str = "molten.world-commit.continuity-restore-plan.v1";
+
+/// Pure input for planning a Continuity or Workspace `WorldCommit` restore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContinuityRestoreRequest<'a> {
+    pub commit: &'a CanonicalContinuityCommit,
+    pub closure_request: &'a ClosureRequest,
+    pub mantle_blobs: &'a [MantleCasBlobObservation],
+    pub is_current_authority_admitted: bool,
+    pub is_current_schema_admitted: bool,
+}
+
+/// Canonical pure restore plan bound to the verified `WorldCommit` closure and Mantle CAS blobs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanonicalContinuityRestorePlan {
+    pub commit_ref: String,
+    pub world_commit_plan: RestorePlan,
+    pub verified_mantle_blobs: Vec<String>,
+    pub plan_ref: String,
+    pub plan_value: IOValue,
+}
+
+/// Computes a pure Continuity snapshot restore plan without executing side effects.
+///
+/// Fails closed if `WorldCommit` closure is incomplete, any Mantle CAS blob fails BLAKE3/Bao
+/// verification, or current authority/schema admission is not satisfied.
+// r[impl molten.world_commit.continuity_snapshot_retention]
+pub fn plan_continuity_snapshot_restore(
+    request: ContinuityRestoreRequest<'_>,
+) -> Result<CanonicalContinuityRestorePlan, Box<ContinuitySnapshotDenial>> {
+    if !request.is_current_authority_admitted || !request.is_current_schema_admitted {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::AuthorityOrSchemaDenied,
+            "continuity snapshot restore requires current authority and schema admission",
+        )));
+    }
+    let verified_mantle_blobs = verify_mantle_cas_closure(request.mantle_blobs)?;
+    if verified_mantle_blobs != request.commit.mantle_blob_refs {
+        return Err(Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::MissingMantleCasClosure,
+            "restore Mantle CAS blob set does not match committed snapshot closure",
+        )));
+    }
+
+    let closure = validate_closure(request.closure_request);
+    let world_commit_plan =
+        plan_restore(&request.commit.commit_ref, &request.commit.core, &closure).map_err(|issue| {
+            Box::new(build_snapshot_denial(
+                ContinuitySnapshotDenialKind::IncompleteRestoreClosure,
+                &format!("world-commit restore plan denied: {issue:?}"),
+            ))
+        })?;
+
+    let steps = world_commit_plan.steps.iter().map(|s| molten_preserves_shell::string(s.kind.as_str())).collect();
+    let blobs = verified_mantle_blobs.iter().map(molten_preserves_shell::string).collect();
+    let plan_value = molten_preserves_shell::record("continuity-restore-plan-v1", vec![
+        molten_preserves_shell::string(CONTINUITY_RESTORE_PLAN_SCHEMA),
+        field("commit-ref", molten_preserves_shell::string(request.commit.commit_ref.as_str())),
+        field("kind", molten_preserves_shell::string(request.commit.kind.as_str())),
+        field("steps", molten_preserves_shell::sequence(steps)),
+        field("verified-mantle-blobs", molten_preserves_shell::sequence(blobs)),
+        field(
+            "current-admission-required",
+            molten_preserves_shell::bool_value(world_commit_plan.current_admission_required),
+        ),
+    ]);
+    let plan_ref = molten_preserves_shell::canonical_hash(&plan_value).map_err(|err| {
+        Box::new(build_snapshot_denial(
+            ContinuitySnapshotDenialKind::IncompleteRestoreClosure,
+            &format!("canonical restore plan hash failed: {err}"),
+        ))
+    })?;
+    Ok(CanonicalContinuityRestorePlan {
+        commit_ref: request.commit.commit_ref.as_str().to_string(),
+        world_commit_plan,
+        verified_mantle_blobs,
+        plan_ref,
+        plan_value,
+    })
+}

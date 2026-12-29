@@ -1,0 +1,509 @@
+//! Pure `#![no_std]` Continuity dataspace replica: admission, namespace-isolated observers,
+//! `onix.mesh.lens.v1` queries, and canonical state hashing.
+
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
+
+use molten_preserves_core::build;
+use molten_preserves_core::identity::ContentRef;
+use molten_preserves_core::reader::decode_canonical;
+
+use super::namespace::*;
+use super::receipts::*;
+use super::retract::*;
+use crate::datum::RuntimeValue;
+use crate::federated::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
+pub(super) type SessionKey = (String, String, String);
+
+/// Monotonic generation and lease-epoch fence for one `(namespace_id, origin_node, owner_session)`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ContinuitySessionFence {
+    pub active_generation: u64,
+    pub fenced_through_generation: Option<u64>,
+    pub active_lease_epoch: u64,
+    pub fenced_through_lease_epoch: Option<u64>,
+}
+
+impl ContinuitySessionFence {
+    pub const fn is_generation_stale(&self, generation: u64) -> bool {
+        if let Some(fenced) = self.fenced_through_generation
+            && generation <= fenced
+        {
+            return true;
+        }
+        generation < self.active_generation
+    }
+
+    pub const fn min_generation(&self) -> u64 {
+        let fenced_min = match self.fenced_through_generation {
+            Some(epoch) => epoch.saturating_add(1),
+            None => 0,
+        };
+        if fenced_min > self.active_generation {
+            fenced_min
+        } else {
+            self.active_generation
+        }
+    }
+
+    pub const fn is_lease_epoch_stale(&self, lease_epoch: u64) -> bool {
+        if let Some(fenced) = self.fenced_through_lease_epoch
+            && lease_epoch <= fenced
+        {
+            return true;
+        }
+        lease_epoch < self.active_lease_epoch
+    }
+
+    pub const fn min_lease_epoch(&self) -> u64 {
+        let fenced_min = match self.fenced_through_lease_epoch {
+            Some(epoch) => epoch.saturating_add(1),
+            None => 0,
+        };
+        if fenced_min > self.active_lease_epoch {
+            fenced_min
+        } else {
+            self.active_lease_epoch
+        }
+    }
+}
+
+/// Input for registering a namespace-scoped observer or executing a bounded `onix.mesh.lens.v1`
+/// query.
+#[derive(Debug, Clone, Copy)]
+pub struct ContinuityQueryInput<'a> {
+    pub peer_node: &'a str,
+    pub owner_session: &'a str,
+    pub namespace_id: &'a str,
+    pub pattern_bytes: &'a [u8],
+    pub now_tick: u64,
+}
+
+/// Successful admission outcome for one Continuity assertion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContinuityAdmitOutcome {
+    pub assertion_ref: String,
+    pub kind: ContinuityAssertionKind,
+    pub notifications: Vec<FederatedNotification>,
+    pub state_hash: String,
+}
+
+/// Replicable Continuity event exchanged over `onix.mesh.continuity.dataspace.v1` in live or
+/// simulated `IrohPeerMesh` transport.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContinuityReplicationEvent {
+    Assert(ContinuityAssertionEnvelope),
+    OwnerDisconnect(ContinuityDisconnectInput),
+    GenerationRotation(ContinuityGenerationRotationInput),
+    AuthorityLoss(ContinuityAuthorityLossInput),
+}
+
+/// Pure `#![no_std]` Continuity dataspace replica enforcing namespace isolation, schema-ref
+/// allowlists, injected logical time, and lease-bound convergent retraction.
+// r[impl molten.remote_dataspace.continuity_namespaces]
+// r[impl molten.remote_dataspace.lease_bound_convergent_retraction]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContinuityDataspaceReplica {
+    pub(super) logical_tick: u64,
+    pub(super) namespaces: BTreeMap<String, ContinuityNamespaceDescriptor>,
+    pub(super) grants: BTreeMap<SessionKey, ContinuityPeerGrant>,
+    pub(super) session_fences: BTreeMap<SessionKey, ContinuitySessionFence>,
+    pub(super) revoked_capabilities: BTreeSet<String>,
+    pub(super) federated: FederatedDataspaceState,
+}
+
+impl ContinuityDataspaceReplica {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub const fn logical_tick(&self) -> u64 {
+        self.logical_tick
+    }
+
+    pub fn session_fence(
+        &self,
+        namespace_id: &str,
+        origin_node: &str,
+        owner_session: &str,
+    ) -> Option<ContinuitySessionFence> {
+        self.session_fences
+            .get(&(namespace_id.to_string(), origin_node.to_string(), owner_session.to_string()))
+            .copied()
+    }
+
+    /// Admits a workload-neutral Continuity namespace descriptor.
+    pub fn admit_namespace(
+        &mut self,
+        descriptor: ContinuityNamespaceDescriptor,
+    ) -> Result<(), ContinuityDataspaceError> {
+        validate_namespace_descriptor(&descriptor)?;
+        if !self.namespaces.contains_key(&descriptor.namespace_id) && self.namespaces.len() >= MAX_CONTINUITY_NAMESPACES
+        {
+            return Err(ContinuityDataspaceError::CapacityExceeded("namespaces"));
+        }
+        self.namespaces.insert(descriptor.namespace_id.clone(), descriptor);
+        Ok(())
+    }
+
+    /// Admits an explicit per-peer namespace capability grant.
+    pub fn admit_peer_grant(&mut self, grant: ContinuityPeerGrant) -> Result<(), ContinuityDataspaceError> {
+        check_continuity_token("peer_node", &grant.peer_node)?;
+        check_continuity_token("owner_session", &grant.owner_session)?;
+        check_continuity_token("namespace_id", &grant.namespace_id)?;
+        check_continuity_token("capability_id", &grant.capability_id)?;
+        if !self.namespaces.contains_key(&grant.namespace_id) {
+            return Err(ContinuityDataspaceError::UnknownNamespace(grant.namespace_id));
+        }
+        let key = (grant.namespace_id.clone(), grant.peer_node.clone(), grant.owner_session.clone());
+        self.grants.insert(key, grant);
+        Ok(())
+    }
+
+    /// Admits one lease-fenced Continuity assertion at injected logical time `now_tick`.
+    pub fn admit_assertion(
+        &mut self,
+        envelope: &ContinuityAssertionEnvelope,
+        now_tick: u64,
+    ) -> Result<ContinuityAdmitOutcome, Box<ContinuityDenialReceipt>> {
+        self.advance_tick(now_tick)
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+        let (namespace, grant) = self
+            .lookup_assert_scope(envelope)
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+        self.check_assertion_fences(&namespace, &grant, envelope, now_tick)
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+        let validated = validate_continuity_payload(&namespace, &grant, &envelope.schema_ref, &envelope.packed_bytes)
+            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, &envelope.origin_node, err)))?;
+
+        let assertion = FederatedAssertion {
+            origin_node: envelope.origin_node.clone(),
+            facet_id: namespace_facet_id(&envelope.namespace_id, &envelope.owner_session),
+            lease_epoch: envelope.lease_epoch,
+            lease_expires_tick: envelope.lease_expires_tick,
+            capability_id: Some(envelope.capability_id.clone()),
+            value: validated.value.clone(),
+        };
+        let notifications = self.federated.apply_assert(assertion).map_err(|err| {
+            Box::new(denial_from_err(
+                &envelope.namespace_id,
+                &envelope.origin_node,
+                ContinuityDataspaceError::FederatedFault(format!("{err}")),
+            ))
+        })?;
+        self.record_active_session_fence(envelope);
+        Ok(ContinuityAdmitOutcome {
+            assertion_ref: validated.value.value_ref().to_string(),
+            kind: validated.kind,
+            notifications: filter_namespace_notifications(&envelope.namespace_id, notifications),
+            state_hash: self.state_hash(),
+        })
+    }
+
+    /// Registers a bounded Continuity observer restricted strictly to `input.namespace_id`.
+    pub fn subscribe_namespace(
+        &mut self,
+        input: ContinuityQueryInput<'_>,
+    ) -> Result<Vec<FederatedNotification>, Box<ContinuityDenialReceipt>> {
+        let (pattern_val, _parsed) = self.prepare_query(input, false)?;
+        let observer = FederatedObserver {
+            observer_node: input.peer_node.to_string(),
+            facet_id: namespace_facet_id(input.namespace_id, input.owner_session),
+            pattern: pattern_val,
+        };
+        let notifications = self.federated.apply_observe(observer).map_err(|err| {
+            Box::new(denial_from_err(
+                input.namespace_id,
+                input.peer_node,
+                ContinuityDataspaceError::FederatedFault(format!("{err}")),
+            ))
+        })?;
+        Ok(filter_namespace_notifications(input.namespace_id, notifications))
+    }
+
+    /// Executes a bounded read-only `onix.mesh.lens.v1` query isolated to `input.namespace_id`.
+    pub fn query_lens(
+        &mut self,
+        input: ContinuityQueryInput<'_>,
+    ) -> Result<Vec<RuntimeValue>, Box<ContinuityDenialReceipt>> {
+        let (_pattern_val, parsed) = self.prepare_query(input, true)?;
+        let ns_prefix = format!("{}::", input.namespace_id);
+        let mut results = Vec::new();
+        for assertion in self.federated.assertions().values() {
+            if assertion.facet_id.starts_with(&ns_prefix)
+                && assertion.lease_expires_tick > input.now_tick
+                && matches!(parsed.matches_value(&assertion.value), Ok((true, _)))
+            {
+                results.push(assertion.value.clone());
+            }
+        }
+        results.sort();
+        results.dedup();
+        Ok(results)
+    }
+
+    /// Returns the number of active live assertions in `namespace_id`.
+    pub fn active_assertion_count(&self, namespace_id: &str) -> u64 {
+        let prefix = format!("{namespace_id}::");
+        self.federated.assertions().values().filter(|a| a.facet_id.starts_with(&prefix)).count() as u64
+    }
+
+    /// Computes a deterministic canonical `blake3:` digest over active assertions, session fences,
+    /// and revoked capabilities for multi-replica convergence verification.
+    pub fn state_hash(&self) -> String {
+        let assertions = self
+            .federated
+            .assertions()
+            .values()
+            .map(|a| {
+                build::record("assertion", vec![
+                    build::string(&a.origin_node),
+                    build::string(&a.facet_id),
+                    build::u64_value(a.lease_epoch),
+                    build::u64_value(a.lease_expires_tick),
+                    build::string(a.value.value_ref()),
+                ])
+            })
+            .collect();
+        let fences = self
+            .session_fences
+            .iter()
+            .map(|((ns, node, sess), fence)| {
+                build::record("fence", vec![
+                    build::string(ns),
+                    build::string(node),
+                    build::string(sess),
+                    build::u64_value(fence.active_generation),
+                    build::u64_value(fence.fenced_through_generation.unwrap_or(0)),
+                    build::u64_value(fence.active_lease_epoch),
+                    build::u64_value(fence.fenced_through_lease_epoch.unwrap_or(0)),
+                ])
+            })
+            .collect();
+        let revoked = self.revoked_capabilities.iter().map(build::string).collect();
+        let state_value = build::record("continuity-dataspace-state-v1", vec![
+            build::sequence(assertions),
+            build::sequence(fences),
+            build::sequence(revoked),
+        ]);
+        ContentRef::of_value(&state_value).into_string()
+    }
+
+    pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ContinuityDataspaceError> {
+        if now_tick < self.logical_tick {
+            return Err(ContinuityDataspaceError::TickRegression {
+                current_tick: self.logical_tick,
+                presented_tick: now_tick,
+            });
+        }
+        self.logical_tick = now_tick;
+        Ok(())
+    }
+
+    fn lookup_assert_scope(
+        &self,
+        envelope: &ContinuityAssertionEnvelope,
+    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityDataspaceError> {
+        let namespace = self
+            .namespaces
+            .get(&envelope.namespace_id)
+            .cloned()
+            .ok_or_else(|| ContinuityDataspaceError::UnknownNamespace(envelope.namespace_id.clone()))?;
+        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityDataspaceError::UnauthorizedNamespace {
+            peer_node: envelope.origin_node.clone(),
+            namespace_id: envelope.namespace_id.clone(),
+            detail: "peer session holds no grant for namespace".to_string(),
+        })?;
+        Ok((namespace, grant))
+    }
+
+    fn prepare_query(
+        &mut self,
+        input: ContinuityQueryInput<'_>,
+        is_lens: bool,
+    ) -> Result<(RuntimeValue, crate::predicates::RuntimePattern), Box<ContinuityDenialReceipt>> {
+        self.advance_tick(input.now_tick)
+            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))?;
+        let (namespace, grant) = self
+            .lookup_query_scope(input, is_lens)
+            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))?;
+        validate_query_pattern(&namespace, &grant, input.pattern_bytes)
+            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))
+    }
+
+    fn lookup_query_scope(
+        &self,
+        input: ContinuityQueryInput<'_>,
+        is_lens: bool,
+    ) -> Result<(ContinuityNamespaceDescriptor, ContinuityPeerGrant), ContinuityDataspaceError> {
+        let namespace = self
+            .namespaces
+            .get(input.namespace_id)
+            .cloned()
+            .ok_or_else(|| ContinuityDataspaceError::UnknownNamespace(input.namespace_id.to_string()))?;
+        let key = (input.namespace_id.to_string(), input.peer_node.to_string(), input.owner_session.to_string());
+        let grant = self.grants.get(&key).cloned().ok_or_else(|| ContinuityDataspaceError::UnauthorizedNamespace {
+            peer_node: input.peer_node.to_string(),
+            namespace_id: input.namespace_id.to_string(),
+            detail: "session holds no grant for namespace".to_string(),
+        })?;
+        let has_perm = if is_lens {
+            grant.can_query_lens
+        } else {
+            grant.can_observe
+        };
+        if !has_perm || grant.expires_tick <= input.now_tick {
+            return Err(ContinuityDataspaceError::UnauthorizedNamespace {
+                peer_node: input.peer_node.to_string(),
+                namespace_id: input.namespace_id.to_string(),
+                detail: "grant expired or lacks observe/lens permission".to_string(),
+            });
+        }
+        Ok((namespace, grant))
+    }
+
+    fn record_active_session_fence(&mut self, envelope: &ContinuityAssertionEnvelope) {
+        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+        let prior = self.session_fences.get(&key).copied().unwrap_or_default();
+        self.session_fences.insert(key, ContinuitySessionFence {
+            active_generation: prior.active_generation.max(envelope.service_generation),
+            fenced_through_generation: prior.fenced_through_generation,
+            active_lease_epoch: prior.active_lease_epoch.max(envelope.lease_epoch),
+            fenced_through_lease_epoch: prior.fenced_through_lease_epoch,
+        });
+    }
+
+    fn check_assertion_fences(
+        &self,
+        namespace: &ContinuityNamespaceDescriptor,
+        grant: &ContinuityPeerGrant,
+        envelope: &ContinuityAssertionEnvelope,
+        now_tick: u64,
+    ) -> Result<(), ContinuityDataspaceError> {
+        if !grant.can_assert || grant.expires_tick <= now_tick || grant.capability_id != envelope.capability_id {
+            return Err(ContinuityDataspaceError::UnauthorizedNamespace {
+                peer_node: envelope.origin_node.clone(),
+                namespace_id: envelope.namespace_id.clone(),
+                detail: "grant expired, read-only, or capability_id mismatch".to_string(),
+            });
+        }
+        if self.revoked_capabilities.contains(&envelope.capability_id) {
+            return Err(ContinuityDataspaceError::CapabilityRevoked {
+                capability_id: envelope.capability_id.clone(),
+            });
+        }
+        if envelope.lease_expires_tick <= now_tick {
+            return Err(ContinuityDataspaceError::LeaseExpired {
+                now_tick,
+                lease_expires_tick: envelope.lease_expires_tick,
+            });
+        }
+        let ttl = envelope.lease_expires_tick.saturating_sub(now_tick);
+        if ttl > namespace.max_lease_ttl_ticks {
+            return Err(ContinuityDataspaceError::InvalidLeaseTtl {
+                ttl_ticks: ttl,
+                max_ticks: namespace.max_lease_ttl_ticks,
+            });
+        }
+        if envelope.service_generation < namespace.active_generation {
+            return Err(ContinuityDataspaceError::StaleGeneration {
+                min_generation: namespace.active_generation,
+                presented_generation: envelope.service_generation,
+            });
+        }
+        let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
+        if let Some(fence) = self.session_fences.get(&key) {
+            if fence.is_generation_stale(envelope.service_generation) {
+                return Err(ContinuityDataspaceError::StaleGeneration {
+                    min_generation: fence.min_generation(),
+                    presented_generation: envelope.service_generation,
+                });
+            }
+            if fence.is_lease_epoch_stale(envelope.lease_epoch) {
+                return Err(ContinuityDataspaceError::StaleLeaseEpoch {
+                    min_epoch: fence.min_lease_epoch(),
+                    presented_epoch: envelope.lease_epoch,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_query_pattern(
+    namespace: &ContinuityNamespaceDescriptor,
+    grant: &ContinuityPeerGrant,
+    pattern_bytes: &[u8],
+) -> Result<(RuntimeValue, crate::predicates::RuntimePattern), ContinuityDataspaceError> {
+    let packed = decode_canonical(pattern_bytes, &namespace.shape_bounds.decode_limits()).map_err(|err| {
+        ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+            detail: format!("{err}"),
+        }
+    })?;
+    let pattern_val = RuntimeValue::new(packed);
+    let parsed = validate_interest_pattern(&pattern_val, MAX_INTEREST_PATTERN_BYTES).map_err(|err| {
+        ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+            detail: format!("{err}"),
+        }
+    })?;
+    let pattern_label = match &parsed {
+        crate::predicates::RuntimePattern::Record { label, .. } => Some(label.as_str()),
+        crate::predicates::RuntimePattern::Exact(value) => value_record_label(value),
+        crate::predicates::RuntimePattern::Wildcard { .. } => None,
+    };
+    let allowed_kind = pattern_label.and_then(ContinuityAssertionKind::from_record_label);
+    if !allowed_kind.is_some_and(|kind| {
+        namespace.allowed_record_kinds.contains(&kind) && grant.allowed_record_kinds.contains(&kind)
+    }) {
+        return Err(ContinuityDataspaceError::UndeclaredRecordKind {
+            label: pattern_label.unwrap_or("<wildcard>").to_string(),
+        });
+    }
+    Ok((pattern_val, parsed))
+}
+
+pub(super) fn namespace_facet_id(namespace_id: &str, owner_session: &str) -> String {
+    format!("{namespace_id}::{owner_session}")
+}
+
+pub(super) fn split_namespace_facet_id(facet_id: &str) -> Option<(&str, &str)> {
+    facet_id.split_once("::")
+}
+
+pub(super) fn filter_namespace_notifications(
+    namespace_id: &str,
+    notifications: Vec<FederatedNotification>,
+) -> Vec<FederatedNotification> {
+    let prefix = format!("{namespace_id}::");
+    notifications
+        .into_iter()
+        .filter(|note| match note {
+            FederatedNotification::Asserted {
+                observer_facet,
+                origin_facet,
+                ..
+            }
+            | FederatedNotification::Retracted {
+                observer_facet,
+                origin_facet,
+                ..
+            } => observer_facet.starts_with(&prefix) && origin_facet.starts_with(&prefix),
+            FederatedNotification::Revoked { .. } => true,
+        })
+        .collect()
+}
+
+pub(super) fn denial_from_err(
+    namespace_id: &str,
+    origin_node: &str,
+    err: ContinuityDataspaceError,
+) -> ContinuityDenialReceipt {
+    let reason = err.reason_code();
+    let detail = format!("{err:?}");
+    build_denial_receipt(namespace_id, origin_node, reason, detail)
+}

@@ -1,0 +1,251 @@
+//! Pure `#![no_std]` Continuity snapshot retention hold ledger and Mantle CAS GC-root coordinator.
+
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
+
+use molten_preserves_core::identity::ContentRef;
+
+use super::model::*;
+use crate::failure::KernelError;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
+/// Pure `#![no_std]` ledger coordinating named Continuity snapshot holds, Mantle CAS GC-root
+/// manifests, authority-gated hold releases, and bounded TTL expiry via injected logical time.
+// r[impl molten.world_commit.continuity_snapshot_retention]
+// r[impl molten.world_commit.mantle_cas_gc_root_coordination]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContinuityRetentionLedger {
+    logical_tick: u64,
+    holds: BTreeMap<String, ContinuitySnapshotHold>,
+}
+
+impl ContinuityRetentionLedger {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub const fn logical_tick(&self) -> u64 {
+        self.logical_tick
+    }
+
+    pub fn active_hold(&self, hold_name: &str) -> Option<&ContinuitySnapshotHold> {
+        self.holds.get(hold_name)
+    }
+
+    /// Registers a named retention hold at injected logical time `now_tick` and emits a canonical
+    /// Mantle CAS GC-root registration receipt.
+    pub fn register_hold(
+        &mut self,
+        request: &ContinuitySnapshotHoldRequest,
+        now_tick: u64,
+    ) -> crate::failure::Result<GcRootRegistrationReceipt> {
+        self.advance_tick(now_tick)?;
+        validate_hold_request(request, now_tick)?;
+        if self.holds.contains_key(&request.hold_name) {
+            return Err(KernelError::invalid_harness(format!(
+                "continuity retention hold `{}` already exists",
+                request.hold_name
+            )));
+        }
+        if self.holds.len() >= MAX_CONTINUITY_HOLDS {
+            return Err(KernelError::invalid_harness("continuity retention hold table capacity exceeded"));
+        }
+
+        let mut prolly_subtree_refs = request.prolly_subtree_refs.clone();
+        prolly_subtree_refs.sort();
+        prolly_subtree_refs.dedup();
+        let mut mantle_blob_refs = request.mantle_blob_refs.clone();
+        mantle_blob_refs.sort();
+        mantle_blob_refs.dedup();
+        let mut policy_refs = request.policy_refs.clone();
+        policy_refs.sort();
+        policy_refs.dedup();
+        let mut evidence_refs = request.evidence_refs.clone();
+        evidence_refs.sort();
+        evidence_refs.dedup();
+
+        let hold_ref = canonical_hold_ref(request, now_tick);
+        let hold = ContinuitySnapshotHold {
+            hold_name: request.hold_name.clone(),
+            hold_ref,
+            commit_ref: request.commit_ref.clone(),
+            prolly_root_ref: request.prolly_root_ref.clone(),
+            prolly_subtree_refs,
+            mantle_blob_refs,
+            retention_class: request.retention_class.clone(),
+            owner_ref: request.owner_ref.clone(),
+            policy_refs,
+            evidence_refs,
+            registered_at_tick: now_tick,
+            expires_at_tick: request.expires_at_tick,
+        };
+        self.holds.insert(hold.hold_name.clone(), hold.clone());
+        let manifest = self.gc_root_manifest();
+        Ok(build_registration_receipt(&hold, &manifest.manifest_ref))
+    }
+
+    /// Computes the canonical sorted Mantle CAS GC-root manifest covering every active hold's
+    /// commit, Prolly state root, Prolly subtree nodes, Mantle CAS blobs, and Bao outboards.
+    pub fn gc_root_manifest(&self) -> GcRootManifest {
+        let mut hold_refs = BTreeSet::new();
+        let mut commits = BTreeSet::new();
+        let mut prolly = BTreeSet::new();
+        let mut blobs = BTreeSet::new();
+        for hold in self.holds.values() {
+            hold_refs.insert(hold.hold_ref.clone());
+            commits.insert(hold.commit_ref.clone());
+            prolly.insert(hold.prolly_root_ref.clone());
+            for node in &hold.prolly_subtree_refs {
+                prolly.insert(node.clone());
+            }
+            for blob in &hold.mantle_blob_refs {
+                blobs.insert(blob.blob_ref.clone());
+                if let Some(bao) = &blob.bao_outboard_ref {
+                    blobs.insert(bao.clone());
+                }
+            }
+        }
+        let active_hold_refs: Vec<ContentRef> = hold_refs.into_iter().collect();
+        let protected_commit_refs: Vec<ContentRef> = commits.into_iter().collect();
+        let protected_prolly_refs: Vec<ContentRef> = prolly.into_iter().collect();
+        let protected_mantle_blob_refs: Vec<ContentRef> = blobs.into_iter().collect();
+        let value = build_manifest_value(
+            &active_hold_refs,
+            &protected_commit_refs,
+            &protected_prolly_refs,
+            &protected_mantle_blob_refs,
+        );
+        GcRootManifest {
+            manifest_ref: ContentRef::of_value(&value),
+            active_hold_refs,
+            protected_commit_refs,
+            protected_prolly_refs,
+            protected_mantle_blob_refs,
+            value,
+        }
+    }
+
+    /// Evaluates host garbage-collection candidates against all active retention holds so host GC
+    /// sweeps ZERO commits, Prolly pages, or Mantle CAS blobs covered by any active hold.
+    pub fn evaluate_sweep_candidates(&self, candidates: &[ContentRef]) -> SweepProtectionReport {
+        let manifest = self.gc_root_manifest();
+        let mut protected_set: BTreeSet<&ContentRef> = BTreeSet::new();
+        for r in manifest
+            .protected_commit_refs
+            .iter()
+            .chain(manifest.protected_prolly_refs.iter())
+            .chain(manifest.protected_mantle_blob_refs.iter())
+        {
+            protected_set.insert(r);
+        }
+        let mut protected_refs = Vec::new();
+        let mut sweep_eligible_refs = Vec::new();
+        for candidate in candidates {
+            if protected_set.contains(candidate) {
+                protected_refs.push(candidate.clone());
+            } else {
+                sweep_eligible_refs.push(candidate.clone());
+            }
+        }
+        protected_refs.sort();
+        protected_refs.dedup();
+        sweep_eligible_refs.sort();
+        sweep_eligible_refs.dedup();
+        SweepProtectionReport {
+            manifest_ref: manifest.manifest_ref,
+            protected_refs,
+            sweep_eligible_refs,
+        }
+    }
+
+    /// Releases an active hold only when affirmative retention authority evidence and an exact
+    /// matching `hold_ref` are supplied. On denial, preserves all active pins unchanged and
+    /// returns a canonical `decision = "deny"` release receipt inside `Err`.
+    pub fn release_hold(
+        &mut self,
+        request: &ContinuityHoldReleaseRequest,
+        now_tick: u64,
+    ) -> core::result::Result<GcRootReleaseReceipt, Box<GcRootReleaseReceipt>> {
+        if now_tick < self.logical_tick {
+            let manifest = self.gc_root_manifest();
+            return Err(Box::new(build_release_receipt(
+                "deny",
+                &request.hold_name,
+                &request.hold_ref,
+                "logical-tick-regression",
+                &manifest.manifest_ref,
+            )));
+        }
+        self.logical_tick = now_tick;
+        let manifest_before = self.gc_root_manifest();
+        if !request.has_retention_authority || request.authority_evidence_refs.is_empty() {
+            return Err(Box::new(build_release_receipt(
+                "deny",
+                &request.hold_name,
+                &request.hold_ref,
+                "missing-retention-authority",
+                &manifest_before.manifest_ref,
+            )));
+        }
+        let Some(existing) = self.holds.get(&request.hold_name) else {
+            return Err(Box::new(build_release_receipt(
+                "deny",
+                &request.hold_name,
+                &request.hold_ref,
+                "unknown-hold",
+                &manifest_before.manifest_ref,
+            )));
+        };
+        if existing.hold_ref != request.hold_ref {
+            return Err(Box::new(build_release_receipt(
+                "deny",
+                &request.hold_name,
+                &request.hold_ref,
+                "stale-hold-ref",
+                &manifest_before.manifest_ref,
+            )));
+        }
+        self.holds.remove(&request.hold_name);
+        let manifest_after = self.gc_root_manifest();
+        Ok(build_release_receipt(
+            "pass",
+            &request.hold_name,
+            &request.hold_ref,
+            "authority-approved-release",
+            &manifest_after.manifest_ref,
+        ))
+    }
+
+    /// Deterministically expires holds whose `expires_at_tick <= now_tick` using injected logical
+    /// time so abandoned device holds cannot leak Mantle CAS GC roots indefinitely.
+    pub fn expire_holds(&mut self, now_tick: u64) -> crate::failure::Result<Vec<GcRootReleaseReceipt>> {
+        self.advance_tick(now_tick)?;
+        let expired: Vec<(String, ContentRef)> = self
+            .holds
+            .iter()
+            .filter(|(_, hold)| hold.expires_at_tick <= now_tick)
+            .map(|(name, hold)| (name.clone(), hold.hold_ref.clone()))
+            .collect();
+        for (name, _) in &expired {
+            self.holds.remove(name);
+        }
+        let manifest_after = self.gc_root_manifest();
+        let receipts = expired
+            .into_iter()
+            .map(|(name, hold_ref)| {
+                build_release_receipt("pass", &name, &hold_ref, "ttl-expired", &manifest_after.manifest_ref)
+            })
+            .collect();
+        Ok(receipts)
+    }
+
+    fn advance_tick(&mut self, now_tick: u64) -> crate::failure::Result<()> {
+        if now_tick < self.logical_tick {
+            return Err(KernelError::invalid_harness("logical tick regressed in continuity retention ledger"));
+        }
+        self.logical_tick = now_tick;
+        Ok(())
+    }
+}

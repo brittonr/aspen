@@ -7,6 +7,9 @@
 #[cfg(test)]
 mod audit;
 mod canonical;
+mod continuity;
+#[cfg(test)]
+mod continuity_tests;
 mod encode;
 mod port;
 #[cfg(test)]
@@ -23,3 +26,4 @@ pub use molten_core::fabric::*;
 pub use port::*;
 
 pub use self::canonical::*;
+pub use self::continuity::*;

@@ -20,6 +20,7 @@
 )]
 
 mod chaoscontrol;
+mod continuity;
 mod local;
 #[path = "local/admission.rs"]
 mod localadmission;
@@ -34,6 +35,7 @@ mod service;
 mod vm;
 
 pub use chaoscontrol::*;
+pub use continuity::*;
 pub use local::*;
 pub use localadmission::*;
 pub use localprofile::*;

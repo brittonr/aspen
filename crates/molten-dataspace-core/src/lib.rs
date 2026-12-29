@@ -45,6 +45,7 @@ pub(crate) mod prelude {
 use crate::prelude::*;
 
 pub mod carrier;
+pub mod continuity;
 pub mod dataspace;
 #[path = "value.rs"]
 pub mod datum;

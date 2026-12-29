@@ -38,6 +38,7 @@ pub(crate) mod prelude {
 use crate::prelude::*;
 
 pub mod codec;
+pub mod continuity_holds;
 pub mod digest;
 pub mod failure;
 pub mod guard;
