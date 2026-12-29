@@ -6,7 +6,8 @@ use super::args::PromoteCheckArgs;
 use super::args::RECEIPTS_SUBDIR;
 use super::io::current_unix_secs;
 use super::io::invalid;
-use super::io::list_json_files;
+use super::io::list_envelope_files;
+use super::io::read_bounded_bytes;
 use super::io::read_bounded_json;
 use super::io::validate_clean_state_root;
 use super::io::validate_no_traversal_or_symlink_path;
@@ -125,7 +126,7 @@ fn load_receipts(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), Vec::new())),
         Err(error) => return Err(molten::failures::Failure::from(error)),
     }
-    let mut paths = list_json_files(dir)?;
+    let mut paths = list_envelope_files(dir)?;
     paths.sort();
 
     let mut receipts = Vec::new();
@@ -135,7 +136,9 @@ fn load_receipts(
             .file_stem()
             .and_then(|s| s.to_str())
             .ok_or_else(|| invalid(format!("non-UTF-8 receipt filename: {}", path.display())))?;
-        let receipt: molten::rising_tide::RisingTideReceipt = read_bounded_json(&path)?;
+        let raw_bytes = read_bounded_bytes(&path, "rising-tide receipt envelope")?;
+        let (receipt, _envelope) = molten::rising_tide::decode_rising_tide_receipt_envelope(&raw_bytes)
+            .map_err(|error| invalid(format!("decode rising-tide receipt envelope `{}`: {error}", path.display())))?;
         let actual_blake3 = receipt.receipt_blake3();
         if actual_blake3 != stem {
             tampered.push(molten::rising_tide::RejectedReceipt {
@@ -144,7 +147,9 @@ fn load_receipts(
                 host: receipt.host,
                 provenance_class: receipt.provenance_class,
                 reason: molten::rising_tide::ReceiptRejectionReason::TamperedContentHash,
-                detail: format!("receipt file `{}.json` content hash `{actual_blake3}` does not match filename", stem),
+                detail: format!(
+                    "receipt envelope `{stem}.preserves` content hash `{actual_blake3}` does not match filename"
+                ),
             });
             continue;
         }

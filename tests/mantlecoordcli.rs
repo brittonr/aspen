@@ -42,8 +42,18 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     ]);
     assert!(pin.status.success(), "lease-pin failed: stderr={}", String::from_utf8_lossy(&pin.stderr));
     let pin_json: serde_json::Value = serde_json::from_slice(&pin.stdout).expect("parse lease-pin json");
+    assert_eq!(pin_json["envelope_encoding"], serde_json::json!("kamacite-preserves-packed-canonical-v2"));
     assert_eq!(pin_json["lease"]["lease_id"], serde_json::json!("fleet-build-42"));
     assert_eq!(pin_json["lease"]["expires_at_ms"], serde_json::json!(6000));
+    let lease_file = state_root.join("mantle-coord").join("leases").join("fleet-build-42.preserves");
+    assert!(lease_file.is_file(), "lease persisted as canonical Preserves v2 vein_envelope");
+    let (_, decoded_lease_env) =
+        molten::mantle_coord::decode_gc_lease_envelope(&std::fs::read(&lease_file).expect("read lease env"))
+            .expect("decode lease v2 envelope");
+    assert_eq!(
+        decoded_lease_env.envelope_digest().as_hex(),
+        pin_json["envelope_digest_blake3"].as_str().expect("lease envelope digest")
+    );
 
     // 2. Active lease MUST block gc-plan-check (exits non-zero, prints valid JSON Deny, no fence bump).
     let blocked = run_molten(&[
@@ -71,7 +81,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     assert_eq!(blocked_json["result"]["conflicting_paths"], serde_json::json!(["/nix/store/aaa-active-build"]));
     assert_eq!(blocked_json["result"]["blocking_lease_ids"], serde_json::json!(["fleet-build-42"]));
     assert!(
-        !state_root.join("mantle-coord").join("gc-fences").join("britton-desktop.json").exists(),
+        !state_root.join("mantle-coord").join("gc-fences").join("britton-desktop.preserves").exists(),
         "denied gc-plan-check must not write host fence"
     );
 
@@ -153,8 +163,17 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     assert_eq!(allow_1_json["result"]["generation_fence"], serde_json::json!(1));
     let receipt_1_path = allow_1_json["receipt_path"].as_str().expect("receipt_path string");
     let fence_path = allow_1_json["fence_path"].as_str().expect("fence_path string");
+    assert!(receipt_1_path.ends_with(".preserves"), "GC receipt persisted as .preserves v2 envelope");
+    assert!(fence_path.ends_with(".preserves"), "host fence persisted as .preserves v2 envelope");
     assert!(std::path::Path::new(receipt_1_path).is_file(), "GC decision receipt written");
     assert!(std::path::Path::new(fence_path).is_file(), "host fence file written");
+    let decoded_receipt =
+        molten::mantle_coord::decode_gc_receipt_envelope(&std::fs::read(receipt_1_path).expect("read gc receipt"))
+            .expect("decode canonical v2 GC receipt envelope");
+    assert_eq!(
+        decoded_receipt.decision_envelope.envelope_digest().as_hex(),
+        allow_1_json["envelope_digest_blake3"].as_str().expect("decision envelope digest")
+    );
 
     // 6. Second claimed GC increments host fence from 1 -> 2.
     let allow_2 = run_molten(&[
@@ -514,7 +533,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     ]);
     assert!(!bad_evict.status.success(), "traversal evict path must fail closed");
 
-    // 7. Mismatched lease filename stem (`a.json` containing `lease_id: "b"`) fails closed.
+    // 7. Mismatched lease filename stem (`a.preserves` containing `lease_id: "b"`) fails closed.
     let mismatch_root = tmp.path().join("lease-mismatch");
     let leases_dir = mismatch_root.join("mantle-coord").join("leases");
     std::fs::create_dir_all(&leases_dir).expect("create leases dir");
@@ -526,8 +545,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         created_at_ms: 1000,
         expires_at_ms: 5000,
     };
-    std::fs::write(leases_dir.join("a.json"), serde_json::to_vec_pretty(&bad_stem_lease).expect("serialize lease"))
-        .expect("write mismatched lease");
+    let bad_stem_env = molten::mantle_coord::encode_gc_lease_envelope(&bad_stem_lease).expect("seal lease");
+    std::fs::write(leases_dir.join("a.preserves"), bad_stem_env.canonical_bytes()).expect("write mismatched lease");
     let mismatch_check = run_molten(&[
         "mantle-coord",
         "gc-plan-check",
@@ -667,66 +686,44 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     ]);
     assert!(!rec_bad.status.success(), "double b3:b3: on --bundle-blake3 must fail closed");
 
-    // 2. Host GC fence file fail-closed validation (host mismatch, corrupt JSON, zero fence, invalid
-    //    last_plan_digest_blake3, invalid last_decision_digest_blake3).
+    // 2. Host GC fence file fail-closed validation (host mismatch, corrupt bytes, zero fence, invalid
+    //    last_plan_digest_blake3, invalid last_decision_digest_blake3, and legacy JSON rejection).
     let valid_decision = hex_digest("valid-decision-digest");
-    let fence_cases: [(&str, String); 5] = [
+    let seal_fence_env = |host: &str, fence: u64, plan_hex: &str, dec_hex: &str| -> Vec<u8> {
+        let payload = molten_preserves_core::model::PackedValue::symbol_record("mantle-gc-host-fence-v1", vec![
+            molten_preserves_core::model::PackedValue::string("aspen.mantle.gc-host-fence.v1"),
+            molten_preserves_core::model::PackedValue::string(host),
+            molten_preserves_core::model::PackedValue::from(fence),
+            molten_preserves_core::model::PackedValue::string(plan_hex),
+            molten_preserves_core::model::PackedValue::string(dec_hex),
+            molten_preserves_core::model::PackedValue::from(1000_u64),
+        ]);
+        molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
+            "aspen.mantle.gc-host-fence.v1",
+            molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+            payload,
+        )
+        .expect("seal fence")
+        .to_canonical_bytes()
+    };
+    let fence_cases: [(&str, &str, Vec<u8>); 6] = [
         (
             "host-mismatch",
-            serde_json::json!({
-                "schema": "aspen.mantle.gc-host-fence.v1",
-                "host": "other-host",
-                "generation_fence": 1,
-                "last_plan_digest_blake3": raw_plan_digest,
-                "last_decision_digest_blake3": valid_decision,
-                "updated_at_ms": 1000
-            })
-            .to_string(),
+            "aspen1.preserves",
+            seal_fence_env("other-host", 1, &raw_plan_digest, &valid_decision),
         ),
-        ("corrupt-json", String::from("{not valid json")),
-        (
-            "zero-fence",
-            serde_json::json!({
-                "schema": "aspen.mantle.gc-host-fence.v1",
-                "host": "aspen1",
-                "generation_fence": 0,
-                "last_plan_digest_blake3": raw_plan_digest,
-                "last_decision_digest_blake3": valid_decision,
-                "updated_at_ms": 1000
-            })
-            .to_string(),
-        ),
-        (
-            "bad-plan-digest",
-            serde_json::json!({
-                "schema": "aspen.mantle.gc-host-fence.v1",
-                "host": "aspen1",
-                "generation_fence": 2,
-                "last_plan_digest_blake3": "not-64-hex",
-                "last_decision_digest_blake3": valid_decision,
-                "updated_at_ms": 1000
-            })
-            .to_string(),
-        ),
-        (
-            "bad-decision-digest",
-            serde_json::json!({
-                "schema": "aspen.mantle.gc-host-fence.v1",
-                "host": "aspen1",
-                "generation_fence": 2,
-                "last_plan_digest_blake3": raw_plan_digest,
-                "last_decision_digest_blake3": "DEAD",
-                "updated_at_ms": 1000
-            })
-            .to_string(),
-        ),
+        ("corrupt-bytes", "aspen1.preserves", b"{not valid preserves".to_vec()),
+        ("zero-fence", "aspen1.preserves", seal_fence_env("aspen1", 0, &raw_plan_digest, &valid_decision)),
+        ("bad-plan-digest", "aspen1.preserves", seal_fence_env("aspen1", 2, "not-64-hex", &valid_decision)),
+        ("bad-decision-digest", "aspen1.preserves", seal_fence_env("aspen1", 2, &raw_plan_digest, "DEAD")),
+        ("legacy-json-fence", "aspen1.json", br#"{"schema":"aspen.mantle.gc-host-fence.v1"}"#.to_vec()),
     ];
 
-    for (label, body) in fence_cases {
+    for (label, filename, body) in fence_cases {
         let case_root = tmp.path().join(format!("fence-{label}"));
         let fences_dir = case_root.join("mantle-coord").join("gc-fences");
         std::fs::create_dir_all(&fences_dir).expect("create fences dir");
-        std::fs::write(fences_dir.join("aspen1.json"), body).expect("write bad fence");
+        std::fs::write(fences_dir.join(filename), body).expect("write bad fence");
 
         let out = run_molten(&[
             "mantle-coord",
@@ -747,7 +744,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     }
 
     // 3. Receipt-before-fence ordering: a symlinked receipt target MUST fail closed without writing or
-    //    advancing `gc-fences/<host>.json`.
+    //    advancing `gc-fences/<host>.preserves`.
     let order_root = tmp.path().join("receipt-order");
     let order_str = order_root.to_str().expect("utf8 order root");
     // Dry-run without `--claim` to get the deterministic `decision_digest_blake3`.
@@ -772,9 +769,10 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
 
     let receipts_dir = order_root.join("mantle-coord").join("gc-receipts");
     std::fs::create_dir_all(&receipts_dir).expect("create receipts dir");
-    let decoy = tmp.path().join("receipt-decoy.json");
+    let decoy = tmp.path().join("receipt-decoy.preserves");
     std::fs::write(&decoy, b"{}").expect("write decoy");
-    rustix::fs::symlink(&decoy, receipts_dir.join(format!("{expected_digest}.json"))).expect("create receipt symlink");
+    rustix::fs::symlink(&decoy, receipts_dir.join(format!("{expected_digest}.preserves")))
+        .expect("create receipt symlink");
 
     let claimed_fail = run_molten(&[
         "mantle-coord",
@@ -794,7 +792,143 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     ]);
     assert!(!claimed_fail.status.success(), "symlinked receipt target must fail closed");
     assert!(
-        !order_root.join("mantle-coord").join("gc-fences").join("aspen2.json").exists(),
+        !order_root.join("mantle-coord").join("gc-fences").join("aspen2.preserves").exists(),
         "failed receipt write must never create or bump host GC fence"
     );
+}
+
+// r[verify molten.preserves.kamacite_envelope_canonical_v2]
+// r[verify molten.preserves.mantle_coord_and_rising_tide_envelopes]
+#[test]
+fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let state_root = tmp.path().join("v2-coord-fail-closed");
+    let state_str = state_root.to_str().expect("utf8 state root");
+    let plan_1 = hex_digest("plan-v2-1");
+    let plan_2 = hex_digest("plan-v2-2");
+
+    // 1. Advance host fence from 0 -> 1 -> 2 via two claimed GC checks.
+    for (digest, now_ms) in [(&plan_1, "1000"), (&plan_2, "2000")] {
+        let ok = run_molten(&[
+            "mantle-coord",
+            "gc-plan-check",
+            "--state-root",
+            state_str,
+            "--host",
+            "aspen1",
+            "--plan-digest",
+            digest,
+            "--evict",
+            "/nix/store/zzz-reclaimable",
+            "--now-ms",
+            now_ms,
+            "--claim",
+            "--json",
+        ]);
+        assert!(ok.status.success(), "claim failed: {}", String::from_utf8_lossy(&ok.stderr));
+    }
+
+    // 2. Submitting a stale `--generation-fence 1` when current fence is 2 MUST fail closed.
+    let stale_fence = run_molten(&[
+        "mantle-coord",
+        "gc-plan-check",
+        "--state-root",
+        state_str,
+        "--host",
+        "aspen1",
+        "--plan-digest",
+        &plan_2,
+        "--evict",
+        "/nix/store/zzz-reclaimable",
+        "--now-ms",
+        "3000",
+        "--generation-fence",
+        "1",
+        "--claim",
+        "--json",
+    ]);
+    assert!(!stale_fence.status.success(), "stale generation fence must fail closed");
+    let stale_stderr = String::from_utf8_lossy(&stale_fence.stderr);
+    assert!(
+        stale_stderr.contains("generation_fence 1 is stale") && stale_stderr.contains("required >= 2"),
+        "expected stale generation fence diagnostic, got: {stale_stderr}"
+    );
+
+    // 3. Pin a lease and mutate a byte in its canonical `.preserves` envelope -> fails closed.
+    let pin = run_molten(&[
+        "mantle-coord",
+        "lease-pin",
+        "--state-root",
+        state_str,
+        "--lease-id",
+        "lease-tamper-1",
+        "--host",
+        "aspen1",
+        "--path",
+        "/nix/store/aaa-pinned",
+        "--now-ms",
+        "1000",
+        "--ttl-ms",
+        "9000",
+        "--json",
+    ]);
+    assert!(pin.status.success());
+    let lease_path = state_root.join("mantle-coord").join("leases").join("lease-tamper-1.preserves");
+    let orig_lease = std::fs::read(&lease_path).expect("read lease env");
+    let mut mutated_lease = orig_lease.clone();
+    let mid = mutated_lease.len() / 2;
+    mutated_lease[mid] ^= 0x55;
+    std::fs::write(&lease_path, &mutated_lease).expect("write mutated lease");
+    let mutated_lease_check = run_molten(&[
+        "mantle-coord",
+        "gc-plan-check",
+        "--state-root",
+        state_str,
+        "--host",
+        "aspen1",
+        "--plan-digest",
+        &plan_2,
+        "--evict",
+        "/nix/store/zzz-reclaimable",
+        "--now-ms",
+        "3000",
+        "--json",
+    ]);
+    assert!(!mutated_lease_check.status.success(), "mutated lease v2 envelope must fail closed");
+    std::fs::write(&lease_path, &orig_lease).expect("restore lease");
+
+    // 4. Record a flake-replay entry and append a trailing byte -> `replay-list` fails closed.
+    let bundle = hex_digest("replay-tamper");
+    let rec = run_molten(&[
+        "mantle-coord",
+        "replay-record",
+        "--state-root",
+        state_str,
+        "--replay-id",
+        "replay-tamper-1",
+        "--schema",
+        "aspen.mantle.flake-replay-index-entry.v1",
+        "--host",
+        "aspen1",
+        "--repo",
+        "brittonr/aspen",
+        "--rev",
+        "deadbeef",
+        "--target",
+        ".#ci",
+        "--bundle-blake3",
+        &bundle,
+        "--ticket",
+        "blobaaaa",
+        "--now-ms",
+        "3000",
+        "--json",
+    ]);
+    assert!(rec.status.success());
+    let replay_path = state_root.join("mantle-coord").join("replays").join("replay-tamper-1.preserves");
+    let mut replay_trailing = std::fs::read(&replay_path).expect("read replay env");
+    replay_trailing.push(0x00);
+    std::fs::write(&replay_path, &replay_trailing).expect("write trailing replay env");
+    let replay_list_fail = run_molten(&["mantle-coord", "replay-list", "--state-root", state_str, "--json"]);
+    assert!(!replay_list_fail.status.success(), "trailing bytes on replay v2 envelope must fail closed");
 }

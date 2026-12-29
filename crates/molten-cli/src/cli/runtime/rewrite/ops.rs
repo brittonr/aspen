@@ -103,6 +103,7 @@ fn apply(command: Command) -> Outcome<()> {
         upgrade_plan_out,
         session_id,
         source_state_root,
+        legacy_audit,
         initiator_ref,
         capability_refs,
         policy_refs,
@@ -118,6 +119,29 @@ fn apply(command: Command) -> Outcome<()> {
         dependency_inclusion_enabled,
         hidden_refs,
     })?;
+    if legacy_audit {
+        let Some(root_path) = source_state_root.as_ref() else {
+            return Err(molten::failures::Failure::invalid_harness(
+                "rewrite apply --legacy-audit requires --source-state-root",
+            ));
+        };
+        let root = molten::node_state::DirectoryRoot::open_existing(root_path)?;
+        let raw = root.read(
+            &molten::node_state::RelativePath::parse(molten::daemon_core::SOURCE_GATE_TRUST_FILE)?,
+            molten::node_state::MAX_NODE_STATE_FILE_BYTES,
+        )?;
+        let diag = molten::delegation::noble_admit::audit_legacy_source_gate_trust_json_only(&raw);
+        eprintln!(
+            "rewrite legacy-audit is_admitted={} is_utf8_json_object={} byte_len={} raw_bytes_blake3={}",
+            diag.is_admitted,
+            diag.is_utf8_json_object,
+            diag.byte_len,
+            diag.raw_bytes_blake3.as_hex()
+        );
+        return Err(molten::failures::Failure::invalid_harness(
+            "rewrite apply --legacy-audit is strictly read-only and can never admit an upgrade plan",
+        ));
+    }
     // Admit the upgrade-plan authority before any registry mutation, so a refusal leaves no plan and no
     // rewrite.
     let upgrade = upgrade_plan_out
@@ -290,4 +314,107 @@ fn cli_rewrite_ref(kind: &str, label: &str) -> Outcome<String> {
 
 fn wrong_handler(name: &str) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(format!("rewrite {name} handler called with another command"))
+}
+
+/// Strictly verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust`
+/// envelope inside `root` against externally supplied [`PinnedTrustRootSet`].
+// r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
+// r[impl molten.preserves.kamacite_envelope_canonical_v2]
+pub fn admit_source_gate_trust_v2_from_root(
+    root: &molten::node_state::DirectoryRoot,
+    pinned_roots: &molten::delegation::noble_admit::PinnedTrustRootSet,
+) -> Outcome<molten::delegation::noble_admit::AdmittedSourceGateTrust> {
+    let envelope_bytes = root.read(
+        &molten::node_state::RelativePath::parse(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE)?,
+        molten_preserves_core::kamacite_v2::MAX_VEIN_ENVELOPE_BYTES,
+    )?;
+    molten::delegation::noble_admit::verify_source_gate_trust_ed25519_with_set(&envelope_bytes, pinned_roots).map_err(
+        |error| molten::failures::Failure::invalid_harness(format!("rewrite source-gate-trust v2 denied: {error}")),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::OnceLock;
+
+    use super::*;
+
+    fn rewrite_test_signing_key(seed_byte: u8) -> ed25519_dalek::SigningKey {
+        ed25519_dalek::SigningKey::from_bytes(&[seed_byte; 32])
+    }
+
+    fn rewrite_pinned_test_root_set() -> molten::delegation::noble_admit::PinnedTrustRootSet {
+        static REWRITE_PINNED_PK: OnceLock<[u8; 32]> = OnceLock::new();
+        let pk = REWRITE_PINNED_PK.get_or_init(|| rewrite_test_signing_key(0x55).verifying_key().to_bytes());
+        let pinned_root =
+            molten::delegation::noble_admit::PinnedTrustRoot::from_compiled_anchor("rewrite-test-root", pk)
+                .expect("compiled anchor");
+        molten::delegation::noble_admit::PinnedTrustRootSet::from_pinned_roots(vec![pinned_root]).expect("set")
+    }
+
+    #[test]
+    fn rewrite_source_gate_trust_v2_admits_pinned_root_and_denies_self_signed_and_legacy_audit() {
+        let operator_key = rewrite_test_signing_key(0x55);
+        let attacker_key = rewrite_test_signing_key(0xaa);
+        let pinned_set = rewrite_pinned_test_root_set();
+
+        let workspace = crate::test_support::process_workspace("rewrite-source-gate-v2").expect("workspace");
+        let valid_dir = workspace.join("valid");
+        std::fs::create_dir_all(&valid_dir).expect("mkdir valid");
+        let valid_env = molten::delegation::noble_admit::sign_and_seal_source_gate_trust_envelope(
+            molten::delegation::noble_admit::SourceGateTrustSignInput {
+                host: "aspen1",
+                molten_bin_path: "/run/current-system/sw/bin/molten",
+                molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"bin"),
+                fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
+            },
+            &operator_key,
+        )
+        .expect("seal valid");
+        std::fs::write(
+            valid_dir.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+            valid_env.canonical_bytes(),
+        )
+        .expect("write v2");
+
+        let root = molten::node_state::DirectoryRoot::open_existing(&valid_dir).expect("open root");
+        let admitted = admit_source_gate_trust_v2_from_root(&root, &pinned_set).expect("admit valid v2");
+        assert_eq!(admitted.claims.host, "aspen1");
+        assert!(admitted.non_claims.is_asymmetric_signature_verified);
+        assert!(!admitted.non_claims.is_legacy_json_fallback_used);
+
+        // Self-signed attacker envelope fails closed.
+        let attacker_dir = workspace.join("attacker");
+        std::fs::create_dir_all(&attacker_dir).expect("mkdir attacker");
+        let attacker_env = molten::delegation::noble_admit::sign_and_seal_source_gate_trust_envelope(
+            molten::delegation::noble_admit::SourceGateTrustSignInput {
+                host: "aspen1",
+                molten_bin_path: "/run/current-system/sw/bin/molten",
+                molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"bin"),
+                fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
+            },
+            &attacker_key,
+        )
+        .expect("seal attacker");
+        std::fs::write(
+            attacker_dir.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+            attacker_env.canonical_bytes(),
+        )
+        .expect("write attacker v2");
+        let attacker_root = molten::node_state::DirectoryRoot::open_existing(&attacker_dir).expect("open attacker");
+        assert!(admit_source_gate_trust_v2_from_root(&attacker_root, &pinned_set).is_err());
+
+        // Legacy JSON written under v2 filename is denied fail-closed.
+        let legacy_dir = workspace.join("legacy");
+        std::fs::create_dir_all(&legacy_dir).expect("mkdir legacy");
+        std::fs::write(
+            legacy_dir.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+            br#"{"schema":"molten-node-source-trust-v1"}"#,
+        )
+        .expect("write legacy");
+        let legacy_root = molten::node_state::DirectoryRoot::open_existing(&legacy_dir).expect("open legacy");
+        assert!(admit_source_gate_trust_v2_from_root(&legacy_root, &pinned_set).is_err());
+    }
 }

@@ -2,9 +2,10 @@
 //! `molten mantle-coord`.
 
 use super::args::COORD_LOCK_FILE;
+use super::args::HOST_GC_FENCE_SCHEMA;
+use super::args::HostGcFenceState;
 use super::args::MANTLE_COORD_DIR;
 use super::args::MAX_DIR_ENTRIES;
-use super::args::MAX_JSON_FILE_BYTES;
 
 pub(super) fn validate_no_traversal_or_symlink_path(
     path: &std::path::Path,
@@ -117,7 +118,7 @@ pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failur
     Ok(file)
 }
 
-pub(super) fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
+pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
     let mut out = Vec::new();
     let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
@@ -134,19 +135,34 @@ pub(super) fn list_json_files(dir: &std::path::Path) -> molten::failures::Result
         let Some(name) = file_name.to_str() else {
             return Err(invalid(format!("non-UTF-8 file name in {}", dir.display())));
         };
-        if name.starts_with('.') || !name.ends_with(".json") {
+        if name.starts_with('.') {
+            continue;
+        }
+        if name.ends_with(".json") {
+            return Err(invalid(format!(
+                "legacy JSON file `{}` is rejected fail-closed; expected canonical \
+                 kamacite-preserves-packed-canonical-v2 `.preserves` vein_envelope",
+                entry.path().display()
+            )));
+        }
+        if !name.ends_with(".preserves") {
             continue;
         }
         if !file_type.is_file() {
-            return Err(invalid(format!("expected regular file for JSON artifact {}", entry.path().display())));
+            return Err(invalid(format!("expected regular file for Preserves envelope {}", entry.path().display())));
         }
         out.push(entry.path());
     }
     Ok(out)
 }
 
-pub(super) fn strip_optional_b3_prefix(raw: &str) -> String {
-    raw.strip_prefix("b3:").unwrap_or(raw).to_owned()
+pub(super) fn parse_optional_b3_digest(raw: &str, field: &str) -> molten::failures::Result<String> {
+    molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(
+        raw,
+        molten_preserves_core::kamacite_v2::DigestPrefixPolicy::OptionalSingleB3,
+    )
+    .map(|digest| digest.as_hex().to_owned())
+    .map_err(|error| invalid(format!("invalid {field} `{raw}`: {error}")))
 }
 
 fn open_regular_nofollow_readonly(path: &std::path::Path, label: &str) -> molten::failures::Result<std::fs::File> {
@@ -164,15 +180,70 @@ fn open_regular_nofollow_readonly(path: &std::path::Path, label: &str) -> molten
     Ok(file)
 }
 
-pub(super) fn read_bounded_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::failures::Result<T> {
-    let file = open_regular_nofollow_readonly(path, "JSON artifact")?;
+pub(super) fn read_bounded_bytes(path: &std::path::Path, label: &str) -> molten::failures::Result<Vec<u8>> {
+    let file = open_regular_nofollow_readonly(path, label)?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_JSON_FILE_BYTES + 1), &mut bytes)
+    let max_bytes = molten_preserves_core::kamacite_v2::MAX_VEIN_ENVELOPE_BYTES;
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, max_bytes + 1), &mut bytes)
         .map_err(molten::failures::Failure::from)?;
-    if bytes.len() as u64 > MAX_JSON_FILE_BYTES {
-        return Err(invalid(format!("JSON file {} exceeds {MAX_JSON_FILE_BYTES} byte bound", path.display())));
+    if bytes.len() as u64 > max_bytes {
+        return Err(invalid(format!("{label} {} exceeds {max_bytes} byte bound", path.display())));
     }
-    serde_json::from_slice(&bytes).map_err(|error| invalid(format!("parse JSON {}: {error}", path.display())))
+    Ok(bytes)
+}
+
+pub(super) fn encode_host_gc_fence_envelope(
+    state: &HostGcFenceState,
+) -> molten::failures::Result<molten_preserves_core::kamacite_v2::VeinEnvelope> {
+    let payload = molten_preserves_core::model::PackedValue::symbol_record("mantle-gc-host-fence-v1", vec![
+        molten_preserves_core::model::PackedValue::string(&state.schema),
+        molten_preserves_core::model::PackedValue::string(&state.host),
+        molten_preserves_core::model::PackedValue::from(state.generation_fence),
+        molten_preserves_core::model::PackedValue::string(&state.last_plan_digest_blake3),
+        molten_preserves_core::model::PackedValue::string(&state.last_decision_digest_blake3),
+        molten_preserves_core::model::PackedValue::from(state.updated_at_ms),
+    ]);
+    molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
+        HOST_GC_FENCE_SCHEMA,
+        molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        payload,
+    )
+    .map_err(|error| invalid(format!("seal host GC fence v2 envelope: {error}")))
+}
+
+pub(super) fn decode_host_gc_fence_envelope(
+    bytes: &[u8],
+) -> molten::failures::Result<(HostGcFenceState, molten_preserves_core::kamacite_v2::VeinEnvelope)> {
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+        bytes,
+        HOST_GC_FENCE_SCHEMA,
+        molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+    )
+    .map_err(|error| invalid(format!("decode host GC fence v2 envelope: {error}")))?;
+    let fields = envelope
+        .payload()
+        .symbol_record_fields("mantle-gc-host-fence-v1", 6)
+        .ok_or_else(|| invalid("expected mantle-gc-host-fence-v1 record"))?;
+    let req_str = |value: &molten_preserves_core::model::PackedValue, label: &str| {
+        value.as_str().map(String::from).ok_or_else(|| invalid(format!("expected string for {label}")))
+    };
+    let req_u64 = |value: &molten_preserves_core::model::PackedValue, label: &str| match value {
+        molten_preserves_core::model::PackedValue::SignedInteger(integer) => integer
+            .to_i128()
+            .and_then(|num| u64::try_from(num).ok())
+            .ok_or_else(|| invalid(format!("expected u64 for {label}"))),
+        _ => Err(invalid(format!("expected u64 for {label}"))),
+    };
+    let state = HostGcFenceState {
+        schema: req_str(&fields[0], "schema")?,
+        host: req_str(&fields[1], "host")?,
+        generation_fence: req_u64(&fields[2], "generation_fence")?,
+        last_plan_digest_blake3: req_str(&fields[3], "last_plan_digest_blake3")?,
+        last_decision_digest_blake3: req_str(&fields[4], "last_decision_digest_blake3")?,
+        updated_at_ms: req_u64(&fields[5], "updated_at_ms")?,
+    };
+    Ok((state, envelope))
 }
 
 pub(super) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Result<()> {

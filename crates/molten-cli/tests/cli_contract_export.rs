@@ -73,17 +73,19 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
 
     let doc: serde_json::Value = serde_json::from_str(&text).expect("parse locked contract json");
     assert_eq!(doc["schema"], molten_cli::MOLTEN_CLI_CONTRACT_SCHEMA);
-    assert_eq!(doc["envelope_encoding"], molten_cli::CURRENT_JSON_ENVELOPE_ENCODING);
+    assert_eq!(doc["envelope_encoding"], molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING);
     assert_eq!(doc["hash_algorithm"], "blake3");
 
-    // Honest non-claims must explicitly name pending Kamacite tasks rather than claiming v2 early.
+    // Honest non-claims must explicitly distinguish v2 surfaces from remaining legacy/text surfaces.
     let non_claims = doc["non_claims"].as_array().expect("top-level non_claims array");
     assert!(!non_claims.is_empty(), "locked contract must carry explicit non_claims");
     let joined_non_claims: String =
         non_claims.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(" ");
     assert!(
-        joined_non_claims.contains("legacy-json-v1") && joined_non_claims.contains("Kamacite"),
-        "top-level non_claims must disclose current legacy-json-v1 encoding pending Kamacite: {joined_non_claims}"
+        joined_non_claims.contains("kamacite-preserves-packed-canonical-v2")
+            && joined_non_claims.contains("preserves-text-v1")
+            && joined_non_claims.contains("legacy-json-v1"),
+        "top-level non_claims must truthfully state v2 vs remaining text/legacy surfaces: {joined_non_claims}"
     );
 
     let digest = doc["contract_blake3"].as_str().expect("contract_blake3 string");
@@ -95,9 +97,9 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
 
     // Confirm all required operational surfaces, honest per-surface encodings, and both binaries exist.
     for (surface, expected_encoding) in [
-        ("rising-tide", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
-        ("mantle-coord", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
-        ("source-gate-trust", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("rising-tide", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        ("mantle-coord", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        ("source-gate-trust", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         ("fabric-time", molten_cli::CURRENT_PRESERVES_TEXT_ENCODING),
         ("node-runtime-ops", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
     ] {

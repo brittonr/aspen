@@ -43,11 +43,14 @@ pub use crate::cli::ops::contract::CURRENT_JSON_ENVELOPE_ENCODING;
 pub use crate::cli::ops::contract::CURRENT_PRESERVES_TEXT_ENCODING;
 pub use crate::cli::ops::contract::ContractFormat;
 pub use crate::cli::ops::contract::DEFAULT_CONTRACT_PATH;
+pub use crate::cli::ops::contract::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
 pub use crate::cli::ops::contract::MOLTEN_CLI_CONTRACT_SCHEMA;
 pub use crate::cli::ops::contract::check_contract_bytes;
 pub use crate::cli::ops::contract::check_contract_file;
 pub use crate::cli::ops::contract::derive_serialized_object_keys;
 pub use crate::cli::ops::contract::export_contract_json;
+pub use crate::cli::ops::node::verify_mantle_trust_file_with_roots;
+pub use crate::cli::runtime::rewrite::admit_source_gate_trust_v2_from_root;
 mod cli_dev {
     pub(crate) use crate::cli::ops::dev::*;
 }

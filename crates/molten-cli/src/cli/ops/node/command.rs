@@ -20,6 +20,7 @@ pub(crate) enum Top {
     Stop(base::Stop),
     Show(base::Show),
     SealMantleTrust(base::SealMantleTrust),
+    VerifyMantleTrust(base::VerifyMantleTrust),
     ControlRequest(authority::Request),
     ProvenanceFixture(authority::Provenance),
     AuthorityGrantFixture(authority::GrantFixture),

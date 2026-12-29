@@ -11,13 +11,15 @@ use super::args::LEASES_SUBDIR;
 use super::args::MANTLE_COORD_DIR;
 use super::io::acquire_state_lock;
 use super::io::check_optional_regular_file;
+use super::io::decode_host_gc_fence_envelope;
+use super::io::encode_host_gc_fence_envelope;
 use super::io::invalid;
-use super::io::read_bounded_json;
-use super::io::strip_optional_b3_prefix;
+use super::io::parse_optional_b3_digest;
+use super::io::read_bounded_bytes;
 use super::io::validate_clean_state_root;
 use super::io::validate_state_subdir;
 use super::io::write_atomic;
-use super::lease::load_leases;
+use super::lease::load_lease_envelopes;
 
 pub(super) fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Result<()> {
     validate_clean_state_root(&args.state_root)?;
@@ -37,29 +39,41 @@ pub(super) fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Resu
         None
     };
 
-    let leases = load_leases(&leases_dir)?;
+    let lease_envelopes = load_lease_envelopes(&leases_dir)?;
     let current_fence = load_host_fence(&fences_dir, &args.host)?;
+    let submitted_fence = args.generation_fence.unwrap_or(current_fence);
 
     let mut protected_paths: Vec<String> =
         molten::mantle_coord::DEFAULT_PROTECTED_TCB_PATHS.iter().map(|path| String::from(*path)).collect();
     protected_paths.extend(args.protected_paths);
 
-    let plan_digest_blake3 = strip_optional_b3_prefix(&args.plan_digest);
+    let plan_digest_blake3 = parse_optional_b3_digest(&args.plan_digest, "plan_digest")?;
     let plan = molten::mantle_coord::MantleGcPlan {
         host: args.host.clone(),
         store_dir: args.store_dir,
         plan_digest_blake3,
         evict_paths: args.evict_paths,
-        generation_fence: current_fence,
+        generation_fence: submitted_fence,
         fabric_time_ms: args.now_ms,
         override_reason: args.override_reason,
         non_claims: args.non_claims,
     };
 
-    let decision =
-        molten::mantle_coord::evaluate_gc_plan_safety(&plan, &leases, &args.candidate_roots, &protected_paths);
+    let plan_envelope = molten::mantle_coord::encode_gc_plan_envelope(&plan)
+        .map_err(|error| invalid(format!("encode GC plan v2 envelope: {error}")))?;
+    let lease_slices: Vec<&[u8]> = lease_envelopes.iter().map(|(_, bytes)| bytes.as_slice()).collect();
+    let envelope_receipt =
+        molten::mantle_coord::evaluate_gc_plan_envelope_safety(&molten::mantle_coord::MantleGcEnvelopeRequest {
+            plan_envelope_bytes: plan_envelope.canonical_bytes(),
+            lease_envelope_bytes: &lease_slices,
+            flake_replay_index_envelope_bytes: None,
+            required_min_fence: current_fence,
+            candidate_roots: &args.candidate_roots,
+            protected_paths: &protected_paths,
+        })
+        .map_err(|error| invalid(format!("mantle GC plan envelope evaluation failed: {error}")))?;
 
-    let (claimed, fence_path, receipt_path) = if args.claim && decision.is_allowed() {
+    let (claimed, fence_path, receipt_path) = if args.claim && envelope_receipt.decision.is_allowed() {
         let claim_ctx = GcClaimWriteContext {
             state_root: &args.state_root,
             fences_dir: &fences_dir,
@@ -67,16 +81,18 @@ pub(super) fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Resu
             host: &args.host,
             now_ms: args.now_ms,
         };
-        persist_gc_claim(&claim_ctx, &decision)?
+        persist_gc_claim(&claim_ctx, &envelope_receipt)?
     } else {
         (false, None, None)
     };
 
     let output = GcPlanCheckOutput {
+        envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
+        envelope_digest_blake3: envelope_receipt.decision_envelope.envelope_digest().as_hex().to_owned(),
         claimed,
         fence_path,
         receipt_path,
-        result: decision,
+        result: envelope_receipt.decision,
     };
     print_gc_decision(&output, args.json)?;
 
@@ -98,14 +114,14 @@ struct GcClaimWriteContext<'a> {
 
 fn persist_gc_claim(
     ctx: &GcClaimWriteContext<'_>,
-    decision: &molten::mantle_coord::GcSafetyDecision,
+    receipt: &molten::mantle_coord::MantleGcEnvelopeReceipt,
 ) -> molten::failures::Result<(bool, Option<String>, Option<String>)> {
     let molten::mantle_coord::GcSafetyDecision::Allow {
         generation_fence,
         decision_digest_blake3,
         plan_digest_blake3,
         ..
-    } = decision
+    } = &receipt.decision
     else {
         return Ok((false, None, None));
     };
@@ -117,15 +133,12 @@ fn persist_gc_claim(
 
     // Validate both target paths and persist the immutable GC decision receipt BEFORE bumping the
     // host fence so a bad or symlinked receipt target can never advance `generation_fence`.
-    let decision_receipt_path = ctx.receipts_dir.join(format!("{decision_digest_blake3}.json"));
-    let host_fence_path = ctx.fences_dir.join(format!("{}.json", ctx.host));
+    let decision_receipt_path = ctx.receipts_dir.join(format!("{decision_digest_blake3}.preserves"));
+    let host_fence_path = ctx.fences_dir.join(format!("{}.preserves", ctx.host));
     check_optional_regular_file(&decision_receipt_path, "GC decision receipt")?;
     check_optional_regular_file(&host_fence_path, "host GC fence")?;
 
-    let mut rendered_receipt = serde_json::to_string_pretty(decision)
-        .map_err(|error| invalid(format!("serialize GC decision receipt: {error}")))?;
-    rendered_receipt.push('\n');
-    write_atomic(&decision_receipt_path, rendered_receipt.as_bytes())?;
+    write_atomic(&decision_receipt_path, receipt.decision_envelope.canonical_bytes())?;
 
     let fence_state = HostGcFenceState {
         schema: String::from(HOST_GC_FENCE_SCHEMA),
@@ -135,10 +148,8 @@ fn persist_gc_claim(
         last_decision_digest_blake3: decision_digest_blake3.clone(),
         updated_at_ms: ctx.now_ms,
     };
-    let mut rendered_fence = serde_json::to_string_pretty(&fence_state)
-        .map_err(|error| invalid(format!("serialize host GC fence: {error}")))?;
-    rendered_fence.push('\n');
-    write_atomic(&host_fence_path, rendered_fence.as_bytes())?;
+    let fence_envelope = encode_host_gc_fence_envelope(&fence_state)?;
+    write_atomic(&host_fence_path, fence_envelope.canonical_bytes())?;
 
     Ok((true, Some(host_fence_path.display().to_string()), Some(decision_receipt_path.display().to_string())))
 }
@@ -174,7 +185,15 @@ fn print_gc_decision(output: &GcPlanCheckOutput, as_json: bool) -> molten::failu
 }
 
 pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molten::failures::Result<u64> {
-    let fence_path = fences_dir.join(format!("{host}.json"));
+    let legacy_json_path = fences_dir.join(format!("{host}.json"));
+    if std::fs::symlink_metadata(&legacy_json_path).is_ok() {
+        return Err(invalid(format!(
+            "legacy JSON host GC fence `{}` is rejected fail-closed; expected canonical \
+             kamacite-preserves-packed-canonical-v2 `{host}.preserves` vein_envelope",
+            legacy_json_path.display()
+        )));
+    }
+    let fence_path = fences_dir.join(format!("{host}.preserves"));
     match std::fs::symlink_metadata(&fence_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_file() {
@@ -183,7 +202,8 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
                     fence_path.display()
                 )));
             }
-            let state: HostGcFenceState = read_bounded_json(&fence_path)?;
+            let raw_bytes = read_bounded_bytes(&fence_path, "host GC fence envelope")?;
+            let (state, _envelope) = decode_host_gc_fence_envelope(&raw_bytes)?;
             if state.schema != HOST_GC_FENCE_SCHEMA {
                 return Err(invalid(format!(
                     "host GC fence `{}` has invalid schema `{}`",
@@ -193,7 +213,7 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
             }
             if state.host != host {
                 return Err(invalid(format!(
-                    "host GC fence `{host}.json` host `{}` does not match filename stem",
+                    "host GC fence `{host}.preserves` host `{}` does not match filename stem",
                     state.host
                 )));
             }

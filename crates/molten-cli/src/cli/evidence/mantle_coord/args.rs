@@ -8,7 +8,6 @@ pub(super) const REPLAYS_SUBDIR: &str = "replays";
 pub(super) const COORD_LOCK_FILE: &str = ".coord.lock";
 pub(crate) const HOST_GC_FENCE_SCHEMA: &str = "aspen.mantle.gc-host-fence.v1";
 pub(super) const DEFAULT_STORE_DIR: &str = "/nix/store";
-pub(super) const MAX_JSON_FILE_BYTES: u64 = 1_048_576;
 pub(super) const MAX_DIR_ENTRIES: usize = 65_536;
 pub(super) const DEFAULT_REPLAY_NON_CLAIM: &str =
     "index entry records bundle digest and iroh blob ticket only; remote blob availability is not verified";
@@ -53,6 +52,10 @@ pub(crate) struct GcPlanCheckArgs {
     pub(crate) override_reason: Option<String>,
     #[arg(long = "non-claim")]
     pub(crate) non_claims: Vec<String>,
+    /// Optional explicit generation fence submitted by the caller; if lower than the host's
+    /// persisted monotonic fence, evaluation fails closed as a stale fence.
+    #[arg(long)]
+    pub(crate) generation_fence: Option<u64>,
     #[arg(long)]
     pub(crate) claim: bool,
     #[arg(long)]
@@ -120,12 +123,16 @@ pub(crate) struct HostGcFenceState {
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct LeasePinOutput {
+    pub(super) envelope_encoding: &'static str,
+    pub(super) envelope_digest_blake3: String,
     pub(super) path: String,
     pub(super) lease: molten::mantle_coord::MantleGcLease,
 }
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct GcPlanCheckOutput {
+    pub(super) envelope_encoding: &'static str,
+    pub(super) envelope_digest_blake3: String,
     pub(super) claimed: bool,
     pub(super) fence_path: Option<String>,
     pub(super) receipt_path: Option<String>,
@@ -134,6 +141,8 @@ pub(super) struct GcPlanCheckOutput {
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct ReplayRecordOutput {
+    pub(super) envelope_encoding: &'static str,
+    pub(super) envelope_digest_blake3: String,
     pub(super) path: String,
     pub(super) record_digest_blake3: String,
     pub(super) record: molten::mantle_coord::FlakeReplayRecord,
@@ -141,6 +150,8 @@ pub(super) struct ReplayRecordOutput {
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct ReplayListOutput {
+    pub(super) envelope_encoding: &'static str,
+    pub(super) envelope_digest_blake3: String,
     pub(super) schema: String,
     pub(super) count: usize,
     pub(super) index_digest_blake3: String,

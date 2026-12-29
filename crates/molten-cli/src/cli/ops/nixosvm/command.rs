@@ -212,6 +212,10 @@ pub(crate) struct StateObserveInput {
     pub(super) target: String,
     #[arg(long)]
     pub(super) out: FilePath,
+    /// Strictly read-only, non-admitting diagnostic audit of legacy JSON
+    /// `source-gate-trust.json`; never admits or writes an observation artifact.
+    #[arg(long)]
+    pub(super) legacy_audit: bool,
 }
 
 /// Derives a shard decision and scope from observed VM artifacts; no decision or scope flag exists.

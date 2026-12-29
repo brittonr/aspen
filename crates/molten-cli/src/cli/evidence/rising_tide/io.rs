@@ -79,6 +79,39 @@ fn check_optional_regular_dir(dir: &std::path::Path, label: &str) -> molten::fai
     }
 }
 
+pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
+        let entry = entry.map_err(molten::failures::Failure::from)?;
+        let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
+        if file_type.is_symlink() {
+            return Err(invalid(format!("unexpected symlink in {}: {}", dir.display(), entry.path().display())));
+        }
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            return Err(invalid(format!("non-UTF-8 file name in {}", dir.display())));
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        if name.ends_with(".json") {
+            return Err(invalid(format!(
+                "legacy JSON receipt `{}` is rejected fail-closed; expected canonical \
+                 kamacite-preserves-packed-canonical-v2 `.preserves` vein_envelope",
+                entry.path().display()
+            )));
+        }
+        if !name.ends_with(".preserves") {
+            continue;
+        }
+        if !file_type.is_file() {
+            return Err(invalid(format!("expected regular file for Preserves envelope {}", entry.path().display())));
+        }
+        out.push(entry.path());
+    }
+    Ok(out)
+}
+
 pub(super) fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
@@ -100,6 +133,18 @@ pub(super) fn list_json_files(dir: &std::path::Path) -> molten::failures::Result
         out.push(entry.path());
     }
     Ok(out)
+}
+
+pub(super) fn read_bounded_bytes(path: &std::path::Path, label: &str) -> molten::failures::Result<Vec<u8>> {
+    let file = open_regular_nofollow_readonly(path, label)?;
+    let mut bytes = Vec::new();
+    let max_bytes = molten_preserves_core::kamacite_v2::MAX_VEIN_ENVELOPE_BYTES;
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, max_bytes + 1), &mut bytes)
+        .map_err(molten::failures::Failure::from)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(invalid(format!("{label} {} exceeds {max_bytes} byte bound", path.display())));
+    }
+    Ok(bytes)
 }
 
 pub(super) fn open_regular_nofollow_readonly(

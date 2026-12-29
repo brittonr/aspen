@@ -105,6 +105,43 @@ fn octet_rule_rejects_pinned_root_constructor_wrapping_untrusted_payload_pubkey(
 }
 
 #[test]
+fn octet_rule_rejects_box_leak_to_static_pinned_trust_root() {
+    let leak_fixture = r#"
+        fn bound_box_leak_bypass(runtime_key: [u8; 32], raw: &[u8], verifier: &impl TrustSignatureVerifier) -> Result<(), ()> {
+            let leaked: &'static [u8; 32] = Box::leak(Box::new(runtime_key));
+            let forged = PinnedTrustRoot::from_compiled_anchor("forged", leaked)?;
+            noble_admit_core::verify_source_gate_trust_envelope(raw, &forged, verifier)?;
+            Ok(())
+        }
+
+        fn inline_box_leak_bypass(runtime_key: [u8; 32]) -> Result<(), ()> {
+            let _ = PinnedTrustRoot::from_compiled_anchor("forged", Box::leak(Box::new(runtime_key)))?;
+            Ok(())
+        }
+
+        fn turbofish_box_leak_bypass(runtime_key: [u8; 32]) -> Result<(), ()> {
+            let leaked = Box::leak::<[u8; 32]>(Box::new(runtime_key));
+            let _ = PinnedTrustRoot::from_compiled_anchor("forged", leaked)?;
+            Ok(())
+        }
+    "#;
+
+    let report = scan_rust_sources_for_self_referential_pubkey(&[("fixtures/bad_box_leak.rs", leak_fixture)]);
+    assert_eq!(report.decision, "deny");
+    for expected in [
+        "bound_box_leak_bypass",
+        "inline_box_leak_bypass",
+        "turbofish_box_leak_bypass",
+    ] {
+        assert!(
+            report.findings.iter().any(|f| f.symbol == expected),
+            "expected `{expected}` finding, got: {:?}",
+            report.findings
+        );
+    }
+}
+
+#[test]
 fn octet_rule_passes_pinned_trust_root_noble_admit_core_and_ignores_comments_and_strings() {
     let clean_fixture = r##"
         // Regression note: never do verify_signature(&payload.pubkey, &payload.body, &payload.signature)

@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 
 use super::super::*;
 use super::rust_lexer::Token;
+use super::rust_lexer::TokenKind;
 use super::rust_lexer::find_matching_delim;
 use super::rust_lexer::tokenize_rust;
 use super::rust_parser::ParsedFunction;
@@ -80,6 +81,8 @@ const PINNED_ANCHOR_CONSTRUCTORS: &[&str] = &[
     "from_pinned_roots",
     "from_hex_keys",
 ];
+
+const TAINT_SOURCE_CALLEES: &[&str] = &["leak"];
 
 /// A single violation of the self-referential public-key signature verification rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -427,11 +430,15 @@ fn rhs_mentions_untrusted_var(tokens: &[Token], state: &TaintState) -> bool {
 
 fn expression_carries_tainted_pubkey(tokens: &[Token], state: &TaintState) -> bool {
     for (idx, tok) in tokens.iter().enumerate() {
-        if let Some(ident) = tok.as_ident()
-            && state.tainted_pubkey_vars.contains(ident)
-            && !tokens.get(idx.saturating_sub(1)).is_some_and(|prev| prev.is_punct('.'))
-        {
-            return true;
+        if let Some(ident) = tok.as_ident() {
+            if TAINT_SOURCE_CALLEES.contains(&ident) && is_call_invocation_at(tokens, idx) {
+                return true;
+            }
+            if state.tainted_pubkey_vars.contains(ident)
+                && !tokens.get(idx.saturating_sub(1)).is_some_and(|prev| prev.is_punct('.'))
+            {
+                return true;
+            }
         }
         if tok.is_punct('.')
             && let Some(field) = tokens.get(idx + 1).and_then(Token::as_ident)
@@ -448,6 +455,29 @@ fn expression_carries_tainted_pubkey(tokens: &[Token], state: &TaintState) -> bo
                 return true;
             }
         }
+    }
+    false
+}
+
+fn is_call_invocation_at(tokens: &[Token], ident_idx: usize) -> bool {
+    let mut next = ident_idx.saturating_add(1);
+    if tokens.get(next).is_some_and(|tok| tok.is_punct('(')) {
+        return true;
+    }
+    if tokens.get(next).is_some_and(|tok| matches!(tok.kind, TokenKind::ColonColon))
+        && tokens.get(next + 1).is_some_and(|tok| tok.is_punct('<'))
+    {
+        next += 2;
+        let mut depth = 1_usize;
+        while next < tokens.len() && depth > 0 {
+            if tokens[next].is_punct('<') {
+                depth = depth.saturating_add(1);
+            } else if tokens[next].is_punct('>') {
+                depth = depth.saturating_sub(1);
+            }
+            next = next.saturating_add(1);
+        }
+        return depth == 0 && tokens.get(next).is_some_and(|tok| tok.is_punct('('));
     }
     false
 }

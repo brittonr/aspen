@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use super::schema::CURRENT_JSON_ENVELOPE_ENCODING;
 use super::schema::CURRENT_PRESERVES_TEXT_ENCODING;
 use super::schema::EnvelopeSchemaSpec;
+use super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
 use super::schema::SurfaceContract;
 use super::schema::derive_serialized_object_keys;
 
@@ -33,6 +34,19 @@ fn json_env_schema<T: serde::Serialize>(
     Ok(EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
         format: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        required_fields: derive_serialized_object_keys(sample)?,
+        trust_boundary: String::from(trust_boundary),
+    })
+}
+
+fn kamacite_v2_env_schema<T: serde::Serialize>(
+    schema_id: &str,
+    sample: &T,
+    trust_boundary: &str,
+) -> molten::failures::Result<EnvelopeSchemaSpec> {
+    Ok(EnvelopeSchemaSpec {
+        schema_id: String::from(schema_id),
+        format: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         required_fields: derive_serialized_object_keys(sample)?,
         trust_boundary: String::from(trust_boundary),
     })
@@ -154,7 +168,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
     let mut schemas = BTreeMap::new();
     schemas.insert(
         String::from("receipt"),
-        json_env_schema(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA, &receipt, "signed-provenance-receipt")?,
+        kamacite_v2_env_schema(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA, &receipt, "signed-provenance-receipt")?,
     );
     schemas.insert(
         String::from("schedule"),
@@ -198,10 +212,11 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
             String::from("schedule-due"),
             String::from("schedule-set"),
         ],
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
-            "Currently emits legacy-json-v1 serde JSON; Kamacite tasks t1 and t2 will migrate rising-tide receipts \
-             onto kamacite-preserves-packed-canonical-v2 envelopes",
+            "rising-tide receipts persist as canonical kamacite-preserves-packed-canonical-v2 vein_envelope \
+             records (.preserves); schedules, matrix/verdict stdout projections, and hardware break-glass records \
+             remain legacy-json-v1",
         )],
         envelope_schemas: schemas,
     })
@@ -263,23 +278,31 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
     let mut schemas = BTreeMap::new();
     schemas.insert(
         String::from("gc_lease"),
-        json_env_schema(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA, &lease, "gc-lease-pin")?,
+        kamacite_v2_env_schema(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA, &lease, "gc-lease-pin")?,
     );
     schemas.insert(
         String::from("gc_plan"),
-        json_env_schema(molten::mantle_coord::MANTLE_GC_PLAN_SCHEMA, &plan, "gc-plan-input")?,
+        kamacite_v2_env_schema(molten::mantle_coord::MANTLE_GC_PLAN_SCHEMA, &plan, "gc-plan-input")?,
     );
     schemas.insert(
         String::from("gc_decision"),
-        json_env_schema(molten::mantle_coord::MANTLE_GC_DECISION_SCHEMA, &decision, "fail-closed-gc-safety-decision")?,
+        kamacite_v2_env_schema(
+            molten::mantle_coord::MANTLE_GC_DECISION_SCHEMA,
+            &decision,
+            "fail-closed-gc-safety-decision",
+        )?,
     );
     schemas.insert(
         String::from("gc_host_fence"),
-        json_env_schema(crate::cli_mantle_coord::HOST_GC_FENCE_SCHEMA, &host_fence, "monotonic-generation-fence")?,
+        kamacite_v2_env_schema(
+            crate::cli_mantle_coord::HOST_GC_FENCE_SCHEMA,
+            &host_fence,
+            "monotonic-generation-fence",
+        )?,
     );
     schemas.insert(
         String::from("flake_replay_entry"),
-        json_env_schema(
+        kamacite_v2_env_schema(
             molten::mantle_coord::FLAKE_REPLAY_V1_SCHEMA,
             &replay_record,
             "content-addressed-replay-index",
@@ -287,7 +310,11 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
     );
     schemas.insert(
         String::from("flake_replay_index"),
-        json_env_schema(molten::mantle_coord::FLAKE_REPLAY_INDEX_SCHEMA, &replay_index, "read-only-replay-index")?,
+        kamacite_v2_env_schema(
+            molten::mantle_coord::FLAKE_REPLAY_INDEX_SCHEMA,
+            &replay_index,
+            "read-only-replay-index",
+        )?,
     );
 
     Ok(SurfaceContract {
@@ -298,10 +325,11 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
             String::from("replay-list"),
             String::from("replay-record"),
         ],
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
-            "Currently emits legacy-json-v1 serde JSON; Kamacite tasks t1 and t3 will migrate mantle-coord records \
-             onto kamacite-preserves-packed-canonical-v2 envelopes",
+            "Persisted mantle-coord GC leases, host fences, GC decision receipts, and Flake-Replay entries use \
+             canonical kamacite-preserves-packed-canonical-v2 vein_envelope records (.preserves); --json stdout is a \
+             lossless inspection projection",
         )],
         envelope_schemas: schemas,
     })
@@ -330,9 +358,23 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
     };
 
     let mut schemas = BTreeMap::new();
+    schemas.insert(String::from("source_gate_trust_v2"), EnvelopeSchemaSpec {
+        schema_id: String::from(molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
+        format: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        required_fields: vec![
+            String::from("claimed_signer_pubkey"),
+            String::from("fleet_tcb_ca_dir"),
+            String::from("fleet_tcb_pins_blake3"),
+            String::from("host"),
+            String::from("molten_bin_blake3"),
+            String::from("molten_bin_path"),
+            String::from("signature"),
+        ],
+        trust_boundary: String::from("pinned-tcb-trust-root"),
+    });
     schemas.insert(
         String::from("mantle_trust"),
-        json_env_schema(molten::daemon_core::MANTLE_TRUST_SCHEMA, &mantle_trust, "pinned-tcb-trust-root")?,
+        json_env_schema(molten::daemon_core::MANTLE_TRUST_SCHEMA, &mantle_trust, "read-only-legacy-audit-only")?,
     );
     schemas.insert(
         String::from("fleet_tcb_pins"),
@@ -348,13 +390,19 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
             String::from("aspen node seal-mantle-trust"),
             String::from("aspen verify attestation"),
             String::from("molten node seal-mantle-trust"),
+            String::from("molten node verify-mantle-trust"),
             String::from("molten source-binding verify-attestation"),
         ],
-        subcommands: vec![String::from("seal-mantle-trust"), String::from("verify-attestation")],
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        subcommands: vec![
+            String::from("seal-mantle-trust"),
+            String::from("verify-attestation"),
+            String::from("verify-mantle-trust"),
+        ],
+        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
-            "Currently emits legacy-json-v1 source-gate-trust.json; Kamacite tasks t1 and t5 will migrate \
-             source-gate-trust envelopes onto kamacite-preserves-packed-canonical-v2 verified against PinnedTrustRoot",
+            "source-gate-trust v2 envelopes use kamacite-preserves-packed-canonical-v2 verified against \
+             PinnedTrustRoot with Ed25519 verify_strict; legacy source-gate-trust.json is read-only --legacy-audit \
+             only and never admits; fleet-tcb-pins.json remains legacy-json-v1",
         )],
         envelope_schemas: schemas,
     })

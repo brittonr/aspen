@@ -98,6 +98,7 @@ fn apply_command(registry: &Path) -> RewriteCommand {
         upgrade_plan_out: None,
         session_id: "rewrite-cli-session".to_string(),
         source_state_root: None,
+        legacy_audit: false,
         initiator_ref: None,
         capability_refs: Vec::new(),
         policy_refs: Vec::new(),

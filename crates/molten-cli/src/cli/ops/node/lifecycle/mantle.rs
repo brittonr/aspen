@@ -1,5 +1,21 @@
-//! `molten node seal-mantle-trust`: sign a zero-Nix `molten-node-source-trust-v2-mantle` trust
-//! file.
+//! `molten node seal-mantle-trust` & `molten node verify-mantle-trust`: seal and verify
+//! `kamacite-preserves-packed-canonical-v2` `source-gate-trust` `vein_envelope` records pinned
+//! strictly to [`PinnedTrustRoot`], with strictly read-only non-admitting `--legacy-audit`.
+// r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
+// r[impl molten.preserves.kamacite_envelope_canonical_v2]
+
+use molten::delegation::noble_admit::AdmittedSourceGateTrust;
+use molten::delegation::noble_admit::LegacyAuditDiagnostic;
+use molten::delegation::noble_admit::PinnedTrustRootSet;
+use molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
+use molten::delegation::noble_admit::SourceGateTrustSignInput;
+use molten::delegation::noble_admit::audit_legacy_source_gate_trust_json_only;
+use molten::delegation::noble_admit::sign_and_seal_source_gate_trust_envelope;
+use molten::delegation::noble_admit::verify_source_gate_trust_ed25519_with_set;
+use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
+use molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
+use molten_preserves_core::kamacite_v2::MAX_VEIN_ENVELOPE_BYTES;
+use molten_preserves_core::kamacite_v2::VeinEnvelope;
 
 const SIGNING_KEY_MAX_BYTES: u64 = 256;
 const OWNER_ONLY_KEY_MODE: u32 = 0o600;
@@ -20,31 +36,125 @@ pub(crate) fn seal_mantle_trust(input: super::super::command::base::SealMantleTr
     };
 
     let signing_key = load_or_generate_signing_key(&signing_key_file, generate_key)?;
-    let trust = molten::daemon_core::seal_mantle_trust_paths(&host, &molten_bin_path, &fleet_tcb_ca_dir, &signing_key)?;
-    let mut rendered = serde_json::to_string_pretty(&trust)
-        .map_err(|error| molten::failures::Failure::invalid_harness(format!("serialize mantle trust: {error}")))?;
-    rendered.push('\n');
+    let validated =
+        molten::daemon_core::seal_mantle_trust_paths(&host, &molten_bin_path, &fleet_tcb_ca_dir, &signing_key)?;
+    let molten_bin_blake3 = CanonicalBlake3Hex::parse_bare(&validated.molten_bin_blake3).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("non-canonical molten_bin_blake3: {error}"))
+    })?;
+    let fleet_tcb_pins_blake3 = CanonicalBlake3Hex::parse_bare(&validated.fleet_tcb_pins_blake3).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("non-canonical fleet_tcb_pins_blake3: {error}"))
+    })?;
 
-    write_atomic(&out, rendered.as_bytes())?;
-    if out.file_name().and_then(std::ffi::OsStr::to_str) == Some(molten::daemon_core::SOURCE_GATE_TRUST_FILE)
-        && let Ok(bin_bytes) = hex::decode(&trust.molten_bin_blake3)
-        && let Ok(arr) = <[u8; 32]>::try_from(bin_bytes)
-    {
-        let companion_name = molten::daemon_core::generation_keyed_trust_filename(blake3::Hash::from_bytes(arr));
+    let envelope = sign_and_seal_source_gate_trust_envelope(
+        SourceGateTrustSignInput {
+            host: &validated.host,
+            molten_bin_path: &validated.molten_bin_path,
+            molten_bin_blake3,
+            fleet_tcb_ca_dir: &validated.fleet_tcb_ca_dir,
+            fleet_tcb_pins_blake3,
+        },
+        &signing_key,
+    )
+    .map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("seal source-gate-trust v2 envelope: {error}"))
+    })?;
+
+    let wire = envelope.canonical_bytes();
+    write_atomic(&out, wire)?;
+
+    let out_name = out.file_name().and_then(std::ffi::OsStr::to_str);
+    if matches!(out_name, Some(SOURCE_GATE_TRUST_V2_FILE) | Some(molten::daemon_core::SOURCE_GATE_TRUST_FILE)) {
+        let prefix16 = &validated.molten_bin_blake3[..16];
+        let companion_name = format!("source-gate-trust.{prefix16}.v2.preserves");
         let companion_path = out.with_file_name(companion_name);
-        write_atomic(&companion_path, rendered.as_bytes())?;
+        write_atomic(&companion_path, wire)?;
     }
-    println!("{}", format_public_summary(&trust, &out));
+
+    println!("{}", format_public_summary(&validated, &envelope, &out));
     Ok(())
 }
 
-fn format_public_summary(trust: &molten::daemon_core::MantleTrust, out: &std::path::Path) -> String {
+pub(crate) fn verify_mantle_trust(
+    input: super::super::command::base::VerifyMantleTrust,
+) -> molten::failures::Result<()> {
+    let bytes = read_bounded_trust_file(&input.trust)?;
+    if input.legacy_audit {
+        let diag = audit_legacy_mantle_trust_readonly(&bytes);
+        println!("{}", format_legacy_audit_summary(&diag, &input.trust));
+        return Err(molten::failures::Failure::invalid_harness(
+            "source-gate-trust --legacy-audit is strictly read-only and never admits trust",
+        ));
+    }
+    Err(molten::failures::Failure::invalid_harness(
+        "source-gate-trust verification requires a compiled or attested PinnedTrustRoot; pass --legacy-audit for \
+         read-only non-admitting JSON inspection",
+    ))
+}
+
+/// Strictly verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust`
+/// envelope against an externally supplied [`PinnedTrustRootSet`] using Ed25519 `verify_strict`.
+pub fn verify_mantle_trust_file_with_roots(
+    path: &std::path::Path,
+    pinned_roots: &PinnedTrustRootSet,
+    legacy_audit: bool,
+) -> molten::failures::Result<AdmittedSourceGateTrust> {
+    let bytes = read_bounded_trust_file(path)?;
+    if legacy_audit {
+        let diag = audit_legacy_mantle_trust_readonly(&bytes);
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "source-gate-trust --legacy-audit is strictly read-only (is_admitted={} raw_bytes_blake3={})",
+            diag.is_admitted,
+            diag.raw_bytes_blake3.as_hex()
+        )));
+    }
+    verify_source_gate_trust_ed25519_with_set(&bytes, pinned_roots)
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("source-gate-trust v2 denied: {error}")))
+}
+
+/// Strictly read-only, non-admitting diagnostic inspection of legacy JSON bytes.
+pub(crate) fn audit_legacy_mantle_trust_readonly(raw_bytes: &[u8]) -> LegacyAuditDiagnostic {
+    audit_legacy_source_gate_trust_json_only(raw_bytes)
+}
+
+fn read_bounded_trust_file(path: &std::path::Path) -> molten::failures::Result<Vec<u8>> {
+    let file = std::fs::File::open(path).map_err(molten::failures::Failure::from)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_VEIN_ENVELOPE_BYTES + 1), &mut bytes)
+        .map_err(molten::failures::Failure::from)?;
+    if bytes.len() as u64 > MAX_VEIN_ENVELOPE_BYTES {
+        return Err(molten::failures::Failure::invalid_harness(
+            "source-gate-trust file exceeds maximum canonical vein_envelope byte bound",
+        ));
+    }
+    Ok(bytes)
+}
+
+fn format_legacy_audit_summary(diag: &LegacyAuditDiagnostic, path: &std::path::Path) -> String {
     format!(
-        "node seal-mantle-trust host={} molten_bin_blake3={} fleet_tcb_pins_blake3={} ed25519_public_key={} out={}",
+        "node verify-mantle-trust mode=legacy-audit is_admitted={} is_utf8_json_object={} byte_len={} raw_bytes_blake3={} path={}",
+        diag.is_admitted,
+        diag.is_utf8_json_object,
+        diag.byte_len,
+        diag.raw_bytes_blake3.as_hex(),
+        path.display()
+    )
+}
+
+fn format_public_summary(
+    trust: &molten::daemon_core::MantleTrust,
+    envelope: &VeinEnvelope,
+    out: &std::path::Path,
+) -> String {
+    format!(
+        "node seal-mantle-trust format={} schema={} host={} molten_bin_blake3={} fleet_tcb_pins_blake3={} \
+         ed25519_public_key={} envelope_digest={} out={}",
+        KAMACITE_PRESERVES_FORMAT_V2,
+        envelope.schema_id(),
         trust.host,
         trust.molten_bin_blake3,
         trust.fleet_tcb_pins_blake3,
         trust.ed25519_public_key,
+        envelope.envelope_digest().as_hex(),
         out.display()
     )
 }
@@ -353,8 +463,23 @@ mod tests {
         bytes
     }
 
+    fn fixed_mantle_test_signing_key() -> ed25519_dalek::SigningKey {
+        ed25519_dalek::SigningKey::from_bytes(&[0x42_u8; 32])
+    }
+
+    fn fixed_mantle_pinned_root_set() -> molten::delegation::noble_admit::PinnedTrustRootSet {
+        static PINNED_OPERATOR_PK: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+        let pinned_pk = PINNED_OPERATOR_PK.get_or_init(|| fixed_mantle_test_signing_key().verifying_key().to_bytes());
+        let pinned_root = molten::delegation::noble_admit::PinnedTrustRoot::from_compiled_anchor(
+            "cli-mantle-test-operator",
+            pinned_pk,
+        )
+        .expect("compiled anchor");
+        molten::delegation::noble_admit::PinnedTrustRootSet::from_pinned_roots(vec![pinned_root]).expect("pinned set")
+    }
+
     #[test]
-    fn seal_mantle_trust_generates_0600_key_signs_and_never_exposes_secret() {
+    fn seal_mantle_trust_generates_0600_key_seals_v2_envelope_verifies_against_pinned_root_and_denies_self_signed() {
         use std::os::unix::fs::PermissionsExt;
 
         let workspace = crate::test_support::process_workspace("cli-seal-mantle-trust").expect("isolated workspace");
@@ -364,7 +489,7 @@ mod tests {
         let ca_dir = workspace.join("noble-fleet-tcb");
         let pins_bytes = write_pins(&ca_dir);
         let key_path = workspace.join("keys/mantle.key");
-        let out_path = workspace.join("state/source-gate-trust.json");
+        let out_path = workspace.join("state/source-gate-trust.v2.preserves");
 
         // Without --generate-key, a missing key file fails closed.
         let missing_err = super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
@@ -406,26 +531,81 @@ mod tests {
         let seed_bytes = std::fs::read(&key_path).expect("read generated key");
         assert_eq!(seed_bytes.len(), 32, "generated key must be 32 raw bytes");
 
-        let sealed_bytes = std::fs::read(&out_path).expect("read sealed trust file");
-        let sealed: molten::daemon_core::MantleTrust =
-            serde_json::from_slice(&sealed_bytes).expect("parse sealed trust");
-        assert_eq!(sealed.schema, molten::daemon_core::MANTLE_TRUST_SCHEMA);
-        assert_eq!(sealed.host, "britton-mac-pro");
-        assert_eq!(sealed.molten_bin_blake3, blake3::hash(bin_bytes).to_hex().as_str());
-        assert_eq!(sealed.fleet_tcb_pins_blake3, blake3::hash(&pins_bytes).to_hex().as_str());
+        let sealed_bytes = std::fs::read(&out_path).expect("read sealed v2 trust envelope");
+        let sealed_env = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+            &sealed_bytes,
+            molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+            molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )
+        .expect("sealed output must be canonical kamacite-preserves-packed-canonical-v2 vein_envelope");
+        assert_eq!(sealed_env.format(), molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2);
 
-        let summary = super::format_public_summary(&sealed, &out_path);
-        assert!(summary.contains(&sealed.host));
-        assert!(summary.contains(&sealed.molten_bin_blake3));
-        assert!(summary.contains(&sealed.fleet_tcb_pins_blake3));
-        assert!(summary.contains(&sealed.ed25519_public_key));
-        assert!(summary.contains(&out_path.display().to_string()));
-        assert!(!summary.contains(&hex::encode(&seed_bytes)), "summary must never print secret key bytes");
+        // Verify with fixed deterministic operator key & pinned TCB root.
+        let fixed_seed = [0x42_u8; 32];
+        let fixed_key_path = workspace.join("keys/fixed.key");
+        std::fs::write(&fixed_key_path, fixed_seed).expect("write fixed seed");
+        let fixed_signing = fixed_mantle_test_signing_key();
+        let pinned_set = fixed_mantle_pinned_root_set();
 
-        // Re-sealing with a 64-hex key file produces the exact same public key and signature.
+        let out_fixed = workspace.join("state/source-gate-trust-fixed.v2.preserves");
+        super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
+            host: "britton-mac-pro".to_owned(),
+            molten_bin: Some(bin_path.clone()),
+            fleet_tcb_ca_dir: ca_dir.clone(),
+            signing_key_file: fixed_key_path,
+            generate_key: false,
+            out: out_fixed.clone(),
+        })
+        .expect("seal with fixed operator key");
+
+        let admitted = super::verify_mantle_trust_file_with_roots(&out_fixed, &pinned_set, false)
+            .expect("v2 envelope verifies strictly against PinnedTrustRootSet");
+        assert_eq!(admitted.claims.host, "britton-mac-pro");
+        assert_eq!(admitted.claims.molten_bin_blake3.as_hex(), blake3::hash(bin_bytes).to_hex().as_str());
+        assert_eq!(admitted.claims.fleet_tcb_pins_blake3.as_hex(), blake3::hash(&pins_bytes).to_hex().as_str());
+        assert_eq!(admitted.signature_scheme, molten::delegation::noble_admit::SignatureScheme::Ed25519Strict);
+        assert!(admitted.non_claims.is_asymmetric_signature_verified);
+        assert!(!admitted.non_claims.is_legacy_json_fallback_used);
+
+        // Self-signed envelope (from the randomly generated key) MUST be denied against pinned_set.
+        assert!(
+            super::verify_mantle_trust_file_with_roots(&out_path, &pinned_set, false).is_err(),
+            "self-signed envelope must be denied against pinned trust roots"
+        );
+
+        // Legacy JSON MUST be denied for admission and strictly non-admitting under --legacy-audit.
+        let legacy_path = workspace.join("state/legacy-source-gate-trust.json");
+        let legacy_json = br#"{"schema":"molten-node-source-trust-v2-mantle","host":"britton-mac-pro"}"#;
+        std::fs::write(&legacy_path, legacy_json).expect("write legacy json");
+        assert!(super::verify_mantle_trust_file_with_roots(&legacy_path, &pinned_set, false).is_err());
+        let audit_err = super::verify_mantle_trust_file_with_roots(&legacy_path, &pinned_set, true)
+            .expect_err("--legacy-audit must never admit");
+        assert!(audit_err.to_string().contains("is_admitted=false"));
+        let diag = super::audit_legacy_mantle_trust_readonly(legacy_json);
+        assert!(!diag.is_admitted);
+        assert!(diag.is_utf8_json_object);
+
+        // Public summary never exposes secret key bytes.
+        let validated =
+            molten::daemon_core::seal_mantle_trust_paths("britton-mac-pro", &bin_path, &ca_dir, &fixed_signing)
+                .expect("validated trust");
+        let fixed_env = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical(
+            &std::fs::read(&out_fixed).expect("read fixed"),
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )
+        .expect("decode fixed");
+        let summary = super::format_public_summary(&validated, &fixed_env, &out_fixed);
+        assert!(summary.contains("kamacite-preserves-packed-canonical-v2"));
+        assert!(summary.contains(&validated.host));
+        assert!(summary.contains(&validated.molten_bin_blake3));
+        assert!(summary.contains(&validated.fleet_tcb_pins_blake3));
+        assert!(!summary.contains(&hex::encode(fixed_seed)), "summary must never print secret key bytes");
+
+        // Re-sealing with a 64-hex key file produces bit-identical canonical v2 envelope bytes.
         let hex_key_path = workspace.join("keys/mantle.hex");
         std::fs::write(&hex_key_path, format!("{}\n", hex::encode(&seed_bytes))).expect("write hex key");
-        let out_path_hex = workspace.join("state/source-gate-trust-hex.json");
+        let out_path_hex = workspace.join("state/source-gate-trust-hex.v2.preserves");
         super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
             host: "britton-mac-pro".to_owned(),
             molten_bin: Some(bin_path),
@@ -435,29 +615,25 @@ mod tests {
             out: out_path_hex.clone(),
         })
         .expect("seal-mantle-trust accepts 64-hex key");
-        let sealed_hex: molten::daemon_core::MantleTrust =
-            serde_json::from_slice(&std::fs::read(&out_path_hex).expect("read hex-sealed trust"))
-                .expect("parse hex-sealed trust");
-        assert_eq!(sealed_hex, sealed);
+        assert_eq!(std::fs::read(&out_path_hex).expect("read hex-sealed trust"), sealed_bytes);
 
         // Omitting --molten-bin defaults to canonicalized /proc/self/exe.
-        let out_self = workspace.join("state/source-gate-trust-self.json");
+        let out_self = workspace.join("state/source-gate-trust-self.v2.preserves");
         super::seal_mantle_trust(super::super::super::command::base::SealMantleTrust {
             host: "aspen2".to_owned(),
             molten_bin: None,
             fleet_tcb_ca_dir: workspace.join("noble-fleet-tcb"),
-            signing_key_file: key_path,
+            signing_key_file: workspace.join("keys/fixed.key"),
             generate_key: false,
             out: out_self.clone(),
         })
         .expect("seal-mantle-trust defaults --molten-bin to /proc/self/exe");
-        let sealed_self: molten::daemon_core::MantleTrust =
-            serde_json::from_slice(&std::fs::read(&out_self).expect("read self-sealed trust"))
-                .expect("parse self-sealed trust");
+        let admitted_self = super::verify_mantle_trust_file_with_roots(&out_self, &pinned_set, false)
+            .expect("verify self-exe v2 envelope");
         let expected_self_path = std::fs::canonicalize("/proc/self/exe").expect("canonical /proc/self/exe");
-        assert_eq!(sealed_self.molten_bin_path, expected_self_path.to_str().expect("utf8 self exe"));
+        assert_eq!(admitted_self.claims.molten_bin_path, expected_self_path.to_str().expect("utf8 self exe"));
         assert_eq!(
-            sealed_self.molten_bin_blake3,
+            admitted_self.claims.molten_bin_blake3.as_hex(),
             blake3::hash(&std::fs::read(&expected_self_path).expect("read self exe")).to_hex().as_str()
         );
     }

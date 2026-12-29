@@ -37,8 +37,22 @@ pub(super) fn run_state_observe(input: super::command::StateObserveInput) -> Out
     let package = cap_std::fs::Dir::open_ambient_dir(&package_path, cap_std::ambient_authority())
         .map_err(molten::failures::Failure::from)?;
     let root_meta = root.dir_metadata().map_err(molten::failures::Failure::from)?;
+    if input.legacy_audit {
+        let raw = read_observed_member(&root, molten::daemon_core::SOURCE_GATE_TRUST_FILE)?;
+        let diag = molten::delegation::noble_admit::audit_legacy_source_gate_trust_json_only(&raw);
+        eprintln!(
+            "nixos-vm state-observe legacy-audit is_admitted={} is_utf8_json_object={} byte_len={} raw_bytes_blake3={}",
+            diag.is_admitted,
+            diag.is_utf8_json_object,
+            diag.byte_len,
+            diag.raw_bytes_blake3.as_hex()
+        );
+        return Err(molten::failures::Failure::invalid_harness(
+            "nixos-vm state-observe --legacy-audit is strictly read-only and never admits state observation",
+        ));
+    }
     let mut block = [0u8; STATE_HASH_BLOCK_BYTES];
-    let source = observation_source(&root, &package, package_text, &mut block)?;
+    let source = observation_source(&root, &package, &input.target_node, None, &mut block)?;
     let is_target_absent = match root.symlink_metadata(&input.target) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
         Ok(_) => false,
@@ -125,17 +139,62 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
+/// Strictly verifies the observed `source-gate-trust.v2.preserves` canonical Preserves v2
+/// `vein_envelope` against externally pinned [`PinnedTrustRootSet`] and binds `target_node` and
+/// `expected_bin_blake3` in constant time.
+// r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
+// r[impl molten.preserves.kamacite_envelope_canonical_v2]
+pub(crate) fn verify_observed_source_gate_trust_v2(
+    root: &cap_std::fs::Dir,
+    target_node: &str,
+    expected_bin_blake3: &str,
+    pinned_roots: &molten::delegation::noble_admit::PinnedTrustRootSet,
+) -> Outcome<molten::delegation::noble_admit::AdmittedSourceGateTrust> {
+    let expected_bin = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(expected_bin_blake3)
+        .map_err(|error| {
+            molten::failures::Failure::invalid_harness(format!("invalid observed binary hash: {error}"))
+        })?;
+    let envelope_bytes = read_observed_member(root, molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE)?;
+    let admitted =
+        molten::delegation::noble_admit::verify_source_gate_trust_ed25519_with_set(&envelope_bytes, pinned_roots)
+            .map_err(|error| {
+                molten::failures::Failure::invalid_harness(format!("observed source-gate-trust v2 denied: {error}"))
+            })?;
+    if admitted.claims.host != target_node {
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "observed source-gate-trust v2 host `{}` does not match target_node `{target_node}`",
+            admitted.claims.host
+        )));
+    }
+    if !admitted.claims.molten_bin_blake3.ct_eq(&expected_bin) {
+        return Err(molten::failures::Failure::invalid_harness(
+            "observed source-gate-trust v2 molten_bin_blake3 does not match package executable",
+        ));
+    }
+    Ok(admitted)
+}
+
 fn observation_source(
     root: &cap_std::fs::Dir,
     package: &cap_std::fs::Dir,
-    selected_output: &str,
+    target_node: &str,
+    pinned_roots: Option<&molten::delegation::noble_admit::PinnedTrustRootSet>,
     block: &mut [u8],
 ) -> Outcome<ObservationSource> {
-    let trust: serde_json::Value = serde_json::from_slice(&read_observed_member(root, "source-gate-trust.json")?)
-        .map_err(|error| molten::failures::Failure::invalid_harness(format!("observed source trust: {error}")))?;
-    if trust.get("output").and_then(serde_json::Value::as_str) != Some(selected_output) {
-        return Err(molten::failures::Failure::invalid_harness("observed source trust does not select package"));
-    }
+    let Some(pinned_roots) = pinned_roots else {
+        return Err(molten::failures::Failure::invalid_harness(
+            "observed source-gate-trust requires externally pinned PinnedTrustRootSet; pass --legacy-audit for \
+             read-only non-admitting JSON inspection",
+        ));
+    };
+    let (digest, _) = hash_observed_member(
+        package,
+        std::path::Path::new("bin/molten"),
+        molten::node_state::MAX_EXECUTABLE_BYTES,
+        block,
+    )?;
+    let bin_hex = digest.to_hex().to_string();
+    let _admitted = verify_observed_source_gate_trust_v2(root, target_node, &bin_hex, pinned_roots)?;
     let binding = read_observed_member(package, "binding.json")?;
     let binding_ref = molten::codec::content_ref_from_bytes(&binding);
     let config = read_observed_preserves(root, "config.preserves")?;
@@ -147,13 +206,7 @@ fn observation_source(
             "observed startup is not bound to selected package/config",
         ));
     }
-    let (digest, _) = hash_observed_member(
-        package,
-        std::path::Path::new("bin/molten"),
-        molten::node_state::MAX_EXECUTABLE_BYTES,
-        block,
-    )?;
-    let executable_ref = format!("blake3:{}", digest.to_hex());
+    let executable_ref = format!("blake3:{bin_hex}");
     let binding_json: serde_json::Value = serde_json::from_slice(&binding)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("observed binding: {error}")))?;
     if binding_json.get("executable_ref").and_then(serde_json::Value::as_str) != Some(executable_ref.as_str()) {
@@ -254,4 +307,108 @@ fn has_same_observed_metadata(left: &cap_std::fs::Metadata, right: &cap_std::fs:
         && left.mtime_nsec() == right.mtime_nsec()
         && left.ctime() == right.ctime()
         && left.ctime_nsec() == right.ctime_nsec()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::OnceLock;
+
+    use super::*;
+
+    fn observe_test_signing_key(seed_byte: u8) -> ed25519_dalek::SigningKey {
+        ed25519_dalek::SigningKey::from_bytes(&[seed_byte; 32])
+    }
+
+    fn observe_pinned_test_root_set() -> molten::delegation::noble_admit::PinnedTrustRootSet {
+        static OBSERVE_PINNED_PK: OnceLock<[u8; 32]> = OnceLock::new();
+        let pk = OBSERVE_PINNED_PK.get_or_init(|| observe_test_signing_key(0x61).verifying_key().to_bytes());
+        let pinned_root =
+            molten::delegation::noble_admit::PinnedTrustRoot::from_compiled_anchor("observe-test-root", pk)
+                .expect("compiled anchor");
+        molten::delegation::noble_admit::PinnedTrustRootSet::from_pinned_roots(vec![pinned_root]).expect("set")
+    }
+
+    #[test]
+    fn observed_source_gate_trust_v2_admits_pinned_root_and_denies_self_signed_and_legacy_audit() {
+        let operator_key = observe_test_signing_key(0x61);
+        let attacker_key = observe_test_signing_key(0xbb);
+        let pinned_set = observe_pinned_test_root_set();
+
+        let workspace = crate::test_support::process_workspace("nixosvm-observe-v2").expect("workspace");
+        let state_root = workspace.join("state");
+        let package_dir = workspace.join("pkg");
+        std::fs::create_dir_all(&state_root).expect("mkdir state");
+        std::fs::create_dir_all(&package_dir).expect("mkdir pkg");
+
+        let bin_digest = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"observed-molten-bin");
+        let valid_env = molten::delegation::noble_admit::sign_and_seal_source_gate_trust_envelope(
+            molten::delegation::noble_admit::SourceGateTrustSignInput {
+                host: "vm-node-1",
+                molten_bin_path: "/run/current-system/sw/bin/molten",
+                molten_bin_blake3: bin_digest.clone(),
+                fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
+            },
+            &operator_key,
+        )
+        .expect("seal valid");
+        std::fs::write(
+            state_root.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+            valid_env.canonical_bytes(),
+        )
+        .expect("write v2");
+
+        let dir = cap_std::fs::Dir::open_ambient_dir(&state_root, cap_std::ambient_authority()).expect("open dir");
+        let admitted = verify_observed_source_gate_trust_v2(&dir, "vm-node-1", bin_digest.as_hex(), &pinned_set)
+            .expect("admit valid observed v2");
+        assert_eq!(admitted.claims.host, "vm-node-1");
+        assert!(admitted.non_claims.is_asymmetric_signature_verified);
+        assert!(!admitted.non_claims.is_legacy_json_fallback_used);
+
+        // Wrong host denies fail-closed.
+        assert!(verify_observed_source_gate_trust_v2(&dir, "vm-node-2", bin_digest.as_hex(), &pinned_set).is_err());
+
+        // Wrong binary hash denies fail-closed.
+        let wrong_bin = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"other-bin");
+        assert!(verify_observed_source_gate_trust_v2(&dir, "vm-node-1", wrong_bin.as_hex(), &pinned_set).is_err());
+
+        // Self-signed attacker envelope denies fail-closed.
+        let attacker_env = molten::delegation::noble_admit::sign_and_seal_source_gate_trust_envelope(
+            molten::delegation::noble_admit::SourceGateTrustSignInput {
+                host: "vm-node-1",
+                molten_bin_path: "/run/current-system/sw/bin/molten",
+                molten_bin_blake3: bin_digest.clone(),
+                fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
+            },
+            &attacker_key,
+        )
+        .expect("seal attacker");
+        std::fs::write(
+            state_root.join(molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+            attacker_env.canonical_bytes(),
+        )
+        .expect("write attacker v2");
+        assert!(verify_observed_source_gate_trust_v2(&dir, "vm-node-1", bin_digest.as_hex(), &pinned_set).is_err());
+
+        // Legacy JSON under --legacy-audit never admits and writes NO observation file.
+        std::fs::write(
+            state_root.join(molten::daemon_core::SOURCE_GATE_TRUST_FILE),
+            br#"{"output":"/nix/store/fake"}"#,
+        )
+        .expect("write legacy json");
+        let obs_out = workspace.join("observation.preserves");
+        let err = run_state_observe(super::super::command::StateObserveInput {
+            phase: String::from("pre"),
+            target_node: String::from("vm-node-1"),
+            state_root: state_root.clone(),
+            package_path: package_dir,
+            target: String::from("health-receipt.preserves"),
+            out: obs_out.clone(),
+            legacy_audit: true,
+        })
+        .expect_err("--legacy-audit must never admit");
+        assert!(err.to_string().contains("read-only"));
+        assert!(!obs_out.exists(), "denied legacy-audit must not write an observation receipt");
+    }
 }

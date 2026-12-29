@@ -6,6 +6,7 @@ license.workspace = true
 description = "Octet remediation planning, control-registry quorum persistence, service supervision facade, provenance lineage admission, and node profile config resolution for Aspen"
 
 [dependencies]
+molten-authority-shell = { path = "../molten-authority-shell" }
 molten-coordination-core = { path = "../molten-coordination-core" }
 molten-evidence-cluster-shell = { path = "../molten-evidence-cluster-shell" }
 molten-evidence-proof-core = { path = "../molten-evidence-proof-core" }

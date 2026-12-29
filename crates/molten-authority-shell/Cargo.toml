@@ -6,6 +6,7 @@ license.workspace = true
 description = "Authority delegation, currentness, revocation cleanup, and IOValue admission shell for Aspen"
 
 [dependencies]
+ed25519-dalek = "2.2"
 molten-actions = { path = "../molten-actions" }
 molten-capability-authority-core = { path = "../molten-capability-authority-core" }
 molten-dataspace-core = { path = "../molten-dataspace-core" }

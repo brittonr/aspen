@@ -18,6 +18,7 @@ pub use self::check::export_contract_json;
 pub use self::schema::CURRENT_JSON_ENVELOPE_ENCODING;
 pub use self::schema::CURRENT_PRESERVES_TEXT_ENCODING;
 pub use self::schema::DEFAULT_CONTRACT_PATH;
+pub use self::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
 pub use self::schema::MOLTEN_CLI_CONTRACT_SCHEMA;
 pub use self::schema::derive_serialized_object_keys;
 

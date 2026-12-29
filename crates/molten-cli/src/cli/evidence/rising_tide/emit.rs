@@ -50,14 +50,16 @@ pub(super) fn run_emit(args: EmitArgs) -> molten::failures::Result<()> {
         .map_err(|error| invalid(format!("self-verification of rising-tide receipt failed: {error}")))?;
 
     let receipt_blake3 = receipt.receipt_blake3();
-    let receipt_path = receipts_path.join(format!("{receipt_blake3}.json"));
-    let mut rendered_receipt = serde_json::to_string_pretty(&receipt)
-        .map_err(|error| invalid(format!("serialize rising-tide receipt: {error}")))?;
-    rendered_receipt.push('\n');
-    write_atomic(&receipt_path, rendered_receipt.as_bytes())?;
+    let envelope = molten::rising_tide::encode_rising_tide_receipt_envelope(&receipt)
+        .map_err(|error| invalid(format!("seal rising-tide receipt v2 vein_envelope: {error}")))?;
+    let envelope_digest_blake3 = envelope.envelope_digest().as_hex().to_owned();
+    let receipt_path = receipts_path.join(format!("{receipt_blake3}.preserves"));
+    write_atomic(&receipt_path, envelope.canonical_bytes())?;
 
     let output = EmitOutput {
         receipt_blake3,
+        envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
+        envelope_digest_blake3,
         path: receipt_path.display().to_string(),
         receipt,
     };

@@ -139,6 +139,8 @@ pub(crate) enum RisingTideCommand {
 #[derive(Debug, serde::Serialize)]
 pub(super) struct EmitOutput {
     pub(super) receipt_blake3: String,
+    pub(super) envelope_encoding: &'static str,
+    pub(super) envelope_digest_blake3: String,
     pub(super) path: String,
     pub(super) receipt: molten::rising_tide::RisingTideReceipt,
 }

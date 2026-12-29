@@ -68,11 +68,15 @@ pub(crate) enum Command {
         upgrade_plan_out: Option<FilePath>,
         #[arg(long, default_value = "rewrite-session")]
         session_id: String,
-        /// State root holding the operator-selected `source-gate-trust.json`; the upgrade plan
-        /// binds the strict gate admitted by the same authenticated source binding as node
-        /// startup.
+        /// State root holding the operator-selected `source-gate-trust.v2.preserves` envelope;
+        /// the upgrade plan binds the strict gate admitted by the same authenticated source
+        /// binding as node startup.
         #[arg(long)]
         source_state_root: Option<FilePath>,
+        /// Strictly read-only, non-admitting diagnostic audit of legacy JSON
+        /// `source-gate-trust.json`; never admits an upgrade plan or applies a rewrite.
+        #[arg(long)]
+        legacy_audit: bool,
         #[arg(long)]
         initiator_ref: Option<String>,
         #[arg(long = "capability-ref")]

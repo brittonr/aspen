@@ -167,7 +167,8 @@ pub(crate) struct Show {
     pub(crate) artifact: std::path::PathBuf,
 }
 
-/// Seal a zero-Nix `molten-node-source-trust-v2-mantle` trust file signed with Ed25519.
+/// Seal a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust` `vein_envelope`
+/// signed with Ed25519.
 #[derive(Debug, clap::Args)]
 pub(crate) struct SealMantleTrust {
     /// Target host name bound into the signed trust payload.
@@ -186,9 +187,24 @@ pub(crate) struct SealMantleTrust {
     /// `--signing-key-file` does not exist.
     #[arg(long)]
     pub(crate) generate_key: bool,
-    /// Destination path for the sealed `source-gate-trust.json` (written atomically).
+    /// Destination path for the sealed `source-gate-trust.v2.preserves` envelope (written
+    /// atomically).
     #[arg(long)]
     pub(crate) out: std::path::PathBuf,
+}
+
+/// Verify a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust` envelope
+/// against externally pinned TCB trust roots, or inspect a legacy JSON file in read-only
+/// non-admitting `--legacy-audit` mode.
+#[derive(Debug, clap::Args)]
+pub(crate) struct VerifyMantleTrust {
+    /// Path to the `source-gate-trust` file to verify or audit.
+    #[arg(long)]
+    pub(crate) trust: std::path::PathBuf,
+    /// Strictly read-only, non-admitting audit mode for legacy JSON `source-gate-trust.json`
+    /// files. Never produces an admission witness and always exits non-zero.
+    #[arg(long)]
+    pub(crate) legacy_audit: bool,
 }
 
 /// `--live-bind` parser: one explicit unicast `IP:PORT`, never a wildcard or port 0.

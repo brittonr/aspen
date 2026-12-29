@@ -9,6 +9,7 @@ mod lifecycle;
 mod workflow;
 
 pub(crate) type Command = command::Top;
+pub use self::lifecycle::verify_mantle_trust_file_with_roots;
 
 pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
@@ -22,6 +23,7 @@ pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
         command::Top::Stop(input) => lifecycle::stop(input),
         command::Top::Show(input) => lifecycle::show(input),
         command::Top::SealMantleTrust(input) => lifecycle::seal_mantle_trust(input),
+        command::Top::VerifyMantleTrust(input) => lifecycle::verify_mantle_trust(input),
         command::Top::ControlRequest(input) => authority::control_request(input),
         command::Top::ProvenanceFixture(input) => authority::provenance_fixture(input),
         command::Top::AuthorityGrantFixture(input) => authority::grant_fixture(input),

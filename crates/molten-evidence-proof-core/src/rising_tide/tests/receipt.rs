@@ -44,13 +44,19 @@ fn receipt_sign_verify_and_tamper_detection() {
         3600,
     );
 
-    let verified_key = receipt.verify_signature().expect("valid signature verifies");
-    assert_eq!(verified_key.to_bytes(), key.verifying_key().to_bytes());
-    receipt.verify_signature_with_key(&key.verifying_key()).expect("explicit verifying key matches");
+    let pinned_key = key.verifying_key();
+    receipt.verify_signature_with_key(&pinned_key).expect("explicit verifying key matches");
+    let verified_key = crate::rising_tide::crypto::verify_receipt_integrity_and_trust(&receipt, &[pinned_key])
+        .expect("pinned trust set verifies");
+    assert_eq!(verified_key.to_bytes(), pinned_key.to_bytes());
 
     let other_key = test_signing_key(9);
     assert!(matches!(
         receipt.verify_signature_with_key(&other_key.verifying_key()),
+        Err(RisingTideError::UntrustedSigner(_))
+    ));
+    assert!(matches!(
+        crate::rising_tide::crypto::verify_receipt_integrity_and_trust(&receipt, &[other_key.verifying_key()]),
         Err(RisingTideError::UntrustedSigner(_))
     ));
 
@@ -70,18 +76,27 @@ fn receipt_sign_verify_and_tamper_detection() {
     // Tamper with git_rev -> signature verification fails and receipt ID changes.
     let mut tampered_rev = receipt.clone();
     tampered_rev.git_rev = alloc::string::String::from("deadbeef0");
-    assert!(matches!(tampered_rev.verify_signature(), Err(RisingTideError::InvalidSignature(_))));
+    assert!(matches!(
+        tampered_rev.verify_signature_with_key(&pinned_key),
+        Err(RisingTideError::InvalidSignature(_))
+    ));
     assert_ne!(tampered_rev.receipt_blake3(), original_id);
 
     // Tamper with status -> signature verification fails.
     let mut tampered_status = receipt.clone();
     tampered_status.status = RisingTideStatus::Failed;
-    assert!(matches!(tampered_status.verify_signature(), Err(RisingTideError::InvalidSignature(_))));
+    assert!(matches!(
+        tampered_status.verify_signature_with_key(&pinned_key),
+        Err(RisingTideError::InvalidSignature(_))
+    ));
 
     // Tamper with non_claims -> signature verification fails.
     let mut tampered_nc = receipt.clone();
     tampered_nc.non_claims.push(alloc::string::String::from("extra"));
-    assert!(matches!(tampered_nc.verify_signature(), Err(RisingTideError::InvalidSignature(_))));
+    assert!(matches!(
+        tampered_nc.verify_signature_with_key(&pinned_key),
+        Err(RisingTideError::InvalidSignature(_))
+    ));
 
     // Uppercase hex digest rejected.
     let mut bad_hex = receipt.clone();

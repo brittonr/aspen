@@ -57,8 +57,18 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
     let vm_blake3 = vm_json["receipt_blake3"].as_str().expect("receipt_blake3 string");
     let signer_pubkey = vm_json["receipt"]["signer_key_id"].as_str().expect("signer_key_id string").to_owned();
     assert_eq!(vm_blake3.len(), 64);
-    let vm_receipt_file = state_root.join("rising-tide").join("receipts").join(format!("{vm_blake3}.json"));
-    assert!(vm_receipt_file.exists(), "receipt file written atomically");
+    assert_eq!(vm_json["envelope_encoding"], serde_json::json!("kamacite-preserves-packed-canonical-v2"));
+    assert_eq!(vm_json["envelope_digest_blake3"].as_str().expect("envelope digest").len(), 64);
+    let vm_receipt_file = state_root.join("rising-tide").join("receipts").join(format!("{vm_blake3}.preserves"));
+    assert!(vm_receipt_file.exists(), "canonical Preserves v2 receipt envelope written atomically");
+    let (_, decoded_env) = molten::rising_tide::decode_rising_tide_receipt_envelope(
+        &std::fs::read(&vm_receipt_file).expect("read vm receipt envelope"),
+    )
+    .expect("receipt file must decode as canonical kamacite-preserves-packed-canonical-v2 vein_envelope");
+    assert_eq!(
+        decoded_env.envelope_digest().as_hex(),
+        vm_json["envelope_digest_blake3"].as_str().expect("envelope digest")
+    );
 
     // 2. Emit LoopbackUnit receipt — must NOT satisfy FreshPhysicalHost!
     let emit_unit = run_molten(&[
@@ -397,12 +407,15 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
     assert_eq!(claim2_json["evaluation"]["due"].as_array().expect("due").len(), 0);
     assert_eq!(claim2_json["evaluation"]["skipped"][0]["reason"], serde_json::json!("not_yet_due"));
 
-    // 9. Tampering with a receipt file on disk causes TamperedContentHash rejection and deny!
-    let mut tampered_receipt: molten::rising_tide::RisingTideReceipt =
-        serde_json::from_slice(&std::fs::read(&vm_receipt_file).expect("read vm receipt")).expect("parse vm receipt");
+    // 9. Tampering with a receipt envelope on disk causes TamperedContentHash rejection and deny!
+    let (mut tampered_receipt, _) = molten::rising_tide::decode_rising_tide_receipt_envelope(
+        &std::fs::read(&vm_receipt_file).expect("read vm receipt"),
+    )
+    .expect("decode vm receipt envelope");
     tampered_receipt.git_rev = String::from("tampered-sha");
-    std::fs::write(&vm_receipt_file, serde_json::to_vec_pretty(&tampered_receipt).expect("serialize tampered"))
-        .expect("write tampered receipt");
+    let resealed =
+        molten::rising_tide::encode_rising_tide_receipt_envelope(&tampered_receipt).expect("reseal tampered envelope");
+    std::fs::write(&vm_receipt_file, resealed.canonical_bytes()).expect("write tampered receipt envelope");
 
     let tampered_promote = run_molten(&[
         "rising-tide",
@@ -952,4 +965,122 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         !tmp.path().join("missing").exists() && !tmp.path().join("escape-state").exists(),
         "rejected traversal path must create zero directories"
     );
+}
+
+// r[verify molten.preserves.kamacite_envelope_canonical_v2]
+// r[verify molten.preserves.mantle_coord_and_rising_tide_envelopes]
+#[test]
+fn cli_rising_tide_fails_closed_on_trailing_bytes_corrupt_v2_envelope_and_legacy_json() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let state_root = tmp.path().join("v2-fail-closed");
+    let state_str = state_root.to_str().expect("utf8 state root");
+    let candidate_gen = gen_hex("gen-v2-fail-closed");
+
+    let emit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "britton-desktop",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "v2 envelope fail-closed check",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "1000",
+        "--json",
+    ]);
+    assert!(emit.status.success(), "emit failed: {}", String::from_utf8_lossy(&emit.stderr));
+    let emit_json: serde_json::Value = serde_json::from_slice(&emit.stdout).expect("emit json");
+    let receipt_blake3 = emit_json["receipt_blake3"].as_str().expect("receipt_blake3");
+    let signer_pubkey = emit_json["receipt"]["signer_key_id"].as_str().expect("signer_key_id");
+    let receipt_path = state_root.join("rising-tide").join("receipts").join(format!("{receipt_blake3}.preserves"));
+    let original_bytes = std::fs::read(&receipt_path).expect("read original envelope");
+
+    // 1. Trailing garbage byte appended to canonical v2 envelope fails closed.
+    let mut with_trailing = original_bytes.clone();
+    with_trailing.push(0x00);
+    std::fs::write(&receipt_path, &with_trailing).expect("write trailing bytes");
+    let trailing_check = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "fresh_physical_host",
+        "--trusted-pubkey",
+        signer_pubkey,
+        "--now-unix",
+        "1100",
+        "--json",
+    ]);
+    assert!(!trailing_check.status.success(), "trailing bytes in v2 envelope must fail closed");
+
+    // 2. Bit-flipped wire byte fails closed.
+    let mut bit_flipped = original_bytes.clone();
+    let idx = bit_flipped.len() / 2;
+    bit_flipped[idx] ^= 0xff;
+    std::fs::write(&receipt_path, &bit_flipped).expect("write bit-flipped envelope");
+    let flipped_check = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        state_str,
+        "--trusted-pubkey",
+        signer_pubkey,
+        "--now-unix",
+        "1100",
+        "--json",
+    ]);
+    assert!(!flipped_check.status.success(), "corrupted v2 envelope must fail closed");
+
+    // 3. Raw legacy JSON written under `.preserves` fails closed.
+    std::fs::write(&receipt_path, br#"{"schema":"aspen.rising-tide.receipt.v1"}"#).expect("write json as preserves");
+    let json_as_preserves = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        state_str,
+        "--trusted-pubkey",
+        signer_pubkey,
+        "--now-unix",
+        "1100",
+        "--json",
+    ]);
+    assert!(!json_as_preserves.status.success(), "raw JSON inside .preserves must fail closed");
+
+    // 4. Restore valid `.preserves` and drop a legacy `.json` file into `receipts/` -> fails closed.
+    std::fs::write(&receipt_path, &original_bytes).expect("restore valid envelope");
+    std::fs::write(
+        state_root.join("rising-tide").join("receipts").join("legacy.json"),
+        br#"{"schema":"aspen.rising-tide.receipt.v1"}"#,
+    )
+    .expect("write legacy json");
+    let legacy_json_check = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        state_str,
+        "--trusted-pubkey",
+        signer_pubkey,
+        "--now-unix",
+        "1100",
+        "--json",
+    ]);
+    assert!(!legacy_json_check.status.success(), "legacy .json receipt in receipts/ must fail closed");
 }

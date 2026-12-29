@@ -10,6 +10,7 @@ pub(super) fn register_sandbox(
     register_metering_primitives(engine, meter, expected_operation, allowed_hostcalls);
     register_string_primitives(engine, meter);
     register_value_primitives(engine, meter);
+    register_kamacite_v2_primitives(engine, meter);
 }
 
 /// Fuel ticks, closure charges, and the admitted hostcall.
@@ -110,6 +111,101 @@ pub(super) fn register_integer(
         meter.charge_scalar()?;
         operation(left, right).ok_or_else(integer_overflow)
     });
+}
+
+/// Metered `molten-preserves-core::kamacite_v2` primitives exposed to reviewed Steel actors.
+// r[impl molten.preserves.steel_rust_nickel_blake3_parity]
+pub(super) fn register_kamacite_v2_primitives(engine: &mut Engine, meter: &Meter) {
+    let seal_meter = meter.clone();
+    engine.register_fn(
+        PRIM_KAMACITE_SEAL_V2_HEX,
+        move |schema_id: String, domain_tag: String, preserves_text: String| -> SteelResult<String> {
+            let io_val = crate::codec::parse_text(&preserves_text)
+                .map_err(|error| sandbox_error(format!("invalid Preserves text: {error}")))?;
+            let packed = crate::codec::packed_from_iovalue(&io_val)
+                .map_err(|error| sandbox_error(format!("pack Preserves value failed: {error}")))?;
+            let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(&schema_id, &domain_tag, packed)
+                .map_err(|error| sandbox_error(format!("vein_envelope seal failed: {error}")))?;
+            let hex_wire = encode_lowercase_hex(envelope.canonical_bytes());
+            seal_meter.charge_string(hex_wire.len())?;
+            Ok(hex_wire)
+        },
+    );
+
+    let env_digest_meter = meter.clone();
+    engine.register_fn(PRIM_KAMACITE_ENVELOPE_DIGEST_V2, move |envelope_hex: String| -> SteelResult<String> {
+        let bytes = decode_strict_lowercase_hex(&envelope_hex)?;
+        let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical(
+            &bytes,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )
+        .map_err(|error| sandbox_error(format!("vein_envelope decode failed: {error}")))?;
+        let digest = envelope.envelope_digest().as_hex().to_owned();
+        env_digest_meter.charge_string(digest.len())?;
+        Ok(digest)
+    });
+
+    let payload_digest_meter = meter.clone();
+    engine.register_fn(PRIM_KAMACITE_PAYLOAD_DIGEST_V2, move |envelope_hex: String| -> SteelResult<String> {
+        let bytes = decode_strict_lowercase_hex(&envelope_hex)?;
+        let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical(
+            &bytes,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+        )
+        .map_err(|error| sandbox_error(format!("vein_envelope decode failed: {error}")))?;
+        let digest = envelope.payload_digest().as_hex().to_owned();
+        payload_digest_meter.charge_string(digest.len())?;
+        Ok(digest)
+    });
+
+    let verify_meter = meter.clone();
+    engine.register_fn(
+        PRIM_KAMACITE_VERIFY_V2_SCHEMA,
+        move |envelope_hex: String, expected_schema: String, expected_domain: String| -> SteelResult<bool> {
+            verify_meter.charge_scalar()?;
+            let bytes = decode_strict_lowercase_hex(&envelope_hex)?;
+            molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+                &bytes,
+                &expected_schema,
+                &expected_domain,
+                &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
+            )
+            .map_err(|error| sandbox_error(format!("vein_envelope verify failed: {error}")))?;
+            Ok(true)
+        },
+    );
+}
+
+fn encode_lowercase_hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
+    for &byte in bytes {
+        out.push(DIGITS[usize::from(byte >> 4)] as char);
+        out.push(DIGITS[usize::from(byte & 0x0f)] as char);
+    }
+    out
+}
+
+fn decode_strict_lowercase_hex(raw: &str) -> SteelResult<Vec<u8>> {
+    let bytes = raw.as_bytes();
+    if bytes.is_empty() || !bytes.len().is_multiple_of(2) {
+        return Err(sandbox_error("expected non-empty even-length lowercase hex wire bytes"));
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let hi = decode_lowercase_nibble(pair[0])?;
+        let lo = decode_lowercase_nibble(pair[1])?;
+        out.push((hi << 4) | lo);
+    }
+    Ok(out)
+}
+
+fn decode_lowercase_nibble(byte: u8) -> SteelResult<u8> {
+    match byte {
+        b'0'..=b'9' => Ok(byte - b'0'),
+        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        _ => Err(sandbox_error("non-canonical hex character (lowercase 0-9a-f required)")),
+    }
 }
 
 pub(super) fn finish_value(input: FinishInput<'_>) -> Result<PreservesValue> {

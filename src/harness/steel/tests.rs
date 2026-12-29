@@ -252,3 +252,175 @@ fn deeply_nested_source_is_rejected_without_using_the_callers_stack() {
     let quoted = format!(r#"(define (main input) (string-append input "{}"))"#, "(".repeat(500));
     assert!(run(&quoted).outcome.is_ok(), "brackets inside string literals do not count");
 }
+
+// r[verify molten.preserves.steel_rust_nickel_blake3_parity]
+#[test]
+fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_and_blake3_digests() {
+    use molten_preserves_core::kamacite_v2::VeinEnvelope;
+    use molten_preserves_core::model::PackedValue;
+    use molten_preserves_core::model::collections::PackedDictionary;
+
+    // Cross-language golden corpus representing Kamacite Nickel-authored contract fixtures
+    // (note unsorted dictionary keys in the Preserves/Nickel text form to prove canonical sorting!).
+    struct GoldenFixture {
+        name: &'static str,
+        schema_id: &'static str,
+        domain_tag: &'static str,
+        kamacite_preserves_text: &'static str,
+        rust_payload: fn() -> PackedValue,
+    }
+
+    fn world_receipt_payload() -> PackedValue {
+        let mut dict = PackedDictionary::new();
+        dict.insert(PackedValue::symbol("zeta"), PackedValue::from(2_u64));
+        dict.insert(PackedValue::symbol("alpha"), PackedValue::string("canonical"));
+        PackedValue::symbol_record("world-receipt", vec![
+            PackedValue::string("aspen.world.receipt.v2"),
+            PackedValue::Dictionary(dict),
+            PackedValue::Boolean(true),
+        ])
+    }
+
+    fn rising_tide_fixture_payload() -> PackedValue {
+        let mut meta = PackedDictionary::new();
+        meta.insert(PackedValue::symbol("repo"), PackedValue::string("Aspen"));
+        meta.insert(PackedValue::symbol("host"), PackedValue::string("aspen1"));
+        meta.insert(PackedValue::symbol("arch"), PackedValue::string("x86_64-linux"));
+        PackedValue::symbol_record("kamacite-rising-tide-fixture", vec![
+            PackedValue::Dictionary(meta),
+            PackedValue::from(1_700_000_000_u64),
+            PackedValue::Sequence(vec![PackedValue::string("no-ambient-clock")]),
+        ])
+    }
+
+    fn mantle_lease_fixture_payload() -> PackedValue {
+        PackedValue::symbol_record("kamacite-mantle-lease-fixture", vec![
+            PackedValue::string("lease-golden-1"),
+            PackedValue::string("britton-desktop"),
+            PackedValue::Sequence(vec![
+                PackedValue::string("/nix/store/aaa-toolchain"),
+                PackedValue::string("/nix/store/bbb-world"),
+            ]),
+            PackedValue::from(1_000_u64),
+            PackedValue::from(6_000_u64),
+        ])
+    }
+
+    let corpus = [
+        GoldenFixture {
+            name: "world-receipt-unsorted-dict",
+            schema_id: "aspen.world.receipt.v2",
+            domain_tag: "aspen.world-receipt.envelope.v2",
+            kamacite_preserves_text: r#"<world-receipt "aspen.world.receipt.v2" {zeta: 2, alpha: "canonical"} #t>"#,
+            rust_payload: world_receipt_payload,
+        },
+        GoldenFixture {
+            name: "rising-tide-fixture",
+            schema_id: "aspen.rising-tide.receipt.v1",
+            domain_tag: "aspen.rising-tide.envelope.v2",
+            kamacite_preserves_text: r#"<kamacite-rising-tide-fixture {repo: "Aspen", host: "aspen1", arch: "x86_64-linux"} 1700000000 ["no-ambient-clock"]>"#,
+            rust_payload: rising_tide_fixture_payload,
+        },
+        GoldenFixture {
+            name: "mantle-lease-fixture",
+            schema_id: "aspen.mantle.gc-lease.v1",
+            domain_tag: "aspen.mantle-coord.envelope.v2",
+            kamacite_preserves_text: r#"<kamacite-mantle-lease-fixture "lease-golden-1" "britton-desktop" ["/nix/store/aaa-toolchain" "/nix/store/bbb-world"] 1000 6000>"#,
+            rust_payload: mantle_lease_fixture_payload,
+        },
+    ];
+
+    for fixture in corpus {
+        // 1. Rust `#![no_std]` kernel (`molten-preserves-core`).
+        let rust_env = VeinEnvelope::seal(fixture.schema_id, fixture.domain_tag, (fixture.rust_payload)())
+            .expect("rust core seal");
+        let expected_wire_hex: String = rust_env.canonical_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let expected_env_digest = rust_env.envelope_digest().as_hex();
+        let expected_payload_digest = rust_env.payload_digest().as_hex();
+
+        // 2. Engine shell bridge (`molten-engine-shell::SteelOrchestrationRecord`).
+        let shell_env = molten_engine_shell::SteelOrchestrationRecord::seal_kamacite_v2_preserves_text(
+            fixture.schema_id,
+            fixture.domain_tag,
+            fixture.kamacite_preserves_text,
+        )
+        .expect("engine-shell seal");
+        assert_eq!(shell_env.canonical_bytes, rust_env.canonical_bytes(), "{}: engine-shell bytes", fixture.name);
+        assert_eq!(
+            shell_env.envelope_digest.as_hex(),
+            expected_env_digest,
+            "{}: engine-shell env digest",
+            fixture.name
+        );
+        assert_eq!(
+            shell_env.payload_digest.as_hex(),
+            expected_payload_digest,
+            "{}: engine-shell payload digest",
+            fixture.name
+        );
+
+        // 3. Sandboxed Steel Scheme VM executing metered Kamacite v2 primitives.
+        let steel_source = format!(
+            r#"
+            (define (main input)
+              (if (kamacite-verify-v2-schema
+                    (kamacite-seal-v2-hex "{schema}" "{domain}" "{text}")
+                    "{schema}"
+                    "{domain}")
+                  (string-append
+                    (kamacite-seal-v2-hex "{schema}" "{domain}" "{text}")
+                    (string-append "|"
+                      (string-append
+                        (kamacite-envelope-digest-v2 (kamacite-seal-v2-hex "{schema}" "{domain}" "{text}"))
+                        (string-append "|"
+                          (kamacite-payload-digest-v2 (kamacite-seal-v2-hex "{schema}" "{domain}" "{text}"))))))
+                  "deny"))
+            "#,
+            schema = escape_steel_string(fixture.schema_id),
+            domain = escape_steel_string(fixture.domain_tag),
+            text = escape_steel_string(fixture.kamacite_preserves_text),
+        );
+        let first = run(&steel_source);
+        let second = run(&steel_source);
+        assert_eq!(first.meter, second.meter, "{}: deterministic metering", fixture.name);
+        let raw_output = first.outcome.expect("steel kamacite script succeeds");
+        let inner = raw_output.trim_matches('"');
+        let parts: Vec<&str> = inner.split('|').collect();
+        assert_eq!(parts.len(), 3, "{}: expected wire|env_digest|payload_digest, got {raw_output}", fixture.name);
+        assert_eq!(
+            parts[0], expected_wire_hex,
+            "{}: Steel vs Rust packed Preserves bytes must be bit-identical",
+            fixture.name
+        );
+        assert_eq!(parts[1], expected_env_digest, "{}: Steel vs Rust envelope BLAKE3 digest must match", fixture.name);
+        assert_eq!(
+            parts[2], expected_payload_digest,
+            "{}: Steel vs Rust payload BLAKE3 digest must match",
+            fixture.name
+        );
+        assert_eq!(parts[1].len(), 64);
+        assert!(parts[1].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+
+        // 4. Planted negatives in Steel VM: trailing byte, uppercase hex, wrong schema fail closed.
+        let trailing_script =
+            format!(r#"(define (main input) (kamacite-envelope-digest-v2 "{}00"))"#, expected_wire_hex);
+        assert!(run(&trailing_script).outcome.is_err(), "{}: trailing byte must fail closed in Steel", fixture.name);
+
+        let upper_script = format!(
+            r#"(define (main input) (kamacite-envelope-digest-v2 "{}"))"#,
+            expected_wire_hex.to_ascii_uppercase()
+        );
+        assert!(run(&upper_script).outcome.is_err(), "{}: uppercase hex must fail closed in Steel", fixture.name);
+
+        let wrong_schema_script = format!(
+            r#"(define (main input) (if (kamacite-verify-v2-schema "{}" "aspen.wrong.schema" "{}") "ok" "no"))"#,
+            expected_wire_hex,
+            escape_steel_string(fixture.domain_tag)
+        );
+        assert!(
+            run(&wrong_schema_script).outcome.is_err(),
+            "{}: wrong schema must fail closed in Steel",
+            fixture.name
+        );
+    }
+}

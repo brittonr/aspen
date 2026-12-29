@@ -14,12 +14,16 @@ pub const MOLTEN_CLI_CONTRACT_SCHEMA: &str = "molten.cli-contract.v1";
 /// Default repository-relative path for the checked-in locked CLI contract manifest.
 pub const DEFAULT_CONTRACT_PATH: &str = "contracts/molten-cli-contract.v1.json";
 
-/// Honest current JSON wire encoding emitted by `molten` / `aspen` CLI surfaces prior to Kamacite
-/// `t1`-`t3`/`t5` migration onto `kamacite-preserves-packed-canonical-v2`.
+/// Canonical Kamacite Preserves v2 binary `vein_envelope` wire encoding.
+pub const KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING: &str =
+    molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
+
+/// Honest legacy JSON wire encoding emitted by surfaces not yet migrated onto
+/// `kamacite-preserves-packed-canonical-v2`.
 pub const CURRENT_JSON_ENVELOPE_ENCODING: &str = "legacy-json-v1";
 
 /// Honest current Preserves text encoding emitted by `molten fabric-time` prior to Kamacite
-/// `t1`/`t2` migration onto `kamacite-preserves-packed-canonical-v2`.
+/// `molten-fabric-time` migration onto `kamacite-preserves-packed-canonical-v2`.
 pub const CURRENT_PRESERVES_TEXT_ENCODING: &str = "preserves-text-v1";
 
 /// Domain separator used when computing `contract_blake3` over the canonical payload JSON bytes.
@@ -156,18 +160,19 @@ pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
     Ok(MoltenCliContract {
         schema: String::from(MOLTEN_CLI_CONTRACT_SCHEMA),
         contract_version: 1,
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         hash_algorithm: String::from("blake3"),
         contract_blake3,
         non_claims: vec![
             String::from(
-                "rising-tide, mantle-coord, and source-gate-trust currently emit legacy-json-v1 serde JSON; \
-                 this contract does NOT claim kamacite-preserves-packed-canonical-v2 wire encoding until \
-                 Kamacite tasks t1, t2, t3, and t5 land",
+                "rising-tide receipts, mantle-coord leases/fences/receipts/replays, and source-gate-trust v2 \
+                 envelopes emit kamacite-preserves-packed-canonical-v2 vein_envelope wire records; CLI --json \
+                 stdout remains a lossless operator-inspection projection whose digests cover canonical Preserves bytes",
             ),
             String::from(
-                "fabric-time currently emits preserves-text-v1 records; this contract does NOT claim \
-                 kamacite-preserves-packed-canonical-v2 framing until Kamacite tasks t1 and t2 land",
+                "fabric-time currently emits preserves-text-v1 records and does NOT claim \
+                 kamacite-preserves-packed-canonical-v2 framing yet; node-runtime-ops receipts and legacy-audit \
+                 source-gate-trust.json remain legacy-json-v1",
             ),
         ],
         payload,

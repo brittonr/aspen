@@ -5,7 +5,6 @@ use super::RISING_TIDE_RECEIPT_SCHEMA;
 use super::RISING_TIDE_RECEIPT_SIGNING_DOMAIN;
 use super::RisingTideError;
 use super::crypto::encode_hex;
-use super::crypto::parse_verifying_key_id;
 use super::crypto::push_len_prefixed_str;
 use super::crypto::push_opt_str;
 use super::crypto::push_str_slice;
@@ -246,15 +245,6 @@ impl RisingTideReceipt {
         let signature = ed25519_dalek::Signer::sign(signing_key, &payload);
         self.signature_hex = encode_hex(&signature.to_bytes());
         Ok(())
-    }
-
-    /// Validates receipt fields and strictly verifies the Ed25519 signature against the public key
-    /// encoded in `signer_key_id`.
-    pub fn verify_signature(&self) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
-        self.validate_fields()?;
-        let verifying_key = parse_verifying_key_id(&self.signer_key_id)?;
-        verify_ed25519_strict(&verifying_key, &self.canonical_signing_payload(), &self.signature_hex)?;
-        Ok(verifying_key)
     }
 
     /// Validates receipt fields, confirms `signer_key_id` matches `expected_key` in constant time,

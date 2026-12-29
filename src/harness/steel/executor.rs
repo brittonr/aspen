@@ -107,6 +107,10 @@ const PRIM_SUBTRACT: &str = "molten-prim-subtract";
 const PRIM_MULTIPLY: &str = "molten-prim-multiply";
 const PRIM_INTEGER_EQUAL: &str = "molten-prim-integer-equal";
 const PRIM_LESS: &str = "molten-prim-less";
+const PRIM_KAMACITE_SEAL_V2_HEX: &str = "molten-prim-kamacite-seal-v2-hex";
+const PRIM_KAMACITE_ENVELOPE_DIGEST_V2: &str = "molten-prim-kamacite-envelope-digest-v2";
+const PRIM_KAMACITE_PAYLOAD_DIGEST_V2: &str = "molten-prim-kamacite-payload-digest-v2";
+const PRIM_KAMACITE_VERIFY_V2_SCHEMA: &str = "molten-prim-kamacite-verify-v2-schema";
 /// The complete set of names a reviewed script may reference besides its own bindings, each mapped
 /// to the private global it is registered under. Steel's compiler never recognizes a private name
 /// as a built-in, so every call (including `(+ local 1)`) reaches the metered, overflow-checked
@@ -124,6 +128,10 @@ const STEEL_PRIMITIVES: &[(&str, &str)] = &[
     ("*", PRIM_MULTIPLY),
     ("=", PRIM_INTEGER_EQUAL),
     ("<", PRIM_LESS),
+    ("kamacite-seal-v2-hex", PRIM_KAMACITE_SEAL_V2_HEX),
+    ("kamacite-envelope-digest-v2", PRIM_KAMACITE_ENVELOPE_DIGEST_V2),
+    ("kamacite-payload-digest-v2", PRIM_KAMACITE_PAYLOAD_DIGEST_V2),
+    ("kamacite-verify-v2-schema", PRIM_KAMACITE_VERIFY_V2_SCHEMA),
 ];
 
 const _: () = assert!(STEEL_MAX_DEFINITIONS <= 1_024);

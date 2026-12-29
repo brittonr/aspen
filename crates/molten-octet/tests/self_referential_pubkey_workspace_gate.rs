@@ -10,27 +10,57 @@ use molten_octet::SELF_REFERENTIAL_PUBKEY_VERIFY_RULE;
 use molten_octet::SelfReferentialPubkeyFinding;
 use molten_octet::scan_directory_for_self_referential_pubkey;
 
-/// Pre-existing offenders in `crates/` and `src/` ratcheted down to zero as Wave 2 migrates legacy
-/// callers onto `PinnedTrustRoot` + `noble_admit_core`.
+/// Pre-existing offenders in `crates/` and `src/` ratcheted down to zero.
 ///
 /// Format: `"(file, symbol)"`. Any finding NOT in this set fails CI; any entry in this set that no
-/// longer fires ALSO fails CI so the baseline can only shrink, never stay stale.
-const RATCHETED_PREEXISTING_OFFENDERS: &[(&str, &str)] = &[(
-    "crates/molten-evidence-proof-core/src/rising_tide/receipt.rs",
-    "RisingTideReceipt::verify_signature",
-)];
+/// longer fires ALSO fails CI so the baseline can only stay at zero.
+const RATCHETED_PREEXISTING_OFFENDERS: &[(&str, &str)] = &[];
+
+const REQUIRE_WORKSPACE_GATE_ENV: &str = "MOLTEN_REQUIRE_WORKSPACE_GATE";
+
+fn open_workspace_dir(
+    path: &std::path::Path,
+    label: &str,
+    require_gate: bool,
+) -> Result<Option<cap_std::fs::Dir>, String> {
+    match cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()) {
+        Ok(dir) => Ok(Some(dir)),
+        Err(error) if require_gate => Err(format!(
+            "{REQUIRE_WORKSPACE_GATE_ENV}=1 requires full workspace access, but failed to open `{label}` at `{}`: {error}",
+            path.display()
+        )),
+        Err(_) => Ok(None),
+    }
+}
+
+#[test]
+fn workspace_gate_fails_closed_when_required_and_directory_cannot_be_opened() {
+    let missing = PathBuf::from("/nonexistent-molten-workspace-gate-probe-dir");
+    assert!(
+        open_workspace_dir(&missing, "crates", false)
+            .expect("non-required mode skips missing dir")
+            .is_none(),
+        "without {REQUIRE_WORKSPACE_GATE_ENV}=1, missing dir returns None"
+    );
+    let err = open_workspace_dir(&missing, "crates", true)
+        .expect_err("with MOLTEN_REQUIRE_WORKSPACE_GATE=1, missing dir must fail closed");
+    assert!(err.contains(REQUIRE_WORKSPACE_GATE_ENV), "diagnostic must name env var: {err}");
+}
 
 #[test]
 fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.join("../..");
-    let Ok(crates_dir) =
-        cap_std::fs::Dir::open_ambient_dir(workspace_root.join("crates"), cap_std::ambient_authority())
+    let require_gate = std::env::var(REQUIRE_WORKSPACE_GATE_ENV).as_deref() == Ok("1");
+    let Some(crates_dir) =
+        open_workspace_dir(&workspace_root.join("crates"), "crates", require_gate).expect("open workspace crates/ dir")
     else {
-        // Sandboxed single-crate Nix builds only mount `crates/molten-octet`.
+        // Sandboxed single-crate Nix builds without MOLTEN_REQUIRE_WORKSPACE_GATE=1 only mount
+        // `crates/molten-octet`.
         return;
     };
-    let Ok(src_dir) = cap_std::fs::Dir::open_ambient_dir(workspace_root.join("src"), cap_std::ambient_authority())
+    let Some(src_dir) =
+        open_workspace_dir(&workspace_root.join("src"), "src", require_gate).expect("open workspace src/ dir")
     else {
         return;
     };

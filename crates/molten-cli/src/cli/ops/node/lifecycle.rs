@@ -7,6 +7,8 @@ mod stdio;
 
 use self::evidence::*;
 pub(crate) use self::mantle::seal_mantle_trust;
+pub(crate) use self::mantle::verify_mantle_trust;
+pub use self::mantle::verify_mantle_trust_file_with_roots;
 pub(crate) use self::run::init;
 pub(crate) use self::run::run;
 pub(crate) use self::run::run_loop;

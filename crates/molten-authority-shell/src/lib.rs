@@ -5,6 +5,7 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod hot_reload;
+pub mod noble_admit;
 pub mod nominal;
 pub mod nonce_store;
 #[cfg(test)]
