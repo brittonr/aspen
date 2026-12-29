@@ -10,7 +10,7 @@ pub(in super::super) async fn run(
     run_directory: std::path::PathBuf,
     mode: ChildMode,
 ) -> crate::failures::Result<()> {
-    let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret_byte(&node_id)?).await;
+    let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret_byte(&node_id)?).await?;
     write_value(&endpoint_path(&run_directory, &node_id), &listener.handoff().value)?;
     wait_for_nodes(&run_directory, "endpoint")?;
     let endpoints = read_endpoints(&run_directory)?;

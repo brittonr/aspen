@@ -45,6 +45,20 @@ impl EndpointCapability {
         })
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub(crate) fn from_fixture_secret_bytes(secret_bytes: [u8; IROH_SECRET_KEY_BYTES], capability_ref: &str) -> Self {
+        let canonical_ref = if molten_preserves_shell::validate_content_ref(capability_ref).is_ok() {
+            capability_ref.to_owned()
+        } else {
+            format!("blake3:{}", blake3::hash(capability_ref.as_bytes()).to_hex())
+        };
+        Self {
+            secret_key: iroh::SecretKey::from_bytes(&secret_bytes),
+            capability_ref: canonical_ref,
+            unicast_bind: None,
+        }
+    }
+
     pub fn capability_ref(&self) -> &str {
         &self.capability_ref
     }

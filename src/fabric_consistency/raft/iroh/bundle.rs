@@ -28,7 +28,7 @@ async fn concrete_port_assembly_denies_substitution_then_executes_bound_startup(
     let group = super::tests::active_group();
     let mut replica_state = super::tests::started_state(&group, super::tests::NODE_A);
     assert_eq!(replica_state.profile.service_generation, ASSEMBLY_GENERATION);
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let canonical_time = crate::fabric_time::tests::live_profile().profile;
     let refs = AssemblyRefs::new(canonical_time.profile_ref.clone());

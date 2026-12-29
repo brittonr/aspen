@@ -22,13 +22,16 @@ use molten_core::fabric_transport::HybridPqIssue;
 use molten_core::fabric_transport::HybridPqNonClaim;
 use molten_core::fabric_transport::HybridPqSessionKeyInput;
 use molten_core::fabric_transport::HybridPqTranscriptInput;
+use molten_core::fabric_transport::Nld1BundleReplayVerifierPort;
 use molten_core::fabric_transport::NpkgV3BundleDescriptor;
-use molten_core::fabric_transport::TARGET_NLD1_REPLAY_BUDGET_US;
+pub use molten_core::fabric_transport::VerifiedHybridPqSignatures;
+pub use molten_core::fabric_transport::VerifiedNpkgV3Bundle;
 use molten_core::fabric_transport::compute_hybrid_pq_transcript_ref;
 use molten_core::fabric_transport::compute_npkg_v3_blake3_ref;
 use molten_core::fabric_transport::derive_directional_hybrid_pq_keys;
 use molten_core::fabric_transport::derive_hybrid_pq_session_key;
 use molten_core::fabric_transport::validate_hybrid_pq_handshake;
+use molten_core::fabric_transport::validate_hybrid_pq_suite_id;
 use molten_core::fabric_transport::validate_npkg_v3_crypto_bundle;
 use molten_preserves_core::identity::domain_ref;
 
@@ -79,21 +82,18 @@ pub struct MeshNpkgV3BundleEnvelope {
     pub nld1_proof_bytes: Vec<u8>,
 }
 
-/// Result returned by an in-process `#![no_std]` `NoStdLeanKernel` (`NLD1`) replay port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MeshNld1ReplayResult {
-    pub is_verified: bool,
-    pub elapsed_us: u64,
-}
-
 /// Port for in-process `#![no_std]` `NoStdLeanKernel` (`NLD1`) proof replay.
+///
+/// Returning `Ok(elapsed_us)` attests that the `NLD1` proof stream replayed cleanly against
+/// `bundle_bytes` and `expected_lean_kernel_digest_ref`. Any replay failure MUST return
+/// `Err(HybridPqIssue)` (typically [`HybridPqIssue::Nld1ReplayFailed`]).
 pub trait MeshNld1VerifierPort {
     fn replay_nld1_proof(
         &self,
         bundle_bytes: &[u8],
         nld1_proof_bytes: &[u8],
         expected_lean_kernel_digest_ref: &str,
-    ) -> MeshNld1ReplayResult;
+    ) -> Result<u64, HybridPqIssue>;
 }
 
 /// Wire material exchanged between two `IrohPeerMesh` (`molten/mesh-pool/2`) peers during hybrid
@@ -116,48 +116,37 @@ pub struct MeshHybridPqWireExchange {
     pub remote_claimed_transcript_ref: String,
 }
 
-/// Typed proof binding verified `ML-DSA-87` peer and `LMS/HSS` root signature digests (replaces
-/// raw caller-asserted booleans; signature verification failures MUST return `Err(HybridPqIssue)`
-/// directly from [`MeshHybridPqCryptoPort::decapsulate_and_verify`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifiedHybridPqSignatures {
-    ml_dsa_87_sig_digest_ref: String,
-    lms_hss_sig_digest_ref: String,
-}
-
-impl VerifiedHybridPqSignatures {
-    /// Construct a typed signature verification proof bound to the exact wire signature bytes
-    /// verified by the `.npkg v3` crypto port.
-    ///
-    /// # Errors
-    /// Returns [`HybridPqIssue::MalformedMlDsa87Signature`] or
-    /// [`HybridPqIssue::MalformedLmsHssSignature`] if either signature slice is empty.
-    pub fn from_verified_bytes(ml_dsa_87_signature: &[u8], lms_hss_signature: &[u8]) -> Result<Self, HybridPqIssue> {
-        if ml_dsa_87_signature.is_empty() {
-            return Err(HybridPqIssue::MalformedMlDsa87Signature);
-        }
-        if lms_hss_signature.is_empty() {
-            return Err(HybridPqIssue::MalformedLmsHssSignature);
-        }
-        Ok(Self {
-            ml_dsa_87_sig_digest_ref: compute_npkg_v3_blake3_ref(ml_dsa_87_signature),
-            lms_hss_sig_digest_ref: compute_npkg_v3_blake3_ref(lms_hss_signature),
-        })
-    }
-
-    #[must_use]
-    pub fn ml_dsa_87_sig_digest_ref(&self) -> &str {
-        &self.ml_dsa_87_sig_digest_ref
-    }
-
-    #[must_use]
-    pub fn lms_hss_sig_digest_ref(&self) -> &str {
-        &self.lms_hss_sig_digest_ref
-    }
-}
-
-/// Externally verified PQ KEM shared secrets and typed signature proof supplied by an admitted
-/// `.npkg v3` crypto provider.
+/// Externally verified PQ KEM shared secrets and non-constructible [`VerifiedHybridPqSignatures`]
+/// proof witness supplied by an admitted `.npkg v3` crypto provider.
+///
+/// Callers cannot forge `verified_signatures` without going through
+/// [`molten_core::fabric_transport::verify_hybrid_pq_signatures`]:
+///
+/// ```compile_fail,E0451
+/// use molten_transport_fabric::hybrid_pq_mesh::{
+///     MeshVerifiedPqSecrets, RedactedMeshKey32, VerifiedHybridPqSignatures,
+/// };
+///
+/// let _forged = MeshVerifiedPqSecrets {
+///     x25519_shared_secret: RedactedMeshKey32::from_bytes([1_u8; 32]),
+///     ml_kem_1024_shared_secret: RedactedMeshKey32::from_bytes([2_u8; 32]),
+///     verified_signatures: VerifiedHybridPqSignatures {
+///         ml_dsa_87_signature_bytes: 4_627,
+///         lms_hss_signature_bytes: 2_048,
+///         ml_dsa_87_sig_digest_ref: String::new(),
+///         lms_hss_sig_digest_ref: String::new(),
+///         transcript_ref: String::new(),
+///         bundle_proof_ref: String::new(),
+///         _private: (),
+///     },
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use molten_transport_fabric::hybrid_pq_mesh::VerifiedHybridPqSignatures;
+///
+/// let _ = VerifiedHybridPqSignatures::from_verified_bytes(b"fake", b"fake");
+/// ```
 pub struct MeshVerifiedPqSecrets {
     pub x25519_shared_secret: RedactedMeshKey32,
     pub ml_kem_1024_shared_secret: RedactedMeshKey32,
@@ -168,7 +157,7 @@ pub struct MeshVerifiedPqSecrets {
 pub trait MeshHybridPqCryptoPort {
     fn decapsulate_and_verify(
         &self,
-        admitted_bundle: &NpkgV3BundleDescriptor,
+        admitted_bundle: &VerifiedNpkgV3Bundle,
         exchange: &MeshHybridPqWireExchange,
         computed_transcript_ref: &str,
     ) -> Result<MeshVerifiedPqSecrets, HybridPqIssue>;
@@ -193,12 +182,28 @@ pub struct HybridPqDenialReceipt {
     pub value: preserves::IOValue,
 }
 
+struct MeshEnvelopeReplayAdapter<'a> {
+    verifier: &'a dyn MeshNld1VerifierPort,
+    bundle_bytes: &'a [u8],
+    nld1_proof_bytes: &'a [u8],
+}
+
+impl Nld1BundleReplayVerifierPort for MeshEnvelopeReplayAdapter<'_> {
+    fn verify_nld1_replay(
+        &self,
+        _bundle: &NpkgV3BundleDescriptor,
+        expected_lean_kernel_digest_ref: &str,
+    ) -> Result<u64, HybridPqIssue> {
+        self.verifier
+            .replay_nld1_proof(self.bundle_bytes, self.nld1_proof_bytes, expected_lean_kernel_digest_ref)
+    }
+}
+
 /// Fail-closed `.npkg v3` hybrid PQ session gate wired onto `IrohPeerMesh` (`molten/mesh-pool/2`).
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 #[derive(Debug, Clone)]
 pub struct HybridPqMeshSessionGate {
-    admitted_bundle: NpkgV3BundleDescriptor,
-    expected_lean_kernel_digest_ref: String,
+    admitted_bundle: VerifiedNpkgV3Bundle,
     lms_leaf_high_water: BTreeMap<String, u64>,
 }
 
@@ -242,27 +247,29 @@ impl HybridPqMeshSessionGate {
             )));
         }
 
-        let replay = verifier.replay_nld1_proof(
-            &envelope.bundle_bytes,
-            &envelope.nld1_proof_bytes,
-            expected_lean_kernel_digest_ref,
-        );
-        let mut verified_descriptor = envelope.descriptor.clone();
-        verified_descriptor.is_nld1_replay_verified = replay.is_verified;
-        verified_descriptor.replay_elapsed_us = replay.elapsed_us;
-        validate_npkg_v3_crypto_bundle(&verified_descriptor, expected_lean_kernel_digest_ref)
-            .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
+        let adapter = MeshEnvelopeReplayAdapter {
+            verifier,
+            bundle_bytes: &envelope.bundle_bytes,
+            nld1_proof_bytes: &envelope.nld1_proof_bytes,
+        };
+        let admitted_bundle =
+            validate_npkg_v3_crypto_bundle(&envelope.descriptor, expected_lean_kernel_digest_ref, &adapter)
+                .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
 
         Ok(Self {
-            admitted_bundle: verified_descriptor,
-            expected_lean_kernel_digest_ref: expected_lean_kernel_digest_ref.to_owned(),
+            admitted_bundle,
             lms_leaf_high_water: BTreeMap::new(),
         })
     }
 
     #[must_use]
-    pub const fn admitted_bundle(&self) -> &NpkgV3BundleDescriptor {
+    pub const fn verified_bundle(&self) -> &VerifiedNpkgV3Bundle {
         &self.admitted_bundle
+    }
+
+    #[must_use]
+    pub const fn admitted_bundle(&self) -> &NpkgV3BundleDescriptor {
+        self.admitted_bundle.descriptor()
     }
 
     /// Negotiate a hybrid PQ session on `molten/mesh-pool/2`, refusing classical / `ML-KEM-768`
@@ -278,7 +285,9 @@ impl HybridPqMeshSessionGate {
         exchange: &MeshHybridPqWireExchange,
         is_initiator: bool,
     ) -> Result<AdmittedMeshHybridPqSession, Box<HybridPqDenialReceipt>> {
-        self.reject_non_canonical_suite_early(exchange)?;
+        validate_hybrid_pq_suite_id(&exchange.offered_suite_id)
+            .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
+        let bundle_proof_ref = &self.admitted_bundle.descriptor().proof_digest_ref;
         let transcript_ref = compute_hybrid_pq_transcript_ref(&HybridPqTranscriptInput {
             suite_id: &exchange.offered_suite_id,
             protocol_alpn: &exchange.protocol_alpn,
@@ -288,7 +297,7 @@ impl HybridPqMeshSessionGate {
             initiator_x25519_public_key: &exchange.initiator_x25519_public_key,
             responder_x25519_public_key: &exchange.responder_x25519_public_key,
             ml_kem_1024_ciphertext: &exchange.ml_kem_1024_ciphertext,
-            bundle_proof_ref: &self.admitted_bundle.proof_digest_ref,
+            bundle_proof_ref,
         })
         .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
 
@@ -325,21 +334,17 @@ impl HybridPqMeshSessionGate {
             remote_endpoint_id: remote_ep.clone(),
             x25519_key_share_bytes: exchange.responder_x25519_public_key.len() as u64,
             ml_kem_1024_ciphertext_bytes: exchange.ml_kem_1024_ciphertext.len() as u64,
-            ml_dsa_87_signature_bytes: exchange.ml_dsa_87_peer_signature.len() as u64,
-            lms_hss_signature_bytes: exchange.lms_hss_root_signature.len() as u64,
-            is_ml_dsa_87_verified: true,
-            is_lms_hss_verified: true,
+            verified_signatures: secrets.verified_signatures,
             lms_hss_leaf_index: exchange.lms_hss_leaf_index,
             lms_hss_previous_leaf_index: previous_leaf,
             lms_hss_max_leaves: exchange.lms_hss_max_leaves,
             local_transcript_ref: transcript_ref.clone(),
             remote_transcript_ref: exchange.remote_claimed_transcript_ref.clone(),
-            bundle_proof_ref: self.admitted_bundle.proof_digest_ref.clone(),
+            bundle_proof_ref: bundle_proof_ref.clone(),
         };
 
-        let receipt =
-            validate_hybrid_pq_handshake(&offer, &self.admitted_bundle, &self.expected_lean_kernel_digest_ref)
-                .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
+        let receipt = validate_hybrid_pq_handshake(&offer, &self.admitted_bundle)
+            .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
 
         let master = RedactedMeshKey32::from_bytes(
             derive_hybrid_pq_session_key(&HybridPqSessionKeyInput {
@@ -350,7 +355,7 @@ impl HybridPqMeshSessionGate {
                 protocol_alpn: HYBRID_PQ_REQUIRED_ALPN,
                 protocol_version: exchange.protocol_version,
                 transcript_ref: &transcript_ref,
-                bundle_proof_ref: &self.admitted_bundle.proof_digest_ref,
+                bundle_proof_ref,
             })
             .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,
         );
@@ -379,33 +384,8 @@ impl HybridPqMeshSessionGate {
             receipt_value,
             tx_key: RedactedMeshKey32::from_bytes(tx_bytes),
             rx_key: RedactedMeshKey32::from_bytes(rx_bytes),
-            replay_within_target_1500us: self.admitted_bundle.replay_elapsed_us <= TARGET_NLD1_REPLAY_BUDGET_US,
+            replay_within_target_1500us: self.admitted_bundle.within_target_replay_budget(),
         })
-    }
-
-    fn reject_non_canonical_suite_early(
-        &self,
-        exchange: &MeshHybridPqWireExchange,
-    ) -> Result<(), Box<HybridPqDenialReceipt>> {
-        if exchange.offered_suite_id == HYBRID_PQ_SUITE_ID {
-            return Ok(());
-        }
-        let lower = exchange.offered_suite_id.to_ascii_lowercase();
-        let issue = if lower.contains("classical")
-            || lower.contains("x25519-only")
-            || lower.contains("ed25519-only")
-            || lower.contains("mlkem768")
-            || lower.contains("ml-kem-768")
-            || lower.contains("mlkem512")
-            || lower.contains("ml-kem-512")
-            || lower.contains("mldsa65")
-            || lower.contains("ml-dsa-65")
-        {
-            HybridPqIssue::ClassicalOrDowngradeSuiteRejected
-        } else {
-            HybridPqIssue::UnknownSuiteRejected
-        };
-        Err(Box::new(build_hybrid_pq_denial(issue, issue.code())))
     }
 }
 

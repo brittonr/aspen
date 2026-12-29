@@ -90,9 +90,9 @@ fn command_bytes(request_ref: &str, command_ref: &str) -> Vec<u8> {
 #[tokio::test]
 async fn native_cluster_adapter_projects_real_committed_chain_observations() {
     let group = super::super::tests::active_group();
-    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(17).await;
-    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(19).await;
-    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(23).await;
+    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(17).await.expect("listener a");
+    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(19).await.expect("listener b");
+    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(23).await.expect("listener c");
     let endpoints = std::collections::BTreeMap::from([
         (super::super::tests::NODE_A.to_string(), listener_a.handoff().clone()),
         (super::super::tests::NODE_B.to_string(), listener_b.handoff().clone()),

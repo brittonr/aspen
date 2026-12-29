@@ -49,7 +49,7 @@ fn ingress_config_admits_bounded_values_and_denies_zero_capacity() {
 // r[verify molten.fabric_consistency.live_service_ports]
 #[tokio::test]
 async fn ingress_shutdown_cancels_accept_and_returns_the_listener() {
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let pump = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: super::tests::test_ref("ingress-cancellation-session"),
         accept_timeout: std::time::Duration::from_secs(
@@ -76,7 +76,7 @@ async fn idle_ingress_keeps_its_delivery_budget_and_accepts_a_later_frame() {
     })
     .expect("election");
     let envelope = super::tests::sent_envelope_to(&election, NODE_B);
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let input = crate::fabric_transport::cross_process::tests::client_input_for(
         listener.handoff().clone(),
         super::tests::NODE_A,
@@ -126,7 +126,7 @@ async fn canonical_envelope_crosses_admitted_listener() {
     .expect("second election transition");
     let second_envelope = super::tests::sent_envelope_to(&second_election, NODE_B);
 
-    let mut listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let mut listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let input = crate::fabric_transport::cross_process::tests::client_input_for(endpoint, super::tests::NODE_A);
     let session_ref = input.session_ref.clone();
@@ -160,7 +160,7 @@ async fn canonical_envelope_crosses_admitted_listener() {
 // r[verify molten.fabric_consistency.live_service_ports]
 #[tokio::test]
 async fn malformed_payload_is_denied_before_transport_acknowledgement() {
-    let mut listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let mut listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let input = crate::fabric_transport::cross_process::tests::client_input(endpoint);
     let session_ref = input.session_ref.clone();

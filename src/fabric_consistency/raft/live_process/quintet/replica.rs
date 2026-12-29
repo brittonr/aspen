@@ -25,7 +25,7 @@ pub(super) async fn run(
         .ok_or_else(|| crate::failures::Failure::invalid_harness("five-voter child is outside static membership"))?;
     let peers = crate::fabric_transport::cross_process::tests::admitted_test_peers(&VOTERS);
     let listener =
-        crate::fabric_transport::cross_process::tests::listener_admitting(SECRET_BYTES[position], peers).await;
+        crate::fabric_transport::cross_process::tests::listener_admitting(SECRET_BYTES[position], peers).await?;
     write_value(&endpoint_path(&run_directory, &node_id), &listener.handoff().value)?;
     for voter in VOTERS {
         wait_for_file(&endpoint_path(&run_directory, voter))?;

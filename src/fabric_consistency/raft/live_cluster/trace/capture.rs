@@ -11,12 +11,15 @@ const MAX_PACKED_CAPTURE_BYTES: usize = 4_096;
 #[ignore = "opt-in live Raft read-index diagnostic; select explicitly with --ignored --nocapture"]
 async fn records_read_index_after_leader_change() {
     let group = super::super::tests::active_group();
-    let listener_a =
-        crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_A_SECRET_BYTE).await;
-    let listener_b =
-        crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_B_SECRET_BYTE).await;
-    let listener_c =
-        crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_C_SECRET_BYTE).await;
+    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_A_SECRET_BYTE)
+        .await
+        .expect("listener a");
+    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_B_SECRET_BYTE)
+        .await
+        .expect("listener b");
+    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(super::NODE_C_SECRET_BYTE)
+        .await
+        .expect("listener c");
     let node_a = super::super::tests::NODE_A;
     let node_b = super::super::tests::NODE_B;
     let node_c = super::super::tests::NODE_C;

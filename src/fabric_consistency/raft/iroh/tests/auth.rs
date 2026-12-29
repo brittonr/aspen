@@ -64,7 +64,7 @@ async fn close(pump: ReplicaIngressPump) {
 async fn spoofed_sender_is_denied_before_acknowledgement_and_the_matching_voter_is_delivered() {
     let envelope = node_a_envelope();
     let message = replica_message(&envelope).expect("canonical message");
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     // Node C is an admitted voter, but it authenticates as node C while naming node A as sender.
     let mut spoofer =
@@ -86,7 +86,9 @@ async fn unadmitted_endpoint_is_refused_after_its_handshake_and_ingress_continue
     let envelope = node_a_envelope();
     let message = replica_message(&envelope).expect("canonical message");
     let admitted = crate::fabric_transport::cross_process::tests::admitted_test_peers(&[super::super::tests::NODE_A]);
-    let listener = crate::fabric_transport::cross_process::tests::listener_admitting(17, admitted).await;
+    let listener = crate::fabric_transport::cross_process::tests::listener_admitting(17, admitted)
+        .await
+        .expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     // The generic test client holds a valid key and the exact descriptor, but no admission.
     let mut outsider = crate::fabric_transport::cross_process::tests::client_input(endpoint.clone());
@@ -105,7 +107,7 @@ async fn unadmitted_endpoint_is_refused_after_its_handshake_and_ingress_continue
 #[tokio::test]
 async fn failed_handshake_and_stalled_session_drop_only_their_connections() {
     let envelope = node_a_envelope();
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let accept_timeout = std::time::Duration::from_secs(POSITIVE_TIMEOUT_SECONDS);
     let session_ref = crate::fabric_transport::cross_process::tests::client_input(endpoint.clone()).session_ref;

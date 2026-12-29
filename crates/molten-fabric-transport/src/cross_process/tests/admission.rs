@@ -77,11 +77,11 @@ pub(super) fn client_input_from(endpoint: Endpoint, bind_addr: std::net::SocketA
 }
 
 /// The endpoint of a listener that has already stopped.
-pub(super) async fn stopped_peer() -> Endpoint {
-    let stopped = listener().await;
+pub(super) async fn stopped_peer() -> molten_node_host::error::Result<Endpoint> {
+    let stopped = listener().await?;
     let endpoint = stopped.handoff().clone();
     drop(stopped);
-    endpoint
+    Ok(endpoint)
 }
 
 pub(super) async fn exchange_with_live(client: &ClientEndpoint, live: &mut Listener) -> FrameEvidence {
@@ -98,8 +98,8 @@ pub(super) async fn exchange_with_live(client: &ClientEndpoint, live: &mut Liste
 #[tokio::test]
 pub(super) async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and_the_next_one_shot_rebinds_its_address()
 {
-    let stopped = stopped_peer().await;
-    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
+    let stopped = stopped_peer().await.expect("stopped peer");
+    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let started = tokio::time::Instant::now();
     let error = exchange_frame(client_input_from(stopped, fixed), PAYLOAD, STOPPED_PEER_TIMEOUT)
@@ -125,8 +125,8 @@ pub(super) async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 pub(super) async fn a_persistent_client_endpoint_dials_a_live_peer_right_after_a_stopped_one() {
-    let stopped = stopped_peer().await;
-    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
+    let stopped = stopped_peer().await.expect("stopped peer");
+    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let client = ClientEndpoint::new(fixed, client_input(stopped.clone()).capability).expect("client endpoint");
     let started = tokio::time::Instant::now();
@@ -147,7 +147,7 @@ pub(super) async fn a_persistent_client_endpoint_dials_a_live_peer_right_after_a
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 pub(super) async fn a_closed_client_endpoint_is_rebuilt_on_its_fixed_address() {
-    let mut live = listener().await;
+    let mut live = listener().await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let client = ClientEndpoint::new(fixed, client_input(live.handoff().clone()).capability).expect("client endpoint");
     exchange_with_live(&client, &mut live).await;
@@ -159,7 +159,7 @@ pub(super) async fn a_closed_client_endpoint_is_rebuilt_on_its_fixed_address() {
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 pub(super) async fn a_client_endpoint_retries_its_bind_until_the_address_is_released() {
-    let mut live = listener().await;
+    let mut live = listener().await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
     let release = tokio::spawn(async move {
@@ -175,7 +175,7 @@ pub(super) async fn a_client_endpoint_retries_its_bind_until_the_address_is_rele
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 pub(super) async fn a_client_endpoint_whose_address_stays_taken_fails_classified_within_its_timeout() {
-    let live = listener().await;
+    let live = listener().await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let _held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
     let input = client_input_from(live.handoff().clone(), fixed);
@@ -190,7 +190,7 @@ pub(super) async fn a_client_endpoint_whose_address_stays_taken_fails_classified
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 pub(super) async fn a_client_endpoint_denies_an_input_bound_to_another_address_or_capability() {
-    let live = listener().await;
+    let live = listener().await.expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let input = client_input_from(live.handoff().clone(), fixed);
     let client = ClientEndpoint::new(input.bind_addr, input.capability.clone()).expect("client");

@@ -45,7 +45,7 @@ pub(super) const OUTER_CHECKS_INDEX: usize = 3;
 pub(super) const OUTER_FIELD_COUNT: usize = 4;
 
 pub(super) fn test_profile() -> Profile {
-    crate::profile(&TransportProfile {
+    crate::canonical::fixture_profile(TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "iroh-cross-process-v1".to_string(),
         profile_ref: PROFILE_REF.to_string(),
@@ -67,7 +67,6 @@ pub(super) fn test_profile() -> Profile {
         },
         non_claims: REQUIRED_TRANSPORT_NON_CLAIMS.to_vec(),
     })
-    .expect("canonical transport profile")
 }
 
 pub(super) fn protocol() -> ProtocolDescriptor {
@@ -137,8 +136,7 @@ pub(super) fn fake_bindings() -> EndpointDescriptorBindings {
 }
 
 pub(super) fn capability(byte: u8, capability_ref: &str) -> EndpointCapability {
-    EndpointCapability::from_secret_bytes([byte; IROH_SECRET_KEY_BYTES], capability_ref.to_string())
-        .expect("endpoint capability")
+    EndpointCapability::from_fixture_secret_bytes([byte; IROH_SECRET_KEY_BYTES], capability_ref)
 }
 
 pub(super) fn bind_addr() -> std::net::SocketAddr {
@@ -209,7 +207,9 @@ pub(super) fn effect_request(
 #[cfg(test)]
 #[test]
 pub(super) fn canonical_endpoint_roundtrips_and_default_status_redacts_raw_locators() {
-    let endpoint = endpoint(&test_profile().profile, &protocol(), &fake_bindings()).expect("canonical endpoint");
+    let fixture = test_profile();
+    assert_eq!(fixture, crate::profile(&fixture.profile).expect("canonical fixture profile"));
+    let endpoint = endpoint(&fixture.profile, &protocol(), &fake_bindings()).expect("canonical endpoint");
     let parsed = parse_endpoint(&endpoint.value).expect("parsed endpoint");
     assert_eq!(parsed, endpoint);
     let handoff_text = molten_preserves_shell::to_text(&endpoint.value).expect("handoff text");

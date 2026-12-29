@@ -31,23 +31,23 @@ const CAP_PROOF: &str = "blake3:111111111111111111111111111111111111111111111111
 
 static TEST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
-fn unique_socket_path(label: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+fn unique_socket_path(label: &str) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let seq = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("molten-zt-unix-{label}-{}-{seq}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create socket temp dir");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("create socket temp dir: {e}"))?;
     let sock = dir.join("fabric.sock");
-    (dir, sock)
+    Ok((dir, sock))
 }
 
-fn current_process_peercred_and_provenance() -> (u32, u32, String, String) {
-    let (a, b) = tokio::net::UnixStream::pair().expect("tokio unix stream pair");
-    let cred = a.peer_cred().expect("kernel SO_PEERCRED");
+fn current_process_peercred_and_provenance() -> Result<(u32, u32, String, String), String> {
+    let (a, b) = tokio::net::UnixStream::pair().map_err(|e| format!("tokio unix stream pair: {e}"))?;
+    let cred = a.peer_cred().map_err(|e| format!("kernel SO_PEERCRED: {e}"))?;
     drop(b);
     let pid = std::process::id();
     let (cgroup, unit) = inspect_linux_procfs_peer_provenance(cred.uid(), cred.gid(), pid)
-        .expect("live /proc/<pid>/cgroup and /proc/<pid>/status provenance");
-    (cred.uid(), cred.gid(), cgroup, unit)
+        .map_err(|e| format!("live /proc/<pid>/cgroup and /proc/<pid>/status provenance: {e}"))?;
+    Ok((cred.uid(), cred.gid(), cgroup, unit))
 }
 
 struct VerifiedTestPidfdPort;
@@ -90,8 +90,8 @@ fn base_policy(uid: u32, cgroup: &str, unit: &str, generation: u64) -> LocalPeer
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
 #[tokio::test]
 async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
-    let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance();
-    let (dir, sock) = unique_socket_path("positive");
+    let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance().expect("peercred provenance");
+    let (dir, sock) = unique_socket_path("positive").expect("unique socket path");
     let policy = base_policy(uid, &cgroup, &unit, 11);
 
     let server = Arc::new(
@@ -140,8 +140,8 @@ async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
 #[tokio::test]
 async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() {
-    let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance();
-    let (dir, sock) = unique_socket_path("negatives");
+    let (uid, _gid, cgroup, unit) = current_process_peercred_and_provenance().expect("peercred provenance");
+    let (dir, sock) = unique_socket_path("negatives").expect("unique socket path");
 
     // 1. Loopback HTTP listener bind in Enforce mode MUST deny with exact
     //    LoopbackHttpForbiddenInEnforce.

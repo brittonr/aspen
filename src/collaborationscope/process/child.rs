@@ -69,7 +69,7 @@ async fn start_node(
         "node-b" => 103,
         _ => 107,
     };
-    let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret).await;
+    let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret).await?;
     write(&file(root, phase, node_id, "endpoint"), &listener.handoff().value)?;
     wait_nodes(root, phase, "endpoint");
     let endpoints = NODES

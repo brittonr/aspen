@@ -8,14 +8,14 @@ const VOTERS: [&str; 3] = [
 
 /// Three voters whose listeners each require a distinct peer context, each admitting the other
 /// voters' descriptor identities under its own context, as reliability `Transport::open` does.
-async fn distinct_context_listeners() -> (
+async fn distinct_context_listeners() -> crate::failures::Result<(
     std::collections::BTreeMap<String, crate::fabric_transport::Listener>,
     std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
-) {
+)> {
     let mut bound = Vec::with_capacity(VOTERS.len());
     for node in VOTERS {
         let context = super::super::tests::test_ref(&format!("distinct-peer-context-{node}"));
-        let listener = crate::fabric_transport::cross_process::tests::listener_for_peer(node, context).await;
+        let listener = crate::fabric_transport::cross_process::tests::listener_for_peer(node, context).await?;
         bound.push((node.to_string(), listener));
     }
     let mut listeners = bound.into_iter().collect::<std::collections::BTreeMap<_, _>>();
@@ -36,14 +36,14 @@ async fn distinct_context_listeners() -> (
                 .expect("admitted voter");
         }
     }
-    (listeners, endpoints)
+    Ok((listeners, endpoints))
 }
 
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 async fn voters_each_with_a_distinct_peer_context_elect_a_leader_and_refuse_an_unadmitted_identity() {
     let group = super::super::tests::active_group();
-    let (mut listeners, endpoints) = distinct_context_listeners().await;
+    let (mut listeners, endpoints) = distinct_context_listeners().await.expect("distinct context listeners");
     let [listener_a, listener_b, listener_c] = VOTERS.map(|node| listeners.remove(node).expect("voter listener"));
     let mut node_a = setup::build_node(&group, VOTERS[0], listener_a, &endpoints).await.expect("node A");
     let mut node_b = setup::build_node(&group, VOTERS[1], listener_b, &endpoints).await.expect("node B");

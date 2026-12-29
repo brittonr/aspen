@@ -168,7 +168,8 @@ async fn ports_refuse_the_raft_protocol_and_accept_their_own() {
 
     let source = Source::new(listener, crate::fabric_consistency::fastpath::shell::frame_sender)
         .expect("the fast-path listener is accepted");
-    let raft_listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let raft_listener =
+        crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let Err(error) = Source::new(raft_listener, crate::fabric_consistency::fastpath::shell::frame_sender) else {
         panic!("a Raft listener is refused as a fast-path frame source");
     };

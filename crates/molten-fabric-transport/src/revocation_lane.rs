@@ -11,8 +11,6 @@
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 
-use std::time::Instant;
-
 use molten_node_host::continuity_dataspace::ContinuityDataspaceReplica;
 use molten_node_host::observability::ObserveGrantFence;
 use molten_node_host::observability::ObservePriorityRevocationLane;
@@ -31,13 +29,19 @@ use crate::mesh_shell::PeerAdmission;
 
 const PRIORITY_LANE_CHANNEL_CAPACITY: usize = 256;
 
+/// Monotonic millisecond clock port injected into priority revocation publishing and enforcement
+/// so `<100 ms` propagation latency telemetry avoids ambient clocks in library logic.
+pub trait RevocationClockPort: Send + Sync {
+    fn now_ms(&self) -> u64;
+}
+
 /// Canonical packed Preserves revocation frame broadcast over the priority `molten/observe/1`
-/// channel along with its monotonic publish timestamp for `<100 ms` telemetry.
+/// channel along with its injected monotonic publish timestamp (in ms) for `<100 ms` telemetry.
 #[derive(Debug, Clone)]
 pub struct BroadcastPriorityRevocationFrame {
     pub wire_bytes: Vec<u8>,
     pub event_ref: String,
-    pub published_at: Instant,
+    pub published_at_ms: u64,
 }
 
 /// Typed fail-closed errors returned by [`MeshPriorityRevocationCoordinator`].
@@ -99,19 +103,23 @@ impl ObservePriorityRevocationPublisher {
     }
 
     /// Encode `directive` into strict canonical packed Preserves bytes and broadcast it on the
-    /// priority `molten/observe/1` lane, recording `Instant::now()` for `<100 ms` enforcement
+    /// priority `molten/observe/1` lane, recording `clock.now_ms()` for `<100 ms` enforcement
     /// telemetry.
     ///
     /// # Errors
     /// Returns [`RevocationLaneError::Codec`] if the directive is malformed.
     // r[impl molten.authority.midstream_observe_revocation]
-    pub fn publish_revocation(&self, directive: &PriorityRevocationDirective) -> Result<String, RevocationLaneError> {
+    pub fn publish_revocation(
+        &self,
+        directive: &PriorityRevocationDirective,
+        clock: &dyn RevocationClockPort,
+    ) -> Result<String, RevocationLaneError> {
         let (wire_bytes, event_ref) =
             encode_priority_revocation_directive(directive).map_err(RevocationLaneError::Codec)?;
         let frame = BroadcastPriorityRevocationFrame {
             wire_bytes,
             event_ref: event_ref.clone(),
-            published_at: Instant::now(),
+            published_at_ms: clock.now_ms(),
         };
         let _receivers = self.tx.send(frame);
         Ok(event_ref)
@@ -178,6 +186,7 @@ impl MeshPriorityRevocationEnforcer {
         authenticated_sender: &str,
         replica: Option<&mut ContinuityDataspaceReplica>,
         now_tick: u64,
+        clock: &dyn RevocationClockPort,
     ) -> Result<PriorityRevocationEnforcementReceipt, RevocationLaneError> {
         let frame = match self.rx.recv().await {
             Ok(frame) => frame,
@@ -194,7 +203,7 @@ impl MeshPriorityRevocationEnforcer {
 
         // 1. Validate directive & authorize revocation against Continuity dataspace BEFORE fencing
         //    transport peers so unauthorized/spoofed revocations never DoS healthy connections.
-        let pre_elapsed_ms = u64::try_from(frame.published_at.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let pre_elapsed_ms = clock.now_ms().saturating_sub(frame.published_at_ms);
         let outcome = self
             .host_lane
             .apply_revocation(&directive, authenticated_sender, replica, now_tick, pre_elapsed_ms, true)
@@ -209,7 +218,7 @@ impl MeshPriorityRevocationEnforcer {
             0
         };
 
-        let final_elapsed_ms = u64::try_from(frame.published_at.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let final_elapsed_ms = clock.now_ms().saturating_sub(frame.published_at_ms);
         if final_elapsed_ms >= PRIORITY_REVOCATION_SLO_MS {
             return Err(RevocationLaneError::SloExceeded {
                 observed_ms: final_elapsed_ms,

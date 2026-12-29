@@ -159,10 +159,13 @@ mod tests {
         ExplicitNodeTransport::new(dialer(), bind_addr, tick, send_timeout).expect("transport")
     }
 
-    async fn denied_explicit_start(explicit: &ExplicitNodeTransport, label: &str) -> (String, bool) {
+    async fn denied_explicit_start(
+        explicit: &ExplicitNodeTransport,
+        label: &str,
+    ) -> crate::failures::Result<(String, bool)> {
         let group = crate::fabric_consistency::raft::tests::active_group();
-        let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(29).await;
-        let peer = crate::fabric_transport::cross_process::tests::listener_with_secret(31).await;
+        let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(29).await?;
+        let peer = crate::fabric_transport::cross_process::tests::listener_with_secret(31).await?;
         let endpoints = std::collections::BTreeMap::from([
             ("node-a".to_string(), listener.handoff().clone()),
             ("node-b".to_string(), peer.handoff().clone()),
@@ -174,7 +177,7 @@ mod tests {
                 .await
                 .err()
                 .expect("explicit start must deny");
-        (denied.to_string(), durability.exists())
+        Ok((denied.to_string(), durability.exists()))
     }
 
     fn denial(election_ticks: (u64, u64)) -> String {
@@ -188,7 +191,8 @@ mod tests {
     // r[verify molten.testing.chaoscontrol_smr_profile]
     #[tokio::test]
     async fn explicit_node_denies_an_unadmitted_unicast_dialer_before_durable_state() {
-        let (denied, is_durable) = denied_explicit_start(&derived(100, 1_000), "explicit-node-denial").await;
+        let (denied, is_durable) =
+            denied_explicit_start(&derived(100, 1_000), "explicit-node-denial").await.expect("denied start");
         assert!(denied.contains("admitted unicast bind"), "{denied}");
         assert!(!is_durable, "denial precedes durable state");
     }
@@ -231,13 +235,15 @@ mod tests {
     // r[verify molten.consensus.raft_replication_and_recovery_liveness]
     #[tokio::test]
     async fn explicit_node_denies_an_election_minimum_at_the_floor_before_durable_state() {
-        let (denied, is_durable) =
-            denied_explicit_start(&explicit_transport((22, 44)), "explicit-election-denial").await;
+        let (denied, is_durable) = denied_explicit_start(&explicit_transport((22, 44)), "explicit-election-denial")
+            .await
+            .expect("denied election");
         assert!(denied.contains("must exceed twice one send round"), "{denied}");
         assert!(!is_durable, "denial precedes durable state");
         let cap = timer_profile().max_duration_ticks;
-        let (denied, is_durable) =
-            denied_explicit_start(&explicit_transport((23, cap + 1)), "explicit-cap-denial").await;
+        let (denied, is_durable) = denied_explicit_start(&explicit_transport((23, cap + 1)), "explicit-cap-denial")
+            .await
+            .expect("denied cap");
         assert!(denied.contains("admitted time profile"), "{denied}");
         assert!(!is_durable, "denial precedes durable state");
     }

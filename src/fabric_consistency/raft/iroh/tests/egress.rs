@@ -37,10 +37,14 @@ async fn a_send_to_a_stopped_voter_leaves_the_fixed_client_endpoint_to_the_next_
     .expect("election");
     let to_stopped = super::super::tests::sent_envelope_to(&election, NODE_B);
     let to_live = super::super::tests::sent_envelope_to(&election, super::super::tests::NODE_C);
-    let stopped = crate::fabric_transport::cross_process::tests::listener_with_secret(STOPPED_SECRET_BYTE).await;
+    let stopped = crate::fabric_transport::cross_process::tests::listener_with_secret(STOPPED_SECRET_BYTE)
+        .await
+        .expect("stopped listener");
     let stopped_endpoint = stopped.handoff().clone();
     drop(stopped);
-    let mut live = crate::fabric_transport::cross_process::tests::listener_with_secret(LIVE_SECRET_BYTE).await;
+    let mut live = crate::fabric_transport::cross_process::tests::listener_with_secret(LIVE_SECRET_BYTE)
+        .await
+        .expect("live listener");
     let (fixed, _claim) = fixed_client_addr();
     let live_input = node_a_input(live.handoff().clone(), fixed);
     let session_ref = live_input.session_ref.clone();
@@ -68,7 +72,7 @@ async fn a_send_to_a_stopped_voter_leaves_the_fixed_client_endpoint_to_the_next_
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[tokio::test]
 async fn a_transport_whose_peers_dial_from_different_client_addresses_is_denied() {
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let ((to_b, _b_claim), (to_c, _c_claim)) = (fixed_client_addr(), fixed_client_addr());
     let peers = [
         (NODE_B.to_owned(), node_a_input(listener.handoff().clone(), to_b)),

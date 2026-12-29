@@ -49,7 +49,7 @@ async fn wait_until_accepted(probe: &std::sync::atomic::AtomicU64, accepted: u64
 // r[verify molten.fabric_transport.cross_process_listener]
 #[tokio::test]
 async fn ingress_shutdown_mid_session_retires_the_cancelled_session_so_drain_succeeds() {
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let handoff = listener.handoff().clone();
     let accepted = listener.accepted_sessions_probe();
     let pump = ReplicaIngressPump::spawn(listener, ingress_config("ingress-teardown-session")).expect("ingress pump");
@@ -73,7 +73,7 @@ async fn ingress_shutdown_mid_session_retires_the_cancelled_session_so_drain_suc
 // r[verify molten.fabric_transport.cross_process_listener]
 #[tokio::test]
 async fn a_counted_session_that_is_not_the_cancelled_poll_still_makes_drain_refuse() {
-    let mut listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let mut listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let handoff = listener.handoff().clone();
     let accepted = listener.accepted_sessions_probe();
     let session_ref = super::tests::test_ref("ingress-leaked-session");

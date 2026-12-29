@@ -94,22 +94,27 @@ impl SpawnedChildServer {
 
     pub async fn stop_and_collect_stats(mut self) -> TestResult<ChildStatsSummary> {
         std::fs::write(&self.stop_file, b"stop").map_err(|e| e.to_string())?;
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
-                self.finished = true;
-                if !status.success() {
-                    return Err(format!("child server exited with non-zero status: {status}"));
+        let wait_result = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
+                    self.finished = true;
+                    if !status.success() {
+                        return Err(format!("child server exited with non-zero status: {status}"));
+                    }
+                    return Ok(());
                 }
-                break;
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
             }
-            if tokio::time::Instant::now() >= deadline {
+        })
+        .await;
+        match wait_result {
+            Ok(inner) => inner?,
+            Err(_elapsed) => {
                 let _ = self.child.kill();
                 let _ = self.child.wait();
                 self.finished = true;
                 return Err("timed out waiting for child server clean shutdown".to_owned());
             }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         let bytes = std::fs::read(&self.stats_file).map_err(|e| e.to_string())?;
         serde_json::from_slice(&bytes).map_err(|e| e.to_string())
@@ -149,21 +154,26 @@ pub async fn spawn_child_server(dir: &std::path::Path, cfg: ChildServerConfig) -
         .spawn()
         .map_err(|e| e.to_string())?;
 
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(12);
-    let ready: ChildReadyInfo = loop {
-        if ready_file.exists() {
-            let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
-            break serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    let ready_result = tokio::time::timeout(std::time::Duration::from_secs(12), async {
+        loop {
+            if ready_file.exists() {
+                let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
+                return serde_json::from_slice::<ChildReadyInfo>(&raw).map_err(|e| e.to_string());
+            }
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                return Err(format!("child server exited before ready: {status}"));
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            return Err(format!("child server exited before ready: {status}"));
-        }
-        if tokio::time::Instant::now() >= deadline {
+    })
+    .await;
+    let ready: ChildReadyInfo = match ready_result {
+        Ok(inner) => inner?,
+        Err(_elapsed) => {
             let _ = child.kill();
             let _ = child.wait();
             return Err("timed out waiting for child server ready file".to_owned());
         }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     };
     let endpoint_id: iroh::EndpointId = ready.endpoint_id.parse().map_err(|e: iroh::KeyParsingError| e.to_string())?;
     if ready.pid == std::process::id() {
@@ -210,16 +220,22 @@ pub async fn run_child_server(cfg_path: &std::path::Path) -> TestResult<()> {
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
 
     let mut revoked_once = false;
-    let max_lifetime = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
-    while !cfg.stop_file.exists() && tokio::time::Instant::now() < max_lifetime {
-        if !revoked_once && cfg.revoke_seed_file.exists() {
-            let txt = std::fs::read_to_string(&cfg.revoke_seed_file).map_err(|e| e.to_string())?;
-            let seed: u8 = txt.trim().parse().map_err(|e: std::num::ParseIntError| e.to_string())?;
-            let target_id = make_secret_key(seed).public();
-            let _ = server.revoke_peer(target_id).await.map_err(|e| e.to_string())?;
-            revoked_once = true;
+    let run_loop = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while !cfg.stop_file.exists() {
+            if !revoked_once && cfg.revoke_seed_file.exists() {
+                let txt = std::fs::read_to_string(&cfg.revoke_seed_file).map_err(|e| e.to_string())?;
+                let seed: u8 = txt.trim().parse().map_err(|e: std::num::ParseIntError| e.to_string())?;
+                let target_id = make_secret_key(seed).public();
+                let _ = server.revoke_peer(target_id).await.map_err(|e| e.to_string())?;
+                revoked_once = true;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(15)).await;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(15)).await;
+        Ok::<(), String>(())
+    })
+    .await;
+    if let Ok(inner) = run_loop {
+        inner?;
     }
 
     let stats = ingress.stats();

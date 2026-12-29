@@ -94,8 +94,11 @@ pub enum TargetArchSlice {
     Aarch64,
 }
 
-/// Pure `#![no_std]` descriptor for a fat `x86_64`+`aarch64` `.npkg v3` crypto bundle verified
-/// by `NoStdLeanKernel` (`NLD1`).
+/// Pure `#![no_std]` untrusted static descriptor for a fat `x86_64`+`aarch64` `.npkg v3` crypto
+/// bundle submitted for `NoStdLeanKernel` (`NLD1`) admission.
+///
+/// Admission MUST mint a non-constructible [`VerifiedNpkgV3Bundle`] via
+/// [`validate_npkg_v3_crypto_bundle`] and a [`Nld1BundleReplayVerifierPort`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NpkgV3BundleDescriptor {
     pub schema: String,
@@ -107,12 +110,219 @@ pub struct NpkgV3BundleDescriptor {
     pub lean_kernel_digest_ref: String,
     pub arch_slices: Vec<TargetArchSlice>,
     pub proved_algorithms: Vec<String>,
-    pub replay_elapsed_us: u64,
-    pub is_nld1_replay_verified: bool,
+}
+
+/// Verifier port for `#![no_std]` `NoStdLeanKernel` (`NLD1`) proof replay.
+///
+/// Returning `Ok(elapsed_us)` attests that the `NLD1` proof stream replayed cleanly against
+/// `bundle` and `expected_lean_kernel_digest_ref` in `elapsed_us` microseconds. Any verification
+/// failure MUST return `Err(HybridPqIssue)` (typically [`HybridPqIssue::Nld1ReplayFailed`]).
+pub trait Nld1BundleReplayVerifierPort {
+    fn verify_nld1_replay(
+        &self,
+        bundle: &NpkgV3BundleDescriptor,
+        expected_lean_kernel_digest_ref: &str,
+    ) -> Result<u64, HybridPqIssue>;
+}
+
+/// Fail-closed default [`Nld1BundleReplayVerifierPort`] denying bundle admission until a real
+/// `NoStdLeanKernel` adapter is wired.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnwiredNld1BundleReplayVerifier;
+
+impl Nld1BundleReplayVerifierPort for UnwiredNld1BundleReplayVerifier {
+    fn verify_nld1_replay(
+        &self,
+        _bundle: &NpkgV3BundleDescriptor,
+        _expected_lean_kernel_digest_ref: &str,
+    ) -> Result<u64, HybridPqIssue> {
+        Err(HybridPqIssue::Nld1ReplayFailed)
+    }
+}
+
+/// Non-constructible proof witness attesting that a fat `x86_64`+`aarch64` `.npkg v3` crypto
+/// bundle descriptor passed metadata checks, `NoStdLeanKernel` (`NLD1`) proof replay through a
+/// [`Nld1BundleReplayVerifierPort`], and the `<= 5 ms` replay latency ceiling.
+///
+/// Callers outside this module cannot forge or deserialize a `VerifiedNpkgV3Bundle`:
+///
+/// ```compile_fail,E0451
+/// use molten_core::fabric_transport::{
+///     BundleArtifactKind, NpkgV3BundleDescriptor, VerifiedNpkgV3Bundle,
+/// };
+///
+/// let _forged = VerifiedNpkgV3Bundle {
+///     descriptor: NpkgV3BundleDescriptor {
+///         schema: String::new(),
+///         artifact_kind: BundleArtifactKind::NpkgV3,
+///         bundle_digest_ref: String::new(),
+///         proof_format_magic: String::new(),
+///         proof_digest_ref: String::new(),
+///         lean_kernel_version: String::new(),
+///         lean_kernel_digest_ref: String::new(),
+///         arch_slices: Vec::new(),
+///         proved_algorithms: Vec::new(),
+///     },
+///     expected_lean_kernel_digest_ref: String::new(),
+///     replay_elapsed_us: 0,
+///     _private: (),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use molten_core::fabric_transport::VerifiedNpkgV3Bundle;
+///
+/// fn try_parse<T: core::str::FromStr>(raw: &str) -> Result<T, T::Err> {
+///     raw.parse()
+/// }
+/// let _ = try_parse::<VerifiedNpkgV3Bundle>("forged");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedNpkgV3Bundle {
+    descriptor: NpkgV3BundleDescriptor,
+    expected_lean_kernel_digest_ref: String,
+    replay_elapsed_us: u64,
+    _private: (),
+}
+
+impl VerifiedNpkgV3Bundle {
+    #[must_use]
+    pub const fn descriptor(&self) -> &NpkgV3BundleDescriptor {
+        &self.descriptor
+    }
+
+    #[must_use]
+    pub fn expected_lean_kernel_digest_ref(&self) -> &str {
+        &self.expected_lean_kernel_digest_ref
+    }
+
+    #[must_use]
+    pub const fn replay_elapsed_us(&self) -> u64 {
+        self.replay_elapsed_us
+    }
+
+    #[must_use]
+    pub const fn within_target_replay_budget(&self) -> bool {
+        self.replay_elapsed_us <= TARGET_NLD1_REPLAY_BUDGET_US
+    }
+}
+
+/// Wire signature material presented to [`HybridPqSignatureVerifierPort`] for cryptographic
+/// verification of both `ML-DSA-87` and stateful `LMS/HSS` signatures over a handshake transcript.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HybridPqSignatureVerifyInput<'a> {
+    pub ml_dsa_87_signature: &'a [u8],
+    pub lms_hss_signature: &'a [u8],
+    pub transcript_ref: &'a str,
+    pub bundle_proof_ref: &'a str,
+}
+
+/// Verifier port for `ML-DSA-87` peer and stateful `LMS/HSS` root signatures backed by an
+/// admitted `.npkg v3` crypto provider.
+///
+/// Returning `Ok(())` attests that BOTH signatures verified against `input.transcript_ref` and
+/// `input.bundle_proof_ref` under `admitted_bundle`. Any failure MUST return
+/// [`HybridPqIssue::MlDsa87VerificationFailed`] or [`HybridPqIssue::LmsHssVerificationFailed`].
+pub trait HybridPqSignatureVerifierPort {
+    fn verify_hybrid_pq_signatures(
+        &self,
+        admitted_bundle: &VerifiedNpkgV3Bundle,
+        input: &HybridPqSignatureVerifyInput<'_>,
+    ) -> Result<(), HybridPqIssue>;
+}
+
+/// Fail-closed default [`HybridPqSignatureVerifierPort`] denying all signatures until an
+/// admitted `.npkg v3` crypto provider is wired.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnwiredHybridPqSignatureVerifier;
+
+impl HybridPqSignatureVerifierPort for UnwiredHybridPqSignatureVerifier {
+    fn verify_hybrid_pq_signatures(
+        &self,
+        _admitted_bundle: &VerifiedNpkgV3Bundle,
+        _input: &HybridPqSignatureVerifyInput<'_>,
+    ) -> Result<(), HybridPqIssue> {
+        Err(HybridPqIssue::MlDsa87VerificationFailed)
+    }
+}
+
+/// Non-constructible proof witness binding verified `ML-DSA-87` peer and stateful `LMS/HSS` root
+/// signature digests, wire lengths, transcript reference, and `.npkg v3` bundle proof reference.
+///
+/// Minted exclusively by [`verify_hybrid_pq_signatures`] through a
+/// [`HybridPqSignatureVerifierPort`]. Callers outside this module cannot forge or deserialize a
+/// verified hybrid-PQ signature proof:
+///
+/// ```compile_fail,E0451
+/// use molten_core::fabric_transport::VerifiedHybridPqSignatures;
+///
+/// let _forged = VerifiedHybridPqSignatures {
+///     ml_dsa_87_signature_bytes: 4_627,
+///     lms_hss_signature_bytes: 2_048,
+///     ml_dsa_87_sig_digest_ref: String::new(),
+///     lms_hss_sig_digest_ref: String::new(),
+///     transcript_ref: String::new(),
+///     bundle_proof_ref: String::new(),
+///     _private: (),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use molten_core::fabric_transport::VerifiedHybridPqSignatures;
+///
+/// fn try_parse<T: core::str::FromStr>(raw: &str) -> Result<T, T::Err> {
+///     raw.parse()
+/// }
+/// let _ = try_parse::<VerifiedHybridPqSignatures>("forged");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedHybridPqSignatures {
+    ml_dsa_87_signature_bytes: u64,
+    lms_hss_signature_bytes: u64,
+    ml_dsa_87_sig_digest_ref: String,
+    lms_hss_sig_digest_ref: String,
+    transcript_ref: String,
+    bundle_proof_ref: String,
+    _private: (),
+}
+
+impl VerifiedHybridPqSignatures {
+    #[must_use]
+    pub const fn ml_dsa_87_signature_bytes(&self) -> u64 {
+        self.ml_dsa_87_signature_bytes
+    }
+
+    #[must_use]
+    pub const fn lms_hss_signature_bytes(&self) -> u64 {
+        self.lms_hss_signature_bytes
+    }
+
+    #[must_use]
+    pub fn ml_dsa_87_sig_digest_ref(&self) -> &str {
+        &self.ml_dsa_87_sig_digest_ref
+    }
+
+    #[must_use]
+    pub fn lms_hss_sig_digest_ref(&self) -> &str {
+        &self.lms_hss_sig_digest_ref
+    }
+
+    #[must_use]
+    pub fn transcript_ref(&self) -> &str {
+        &self.transcript_ref
+    }
+
+    #[must_use]
+    pub fn bundle_proof_ref(&self) -> &str {
+        &self.bundle_proof_ref
+    }
 }
 
 /// Pure `#![no_std]` handshake observation evaluated before activating a `molten/mesh-pool/2`
 /// session under `molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1`.
+///
+/// Signature verification is carried as a non-constructible [`VerifiedHybridPqSignatures`] proof
+/// witness rather than caller-asserted booleans.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HybridPqHandshakeOffer {
     pub suite_id: String,
@@ -122,10 +332,7 @@ pub struct HybridPqHandshakeOffer {
     pub remote_endpoint_id: String,
     pub x25519_key_share_bytes: u64,
     pub ml_kem_1024_ciphertext_bytes: u64,
-    pub ml_dsa_87_signature_bytes: u64,
-    pub lms_hss_signature_bytes: u64,
-    pub is_ml_dsa_87_verified: bool,
-    pub is_lms_hss_verified: bool,
+    pub verified_signatures: VerifiedHybridPqSignatures,
     pub lms_hss_leaf_index: u64,
     pub lms_hss_previous_leaf_index: Option<u64>,
     pub lms_hss_max_leaves: u64,
@@ -231,12 +438,14 @@ pub struct HybridPqHandshakeReceipt {
     pub receipt_ref: String,
 }
 
-/// Validate a fat `x86_64`+`aarch64` `.npkg v3` crypto bundle descriptor fail-closed.
+/// Validate a fat `x86_64`+`aarch64` `.npkg v3` crypto bundle descriptor fail-closed through
+/// `verifier` and mint a non-constructible [`VerifiedNpkgV3Bundle`] proof witness.
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 pub fn validate_npkg_v3_crypto_bundle(
     bundle: &NpkgV3BundleDescriptor,
     expected_lean_kernel_digest_ref: &str,
-) -> Result<(), HybridPqIssue> {
+    verifier: &dyn Nld1BundleReplayVerifierPort,
+) -> Result<VerifiedNpkgV3Bundle, HybridPqIssue> {
     match bundle.artifact_kind {
         BundleArtifactKind::UnpkgUnproved => return Err(HybridPqIssue::UnprovedUnpkgRejected),
         BundleArtifactKind::NpkgV3 => {}
@@ -261,12 +470,6 @@ pub fn validate_npkg_v3_crypto_bundle(
     {
         return Err(HybridPqIssue::LeanKernelDigestMismatch);
     }
-    if !bundle.is_nld1_replay_verified {
-        return Err(HybridPqIssue::Nld1ReplayFailed);
-    }
-    if bundle.replay_elapsed_us > MAX_NLD1_REPLAY_BUDGET_US {
-        return Err(HybridPqIssue::Nld1ReplayBudgetExceeded);
-    }
     let has_x86_64 = bundle.arch_slices.contains(&TargetArchSlice::X86_64);
     let has_aarch64 = bundle.arch_slices.contains(&TargetArchSlice::Aarch64);
     if !has_x86_64 || !has_aarch64 {
@@ -277,26 +480,110 @@ pub fn validate_npkg_v3_crypto_bundle(
             return Err(HybridPqIssue::MissingProvedAlgorithm);
         }
     }
-    Ok(())
+
+    let replay_elapsed_us = verifier.verify_nld1_replay(bundle, expected_lean_kernel_digest_ref)?;
+    if replay_elapsed_us > MAX_NLD1_REPLAY_BUDGET_US {
+        return Err(HybridPqIssue::Nld1ReplayBudgetExceeded);
+    }
+
+    Ok(VerifiedNpkgV3Bundle {
+        descriptor: bundle.clone(),
+        expected_lean_kernel_digest_ref: expected_lean_kernel_digest_ref.to_string(),
+        replay_elapsed_us,
+        _private: (),
+    })
 }
 
-/// Validate a hybrid PQ handshake offer against an admitted `.npkg v3` bundle descriptor.
+/// Verify `ML-DSA-87` peer and stateful `LMS/HSS` root wire signatures through `verifier` and
+/// mint a non-constructible [`VerifiedHybridPqSignatures`] proof witness bound to the exact
+/// signature digests, wire lengths, transcript reference, and admitted `.npkg v3` bundle proof.
+// r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
+pub fn verify_hybrid_pq_signatures(
+    admitted_bundle: &VerifiedNpkgV3Bundle,
+    input: &HybridPqSignatureVerifyInput<'_>,
+    verifier: &dyn HybridPqSignatureVerifierPort,
+) -> Result<VerifiedHybridPqSignatures, HybridPqIssue> {
+    let ml_dsa_len = input.ml_dsa_87_signature.len() as u64;
+    if ml_dsa_len != ML_DSA_87_SIGNATURE_BYTES {
+        return Err(HybridPqIssue::MalformedMlDsa87Signature);
+    }
+    let lms_len = input.lms_hss_signature.len() as u64;
+    if !(LMS_HSS_MIN_SIGNATURE_BYTES..=LMS_HSS_MAX_SIGNATURE_BYTES).contains(&lms_len) {
+        return Err(HybridPqIssue::MalformedLmsHssSignature);
+    }
+    if !crate::shared::is_canonical_blake3_ref(input.transcript_ref) {
+        return Err(HybridPqIssue::TranscriptMismatch);
+    }
+    if !crate::shared::is_canonical_blake3_ref(input.bundle_proof_ref)
+        || input.bundle_proof_ref != admitted_bundle.descriptor().proof_digest_ref
+    {
+        return Err(HybridPqIssue::BundleProofMismatch);
+    }
+
+    verifier.verify_hybrid_pq_signatures(admitted_bundle, input)?;
+
+    Ok(VerifiedHybridPqSignatures {
+        ml_dsa_87_signature_bytes: ml_dsa_len,
+        lms_hss_signature_bytes: lms_len,
+        ml_dsa_87_sig_digest_ref: compute_npkg_v3_blake3_ref(input.ml_dsa_87_signature),
+        lms_hss_sig_digest_ref: compute_npkg_v3_blake3_ref(input.lms_hss_signature),
+        transcript_ref: input.transcript_ref.to_string(),
+        bundle_proof_ref: input.bundle_proof_ref.to_string(),
+        _private: (),
+    })
+}
+
+/// Validate that `suite_id` equals [`HYBRID_PQ_SUITE_ID`], distinguishing classical/PQ downgrades
+/// from unknown suite identifiers fail-closed.
+// r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
+pub fn validate_hybrid_pq_suite_id(suite_id: &str) -> Result<(), HybridPqIssue> {
+    if suite_id == HYBRID_PQ_SUITE_ID {
+        return Ok(());
+    }
+    let lower = suite_id.to_ascii_lowercase();
+    if lower.contains("classical")
+        || lower.contains("x25519-only")
+        || lower.contains("ed25519-only")
+        || lower.contains("mlkem768")
+        || lower.contains("ml-kem-768")
+        || lower.contains("mlkem512")
+        || lower.contains("ml-kem-512")
+        || lower.contains("mldsa65")
+        || lower.contains("ml-dsa-65")
+    {
+        return Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
+    }
+    Err(HybridPqIssue::UnknownSuiteRejected)
+}
+
+/// Validate a hybrid PQ handshake offer against a non-constructible [`VerifiedNpkgV3Bundle`].
 ///
-/// Refuses `.unpkg`, classical-only / `ml-kem-768` downgrades, malformed key/ciphertext/signature
-/// lengths, unverified `ML-DSA-87` / `LMS/HSS` proofs, stateful `LMS/HSS` leaf rollback or
-/// exhaustion, and transcript mismatches fail-closed.
+/// Refuses classical-only / `ml-kem-768` downgrades, malformed key/ciphertext/signature lengths,
+/// mismatched [`VerifiedHybridPqSignatures`] bindings, stateful `LMS/HSS` leaf rollback or
+/// exhaustion, and transcript/bundle mismatches fail-closed.
+///
+/// Callers cannot pass an unverified [`NpkgV3BundleDescriptor`]:
+///
+/// ```compile_fail,E0308
+/// use molten_core::fabric_transport::{
+///     HybridPqHandshakeOffer, NpkgV3BundleDescriptor, validate_hybrid_pq_handshake,
+/// };
+///
+/// fn bypass(offer: &HybridPqHandshakeOffer, raw: &NpkgV3BundleDescriptor) {
+///     let _ = validate_hybrid_pq_handshake(offer, raw);
+/// }
+/// ```
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 pub fn validate_hybrid_pq_handshake(
     offer: &HybridPqHandshakeOffer,
-    admitted_bundle: &NpkgV3BundleDescriptor,
-    expected_lean_kernel_digest_ref: &str,
+    admitted_bundle: &VerifiedNpkgV3Bundle,
 ) -> Result<HybridPqHandshakeReceipt, HybridPqIssue> {
-    validate_npkg_v3_crypto_bundle(admitted_bundle, expected_lean_kernel_digest_ref)?;
+    let descriptor = admitted_bundle.descriptor();
     validate_suite_and_protocol(offer)?;
     validate_pq_wire_bounds_and_verifications(offer)?;
-    validate_transcript_and_bundle_binding(offer, admitted_bundle)?;
+    validate_transcript_and_bundle_binding(offer, descriptor)?;
 
-    let receipt_ref = compute_hybrid_pq_receipt_ref(offer, admitted_bundle);
+    let receipt_ref = compute_hybrid_pq_receipt_ref(offer, descriptor);
     Ok(HybridPqHandshakeReceipt {
         schema: HYBRID_PQ_RECEIPT_SCHEMA.to_string(),
         suite_id: offer.suite_id.clone(),
@@ -305,7 +592,7 @@ pub fn validate_hybrid_pq_handshake(
         local_endpoint_id: offer.local_endpoint_id.clone(),
         remote_endpoint_id: offer.remote_endpoint_id.clone(),
         transcript_ref: offer.local_transcript_ref.clone(),
-        bundle_digest_ref: admitted_bundle.bundle_digest_ref.clone(),
+        bundle_digest_ref: descriptor.bundle_digest_ref.clone(),
         bundle_proof_ref: offer.bundle_proof_ref.clone(),
         non_claims: HYBRID_PQ_NON_CLAIMS.to_vec(),
         receipt_ref,
@@ -334,9 +621,7 @@ pub fn compute_npkg_v3_blake3_ref(bytes: &[u8]) -> String {
 /// Compute the canonical `blake3:<hex>` handshake transcript reference bound by both peers.
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 pub fn compute_hybrid_pq_transcript_ref(input: &HybridPqTranscriptInput<'_>) -> Result<String, HybridPqIssue> {
-    if input.suite_id != HYBRID_PQ_SUITE_ID {
-        return Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
-    }
+    validate_hybrid_pq_suite_id(input.suite_id)?;
     if input.protocol_alpn != HYBRID_PQ_REQUIRED_ALPN {
         return Err(HybridPqIssue::InvalidProtocolAlpn);
     }
@@ -428,22 +713,7 @@ pub fn derive_hybrid_pq_session_key(input: &HybridPqSessionKeyInput<'_>) -> Resu
 }
 
 fn validate_suite_and_protocol(offer: &HybridPqHandshakeOffer) -> Result<(), HybridPqIssue> {
-    if offer.suite_id != HYBRID_PQ_SUITE_ID {
-        let lower = offer.suite_id.to_ascii_lowercase();
-        if lower.contains("classical")
-            || lower.contains("x25519-only")
-            || lower.contains("ed25519-only")
-            || lower.contains("mlkem768")
-            || lower.contains("ml-kem-768")
-            || lower.contains("mlkem512")
-            || lower.contains("ml-kem-512")
-            || lower.contains("mldsa65")
-            || lower.contains("ml-dsa-65")
-        {
-            return Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
-        }
-        return Err(HybridPqIssue::UnknownSuiteRejected);
-    }
+    validate_hybrid_pq_suite_id(&offer.suite_id)?;
     if offer.protocol_alpn != HYBRID_PQ_REQUIRED_ALPN {
         return Err(HybridPqIssue::InvalidProtocolAlpn);
     }
@@ -466,19 +736,13 @@ fn validate_pq_wire_bounds_and_verifications(offer: &HybridPqHandshakeOffer) -> 
     if offer.ml_kem_1024_ciphertext_bytes != ML_KEM_1024_CIPHERTEXT_BYTES {
         return Err(HybridPqIssue::MalformedMlKem1024Ciphertext);
     }
-    if offer.ml_dsa_87_signature_bytes != ML_DSA_87_SIGNATURE_BYTES {
+    if offer.verified_signatures.ml_dsa_87_signature_bytes() != ML_DSA_87_SIGNATURE_BYTES {
         return Err(HybridPqIssue::MalformedMlDsa87Signature);
     }
-    if offer.lms_hss_signature_bytes < LMS_HSS_MIN_SIGNATURE_BYTES
-        || offer.lms_hss_signature_bytes > LMS_HSS_MAX_SIGNATURE_BYTES
+    if offer.verified_signatures.lms_hss_signature_bytes() < LMS_HSS_MIN_SIGNATURE_BYTES
+        || offer.verified_signatures.lms_hss_signature_bytes() > LMS_HSS_MAX_SIGNATURE_BYTES
     {
         return Err(HybridPqIssue::MalformedLmsHssSignature);
-    }
-    if !offer.is_ml_dsa_87_verified {
-        return Err(HybridPqIssue::MlDsa87VerificationFailed);
-    }
-    if !offer.is_lms_hss_verified {
-        return Err(HybridPqIssue::LmsHssVerificationFailed);
     }
     if offer.lms_hss_max_leaves == 0 || offer.lms_hss_leaf_index >= offer.lms_hss_max_leaves {
         return Err(HybridPqIssue::LmsHssStateExhausted);
@@ -498,10 +762,13 @@ fn validate_transcript_and_bundle_binding(
     if !crate::shared::is_canonical_blake3_ref(&offer.local_transcript_ref)
         || !crate::shared::is_canonical_blake3_ref(&offer.remote_transcript_ref)
         || offer.local_transcript_ref != offer.remote_transcript_ref
+        || offer.verified_signatures.transcript_ref() != offer.local_transcript_ref
     {
         return Err(HybridPqIssue::TranscriptMismatch);
     }
-    if offer.bundle_proof_ref != admitted_bundle.proof_digest_ref {
+    if offer.bundle_proof_ref != admitted_bundle.proof_digest_ref
+        || offer.verified_signatures.bundle_proof_ref() != admitted_bundle.proof_digest_ref
+    {
         return Err(HybridPqIssue::BundleProofMismatch);
     }
     Ok(())
@@ -547,9 +814,49 @@ mod tests {
     const LEAN_DIGEST: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const BUNDLE_DIGEST: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     const PROOF_DIGEST: &str = "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+    const OTHER_PROOF_DIGEST: &str = "blake3:1212121212121212121212121212121212121212121212121212121212121212";
     const TRANSCRIPT_DIGEST: &str = "blake3:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+    const OTHER_TRANSCRIPT_DIGEST: &str = "blake3:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    const ML_DSA_87_SIG_LEN: usize = 4_627;
 
-    fn valid_bundle() -> NpkgV3BundleDescriptor {
+    struct StubNld1Verifier {
+        elapsed_us: u64,
+    }
+
+    impl Nld1BundleReplayVerifierPort for StubNld1Verifier {
+        fn verify_nld1_replay(
+            &self,
+            _bundle: &NpkgV3BundleDescriptor,
+            _expected_lean_kernel_digest_ref: &str,
+        ) -> Result<u64, HybridPqIssue> {
+            Ok(self.elapsed_us)
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum StubSigBehavior {
+        AcceptBoth,
+        RejectMlDsa87,
+        RejectLmsHss,
+    }
+
+    struct StubSignatureVerifier(StubSigBehavior);
+
+    impl HybridPqSignatureVerifierPort for StubSignatureVerifier {
+        fn verify_hybrid_pq_signatures(
+            &self,
+            _admitted_bundle: &VerifiedNpkgV3Bundle,
+            _input: &HybridPqSignatureVerifyInput<'_>,
+        ) -> Result<(), HybridPqIssue> {
+            match self.0 {
+                StubSigBehavior::AcceptBoth => Ok(()),
+                StubSigBehavior::RejectMlDsa87 => Err(HybridPqIssue::MlDsa87VerificationFailed),
+                StubSigBehavior::RejectLmsHss => Err(HybridPqIssue::LmsHssVerificationFailed),
+            }
+        }
+    }
+
+    fn valid_bundle_descriptor() -> NpkgV3BundleDescriptor {
         NpkgV3BundleDescriptor {
             schema: NPKG_V3_BUNDLE_SCHEMA.to_string(),
             artifact_kind: BundleArtifactKind::NpkgV3,
@@ -564,12 +871,32 @@ mod tests {
                 "ml-dsa-87".to_string(),
                 "lms-hss".to_string(),
             ],
-            replay_elapsed_us: 1_420,
-            is_nld1_replay_verified: true,
         }
     }
 
-    fn valid_offer() -> HybridPqHandshakeOffer {
+    fn mint_verified_bundle() -> Result<VerifiedNpkgV3Bundle, HybridPqIssue> {
+        validate_npkg_v3_crypto_bundle(&valid_bundle_descriptor(), LEAN_DIGEST, &StubNld1Verifier { elapsed_us: 1_420 })
+    }
+
+    fn mint_verified_signatures(
+        bundle: &VerifiedNpkgV3Bundle,
+        transcript_ref: &str,
+    ) -> Result<VerifiedHybridPqSignatures, HybridPqIssue> {
+        let ml_dsa_sig = vec![0xD4; ML_DSA_87_SIG_LEN];
+        let lms_sig = vec![0xE5; 2_560];
+        verify_hybrid_pq_signatures(
+            bundle,
+            &HybridPqSignatureVerifyInput {
+                ml_dsa_87_signature: &ml_dsa_sig,
+                lms_hss_signature: &lms_sig,
+                transcript_ref,
+                bundle_proof_ref: &bundle.descriptor().proof_digest_ref,
+            },
+            &StubSignatureVerifier(StubSigBehavior::AcceptBoth),
+        )
+    }
+
+    fn valid_offer(verified_signatures: VerifiedHybridPqSignatures) -> HybridPqHandshakeOffer {
         HybridPqHandshakeOffer {
             suite_id: HYBRID_PQ_SUITE_ID.to_string(),
             protocol_alpn: HYBRID_PQ_REQUIRED_ALPN.to_string(),
@@ -578,10 +905,7 @@ mod tests {
             remote_endpoint_id: "peer-beta-endpoint".to_string(),
             x25519_key_share_bytes: X25519_KEY_SHARE_BYTES,
             ml_kem_1024_ciphertext_bytes: ML_KEM_1024_CIPHERTEXT_BYTES,
-            ml_dsa_87_signature_bytes: ML_DSA_87_SIGNATURE_BYTES,
-            lms_hss_signature_bytes: 2_560,
-            is_ml_dsa_87_verified: true,
-            is_lms_hss_verified: true,
+            verified_signatures,
             lms_hss_leaf_index: 5,
             lms_hss_previous_leaf_index: Some(4),
             lms_hss_max_leaves: 1_024,
@@ -594,10 +918,11 @@ mod tests {
     // r[verify molten.fabric_transport.hybrid_pq_mesh_key_exchange]
     #[test]
     fn hybrid_pq_handshake_admits_verified_npkg_v3_and_derives_key() {
-        let bundle = valid_bundle();
-        let offer = valid_offer();
-        let receipt =
-            validate_hybrid_pq_handshake(&offer, &bundle, LEAN_DIGEST).expect("valid hybrid PQ handshake should admit");
+        let bundle = mint_verified_bundle().expect("valid npkg v3 bundle should verify");
+        assert!(bundle.within_target_replay_budget());
+        let sigs = mint_verified_signatures(&bundle, TRANSCRIPT_DIGEST).expect("valid signatures should verify");
+        let offer = valid_offer(sigs);
+        let receipt = validate_hybrid_pq_handshake(&offer, &bundle).expect("valid hybrid PQ handshake should admit");
         assert_eq!(receipt.suite_id, HYBRID_PQ_SUITE_ID);
         assert_eq!(receipt.non_claims, HYBRID_PQ_NON_CLAIMS);
         assert!(crate::shared::is_canonical_blake3_ref(&receipt.receipt_ref));
@@ -630,34 +955,89 @@ mod tests {
 
     // r[verify molten.fabric_transport.hybrid_pq_mesh_key_exchange]
     #[test]
-    fn hybrid_pq_rejects_unpkg_downgrade_lms_rollback_and_zero_secret() {
-        let mut unpkg = valid_bundle();
+    fn hybrid_pq_rejects_unwired_verifiers_unpkg_downgrade_witness_replay_lms_rollback_and_zero_secret() {
+        let ok_nld1 = StubNld1Verifier { elapsed_us: 1_420 };
+
+        // Unwired NLD1 verifier MUST fail closed.
+        assert_eq!(
+            validate_npkg_v3_crypto_bundle(&valid_bundle_descriptor(), LEAN_DIGEST, &UnwiredNld1BundleReplayVerifier),
+            Err(HybridPqIssue::Nld1ReplayFailed)
+        );
+
+        let mut unpkg = valid_bundle_descriptor();
         unpkg.artifact_kind = BundleArtifactKind::UnpkgUnproved;
         assert_eq!(
-            validate_hybrid_pq_handshake(&valid_offer(), &unpkg, LEAN_DIGEST),
+            validate_npkg_v3_crypto_bundle(&unpkg, LEAN_DIGEST, &ok_nld1),
             Err(HybridPqIssue::UnprovedUnpkgRejected)
         );
 
-        let mut single_arch = valid_bundle();
+        let mut single_arch = valid_bundle_descriptor();
         single_arch.arch_slices = vec![TargetArchSlice::X86_64];
         assert_eq!(
-            validate_hybrid_pq_handshake(&valid_offer(), &single_arch, LEAN_DIGEST),
+            validate_npkg_v3_crypto_bundle(&single_arch, LEAN_DIGEST, &ok_nld1),
             Err(HybridPqIssue::MissingArchSlice)
         );
 
-        let mut downgrade = valid_offer();
+        assert_eq!(
+            validate_npkg_v3_crypto_bundle(&valid_bundle_descriptor(), LEAN_DIGEST, &StubNld1Verifier {
+                elapsed_us: 5_001
+            },),
+            Err(HybridPqIssue::Nld1ReplayBudgetExceeded)
+        );
+
+        let bundle = mint_verified_bundle().expect("valid bundle");
+        let ml_dsa_sig = vec![0xD4; ML_DSA_87_SIG_LEN];
+        let lms_sig = vec![0xE5; 2_560];
+        let sig_input = HybridPqSignatureVerifyInput {
+            ml_dsa_87_signature: &ml_dsa_sig,
+            lms_hss_signature: &lms_sig,
+            transcript_ref: TRANSCRIPT_DIGEST,
+            bundle_proof_ref: PROOF_DIGEST,
+        };
+
+        // Unwired and failing signature verifiers MUST fail closed.
+        assert_eq!(
+            verify_hybrid_pq_signatures(&bundle, &sig_input, &UnwiredHybridPqSignatureVerifier),
+            Err(HybridPqIssue::MlDsa87VerificationFailed)
+        );
+        assert_eq!(
+            verify_hybrid_pq_signatures(&bundle, &sig_input, &StubSignatureVerifier(StubSigBehavior::RejectMlDsa87)),
+            Err(HybridPqIssue::MlDsa87VerificationFailed)
+        );
+        assert_eq!(
+            verify_hybrid_pq_signatures(&bundle, &sig_input, &StubSignatureVerifier(StubSigBehavior::RejectLmsHss)),
+            Err(HybridPqIssue::LmsHssVerificationFailed)
+        );
+
+        let sigs = mint_verified_signatures(&bundle, TRANSCRIPT_DIGEST).expect("valid signatures");
+
+        let mut downgrade = valid_offer(sigs.clone());
         downgrade.suite_id = "molten.transport.hybrid-pq.x25519-mlkem768.v1".to_string();
         assert_eq!(
-            validate_hybrid_pq_handshake(&downgrade, &valid_bundle(), LEAN_DIGEST),
+            validate_hybrid_pq_handshake(&downgrade, &bundle),
             Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected)
         );
 
-        let mut rollback = valid_offer();
+        let mut rollback = valid_offer(sigs.clone());
         rollback.lms_hss_leaf_index = 4;
         rollback.lms_hss_previous_leaf_index = Some(4);
+        assert_eq!(validate_hybrid_pq_handshake(&rollback, &bundle), Err(HybridPqIssue::LmsHssLeafRollbackDetected));
+
+        // Cross-transcript signature witness replay MUST fail closed.
+        let other_sigs = mint_verified_signatures(&bundle, OTHER_TRANSCRIPT_DIGEST).expect("other transcript sigs");
+        let replayed_transcript = valid_offer(other_sigs);
+        assert_eq!(validate_hybrid_pq_handshake(&replayed_transcript, &bundle), Err(HybridPqIssue::TranscriptMismatch));
+
+        // Cross-bundle signature witness replay MUST fail closed.
+        let mut other_bundle_desc = valid_bundle_descriptor();
+        other_bundle_desc.proof_digest_ref = OTHER_PROOF_DIGEST.to_string();
+        let other_bundle =
+            validate_npkg_v3_crypto_bundle(&other_bundle_desc, LEAN_DIGEST, &ok_nld1).expect("other bundle verifies");
+        let mut cross_bundle_offer = valid_offer(sigs);
+        cross_bundle_offer.bundle_proof_ref = OTHER_PROOF_DIGEST.to_string();
         assert_eq!(
-            validate_hybrid_pq_handshake(&rollback, &valid_bundle(), LEAN_DIGEST),
-            Err(HybridPqIssue::LmsHssLeafRollbackDetected)
+            validate_hybrid_pq_handshake(&cross_bundle_offer, &other_bundle),
+            Err(HybridPqIssue::BundleProofMismatch)
         );
 
         let zero_err = derive_hybrid_pq_session_key(&HybridPqSessionKeyInput {

@@ -17,8 +17,7 @@ pub fn peer_secret(peer_id: &str) -> [u8; IROH_SECRET_KEY_BYTES] {
 }
 
 pub(super) fn peer_capability(peer_id: &str) -> EndpointCapability {
-    EndpointCapability::from_secret_bytes(peer_secret(peer_id), CLIENT_CAPABILITY_REF.to_string())
-        .expect("test peer capability")
+    EndpointCapability::from_fixture_secret_bytes(peer_secret(peer_id), CLIENT_CAPABILITY_REF)
 }
 
 /// The admitted-peer entry for one test peer id under the shared test peer context.
@@ -33,18 +32,18 @@ pub fn admitted_test_peers(peer_ids: &[&str]) -> std::collections::BTreeMap<Stri
     peer_ids.iter().map(|peer_id| ((*peer_id).to_string(), admitted_test_peer(peer_id))).collect()
 }
 
-pub async fn listener() -> Listener {
+pub async fn listener() -> molten_node_host::error::Result<Listener> {
     listener_with_secret(LISTENER_SECRET_BYTE).await
 }
 
-pub async fn listener_with_secret(secret_byte: u8) -> Listener {
+pub async fn listener_with_secret(secret_byte: u8) -> molten_node_host::error::Result<Listener> {
     listener_admitting(secret_byte, admitted_test_peers(&TEST_PEER_IDS)).await
 }
 
 /// A listener keyed by the test peer `peer_id`'s own key, so its descriptor identity is the
 /// identity that peer dials with, under `peer_context_ref`. It admits nobody until
 /// `Listener::admit_peer`.
-pub async fn listener_for_peer(peer_id: &str, peer_context_ref: String) -> Listener {
+pub async fn listener_for_peer(peer_id: &str, peer_context_ref: String) -> molten_node_host::error::Result<Listener> {
     Listener::bind(ListenerInput {
         profile: test_profile(),
         protocol: protocol(),
@@ -60,13 +59,12 @@ pub async fn listener_for_peer(peer_id: &str, peer_context_ref: String) -> Liste
         admitted_peers: std::collections::BTreeMap::new(),
     })
     .await
-    .expect("per-peer cross-process listener")
 }
 
 pub async fn listener_admitting(
     secret_byte: u8,
     admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
-) -> Listener {
+) -> molten_node_host::error::Result<Listener> {
     Listener::bind(ListenerInput {
         profile: test_profile(),
         protocol: protocol(),
@@ -82,7 +80,6 @@ pub async fn listener_admitting(
         admitted_peers,
     })
     .await
-    .expect("cross-process listener")
 }
 
 pub fn client_input(endpoint: Endpoint) -> ClientInput {

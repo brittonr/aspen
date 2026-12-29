@@ -10,7 +10,7 @@ async fn listener_pump_drops_an_undecodable_frame_and_delivers_the_next_one() {
     })
     .expect("election");
     let envelope = super::super::tests::sent_envelope_to(&election, NODE_B);
-    let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let listener = crate::fabric_transport::cross_process::tests::listener().await.expect("cross-process listener");
     let input = crate::fabric_transport::cross_process::tests::client_input_for(
         listener.handoff().clone(),
         super::super::tests::NODE_A,

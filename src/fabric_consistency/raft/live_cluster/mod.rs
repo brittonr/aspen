@@ -81,9 +81,15 @@ pub(super) struct Node {
 #[tokio::test]
 async fn three_endpoint_services_elect_commit_read_and_catch_up() {
     let group = super::tests::active_group();
-    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_A_SECRET_BYTE).await;
-    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_B_SECRET_BYTE).await;
-    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_C_SECRET_BYTE).await;
+    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_A_SECRET_BYTE)
+        .await
+        .expect("listener a");
+    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_B_SECRET_BYTE)
+        .await
+        .expect("listener b");
+    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_C_SECRET_BYTE)
+        .await
+        .expect("listener c");
     let endpoints = std::collections::BTreeMap::from([
         (super::tests::NODE_A.to_string(), listener_a.handoff().clone()),
         (super::tests::NODE_B.to_string(), listener_b.handoff().clone()),

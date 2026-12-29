@@ -26,13 +26,13 @@ async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack(
         .await
         .expect("bind pool client");
 
+    const FRAME_COUNT: usize = 6;
     let target = server.target();
     let client_id = client.endpoint_id();
-    let frame_count = 6usize;
 
     let server_task = tokio::spawn(async move {
         let frames = server
-            .serve_one_connection(client_id, frame_count, Duration::from_secs(5))
+            .serve_one_connection(client_id, FRAME_COUNT, Duration::from_secs(5))
             .await
             .expect("serve pooled connection");
         let conns = server.accepted_connections();
@@ -41,26 +41,25 @@ async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack(
         (frames, conns, acked)
     });
 
-    let mut expected_payloads = Vec::new();
-    for idx in 0..frame_count {
-        let payload = format!("pooled-frame-payload-{idx}-{}", "x".repeat(512)).into_bytes();
-        let digest = client.send_frame_with_digest_ack(&target, &payload).await.expect("send pooled frame");
-        assert_eq!(digest, *blake3::hash(&payload).as_bytes());
-        expected_payloads.push(payload);
+    let expected_payloads: [Vec<u8>; FRAME_COUNT] =
+        std::array::from_fn(|idx| format!("pooled-frame-payload-{idx}-{}", "x".repeat(512)).into_bytes());
+    for payload in &expected_payloads {
+        let digest = client.send_frame_with_digest_ack(&target, payload).await.expect("send pooled frame");
+        assert_eq!(digest, *blake3::hash(payload).as_bytes());
     }
 
     let stats = client.stats().await;
-    assert_eq!(stats.handshakes_completed, 1, "must perform only 1 QUIC handshake across {frame_count} frames");
+    assert_eq!(stats.handshakes_completed, 1, "must perform only 1 QUIC handshake across {FRAME_COUNT} frames");
     assert_eq!(stats.pool_misses, 1);
-    assert_eq!(stats.pool_hits, (frame_count - 1) as u64, "subsequent frames must reuse cached connection");
-    assert_eq!(stats.digest_acks_verified, frame_count as u64);
+    assert_eq!(stats.pool_hits, (FRAME_COUNT - 1) as u64, "subsequent frames must reuse cached connection");
+    assert_eq!(stats.digest_acks_verified, FRAME_COUNT as u64);
     assert_eq!(stats.digest_acks_rejected, 0);
 
     client.close().await;
     let (received, accepted_conns, acked) = server_task.await.expect("server join");
     assert_eq!(accepted_conns, 1, "server must accept exactly 1 persistent QUIC connection");
-    assert_eq!(acked, frame_count as u64);
-    assert_eq!(received, expected_payloads);
+    assert_eq!(acked, FRAME_COUNT as u64);
+    assert_eq!(received.as_slice(), expected_payloads.as_slice());
 }
 
 #[tokio::test]

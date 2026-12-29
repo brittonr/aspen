@@ -67,6 +67,17 @@ pub fn profile(profile: &TransportProfile) -> molten_node_host::error::Result<Pr
     })
 }
 
+#[cfg(any(test, feature = "test-fixtures"))]
+pub(crate) fn fixture_profile(profile: TransportProfile) -> Profile {
+    let value = profile_value(&profile);
+    let profile_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| profile.profile_ref.clone());
+    Profile {
+        profile,
+        profile_ref,
+        value,
+    }
+}
+
 // r[impl molten.fabric_transport.port_contract]
 pub fn fabric_transport_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
     let (determinism, replay) = match profile.profile.adapter_kind {

@@ -37,7 +37,7 @@ pub(super) async fn run(
         .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live child is outside static membership"))?;
     let peers = crate::fabric_transport::cross_process::tests::admitted_test_peers(voters);
     let listener =
-        crate::fabric_transport::cross_process::tests::listener_admitting(BASE_SECRET_BYTES[position], peers).await;
+        crate::fabric_transport::cross_process::tests::listener_admitting(BASE_SECRET_BYTES[position], peers).await?;
     write_value(&endpoint_path(&run_directory, &node_id), &listener.handoff().value)?;
     let is_admitted = matches!(config.shell, super::script::Shell::Admitted | super::script::Shell::Adaptive);
     let fast_listener = if is_admitted {

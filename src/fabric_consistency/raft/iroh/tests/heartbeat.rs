@@ -122,10 +122,14 @@ fn node_a_input(endpoint: crate::fabric_transport::Endpoint) -> crate::fabric_tr
 #[tokio::test]
 async fn a_stalled_voter_does_not_delay_the_leader_tick_to_a_live_follower() {
     let (leader, _follower) = super::super::tests::elect_node_a();
-    let stalled = crate::fabric_transport::cross_process::tests::listener_with_secret(STALLED_SECRET_BYTE).await;
+    let stalled = crate::fabric_transport::cross_process::tests::listener_with_secret(STALLED_SECRET_BYTE)
+        .await
+        .expect("stalled listener");
     let stalled_endpoint = stalled.handoff().clone();
     drop(stalled);
-    let mut live = crate::fabric_transport::cross_process::tests::listener_with_secret(LIVE_SECRET_BYTE).await;
+    let mut live = crate::fabric_transport::cross_process::tests::listener_with_secret(LIVE_SECRET_BYTE)
+        .await
+        .expect("live listener");
     let live_input = node_a_input(live.handoff().clone());
     let session_ref = live_input.session_ref.clone();
     let peers = [

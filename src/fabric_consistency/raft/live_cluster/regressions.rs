@@ -10,20 +10,20 @@ const NODE_A: &str = super::super::tests::NODE_A;
 const NODE_B: &str = super::super::tests::NODE_B;
 const NODE_C: &str = super::super::tests::NODE_C;
 
-async fn three_nodes() -> (Node, Node, Node) {
+async fn three_nodes() -> crate::failures::Result<(Node, Node, Node)> {
     let group = super::super::tests::active_group();
-    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_A_SECRET_BYTE).await;
-    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_B_SECRET_BYTE).await;
-    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_C_SECRET_BYTE).await;
+    let listener_a = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_A_SECRET_BYTE).await?;
+    let listener_b = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_B_SECRET_BYTE).await?;
+    let listener_c = crate::fabric_transport::cross_process::tests::listener_with_secret(NODE_C_SECRET_BYTE).await?;
     let endpoints = std::collections::BTreeMap::from([
         (NODE_A.to_string(), listener_a.handoff().clone()),
         (NODE_B.to_string(), listener_b.handoff().clone()),
         (NODE_C.to_string(), listener_c.handoff().clone()),
     ]);
-    let node_a = setup::build_node(&group, NODE_A, listener_a, &endpoints).await.expect("node A");
-    let node_b = setup::build_node(&group, NODE_B, listener_b, &endpoints).await.expect("node B");
-    let node_c = setup::build_node(&group, NODE_C, listener_c, &endpoints).await.expect("node C");
-    (node_a, node_b, node_c)
+    let node_a = setup::build_node(&group, NODE_A, listener_a, &endpoints).await?;
+    let node_b = setup::build_node(&group, NODE_B, listener_b, &endpoints).await?;
+    let node_c = setup::build_node(&group, NODE_C, listener_c, &endpoints).await?;
+    Ok((node_a, node_b, node_c))
 }
 
 async fn close(node_a: Node, node_b: Node, node_c: Node) {
@@ -103,7 +103,7 @@ fn log_identities(node: &Node) -> Vec<(u64, u64, String)> {
 // r[verify molten.consensus.raft_timer_lifecycle_safety]
 #[tokio::test]
 async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
-    let (mut node_a, mut node_b, mut node_c) = three_nodes().await;
+    let (mut node_a, mut node_b, mut node_c) = three_nodes().await.expect("three nodes");
     let startup_timer = node_a.service.state().active_election_timer_ref.clone();
     workflow::elect_node_a(&mut node_a, &mut node_b, &mut node_c).await.expect("live election");
 
@@ -153,7 +153,7 @@ async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[tokio::test]
 async fn a_lagging_follower_acknowledges_a_read_probe_that_completes_a_quorum_read() {
-    let (mut node_a, mut node_b, mut node_c) = three_nodes().await;
+    let (mut node_a, mut node_b, mut node_c) = three_nodes().await.expect("three nodes");
     workflow::elect_node_a(&mut node_a, &mut node_b, &mut node_c).await.expect("live election");
     // A commits its no-op and a request with B; the append to C is dropped, so C lags the read index.
     let request_ref = super::super::tests::test_ref("live-lagging-follower-write");
@@ -194,7 +194,7 @@ async fn a_lagging_follower_acknowledges_a_read_probe_that_completes_a_quorum_re
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[tokio::test]
 async fn a_healed_old_leader_durably_truncates_its_uncommitted_suffix_for_the_committed_retry() {
-    let (mut node_a, mut node_b, mut node_c) = three_nodes().await;
+    let (mut node_a, mut node_b, mut node_c) = three_nodes().await.expect("three nodes");
     workflow::elect_node_a(&mut node_a, &mut node_b, &mut node_c).await.expect("live election");
     let retried_ref = super::super::tests::test_ref("live-partition-retried-request");
     // A is partitioned: both appends are dropped, leaving its no-op (1, 1) and (2, 1, R0) and

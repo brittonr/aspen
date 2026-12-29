@@ -5,7 +5,7 @@ use super::*;
 // r[verify molten.fabric_transport.cross_process_validation]
 #[tokio::test]
 pub(super) async fn live_listener_and_client_exchange_one_bounded_frame_and_clean_up() {
-    let mut listener = listener().await;
+    let mut listener = listener().await.expect("cross-process listener");
     assert!(listener.state().is_ready());
     assert_eq!(listener.profile().profile.adapter_kind, TransportAdapterKind::IrohLive);
     assert_eq!(listener.admission(), EndpointAdmissionState::fully_active());
@@ -46,7 +46,7 @@ pub(super) async fn live_listener_and_client_exchange_one_bounded_frame_and_clea
 // r[verify molten.fabric_transport.cross_process_validation]
 #[tokio::test]
 pub(super) async fn client_preflight_denies_wrong_protocol_and_oversized_payload_before_dial() {
-    let listener = listener().await;
+    let listener = listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let mut wrong_protocol = client_input(endpoint.clone());
     wrong_protocol.expected.alpn = "molten/wrong/1".to_string();
@@ -72,7 +72,7 @@ pub(super) async fn client_preflight_denies_wrong_protocol_and_oversized_payload
 // r[verify molten.fabric_transport.cross_process_validation]
 #[tokio::test]
 pub(super) async fn listener_accept_timeout_is_bounded_and_does_not_publish_a_false_session() {
-    let mut listener = listener().await;
+    let mut listener = listener().await.expect("cross-process listener");
     let error = listener
         .accept_one(SESSION_REF, REQUEST_REF, std::time::Duration::from_millis(ACCEPT_TIMEOUT_MILLISECONDS))
         .await
@@ -124,7 +124,7 @@ pub(super) fn public_shell_surface_contains_no_runtime_handle_accessor_or_ambien
 // r[verify molten.fabric_transport.cross_process_validation]
 #[tokio::test(flavor = "multi_thread")]
 pub(super) async fn registered_effect_port_routes_a_live_frame_without_consumer_iroh_branches() {
-    let listener = listener().await;
+    let listener = listener().await.expect("cross-process listener");
     let endpoint = listener.handoff().clone();
     let listener_task = tokio::spawn(accept_one_and_drain(listener));
 
