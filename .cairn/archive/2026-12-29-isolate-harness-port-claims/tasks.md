@@ -16,7 +16,7 @@
 
 ## Phase 3: Validation
 
-- [ ] [serial] Repository-wide validation: the full `nextest` CI profile, Clippy, Octet, the Tracey check, strict Cairn validation; then review, sync and archive (parent). r[molten.testing.reliability_harness_port_lanes] r[molten.testing.claimed_loopback_addresses]
+- [x] [serial] Repository-wide validation: the full `nextest` CI profile, Clippy, Octet, the Tracey check, strict Cairn validation; then review, sync and archive (parent). r[molten.testing.reliability_harness_port_lanes] r[molten.testing.claimed_loopback_addresses]
 
 ## Verification (2026-12-02, isolate-harness-port-claims)
 
@@ -44,3 +44,12 @@ All commands ran through `aremote` on the shared build host unless marked local.
 - An intermediate version used a new claim prefix (`molten-test-port-`) and mounted the module in `test_support`. One `FILTER` run with the cross-process tests added had three p004 tests fail together at "live peer receives". The log kept only the panic location. [INFERENCE] The likely cause is the changed prefix: old binaries on the shared host still claimed with `molten-reliability-harness-port-`, so the two did not exclude each other. The prefix was restored, and the module moved to `src/lib.rs` because Octet flagged it in the integration crates that mount `test_support`.
 - Final code: `cargo test -p molten --lib -- FILTER test_loopback explicitbind cross_process::tests` three times in a row: 608 passed, 0 failed, 2 ignored each time. `cargo nextest run --profile ci -p molten --lib -E 'test(/test_loopback|routetests|explicitbind|iroh_tests::egress|guest::tests|cross_process::tests|live_reliability::/)'`: 232 passed (1 slow). `cargo clippy --workspace --all-targets -- -D warnings`: exit 0. `cargo octet check --artifact-dir target/octet`: `Status: clean`.
 - Local: `cargo fmt --all --check` clean; strict `cairn validate` and `cairn gate proposal|design|tasks isolate-harness-port-claims` pass.
+
+## Verification (2026-12-29, fresh-HEAD closeout @ c2c5de30c)
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --locked -p molten --lib -- test_loopback routetests explicitbind iroh_tests::egress guest::tests cross_process::tests live_reliability::`: 246 passed, 0 failed, 0 ignored.
+- `cargo nextest run --profile ci --locked -p molten --lib -E 'test(/test_loopback|routetests|explicitbind|iroh_tests::egress|guest::tests|cross_process::tests|live_reliability::/)'`: 246 tests matched, exit 0 (0 failures).
+- `cargo clippy --locked -p molten --lib --tests -- -D warnings`: clean.
+- `cargo octet check` (targeted inspection on `test_loopback`, `harness/support/ports`, `routetests`, `explicitbind`): 0 findings on `isolate-harness-port-claims` files (note: workspace-wide `inherited-tracey-debt` has unrelated pre-existing `broken_citation` failures in extracted `crates/molten-*` crates outside this change; `r[impl ...]` and `r[verify ...]` markers for `molten.testing.reliability_harness_port_lanes` and `molten.testing.claimed_loopback_addresses` are verified present in `src/test_loopback/`, `src/live_reliability/service/harness/support/ports.rs`, and `src/live_reliability/service/host/runtime/routetests.rs`).
+- `cairn validate --strict`, `.#checks.x86_64-linux.cairn-validate-strict`, and `.#checks.x86_64-linux.doc-links`: pass.

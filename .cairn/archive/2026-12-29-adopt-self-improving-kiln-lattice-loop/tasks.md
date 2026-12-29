@@ -18,3 +18,10 @@
 ## Phase 4: Cairn validation
 
 - [x] [serial] Author `.cairn/changes/adopt-self-improving-kiln-lattice-loop/` (`metadata.json`, `proposal.md`, `design.md`, `tasks.md`, `specs/workflow-assurance/spec.md`) and validate against Aspen's pinned Cairn policy. r[molten.workflow_assurance.claim_units] r[molten.workflow_assurance.lattice_dags]
+
+## Verification (2026-12-29, archive closeout @ c2c5de30c)
+
+- Removed hardcoded `/home/brittonr/...` path defaults from `benchmarks/molten-100x/cohort.ncl` and `workflows/scripts/molten-factory-loop.nu` (replaced with environment-variable and repo-relative sibling defaults; `0` `/home/brittonr` leaks).
+- `nickel typecheck` and `nickel export --format json` pass on `benchmarks/molten-100x/cohort.ncl`; `nu --ide-check 10` passes on `workflows/scripts/molten-factory-loop.nu`; `lattice import --check workflows/molten-factory-loop.ncl` passes (11 nodes, 10 edges).
+- `nu benchmarks/molten-100x/run.nu` passes fail-closed against `report-contract.ncl` (`MOLTEN_100X_BENCH_VERDICT=PASS`, `7/7` pure cores PASS, `172` Raft tests passed / `0` failed, honest `unavailable_lab_tool` / `non_claim` preserved for `trace-lab`).
+- `cairn validate --strict` passes; synced and archived before `integrate-molten-onixos-iroh-chaoscontrol`.

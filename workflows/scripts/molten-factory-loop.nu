@@ -55,6 +55,25 @@ def fetch_actionable_work [server_url: string] {
     { source: $url, items: [], unreachable_reason: $res.error }
 }
 
+def resolve_lattice_bin [] {
+    let env_bin = ($env.LATTICE_BIN? | default "" | str trim)
+    if not ($env_bin | is-empty) {
+        return $env_bin
+    }
+    let on_path = (which lattice | get -o 0.path | default "")
+    if not ($on_path | is-empty) {
+        return $on_path
+    }
+    let home = ($env.HOME? | default "" | str trim)
+    if not ($home | is-empty) {
+        let local_bin = ($home | path join ".local" "bin" "lattice")
+        if ($local_bin | path exists) {
+            return $local_bin
+        }
+    }
+    "lattice"
+}
+
 def main [stage: string] {
     let stdin_text = ($in | default "")
     let repo_root = ($env.MOLTEN_REPO_ROOT? | default (pwd) | str trim)
@@ -110,7 +129,7 @@ def main [stage: string] {
         "run-arena" => {
             let run_dir = (extract_run_dir $stdin_text)
             let pull = (open ($run_dir | path join "work-pull.json"))
-            let lattice_bin = ($env.LATTICE_BIN? | default "/home/brittonr/.local/bin/lattice" | str trim)
+            let lattice_bin = (resolve_lattice_bin)
             let res = (^$lattice_bin run --allow-local-effects molten-100x-verify | complete)
             let outcome = if $res.exit_code == 0 { "PASS" } else { "FAIL" }
             {
@@ -129,7 +148,7 @@ def main [stage: string] {
         "run-hillclimb" => {
             let run_dir = (extract_run_dir $stdin_text)
             let pull = (open ($run_dir | path join "work-pull.json"))
-            let lattice_bin = ($env.LATTICE_BIN? | default "/home/brittonr/.local/bin/lattice" | str trim)
+            let lattice_bin = (resolve_lattice_bin)
             let res = (^$lattice_bin run --allow-local-effects molten-100x-verify | complete)
             let outcome = if $res.exit_code == 0 { "PASS" } else { "FAIL" }
             {

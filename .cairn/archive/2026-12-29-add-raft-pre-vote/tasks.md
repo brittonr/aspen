@@ -20,7 +20,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.consensus.raft_pre_vote] r[molten.consensus.raft_leader_stickiness]
+- [x] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.consensus.raft_pre_vote] r[molten.consensus.raft_leader_stickiness]
 
 ## Verification (2026-12-02, add-raft-pre-vote)
 
@@ -101,3 +101,18 @@
   - `HandlePreVote` now has the vote-eligibility guard. Only `AspenRaftPreVote.cfg` changes: 13,346,744 → 12,776,876 generated, 1,243,778 → 1,188,555 distinct, depth 52 → 55.
   - Every other run reaches its earlier counts. `docs/raft-tla.md` has the updated results and action table, and separates the general configs from the rejoin configs.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks add-raft-pre-vote`: pass.
+
+## Verification (2026-12-29, fresh-HEAD closeout @ c2c5de30c)
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --locked -p molten-raft-core -p molten-raft-runtime`: `molten-raft-core` 139 passed / 0 failed; `molten-raft-runtime` 28 unit + 5 `c3_live_raft_and_coordination` passed / 0 failed.
+- `cargo clippy --locked -p molten-raft-core -p molten-raft-runtime --all-targets -- -D warnings` and `cargo clippy --locked -p molten --lib --tests -- -D warnings`: clean.
+- `cargo nextest run --profile ci --locked -p molten --lib -E 'test(/fabric_consistency::raft|fabric_simulation::fastpath|live_service::|harness::scenarios::rejoin/)'`: 209 tests matched, exit 0 (0 failures; includes `rejoin::a_follower_restarting_while_the_leader_keeps_its_quorum_raises_no_term` and `fencing::three_processes_fence_stale_term_stale_epoch_foreign_and_non_leader_fast_frames`).
+- `nix build --option builders '' --no-link .#checks.x86_64-linux.consensus-fastpath-model-parity`: built, 6/6 pass.
+- Fresh-HEAD TLC runs on `verification/tla/AspenRaft.tla` (`tlaplus 1.7.4`):
+  - `AspenRaftPreVoteRejoin.cfg`: 0 errors (`1,545,869` states generated, `144,672` distinct, 0 queued).
+  - `AspenRaftPreVoteRejoinFive.cfg`: 0 errors (`10,641` states generated, `1,376` distinct, 0 queued).
+  - `AspenRaftRejoinWithoutStickiness.cfg`: `Error: Invariant RejoinKeepsTerm is violated` (mutant killed as expected).
+  - `AspenRaftRejoinWithoutPreVote.cfg`: `Error: Invariant RejoinKeepsTerm is violated` (mutant killed as expected).
+  - Non-claim: the full 24-config `production-raft-model` derivation (which also runs long unrelated replication and disk-loss configs) was not re-run to completion on `c2c5de30c`; pre-vote baseline counts remain backed by the 2026-12-02 17-run build plus the 4 fresh-HEAD pre-vote rejoin/mutant TLC runs above.
+- `cairn validate --strict`, `.#checks.x86_64-linux.cairn-validate-strict`, and `.#checks.x86_64-linux.doc-links`: pass.

@@ -13,6 +13,26 @@ def find_nickel [] {
     ""
 }
 
+def resolve_chaoscontrol_repo [repo_root: string] {
+    let env_repo = ($env.CHAOSCONTROL_REPO? | default "" | str trim)
+    if not ($env_repo | is-empty) {
+        return $env_repo
+    }
+    let env_root = ($env.CHAOSCONTROL_REPO_ROOT? | default "" | str trim)
+    if not ($env_root | is-empty) {
+        return $env_root
+    }
+    let candidates = [
+        ($repo_root | path join ".." "chaoscontrol")
+        ($repo_root | path join ".." ".." "OnixResearch" "chaoscontrol")
+    ]
+    let existing = ($candidates | where {|p| ($p | path exists) } | get -o 0 | default "")
+    if not ($existing | is-empty) {
+        return ($existing | path expand)
+    }
+    ($candidates | first)
+}
+
 def main [] {
     let repo_root = ($env.MOLTEN_REPO_ROOT? | default (pwd) | str trim)
     cd $repo_root
@@ -20,11 +40,7 @@ def main [] {
     let commit_res = (^git rev-parse HEAD | complete)
     let commit = if $commit_res.exit_code == 0 { $commit_res.stdout | str trim } else { "unknown" }
 
-    let effective_chaos = (
-        $env.CHAOSCONTROL_REPO?
-        | default ($env.CHAOSCONTROL_REPO_ROOT? | default "/home/brittonr/git/OnixResearch/chaoscontrol")
-        | str trim
-    )
+    let effective_chaos = (resolve_chaoscontrol_repo $repo_root)
 
     let profile_path = ($effective_chaos | path join "contracts" "onixos-fleet-cohort" "profile.ncl")
     let fixture_path = ($effective_chaos | path join "contracts" "onixos-fleet-cohort" "fixtures" "valid" "aspen-fleet-3node.ncl")

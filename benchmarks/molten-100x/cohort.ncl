@@ -25,15 +25,19 @@ let Contract = import "contract.ncl" in
     "molten-raft-runtime",
   ],
   vein_peer_repos = [
-    "/home/brittonr/git/OnixResearch/kiln",
-    "/home/brittonr/git/OnixResearch/mantle",
+    "../kiln",
+    "../mantle",
+    "../../OnixResearch/kiln",
+    "../../OnixResearch/mantle",
   ],
   vein_max_matches = 200,
   tla_spec_dir = "verification/tla",
   onixos_iroh_chaos = {
     onixos_modules_candidates = [
-      "/home/brittonr/git/OnixResearch/onixos",
-      "/home/brittonr/git/onix-modules",
+      "../onixos",
+      "../../OnixResearch/onixos",
+      "../onix-modules",
+      "../../onix-modules",
     ],
     required_onixos_modules = [
       "modules/iroh-fleet.ncl",
@@ -42,7 +46,8 @@ let Contract = import "contract.ncl" in
     iroh_transport_source = "crates/molten-raft-runtime/src/transport.rs",
     chaoscontrol_gate_workflow = "workflows/molten-chaoscontrol-gate.ncl",
     chaoscontrol_cohort_candidates = [
-      "/home/brittonr/git/OnixResearch/chaoscontrol/contracts/onixos-fleet-cohort/profile.ncl",
+      "../chaoscontrol/contracts/onixos-fleet-cohort/profile.ncl",
+      "../../OnixResearch/chaoscontrol/contracts/onixos-fleet-cohort/profile.ncl",
     ],
     required_fault_invariants = [
       "kiln-raft-fencing",
