@@ -48,36 +48,56 @@ pub(super) fn collect_deserializable_types(tokens: &[Token]) -> BTreeSet<String>
     types
 }
 
-const MAX_PARSED_FUNCTIONS: usize = 8_192;
-const MAX_BOUND_IDENTIFIERS: usize = 256;
-const MAX_TOP_LEVEL_PARTS: usize = 4_096;
+pub(super) const MAX_PARSED_FUNCTIONS: usize = 8_192;
+pub(super) const MAX_BOUND_IDENTIFIERS: usize = 256;
+pub(super) const MAX_TOP_LEVEL_PARTS: usize = 4_096;
 
-pub(super) fn collect_functions<'a>(tokens: &'a [Token], self_type: Option<&str>) -> Vec<ParsedFunction<'a>> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ParserBoundExceeded {
+    pub(super) kind: &'static str,
+    pub(super) line: u64,
+    pub(super) limit: usize,
+}
+
+pub(super) fn collect_functions<'a>(
+    tokens: &'a [Token],
+    self_type: Option<&str>,
+) -> Result<Vec<ParsedFunction<'a>>, ParserBoundExceeded> {
     let mut out = Vec::with_capacity((tokens.len() >> 4).min(MAX_PARSED_FUNCTIONS));
     let mut idx = 0_usize;
-    while idx < tokens.len() && out.len() < MAX_PARSED_FUNCTIONS {
+    while idx < tokens.len() {
         if tokens[idx].is_ident("impl")
             && let Some((target_type, open_brace, close_brace)) = parse_impl_block(tokens, idx)
         {
-            let remaining = MAX_PARSED_FUNCTIONS.saturating_sub(out.len());
-            out.extend(
-                collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type))
-                    .into_iter()
-                    .take(remaining),
-            );
+            let nested = collect_functions(&tokens[open_brace + 1..close_brace], Some(&target_type))?;
+            if out.len().saturating_add(nested.len()) > MAX_PARSED_FUNCTIONS {
+                return Err(ParserBoundExceeded {
+                    kind: "parsed_functions",
+                    line: tokens[idx].line,
+                    limit: MAX_PARSED_FUNCTIONS,
+                });
+            }
+            out.extend(nested);
             idx = close_brace.saturating_add(1);
             continue;
         }
         if tokens[idx].is_ident("fn")
-            && let Some((parsed, next_idx)) = parse_fn_item(tokens, idx, self_type)
+            && let Some((parsed, next_idx)) = parse_fn_item(tokens, idx, self_type)?
         {
+            if out.len() >= MAX_PARSED_FUNCTIONS {
+                return Err(ParserBoundExceeded {
+                    kind: "parsed_functions",
+                    line: tokens[idx].line,
+                    limit: MAX_PARSED_FUNCTIONS,
+                });
+            }
             out.push(parsed);
             idx = next_idx;
             continue;
         }
         idx = idx.saturating_add(1);
     }
-    out
+    Ok(out)
 }
 
 pub(super) fn extract_receiver_slice(tokens: &[Token], dot_idx: usize) -> &[Token] {
@@ -93,14 +113,11 @@ pub(super) fn extract_receiver_slice(tokens: &[Token], dot_idx: usize) -> &[Toke
     &tokens[start..dot_idx]
 }
 
-pub(super) fn extract_bound_identifiers(pat: &[Token]) -> Vec<String> {
+pub(super) fn extract_bound_identifiers(pat: &[Token]) -> Result<Vec<String>, ParserBoundExceeded> {
     let mut out = Vec::with_capacity(pat.len().min(MAX_BOUND_IDENTIFIERS));
     let mut is_after_type_colon = false;
     let mut brace_depth = 0_usize;
     for (idx, tok) in pat.iter().enumerate() {
-        if out.len() >= MAX_BOUND_IDENTIFIERS {
-            break;
-        }
         if tok.is_punct('{') {
             brace_depth = brace_depth.saturating_add(1);
             continue;
@@ -122,10 +139,17 @@ pub(super) fn extract_bound_identifiers(pat: &[Token]) -> Vec<String> {
                 .get(idx + 1)
                 .is_some_and(|next| next.is_punct('{') || matches!(next.kind, TokenKind::ColonColon))
         {
+            if out.len() >= MAX_BOUND_IDENTIFIERS {
+                return Err(ParserBoundExceeded {
+                    kind: "bound_identifiers",
+                    line: tok.line,
+                    limit: MAX_BOUND_IDENTIFIERS,
+                });
+            }
             out.push(ident.to_owned());
         }
     }
-    out
+    Ok(out)
 }
 
 pub(super) fn find_top_level_punct(tokens: &[Token], target: char) -> Option<usize> {
@@ -147,16 +171,13 @@ pub(super) fn find_top_level_punct(tokens: &[Token], target: char) -> Option<usi
     None
 }
 
-pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Vec<&[Token]> {
+pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Result<Vec<&[Token]>, ParserBoundExceeded> {
     let mut parts = Vec::with_capacity((tokens.len() >> 1).clamp(1, MAX_TOP_LEVEL_PARTS));
     let mut start = 0_usize;
     let mut paren = 0_usize;
     let mut brace = 0_usize;
     let mut bracket = 0_usize;
     for (idx, tok) in tokens.iter().enumerate() {
-        if parts.len() >= MAX_TOP_LEVEL_PARTS {
-            break;
-        }
         match tok.kind {
             TokenKind::Punct('(') => paren = paren.saturating_add(1),
             TokenKind::Punct(')') => paren = paren.saturating_sub(1),
@@ -165,6 +186,13 @@ pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Vec<&[Token]
             TokenKind::Punct('[') => bracket = bracket.saturating_add(1),
             TokenKind::Punct(']') => bracket = bracket.saturating_sub(1),
             TokenKind::Punct(ch) if ch == delimiter && paren == 0 && brace == 0 && bracket == 0 => {
+                if parts.len() >= MAX_TOP_LEVEL_PARTS {
+                    return Err(ParserBoundExceeded {
+                        kind: "top_level_parts",
+                        line: tok.line,
+                        limit: MAX_TOP_LEVEL_PARTS,
+                    });
+                }
                 parts.push(&tokens[start..idx]);
                 start = idx.saturating_add(1);
             }
@@ -172,9 +200,16 @@ pub(super) fn split_top_level(tokens: &[Token], delimiter: char) -> Vec<&[Token]
         }
     }
     if start < tokens.len() {
+        if parts.len() >= MAX_TOP_LEVEL_PARTS {
+            return Err(ParserBoundExceeded {
+                kind: "top_level_parts",
+                line: tokens[start].line,
+                limit: MAX_TOP_LEVEL_PARTS,
+            });
+        }
         parts.push(&tokens[start..]);
     }
-    parts
+    Ok(parts)
 }
 
 pub(super) fn render_tokens(tokens: &[Token]) -> String {
@@ -246,30 +281,36 @@ fn parse_fn_item<'a>(
     tokens: &'a [Token],
     fn_idx: usize,
     self_type: Option<&str>,
-) -> Option<(ParsedFunction<'a>, usize)> {
-    let fn_name = tokens.get(fn_idx + 1)?.as_ident()?;
+) -> Result<Option<(ParsedFunction<'a>, usize)>, ParserBoundExceeded> {
+    let Some(fn_name) = tokens.get(fn_idx + 1).and_then(Token::as_ident) else {
+        return Ok(None);
+    };
     let mut cursor = fn_idx.saturating_add(2);
     while cursor < tokens.len() && !tokens[cursor].is_punct('(') {
         if tokens[cursor].is_punct(';') || tokens[cursor].is_punct('{') {
-            return None;
+            return Ok(None);
         }
         cursor = cursor.saturating_add(1);
     }
-    let close_paren = find_matching_delim(tokens, cursor, '(', ')')?;
-    let params = parse_params(&tokens[cursor + 1..close_paren]);
+    let Some(close_paren) = find_matching_delim(tokens, cursor, '(', ')') else {
+        return Ok(None);
+    };
+    let params = parse_params(&tokens[cursor + 1..close_paren])?;
     let mut body_cursor = close_paren.saturating_add(1);
     while body_cursor < tokens.len() && !tokens[body_cursor].is_punct('{') {
         if tokens[body_cursor].is_punct(';') {
-            return None;
+            return Ok(None);
         }
         body_cursor = body_cursor.saturating_add(1);
     }
-    let close_brace = find_matching_delim(tokens, body_cursor, '{', '}')?;
+    let Some(close_brace) = find_matching_delim(tokens, body_cursor, '{', '}') else {
+        return Ok(None);
+    };
     let symbol = match self_type {
         Some(ty) => format!("{ty}::{fn_name}"),
         None => fn_name.to_owned(),
     };
-    Some((
+    Ok(Some((
         ParsedFunction {
             symbol,
             enclosing_self_type: self_type.map(ToOwned::to_owned),
@@ -277,11 +318,11 @@ fn parse_fn_item<'a>(
             body: &tokens[body_cursor + 1..close_brace],
         },
         close_brace.saturating_add(1),
-    ))
+    )))
 }
 
-fn parse_params(tokens: &[Token]) -> Vec<(String, &[Token])> {
-    let segments = split_top_level(tokens, ',');
+fn parse_params(tokens: &[Token]) -> Result<Vec<(String, &[Token])>, ParserBoundExceeded> {
+    let segments = split_top_level(tokens, ',')?;
     let mut params = Vec::with_capacity(segments.len());
     for segment in segments {
         if segment.is_empty() {
@@ -297,5 +338,5 @@ fn parse_params(tokens: &[Token]) -> Vec<(String, &[Token])> {
             params.push((name.to_owned(), &segment[colon_pos + 1..]));
         }
     }
-    params
+    Ok(params)
 }

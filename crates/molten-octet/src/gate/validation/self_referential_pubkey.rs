@@ -115,14 +115,55 @@ pub struct SelfReferentialPubkeyScanReport {
     pub diagnostics: Vec<String>,
 }
 
+fn bound_exceeded_finding(
+    file_label: &str,
+    symbol: &str,
+    line: u64,
+    kind: &str,
+    limit: usize,
+) -> SelfReferentialPubkeyFinding {
+    SelfReferentialPubkeyFinding {
+        rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
+        file: file_label.to_owned(),
+        line,
+        symbol: symbol.to_owned(),
+        offending_expression: format!("scanner_bound_exceeded({kind} > {limit})"),
+        remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
+    }
+}
+
 /// Lints a single Rust source string for self-referential public-key signature verification.
+///
+/// Fails closed by emitting a finding if any lexer or parser capacity bound is exceeded.
 pub fn lint_rust_source_for_self_referential_pubkey(
     file_label: &str,
     source: &str,
 ) -> Vec<SelfReferentialPubkeyFinding> {
-    let tokens = tokenize_rust(source);
+    let tokens = match tokenize_rust(source) {
+        Ok(tokens) => tokens,
+        Err(exceeded) => {
+            return vec![bound_exceeded_finding(
+                file_label,
+                "<file>",
+                exceeded.line,
+                "lexed_tokens",
+                exceeded.limit,
+            )];
+        }
+    };
     let deserializable_types = collect_deserializable_types(&tokens);
-    let functions = collect_functions(&tokens, None);
+    let functions = match collect_functions(&tokens, None) {
+        Ok(functions) => functions,
+        Err(exceeded) => {
+            return vec![bound_exceeded_finding(
+                file_label,
+                "<file>",
+                exceeded.line,
+                exceeded.kind,
+                exceeded.limit,
+            )];
+        }
+    };
     let mut findings = Vec::new();
     for function in functions {
         analyze_function(file_label, &function, &deserializable_types, &mut findings);
@@ -270,12 +311,19 @@ fn analyze_block(
     state: &mut TaintState,
     findings: &mut Vec<SelfReferentialPubkeyFinding>,
 ) {
-    for stmt in split_top_level(tokens, ';') {
+    let stmts = match split_top_level(tokens, ';') {
+        Ok(stmts) => stmts,
+        Err(exceeded) => {
+            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit));
+            return;
+        }
+    };
+    for stmt in stmts {
         if stmt.is_empty() {
             continue;
         }
         if stmt.first().is_some_and(|tok| tok.is_ident("let")) {
-            process_let_statement(stmt, state);
+            process_let_statement(file_label, symbol, stmt, state, findings);
         }
         scan_calls_in_tokens(file_label, symbol, stmt, state, findings);
         let mut idx = 0_usize;
@@ -292,13 +340,25 @@ fn analyze_block(
     }
 }
 
-fn process_let_statement(stmt: &[Token], state: &mut TaintState) {
+fn process_let_statement(
+    file_label: &str,
+    symbol: &str,
+    stmt: &[Token],
+    state: &mut TaintState,
+    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+) {
     let Some(eq_pos) = find_top_level_punct(stmt, '=') else {
         return;
     };
     let pat = &stmt[1..eq_pos];
     let rhs = &stmt[eq_pos + 1..];
-    let bound_names = extract_bound_identifiers(pat);
+    let bound_names = match extract_bound_identifiers(pat) {
+        Ok(names) => names,
+        Err(exceeded) => {
+            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit));
+            return;
+        }
+    };
 
     if is_pinned_root_expression(rhs, state) {
         for name in bound_names {
@@ -382,7 +442,20 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Vec<S
         }
     }
 
-    for arg in split_top_level(site.args, ',') {
+    let args = match split_top_level(site.args, ',') {
+        Ok(args) => args,
+        Err(exceeded) => {
+            findings.push(bound_exceeded_finding(
+                site.file_label,
+                site.symbol,
+                exceeded.line,
+                exceeded.kind,
+                exceeded.limit,
+            ));
+            return;
+        }
+    };
+    for arg in args {
         if is_pinned_root_expression(arg, state) {
             continue;
         }

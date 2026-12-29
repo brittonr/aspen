@@ -215,6 +215,52 @@ fn octet_directory_scan_catches_bad_fixture_and_passes_clean_directory() {
 }
 
 #[test]
+fn octet_rule_fails_closed_when_lexer_or_parser_bounds_are_exceeded() {
+    let oversized_tokens = ";".repeat(1_048_577);
+    let token_report =
+        scan_rust_sources_for_self_referential_pubkey(&[("fixtures/oversized_tokens.rs", &oversized_tokens)]);
+    assert_eq!(token_report.decision, "deny");
+    assert!(!token_report.findings.is_empty());
+    assert!(
+        token_report.findings[0].offending_expression.contains("lexed_tokens"),
+        "expected lexed_tokens bound diagnostic, got: {:?}",
+        token_report.findings[0]
+    );
+
+    let oversized_fns = "fn f(){}".repeat(8_193);
+    let fn_report = scan_rust_sources_for_self_referential_pubkey(&[("fixtures/oversized_fns.rs", &oversized_fns)]);
+    assert_eq!(fn_report.decision, "deny");
+    assert!(!fn_report.findings.is_empty());
+    assert!(
+        fn_report.findings[0].offending_expression.contains("parsed_functions"),
+        "expected parsed_functions bound diagnostic, got: {:?}",
+        fn_report.findings[0]
+    );
+
+    let oversized_stmts = format!("fn big() {{ {} }}", ";".repeat(4_097));
+    let stmt_report =
+        scan_rust_sources_for_self_referential_pubkey(&[("fixtures/oversized_stmts.rs", &oversized_stmts)]);
+    assert_eq!(stmt_report.decision, "deny");
+    assert!(!stmt_report.findings.is_empty());
+    assert!(
+        stmt_report.findings[0].offending_expression.contains("top_level_parts"),
+        "expected top_level_parts bound diagnostic, got: {:?}",
+        stmt_report.findings[0]
+    );
+
+    let oversized_bindings = format!("fn big() {{ let ({}) = x; }}", "a,".repeat(257));
+    let bind_report =
+        scan_rust_sources_for_self_referential_pubkey(&[("fixtures/oversized_bindings.rs", &oversized_bindings)]);
+    assert_eq!(bind_report.decision, "deny");
+    assert!(!bind_report.findings.is_empty());
+    assert!(
+        bind_report.findings[0].offending_expression.contains("bound_identifiers"),
+        "expected bound_identifiers bound diagnostic, got: {:?}",
+        bind_report.findings[0]
+    );
+}
+
+#[test]
 fn octet_rule_passes_production_noble_admit_core_verifier_with_zero_findings() {
     let noble_dir =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../molten-capability-authority-core/src/noble_admit_core");

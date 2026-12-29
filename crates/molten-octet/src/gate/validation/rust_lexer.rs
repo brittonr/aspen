@@ -37,16 +37,25 @@ impl Token {
     }
 }
 
-const MAX_LEXED_TOKENS: usize = 1_048_576;
+pub(super) const MAX_LEXED_TOKENS: usize = 1_048_576;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct LexerBoundExceeded {
+    pub(super) line: u64,
+    pub(super) limit: usize,
+}
 
 /// Tokenizes Rust source text into a bounded stream of code tokens with 1-based line numbers.
-pub(super) fn tokenize_rust(source: &str) -> Vec<Token> {
+///
+/// Fails closed with [`LexerBoundExceeded`] if the input contains more than [`MAX_LEXED_TOKENS`]
+/// code tokens so oversized files can never silently bypass scanning.
+pub(super) fn tokenize_rust(source: &str) -> Result<Vec<Token>, LexerBoundExceeded> {
     let bytes = source.as_bytes();
     let mut index = 0_usize;
     let mut line = 1_u64;
     let mut tokens = Vec::with_capacity((bytes.len() >> 2).min(MAX_LEXED_TOKENS));
 
-    while index < bytes.len() && tokens.len() < MAX_LEXED_TOKENS {
+    while index < bytes.len() {
         let byte = bytes[index];
         if byte == b'\n' {
             line = line.saturating_add(1);
@@ -66,6 +75,16 @@ pub(super) fn tokenize_rust(source: &str) -> Vec<Token> {
             index = next_index;
             line = line.saturating_add(added_lines);
             continue;
+        }
+        if !byte.is_ascii() {
+            index = index.saturating_add(1);
+            continue;
+        }
+        if tokens.len() >= MAX_LEXED_TOKENS {
+            return Err(LexerBoundExceeded {
+                line,
+                limit: MAX_LEXED_TOKENS,
+            });
         }
         if let Some((next_index, added_lines)) = try_consume_raw_string(bytes, index) {
             tokens.push(Token {
@@ -144,7 +163,7 @@ pub(super) fn tokenize_rust(source: &str) -> Vec<Token> {
         }
         index = index.saturating_add(1);
     }
-    tokens
+    Ok(tokens)
 }
 
 /// Finds the matching closing delimiter (`}`, `)`, `]`) starting at `open_index`.
