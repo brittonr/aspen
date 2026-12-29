@@ -1,4 +1,5 @@
-//! Data structures and Clap parser introspection for `contracts/molten-cli-contract.v1.json`.
+//! Data structures, Clap parser introspection, and live struct key derivation for
+//! `contracts/molten-cli-contract.v1.json`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
 use std::collections::BTreeMap;
@@ -13,8 +14,13 @@ pub const MOLTEN_CLI_CONTRACT_SCHEMA: &str = "molten.cli-contract.v1";
 /// Default repository-relative path for the checked-in locked CLI contract manifest.
 pub const DEFAULT_CONTRACT_PATH: &str = "contracts/molten-cli-contract.v1.json";
 
-/// Canonical Kamacite Preserves envelope encoding name bound by all exported operational surfaces.
-pub const KAMACITE_ENVELOPE_ENCODING: &str = "kamacite-preserves-packed-canonical-v2";
+/// Honest current JSON wire encoding emitted by `molten` / `aspen` CLI surfaces prior to Kamacite
+/// `t1`-`t3`/`t5` migration onto `kamacite-preserves-packed-canonical-v2`.
+pub const CURRENT_JSON_ENVELOPE_ENCODING: &str = "legacy-json-v1";
+
+/// Honest current Preserves text encoding emitted by `molten fabric-time` prior to Kamacite
+/// `t1`/`t2` migration onto `kamacite-preserves-packed-canonical-v2`.
+pub const CURRENT_PRESERVES_TEXT_ENCODING: &str = "preserves-text-v1";
 
 /// Domain separator used when computing `contract_blake3` over the canonical payload JSON bytes.
 pub const CONTRACT_DIGEST_DOMAIN: &[u8] = b"aspen.molten-cli-contract.v1\0";
@@ -32,6 +38,7 @@ pub struct MoltenCliContract {
     pub envelope_encoding: String,
     pub hash_algorithm: String,
     pub contract_blake3: String,
+    pub non_claims: Vec<String>,
     pub payload: ContractPayload,
 }
 
@@ -91,17 +98,18 @@ pub struct ArgSpec {
     pub possible_values: Vec<String>,
 }
 
-/// Operational surface binding CLI paths to canonical JSON/Preserves envelope schemas.
+/// Operational surface binding CLI paths to live-derived JSON/Preserves envelope schemas.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SurfaceContract {
     pub cli_roots: Vec<String>,
     pub subcommands: Vec<String>,
     pub envelope_encoding: String,
+    pub non_claims: Vec<String>,
     pub envelope_schemas: BTreeMap<String, EnvelopeSchemaSpec>,
 }
 
-/// Schema contract for one JSON/Preserves operational envelope.
+/// Schema contract for one JSON/Preserves operational envelope derived from real runtime types.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnvelopeSchemaSpec {
@@ -111,29 +119,57 @@ pub struct EnvelopeSchemaSpec {
     pub trust_boundary: String,
 }
 
-/// Build the complete deterministic contract from the live compiled Clap parsers and schema
-/// constants.
+/// Derive sorted top-level JSON object keys directly from a real serialized Rust value so any
+/// struct field rename, addition, or removal triggers contract drift automatically.
+///
+/// # Errors
+/// Returns a [`molten::failures::Failure`] if `sample` fails to serialize to a JSON object.
+pub fn derive_serialized_object_keys<T: serde::Serialize>(sample: &T) -> molten::failures::Result<Vec<String>> {
+    let value = serde_json::to_value(sample).map_err(|err| {
+        molten::failures::Failure::invalid_harness(format!("serialize envelope sample for contract export: {err}"))
+    })?;
+    let object = value.as_object().ok_or_else(|| {
+        molten::failures::Failure::invalid_harness("envelope contract sample must serialize to a JSON object")
+    })?;
+    let mut keys: Vec<String> = object.keys().cloned().collect();
+    keys.sort();
+    Ok(keys)
+}
+
+/// Build the complete deterministic contract from the live compiled Clap parsers and real
+/// serialized Rust / Preserves schema samples.
 pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
     let mut binaries = BTreeMap::new();
-    binaries.insert(String::from("aspen"), introspect_binary("aspen", &crate::aspen_command(), &[]));
+    binaries.insert(String::from("aspen"), introspect_binary("aspen", &crate::aspen_command(), &[])?);
     binaries.insert(
         String::from("molten"),
-        introspect_binary("molten", &crate::molten_command(), &EXCLUDED_MOLTEN_TOP_COMMANDS),
+        introspect_binary("molten", &crate::molten_command(), &EXCLUDED_MOLTEN_TOP_COMMANDS)?,
     );
 
     let payload = ContractPayload {
         exit_codes: build_exit_codes(),
         binaries,
-        surfaces: build_surface_contracts(),
+        surfaces: build_surface_contracts()?,
     };
     let contract_blake3 = compute_payload_digest(&payload)?;
 
     Ok(MoltenCliContract {
         schema: String::from(MOLTEN_CLI_CONTRACT_SCHEMA),
         contract_version: 1,
-        envelope_encoding: String::from(KAMACITE_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
         hash_algorithm: String::from("blake3"),
         contract_blake3,
+        non_claims: vec![
+            String::from(
+                "rising-tide, mantle-coord, and source-gate-trust currently emit legacy-json-v1 serde JSON; \
+                 this contract does NOT claim kamacite-preserves-packed-canonical-v2 wire encoding until \
+                 Kamacite tasks t1, t2, t3, and t5 land",
+            ),
+            String::from(
+                "fabric-time currently emits preserves-text-v1 records; this contract does NOT claim \
+                 kamacite-preserves-packed-canonical-v2 framing until Kamacite tasks t1 and t2 land",
+            ),
+        ],
         payload,
     })
 }
@@ -171,23 +207,27 @@ fn build_exit_codes() -> BTreeMap<String, ExitCodeSpec> {
     map
 }
 
-fn introspect_binary(binary: &str, command: &clap::Command, excluded_top: &[&str]) -> BinaryContract {
+fn introspect_binary(
+    binary: &str,
+    command: &clap::Command,
+    excluded_top: &[&str],
+) -> molten::failures::Result<BinaryContract> {
     let mut subcommands = BTreeMap::new();
     for sub in command.get_subcommands() {
         let name = sub.get_name();
         if name == "help" || sub.is_hide_set() || excluded_top.contains(&name) {
             continue;
         }
-        subcommands.insert(String::from(name), introspect_command(sub));
+        subcommands.insert(String::from(name), introspect_command(sub)?);
     }
-    BinaryContract {
+    Ok(BinaryContract {
         binary: String::from(binary),
         top_level_count: subcommands.len(),
         subcommands,
-    }
+    })
 }
 
-fn introspect_command(command: &clap::Command) -> CommandSpec {
+fn introspect_command(command: &clap::Command) -> molten::failures::Result<CommandSpec> {
     let mut args = BTreeMap::new();
     for arg in command.get_arguments() {
         let id = arg.get_id().as_str();
@@ -212,6 +252,7 @@ fn introspect_command(command: &clap::Command) -> CommandSpec {
             .filter(|value| !value.is_hide_set())
             .map(|value| String::from(value.get_name()))
             .collect();
+        let action = String::from(arg_action_name(arg.get_action())?);
         args.insert(key, ArgSpec {
             id: String::from(id),
             long: arg.get_long().map(String::from),
@@ -219,7 +260,7 @@ fn introspect_command(command: &clap::Command) -> CommandSpec {
             aliases,
             is_positional: arg.is_positional(),
             is_required: arg.is_required_set(),
-            action: String::from(arg_action_name(arg.get_action())),
+            action,
             default_values,
             possible_values,
         });
@@ -231,25 +272,27 @@ fn introspect_command(command: &clap::Command) -> CommandSpec {
         if name == "help" || sub.is_hide_set() {
             continue;
         }
-        subcommands.insert(String::from(name), introspect_command(sub));
+        subcommands.insert(String::from(name), introspect_command(sub)?);
     }
 
-    CommandSpec {
+    Ok(CommandSpec {
         name: String::from(command.get_name()),
         args,
         subcommands,
-    }
+    })
 }
 
-fn arg_action_name(action: &ArgAction) -> &'static str {
+fn arg_action_name(action: &ArgAction) -> molten::failures::Result<&'static str> {
     match action {
-        ArgAction::Set => "set",
-        ArgAction::Append => "append",
-        ArgAction::SetTrue => "set_true",
-        ArgAction::SetFalse => "set_false",
-        ArgAction::Count => "count",
-        ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong => "help",
-        ArgAction::Version => "version",
-        _ => "other",
+        ArgAction::Set => Ok("set"),
+        ArgAction::Append => Ok("append"),
+        ArgAction::SetTrue => Ok("set_true"),
+        ArgAction::SetFalse => Ok("set_false"),
+        ArgAction::Count => Ok("count"),
+        ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong => Ok("help"),
+        ArgAction::Version => Ok("version"),
+        unsupported => Err(molten::failures::Failure::invalid_harness(format!(
+            "unsupported clap ArgAction variant in locked CLI contract: {unsupported:?}"
+        ))),
     }
 }

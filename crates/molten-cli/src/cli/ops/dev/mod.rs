@@ -34,6 +34,10 @@ pub(crate) use self::receipts::DEV_SESSION_TOKEN_REL;
 pub(crate) use self::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA;
 #[cfg(test)]
 pub(crate) use self::receipts::DEV_STARTUP_RECEIPT_FILE;
+pub(crate) use self::receipts::DevBuildReceipt;
+pub(crate) use self::receipts::DevClusterStartupReceipt;
+pub(crate) use self::receipts::DevDeployReceipt;
+pub(crate) use self::receipts::DevShutdownReceipt;
 #[cfg(test)]
 pub(crate) use self::receipts::reconstruct_dev_anchor;
 

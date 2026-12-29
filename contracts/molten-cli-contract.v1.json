@@ -1,9 +1,13 @@
 {
   "schema": "molten.cli-contract.v1",
   "contract_version": 1,
-  "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+  "envelope_encoding": "legacy-json-v1",
   "hash_algorithm": "blake3",
-  "contract_blake3": "f51873e1b4d017a6e4f48804b840851f4386f1b8dfe8fc253696631ab67d08b4",
+  "contract_blake3": "c9b25b74aaa23c6460beca107f7e7c93338e299aa0a735b3930c6231f74c65da",
+  "non_claims": [
+    "rising-tide, mantle-coord, and source-gate-trust currently emit legacy-json-v1 serde JSON; this contract does NOT claim kamacite-preserves-packed-canonical-v2 wire encoding until Kamacite tasks t1, t2, t3, and t5 land",
+    "fabric-time currently emits preserves-text-v1 records; this contract does NOT claim kamacite-preserves-packed-canonical-v2 framing until Kamacite tasks t1 and t2 land"
+  ],
   "payload": {
     "exit_codes": {
       "0": {
@@ -14343,47 +14347,77 @@
           "run-fixture",
           "show"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "preserves-text-v1",
+        "non_claims": [
+          "Currently emits preserves-text-v1 records; Kamacite tasks t1 and t2 will migrate fabric-time records onto kamacite-preserves-packed-canonical-v2 envelopes"
+        ],
         "envelope_schemas": {
           "event": {
-            "schema_id": "fabric-time-event-v2",
-            "format": "kamacite-preserves-v2",
+            "schema_id": "fabric-time-event-v1",
+            "format": "preserves-text-v1",
             "required_fields": [
-              "profile_ref",
-              "kind",
+              "action",
+              "checks",
+              "details",
               "generation",
+              "kind",
+              "profile-ref",
               "subject",
-              "action"
+              "ticks"
             ],
             "trust_boundary": "causal-time-event"
           },
           "profile": {
             "schema_id": "fabric-time-profile-v1",
-            "format": "kamacite-preserves-v2",
+            "format": "preserves-text-v1",
             "required_fields": [
-              "profile_ref",
-              "kind"
+              "checks",
+              "declared-profile-ref",
+              "domains",
+              "evidence-mode",
+              "fairness-bound-turns",
+              "kind",
+              "max-duration-ticks",
+              "max-entropy-request-bytes",
+              "max-entropy-total-bytes",
+              "max-runnables",
+              "max-scheduler-concurrency",
+              "max-scheduler-queue-depth",
+              "max-timers",
+              "max-uncertainty-ticks",
+              "non-claims",
+              "profile-id",
+              "scheduler-ordering",
+              "scheduler-overload",
+              "scheduler-replay"
             ],
             "trust_boundary": "admitted-time-profile"
           },
           "run_report": {
             "schema_id": "fabric-time-run-v1",
-            "format": "kamacite-preserves-v2",
+            "format": "preserves-text-v1",
             "required_fields": [
-              "profile_ref",
-              "evidence_refs"
+              "checks",
+              "deadline-lease-events",
+              "entropy-events",
+              "entropy-trace-ref",
+              "evidence-refs",
+              "fault-events",
+              "fault-plan-ref",
+              "final-time-ticks",
+              "generation",
+              "initial-state-ref",
+              "live-clock-observed",
+              "non-claims",
+              "profile-kind",
+              "profile-ref",
+              "scheduler-events",
+              "scheduler-trace-ref",
+              "shared-conformance-passed",
+              "terminal-outcome-ref",
+              "timer-events"
             ],
             "trust_boundary": "fabric-time-evidence-report"
-          },
-          "runnable": {
-            "schema_id": "molten.fabric-time.runnable.v2",
-            "format": "kamacite-preserves-v2",
-            "required_fields": [
-              "schema",
-              "runnable_id",
-              "generation"
-            ],
-            "trust_boundary": "deterministic-scheduler-runnable"
           }
         }
       },
@@ -14397,80 +14431,93 @@
           "replay-list",
           "replay-record"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "legacy-json-v1",
+        "non_claims": [
+          "Currently emits legacy-json-v1 serde JSON; Kamacite tasks t1 and t3 will migrate mantle-coord records onto kamacite-preserves-packed-canonical-v2 envelopes"
+        ],
         "envelope_schemas": {
           "flake_replay_entry": {
             "schema_id": "aspen.mantle.flake-replay-index-entry.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "replay_id",
+              "bundle_blake3",
+              "fabric_time_ms",
               "host",
+              "iroh_blob_ticket",
+              "non_claims",
+              "replay_id",
               "repo",
               "rev",
-              "target",
-              "bundle_blake3",
-              "ticket",
-              "recorded_at_ms"
+              "schema",
+              "target"
             ],
             "trust_boundary": "content-addressed-replay-index"
           },
           "flake_replay_index": {
             "schema_id": "aspen.mantle.flake-replay-index.v1",
-            "format": "json-projection",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "count",
-              "index_digest_blake3",
-              "records"
+              "records",
+              "schema"
             ],
             "trust_boundary": "read-only-replay-index"
           },
           "gc_decision": {
             "schema_id": "aspen.mantle.gc-decision.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "admitted",
+              "active_lease_ids",
+              "decision",
+              "decision_digest_blake3",
+              "evict_paths",
+              "fabric_time_ms",
+              "generation_fence",
+              "host",
+              "non_claims",
               "plan_digest_blake3",
-              "blocked_paths"
+              "schema",
+              "store_dir"
             ],
             "trust_boundary": "fail-closed-gc-safety-decision"
           },
           "gc_host_fence": {
             "schema_id": "aspen.mantle.gc-host-fence.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "host",
               "generation_fence",
-              "last_plan_digest_blake3",
+              "host",
               "last_decision_digest_blake3",
+              "last_plan_digest_blake3",
+              "schema",
               "updated_at_ms"
             ],
             "trust_boundary": "monotonic-generation-fence"
           },
           "gc_lease": {
             "schema_id": "aspen.mantle.gc-lease.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "lease_id",
+              "created_at_ms",
+              "expires_at_ms",
               "host",
-              "paths",
-              "issued_at_ms",
-              "expires_at_ms"
+              "lease_id",
+              "pinned_store_paths",
+              "schema"
             ],
             "trust_boundary": "gc-lease-pin"
           },
           "gc_plan": {
             "schema_id": "aspen.mantle.gc-plan.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
+              "evict_paths",
+              "fabric_time_ms",
+              "generation_fence",
               "host",
+              "non_claims",
+              "override_reason",
               "plan_digest_blake3",
-              "evict_paths"
+              "store_dir"
             ],
             "trust_boundary": "gc-plan-input"
           }
@@ -14496,88 +14543,126 @@
           "status",
           "up"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "legacy-json-v1",
+        "non_claims": [
+          "Dev receipts are strictly non-production and never satisfy ProductionTrustAnchor admission"
+        ],
         "envelope_schemas": {
           "cluster_learner_onboarding_receipt": {
             "schema_id": "aspen.cluster-learner-onboarding-receipt.v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "node_id",
               "admitted_role",
-              "is_voter_promotion_admitted"
+              "audience",
+              "committed_at_epoch",
+              "config_epoch",
+              "is_voter_promotion_admitted",
+              "node_id",
+              "nonce_blake3",
+              "schema",
+              "target_endpoint",
+              "token_digest_blake3",
+              "token_id"
             ],
             "trust_boundary": "single-use-durable-nonce-learner-join"
           },
           "cluster_topology_init_receipt": {
             "schema_id": "aspen.cluster-topology-init-receipt.v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
+              "algorithm_profile",
+              "authority_fabricated",
               "cluster_id",
+              "config_epoch",
               "initialized_nodes",
-              "authority_fabricated"
+              "quorum_size",
+              "schema",
+              "state_root",
+              "topology_digest_blake3"
             ],
             "trust_boundary": "bounded-nickel-topology-init"
           },
           "dev_deploy_receipt": {
             "schema_id": "dev-ephemeral-deploy-receipt-v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "trust",
+              "actor_name",
+              "admission_nonce_ref",
+              "anchor_ref",
+              "bundle_ref",
               "cluster_id",
-              "actor",
-              "target_nodes"
+              "component_digest_blake3",
+              "deployment_dir",
+              "schema",
+              "target_nodes",
+              "trust",
+              "wire_domain"
             ],
             "trust_boundary": "dev-ephemeral-non-production"
           },
           "dev_mantle_build_receipt": {
             "schema_id": "dev-mantle-build-receipt-v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
               "bundle_name",
+              "bundle_ref",
+              "bundle_schema",
+              "cohort_blake3",
+              "cross_build_invoked",
+              "final_portable_bytes",
+              "final_portable_digest_blake3",
+              "final_portable_path",
+              "manifest_blake3",
+              "schema",
+              "stage_receipt_count",
               "verified_local_members",
-              "cross_build_invoked"
+              "wit_input_count"
             ],
             "trust_boundary": "dev-ephemeral-non-production"
           },
           "dev_shutdown_receipt": {
             "schema_id": "dev-ephemeral-shutdown-receipt-v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
+              "anchor_ref",
               "cluster_id",
-              "stopped_nodes"
+              "schema",
+              "stopped_nodes",
+              "trust"
             ],
             "trust_boundary": "dev-ephemeral-non-production"
           },
           "dev_startup_receipt": {
             "schema_id": "dev-ephemeral-startup-receipt-v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "trust",
-              "wire_domain",
-              "cluster_id",
               "anchor_ref",
+              "ca_key_ref",
+              "cluster_id",
+              "keyring_ref",
+              "listener_addr",
               "nodes",
-              "startup_elapsed_ms"
+              "receipt_digest_blake3",
+              "schema",
+              "session_subject_ref",
+              "startup_elapsed_ms",
+              "state_root_ref",
+              "trust",
+              "wire_domain"
             ],
             "trust_boundary": "dev-ephemeral-non-production"
           },
           "readonly_node_status": {
             "schema_id": "aspen.readonly-node-status.v1",
-            "format": "json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "state_root",
-              "lifecycle",
               "has_config",
-              "has_startup_receipt",
               "has_shutdown_receipt",
+              "has_startup_receipt",
+              "lifecycle",
+              "namespace_entry_counts",
               "present_namespaces",
-              "namespace_entry_counts"
+              "state_root"
             ],
             "trust_boundary": "read-only-node-state-view"
           }
@@ -14594,76 +14679,118 @@
           "schedule-due",
           "schedule-set"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "legacy-json-v1",
+        "non_claims": [
+          "Currently emits legacy-json-v1 serde JSON; Kamacite tasks t1 and t2 will migrate rising-tide receipts onto kamacite-preserves-packed-canonical-v2 envelopes"
+        ],
         "envelope_schemas": {
           "break_glass": {
             "schema_id": "aspen.rising-tide.break-glass.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
               "approver_kind",
-              "ed25519_signature"
+              "candidate_generation_blake3",
+              "expires_at_unix_secs",
+              "issued_at_unix_secs",
+              "non_claims",
+              "reason",
+              "schema",
+              "signature_hex",
+              "signer_key_id"
             ],
             "trust_boundary": "hardware-attested-break-glass"
           },
           "durable_schedule": {
             "schema_id": "aspen.durable-schedule.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
+              "catch_up",
+              "every_ticks",
+              "fence_index",
+              "fence_term",
+              "holder_node",
+              "last_receipt_ref",
+              "lease_ttl_ticks",
+              "next_due_tick",
+              "required_capabilities",
               "schedule_id",
-              "generation",
-              "next_due_unix"
+              "schema",
+              "target_job"
             ],
             "trust_boundary": "generation-fenced-schedule"
           },
           "matrix": {
             "schema_id": "aspen.rising-tide.matrix.v1",
-            "format": "json-projection",
+            "format": "legacy-json-v1",
             "required_fields": [
+              "columns",
+              "evaluated_at_unix_secs",
+              "rejected_receipts",
+              "rows",
               "schema",
-              "rows"
+              "unmapped_receipt_blake3s"
             ],
             "trust_boundary": "read-only-capability-projection"
           },
           "promotion_verdict": {
             "schema_id": "aspen.rising-tide.promotion-verdict.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
+              "allowed",
+              "break_glass_approver_kind",
+              "break_glass_non_claims",
+              "break_glass_used",
+              "candidate_generation_blake3",
+              "decision",
+              "evaluated_at_unix_secs",
+              "missing_classes",
+              "reasons",
+              "rejected_receipts",
+              "required_classes",
+              "satisfied_classes",
               "schema",
-              "candidate_gen",
-              "admitted",
-              "missing_classes"
+              "uncovered_repos"
             ],
             "trust_boundary": "fail-closed-promotion-gate"
           },
           "receipt": {
             "schema_id": "aspen.rising-tide.receipt.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "repo",
-              "git_rev",
-              "host",
               "arch",
+              "fabric_logical_tick",
               "generation_blake3",
-              "provenance",
-              "status",
+              "git_rev",
+              "guest_image_closure_digest",
+              "host",
               "non_claims",
-              "ed25519_public_key",
-              "ed25519_signature"
+              "profile",
+              "provenance_class",
+              "recorded_at_unix_secs",
+              "replay_digest_blake3",
+              "repo",
+              "schema",
+              "signature_hex",
+              "signer_key_id",
+              "status",
+              "ttl_secs"
             ],
             "trust_boundary": "signed-provenance-receipt"
           },
           "schedule": {
             "schema_id": "aspen.rising-tide.schedule.v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "schedule_id",
-              "profile",
+              "generation_fence",
               "interval_secs",
-              "next_due_unix"
+              "last_claimed_by",
+              "last_receipt_blake3",
+              "next_due_unix_secs",
+              "profile",
+              "required_arch",
+              "required_verify_kvm",
+              "schedule_id",
+              "schema"
             ],
             "trust_boundary": "generation-fenced-schedule"
           }
@@ -14680,35 +14807,43 @@
           "seal-mantle-trust",
           "verify-attestation"
         ],
-        "envelope_encoding": "kamacite-preserves-packed-canonical-v2",
+        "envelope_encoding": "legacy-json-v1",
+        "non_claims": [
+          "Currently emits legacy-json-v1 source-gate-trust.json; Kamacite tasks t1 and t5 will migrate source-gate-trust envelopes onto kamacite-preserves-packed-canonical-v2 verified against PinnedTrustRoot"
+        ],
         "envelope_schemas": {
           "fleet_tcb_pins": {
             "schema_id": "noble-fleet-tcb-npkg-v3-manifest/v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema"
+              "bundles",
+              "lms_pubkey_blake3",
+              "schema",
+              "total_dual_isa_kernels"
             ],
             "trust_boundary": "pinned-tcb-manifest"
           },
           "mantle_trust": {
             "schema_id": "molten-node-source-trust-v2-mantle",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
+              "ed25519_public_key",
+              "fleet_tcb_ca_dir",
+              "fleet_tcb_pins_blake3",
               "host",
               "molten_bin_blake3",
-              "fleet_tcb_pins_blake3",
-              "ed25519_public_key",
-              "ed25519_signature"
+              "molten_bin_path",
+              "schema",
+              "signature_hex"
             ],
             "trust_boundary": "pinned-tcb-trust-root"
           },
           "trusted_source_gate_pubkeys": {
             "schema_id": "molten-trusted-source-gate-pubkeys-v1",
-            "format": "kamacite-preserves-v2+json",
+            "format": "legacy-json-v1",
             "required_fields": [
-              "schema",
-              "pubkeys"
+              "ed25519_public_keys",
+              "schema"
             ],
             "trust_boundary": "pinned-tcb-trust-root"
           }

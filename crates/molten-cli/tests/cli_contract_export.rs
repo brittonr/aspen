@@ -24,7 +24,7 @@ fn locked_contract_path() -> PathBuf {
 
 // r[verify molten.contracts.locked_cli_and_json_export]
 #[test]
-fn locked_cli_contract_passes_check_is_deterministic_and_covers_required_surfaces() {
+fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodings() {
     let contract_path = locked_contract_path();
 
     // 1. `molten contract export --format json --check` passes on checked-in contract.
@@ -73,8 +73,18 @@ fn locked_cli_contract_passes_check_is_deterministic_and_covers_required_surface
 
     let doc: serde_json::Value = serde_json::from_str(&text).expect("parse locked contract json");
     assert_eq!(doc["schema"], molten_cli::MOLTEN_CLI_CONTRACT_SCHEMA);
-    assert_eq!(doc["envelope_encoding"], "kamacite-preserves-packed-canonical-v2");
+    assert_eq!(doc["envelope_encoding"], molten_cli::CURRENT_JSON_ENVELOPE_ENCODING);
     assert_eq!(doc["hash_algorithm"], "blake3");
+
+    // Honest non-claims must explicitly name pending Kamacite tasks rather than claiming v2 early.
+    let non_claims = doc["non_claims"].as_array().expect("top-level non_claims array");
+    assert!(!non_claims.is_empty(), "locked contract must carry explicit non_claims");
+    let joined_non_claims: String =
+        non_claims.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(" ");
+    assert!(
+        joined_non_claims.contains("legacy-json-v1") && joined_non_claims.contains("Kamacite"),
+        "top-level non_claims must disclose current legacy-json-v1 encoding pending Kamacite: {joined_non_claims}"
+    );
 
     let digest = doc["contract_blake3"].as_str().expect("contract_blake3 string");
     assert_eq!(digest.len(), 64);
@@ -83,15 +93,23 @@ fn locked_cli_contract_passes_check_is_deterministic_and_covers_required_surface
         "contract_blake3 must be canonical 64 lowercase hex chars"
     );
 
-    // Confirm all four required operational surfaces plus node/runtime ops and both binaries exist.
-    for surface in [
-        "rising-tide",
-        "mantle-coord",
-        "source-gate-trust",
-        "fabric-time",
-        "node-runtime-ops",
+    // Confirm all required operational surfaces, honest per-surface encodings, and both binaries exist.
+    for (surface, expected_encoding) in [
+        ("rising-tide", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("mantle-coord", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("source-gate-trust", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("fabric-time", molten_cli::CURRENT_PRESERVES_TEXT_ENCODING),
+        ("node-runtime-ops", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
     ] {
         assert!(doc["payload"]["surfaces"][surface].is_object(), "missing surface `{surface}`");
+        assert_eq!(
+            doc["payload"]["surfaces"][surface]["envelope_encoding"], expected_encoding,
+            "surface `{surface}` must declare its honest current wire encoding"
+        );
+        assert!(
+            !doc["payload"]["surfaces"][surface]["non_claims"].as_array().expect("surface non_claims").is_empty(),
+            "surface `{surface}` must declare explicit non_claims"
+        );
     }
     assert_eq!(doc["payload"]["binaries"]["aspen"]["top_level_count"], 10);
     assert!(doc["payload"]["binaries"]["molten"]["subcommands"]["rising-tide"].is_object());
@@ -103,6 +121,106 @@ fn locked_cli_contract_passes_check_is_deterministic_and_covers_required_surface
     assert!(doc["payload"]["exit_codes"]["0"].is_object());
     assert!(doc["payload"]["exit_codes"]["1"].is_object());
     assert!(doc["payload"]["exit_codes"]["2"].is_object());
+}
+
+// r[verify molten.contracts.locked_cli_and_json_export]
+#[test]
+fn envelope_required_fields_track_live_serialized_structs_and_catch_field_renames() {
+    let checked_in: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(locked_contract_path()).expect("read checked-in contract"))
+            .expect("parse checked-in contract");
+
+    let hex = "0000000000000000000000000000000000000000000000000000000000000000";
+    let real_receipt = molten::rising_tide::RisingTideReceipt {
+        schema: String::from(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
+        repo: String::from("Aspen"),
+        git_rev: String::from("0000000000000000000000000000000000000000"),
+        host: String::from("test"),
+        arch: String::from("x86_64-linux"),
+        generation_blake3: String::from(hex),
+        provenance_class: molten::rising_tide::RisingTideProvenanceClass::LoopbackUnit,
+        status: molten::rising_tide::RisingTideStatus::Verified,
+        profile: Some(String::from("p")),
+        replay_digest_blake3: Some(String::from(hex)),
+        guest_image_closure_digest: Some(String::from(hex)),
+        non_claims: vec![String::from("nc")],
+        recorded_at_unix_secs: 1,
+        fabric_logical_tick: 1,
+        ttl_secs: 60,
+        signer_key_id: String::from(hex),
+        signature_hex: String::from(hex),
+    };
+    let live_receipt_keys = molten_cli::derive_serialized_object_keys(&real_receipt).expect("derive live keys");
+    let contract_receipt_keys: Vec<String> =
+        checked_in["payload"]["surfaces"]["rising-tide"]["envelope_schemas"]["receipt"]["required_fields"]
+            .as_array()
+            .expect("contract receipt fields")
+            .iter()
+            .map(|value| String::from(value.as_str().expect("field str")))
+            .collect();
+    assert_eq!(
+        contract_receipt_keys, live_receipt_keys,
+        "locked contract rising-tide receipt fields must exactly match live serialized RisingTideReceipt keys"
+    );
+
+    let real_trust = molten::daemon_core::MantleTrust {
+        schema: String::from(molten::daemon_core::MANTLE_TRUST_SCHEMA),
+        host: String::from("test"),
+        molten_bin_path: String::from("/run/current-system/sw/bin/molten"),
+        molten_bin_blake3: String::from(hex),
+        fleet_tcb_ca_dir: String::from("/etc/onixos/fleet-tcb-ca-path"),
+        fleet_tcb_pins_blake3: String::from(hex),
+        ed25519_public_key: String::from(hex),
+        signature_hex: String::from(hex),
+    };
+    let live_trust_keys = molten_cli::derive_serialized_object_keys(&real_trust).expect("derive trust keys");
+    let contract_trust_keys: Vec<String> =
+        checked_in["payload"]["surfaces"]["source-gate-trust"]["envelope_schemas"]["mantle_trust"]["required_fields"]
+            .as_array()
+            .expect("contract trust fields")
+            .iter()
+            .map(|value| String::from(value.as_str().expect("field str")))
+            .collect();
+    assert_eq!(
+        contract_trust_keys, live_trust_keys,
+        "locked contract mantle_trust fields must exactly match live serialized MantleTrust keys"
+    );
+
+    // Planted negative: simulate a renamed struct field (`signature_hex` -> `signature_hex_v2`)
+    // and verify both live key derivation and `check_contract_bytes` fail closed.
+    #[derive(serde::Serialize)]
+    struct RenamedMantleTrust {
+        schema: &'static str,
+        host: &'static str,
+        molten_bin_path: &'static str,
+        molten_bin_blake3: &'static str,
+        fleet_tcb_ca_dir: &'static str,
+        fleet_tcb_pins_blake3: &'static str,
+        ed25519_public_key: &'static str,
+        signature_hex_v2: &'static str,
+    }
+    let mutated_keys = molten_cli::derive_serialized_object_keys(&RenamedMantleTrust {
+        schema: molten::daemon_core::MANTLE_TRUST_SCHEMA,
+        host: "test",
+        molten_bin_path: "/run/current-system/sw/bin/molten",
+        molten_bin_blake3: hex,
+        fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
+        fleet_tcb_pins_blake3: hex,
+        ed25519_public_key: hex,
+        signature_hex_v2: hex,
+    })
+    .expect("derive mutated keys");
+    assert_ne!(mutated_keys, contract_trust_keys, "renamed struct field must diverge from locked contract");
+
+    let mut drifted = checked_in;
+    drifted["payload"]["surfaces"]["source-gate-trust"]["envelope_schemas"]["mantle_trust"]["required_fields"] =
+        serde_json::json!(mutated_keys);
+    let err = molten_cli::check_contract_bytes(&serde_json::to_vec_pretty(&drifted).expect("json"))
+        .expect_err("renamed envelope struct field must fail contract check closed");
+    assert!(
+        err.to_string().contains("source-gate-trust.envelope_schemas.mantle_trust"),
+        "expected envelope schema diff diagnostic, got: {err}"
+    );
 }
 
 // r[verify molten.contracts.locked_cli_and_json_export]

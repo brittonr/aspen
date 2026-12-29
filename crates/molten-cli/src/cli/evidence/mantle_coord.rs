@@ -10,6 +10,7 @@ mod replay;
 mod tests;
 
 pub(crate) use args::HOST_GC_FENCE_SCHEMA;
+pub(crate) use args::HostGcFenceState;
 pub(crate) use args::MantleCoordCommand;
 
 pub(crate) fn run_mantle_coord_command(command: MantleCoordCommand) -> molten::failures::Result<()> {

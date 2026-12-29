@@ -109,13 +109,13 @@ pub(crate) enum MantleCoordCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct HostGcFenceState {
-    pub(super) schema: String,
-    pub(super) host: String,
-    pub(super) generation_fence: u64,
-    pub(super) last_plan_digest_blake3: String,
-    pub(super) last_decision_digest_blake3: String,
-    pub(super) updated_at_ms: u64,
+pub(crate) struct HostGcFenceState {
+    pub(crate) schema: String,
+    pub(crate) host: String,
+    pub(crate) generation_fence: u64,
+    pub(crate) last_plan_digest_blake3: String,
+    pub(crate) last_decision_digest_blake3: String,
+    pub(crate) updated_at_ms: u64,
 }
 
 #[derive(Debug, serde::Serialize)]

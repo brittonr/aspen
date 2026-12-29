@@ -382,7 +382,7 @@ molten node status --state-root target/node --read-only
 
 ### Locked CLI and JSON/Preserves contract export (`molten contract export`)
 
-[`crates/molten-cli/src/cli/ops/contract/`](../crates/molten-cli/src/cli/ops/contract/mod.rs) introspects the compiled `molten` and `aspen` Clap parsers alongside Kamacite `kamacite-preserves-packed-canonical-v2` surface schemas (`rising-tide`, `mantle-coord`, `source-gate-trust`, `fabric-time`, and `node-runtime-ops`) to produce and verify the BLAKE3-pinned [`contracts/molten-cli-contract.v1.json`](../contracts/molten-cli-contract.v1.json) manifest:
+[`crates/molten-cli/src/cli/ops/contract/`](../crates/molten-cli/src/cli/ops/contract/mod.rs) introspects the compiled `molten` and `aspen` Clap parsers and derives envelope field lists live from the serialized Rust structs and Preserves records (`rising-tide`, `mantle-coord`, `source-gate-trust`, `fabric-time`, and `node-runtime-ops`) to produce and verify the BLAKE3-pinned [`contracts/molten-cli-contract.v1.json`](../contracts/molten-cli-contract.v1.json) manifest. The manifest declares the actual current wire encodings (`legacy-json-v1` and `preserves-text-v1`) alongside explicit `non_claims` naming the pending Kamacite `t1`-`t3`/`t5` migration onto `kamacite-preserves-packed-canonical-v2`:
 
 ```sh
 molten contract export --format json --check

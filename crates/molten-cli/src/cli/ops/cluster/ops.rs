@@ -16,6 +16,7 @@ pub(crate) use self::args::Root;
 #[cfg(test)]
 pub(crate) use self::bound_join::BoundClusterJoinInput;
 pub(crate) use self::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA;
+pub(crate) use self::bound_join::LearnerOnboardingReceipt;
 #[cfg(test)]
 pub(crate) use self::bound_join::issue_bound_join_token_wire;
 #[cfg(test)]
@@ -25,6 +26,7 @@ pub(crate) use self::bound_join::redeem_bound_join_with_store;
 #[cfg(test)]
 pub(crate) use self::lifecycle::init_from_topology;
 pub(crate) use self::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
+pub(crate) use self::topology::ClusterTopologyInitReceipt;
 #[cfg(test)]
 pub(crate) use self::topology::MAX_CLUSTER_TOPOLOGY_BYTES;
 

@@ -64,6 +64,9 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
     if parsed.hash_algorithm != expected.hash_algorithm {
         diffs.push(format!("hash_algorithm: expected `{}` got `{}`", expected.hash_algorithm, parsed.hash_algorithm));
     }
+    if parsed.non_claims != expected.non_claims {
+        diffs.push(String::from("non_claims: drifted from compiled contract"));
+    }
     if molten::codec::content_ref_from_hex(&parsed.contract_blake3).is_err() {
         diffs.push(format!(
             "contract_blake3: non-canonical digest `{}` (expected 64 lowercase hex chars)",
@@ -287,6 +290,9 @@ fn diff_surfaces(
                 "surfaces.{surface}.envelope_encoding: expected `{}` got `{}`",
                 exp_surface.envelope_encoding, act_surface.envelope_encoding
             ));
+        }
+        if exp_surface.non_claims != act_surface.non_claims {
+            diffs.push(format!("surfaces.{surface}.non_claims: drifted"));
         }
         for (schema_key, exp_schema) in &exp_surface.envelope_schemas {
             match act_surface.envelope_schemas.get(schema_key) {

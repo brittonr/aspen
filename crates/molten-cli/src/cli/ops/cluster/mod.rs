@@ -5,11 +5,13 @@ use self::helpers::*;
 #[cfg(test)]
 pub(crate) use self::ops::BoundClusterJoinInput;
 pub(crate) use self::ops::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA;
+pub(crate) use self::ops::ClusterTopologyInitReceipt;
 pub(crate) use self::ops::Command;
 pub(crate) use self::ops::Init;
 pub(crate) use self::ops::IssueJoinToken;
 pub(crate) use self::ops::Join;
 pub(crate) use self::ops::LEARNER_ONBOARDING_RECEIPT_SCHEMA;
+pub(crate) use self::ops::LearnerOnboardingReceipt;
 #[cfg(test)]
 pub(crate) use self::ops::MAX_CLUSTER_TOPOLOGY_BYTES;
 use self::ops::RUNNING_STATUS;

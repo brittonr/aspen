@@ -39,11 +39,14 @@ pub use crate::cli::ops::compute::probe_live_host_readonly;
 pub use crate::cli::ops::compute::render_compute_top;
 pub use crate::cli::ops::compute::render_offers_json;
 pub use crate::cli::ops::compute::render_offers_text;
+pub use crate::cli::ops::contract::CURRENT_JSON_ENVELOPE_ENCODING;
+pub use crate::cli::ops::contract::CURRENT_PRESERVES_TEXT_ENCODING;
 pub use crate::cli::ops::contract::ContractFormat;
 pub use crate::cli::ops::contract::DEFAULT_CONTRACT_PATH;
 pub use crate::cli::ops::contract::MOLTEN_CLI_CONTRACT_SCHEMA;
 pub use crate::cli::ops::contract::check_contract_bytes;
 pub use crate::cli::ops::contract::check_contract_file;
+pub use crate::cli::ops::contract::derive_serialized_object_keys;
 pub use crate::cli::ops::contract::export_contract_json;
 mod cli_dev {
     pub(crate) use crate::cli::ops::dev::*;
