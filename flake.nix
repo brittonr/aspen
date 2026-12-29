@@ -967,6 +967,17 @@
             src = kamaciteSource;
             sourceRoot = "source/crates/kamacite-core";
           };
+          # Two git revisions of content-identity-core@0.1.0 coexist in Cargo.lock (basalt pins
+          # 17a08318 while molten-core/schema-* pin 7f55597b). buildRustCrate derives `-C metadata`
+          # from crateName + version + features + deps without hashing src, causing rlib filename
+          # collisions in target/deps. Append SemVer build metadata from the immutable src path.
+          content-identity-core = attrs: {
+            version = "${attrs.version}+${
+              builtins.substring 0 8 (
+                builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (toString attrs.src))
+              )
+            }";
+          };
         };
         mkUnit2nixWorkspace =
           {
@@ -1162,7 +1173,7 @@
           buildGate =
             source:
             import ./nix/startup-octet-cohort.nix {
-              inherit pkgs system source;
+              inherit pkgs system source localGitSources;
               octet = octet-toolchain;
               gateCompiler = startupGateCompiler;
             };
@@ -1206,7 +1217,7 @@
         # `[workspace.metadata.octet] default_scope` also lists; `checks.octet-workspace` denies any finding.
         # The planted run adds one molten-core violation that must surface.
         workspaceOctetFindings = import ./nix/startup-octet-cohort.nix {
-          inherit pkgs system;
+          inherit pkgs system localGitSources;
           source = sourceForConfigChecks;
           octet = octet-toolchain;
           gateCompiler = startupGateCompiler;

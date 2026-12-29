@@ -8,13 +8,39 @@
   system,
   source,
   gateCompiler,
+  localGitSources ? { },
   name ? "molten-retained-startup-octet-cohort",
   runs ? null,
 }:
 let
   octetPkgs = import octet.inputs.nixpkgs {
     inherit system;
-    overlays = [ (import octet.inputs.rust-overlay) ];
+    overlays = [
+      (import octet.inputs.rust-overlay)
+      (
+        _final: prev: {
+          fetchgit =
+            (prev.lib.makeOverridable (
+              args:
+              let
+                localGitKey = if args ? rev then "${args.url}#${args.rev}" else "";
+                localGitSource = localGitSources.${localGitKey} or null;
+              in
+              if localGitSource != null then
+                prev.runCommand (args.name or "local-git-source") { } ''
+                  cp -R ${localGitSource} "$out"
+                  chmod -R u+w "$out"
+                  ${args.postFetch or ""}
+                ''
+              else
+                prev.fetchgit args
+            ))
+            // {
+              inherit (prev.fetchgit) getRevWithTag;
+            };
+        }
+      )
+    ];
   };
   channel = (builtins.fromTOML (builtins.readFile "${octet}/rust-toolchain.toml")).toolchain.channel;
   hostTriple = octetPkgs.stdenv.hostPlatform.rust.rustcTarget;
@@ -67,7 +93,7 @@ let
         if [ -d "$out/kamacite-core-0.1.0" ] && [ -d adapters ]; then
           cp -r adapters "$out/kamacite-core-0.1.0/adapters"
           find "$out/kamacite-core-0.1.0/src" -name '*.rs' -exec \
-            sed -i 's|"\.\./\.\./\.\./adapters/|"../adapters/|g' {} +
+            sed -i -E 's#"((\.\./)+)\.\./\.\./adapters/#"\1adapters/#g' {} +
         fi
         # Choregraph crates (at `crates/<name>` in their repository) mount repository-root `vendor/`,
         # `library/`, and `contracts/` files by relative path (`#[path]`, `include_str!`). Carry those
