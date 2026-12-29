@@ -283,8 +283,9 @@ fn drain_pending_ingress(
     state: &mut ContinuousLoopState,
 ) -> crate::failures::Result<()> {
     let topic_scope = state_root.control_ingress()?.open_subdir(&crate::node_state::RelativePath::parse(topic)?)?;
-    let mut undelivered = Vec::new();
-    for entry in topic_scope.list_entries()? {
+    let entries = topic_scope.list_entries()?;
+    let mut undelivered = Vec::with_capacity(entries.len());
+    for entry in entries {
         if entry.kind != crate::node_state::EntryKind::RegularFile {
             continue;
         }

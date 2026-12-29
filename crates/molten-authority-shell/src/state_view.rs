@@ -206,15 +206,16 @@ impl NodeStateView {
     /// # Errors
     /// Returns a host error if reading existing directory metadata fails.
     pub fn inspect_summary(&self) -> Result<NodeStateSummary> {
-        let mut present_namespaces = Vec::new();
-        let mut namespace_entry_counts = BTreeMap::new();
+        let mut observed = Vec::with_capacity(NamespaceKind::ALL.len());
         for kind in NamespaceKind::ALL {
             if let Some(ns) = self.inspect_namespace(kind)? {
                 let count = u64::try_from(ns.list_entries()?.len()).unwrap_or(u64::MAX);
-                present_namespaces.push(kind);
-                namespace_entry_counts.insert(String::from(kind.as_str()), count);
+                observed.push((kind, count));
             }
         }
+        let namespace_entry_counts: BTreeMap<String, u64> =
+            observed.iter().map(|(kind, count)| (String::from(kind.as_str()), *count)).collect();
+        let present_namespaces: Vec<NamespaceKind> = observed.into_iter().map(|(kind, _)| kind).collect();
         let has_config = self.try_exists(&RelativePath::parse("config/node-config.preserves")?)?
             || self.try_exists(&RelativePath::parse("node-config.preserves")?)?;
         let has_startup_receipt = self.try_exists(&RelativePath::parse("receipts/startup.preserves")?)?

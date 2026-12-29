@@ -276,8 +276,10 @@ fn send_reaches_bounded_listener() {
 }
 
 fn snapshot_tree(root: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, u64> {
+    const MAX_SNAPSHOT_ENTRIES: usize = 4_096;
     let mut files = std::collections::BTreeMap::new();
-    let mut stack = vec![root.to_path_buf()];
+    let mut stack = Vec::with_capacity(64);
+    stack.push(root.to_path_buf());
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -285,9 +287,10 @@ fn snapshot_tree(root: &std::path::Path) -> std::collections::BTreeMap<std::path
         for entry in entries.flatten() {
             let path = entry.path();
             if let Ok(meta) = entry.metadata() {
-                if meta.is_dir() {
+                if meta.is_dir() && stack.len() < MAX_SNAPSHOT_ENTRIES {
                     stack.push(path);
                 } else if meta.is_file()
+                    && files.len() < MAX_SNAPSHOT_ENTRIES
                     && let Ok(rel) = path.strip_prefix(root)
                 {
                     files.insert(rel.to_path_buf(), meta.len());

@@ -99,8 +99,9 @@ fn durable_nonce_store_blocks_concurrent_double_redemption_and_post_restart_repl
     .expect("issue race token");
     let wire = Arc::new(race_token.encode_wire());
 
-    let barrier = Arc::new(Barrier::new(4));
-    let mut handles = Vec::new();
+    const RACE_WORKERS: usize = 4;
+    let barrier = Arc::new(Barrier::new(RACE_WORKERS));
+    let mut handles = Vec::with_capacity(RACE_WORKERS);
     for idx in 0..4_u32 {
         let store_ref = Arc::clone(&store);
         let wire_ref = Arc::clone(&wire);

@@ -22,6 +22,9 @@ pub(super) struct AppliedSlots {
     pub(super) rejected_receipts: alloc::vec::Vec<RejectedReceipt>,
 }
 
+/// Maximum distinct `(repo, provenance_class, host)` slots retained during promotion evaluation.
+const MAX_PROMOTION_SLOTS: usize = 16_384;
+
 pub(super) fn select_latest_promotion_slots<'a>(
     receipts: &'a [RisingTideReceipt],
     candidate_gen: &str,
@@ -42,15 +45,16 @@ pub(super) fn select_latest_promotion_slots<'a>(
             Ok(receipt_id) => {
                 let slot_key = (receipt.repo.as_str(), receipt.provenance_class, receipt.host.as_str());
                 let candidate_order = (receipt.recorded_at_unix_secs, receipt.fabric_logical_tick, receipt_id.as_str());
-                let should_replace = match latest_by_slot.get(&slot_key) {
-                    None => true,
-                    Some((existing_id, existing)) => {
-                        let existing_order =
-                            (existing.recorded_at_unix_secs, existing.fabric_logical_tick, existing_id.as_str());
-                        candidate_order > existing_order
+                if let Some(existing_slot) = latest_by_slot.get_mut(&slot_key) {
+                    let existing_order = (
+                        existing_slot.1.recorded_at_unix_secs,
+                        existing_slot.1.fabric_logical_tick,
+                        existing_slot.0.as_str(),
+                    );
+                    if candidate_order > existing_order {
+                        *existing_slot = (receipt_id, receipt);
                     }
-                };
-                if should_replace {
+                } else if latest_by_slot.len() < MAX_PROMOTION_SLOTS {
                     latest_by_slot.insert(slot_key, (receipt_id, receipt));
                 }
             }

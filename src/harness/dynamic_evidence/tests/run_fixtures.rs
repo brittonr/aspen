@@ -125,10 +125,13 @@ pub fn build_dynamic_run(
             health_ref: challenge.health_ref,
             signed_probe,
         };
-        files.insert(
-            format!("{run_id}/readiness/{}.json", host.member),
-            serde_json::to_vec_pretty(&readiness).expect("readiness json"),
-        );
+        const MAX_FIXTURE_FILES: usize = 128;
+        if files.len() < MAX_FIXTURE_FILES {
+            files.insert(
+                format!("{run_id}/readiness/{}.json", host.member),
+                serde_json::to_vec_pretty(&readiness).expect("readiness json"),
+            );
+        }
     }
 
     let action_payload = DynamicControllerActionPayload {

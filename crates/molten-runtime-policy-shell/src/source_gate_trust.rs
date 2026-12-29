@@ -8,6 +8,7 @@
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
 pub use molten_authority_shell::noble_admit::AdmittedSourceGateTrust;
+pub use molten_authority_shell::noble_admit::CompiledTrustAnchor;
 pub use molten_authority_shell::noble_admit::Ed25519TrustSignatureVerifier;
 pub use molten_authority_shell::noble_admit::LegacyAuditDiagnostic;
 pub use molten_authority_shell::noble_admit::NobleAdmitError;
@@ -19,6 +20,9 @@ pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
 pub use molten_authority_shell::noble_admit::SignatureScheme;
 pub use molten_authority_shell::noble_admit::SourceGateTrustClaims;
 pub use molten_authority_shell::noble_admit::TrustAnchorOrigin;
+pub use molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set;
+pub use molten_authority_shell::noble_admit::build_pinned_trust_root_set_with_attested_stores;
+pub use molten_authority_shell::noble_admit::generation_keyed_source_gate_trust_v2_filename;
 use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
 
 type Failure = molten_node_host::error::Failure;

@@ -165,7 +165,8 @@ impl FederatedDataspaceShell {
             revoked_at_tick: tick,
             reason: reason.to_owned(),
         })?;
-        let mut gossip_actions = Vec::new();
+        const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
+        let mut gossip_actions = Vec::with_capacity(self.state.tombstones().len());
         for tombstone in self.state.tombstones().values() {
             let matches_subject = match &tombstone.subject {
                 molten_dataspace_core::federated::RevocationSubject::PeerFacet {
@@ -179,7 +180,12 @@ impl FederatedDataspaceShell {
             };
             if matches_subject {
                 let frame = FederatedGossipFrame::Revoke(WireTombstone::from_core(tombstone));
-                gossip_actions.extend(self.gossip.broadcast_frame(&frame, now)?);
+                for action in self.gossip.broadcast_frame(&frame, now)? {
+                    if gossip_actions.len() >= MAX_GOSSIP_BATCH_ACTIONS {
+                        break;
+                    }
+                    gossip_actions.push(action);
+                }
             }
         }
         Ok((report, gossip_actions))
@@ -211,9 +217,15 @@ impl FederatedDataspaceShell {
         }
         let wire_items: Vec<WireAssertion> = replacements.iter().map(WireAssertion::from_core).collect();
         let report = self.state.handoff_facet_session(origin_node, facet_id, new_generation, replacements)?;
-        let mut gossip_actions = Vec::new();
+        const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
+        let mut gossip_actions = Vec::with_capacity(wire_items.len());
         for wire in wire_items {
-            gossip_actions.extend(self.gossip.broadcast_frame(&FederatedGossipFrame::Assert(wire), now)?);
+            for action in self.gossip.broadcast_frame(&FederatedGossipFrame::Assert(wire), now)? {
+                if gossip_actions.len() >= MAX_GOSSIP_BATCH_ACTIONS {
+                    break;
+                }
+                gossip_actions.push(action);
+            }
         }
         Ok((report, gossip_actions))
     }

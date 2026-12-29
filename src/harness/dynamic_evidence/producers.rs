@@ -112,18 +112,22 @@ pub fn evaluate_capability_rows(
     expected_binding_ref: &str,
     read: &mut DynamicReader<'_>,
 ) -> BTreeMap<CapabilityFamilyId, FamilyRowStatus> {
-    let mut rows = BTreeMap::new();
-    for &family in families {
-        let status = match supplied.get(&family) {
-            None => FamilyRowStatus::NotRecorded,
-            Some(artifact) => match verify_family_evidence(family, artifact, declaration, expected_binding_ref, read) {
-                Ok(verified) => FamilyRowStatus::BoundedObserved(verified),
-                Err(issue) => FamilyRowStatus::Denied(issue),
-            },
-        };
-        rows.insert(family, status);
-    }
-    rows
+    families
+        .iter()
+        .copied()
+        .map(|family| {
+            let status = match supplied.get(&family) {
+                None => FamilyRowStatus::NotRecorded,
+                Some(artifact) => {
+                    match verify_family_evidence(family, artifact, declaration, expected_binding_ref, read) {
+                        Ok(verified) => FamilyRowStatus::BoundedObserved(verified),
+                        Err(issue) => FamilyRowStatus::Denied(issue),
+                    }
+                }
+            };
+            (family, status)
+        })
+        .collect()
 }
 
 fn check_family_environment_and_rail(

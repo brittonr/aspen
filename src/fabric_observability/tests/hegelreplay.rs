@@ -37,9 +37,12 @@ fn build_hegel_turns(tc: &hegel::TestCase, turn_count: u64, start_root: &str) ->
             1 => "alpha",
             _ => "beta",
         };
+        const MAX_HEGEL_STATE_KEYS: usize = 3;
         if key_pick == 2 && tc.draw(hegel::generators::booleans()) {
             state.remove(key_name);
-        } else {
+        } else if let Some(slot) = state.get_mut(key_name) {
+            *slot = format!("{val_num}").into_bytes();
+        } else if state.len() < MAX_HEGEL_STATE_KEYS {
             state.insert(key_name.to_string(), format!("{val_num}").into_bytes());
         }
         let next_root = digest_of(&format!("hegel-root-{idx}-{key_name}-{val_num}"));

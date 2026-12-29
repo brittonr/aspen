@@ -22,16 +22,21 @@ pub(super) fn build_provenance_cell(
         };
     }
 
-    let mut fresh_verified = alloc::vec::Vec::new();
-    let mut fresh_na = alloc::vec::Vec::new();
-    let mut stale_entries = alloc::vec::Vec::new();
-    let mut stale_reasons = alloc::vec::Vec::new();
+    let max_reasons = entries.len().saturating_mul(3);
+    let mut fresh_verified = alloc::vec::Vec::with_capacity(entries.len());
+    let mut fresh_na = alloc::vec::Vec::with_capacity(entries.len());
+    let mut stale_entries = alloc::vec::Vec::with_capacity(entries.len());
+    let mut stale_reasons = alloc::vec::Vec::with_capacity(max_reasons);
 
     for &(id, receipt) in entries {
         let reasons = receipt_staleness_reasons(receipt, expected_repo_revs, expected_host_gens, now_unix_secs);
         if !reasons.is_empty() {
             stale_entries.push((id, receipt));
-            stale_reasons.extend(reasons);
+            for reason in reasons {
+                if stale_reasons.len() < max_reasons {
+                    stale_reasons.push(reason);
+                }
+            }
             continue;
         }
         match receipt.status {
@@ -39,7 +44,9 @@ pub(super) fn build_provenance_cell(
             RisingTideStatus::NotApplicable => fresh_na.push((id, receipt)),
             RisingTideStatus::Failed => {
                 stale_entries.push((id, receipt));
-                stale_reasons.push(alloc::format!("host `{}` recorded status=failed", receipt.host));
+                if stale_reasons.len() < max_reasons {
+                    stale_reasons.push(alloc::format!("host `{}` recorded status=failed", receipt.host));
+                }
             }
         }
     }

@@ -33,6 +33,9 @@ pub fn project_fleet_capability_matrix(
     )
 }
 
+/// Maximum distinct `(repo, provenance_class, host)` slots retained during matrix projection.
+const MAX_RISING_TIDE_MATRIX_SLOTS: usize = 16_384;
+
 /// Same projection as [`project_fleet_capability_matrix`], requiring signer key membership in a
 /// non-empty `trusted_pubkeys` trust-root set.
 pub fn project_fleet_capability_matrix_with_trusted_keys(
@@ -42,8 +45,8 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> FleetCapabilityMatrix {
-    let mut rejected_receipts = alloc::vec::Vec::new();
-    let mut unmapped_receipt_blake3s = alloc::vec::Vec::new();
+    let mut rejected_receipts = alloc::vec::Vec::with_capacity(receipts.len());
+    let mut unmapped_receipt_blake3s = alloc::vec::Vec::with_capacity(receipts.len());
 
     // Keep latest valid receipt per (repo, provenance_class, host) ordered by
     // (recorded_at_unix_secs, fabric_logical_tick, receipt_blake3).
@@ -71,15 +74,13 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
         };
         let key = (canonical_repo, receipt.provenance_class, receipt.host.clone());
         let candidate_order = (receipt.recorded_at_unix_secs, receipt.fabric_logical_tick, receipt_id.as_str());
-        let replace = match latest_by_slot.get(&key) {
-            None => true,
-            Some((existing_id, existing)) => {
-                let existing_order =
-                    (existing.recorded_at_unix_secs, existing.fabric_logical_tick, existing_id.as_str());
-                candidate_order > existing_order
+        if let Some(existing_slot) = latest_by_slot.get_mut(&key) {
+            let existing_order =
+                (existing_slot.1.recorded_at_unix_secs, existing_slot.1.fabric_logical_tick, existing_slot.0.as_str());
+            if candidate_order > existing_order {
+                *existing_slot = (receipt_id, receipt);
             }
-        };
-        if replace {
+        } else if latest_by_slot.len() < MAX_RISING_TIDE_MATRIX_SLOTS {
             latest_by_slot.insert(key, (receipt_id, receipt));
         }
     }
@@ -88,16 +89,18 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
 
     let mut rows = alloc::vec::Vec::with_capacity(RISING_TIDE_REPOS.len());
     for repo in RISING_TIDE_REPOS {
-        let mut cells = alloc::collections::BTreeMap::new();
-        for class in RisingTideProvenanceClass::ALL {
-            let matching: alloc::vec::Vec<(&str, &RisingTideReceipt)> = latest_by_slot
-                .iter()
-                .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
-                .map(|(_, (id, receipt))| (id.as_str(), *receipt))
-                .collect();
-            let cell = build_provenance_cell(&matching, expected_repo_revs, expected_host_gens, now_unix_secs);
-            cells.insert(MatrixColumn::from_provenance(class), cell);
-        }
+        let mut cells: alloc::collections::BTreeMap<MatrixColumn, super::MatrixCell> = RisingTideProvenanceClass::ALL
+            .into_iter()
+            .map(|class| {
+                let matching: alloc::vec::Vec<(&str, &RisingTideReceipt)> = latest_by_slot
+                    .iter()
+                    .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
+                    .map(|(_, (id, receipt))| (id.as_str(), *receipt))
+                    .collect();
+                let cell = build_provenance_cell(&matching, expected_repo_revs, expected_host_gens, now_unix_secs);
+                (MatrixColumn::from_provenance(class), cell)
+            })
+            .collect();
         let promotion_cell = build_world_promotion_cell(&cells);
         cells.insert(MatrixColumn::WorldPromotion, promotion_cell);
 

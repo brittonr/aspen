@@ -36,6 +36,8 @@ pub const DURABLE_NONCE_LEDGER_HEADER: &str = "aspen.durable-nonce-ledger.v1";
 pub const DEFAULT_NONCE_LEDGER_FILE: &str = "join-token-nonces.v1";
 /// Owner-only permissions for persisted durable nonce state.
 const NONCE_LEDGER_UNIX_MODE: u32 = 0o600;
+/// Maximum number of durable nonce records decoded from a single ledger file.
+const MAX_DURABLE_NONCE_LEDGER_RECORDS: usize = 16_384;
 
 /// Typed error returned by [`DurableNonceStore`].
 #[derive(Debug)]
@@ -225,11 +227,15 @@ fn decode_ledger_records(raw: &str) -> Result<Vec<DurableNonceRecord>, NonceStor
     if header != DURABLE_NONCE_LEDGER_HEADER {
         return Err(NonceStoreError::CorruptLedger(format!("unexpected ledger header `{header}`")));
     }
-    let mut records = Vec::new();
-    for (idx, line) in lines.enumerate() {
-        if line.is_empty() {
-            continue;
-        }
+    let remaining_lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
+    if remaining_lines.len() > MAX_DURABLE_NONCE_LEDGER_RECORDS {
+        return Err(NonceStoreError::CorruptLedger(format!(
+            "ledger record count {} exceeds bound {MAX_DURABLE_NONCE_LEDGER_RECORDS}",
+            remaining_lines.len()
+        )));
+    }
+    let mut records = Vec::with_capacity(remaining_lines.len());
+    for (idx, line) in remaining_lines.into_iter().enumerate() {
         let mut parts = line.split('|');
         let nonce_blake3 = next_field(&mut parts, idx, "nonce_blake3")?;
         let token_id = next_field(&mut parts, idx, "token_id")?;

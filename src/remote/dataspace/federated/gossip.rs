@@ -149,8 +149,12 @@ impl AspenGossipDriver {
     }
 
     fn drive(&mut self, input: topic::InEvent<GossipPeerKey>, now: Instant) -> Vec<GossipOutboundAction> {
-        let mut actions = Vec::new();
+        const MAX_GOSSIP_STEP_ACTIONS: usize = 4_096;
+        let mut actions = Vec::with_capacity(16);
         for out in (self.step_topic)(input, now) {
+            if actions.len() >= MAX_GOSSIP_STEP_ACTIONS {
+                break;
+            }
             match out {
                 topic::OutEvent::SendMessage(to, message) => {
                     self.stats.outbound_messages_emitted = self.stats.outbound_messages_emitted.saturating_add(1);

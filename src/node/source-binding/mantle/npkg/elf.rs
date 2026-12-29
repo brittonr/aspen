@@ -81,7 +81,7 @@ pub(super) fn validate_elf64_and_extract_pf_x(
     let mut pf_x_bytes: Vec<u8> = Vec::new();
     let mut pf_x_count = 0usize;
     let mut entry_in_pf_x = false;
-    let mut load_vaddrs: Vec<(u64, u64)> = Vec::new();
+    let mut load_vaddrs: Vec<(u64, u64)> = Vec::with_capacity(usize::from(e_phnum));
 
     for idx in 0..usize::from(e_phnum) {
         let base = phoff + idx * phent;

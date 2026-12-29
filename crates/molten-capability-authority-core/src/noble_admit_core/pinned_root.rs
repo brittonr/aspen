@@ -173,6 +173,40 @@ impl PinnedTrustRoot {
 }
 
 /// Non-empty, bounded set of externally pinned [`PinnedTrustRoot`] anchors (non-deserializable).
+///
+/// Security invariants:
+/// - `PinnedTrustRootSet` intentionally does NOT implement `serde::Deserialize`, `FromStr`, or
+///   `TryFrom<PackedValue>` and can ONLY be constructed from externally pinned [`PinnedTrustRoot`]
+///   instances.
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRootSet;
+///
+/// fn try_parse_set<T: core::str::FromStr>(raw: &str) -> Result<T, T::Err> {
+///     raw.parse()
+/// }
+///
+/// let _ = try_parse_set::<PinnedTrustRootSet>("untrusted-root-set");
+/// ```
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRootSet;
+/// use molten_preserves_core::model::PackedValue;
+///
+/// fn try_decode_set<T: TryFrom<PackedValue>>(value: PackedValue) -> Result<T, T::Error> {
+///     T::try_from(value)
+/// }
+///
+/// let _ = try_decode_set::<PinnedTrustRootSet>(PackedValue::string("untrusted-root-set"));
+/// ```
+///
+/// ```compile_fail
+/// use molten_capability_authority_core::noble_admit_core::PinnedTrustRootSet;
+///
+/// fn try_build_from_raw_bytes(untrusted_keys: Vec<[u8; 32]>) {
+///     let _ = PinnedTrustRootSet::from_pinned_roots(untrusted_keys);
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PinnedTrustRootSet {
     roots: Vec<PinnedTrustRoot>,

@@ -8,8 +8,8 @@ fn hex_digest(label: &str) -> String {
     blake3::hash(label.as_bytes()).to_hex().to_string()
 }
 
-fn run_molten(args: &[&str]) -> std::process::Output {
-    std::process::Command::new(molten_bin()).args(args).output().expect("spawn molten binary")
+fn try_run_molten(args: &[&str]) -> std::io::Result<std::process::Output> {
+    std::process::Command::new(molten_bin()).args(args).output()
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     let plan_digest_2 = hex_digest("mantle-gc-plan-2");
 
     // 1. Pin an active fleet build lease covering two store paths for [1000, 6000).
-    let pin = run_molten(&[
+    let pin = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -39,7 +39,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--ttl-ms",
         "5000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(pin.status.success(), "lease-pin failed: stderr={}", String::from_utf8_lossy(&pin.stderr));
     let pin_json: serde_json::Value = serde_json::from_slice(&pin.stdout).expect("parse lease-pin json");
     assert_eq!(pin_json["envelope_encoding"], serde_json::json!("kamacite-preserves-packed-canonical-v2"));
@@ -56,7 +57,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     );
 
     // 2. Active lease MUST block gc-plan-check (exits non-zero, prints valid JSON Deny, no fence bump).
-    let blocked = run_molten(&[
+    let blocked = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -73,7 +74,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "4000",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!blocked.status.success(), "active lease must block GC with non-zero exit");
     let blocked_json: serde_json::Value = serde_json::from_slice(&blocked.stdout).expect("parse blocked json");
     assert_eq!(blocked_json["claimed"], serde_json::json!(false));
@@ -86,7 +88,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     );
 
     // 3. Unpromoted Rising-Tide candidate root blocks GC.
-    let cand_blocked = run_molten(&[
+    let cand_blocked = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -102,7 +104,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "4000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!cand_blocked.status.success(), "unpromoted candidate root must block GC");
     let cand_json: serde_json::Value = serde_json::from_slice(&cand_blocked.stdout).expect("parse cand json");
     assert_eq!(cand_json["result"]["decision"], serde_json::json!("deny"));
@@ -110,7 +113,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
 
     // 4. Protected rescue/TCB path (explicit and built-in default `/etc/onixos/fleet-tcb-ca-path`)
     //    blocks GC.
-    let tcb_blocked = run_molten(&[
+    let tcb_blocked = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -128,7 +131,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "4000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!tcb_blocked.status.success(), "protected TCB/rescue paths must block GC");
     let tcb_json: serde_json::Value = serde_json::from_slice(&tcb_blocked.stdout).expect("parse tcb json");
     assert_eq!(tcb_json["result"]["decision"], serde_json::json!("deny"));
@@ -136,7 +140,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
 
     // 5. After lease expiry (now_ms = 6000 >= expires_at_ms = 6000), GC is allowed and `--claim`
     //    atomically bumps host fence from 0 -> 1 and writes a durable GC decision receipt!
-    let allow_1 = run_molten(&[
+    let allow_1 = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -151,7 +155,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "6000",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(
         allow_1.status.success(),
         "expired lease must allow GC: stderr={}",
@@ -176,7 +181,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     );
 
     // 6. Second claimed GC increments host fence from 1 -> 2.
-    let allow_2 = run_molten(&[
+    let allow_2 = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -191,7 +196,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "6500",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(allow_2.status.success());
     let allow_2_json: serde_json::Value = serde_json::from_slice(&allow_2.stdout).expect("parse allow 2 json");
     assert_eq!(allow_2_json["result"]["generation_fence"], serde_json::json!(2));
@@ -200,7 +206,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     let bundle_1 = hex_digest("flake-replay-bundle-1");
     let bundle_2 = hex_digest("debug-snapshot-bundle-2");
 
-    let rec_1 = run_molten(&[
+    let rec_1 = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -224,13 +230,14 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "7000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(rec_1.status.success(), "replay-record 1 failed: stderr={}", String::from_utf8_lossy(&rec_1.stderr));
     let rec_1_json: serde_json::Value = serde_json::from_slice(&rec_1.stdout).expect("parse rec 1 json");
     assert_eq!(rec_1_json["record"]["replay_id"], serde_json::json!("mantle-ci-fail-001"));
 
     // Idempotent replay-record with identical fields succeeds.
-    let rec_1_dup = run_molten(&[
+    let rec_1_dup = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -254,11 +261,12 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "7000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(rec_1_dup.status.success(), "idempotent replay-record should succeed");
 
     // Conflicting replay-record with same replay-id fails closed.
-    let rec_1_conflict = run_molten(&[
+    let rec_1_conflict = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -282,10 +290,11 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "7000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!rec_1_conflict.status.success(), "conflicting replay-id must fail closed");
 
-    let rec_2 = run_molten(&[
+    let rec_2 = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -309,11 +318,13 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--now-ms",
         "6800",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(rec_2.status.success(), "replay-record 2 failed: stderr={}", String::from_utf8_lossy(&rec_2.stderr));
 
     // List all replays -> sorted chronologically (6800 before 7000).
-    let list_all = run_molten(&["mantle-coord", "replay-list", "--state-root", state_str, "--json"]);
+    let list_all = try_run_molten(&["mantle-coord", "replay-list", "--state-root", state_str, "--json"])
+        .expect("spawn molten binary");
     assert!(list_all.status.success());
     let list_all_json: serde_json::Value = serde_json::from_slice(&list_all.stdout).expect("parse list all");
     assert_eq!(list_all_json["count"], serde_json::json!(2));
@@ -321,7 +332,7 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
     assert_eq!(list_all_json["records"][1]["replay_id"], serde_json::json!("mantle-ci-fail-001"));
 
     // Filter by repo.
-    let list_repo = run_molten(&[
+    let list_repo = try_run_molten(&[
         "mantle-coord",
         "replay-list",
         "--state-root",
@@ -329,14 +340,15 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--repo",
         "OnixResearch/mantle",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(list_repo.status.success());
     let list_repo_json: serde_json::Value = serde_json::from_slice(&list_repo.stdout).expect("parse list repo");
     assert_eq!(list_repo_json["count"], serde_json::json!(1));
     assert_eq!(list_repo_json["records"][0]["replay_id"], serde_json::json!("mantle-ci-fail-001"));
 
     // Filter by host.
-    let list_host = run_molten(&[
+    let list_host = try_run_molten(&[
         "mantle-coord",
         "replay-list",
         "--state-root",
@@ -344,7 +356,8 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() {
         "--host",
         "britton-desktop",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(list_host.status.success());
     let list_host_json: serde_json::Value = serde_json::from_slice(&list_host.stdout).expect("parse list host");
     assert_eq!(list_host_json["count"], serde_json::json!(1));
@@ -364,7 +377,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     std::fs::write(&decoy, b"{}").expect("write decoy");
     rustix::fs::symlink(&decoy, sym_leases_dir.join("evil.json")).expect("create lease symlink");
 
-    let sym_lease_check = run_molten(&[
+    let sym_lease_check = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -378,7 +391,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "--now-ms",
         "1000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!sym_lease_check.status.success(), "symlink inside leases/ must fail closed");
 
     // 2. Symlink inside `mantle-coord/replays/` fails closed on `replay-list`.
@@ -386,13 +400,14 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     let sym_replays_dir = sym_replays_root.join("mantle-coord").join("replays");
     std::fs::create_dir_all(&sym_replays_dir).expect("create sym replays dir");
     rustix::fs::symlink(&decoy, sym_replays_dir.join("evil.json")).expect("create replay symlink");
-    let sym_replay_list = run_molten(&[
+    let sym_replay_list = try_run_molten(&[
         "mantle-coord",
         "replay-list",
         "--state-root",
         sym_replays_root.to_str().expect("utf8 sym replays root"),
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!sym_replay_list.status.success(), "symlink inside replays/ must fail closed");
 
     // 3. Symlink at `mantle-coord/.coord.lock` fails closed on `lease-pin`.
@@ -402,7 +417,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     let lock_target = tmp.path().join("lock-target");
     std::fs::write(&lock_target, b"").expect("write lock target");
     rustix::fs::symlink(&lock_target, sym_lock_dir.join(".coord.lock")).expect("create lock symlink");
-    let sym_lock_pin = run_molten(&[
+    let sym_lock_pin = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -417,7 +432,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "1000",
         "--ttl-ms",
         "5000",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!sym_lock_pin.status.success(), "symlink .coord.lock must fail closed");
 
     // 4. Symlinked `--state-root` fails closed.
@@ -425,7 +441,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     std::fs::create_dir_all(&real_state).expect("create real state");
     let symlink_state = tmp.path().join("symlink-state");
     rustix::fs::symlink(&real_state, &symlink_state).expect("create state-root symlink");
-    let sym_state_pin = run_molten(&[
+    let sym_state_pin = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -440,13 +456,14 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "1000",
         "--ttl-ms",
         "5000",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!sym_state_pin.status.success(), "symlink state-root must fail closed");
 
     // 5. `..` traversal in `--state-root` (including nonexistent prefix before `..`) fails closed and
     //    creates zero directories!
     let missing_prefix_traversal = format!("{}/missing/../escape-state", tmp.path().to_str().expect("utf8 tmp"));
-    let traversal_pin = run_molten(&[
+    let traversal_pin = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -461,7 +478,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "1000",
         "--ttl-ms",
         "5000",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!traversal_pin.status.success(), "missing/../ traversal in state-root must fail closed");
     assert!(
         !tmp.path().join("missing").exists() && !tmp.path().join("escape-state").exists(),
@@ -472,7 +490,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     let clean_root = tmp.path().join("clean-state");
     let clean_str = clean_root.to_str().expect("utf8 clean root");
 
-    let bad_lease_id = run_molten(&[
+    let bad_lease_id = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -487,10 +505,11 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "1000",
         "--ttl-ms",
         "5000",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!bad_lease_id.status.success(), "traversal lease-id must fail closed");
 
-    let bad_replay_id = run_molten(&[
+    let bad_replay_id = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -513,10 +532,11 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "blob1234",
         "--now-ms",
         "1000",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!bad_replay_id.status.success(), "traversal replay-id must fail closed");
 
-    let bad_evict = run_molten(&[
+    let bad_evict = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -530,7 +550,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "--now-ms",
         "1000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!bad_evict.status.success(), "traversal evict path must fail closed");
 
     // 7. Mismatched lease filename stem (`a.preserves` containing `lease_id: "b"`) fails closed.
@@ -547,7 +568,7 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     };
     let bad_stem_env = molten::mantle_coord::encode_gc_lease_envelope(&bad_stem_lease).expect("seal lease");
     std::fs::write(leases_dir.join("a.preserves"), bad_stem_env.canonical_bytes()).expect("write mismatched lease");
-    let mismatch_check = run_molten(&[
+    let mismatch_check = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -561,7 +582,8 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
         "--now-ms",
         "2000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!mismatch_check.status.success(), "mismatched lease filename stem must fail closed");
 }
 
@@ -576,7 +598,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     // 1. `gc-plan-check` accepts single optional `b3:` prefix and normalizes to 64 lowercase hex.
     let b3_root = tmp.path().join("b3-state");
     let b3_str = b3_root.to_str().expect("utf8 b3 root");
-    let b3_allow = run_molten(&[
+    let b3_allow = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -591,7 +613,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         "1000",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(
         b3_allow.status.success(),
         "single b3: prefix on --plan-digest should succeed: stderr={}",
@@ -604,7 +627,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
 
     // Double `b3:b3:`, bare `b3:`, and uppercase `b3:<UPPER>` MUST fail closed.
     for bad_digest in [double_b3_plan_digest.as_str(), "b3:", upper_b3_plan_digest.as_str()] {
-        let denied = run_molten(&[
+        let denied = try_run_molten(&[
             "mantle-coord",
             "gc-plan-check",
             "--state-root",
@@ -618,7 +641,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
             "--now-ms",
             "2000",
             "--json",
-        ]);
+        ])
+        .expect("spawn molten binary");
         assert!(!denied.status.success(), "bad --plan-digest `{bad_digest}` must fail closed");
     }
 
@@ -626,7 +650,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     let raw_bundle = hex_digest("replay-bundle-b3");
     let b3_bundle = format!("b3:{raw_bundle}");
     let double_b3_bundle = format!("b3:b3:{raw_bundle}");
-    let rec_ok = run_molten(&[
+    let rec_ok = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -650,7 +674,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         "--now-ms",
         "3000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(
         rec_ok.status.success(),
         "single b3: prefix on --bundle-blake3 should succeed: stderr={}",
@@ -659,7 +684,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     let rec_json: serde_json::Value = serde_json::from_slice(&rec_ok.stdout).expect("parse rec json");
     assert_eq!(rec_json["record"]["bundle_blake3"], serde_json::json!(raw_bundle));
 
-    let rec_bad = run_molten(&[
+    let rec_bad = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -683,7 +708,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         "--now-ms",
         "3000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!rec_bad.status.success(), "double b3:b3: on --bundle-blake3 must fail closed");
 
     // 2. Host GC fence file fail-closed validation (host mismatch, corrupt bytes, zero fence, invalid
@@ -725,7 +751,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         std::fs::create_dir_all(&fences_dir).expect("create fences dir");
         std::fs::write(fences_dir.join(filename), body).expect("write bad fence");
 
-        let out = run_molten(&[
+        let out = try_run_molten(&[
             "mantle-coord",
             "gc-plan-check",
             "--state-root",
@@ -739,7 +765,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
             "--now-ms",
             "2000",
             "--json",
-        ]);
+        ])
+        .expect("spawn molten binary");
         assert!(!out.status.success(), "bad host fence case `{label}` must fail closed");
     }
 
@@ -748,7 +775,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     let order_root = tmp.path().join("receipt-order");
     let order_str = order_root.to_str().expect("utf8 order root");
     // Dry-run without `--claim` to get the deterministic `decision_digest_blake3`.
-    let preview = run_molten(&[
+    let preview = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -762,7 +789,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         "--now-ms",
         "4000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(preview.status.success());
     let preview_json: serde_json::Value = serde_json::from_slice(&preview.stdout).expect("parse preview");
     let expected_digest = preview_json["result"]["decision_digest_blake3"].as_str().expect("digest str");
@@ -774,7 +802,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
     rustix::fs::symlink(&decoy, receipts_dir.join(format!("{expected_digest}.preserves")))
         .expect("create receipt symlink");
 
-    let claimed_fail = run_molten(&[
+    let claimed_fail = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -789,7 +817,8 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
         "4000",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!claimed_fail.status.success(), "symlinked receipt target must fail closed");
     assert!(
         !order_root.join("mantle-coord").join("gc-fences").join("aspen2.preserves").exists(),
@@ -809,7 +838,7 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
 
     // 1. Advance host fence from 0 -> 1 -> 2 via two claimed GC checks.
     for (digest, now_ms) in [(&plan_1, "1000"), (&plan_2, "2000")] {
-        let ok = run_molten(&[
+        let ok = try_run_molten(&[
             "mantle-coord",
             "gc-plan-check",
             "--state-root",
@@ -824,12 +853,13 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
             now_ms,
             "--claim",
             "--json",
-        ]);
+        ])
+        .expect("spawn molten binary");
         assert!(ok.status.success(), "claim failed: {}", String::from_utf8_lossy(&ok.stderr));
     }
 
     // 2. Submitting a stale `--generation-fence 1` when current fence is 2 MUST fail closed.
-    let stale_fence = run_molten(&[
+    let stale_fence = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -846,7 +876,8 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
         "1",
         "--claim",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!stale_fence.status.success(), "stale generation fence must fail closed");
     let stale_stderr = String::from_utf8_lossy(&stale_fence.stderr);
     assert!(
@@ -855,7 +886,7 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
     );
 
     // 3. Pin a lease and mutate a byte in its canonical `.preserves` envelope -> fails closed.
-    let pin = run_molten(&[
+    let pin = try_run_molten(&[
         "mantle-coord",
         "lease-pin",
         "--state-root",
@@ -871,7 +902,8 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
         "--ttl-ms",
         "9000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(pin.status.success());
     let lease_path = state_root.join("mantle-coord").join("leases").join("lease-tamper-1.preserves");
     let orig_lease = std::fs::read(&lease_path).expect("read lease env");
@@ -879,7 +911,7 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
     let mid = mutated_lease.len() / 2;
     mutated_lease[mid] ^= 0x55;
     std::fs::write(&lease_path, &mutated_lease).expect("write mutated lease");
-    let mutated_lease_check = run_molten(&[
+    let mutated_lease_check = try_run_molten(&[
         "mantle-coord",
         "gc-plan-check",
         "--state-root",
@@ -893,13 +925,14 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
         "--now-ms",
         "3000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(!mutated_lease_check.status.success(), "mutated lease v2 envelope must fail closed");
     std::fs::write(&lease_path, &orig_lease).expect("restore lease");
 
     // 4. Record a flake-replay entry and append a trailing byte -> `replay-list` fails closed.
     let bundle = hex_digest("replay-tamper");
-    let rec = run_molten(&[
+    let rec = try_run_molten(&[
         "mantle-coord",
         "replay-record",
         "--state-root",
@@ -923,12 +956,14 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
         "--now-ms",
         "3000",
         "--json",
-    ]);
+    ])
+    .expect("spawn molten binary");
     assert!(rec.status.success());
     let replay_path = state_root.join("mantle-coord").join("replays").join("replay-tamper-1.preserves");
     let mut replay_trailing = std::fs::read(&replay_path).expect("read replay env");
     replay_trailing.push(0x00);
     std::fs::write(&replay_path, &replay_trailing).expect("write trailing replay env");
-    let replay_list_fail = run_molten(&["mantle-coord", "replay-list", "--state-root", state_str, "--json"]);
+    let replay_list_fail = try_run_molten(&["mantle-coord", "replay-list", "--state-root", state_str, "--json"])
+        .expect("spawn molten binary");
     assert!(!replay_list_fail.status.success(), "trailing bytes on replay v2 envelope must fail closed");
 }

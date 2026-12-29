@@ -265,7 +265,14 @@ impl ErasureBarrierCoordinator {
             sorted_peers.insert(peer.clone());
         }
 
-        let mut unpin_targets = Vec::new();
+        const MAX_ERASURE_UNPIN_TARGETS: usize = 65_536;
+        let target_count = sorted_peers.len().saturating_mul(barrier.erased_ciphertext_digests.len());
+        if target_count > MAX_ERASURE_UNPIN_TARGETS {
+            return Err(Failure::invalid_harness(format!(
+                "cluster unpin clearance plan target count {target_count} exceeds bound {MAX_ERASURE_UNPIN_TARGETS}"
+            )));
+        }
+        let mut unpin_targets = Vec::with_capacity(target_count);
         for peer_id in &sorted_peers {
             for digest in &barrier.erased_ciphertext_digests {
                 let tombstone_value = crate::codec::record("retention-erasure-tombstone-v1", vec![

@@ -25,14 +25,16 @@ pub(super) struct FederatedMeshHarness {
 
 impl FederatedMeshHarness {
     pub(super) fn new(node_specs: &[(&str, u8)], policy: FederatedInterestPolicy) -> Self {
-        let mut nodes = BTreeMap::new();
-        let mut key_to_node = BTreeMap::new();
+        let mut built = Vec::with_capacity(node_specs.len());
         for &(name, seed) in node_specs {
             let secret = iroh::SecretKey::from_bytes(&[seed; 32]);
             let shell = FederatedDataspaceShell::new(name, secret, policy);
-            key_to_node.insert(shell.gossip().me(), name.to_owned());
-            nodes.insert(name.to_owned(), shell);
+            built.push((shell.gossip().me(), name.to_owned(), shell));
         }
+        let key_to_node: BTreeMap<GossipPeerKey, String> =
+            built.iter().map(|(key, name, _)| (*key, name.clone())).collect();
+        let mut nodes: BTreeMap<String, FederatedDataspaceShell> =
+            built.into_iter().map(|(_, name, shell)| (name, shell)).collect();
         // Register every node's public signing key and default `service` namespace grant on every node.
         let public_keys: Vec<(String, iroh::PublicKey)> =
             nodes.iter().map(|(id, shell)| (id.clone(), shell.public_key())).collect();

@@ -176,7 +176,7 @@ impl FederatedDataspaceShell {
             tombstones.push(tomb.into_core()?);
         }
         let fences = wire_fences.into_iter().map(fence_from_wire).collect();
-        let mut authorized_assertions = Vec::new();
+        let mut authorized_assertions = Vec::with_capacity(wire_assertions.len());
         for wire in wire_assertions {
             let assertion = wire.into_core()?;
             if let Some(grant) = self.grants.get(&assertion.origin_node)

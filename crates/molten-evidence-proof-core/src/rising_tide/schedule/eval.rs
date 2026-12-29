@@ -66,8 +66,8 @@ pub fn evaluate_due_schedules(
     host_caps: &HostCapabilityProfile,
     now_unix_secs: u64,
 ) -> ScheduleEvaluation {
-    let mut due = alloc::vec::Vec::new();
-    let mut skipped = alloc::vec::Vec::new();
+    let mut due = alloc::vec::Vec::with_capacity(schedules.len());
+    let mut skipped = alloc::vec::Vec::with_capacity(schedules.len());
 
     for schedule in schedules {
         match check_schedule_eligibility(schedule, host_caps, now_unix_secs) {
