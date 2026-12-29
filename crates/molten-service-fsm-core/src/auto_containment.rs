@@ -118,7 +118,7 @@ pub const PROTECTED_RESCUE_ALLOWLIST: &[ProtectedRescueEntry] = &[
     },
     ProtectedRescueEntry {
         rescue_id: "aspen-console-hardware-recovery",
-        unit_match: ProtectedUnitMatch::Prefix("aspen-console-hardware-recovery"),
+        unit_match: ProtectedUnitMatch::Exact("aspen-console-hardware-recovery.service"),
         cgroup_prefix: "system.slice/aspen-console-hardware-recovery.service",
         required_store_prefix: NIX_STORE_PREFIX,
         required_store_binary_suffix: "/bin/aspen-console-hardware-recovery",
@@ -136,9 +136,15 @@ pub struct PinnedRescueBinaryDigest {
 }
 
 /// Candidate policy manifest update validated before admitting an auto-containment policy.
+///
+/// Wave 2 note: `policy_authority_ref` carries the canonical `blake3:` authority digest for the
+/// update; when wiring `molten-capability-authority-core` in Wave 2, policy admission MUST bind
+/// this update to a verified typed capability-authority witness so unauthenticated callers cannot
+/// rotate `pinned_rescue_digests`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoContainmentPolicyUpdate {
     pub policy_ref: String,
+    pub policy_authority_ref: String,
     pub is_enabled: bool,
     pub is_override_builtin_rescue_requested: bool,
     pub requested_allowlist_removals: Vec<String>,
@@ -324,7 +330,7 @@ impl ContainmentPolicyError {
 pub fn validate_auto_containment_policy_update(
     update: &AutoContainmentPolicyUpdate,
 ) -> Result<AdmittedAutoContainmentPolicy, ContainmentPolicyError> {
-    if !is_canonical_blake3_ref(&update.policy_ref) {
+    if !is_canonical_blake3_ref(&update.policy_ref) || !is_canonical_blake3_ref(&update.policy_authority_ref) {
         return Err(ContainmentPolicyError::InvalidPolicyRef);
     }
     if update.revocation_slo_ms == 0 || update.revocation_slo_ms > MAX_CONTAINMENT_REVOCATION_SLO_MS {
@@ -676,6 +682,7 @@ mod tests {
     fn admitted_policy() -> AdmittedAutoContainmentPolicy {
         validate_auto_containment_policy_update(&AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_string(),
+            policy_authority_ref: AUTH_REF.to_string(),
             is_enabled: true,
             is_override_builtin_rescue_requested: false,
             requested_allowlist_removals: Vec::new(),
@@ -811,6 +818,7 @@ mod tests {
         // 4. Policy update attempting to strip onixos-rescue-iroh or override builtin allowlist -> DENY!
         let strip_attempt = AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_string(),
+            policy_authority_ref: AUTH_REF.to_string(),
             is_enabled: true,
             is_override_builtin_rescue_requested: false,
             requested_allowlist_removals: vec!["onixos-rescue-iroh".to_string()],

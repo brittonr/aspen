@@ -5,8 +5,11 @@
 //! console recovers locally via EITHER:
 //! 1. Offline `2-of-4` threshold KEK reconstruction using [`crate::threshold::combine_cluster_kek`]
 //!    against the locally sealed root commitment, OR
-//! 2. Physical hardware-key console recovery verified directly against a locally sealed
-//!    [`SealedLocalRecoveryAnchor`] challenge-response key (never an unauthenticated bypass).
+//! 2. Physical hardware-key console recovery verified asymmetrically via
+//!    [`HardwareAssertionVerifierPort`] against a public-key-only [`SealedLocalRecoveryAnchor`] and
+//!    a machine-issued, single-use, expiring [`ConsoleRecoveryChallenge`] (zero symmetric secrets
+//!    in the anchor file; zero caller-chosen challenges; capability signing key obtained via
+//!    [`RecoveryCapabilityKeyPort`], never derived from anchor material).
 //!
 //! On success, emits a strictly local, single-node, non-delegable, `<= 15m` (`900s`) recovery
 //! capability and a tamper-evident hash-chained [`BreakGlassLocalAuditReceipt`] tagged for
@@ -20,12 +23,20 @@ pub const BREAK_GLASS_LOCAL_AUDIT_RECEIPT_SCHEMA: &str = "aspen.vault.break-glas
 pub const SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA: &str = "aspen.vault.sealed-local-recovery-anchor.v1";
 /// Hard upper bound on break-glass local recovery capability TTL in seconds (`<= 15m`).
 pub const BREAK_GLASS_MAX_RECOVERY_TTL_SECS: u64 = 900;
-/// Maximum number of locally admitted physical hardware recovery keys per anchor.
+/// Maximum lifetime of a machine-issued console recovery challenge in milliseconds (2 minutes).
+pub const MAX_CONSOLE_CHALLENGE_TTL_MS: u64 = 120_000;
+/// Maximum concurrent pending console recovery challenges tracked by the state machine.
+pub const MAX_PENDING_CONSOLE_CHALLENGES: u64 = 64;
+/// Maximum consumed single-use challenge nonces retained to block replay.
+pub const MAX_USED_CONSOLE_NONCES: u64 = 1_024;
+/// Maximum number of locally admitted physical hardware recovery public keys per anchor.
 pub const MAX_ADMITTED_HARDWARE_RECOVERY_KEYS: u64 = 8;
+/// Maximum byte length of an asymmetric hardware console assertion signature.
+pub const MAX_HARDWARE_ASSERTION_SIGNATURE_BYTES: u64 = 4_096;
 
-const HW_CONSOLE_MAC_DOMAIN: &[u8] = b"aspen.vault.break-glass-hw-console-mac.v1\0";
 const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local-recovery-cap.v1";
 const AUDIT_RECEIPT_DIGEST_DOMAIN: &[u8] = b"aspen.vault.break-glass-local-audit-digest.v1\0";
+const CONSOLE_CHALLENGE_ID_DOMAIN: &[u8] = b"aspen.vault.break-glass-challenge-id.v1\0";
 
 /// Explicit FSM phase of [`BreakGlassLocalRecoveryMachine`].
 #[derive(
@@ -79,38 +90,21 @@ impl BreakGlassRecoveryScope {
     }
 }
 
-/// Physical hardware recovery key sealed into the local node anchor for console break-glass.
+/// Public-key-only physical hardware recovery key entry enrolled in [`SealedLocalRecoveryAnchor`].
 ///
-/// Zeroizes verification key material on drop and redacts it in `Debug`.
-#[derive(
-    Clone,
-    Eq,
-    PartialEq,
-    zeroize::Zeroize,
-    zeroize::ZeroizeOnDrop,
-    serde::Serialize,
-    serde::Deserialize
-)]
+/// Stores ONLY the asymmetric public key (never a symmetric secret or MAC key), so reading the
+/// persisted anchor file gives an attacker ZERO ability to forge console assertions or mint
+/// recovery capabilities.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdmittedHardwareRecoveryKey {
     pub key_id: alloc::string::String,
-    #[zeroize(skip)]
     pub root_kind: crate::frost_custody::HardwareAttestationRootKind,
-    pub verification_key_hex: alloc::string::String,
-}
-
-impl core::fmt::Debug for AdmittedHardwareRecoveryKey {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("AdmittedHardwareRecoveryKey")
-            .field("key_id", &self.key_id)
-            .field("root_kind", &self.root_kind)
-            .field("verification_key_hex", &"[REDACTED]")
-            .finish()
-    }
+    pub public_key_hex: alloc::string::String,
 }
 
 impl AdmittedHardwareRecoveryKey {
-    /// Validate key metadata and verification material.
+    /// Validate key metadata and public key material.
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError::Validation`] on malformed fields or non-hardware
@@ -128,20 +122,17 @@ impl AdmittedHardwareRecoveryKey {
                 ));
             }
         }
-        let bytes = crate::identity::encoding::decode_lower_hex_32(
-            &self.verification_key_hex,
-            "hardware_key.verification_key_hex",
-        )?;
+        let bytes =
+            crate::identity::encoding::decode_lower_hex_32(&self.public_key_hex, "hardware_key.public_key_hex")?;
         if bytes.iter().all(|&b| b == 0) {
-            return Err(crate::identity::SecretError::validation(
-                "hardware recovery verification key must not be all-zero",
-            ));
+            return Err(crate::identity::SecretError::validation("hardware recovery public key must not be all-zero"));
         }
         Ok(bytes)
     }
 }
 
-/// Locally sealed recovery anchor persisted on disk/TPM (zero network or Raft dependency).
+/// Locally sealed recovery anchor persisted on disk/TPM (zero network, zero Raft, zero symmetric
+/// secret material).
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SealedLocalRecoveryAnchor {
@@ -183,6 +174,132 @@ impl SealedLocalRecoveryAnchor {
     }
 }
 
+/// Input parameters for issuing a single-use expiring console recovery challenge.
+pub struct IssueConsoleChallengeInput<'a> {
+    pub key_id: &'a str,
+    pub local_console_tty: &'a str,
+    pub entropy: [u8; 32],
+    pub now_ms: u64,
+    pub ttl_ms: u64,
+}
+
+/// Machine-issued, single-use, expiring console challenge preventing replay and caller-chosen
+/// nonces.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConsoleRecoveryChallenge {
+    pub challenge_id: alloc::string::String,
+    pub node_id: alloc::string::String,
+    pub generation: u64,
+    pub key_id: alloc::string::String,
+    pub local_console_tty: alloc::string::String,
+    pub nonce_hex: alloc::string::String,
+    pub issued_at_ms: u64,
+    pub expires_at_ms: u64,
+}
+
+/// Inputs passed to [`HardwareAssertionVerifierPort::verify_hardware_assertion`].
+pub struct HardwareConsoleAssertionInput<'a> {
+    pub public_key_bytes: &'a [u8; 32],
+    pub root_kind: crate::frost_custody::HardwareAttestationRootKind,
+    pub node_id: &'a str,
+    pub generation: u64,
+    pub key_id: &'a str,
+    pub local_console_tty: &'a str,
+    pub challenge_nonce: &'a [u8; 32],
+    pub signature_bytes: &'a [u8],
+}
+
+/// Asymmetric hardware console assertion verification port (physical FIDO2/YubiKey PIV or TPM2
+/// hardware signature verified against the public key in [`SealedLocalRecoveryAnchor`]).
+pub trait HardwareAssertionVerifierPort {
+    /// Returns `true` ONLY when backed by real asymmetric hardware assertion verification.
+    fn is_asymmetric_hardware_verifier(&self) -> bool;
+
+    /// Verify the hardware-produced asymmetric signature over the machine-issued challenge.
+    ///
+    /// # Errors
+    /// Returns [`crate::identity::SecretError::Unauthorized`] on any verification failure.
+    fn verify_hardware_assertion(
+        &self,
+        input: &HardwareConsoleAssertionInput<'_>,
+    ) -> core::result::Result<(), crate::identity::SecretError>;
+}
+
+/// Fail-closed default [`HardwareAssertionVerifierPort`] denying admission until Wave 2 binds a
+/// real FIDO2/PIV/TPM2 verifier adapter.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UnwiredHardwareAssertionVerifier;
+
+impl HardwareAssertionVerifierPort for UnwiredHardwareAssertionVerifier {
+    fn is_asymmetric_hardware_verifier(&self) -> bool {
+        false
+    }
+
+    fn verify_hardware_assertion(
+        &self,
+        _input: &HardwareConsoleAssertionInput<'_>,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
+        Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware console assertion verifier port is not wired (fail-closed)",
+        )))
+    }
+}
+
+/// Hardware/TPM-sealed recovery capability signing key port.
+///
+/// Guarantees that the signing key for hardware-console recovery capabilities is NEVER derived
+/// from public anchor material persisted on disk.
+pub trait RecoveryCapabilityKeyPort {
+    /// Unseal the local node's recovery capability signing key from TPM/hardware custody.
+    ///
+    /// # Errors
+    /// Returns [`crate::identity::SecretError::Unauthorized`] if unavailable or unwired.
+    fn unseal_local_recovery_signing_key(
+        &self,
+        node_id: &str,
+        generation: u64,
+    ) -> core::result::Result<crate::tokens::CapabilityAuthorityKey, crate::identity::SecretError>;
+}
+
+/// Fail-closed default [`RecoveryCapabilityKeyPort`] denying key derivation until a TPM/hardware
+/// key-unseal port is bound.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UnwiredRecoveryCapabilityKeyPort;
+
+impl RecoveryCapabilityKeyPort for UnwiredRecoveryCapabilityKeyPort {
+    fn unseal_local_recovery_signing_key(
+        &self,
+        _node_id: &str,
+        _generation: u64,
+    ) -> core::result::Result<crate::tokens::CapabilityAuthorityKey, crate::identity::SecretError> {
+        Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "local recovery signing key port is not wired (fail-closed)",
+        )))
+    }
+}
+
+/// External hardware ports required by [`BreakGlassLocalRecoveryMachine::execute`] for the
+/// physical hardware-key console recovery path.
+pub struct BreakGlassRecoveryPorts<'a> {
+    pub hardware_assertion_verifier: &'a dyn HardwareAssertionVerifierPort,
+    pub recovery_signing_key_port: &'a dyn RecoveryCapabilityKeyPort,
+}
+
+impl BreakGlassRecoveryPorts<'static> {
+    /// Fail-closed default ports (allows offline `2-of-4` Shamir KEK recovery while denying
+    /// unwired hardware-console recovery).
+    #[must_use]
+    pub const fn fail_closed_unwired() -> Self {
+        static UNWIRED_VERIFIER: UnwiredHardwareAssertionVerifier = UnwiredHardwareAssertionVerifier;
+        static UNWIRED_KEY_PORT: UnwiredRecoveryCapabilityKeyPort = UnwiredRecoveryCapabilityKeyPort;
+        Self {
+            hardware_assertion_verifier: &UNWIRED_VERIFIER,
+            recovery_signing_key_port: &UNWIRED_KEY_PORT,
+        }
+    }
+}
+
 /// Proof presented at the local console for Break-Glass Local Recovery.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum BreakGlassRecoveryProof {
@@ -190,13 +307,14 @@ pub enum BreakGlassRecoveryProof {
     OfflineTwoOfFourShares {
         shares: alloc::vec::Vec<crate::frost_custody::DomainAssignedKekShare>,
     },
-    /// Physical hardware-key console challenge-response proof verified against local anchor.
+    /// Asymmetric physical hardware-key console assertion over a machine-issued single-use
+    /// [`ConsoleRecoveryChallenge`].
     PhysicalHardwareKeyConsole {
         key_id: alloc::string::String,
         root_kind: crate::frost_custody::HardwareAttestationRootKind,
         local_console_tty: alloc::string::String,
-        challenge_nonce_blake3: alloc::string::String,
-        response_mac_blake3: alloc::string::String,
+        challenge_nonce_hex: alloc::string::String,
+        signature_bytes: alloc::vec::Vec<u8>,
     },
 }
 
@@ -327,6 +445,8 @@ pub struct BreakGlassRecoveryOutcome {
 pub struct BreakGlassLocalRecoveryMachine {
     anchor: SealedLocalRecoveryAnchor,
     phase: BreakGlassRecoveryPhase,
+    pending_challenges: alloc::collections::BTreeMap<[u8; 32], ConsoleRecoveryChallenge>,
+    used_challenge_nonces: alloc::collections::BTreeSet<[u8; 32]>,
 }
 
 impl BreakGlassLocalRecoveryMachine {
@@ -339,6 +459,8 @@ impl BreakGlassLocalRecoveryMachine {
         Ok(Self {
             anchor,
             phase: BreakGlassRecoveryPhase::Idle,
+            pending_challenges: alloc::collections::BTreeMap::new(),
+            used_challenge_nonces: alloc::collections::BTreeSet::new(),
         })
     }
 
@@ -359,15 +481,70 @@ impl BreakGlassLocalRecoveryMachine {
         false
     }
 
+    /// Issue a single-use, expiring console challenge from injected `entropy` bound to an enrolled
+    /// hardware recovery key and local serial/TTY console path.
+    ///
+    /// # Errors
+    /// Returns [`crate::identity::SecretError`] on zero entropy, invalid TTY, unenrolled key,
+    /// out-of-bounds TTL, duplicate/replayed nonce, or pending-challenge capacity exhaustion.
+    // r[impl molten.authority.threshold_root_and_break_glass_recovery]
+    pub fn issue_console_challenge(
+        &mut self,
+        input: &IssueConsoleChallengeInput<'_>,
+    ) -> core::result::Result<ConsoleRecoveryChallenge, crate::identity::SecretError> {
+        if input.entropy.iter().all(|&b| b == 0) {
+            return Err(crate::identity::SecretError::validation("challenge entropy must not be all-zero"));
+        }
+        if !is_valid_local_console_tty(input.local_console_tty) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "hardware-key recovery challenge requires a local serial/TTY console path",
+            )));
+        }
+        if !self.anchor.admitted_hardware_keys.iter().any(|k| k.key_id == input.key_id) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "hardware recovery key is not enrolled in local recovery anchor",
+            )));
+        }
+        if input.ttl_ms == 0 || input.ttl_ms > MAX_CONSOLE_CHALLENGE_TTL_MS {
+            return Err(crate::identity::SecretError::validation(alloc::format!(
+                "console challenge TTL {}ms must be within 1..={}ms",
+                input.ttl_ms,
+                MAX_CONSOLE_CHALLENGE_TTL_MS
+            )));
+        }
+        let expires_at_ms = input
+            .now_ms
+            .checked_add(input.ttl_ms)
+            .ok_or_else(|| crate::identity::SecretError::validation("console challenge expiry overflow"))?;
+
+        self.pending_challenges.retain(|_, ch| input.now_ms < ch.expires_at_ms);
+        if (self.pending_challenges.len() as u64) >= MAX_PENDING_CONSOLE_CHALLENGES {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "pending console recovery challenge limit exceeded",
+            )));
+        }
+        if self.used_challenge_nonces.contains(&input.entropy) || self.pending_challenges.contains_key(&input.entropy) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console challenge nonce was already issued or consumed",
+            )));
+        }
+
+        let challenge = build_console_challenge(&self.anchor, input, expires_at_ms);
+        self.pending_challenges.insert(input.entropy, challenge.clone());
+        Ok(challenge)
+    }
+
     /// Execute local console break-glass recovery fail-closed.
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError`] on invalid TTL (`> 900s`), delegation request,
-    /// `< 2` shares, tampered shares, invalid console path, or failed hardware-key proof.
+    /// `< 2` shares, tampered shares, unknown/expired/replayed console challenge, unwired ports,
+    /// or failed asymmetric hardware assertion verification.
     // r[impl molten.authority.threshold_root_and_break_glass_recovery]
     pub fn execute(
         &mut self,
         request: &BreakGlassRecoveryRequest,
+        ports: &BreakGlassRecoveryPorts<'_>,
     ) -> core::result::Result<BreakGlassRecoveryOutcome, crate::identity::SecretError> {
         if let Err(err) = validate_recovery_request_bounds(request) {
             self.phase = BreakGlassRecoveryPhase::Denied;
@@ -382,14 +559,18 @@ impl BreakGlassLocalRecoveryMachine {
                 key_id,
                 root_kind,
                 local_console_tty,
-                challenge_nonce_blake3,
-                response_mac_blake3,
+                challenge_nonce_hex,
+                signature_bytes,
             } => self.verify_hardware_console(
-                key_id,
-                *root_kind,
-                local_console_tty,
-                challenge_nonce_blake3,
-                response_mac_blake3,
+                &HardwareConsoleVerificationRequest {
+                    key_id,
+                    root_kind: *root_kind,
+                    local_console_tty,
+                    challenge_nonce_hex,
+                    signature_bytes,
+                    now_ms: request.now_ms,
+                },
+                ports,
             ),
         };
 
@@ -436,80 +617,101 @@ impl BreakGlassLocalRecoveryMachine {
         })
     }
 
+    fn consume_and_validate_challenge(
+        &mut self,
+        req: &HardwareConsoleVerificationRequest<'_>,
+    ) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
+        let nonce_bytes =
+            crate::identity::encoding::decode_lower_hex_32(req.challenge_nonce_hex, "challenge_nonce_hex")?;
+        if self.used_challenge_nonces.contains(&nonce_bytes) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console challenge nonce was already consumed (replay denied)",
+            )));
+        }
+        let Some(challenge) = self.pending_challenges.remove(&nonce_bytes) else {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console challenge is unknown or was not issued by this recovery machine",
+            )));
+        };
+        if (self.used_challenge_nonces.len() as u64) >= MAX_USED_CONSOLE_NONCES {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "consumed console challenge nonce ledger is full (fail-closed)",
+            )));
+        }
+        // Consume single-use challenge immediately regardless of downstream check outcome.
+        self.used_challenge_nonces.insert(nonce_bytes);
+
+        if req.now_ms < challenge.issued_at_ms || req.now_ms >= challenge.expires_at_ms {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console recovery challenge has expired",
+            )));
+        }
+        if challenge.key_id != req.key_id
+            || challenge.local_console_tty != req.local_console_tty
+            || challenge.node_id != self.anchor.node_id
+            || challenge.generation != self.anchor.generation
+        {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "console recovery challenge binding mismatch",
+            )));
+        }
+        Ok(nonce_bytes)
+    }
+
     fn verify_hardware_console(
-        &self,
-        key_id: &str,
-        root_kind: crate::frost_custody::HardwareAttestationRootKind,
-        local_console_tty: &str,
-        challenge_nonce_blake3: &str,
-        response_mac_blake3: &str,
+        &mut self,
+        req: &HardwareConsoleVerificationRequest<'_>,
+        ports: &BreakGlassRecoveryPorts<'_>,
     ) -> core::result::Result<VerifiedBreakGlassProof, crate::identity::SecretError> {
-        if !is_valid_local_console_tty(local_console_tty) {
+        if !is_valid_local_console_tty(req.local_console_tty) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "hardware-key recovery requires a local serial/TTY console path",
             )));
         }
-        let challenge_bytes =
-            crate::identity::encoding::decode_lower_hex_32(challenge_nonce_blake3, "challenge_nonce_blake3")?;
-        let _ = crate::identity::encoding::decode_lower_hex_32(response_mac_blake3, "response_mac_blake3")?;
-        let Some(admitted) = self.anchor.admitted_hardware_keys.iter().find(|k| k.key_id == key_id) else {
+        if !ports.hardware_assertion_verifier.is_asymmetric_hardware_verifier() {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "hardware console assertion verifier must be asymmetric and hardware-backed (fail-closed)",
+            )));
+        }
+        let nonce_bytes = self.consume_and_validate_challenge(req)?;
+        if req.signature_bytes.is_empty() || (req.signature_bytes.len() as u64) > MAX_HARDWARE_ASSERTION_SIGNATURE_BYTES
+        {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+                "hardware console assertion signature length is out of bounds",
+            )));
+        }
+        let Some(admitted) = self.anchor.admitted_hardware_keys.iter().find(|k| k.key_id == req.key_id) else {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "hardware recovery key is not enrolled in local recovery anchor",
             )));
         };
-        if admitted.root_kind != root_kind {
+        if admitted.root_kind != req.root_kind {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "hardware recovery key root kind mismatch",
             )));
         }
-        let key_bytes = zeroize::Zeroizing::new(admitted.validate()?);
-        let expected_mac = compute_hardware_console_response_mac(&HardwareConsoleMacInput {
-            verification_key_bytes: &key_bytes,
+        let public_key_bytes = admitted.validate()?;
+        ports.hardware_assertion_verifier.verify_hardware_assertion(&HardwareConsoleAssertionInput {
+            public_key_bytes: &public_key_bytes,
+            root_kind: req.root_kind,
             node_id: &self.anchor.node_id,
             generation: self.anchor.generation,
-            key_id,
-            local_console_tty,
-            challenge_nonce: &challenge_bytes,
-        });
-        if !crate::identity::encoding::ct_eq_str(response_mac_blake3, &expected_mac) {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-                "hardware recovery key challenge-response verification failed",
-            )));
-        }
-        let cap_signing_key = crate::tokens::CapabilityAuthorityKey::from_bytes(blake3::derive_key(
-            RECOVERY_CAP_KEY_CONTEXT,
-            key_bytes.as_slice(),
-        ));
+            key_id: req.key_id,
+            local_console_tty: req.local_console_tty,
+            challenge_nonce: &nonce_bytes,
+            signature_bytes: req.signature_bytes,
+        })?;
+
+        let cap_signing_key = ports
+            .recovery_signing_key_port
+            .unseal_local_recovery_signing_key(&self.anchor.node_id, self.anchor.generation)?;
         Ok(VerifiedBreakGlassProof {
             recovered_kek: None,
             cap_signing_key,
             recovery_method: alloc::string::String::from("physical-hardware-key-console"),
-            participating_domains: alloc::vec![alloc::string::String::from(root_kind.as_str())],
+            participating_domains: alloc::vec![alloc::string::String::from(req.root_kind.as_str())],
         })
     }
-}
-
-/// Input parameters for [`compute_hardware_console_response_mac`].
-pub struct HardwareConsoleMacInput<'a> {
-    pub verification_key_bytes: &'a [u8; 32],
-    pub node_id: &'a str,
-    pub generation: u64,
-    pub key_id: &'a str,
-    pub local_console_tty: &'a str,
-    pub challenge_nonce: &'a [u8; 32],
-}
-
-/// Compute the deterministic BLAKE3 keyed MAC expected for physical hardware-key console recovery.
-#[must_use]
-pub fn compute_hardware_console_response_mac(input: &HardwareConsoleMacInput<'_>) -> alloc::string::String {
-    let mut hasher = blake3::Hasher::new_keyed(input.verification_key_bytes);
-    hasher.update(HW_CONSOLE_MAC_DOMAIN);
-    hash_field(&mut hasher, input.node_id);
-    hasher.update(&input.generation.to_le_bytes());
-    hash_field(&mut hasher, input.key_id);
-    hash_field(&mut hasher, input.local_console_tty);
-    hasher.update(input.challenge_nonce);
-    alloc::string::String::from(hasher.finalize().to_hex().as_str())
 }
 
 /// Verify an entire hash-chained sequence of [`BreakGlassLocalAuditReceipt`] records fail-closed.
@@ -534,11 +736,48 @@ pub fn verify_break_glass_audit_chain(
     Ok(())
 }
 
+struct HardwareConsoleVerificationRequest<'a> {
+    key_id: &'a str,
+    root_kind: crate::frost_custody::HardwareAttestationRootKind,
+    local_console_tty: &'a str,
+    challenge_nonce_hex: &'a str,
+    signature_bytes: &'a [u8],
+    now_ms: u64,
+}
+
 struct VerifiedBreakGlassProof {
     recovered_kek: Option<crate::policy::ClusterKek>,
     cap_signing_key: crate::tokens::CapabilityAuthorityKey,
     recovery_method: alloc::string::String,
     participating_domains: alloc::vec::Vec<alloc::string::String>,
+}
+
+fn build_console_challenge(
+    anchor: &SealedLocalRecoveryAnchor,
+    input: &IssueConsoleChallengeInput<'_>,
+    expires_at_ms: u64,
+) -> ConsoleRecoveryChallenge {
+    let nonce_hex = crate::identity::encoding::encode_lower_hex(&input.entropy);
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(CONSOLE_CHALLENGE_ID_DOMAIN);
+    hash_field(&mut hasher, &anchor.node_id);
+    hasher.update(&anchor.generation.to_le_bytes());
+    hash_field(&mut hasher, input.key_id);
+    hash_field(&mut hasher, input.local_console_tty);
+    hasher.update(&input.entropy);
+    hasher.update(&input.now_ms.to_le_bytes());
+    let hex = hasher.finalize().to_hex();
+    let short = hex.as_str().get(..20).unwrap_or(hex.as_str());
+    ConsoleRecoveryChallenge {
+        challenge_id: alloc::format!("bgch-{short}"),
+        node_id: anchor.node_id.clone(),
+        generation: anchor.generation,
+        key_id: alloc::string::String::from(input.key_id),
+        local_console_tty: alloc::string::String::from(input.local_console_tty),
+        nonce_hex,
+        issued_at_ms: input.now_ms,
+        expires_at_ms,
+    }
 }
 
 fn validate_recovery_request_bounds(

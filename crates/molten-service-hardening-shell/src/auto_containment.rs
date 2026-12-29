@@ -449,6 +449,7 @@ mod tests {
             .collect();
         validate_auto_containment_policy_update(&AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_owned(),
+            policy_authority_ref: AUTH_REF.to_owned(),
             is_enabled: true,
             is_override_builtin_rescue_requested: false,
             requested_allowlist_removals: Vec::new(),
@@ -657,6 +658,7 @@ mod tests {
         // 3. Adversarial policy reload trying to remove serial-getty@ or wildcard `*` MUST deny!
         let adversarial = AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_owned(),
+            policy_authority_ref: AUTH_REF.to_owned(),
             is_enabled: true,
             is_override_builtin_rescue_requested: false,
             requested_allowlist_removals: vec!["*".to_owned()],

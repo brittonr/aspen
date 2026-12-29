@@ -201,8 +201,27 @@ pub struct HybridPqEstablishedSession {
     pub non_claims: Vec<HybridPqNonClaim>,
 }
 
+struct OfferBuildContext<'a> {
+    exchange: &'a HybridPqPeerWireExchange,
+    secrets: &'a VerifiedHybridPqSecrets,
+    transcript_ref: &'a str,
+    is_initiator: bool,
+    persisted_prev: Option<u64>,
+}
+
+/// Durable non-rollback persistence port for stateful `LMS/HSS` leaf high-water counters.
+///
+/// Without a persistent implementation backed by monotonic host/TPM storage, in-memory tracking
+/// resets across process restarts (declared in
+/// [`HybridPqNonClaim::InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore`]).
+pub trait LmsLeafStateStorePort {
+    fn load_high_water(&self, anchor_id: &str) -> Result<Option<u64>, HybridPqIssue>;
+    fn persist_high_water(&mut self, anchor_id: &str, leaf_index: u64) -> Result<(), HybridPqIssue>;
+}
+
 /// Negotiates `molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1` sessions and
-/// tracks monotonic non-rollback `LMS/HSS` leaf counters per root trust anchor.
+/// tracks monotonic non-rollback `LMS/HSS` leaf counters per root trust anchor (in-memory, with
+/// optional durable [`LmsLeafStateStorePort`] persistence across restarts).
 #[derive(Debug, Clone)]
 pub struct HybridPqSessionNegotiator {
     admitted_bundle: AdmittedNpkgV3CryptoBundle,
@@ -223,12 +242,36 @@ impl HybridPqSessionNegotiator {
         &self.admitted_bundle
     }
 
-    /// Establish a hybrid PQ session on `molten/mesh-pool/2`, failing closed on downgrade,
-    /// `.unpkg`, signature failure, `LMS/HSS` leaf rollback/exhaustion, or transcript mismatch.
+    /// Establish a hybrid PQ session on `molten/mesh-pool/2` using in-memory `LMS/HSS` tracking
+    /// (resets on restart; see
+    /// [`HybridPqNonClaim::InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore`]).
     // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
     pub fn establish_session(
         &mut self,
         crypto_port: &dyn HybridPqCryptoPort,
+        exchange: &HybridPqPeerWireExchange,
+        is_initiator: bool,
+    ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
+        self.establish_session_inner(crypto_port, None, exchange, is_initiator)
+    }
+
+    /// Establish a hybrid PQ session backed by a durable [`LmsLeafStateStorePort`] so `LMS/HSS`
+    /// monotonic leaf non-rollback enforcement survives process restarts.
+    // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
+    pub fn establish_session_with_lms_store(
+        &mut self,
+        crypto_port: &dyn HybridPqCryptoPort,
+        lms_store: &mut dyn LmsLeafStateStorePort,
+        exchange: &HybridPqPeerWireExchange,
+        is_initiator: bool,
+    ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
+        self.establish_session_inner(crypto_port, Some(lms_store), exchange, is_initiator)
+    }
+
+    fn establish_session_inner(
+        &mut self,
+        crypto_port: &dyn HybridPqCryptoPort,
+        lms_store: Option<&mut dyn LmsLeafStateStorePort>,
         exchange: &HybridPqPeerWireExchange,
         is_initiator: bool,
     ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
@@ -246,7 +289,17 @@ impl HybridPqSessionNegotiator {
         })?;
 
         let secrets = crypto_port.decapsulate_and_verify(&self.admitted_bundle, exchange, &transcript_ref)?;
-        let offer = self.build_handshake_offer(exchange, &secrets, &transcript_ref, is_initiator);
+        let persisted_prev = match lms_store.as_deref() {
+            Some(store) => store.load_high_water(&exchange.lms_hss_root_anchor_id)?,
+            None => None,
+        };
+        let offer = self.build_handshake_offer(&OfferBuildContext {
+            exchange,
+            secrets: &secrets,
+            transcript_ref: &transcript_ref,
+            is_initiator,
+            persisted_prev,
+        });
         let receipt = validate_hybrid_pq_handshake(
             &offer,
             self.admitted_bundle.descriptor(),
@@ -264,6 +317,9 @@ impl HybridPqSessionNegotiator {
             bundle_proof_ref: &self.admitted_bundle.descriptor().proof_digest_ref,
         })?);
         let (tx_bytes, rx_bytes) = derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
+        if let Some(store) = lms_store {
+            store.persist_high_water(&exchange.lms_hss_root_anchor_id, exchange.lms_hss_leaf_index)?;
+        }
         self.record_lms_leaf_high_water(&exchange.lms_hss_root_anchor_id, exchange.lms_hss_leaf_index)?;
 
         Ok(HybridPqEstablishedSession {
@@ -305,15 +361,17 @@ impl HybridPqSessionNegotiator {
         Ok(())
     }
 
-    fn build_handshake_offer(
-        &self,
-        exchange: &HybridPqPeerWireExchange,
-        secrets: &VerifiedHybridPqSecrets,
-        transcript_ref: &str,
-        is_initiator: bool,
-    ) -> HybridPqHandshakeOffer {
-        let previous_leaf = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
-        let (local_ep, remote_ep) = if is_initiator {
+    fn build_handshake_offer(&self, ctx: &OfferBuildContext<'_>) -> HybridPqHandshakeOffer {
+        let exchange = ctx.exchange;
+        let secrets = ctx.secrets;
+        let mem_prev = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
+        let previous_leaf = match (mem_prev, ctx.persisted_prev) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        };
+        let (local_ep, remote_ep) = if ctx.is_initiator {
             (&exchange.initiator_endpoint_id, &exchange.responder_endpoint_id)
         } else {
             (&exchange.responder_endpoint_id, &exchange.initiator_endpoint_id)
@@ -333,7 +391,7 @@ impl HybridPqSessionNegotiator {
             lms_hss_leaf_index: exchange.lms_hss_leaf_index,
             lms_hss_previous_leaf_index: previous_leaf,
             lms_hss_max_leaves: exchange.lms_hss_max_leaves,
-            local_transcript_ref: transcript_ref.to_owned(),
+            local_transcript_ref: ctx.transcript_ref.to_owned(),
             remote_transcript_ref: exchange.remote_claimed_transcript_ref.clone(),
             bundle_proof_ref: self.admitted_bundle.descriptor().proof_digest_ref.clone(),
         }
@@ -552,6 +610,52 @@ mod tests {
         assert_eq!(
             initiator.establish_session(&bad_sig_port, &exchange_2, true),
             Err(HybridPqIssue::MlDsa87VerificationFailed)
+        );
+    }
+
+    #[derive(Default)]
+    struct TestPersistentLmsStore(BTreeMap<String, u64>);
+
+    impl LmsLeafStateStorePort for TestPersistentLmsStore {
+        fn load_high_water(&self, anchor_id: &str) -> Result<Option<u64>, HybridPqIssue> {
+            Ok(self.0.get(anchor_id).copied())
+        }
+
+        fn persist_high_water(&mut self, anchor_id: &str, leaf_index: u64) -> Result<(), HybridPqIssue> {
+            self.0.insert(anchor_id.to_owned(), leaf_index);
+            Ok(())
+        }
+    }
+
+    // r[verify molten.fabric_transport.hybrid_pq_mesh_key_exchange]
+    #[test]
+    fn persistent_lms_store_blocks_leaf_rollback_across_negotiator_restart() {
+        let verifier = TestLeanVerifier {
+            is_verified: true,
+            elapsed_us: 1_100,
+        };
+        let admitted =
+            admit_npkg_v3_crypto_bundle(&sample_envelope(BundleArtifactKind::NpkgV3), &verifier, LEAN_DIGEST)
+                .expect("bundle admits");
+        let port = TestOnlyStubHybridPqPort {
+            x25519_secret: [0x33; 32],
+            ml_kem_secret: [0x77; 32],
+            is_ml_dsa_87_verified: true,
+            is_lms_hss_verified: true,
+        };
+        let mut store = TestPersistentLmsStore::default();
+        let exchange_10 = sample_exchange(&admitted, 10);
+
+        let mut before_restart = HybridPqSessionNegotiator::new(admitted.clone());
+        before_restart
+            .establish_session_with_lms_store(&port, &mut store, &exchange_10, true)
+            .expect("first session with persistent LMS store admits");
+
+        // Fresh negotiator simulating process restart MUST still reject replayed leaf 10.
+        let mut after_restart = HybridPqSessionNegotiator::new(admitted);
+        assert_eq!(
+            after_restart.establish_session_with_lms_store(&port, &mut store, &exchange_10, true),
+            Err(HybridPqIssue::LmsHssLeafRollbackDetected)
         );
     }
 }

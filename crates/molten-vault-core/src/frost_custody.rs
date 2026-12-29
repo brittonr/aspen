@@ -5,11 +5,14 @@
 //! - Cluster KEK `2-of-4` splitting and reconstruction execute natively via
 //!   [`crate::threshold::split_kek`] and [`crate::threshold::combine_cluster_kek`] (GF(256) Shamir
 //!   with injected entropy, BLAKE3 commitments, and `ZeroizeOnDrop`).
+//! - Hardware attestation verification MUST pass through [`HardwareAttestationVerifierPort`] to
+//!   construct the non-deserializable [`VerifiedHardwareAttestation`] witness. Raw untrusted
+//!   [`HardwareAttestationEvidence`] carries zero self-asserted verification booleans, and
+//!   [`UnwiredHardwareAttestationVerifier`] denies fail-closed until Wave 2 hardware adapters are
+//!   bound.
 //! - `Cargo.lock` contains no third-party Schnorr/FROST elliptic-curve crate (`0` new crates
-//!   mandated). FROST partial/aggregated signature verification is therefore modeled as an honest
-//!   verification port ([`FrostSignatureVerifierPort`]) with explicit [`FrostCryptoNonClaim`]
-//!   declarations — this module never hand-rolls curve arithmetic or substitutes BLAKE3 stand-ins
-//!   for FROST signatures.
+//!   mandated). FROST partial/aggregated signature verification sits behind
+//!   [`FrostSignatureVerifierPort`] with explicit [`FrostCryptoNonClaim`] declarations.
 
 /// Required quorum threshold `k` for root custody (`2-of-4`).
 pub const ROOT_CUSTODY_THRESHOLD_K: u8 = 2;
@@ -21,6 +24,8 @@ pub const MAX_EPHEMERAL_LEASE_TTL_SECS: u64 = 900;
 pub const MAX_EPHEMERAL_LEASE_TTL_MS: u64 = 900_000;
 /// Maximum allowed hardware-attestation freshness skew in milliseconds (5 minutes).
 pub const MAX_ATTESTATION_AGE_MS: u64 = 300_000;
+/// Maximum byte length of raw hardware attestation evidence payload.
+pub const MAX_ATTESTATION_PAYLOAD_BYTES: u64 = 16_384;
 /// Maximum number of optional secondary approvers enrolled alongside the 4 primary slots.
 pub const MAX_SECONDARY_APPROVERS: u64 = 8;
 /// Canonical schema tag for [`FrostRootQuorumReceipt`].
@@ -30,6 +35,7 @@ pub const DOMAIN_THRESHOLD_KEK_RECEIPT_SCHEMA: &str = "aspen.vault.domain-thresh
 
 const FROST_QUORUM_RECEIPT_DOMAIN: &[u8] = b"aspen.vault.frost-root-quorum-receipt.v1\0";
 const DOMAIN_KEK_RECEIPT_DOMAIN: &[u8] = b"aspen.vault.domain-threshold-kek-receipt.v1\0";
+const ATTESTATION_WITNESS_DOMAIN: &[u8] = b"aspen.vault.verified-hw-attestation.v1\0";
 
 /// Explicit non-claims for FROST root custody verification in `#![no_std]` `molten-vault-core`.
 #[derive(
@@ -48,13 +54,15 @@ const DOMAIN_KEK_RECEIPT_DOMAIN: &[u8] = b"aspen.vault.domain-threshold-kek-rece
 pub enum FrostCryptoNonClaim {
     NoInCrateSchnorrFrostArithmetic,
     RequiresAdmittedFrostSignerPortForGroupSignatures,
+    RequiresHardwareBackedAttestationPortForInteractiveDomains,
     ShamirGf256KekReconstructionIsNative,
 }
 
 /// Complete non-claim set attached to [`FrostRootQuorumReceipt`].
-pub const FROST_CRYPTO_NON_CLAIMS: [FrostCryptoNonClaim; 3] = [
+pub const FROST_CRYPTO_NON_CLAIMS: [FrostCryptoNonClaim; 4] = [
     FrostCryptoNonClaim::NoInCrateSchnorrFrostArithmetic,
     FrostCryptoNonClaim::RequiresAdmittedFrostSignerPortForGroupSignatures,
+    FrostCryptoNonClaim::RequiresHardwareBackedAttestationPortForInteractiveDomains,
     FrostCryptoNonClaim::ShamirGf256KekReconstructionIsNative,
 ];
 
@@ -109,8 +117,9 @@ impl CustodyDomainSlot {
         matches!(self, Self::IphoneSecureEnclaveFaceId)
     }
 
-    /// True for interactive hardware slots that require fresh hardware attestation on online root
-    /// actions (offline metal/paper shard requires physical presentation, not an online enclave).
+    /// True for interactive hardware slots that require verified hardware attestation on online
+    /// root actions (offline metal/paper shard requires physical presentation, not an online
+    /// enclave).
     #[must_use]
     pub const fn requires_hardware_attestation(self) -> bool {
         match self {
@@ -181,63 +190,167 @@ impl HardwareAttestationRootKind {
     }
 }
 
-/// Hardware attestation evidence bound to a canonical request digest and injected timestamp.
+/// Untrusted hardware attestation evidence presented by a caller before cryptographic verification.
+///
+/// Intentionally carries ZERO self-asserted `is_verified` boolean; admission requires verifying
+/// this evidence through [`HardwareAttestationVerifierPort`] to obtain a non-constructible
+/// [`VerifiedHardwareAttestation`] witness.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HardwareAttestationEvidence {
     pub root_kind: HardwareAttestationRootKind,
     pub cohort_ref: alloc::string::String,
     pub request_digest_blake3: alloc::string::String,
-    pub attestation_proof_blake3: alloc::string::String,
+    pub attestation_payload_bytes: alloc::vec::Vec<u8>,
     pub attested_at_ms: u64,
-    pub is_hardware_verified: bool,
 }
 
-impl HardwareAttestationEvidence {
-    /// Validate freshness, canonical digests, verification flag, and binding to
-    /// `expected_request_digest_hex` using injected `now_ms` (zero ambient clock).
+/// Non-constructible, non-deserializable proof witness produced exclusively by
+/// [`verify_hardware_attestation`] after a hardware-backed [`HardwareAttestationVerifierPort`]
+/// cryptographically verifies [`HardwareAttestationEvidence`].
+#[derive(Debug, Eq, PartialEq)]
+pub struct VerifiedHardwareAttestation {
+    root_kind: HardwareAttestationRootKind,
+    cohort_ref: alloc::string::String,
+    request_digest_blake3: alloc::string::String,
+    attestation_digest_blake3: alloc::string::String,
+    attested_at_ms: u64,
+}
+
+impl VerifiedHardwareAttestation {
+    #[must_use]
+    pub const fn root_kind(&self) -> HardwareAttestationRootKind {
+        self.root_kind
+    }
+
+    #[must_use]
+    pub fn cohort_ref(&self) -> &str {
+        &self.cohort_ref
+    }
+
+    #[must_use]
+    pub fn request_digest_blake3(&self) -> &str {
+        &self.request_digest_blake3
+    }
+
+    #[must_use]
+    pub fn attestation_digest_blake3(&self) -> &str {
+        &self.attestation_digest_blake3
+    }
+
+    #[must_use]
+    pub const fn attested_at_ms(&self) -> u64 {
+        self.attested_at_ms
+    }
+}
+
+/// Cryptographic verification port for hardware attestation evidence (TPM2/UKI quote, Apple
+/// Secure Enclave AppAttest/WebAuthn assertion, physical FIDO2/YubiKey PIV attestation, or
+/// Android StrongBox key attestation).
+pub trait HardwareAttestationVerifierPort {
+    /// Returns `true` ONLY when backed by real hardware attestation verification (never a
+    /// self-asserted boolean or unsigned stub).
+    fn is_hardware_backed_verifier(&self) -> bool;
+
+    /// Cryptographically verify `evidence` against `expected_request_digest_hex`.
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError::Unauthorized`] or
-    /// [`crate::identity::SecretError::Validation`] on any mismatch, stale timestamp, or
-    /// unverified hardware attestation.
-    // r[impl molten.authority.ephemeral_hardware_attested_leases]
-    pub fn validate(
+    /// Returns [`crate::identity::SecretError::Unauthorized`] on any cryptographic or trust-chain
+    /// failure.
+    fn verify_hardware_evidence(
         &self,
+        evidence: &HardwareAttestationEvidence,
         expected_request_digest_hex: &str,
-        now_ms: u64,
-    ) -> core::result::Result<(), crate::identity::SecretError> {
-        crate::identity::validate_slug("attestation.cohort_ref", &self.cohort_ref)?;
-        let _ = crate::identity::encoding::decode_lower_hex_32(
-            &self.request_digest_blake3,
-            "attestation.request_digest_blake3",
-        )?;
-        let _ = crate::identity::encoding::decode_lower_hex_32(
-            &self.attestation_proof_blake3,
-            "attestation.attestation_proof_blake3",
-        )?;
-        if !self.is_hardware_verified {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-                "hardware attestation evidence was not cryptographically verified",
-            )));
-        }
-        if !crate::identity::encoding::ct_eq_str(&self.request_digest_blake3, expected_request_digest_hex) {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-                "hardware attestation request digest does not match request",
-            )));
-        }
-        if self.attested_at_ms > now_ms {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-                "hardware attestation timestamp lies in the future",
-            )));
-        }
-        if now_ms.saturating_sub(self.attested_at_ms) > MAX_ATTESTATION_AGE_MS {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
-                "hardware attestation evidence has expired beyond freshness bound",
-            )));
-        }
-        Ok(())
+    ) -> core::result::Result<(), crate::identity::SecretError>;
+}
+
+/// Fail-closed default [`HardwareAttestationVerifierPort`] used when no Wave 2 hardware adapter
+/// is bound yet. Always denies admission.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UnwiredHardwareAttestationVerifier;
+
+impl HardwareAttestationVerifierPort for UnwiredHardwareAttestationVerifier {
+    fn is_hardware_backed_verifier(&self) -> bool {
+        false
     }
+
+    fn verify_hardware_evidence(
+        &self,
+        _evidence: &HardwareAttestationEvidence,
+        _expected_request_digest_hex: &str,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
+        Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation verifier port is not wired (fail-closed)",
+        )))
+    }
+}
+
+/// Verify untrusted [`HardwareAttestationEvidence`] through `verifier` using injected `now_ms`
+/// and mint the non-constructible [`VerifiedHardwareAttestation`] witness.
+///
+/// # Errors
+/// Returns [`crate::identity::SecretError::Unauthorized`] or
+/// [`crate::identity::SecretError::Validation`] if `verifier` is not hardware-backed, payload is
+/// empty/oversized, timestamp is stale/future, request digest mismatches, or hardware signature
+/// verification fails.
+// r[impl molten.authority.ephemeral_hardware_attested_leases]
+pub fn verify_hardware_attestation(
+    verifier: &dyn HardwareAttestationVerifierPort,
+    evidence: &HardwareAttestationEvidence,
+    expected_request_digest_hex: &str,
+    now_ms: u64,
+) -> core::result::Result<VerifiedHardwareAttestation, crate::identity::SecretError> {
+    if !verifier.is_hardware_backed_verifier() {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation verifier port is not hardware-backed (fail-closed)",
+        )));
+    }
+    crate::identity::validate_slug("attestation.cohort_ref", &evidence.cohort_ref)?;
+    let _ = crate::identity::encoding::decode_lower_hex_32(
+        &evidence.request_digest_blake3,
+        "attestation.request_digest_blake3",
+    )?;
+    if evidence.attestation_payload_bytes.is_empty()
+        || (evidence.attestation_payload_bytes.len() as u64) > MAX_ATTESTATION_PAYLOAD_BYTES
+    {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation payload length is out of bounds",
+        )));
+    }
+    if !crate::identity::encoding::ct_eq_str(&evidence.request_digest_blake3, expected_request_digest_hex) {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation request digest does not match request",
+        )));
+    }
+    if evidence.attested_at_ms > now_ms {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation timestamp lies in the future",
+        )));
+    }
+    if now_ms.saturating_sub(evidence.attested_at_ms) > MAX_ATTESTATION_AGE_MS {
+        return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
+            "hardware attestation evidence has expired beyond freshness bound",
+        )));
+    }
+
+    verifier.verify_hardware_evidence(evidence, expected_request_digest_hex)?;
+
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(ATTESTATION_WITNESS_DOMAIN);
+    hasher.update(evidence.root_kind.as_str().as_bytes());
+    hasher.update(evidence.cohort_ref.as_bytes());
+    hasher.update(evidence.request_digest_blake3.as_bytes());
+    hasher.update(&evidence.attested_at_ms.to_le_bytes());
+    hasher.update(&evidence.attestation_payload_bytes);
+    let attestation_digest_blake3 = alloc::string::String::from(hasher.finalize().to_hex().as_str());
+
+    Ok(VerifiedHardwareAttestation {
+        root_kind: evidence.root_kind,
+        cohort_ref: evidence.cohort_ref.clone(),
+        request_digest_blake3: evidence.request_digest_blake3.clone(),
+        attestation_digest_blake3,
+        attested_at_ms: evidence.attested_at_ms,
+    })
 }
 
 /// Request evaluated against the `<= 15m` hardware-attested ephemeral lease ceiling.
@@ -251,10 +364,11 @@ pub struct EphemeralVaultLeaseRequest {
     pub now_ms: u64,
 }
 
-/// Validate a production ephemeral vault lease request fail-closed in `#![no_std]`.
+/// Validate a production ephemeral vault lease request fail-closed in `#![no_std]` via
+/// `attestation_verifier`.
 ///
-/// Rejects standing credentials, zero TTL, TTL `> 900s` (`15m`), or missing/invalid hardware
-/// attestation evidence.
+/// Rejects standing credentials, zero TTL, TTL `> 900s` (`15m`), missing evidence, unwired
+/// verifier ports, or failed hardware attestation verification.
 ///
 /// # Errors
 /// Returns [`crate::identity::SecretError::Unauthorized`] or
@@ -262,7 +376,8 @@ pub struct EphemeralVaultLeaseRequest {
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 pub fn validate_ephemeral_vault_lease_request(
     request: &EphemeralVaultLeaseRequest,
-) -> core::result::Result<(), crate::identity::SecretError> {
+    attestation_verifier: &dyn HardwareAttestationVerifierPort,
+) -> core::result::Result<VerifiedHardwareAttestation, crate::identity::SecretError> {
     crate::identity::validate_slug("lease.principal", &request.principal)?;
     if request.is_standing_credential {
         return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
@@ -281,8 +396,7 @@ pub fn validate_ephemeral_vault_lease_request(
             "ephemeral capability lease requires verifiable hardware attestation evidence",
         )));
     };
-    attestation.validate(&request.request_digest_blake3, request.now_ms)?;
-    Ok(())
+    verify_hardware_attestation(attestation_verifier, attestation, &request.request_digest_blake3, request.now_ms)
 }
 
 /// One Shamir GF(256) [`crate::threshold::KekShare`] explicitly bound to a hardware/physical
@@ -602,6 +716,12 @@ pub trait FrostSignatureVerifierPort {
     ) -> core::result::Result<alloc::string::String, crate::identity::SecretError>;
 }
 
+/// Ports required by [`verify_frost_root_quorum`].
+pub struct FrostQuorumVerifierPorts<'a> {
+    pub frost_verifier: &'a dyn FrostSignatureVerifierPort,
+    pub attestation_verifier: &'a dyn HardwareAttestationVerifierPort,
+}
+
 /// Request evaluated by [`verify_frost_root_quorum`].
 pub struct FrostRootQuorumRequest<'a> {
     pub action_kind: FrostRootActionKind,
@@ -628,8 +748,9 @@ pub struct FrostRootQuorumReceipt {
 
 /// Verify a `2-of-4` FROST root-authority quorum fail-closed in `#![no_std]`.
 ///
-/// Rejects `< 2` shares, duplicate shard indices, duplicate domain slots, unattested interactive
-/// hardware slots, mismatched group/action digests, or failed FROST cryptographic verification.
+/// Rejects `< 2` shares, duplicate shard indices, duplicate domain slots, unattested or
+/// unverified interactive hardware slots, mismatched group/action digests, or failed FROST
+/// cryptographic verification.
 ///
 /// # Errors
 /// Returns [`crate::identity::SecretError`] on any policy, quorum, attestation, or signature
@@ -637,7 +758,7 @@ pub struct FrostRootQuorumReceipt {
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 pub fn verify_frost_root_quorum(
     policy: &RootCustodyDomainPolicy,
-    verifier: &dyn FrostSignatureVerifierPort,
+    ports: &FrostQuorumVerifierPorts<'_>,
     request: &FrostRootQuorumRequest<'_>,
 ) -> core::result::Result<FrostRootQuorumReceipt, crate::identity::SecretError> {
     policy.validate()?;
@@ -657,7 +778,13 @@ pub fn verify_frost_root_quorum(
     let mut participating_indices = alloc::vec::Vec::with_capacity(request.submissions.len());
 
     for sub in request.submissions {
-        validate_frost_submission(policy, sub, request.action_digest_blake3, request.now_ms)?;
+        validate_frost_submission(
+            policy,
+            ports.attestation_verifier,
+            sub,
+            request.action_digest_blake3,
+            request.now_ms,
+        )?;
         if !seen_slots.insert(sub.domain_slot) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "duplicate custody domain `{}` in FROST quorum",
@@ -674,7 +801,7 @@ pub fn verify_frost_root_quorum(
         participating_indices.push(sub.shard_index);
     }
 
-    let aggregated_signature_digest_blake3 = verifier.verify_and_aggregate(
+    let aggregated_signature_digest_blake3 = ports.frost_verifier.verify_and_aggregate(
         &policy.group_commitment_blake3,
         request.action_digest_blake3,
         request.submissions,
@@ -708,6 +835,7 @@ pub fn verify_frost_root_quorum(
 
 fn validate_frost_submission(
     policy: &RootCustodyDomainPolicy,
+    attestation_verifier: &dyn HardwareAttestationVerifierPort,
     sub: &FrostPartialSignatureSubmission,
     expected_action_digest: &str,
     now_ms: u64,
@@ -747,14 +875,14 @@ fn validate_frost_submission(
                 sub.domain_slot.as_str()
             )));
         };
-        if !domain_matches_attestation_root(sub.domain_slot, att.root_kind) {
+        let verified = verify_hardware_attestation(attestation_verifier, att, expected_action_digest, now_ms)?;
+        if !domain_matches_attestation_root(sub.domain_slot, verified.root_kind()) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "hardware attestation root `{}` does not match custody domain `{}`",
-                att.root_kind.as_str(),
+                verified.root_kind().as_str(),
                 sub.domain_slot.as_str()
             )));
         }
-        att.validate(expected_action_digest, now_ms)?;
     }
     Ok(())
 }

@@ -1,9 +1,9 @@
 //! Zero-network, zero-Raft local console Break-Glass Recovery runner for `aspen-vault`.
 //!
 //! Structural isolation invariant: this module imports ZERO networking (`iroh`, `hyper`,
-//! `tokio::net`) and ZERO Raft consensus crates. It reads only locally sealed anchor & Shamir
-//! share files (rejecting symlinks and immutable store paths) and appends hash-chained
-//! [`molten_vault_core::BreakGlassLocalAuditReceipt`] entries atomically to
+//! `tokio::net`) and ZERO Raft consensus crates. It reads only locally sealed public-key-only
+//! anchor & Shamir share files (rejecting symlinks and immutable store paths) and appends
+//! hash-chained [`molten_vault_core::BreakGlassLocalAuditReceipt`] entries atomically to
 //! `<state_dir>/break-glass-audit.jsonl` for delayed reconciliation onto `molten/observe/1`.
 
 use std::io::Write;
@@ -13,12 +13,15 @@ use std::path::PathBuf;
 use molten_vault_core::BreakGlassLocalAuditReceipt;
 use molten_vault_core::BreakGlassLocalRecoveryMachine;
 use molten_vault_core::BreakGlassRecoveryOutcome;
+use molten_vault_core::BreakGlassRecoveryPorts;
 use molten_vault_core::BreakGlassRecoveryProof;
 use molten_vault_core::BreakGlassRecoveryRequest;
 use molten_vault_core::BreakGlassRecoveryScope;
+use molten_vault_core::ConsoleRecoveryChallenge;
 use molten_vault_core::CustodyDomainSlot;
 use molten_vault_core::DomainAssignedKekShare;
 use molten_vault_core::HardwareAttestationRootKind;
+use molten_vault_core::IssueConsoleChallengeInput;
 use molten_vault_core::SealedLocalRecoveryAnchor;
 use molten_vault_core::verify_break_glass_audit_chain;
 
@@ -26,7 +29,7 @@ use crate::persist::load_kek_share_file;
 use crate::persist::read_bounded_regular_file;
 use crate::persist::reject_immutable_store_path;
 
-/// Filename of the locally sealed recovery anchor inside a vault state directory.
+/// Filename of the locally sealed public-key-only recovery anchor inside a vault state directory.
 pub const LOCAL_RECOVERY_ANCHOR_FILENAME: &str = "break-glass-anchor.json";
 /// Filename of the tamper-evident hash-chained local break-glass audit log.
 pub const BREAK_GLASS_AUDIT_LOG_FILENAME: &str = "break-glass-audit.jsonl";
@@ -46,14 +49,16 @@ pub struct LocalOfflineShareRecoveryInput {
     pub now_ms: u64,
 }
 
-/// Request to execute physical hardware-key console recovery at a local TTY/serial device.
+/// Request to execute asymmetric physical hardware-key console recovery at a local TTY/serial
+/// device using a challenge previously issued by
+/// [`LocalBreakGlassRunner::issue_console_challenge`].
 #[derive(Clone, Debug)]
 pub struct LocalHardwareKeyRecoveryInput {
     pub key_id: String,
     pub root_kind: HardwareAttestationRootKind,
     pub local_console_tty: String,
-    pub challenge_nonce_blake3: String,
-    pub response_mac_blake3: String,
+    pub challenge_nonce_hex: String,
+    pub signature_bytes: Vec<u8>,
     pub actor: String,
     pub reason: String,
     pub scopes: Vec<BreakGlassRecoveryScope>,
@@ -65,6 +70,7 @@ pub struct LocalHardwareKeyRecoveryInput {
 #[derive(Clone, Debug)]
 pub struct LocalBreakGlassRunner {
     state_dir: PathBuf,
+    active_machine: Option<BreakGlassLocalRecoveryMachine>,
 }
 
 impl LocalBreakGlassRunner {
@@ -74,7 +80,10 @@ impl LocalBreakGlassRunner {
     /// Returns a diagnostic if `state_dir` lies under `/nix/store` or `/mantle/store`.
     pub fn new(state_dir: PathBuf) -> Result<Self, String> {
         reject_immutable_store_path(&state_dir, "break-glass state directory")?;
-        Ok(Self { state_dir })
+        Ok(Self {
+            state_dir,
+            active_machine: None,
+        })
     }
 
     /// Structural guarantee: this runner performs zero network I/O.
@@ -89,21 +98,20 @@ impl LocalBreakGlassRunner {
         false
     }
 
-    /// Persist a validated [`SealedLocalRecoveryAnchor`] to `<state_dir>/break-glass-anchor.json`
-    /// with restrictive `0600` permissions on Unix.
+    /// Persist a validated public-key-only [`SealedLocalRecoveryAnchor`] to
+    /// `<state_dir>/break-glass-anchor.json` with restrictive `0600` permissions on Unix.
     ///
     /// # Errors
     /// Returns a diagnostic if validation or atomic persistence fails.
-    pub fn write_anchor(&self, anchor: &SealedLocalRecoveryAnchor) -> Result<PathBuf, String> {
+    pub fn write_anchor(&mut self, anchor: &SealedLocalRecoveryAnchor) -> Result<PathBuf, String> {
         anchor.validate().map_err(|err| format!("invalid local recovery anchor: {err}"))?;
         let path = self.state_dir.join(LOCAL_RECOVERY_ANCHOR_FILENAME);
         reject_immutable_store_path(&path, "local recovery anchor file")?;
         let mut payload = serde_json::to_vec_pretty(anchor)
             .map_err(|err| format!("failed to serialize local recovery anchor: {err}"))?;
         payload.push(b'\n');
-        let write_result = write_private_file(&path, &payload);
-        zeroize::Zeroize::zeroize(&mut payload);
-        write_result?;
+        write_private_file(&path, &payload)?;
+        self.active_machine = None;
         Ok(path)
     }
 
@@ -115,14 +123,38 @@ impl LocalBreakGlassRunner {
     pub fn load_anchor(&self) -> Result<SealedLocalRecoveryAnchor, String> {
         let path = self.state_dir.join(LOCAL_RECOVERY_ANCHOR_FILENAME);
         reject_immutable_store_path(&path, "local recovery anchor file")?;
-        let mut raw = read_bounded_regular_file(&path, MAX_LOCAL_ANCHOR_BYTES)
+        let raw = read_bounded_regular_file(&path, MAX_LOCAL_ANCHOR_BYTES)
             .map_err(|err| format!("cannot read local recovery anchor: {err}"))?;
-        let parsed: Result<SealedLocalRecoveryAnchor, String> = serde_json::from_slice(&raw)
-            .map_err(|err| format!("invalid local recovery anchor JSON {}: {err}", path.display()));
-        zeroize::Zeroize::zeroize(&mut raw);
-        let anchor = parsed?;
+        let anchor: SealedLocalRecoveryAnchor = serde_json::from_slice(&raw)
+            .map_err(|err| format!("invalid local recovery anchor JSON {}: {err}", path.display()))?;
         anchor.validate().map_err(|err| format!("local recovery anchor failed validation: {err}"))?;
         Ok(anchor)
+    }
+
+    /// Issue a single-use, expiring console challenge backed by OS CSPRNG entropy (`getrandom`).
+    ///
+    /// # Errors
+    /// Returns a diagnostic if anchor loading, OS randomness, or challenge validation fails.
+    // r[impl molten.authority.threshold_root_and_break_glass_recovery]
+    pub fn issue_console_challenge(
+        &mut self,
+        key_id: &str,
+        local_console_tty: &str,
+        now_ms: u64,
+        ttl_ms: u64,
+    ) -> Result<ConsoleRecoveryChallenge, String> {
+        let mut entropy = [0_u8; 32];
+        getrandom::fill(&mut entropy).map_err(|_| String::from("failed to generate console challenge entropy"))?;
+        let machine = self.ensure_machine()?;
+        machine
+            .issue_console_challenge(&IssueConsoleChallengeInput {
+                key_id,
+                local_console_tty,
+                entropy,
+                now_ms,
+                ttl_ms,
+            })
+            .map_err(|err| format!("failed to issue console recovery challenge: {err}"))
     }
 
     /// Execute offline `2-of-4` Shamir KEK reconstruction at the local console with ZERO network
@@ -134,10 +166,9 @@ impl LocalBreakGlassRunner {
     /// audit log persistence fails.
     // r[impl molten.authority.threshold_root_and_break_glass_recovery]
     pub fn execute_offline_share_recovery(
-        &self,
+        &mut self,
         input: &LocalOfflineShareRecoveryInput,
     ) -> Result<BreakGlassRecoveryOutcome, String> {
-        let anchor = self.load_anchor()?;
         let prev_ref = self.last_verified_audit_digest_ref()?;
         let mut shares = Vec::with_capacity(input.share_files.len());
         for (domain_slot, path) in &input.share_files {
@@ -157,28 +188,29 @@ impl LocalBreakGlassRunner {
             now_ms: input.now_ms,
             proof: BreakGlassRecoveryProof::OfflineTwoOfFourShares { shares },
         };
-        let mut machine = BreakGlassLocalRecoveryMachine::new(anchor)
-            .map_err(|err| format!("failed to initialize local recovery machine: {err}"))?;
+        let machine = self.ensure_machine()?;
         let outcome = machine
-            .execute(&request)
+            .execute(&request, &BreakGlassRecoveryPorts::fail_closed_unwired())
             .map_err(|err| format!("offline 2-of-4 break-glass recovery denied: {err}"))?;
         self.append_audit_receipt(&outcome.audit_receipt)?;
         Ok(outcome)
     }
 
-    /// Execute physical hardware-key console recovery with ZERO network and ZERO Raft quorum,
-    /// minting a `<= 15m` single-node recovery capability and appending a tamper-evident local
-    /// audit receipt.
+    /// Execute asymmetric physical hardware-key console recovery with ZERO network and ZERO Raft
+    /// quorum using a challenge issued by [`Self::issue_console_challenge`].
+    ///
+    /// Fails closed if `ports` are unwired, non-asymmetric, or if the challenge is unknown,
+    /// expired, or replayed.
     ///
     /// # Errors
-    /// Returns a diagnostic if anchor loading, console TTY check, hardware challenge-response MAC,
-    /// TTL bounds, or audit log persistence fails.
+    /// Returns a diagnostic if anchor loading, console TTY check, single-use challenge check,
+    /// hardware assertion verification, TTL bounds, or audit log persistence fails.
     // r[impl molten.authority.threshold_root_and_break_glass_recovery]
     pub fn execute_hardware_key_console_recovery(
-        &self,
+        &mut self,
         input: &LocalHardwareKeyRecoveryInput,
+        ports: &BreakGlassRecoveryPorts<'_>,
     ) -> Result<BreakGlassRecoveryOutcome, String> {
-        let anchor = self.load_anchor()?;
         let prev_ref = self.last_verified_audit_digest_ref()?;
         let request = BreakGlassRecoveryRequest {
             actor: input.actor.clone(),
@@ -192,14 +224,13 @@ impl LocalBreakGlassRunner {
                 key_id: input.key_id.clone(),
                 root_kind: input.root_kind,
                 local_console_tty: input.local_console_tty.clone(),
-                challenge_nonce_blake3: input.challenge_nonce_blake3.clone(),
-                response_mac_blake3: input.response_mac_blake3.clone(),
+                challenge_nonce_hex: input.challenge_nonce_hex.clone(),
+                signature_bytes: input.signature_bytes.clone(),
             },
         };
-        let mut machine = BreakGlassLocalRecoveryMachine::new(anchor)
-            .map_err(|err| format!("failed to initialize local recovery machine: {err}"))?;
+        let machine = self.ensure_machine()?;
         let outcome = machine
-            .execute(&request)
+            .execute(&request, ports)
             .map_err(|err| format!("hardware-key console break-glass recovery denied: {err}"))?;
         self.append_audit_receipt(&outcome.audit_receipt)?;
         Ok(outcome)
@@ -245,6 +276,16 @@ impl LocalBreakGlassRunner {
     pub fn pending_observe_reconciliation_receipts(&self) -> Result<Vec<BreakGlassLocalAuditReceipt>, String> {
         let receipts = self.load_and_verify_audit_log()?;
         Ok(receipts.into_iter().filter(|receipt| receipt.pending_observe_reconciliation).collect())
+    }
+
+    fn ensure_machine(&mut self) -> Result<&mut BreakGlassLocalRecoveryMachine, String> {
+        if self.active_machine.is_none() {
+            let anchor = self.load_anchor()?;
+            let machine = BreakGlassLocalRecoveryMachine::new(anchor)
+                .map_err(|err| format!("failed to initialize local recovery machine: {err}"))?;
+            self.active_machine = Some(machine);
+        }
+        self.active_machine.as_mut().ok_or_else(|| String::from("local recovery machine unavailable"))
     }
 
     fn last_verified_audit_digest_ref(&self) -> Result<Option<String>, String> {
@@ -295,14 +336,48 @@ fn append_private_line(path: &Path, line: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use molten_vault_core::AdmittedHardwareRecoveryKey;
+    use molten_vault_core::CapabilityAuthorityKey;
     use molten_vault_core::ClusterKek;
-    use molten_vault_core::HardwareConsoleMacInput;
+    use molten_vault_core::HardwareAssertionVerifierPort;
+    use molten_vault_core::HardwareConsoleAssertionInput;
+    use molten_vault_core::RecoveryCapabilityKeyPort;
     use molten_vault_core::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA;
-    use molten_vault_core::compute_hardware_console_response_mac;
+    use molten_vault_core::SecretError;
     use molten_vault_core::compute_kek_commitment;
 
     use super::*;
     use crate::persist::write_kek_shares_dir;
+
+    struct TestShellHardwareOracle {
+        public_key: [u8; 32],
+        expected_sig: Vec<u8>,
+    }
+
+    impl HardwareAssertionVerifierPort for TestShellHardwareOracle {
+        fn is_asymmetric_hardware_verifier(&self) -> bool {
+            true
+        }
+
+        fn verify_hardware_assertion(&self, input: &HardwareConsoleAssertionInput<'_>) -> Result<(), SecretError> {
+            if input.public_key_bytes == &self.public_key && input.signature_bytes == self.expected_sig.as_slice() {
+                Ok(())
+            } else {
+                Err(SecretError::Unauthorized(String::from("bad hardware signature")))
+            }
+        }
+    }
+
+    struct TestShellTpmKeyPort([u8; 32]);
+
+    impl RecoveryCapabilityKeyPort for TestShellTpmKeyPort {
+        fn unseal_local_recovery_signing_key(
+            &self,
+            _node_id: &str,
+            _generation: u64,
+        ) -> Result<CapabilityAuthorityKey, SecretError> {
+            Ok(CapabilityAuthorityKey::from_bytes(self.0))
+        }
+    }
 
     fn hex_32(bytes: &[u8; 32]) -> String {
         hex::encode(bytes)
@@ -310,7 +385,7 @@ mod tests {
 
     fn setup_recovery_workspace(
         kek: &ClusterKek,
-        hw_key: &[u8; 32],
+        hw_public_key: &[u8; 32],
     ) -> (tempfile::TempDir, PathBuf, LocalBreakGlassRunner) {
         let dir = tempfile::tempdir().expect("tempdir");
         let shares_dir = dir.path().join("shares");
@@ -326,10 +401,10 @@ mod tests {
             admitted_hardware_keys: vec![AdmittedHardwareRecoveryKey {
                 key_id: "yubikey-5c-primary".to_owned(),
                 root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
-                verification_key_hex: hex_32(hw_key),
+                public_key_hex: hex_32(hw_public_key),
             }],
         };
-        let runner = LocalBreakGlassRunner::new(dir.path().to_path_buf()).expect("runner binds local dir");
+        let mut runner = LocalBreakGlassRunner::new(dir.path().to_path_buf()).expect("runner binds local dir");
         assert!(!runner.requires_network());
         assert!(!runner.requires_raft_quorum());
         runner.write_anchor(&anchor).expect("write anchor");
@@ -340,7 +415,7 @@ mod tests {
     #[test]
     fn local_break_glass_runner_succeeds_offline_with_two_of_four_shares_and_denies_invalid() {
         let kek = ClusterKek::from_bytes([0x5A; 32]);
-        let (_dir, shares_dir, runner) = setup_recovery_workspace(&kek, &[0x91; 32]);
+        let (_dir, shares_dir, mut runner) = setup_recovery_workspace(&kek, &[0x91; 32]);
 
         let outcome = runner
             .execute_offline_share_recovery(&LocalOfflineShareRecoveryInput {
@@ -392,10 +467,10 @@ mod tests {
 
     // r[verify molten.authority.threshold_root_and_break_glass_recovery]
     #[test]
-    fn local_break_glass_runner_hardware_console_chains_receipts_and_detects_log_tamper() {
+    fn local_break_glass_runner_hardware_console_enforces_single_use_challenge_and_detects_tamper() {
         let kek = ClusterKek::from_bytes([0x5A; 32]);
-        let hw_key_bytes = [0x91; 32];
-        let (dir, shares_dir, runner) = setup_recovery_workspace(&kek, &hw_key_bytes);
+        let hw_public_key = [0x91; 32];
+        let (dir, shares_dir, mut runner) = setup_recovery_workspace(&kek, &hw_public_key);
 
         let out1 = runner
             .execute_offline_share_recovery(&LocalOfflineShareRecoveryInput {
@@ -411,33 +486,45 @@ mod tests {
             })
             .expect("first recovery succeeds");
 
-        let challenge = [0xC7; 32];
-        let mac = compute_hardware_console_response_mac(&HardwareConsoleMacInput {
-            verification_key_bytes: &hw_key_bytes,
-            node_id: "britton-desktop",
-            generation: 42,
-            key_id: "yubikey-5c-primary",
-            local_console_tty: "/dev/ttyS0",
-            challenge_nonce: &challenge,
-        });
+        let challenge = runner
+            .issue_console_challenge("yubikey-5c-primary", "/dev/ttyS0", 1_700_000_090_000, 60_000)
+            .expect("challenge issues");
+        let sig = vec![0x77; 64];
+        let oracle = TestShellHardwareOracle {
+            public_key: hw_public_key,
+            expected_sig: sig.clone(),
+        };
+        let tpm_port = TestShellTpmKeyPort([0x44; 32]);
+        let ports = BreakGlassRecoveryPorts {
+            hardware_assertion_verifier: &oracle,
+            recovery_signing_key_port: &tpm_port,
+        };
+
+        let hw_input = LocalHardwareKeyRecoveryInput {
+            key_id: "yubikey-5c-primary".to_owned(),
+            root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
+            local_console_tty: "/dev/ttyS0".to_owned(),
+            challenge_nonce_hex: challenge.nonce_hex,
+            signature_bytes: sig,
+            actor: "britton".to_owned(),
+            reason: "serial-console-hardware-key-recovery".to_owned(),
+            scopes: vec![BreakGlassRecoveryScope::ReEnroll],
+            ttl_secs: 900,
+            now_ms: 1_700_000_100_000,
+        };
         let out2 = runner
-            .execute_hardware_key_console_recovery(&LocalHardwareKeyRecoveryInput {
-                key_id: "yubikey-5c-primary".to_owned(),
-                root_kind: HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv,
-                local_console_tty: "/dev/ttyS0".to_owned(),
-                challenge_nonce_blake3: hex_32(&challenge),
-                response_mac_blake3: mac,
-                actor: "britton".to_owned(),
-                reason: "serial-console-hardware-key-recovery".to_owned(),
-                scopes: vec![BreakGlassRecoveryScope::ReEnroll],
-                ttl_secs: 900,
-                now_ms: 1_700_000_100_000,
-            })
+            .execute_hardware_key_console_recovery(&hw_input, &ports)
             .expect("hardware-key console recovery succeeds");
         assert_eq!(
             out2.audit_receipt.prev_receipt_ref.as_deref(),
             Some(format!("blake3:{}", out1.audit_receipt.receipt_digest_blake3).as_str())
         );
+
+        // Replaying the same challenge MUST deny fail-closed!
+        let replay_err = runner
+            .execute_hardware_key_console_recovery(&hw_input, &ports)
+            .expect_err("replayed hardware challenge must deny");
+        assert!(replay_err.contains("replay denied"), "unexpected error: {replay_err}");
 
         let chain = runner.pending_observe_reconciliation_receipts().expect("audit chain verifies");
         assert_eq!(chain.len(), 2);

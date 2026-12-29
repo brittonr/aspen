@@ -67,15 +67,17 @@ pub enum HybridPqNonClaim {
     NoInCrateStatefulLmsHssSigning,
     RequiresAdmittedNpkgV3CryptoPortForLiveCrypto,
     StatefulLmsHssRequiresPersistentMonotonicNonRollbackCounter,
+    InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore,
 }
 
 /// Complete non-claim list for `molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1`.
-pub const HYBRID_PQ_NON_CLAIMS: [HybridPqNonClaim; 5] = [
+pub const HYBRID_PQ_NON_CLAIMS: [HybridPqNonClaim; 6] = [
     HybridPqNonClaim::NoInCrateMlKem1024Implementation,
     HybridPqNonClaim::NoInCrateMlDsa87Implementation,
     HybridPqNonClaim::NoInCrateStatefulLmsHssSigning,
     HybridPqNonClaim::RequiresAdmittedNpkgV3CryptoPortForLiveCrypto,
     HybridPqNonClaim::StatefulLmsHssRequiresPersistentMonotonicNonRollbackCounter,
+    HybridPqNonClaim::InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore,
 ];
 
 /// Artifact packaging kind presented to `.npkg v3` admission.
