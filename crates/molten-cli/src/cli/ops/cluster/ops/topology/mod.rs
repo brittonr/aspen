@@ -199,7 +199,11 @@ fn parse_consensus(root: &BTreeMap<String, NclValue>, node_count: usize) -> molt
         None => String::from(molten::quorum::CONSENSUS_PROFILE_RAFT),
     };
     let quorum_size = match map.get("quorum_size") {
-        Some(NclValue::Int(size)) => usize::try_from(*size).unwrap_or(usize::MAX),
+        Some(NclValue::Int(size)) => usize::try_from(*size).map_err(|_| {
+            molten::failures::Failure::invalid_harness(format!(
+                "consensus.quorum_size ({size}) must be within 1..={node_count}"
+            ))
+        })?,
         Some(_) => {
             return Err(molten::failures::Failure::invalid_harness("consensus.quorum_size must be a positive integer"));
         }

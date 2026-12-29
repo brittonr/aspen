@@ -181,7 +181,8 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
     }
 
     let elapsed_ns = startup_clock.observe_monotonic()?.ticks;
-    let elapsed_ms = u64::try_from(std::time::Duration::from_nanos(elapsed_ns).as_millis()).unwrap_or(u64::MAX);
+    let elapsed_ms = u64::try_from(std::time::Duration::from_nanos(elapsed_ns).as_millis())
+        .map_err(|err| molten::failures::Failure::invalid_harness(format!("startup elapsed ms overflow: {err}")))?;
     let mut receipt = DevClusterStartupReceipt {
         schema: String::from(DEV_EPHEMERAL_RECEIPT_SCHEMA),
         trust: String::from(DEV_RECEIPT_TRUST_LABEL),

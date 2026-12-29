@@ -161,7 +161,7 @@ pub(super) fn execute_serve_loop(
             for rec in &live_reservations {
                 if rec.host_id == probed.offer.host_id {
                     let alloc = persisted_to_allocation(rec, &probed);
-                    let _ = agent.ledger_mut().record_reservation(alloc);
+                    agent.ledger_mut().record_reservation(alloc)?;
                 }
             }
             let _ = agent.ledger_mut().reap_expired(probed.offer.observed_at);

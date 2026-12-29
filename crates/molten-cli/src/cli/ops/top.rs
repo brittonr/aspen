@@ -3,7 +3,6 @@
 //! Never writes to or mutates `state_root`. Displays Raft health, voters/learners/witnesses,
 //! active leases/schedules/actors, and vault status (including mandatory KEK rotation alerts).
 
-use std::fmt::Write as _;
 use std::io::Read as _;
 
 /// Maximum rendered size of an `aspen top` report (64 KiB).
@@ -201,44 +200,39 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
     let witnesses = snapshot.members.iter().filter(|m| m.role == TopMemberRole::Witness).count();
 
     let mut out = String::with_capacity(512);
-    let _ = writeln!(
-        &mut out,
-        "ASPEN TOP | cluster={} | raft_term={} | commit={} | leader={} | quorum={}",
+    out.push_str(&format!(
+        "ASPEN TOP | cluster={} | raft_term={} | commit={} | leader={} | quorum={}\n",
         snapshot.cluster_id,
         snapshot.raft_term,
         snapshot.raft_commit_index,
         snapshot.raft_leader.as_deref().unwrap_or("none"),
         if snapshot.quorum_healthy { "healthy" } else { "degraded" },
-    );
-    let _ = writeln!(
-        &mut out,
-        "MEMBERS   | total={} (voters={} learners={} witnesses={})",
+    ));
+    out.push_str(&format!(
+        "MEMBERS   | total={} (voters={} learners={} witnesses={})\n",
         snapshot.members.len(),
         voters,
         learners,
         witnesses,
-    );
+    ));
     for member in &snapshot.members {
         let rtt = member.rtt_ms.map_or_else(|| String::from("-"), |ms| format!("{ms}ms"));
-        let _ = writeln!(
-            &mut out,
-            "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt={}",
+        out.push_str(&format!(
+            "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt={}\n",
             member.node_id,
             member.role.as_str(),
             if member.healthy { "healthy" } else { "unhealthy" },
             member.match_index,
             rtt,
-        );
+        ));
     }
-    let _ = writeln!(
-        &mut out,
-        "WORKLOADS | actors={} | schedules={} | leases={}",
+    out.push_str(&format!(
+        "WORKLOADS | actors={} | schedules={} | leases={}\n",
         snapshot.active_actors, snapshot.active_schedules, snapshot.active_leases,
-    );
+    ));
     let vault = &snapshot.vault_status;
-    let _ = writeln!(
-        &mut out,
-        "VAULT     | status={} | kek_epoch={} | secrets={} | revoked={} | reveals={} | denials={} | kek_rotation_required={}",
+    out.push_str(&format!(
+        "VAULT     | status={} | kek_epoch={} | secrets={} | revoked={} | reveals={} | denials={} | kek_rotation_required={}\n",
         if vault.present { "online" } else { "absent" },
         vault.kek_epoch,
         vault.secret_count,
@@ -250,10 +244,9 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
         } else {
             "no"
         },
-    );
+    ));
     if vault.mandatory_kek_rotation_required {
-        let _ =
-            writeln!(&mut out, "ALERT     | offline break-glass recovery recorded; rotate Cluster KEK immediately!");
+        out.push_str("ALERT     | offline break-glass recovery recorded; rotate Cluster KEK immediately!\n");
     }
     if out.len() > MAX_TOP_RENDER_BYTES {
         let mut end = MAX_TOP_RENDER_BYTES;

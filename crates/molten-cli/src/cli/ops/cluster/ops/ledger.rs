@@ -66,7 +66,11 @@ impl JoinLedgerLock {
 
 impl Drop for JoinLedgerLock {
     fn drop(&mut self) {
-        drop(std::fs::remove_file(&self.path));
+        if let Err(err) = std::fs::remove_file(&self.path)
+            && err.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("warning: failed to remove join-ledger lock {}: {err}", self.path.display());
+        }
     }
 }
 
@@ -126,12 +130,26 @@ pub(super) fn write_atomic_0600(path: &std::path::Path, contents: &[u8]) -> molt
     let mut file = options.open(&temp_path).map_err(molten::failures::Failure::from)?;
     if let Err(err) = file.write_all(contents).and_then(|()| file.sync_all()) {
         drop(file);
-        drop(std::fs::remove_file(&temp_path));
+        if let Err(cleanup_err) = std::fs::remove_file(&temp_path)
+            && cleanup_err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "{err}; additionally failed to clean up temporary file {}: {cleanup_err}",
+                temp_path.display()
+            )));
+        }
         return Err(molten::failures::Failure::from(err));
     }
     drop(file);
     if let Err(err) = std::fs::rename(&temp_path, path) {
-        drop(std::fs::remove_file(&temp_path));
+        if let Err(cleanup_err) = std::fs::remove_file(&temp_path)
+            && cleanup_err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "{err}; additionally failed to clean up temporary file {}: {cleanup_err}",
+                temp_path.display()
+            )));
+        }
         return Err(molten::failures::Failure::from(err));
     }
     Ok(())

@@ -242,7 +242,22 @@ fn introspect_binary(
     })
 }
 
-fn introspect_command(command: &clap::Command) -> molten::failures::Result<CommandSpec> {
+const MAX_CONTRACT_COMMAND_DEPTH: usize = 32;
+const MAX_CONTRACT_TOTAL_COMMANDS: usize = 4_096;
+
+enum IntrospectFrame<'a> {
+    Enter {
+        command: &'a clap::Command,
+        depth: usize,
+    },
+    Finish {
+        name: String,
+        args: BTreeMap<String, ArgSpec>,
+        child_count: usize,
+    },
+}
+
+fn introspect_command_args(command: &clap::Command) -> molten::failures::Result<BTreeMap<String, ArgSpec>> {
     let mut args = BTreeMap::new();
     for arg in command.get_arguments() {
         let id = arg.get_id().as_str();
@@ -286,26 +301,117 @@ fn introspect_command(command: &clap::Command) -> molten::failures::Result<Comma
             possible_values,
         });
     }
+    Ok(args)
+}
 
-    let mut subcommands = BTreeMap::new();
-    for sub in command.get_subcommands() {
-        let name = sub.get_name();
-        if name == "help" || sub.is_hide_set() {
-            continue;
-        }
-        if subcommands.len() >= MAX_CONTRACT_SUBCOMMANDS {
+struct CommandIntrospector<'a> {
+    stack: Vec<IntrospectFrame<'a>>,
+    completed: Vec<CommandSpec>,
+    visited_commands: usize,
+}
+
+impl<'a> CommandIntrospector<'a> {
+    fn enter(&mut self, command: &'a clap::Command, depth: usize) -> molten::failures::Result<()> {
+        if depth > MAX_CONTRACT_COMMAND_DEPTH {
             return Err(molten::failures::Failure::invalid_harness(format!(
-                "command `{}` exceeds {MAX_CONTRACT_SUBCOMMANDS} subcommands bound",
+                "command `{}` exceeds {MAX_CONTRACT_COMMAND_DEPTH} nesting depth bound",
                 command.get_name()
             )));
         }
-        subcommands.insert(String::from(name), introspect_command(sub)?);
+        self.visited_commands = self.visited_commands.saturating_add(1);
+        if self.visited_commands > MAX_CONTRACT_TOTAL_COMMANDS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "command tree exceeds {MAX_CONTRACT_TOTAL_COMMANDS} total commands bound"
+            )));
+        }
+        let args = introspect_command_args(command)?;
+        let mut visible_subs: Vec<&clap::Command> = Vec::new();
+        for sub in command.get_subcommands() {
+            let name = sub.get_name();
+            if name == "help" || sub.is_hide_set() {
+                continue;
+            }
+            if visible_subs.len() >= MAX_CONTRACT_SUBCOMMANDS {
+                return Err(molten::failures::Failure::invalid_harness(format!(
+                    "command `{}` exceeds {MAX_CONTRACT_SUBCOMMANDS} subcommands bound",
+                    command.get_name()
+                )));
+            }
+            visible_subs.push(sub);
+        }
+        let needed = visible_subs.len().saturating_add(1);
+        if self.stack.len().saturating_add(needed) > MAX_CONTRACT_TOTAL_COMMANDS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "command tree exceeds {MAX_CONTRACT_TOTAL_COMMANDS} total commands bound"
+            )));
+        }
+        self.stack.push(IntrospectFrame::Finish {
+            name: String::from(command.get_name()),
+            args,
+            child_count: visible_subs.len(),
+        });
+        for sub in visible_subs.into_iter().rev() {
+            self.stack.push(IntrospectFrame::Enter {
+                command: sub,
+                depth: depth.saturating_add(1),
+            });
+        }
+        Ok(())
     }
 
-    Ok(CommandSpec {
-        name: String::from(command.get_name()),
-        args,
-        subcommands,
+    fn finish(
+        &mut self,
+        name: String,
+        args: BTreeMap<String, ArgSpec>,
+        child_count: usize,
+    ) -> molten::failures::Result<()> {
+        let mut subcommands = BTreeMap::new();
+        for _ in 0..child_count {
+            if subcommands.len() >= MAX_CONTRACT_SUBCOMMANDS {
+                return Err(molten::failures::Failure::invalid_harness(format!(
+                    "command `{name}` exceeds {MAX_CONTRACT_SUBCOMMANDS} subcommands bound"
+                )));
+            }
+            let child = self.completed.pop().ok_or_else(|| {
+                molten::failures::Failure::invalid_harness("internal contract introspection stack underflow")
+            })?;
+            subcommands.insert(child.name.clone(), child);
+        }
+        if self.completed.len() >= MAX_CONTRACT_TOTAL_COMMANDS {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "command tree exceeds {MAX_CONTRACT_TOTAL_COMMANDS} total commands bound"
+            )));
+        }
+        self.completed.push(CommandSpec {
+            name,
+            args,
+            subcommands,
+        });
+        Ok(())
+    }
+}
+
+fn introspect_command(command: &clap::Command) -> molten::failures::Result<CommandSpec> {
+    let mut walker = CommandIntrospector {
+        stack: Vec::with_capacity(16),
+        completed: Vec::with_capacity(16),
+        visited_commands: 0,
+    };
+    walker.stack.push(IntrospectFrame::Enter { command, depth: 0 });
+
+    while let Some(frame) = walker.stack.pop() {
+        match frame {
+            IntrospectFrame::Enter { command, depth } => walker.enter(command, depth)?,
+            IntrospectFrame::Finish {
+                name,
+                args,
+                child_count,
+            } => walker.finish(name, args, child_count)?,
+        }
+    }
+
+    walker.completed.pop().ok_or_else(|| {
+        molten::failures::Failure::invalid_harness("internal contract introspection produced no command spec")
     })
 }
 

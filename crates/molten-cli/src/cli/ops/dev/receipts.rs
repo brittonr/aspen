@@ -265,10 +265,18 @@ pub(crate) fn write_atomic_restricted(path: &Path, contents: &[u8]) -> molten::f
         drop(file);
         std::fs::rename(&temp_path, path).map_err(molten::failures::Failure::from)
     })();
-    if write_res.is_err() {
-        let _ = std::fs::remove_file(&temp_path);
+    if let Err(err) = write_res {
+        if let Err(cleanup_err) = std::fs::remove_file(&temp_path)
+            && cleanup_err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "{err}; additionally failed to clean up temporary file {}: {cleanup_err}",
+                temp_path.display()
+            )));
+        }
+        return Err(err);
     }
-    write_res
+    Ok(())
 }
 
 pub(crate) fn current_unix_epoch_secs() -> molten::failures::Result<u64> {

@@ -25,19 +25,22 @@ fn fixture_bundle() -> std::io::Result<PathBuf> {
     Ok(repo_root()?.join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json"))
 }
 
-fn collect_subcommand_paths(command: &clap::Command, prefix: &str, out: &mut Vec<String>) {
-    for sub in command.get_subcommands() {
-        let name = sub.get_name();
-        if name == "help" {
-            continue;
+fn collect_subcommand_paths(command: &clap::Command, out: &mut Vec<String>) {
+    let mut stack: Vec<(&clap::Command, String)> = vec![(command, String::new())];
+    while let Some((current, prefix)) = stack.pop() {
+        if !prefix.is_empty() {
+            out.push(prefix.clone());
         }
-        let path = if prefix.is_empty() {
-            String::from(name)
-        } else {
-            format!("{prefix} {name}")
-        };
-        out.push(path.clone());
-        collect_subcommand_paths(sub, &path, out);
+        let children: Vec<&clap::Command> = current.get_subcommands().filter(|sub| sub.get_name() != "help").collect();
+        for sub in children.into_iter().rev() {
+            let name = sub.get_name();
+            let path = if prefix.is_empty() {
+                String::from(name)
+            } else {
+                format!("{prefix} {name}")
+            };
+            stack.push((sub, path));
+        }
     }
 }
 
@@ -52,7 +55,7 @@ fn aspen_cli_has_ten_nouns_exposes_dev_build_and_zero_fixtures() {
     assert_eq!(top_level, molten_cli::ASPEN_TOP_LEVEL_NOUNS);
 
     let mut all_paths = Vec::new();
-    collect_subcommand_paths(&command, "", &mut all_paths);
+    collect_subcommand_paths(&command, &mut all_paths);
     assert!(all_paths.iter().any(|path| path == "dev build"), "aspen CLI must expose `aspen dev build`");
     assert!(
         all_paths.iter().any(|path| path == "node status"),
@@ -126,7 +129,8 @@ fn aspen_node_status_is_strictly_readonly_on_0555_state_root() {
         .expect("run aspen node status");
 
     // Restore permissions before asserting so tempfile cleanup always succeeds.
-    let _ = std::fs::set_permissions(&state_root, std::fs::Permissions::from_mode(0o755));
+    std::fs::set_permissions(&state_root, std::fs::Permissions::from_mode(0o755))
+        .expect("restore 0755 permissions on state root");
 
     assert!(
         output.status.success(),

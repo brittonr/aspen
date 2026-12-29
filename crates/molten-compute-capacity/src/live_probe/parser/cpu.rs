@@ -11,7 +11,8 @@ use super::sanitize_token;
 pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
     let architecture = sanitize_token(&snapshot.architecture, "unknown-linux");
     let (cpuinfo_procs, cpuinfo_model, cpuinfo_flags, cpuinfo_parts, is_apple_impl) = parse_cpuinfo(&snapshot.cpuinfo);
-    let logical_cores = u32::try_from(snapshot.cpu_entries.len()).unwrap_or(u32::MAX).max(cpuinfo_procs).max(1);
+    let sysfs_cores = snapshot.cpu_entries.iter().fold(0_u32, |acc, _| acc.saturating_add(1));
+    let logical_cores = sysfs_cores.max(cpuinfo_procs).max(1);
     let physical_cores = count_physical_cores(&snapshot.cpu_entries, logical_cores);
     let dt_compat = snapshot.device_tree_compatible.as_deref().unwrap_or("");
     let is_apple_silicon = is_apple_impl || dt_compat.to_ascii_lowercase().contains("apple,");

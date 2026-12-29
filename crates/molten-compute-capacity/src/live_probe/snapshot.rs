@@ -328,7 +328,7 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
         .collect();
 
     let mut gpus = Vec::with_capacity(MAX_NVIDIA_GPUS);
-    for index in 0..MAX_NVIDIA_INDEX {
+    for (slot, index) in (0..MAX_NVIDIA_INDEX).enumerate() {
         let dev_path_str = format!("/dev/nvidia{index}");
         if !host_fs::is_device_node_present(Path::new(&dev_path_str)) {
             continue;
@@ -336,7 +336,7 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
         gpus.push(NvidiaGpuSnapshot {
             index,
             device_path: dev_path_str,
-            information_text: info_texts.get(index as usize).cloned(),
+            information_text: info_texts.get(slot).cloned(),
             vram_total_bytes: None,
         });
     }

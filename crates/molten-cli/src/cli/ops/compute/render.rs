@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use molten::compute_capacity::PoolKind;
 use molten::compute_capacity::ProbedHostCapacity;
 
@@ -66,49 +64,44 @@ pub fn render_offers_json(probed: &ProbedHostCapacity) -> molten::failures::Resu
 pub fn render_offers_text(probed: &ProbedHostCapacity) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
-    let _ = writeln!(
-        &mut out,
-        "COMPUTE OFFER | host={} | schema={} | backend={} | topology={} | ref={}",
+    out.push_str(&format!(
+        "COMPUTE OFFER | host={} | schema={} | backend={} | topology={} | ref={}\n",
         probed.offer.host_id,
         probed.offer.schema,
         probed.offer.compatibility.backend.as_deref().unwrap_or("unknown"),
         probed.offer.compatibility.topology.as_deref().unwrap_or("unknown"),
         probed.inventory_ref,
-    );
-    let _ = writeln!(
-        &mut out,
-        "CPU           | arch={} | logical={} | physical={} | amx={} | model={}",
+    ));
+    out.push_str(&format!(
+        "CPU           | arch={} | logical={} | physical={} | amx={} | model={}\n",
         inv.cpu.architecture,
         inv.cpu.logical_cores,
         inv.cpu.physical_cores,
         if inv.cpu.has_amx { "yes" } else { "no" },
         inv.cpu.model_name,
-    );
-    let _ = writeln!(
-        &mut out,
-        "MEMORY        | total={}MiB | available={}MiB | unified_gpu_headroom={}MiB",
-        inv.memory.total_bytes / (1024 * 1024),
-        inv.memory.available_bytes / (1024 * 1024),
-        inv.memory.unified_gpu_headroom_bytes / (1024 * 1024),
-    );
+    ));
+    out.push_str(&format!(
+        "MEMORY        | total={}MiB | available={}MiB | unified_gpu_headroom={}MiB\n",
+        bytes_to_mib(inv.memory.total_bytes),
+        bytes_to_mib(inv.memory.available_bytes),
+        bytes_to_mib(inv.memory.unified_gpu_headroom_bytes),
+    ));
     for pool in &probed.offer.pools {
-        let _ = writeln!(
-            &mut out,
-            "  POOL {:<28} kind={:<18} total={} free={}",
+        out.push_str(&format!(
+            "  POOL {:<28} kind={:<18} total={} free={}\n",
             pool.id,
             pool_kind_label(pool.kind),
             pool.total,
             pool.observed_free.unwrap_or(0),
-        );
+        ));
     }
     for view in &probed.offer.views {
-        let _ = writeln!(
-            &mut out,
-            "  VIEW {:<28} device={:<20} pools=[{}]",
+        out.push_str(&format!(
+            "  VIEW {:<28} device={:<20} pools=[{}]\n",
             view.id,
             view.device_id,
             view.backing_pools.join(","),
-        );
+        ));
     }
     out
 }
@@ -122,68 +115,62 @@ pub fn render_compute_top(
 ) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
-    let _ = writeln!(
-        &mut out,
-        "ASPEN COMPUTE TOP | host={} | arch={} | backend={} | topology={} | store={}",
+    out.push_str(&format!(
+        "ASPEN COMPUTE TOP | host={} | arch={} | backend={} | topology={} | store={}\n",
         inv.host_id,
         inv.cpu.architecture,
         probed.offer.compatibility.backend.as_deref().unwrap_or("unknown"),
         probed.offer.compatibility.topology.as_deref().unwrap_or("unknown"),
         if has_store_db { "present" } else { "stateless" },
-    );
-    let _ = writeln!(
-        &mut out,
-        "CPU               | {} ({} logical / {} physical, banks={}, amx={})",
+    ));
+    out.push_str(&format!(
+        "CPU               | {} ({} logical / {} physical, banks={}, amx={})\n",
         inv.cpu.model_name,
         inv.cpu.logical_cores,
         inv.cpu.physical_cores,
         inv.cpu.banks.len(),
         if inv.cpu.has_amx { "yes" } else { "no" },
-    );
-    let _ = writeln!(
-        &mut out,
-        "MEMORY            | host={}MiB avail={}MiB | unified_gpu={}MiB headroom={}MiB",
-        inv.memory.total_bytes / (1024 * 1024),
-        inv.memory.available_bytes / (1024 * 1024),
-        inv.memory.unified_gpu_total_bytes / (1024 * 1024),
-        inv.memory.unified_gpu_headroom_bytes / (1024 * 1024),
-    );
-    let _ = writeln!(&mut out, "ACCELERATORS      | count={}", inv.accelerators.len());
+    ));
+    out.push_str(&format!(
+        "MEMORY            | host={}MiB avail={}MiB | unified_gpu={}MiB headroom={}MiB\n",
+        bytes_to_mib(inv.memory.total_bytes),
+        bytes_to_mib(inv.memory.available_bytes),
+        bytes_to_mib(inv.memory.unified_gpu_total_bytes),
+        bytes_to_mib(inv.memory.unified_gpu_headroom_bytes),
+    ));
+    out.push_str(&format!("ACCELERATORS      | count={}\n", inv.accelerators.len()));
     for dev in &inv.accelerators {
-        let _ = writeln!(
-            &mut out,
-            "  - {:<18} kind={:<22} path={:<22} exclusive={} hotplug={} model={}",
+        out.push_str(&format!(
+            "  - {:<18} kind={:<22} path={:<22} exclusive={} hotplug={} model={}\n",
             dev.id,
             dev.kind.as_str(),
             dev.device_path,
             if dev.is_exclusive { "yes" } else { "no" },
             if dev.is_hotplug { "yes" } else { "no" },
             dev.model,
-        );
+        ));
     }
-    let _ = writeln!(&mut out, "INTERCONNECTS     | count={}", inv.interconnects.len());
+    out.push_str(&format!("INTERCONNECTS     | count={}\n", inv.interconnects.len()));
     for link in &inv.interconnects {
-        let _ = writeln!(
-            &mut out,
-            "  - {:<16} kind={:<12} mtu={:<6} state={}",
+        out.push_str(&format!(
+            "  - {:<16} kind={:<12} mtu={:<6} state={}\n",
             link.name,
             link.kind.as_str(),
             link.mtu,
             link.operstate,
-        );
+        ));
     }
     if !inv.hardware_encoders.is_empty() {
         let labels: Vec<String> =
             inv.hardware_encoders.iter().map(|e| format!("{}({})", e.kind.as_str(), e.device_path)).collect();
-        let _ = writeln!(&mut out, "ENCODERS          | {}", labels.join(", "));
+        out.push_str(&format!("ENCODERS          | {}\n", labels.join(", ")));
     }
-    let _ = writeln!(&mut out, "RESERVATIONS      | active={}", active_reservations.len());
+    out.push_str(&format!("RESERVATIONS      | active={}\n", active_reservations.len()));
     for res in active_reservations {
-        let _ = writeln!(
-            &mut out,
-            "  - {:<24} view={:<20} consumer={:<16} valid_until={}",
+        out.push_str(&format!(
+            "  - {:<24} view={:<20} consumer={:<16} valid_until={}\n",
             res.allocation_id, res.view_id, res.consumer_id, res.valid_until,
-        );
+        ));
     }
     if out.len() > MAX_COMPUTE_TOP_RENDER_BYTES {
         let mut end = MAX_COMPUTE_TOP_RENDER_BYTES;
@@ -193,6 +180,10 @@ pub fn render_compute_top(
         out.truncate(end);
     }
     out
+}
+
+const fn bytes_to_mib(bytes: u64) -> u64 {
+    bytes >> 20
 }
 
 const fn pool_kind_label(kind: PoolKind) -> &'static str {

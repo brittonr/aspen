@@ -115,7 +115,10 @@ pub(super) fn persist_live_reservations(
     };
     let bytes = serde_json::to_vec_pretty(&ledger)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_COMPUTE_LEDGER_BYTES {
+    let byte_len = u64::try_from(bytes.len()).map_err(|_| {
+        molten::failures::Failure::invalid_harness("serialized compute ledger exceeds maximum size bound")
+    })?;
+    if byte_len > MAX_COMPUTE_LEDGER_BYTES {
         return Err(molten::failures::Failure::invalid_harness("serialized compute ledger exceeds maximum size bound"));
     }
     root.publish(&rel, &bytes)

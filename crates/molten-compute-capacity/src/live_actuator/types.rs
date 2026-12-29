@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use molten_core::compute_capacity::ActivationEvidence;
@@ -83,7 +82,7 @@ impl ReservationIsolationPlan {
             if idx > 0 {
                 out.push(',');
             }
-            let _ = write!(&mut out, "{cpu}");
+            out.push_str(&cpu.to_string());
         }
         out.push(']');
 
@@ -160,7 +159,7 @@ fn push_u64(out: &mut String, key: &str, value: u64, is_first: bool) {
     out.push('"');
     crate::live_probe::codec_escape(out, key);
     out.push_str("\":");
-    let _ = write!(out, "{value}");
+    out.push_str(&value.to_string());
 }
 
 fn push_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bool) {
@@ -172,7 +171,7 @@ fn push_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bool)
     out.push_str("\":");
     match value {
         Some(v) => {
-            let _ = write!(out, "{v}");
+            out.push_str(&v.to_string());
         }
         None => out.push_str("null"),
     }

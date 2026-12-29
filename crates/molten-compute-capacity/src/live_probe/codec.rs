@@ -1,7 +1,5 @@
 //! Canonical JSON and Preserves serialization for [`super::HostAcceleratorInventory`].
 
-use std::fmt::Write as _;
-
 use super::AcceleratorDevice;
 use super::AcceleratorKind;
 use super::CpuCoreBank;
@@ -303,7 +301,7 @@ pub(super) fn render_inventory_json(inv: &HostAcceleratorInventory) -> String {
             if cidx > 0 {
                 out.push(',');
             }
-            let _ = write!(&mut out, "{cid}");
+            out.push_str(&cid.to_string());
         }
         out.push_str("]}");
     }
@@ -394,7 +392,7 @@ pub(crate) fn push_json_escaped(out: &mut String, raw: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if c.is_control() => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             other => out.push(other),
         }
@@ -436,7 +434,7 @@ pub(super) fn push_kv_u64(out: &mut String, key: &str, value: u64, is_first: boo
     out.push('"');
     push_json_escaped(out, key);
     out.push_str("\":");
-    let _ = write!(out, "{value}");
+    out.push_str(&value.to_string());
 }
 
 fn push_kv_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bool) {
@@ -448,7 +446,7 @@ fn push_kv_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bo
     out.push_str("\":");
     match value {
         Some(v) => {
-            let _ = write!(out, "{v}");
+            out.push_str(&v.to_string());
         }
         None => out.push_str("null"),
     }

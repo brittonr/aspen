@@ -94,8 +94,8 @@ impl ScheduleCadence {
                 } else {
                     from_tick.saturating_sub(epoch_offset_ticks).div_ceil(slot_width_ticks)
                 };
-                let cycle = global_slot / cycle_length_slots;
-                let phase = global_slot % cycle_length_slots;
+                let cycle = global_slot.checked_div(cycle_length_slots)?;
+                let phase = global_slot.checked_rem(cycle_length_slots)?;
                 let next_global = if let Some(&slot) = active_slots.range(phase..).next() {
                     cycle.checked_mul(cycle_length_slots)?.checked_add(slot)?
                 } else {
@@ -117,7 +117,7 @@ impl ScheduleCadence {
                 if every_ticks == 0 || at_tick < anchor_tick {
                     return None;
                 }
-                let steps = at_tick.saturating_sub(anchor_tick) / every_ticks;
+                let steps = at_tick.saturating_sub(anchor_tick).checked_div(every_ticks)?;
                 anchor_tick.checked_add(steps.checked_mul(every_ticks)?)
             }
             Self::CalendarSlot {
@@ -132,9 +132,9 @@ impl ScheduleCadence {
                 if at_tick < epoch_offset_ticks {
                     return None;
                 }
-                let global_slot = at_tick.saturating_sub(epoch_offset_ticks) / slot_width_ticks;
-                let cycle = global_slot / cycle_length_slots;
-                let phase = global_slot % cycle_length_slots;
+                let global_slot = at_tick.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks)?;
+                let cycle = global_slot.checked_div(cycle_length_slots)?;
+                let phase = global_slot.checked_rem(cycle_length_slots)?;
                 let prev_global = if let Some(&slot) = active_slots.range(..=phase).next_back() {
                     cycle.checked_mul(cycle_length_slots)?.checked_add(slot)?
                 } else if cycle > 0 {
@@ -169,10 +169,10 @@ impl ScheduleCadence {
         }
         match *self {
             Self::Interval { every_ticks, .. } => {
-                if every_ticks == 0 {
+                let Some(steps) = last.saturating_sub(first).checked_div(every_ticks) else {
                     return 0;
-                }
-                (last.saturating_sub(first) / every_ticks).saturating_add(1)
+                };
+                steps.saturating_add(1)
             }
             Self::CalendarSlot {
                 slot_width_ticks,
@@ -180,24 +180,37 @@ impl ScheduleCadence {
                 ref active_slots,
                 epoch_offset_ticks,
             } => {
-                let first_global = first.saturating_sub(epoch_offset_ticks) / slot_width_ticks;
-                let last_global = last.saturating_sub(epoch_offset_ticks) / slot_width_ticks;
-                let active_per_cycle = u64::try_from(active_slots.len()).unwrap_or(0);
-                let first_cycle = first_global / cycle_length_slots;
-                let first_phase = first_global % cycle_length_slots;
-                let last_cycle = last_global / cycle_length_slots;
-                let last_phase = last_global % cycle_length_slots;
+                let (Some(first_global), Some(last_global)) = (
+                    first.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks),
+                    last.saturating_sub(epoch_offset_ticks).checked_div(slot_width_ticks),
+                ) else {
+                    return 0;
+                };
+                let (Some(first_cycle), Some(first_phase), Some(last_cycle), Some(last_phase)) = (
+                    first_global.checked_div(cycle_length_slots),
+                    first_global.checked_rem(cycle_length_slots),
+                    last_global.checked_div(cycle_length_slots),
+                    last_global.checked_rem(cycle_length_slots),
+                ) else {
+                    return 0;
+                };
                 if first_cycle == last_cycle {
-                    u64::try_from(active_slots.range(first_phase..=last_phase).count()).unwrap_or(0)
+                    count_u64(active_slots.range(first_phase..=last_phase))
                 } else {
-                    let head = u64::try_from(active_slots.range(first_phase..).count()).unwrap_or(0);
-                    let tail = u64::try_from(active_slots.range(..=last_phase).count()).unwrap_or(0);
+                    let active_per_cycle = count_u64(active_slots.iter());
+                    let head = count_u64(active_slots.range(first_phase..));
+                    let tail = count_u64(active_slots.range(..=last_phase));
                     let full_cycles = last_cycle.saturating_sub(first_cycle).saturating_sub(1);
                     head.saturating_add(tail).saturating_add(full_cycles.saturating_mul(active_per_cycle))
                 }
             }
         }
     }
+}
+
+fn count_u64<I>(iter: I) -> u64
+where I: Iterator {
+    iter.fold(0_u64, |acc, _| acc.saturating_add(1))
 }
 
 /// Deterministic behavior when one or more scheduled slots elapsed before `now_tick`.

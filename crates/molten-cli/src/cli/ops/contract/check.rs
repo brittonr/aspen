@@ -222,24 +222,148 @@ fn diff_binaries(
     }
 }
 
+const MAX_SUBCOMMAND_DIFF_DEPTH: usize = 64;
+const MAX_SUBCOMMAND_DIFF_STACK: usize = 4_096;
+
+enum DiffSubcommandFrame<'a> {
+    ReportMissing(String),
+    InspectSubcommand {
+        path: String,
+        exp_cmd: &'a CommandSpec,
+        act_cmd: &'a CommandSpec,
+        depth: usize,
+    },
+    CheckRemovals {
+        prefix: String,
+        expected: &'a BTreeMap<String, CommandSpec>,
+        actual: &'a BTreeMap<String, CommandSpec>,
+    },
+    VisitMap {
+        prefix: String,
+        expected: &'a BTreeMap<String, CommandSpec>,
+        actual: &'a BTreeMap<String, CommandSpec>,
+        depth: usize,
+    },
+}
+
+struct MapVisit<'a> {
+    prefix: String,
+    expected: &'a BTreeMap<String, CommandSpec>,
+    actual: &'a BTreeMap<String, CommandSpec>,
+    depth: usize,
+}
+
+struct SubcommandDiffWalker<'a> {
+    stack: Vec<DiffSubcommandFrame<'a>>,
+    diffs: &'a mut Vec<String>,
+}
+
+impl<'a> SubcommandDiffWalker<'a> {
+    fn visit_map(&mut self, visit: MapVisit<'a>) -> bool {
+        if visit.depth > MAX_SUBCOMMAND_DIFF_DEPTH {
+            self.diffs.push(format!(
+                "subcommand `{}`: exceeded maximum nesting depth ({MAX_SUBCOMMAND_DIFF_DEPTH})",
+                visit.prefix
+            ));
+            return true;
+        }
+        let needed = visit.expected.len().saturating_add(1);
+        if self.stack.len().saturating_add(needed) > MAX_SUBCOMMAND_DIFF_STACK {
+            self.diffs.push(format!(
+                "subcommand `{}`: exceeded diff traversal stack bound ({MAX_SUBCOMMAND_DIFF_STACK})",
+                visit.prefix
+            ));
+            return false;
+        }
+        self.stack.push(DiffSubcommandFrame::CheckRemovals {
+            prefix: visit.prefix.clone(),
+            expected: visit.expected,
+            actual: visit.actual,
+        });
+        for (name, exp_cmd) in visit.expected.iter().rev() {
+            let path = format!("{} {name}", visit.prefix);
+            if let Some(act_cmd) = visit.actual.get(name) {
+                self.stack.push(DiffSubcommandFrame::InspectSubcommand {
+                    path,
+                    exp_cmd,
+                    act_cmd,
+                    depth: visit.depth,
+                });
+            } else {
+                self.stack.push(DiffSubcommandFrame::ReportMissing(path));
+            }
+        }
+        true
+    }
+}
+
 fn diff_subcommand_map(
     prefix: &str,
     expected: &BTreeMap<String, CommandSpec>,
     actual: &BTreeMap<String, CommandSpec>,
     diffs: &mut Vec<String>,
 ) {
-    for (name, exp_cmd) in expected {
-        let path = format!("{prefix} {name}");
-        let Some(act_cmd) = actual.get(name) else {
-            diffs.push(format!("subcommand `{path}`: missing in locked contract"));
-            continue;
-        };
-        diff_args(&path, &exp_cmd.args, &act_cmd.args, diffs);
-        diff_subcommand_map(&path, &exp_cmd.subcommands, &act_cmd.subcommands, diffs);
-    }
-    for name in actual.keys() {
-        if !expected.contains_key(name) {
-            diffs.push(format!("subcommand `{prefix} {name}`: removed from compiled CLI"));
+    let mut walker = SubcommandDiffWalker {
+        stack: Vec::with_capacity(16),
+        diffs,
+    };
+    walker.stack.push(DiffSubcommandFrame::VisitMap {
+        prefix: String::from(prefix),
+        expected,
+        actual,
+        depth: 0,
+    });
+    while let Some(frame) = walker.stack.pop() {
+        match frame {
+            DiffSubcommandFrame::ReportMissing(path) => {
+                walker.diffs.push(format!("subcommand `{path}`: missing in locked contract"));
+            }
+            DiffSubcommandFrame::InspectSubcommand {
+                path,
+                exp_cmd,
+                act_cmd,
+                depth,
+            } => {
+                diff_args(&path, &exp_cmd.args, &act_cmd.args, walker.diffs);
+                if walker.stack.len() >= MAX_SUBCOMMAND_DIFF_STACK {
+                    walker.diffs.push(format!(
+                        "subcommand `{path}`: exceeded diff traversal stack bound ({MAX_SUBCOMMAND_DIFF_STACK})"
+                    ));
+                    return;
+                }
+                walker.stack.push(DiffSubcommandFrame::VisitMap {
+                    prefix: path,
+                    expected: &exp_cmd.subcommands,
+                    actual: &act_cmd.subcommands,
+                    depth: depth.saturating_add(1),
+                });
+            }
+            DiffSubcommandFrame::CheckRemovals {
+                prefix,
+                expected,
+                actual,
+            } => {
+                for name in actual.keys() {
+                    if !expected.contains_key(name) {
+                        walker.diffs.push(format!("subcommand `{prefix} {name}`: removed from compiled CLI"));
+                    }
+                }
+            }
+            DiffSubcommandFrame::VisitMap {
+                prefix,
+                expected,
+                actual,
+                depth,
+            } => {
+                if !walker.visit_map(MapVisit {
+                    prefix,
+                    expected,
+                    actual,
+                    depth,
+                }) {
+                    return;
+                }
+            }
         }
     }
 }

@@ -269,10 +269,18 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Resul
         drop(file);
         std::fs::rename(&staging, path).map_err(molten::failures::Failure::from)
     })();
-    if write_result.is_err() {
-        let _ = std::fs::remove_file(&staging);
+    if let Err(err) = write_result {
+        if let Err(cleanup_err) = std::fs::remove_file(&staging)
+            && cleanup_err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(molten::failures::Failure::invalid_harness(format!(
+                "{err}; additionally failed to clean up staging file {}: {cleanup_err}",
+                staging.display()
+            )));
+        }
+        return Err(err);
     }
-    write_result
+    Ok(())
 }
 
 #[cfg(test)]
@@ -286,9 +294,10 @@ mod tests {
     fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
         let ehdr_size: usize = 64;
         let phent_size: usize = 56;
+        let p_offset_usize: usize = 4096;
         let p_offset: u64 = 4096;
         let p_vaddr: u64 = 0x40_1000;
-        let mut elf = vec![0u8; p_offset as usize + pf_x_code.len()];
+        let mut elf = vec![0u8; p_offset_usize + pf_x_code.len()];
         elf[0..4].copy_from_slice(b"\x7fELF");
         elf[4] = 2;
         elf[5] = 1;
@@ -312,11 +321,12 @@ mod tests {
         ph[40..48].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
         ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
-        elf[p_offset as usize..p_offset as usize + pf_x_code.len()].copy_from_slice(pf_x_code);
+        elf[p_offset_usize..p_offset_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
         elf
     }
 
     fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
+        let entry_count_usize: usize = 2;
         let entry_count: u32 = 2;
         let tag_hash = *blake3::hash(tag).as_bytes();
         let x86_code: [u8; 8] = [0xb8, tag_hash[0], tag_hash[1], 0x00, 0x00, 0xc3, 0x90, 0x90];
@@ -326,8 +336,11 @@ mod tests {
         exec_text[0..x86_code.len()].copy_from_slice(&x86_code);
         exec_text[4096..4096 + arm_code.len()].copy_from_slice(&arm_code);
 
+        let sym_count_usize: usize = 2;
         let sym_count: u32 = 2;
-        let mut symtab = vec![0u8; (sym_count as usize) * (molten::daemon_core::NPKG_SYMTAB_ENTRY_SIZE as usize)];
+        let symtab_entry_size =
+            usize::try_from(molten::daemon_core::NPKG_SYMTAB_ENTRY_SIZE).expect("NPKG_SYMTAB_ENTRY_SIZE fits in usize");
+        let mut symtab = vec![0u8; sym_count_usize * symtab_entry_size];
         {
             let e0 = &mut symtab[0..128];
             e0[0..6].copy_from_slice(b"k_main");
@@ -375,13 +388,12 @@ mod tests {
 
         let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
 
-        let dir_end =
-            molten::daemon_core::NPTB_HEADER_SIZE + (entry_count as usize) * molten::daemon_core::NPTB_ENTRY_SIZE;
+        let dir_end = molten::daemon_core::NPTB_HEADER_SIZE + entry_count_usize * molten::daemon_core::NPTB_ENTRY_SIZE;
         let mut proof_table = vec![0u8; dir_end];
         proof_table[0..8].copy_from_slice(molten::daemon_core::NPTB_V1_MAGIC);
         proof_table[8..12].copy_from_slice(&entry_count.to_le_bytes());
 
-        for idx in 0..entry_count {
+        for (idx_usize, idx) in (0..entry_count).enumerate() {
             while !proof_table.len().is_multiple_of(8) {
                 proof_table.push(0);
             }
@@ -404,7 +416,7 @@ mod tests {
             let nld1_b3 = blake3::hash(&nld1);
             proof_table.extend_from_slice(&nld1);
 
-            let rec_off = molten::daemon_core::NPTB_HEADER_SIZE + (idx as usize) * molten::daemon_core::NPTB_ENTRY_SIZE;
+            let rec_off = molten::daemon_core::NPTB_HEADER_SIZE + idx_usize * molten::daemon_core::NPTB_ENTRY_SIZE;
             let rec = &mut proof_table[rec_off..rec_off + molten::daemon_core::NPTB_ENTRY_SIZE];
             rec[128..160].copy_from_slice(nld1_b3.as_bytes());
             rec[160..168].copy_from_slice(&nld1_off.to_le_bytes());

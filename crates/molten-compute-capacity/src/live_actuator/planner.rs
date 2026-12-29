@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use molten_core::compute_capacity::Allocation;
 use molten_core::compute_capacity::MAX_ITEMS;
@@ -188,7 +187,7 @@ fn join_u32s(values: &BTreeSet<u32>) -> String {
         if idx > 0 {
             out.push(',');
         }
-        let _ = write!(&mut out, "{val}");
+        out.push_str(&val.to_string());
     }
     out
 }

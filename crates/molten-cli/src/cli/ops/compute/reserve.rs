@@ -125,7 +125,12 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
             continue;
         }
         let prior_alloc = persisted_to_allocation(prior, &probed);
-        let _ = actuator.activate(&prior_alloc);
+        actuator.activate(&prior_alloc).map_err(|issue| {
+            molten::failures::Failure::invalid_harness(format!(
+                "failed to replay active reservation {}: {}",
+                prior.allocation_id, issue.message
+            ))
+        })?;
     }
 
     // If cgroup_root is requested, validate isolation via actuator first, materialize cgroup, then

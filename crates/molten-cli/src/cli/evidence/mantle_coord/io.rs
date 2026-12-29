@@ -279,10 +279,18 @@ pub(super) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::fail
         drop(file);
         std::fs::rename(&staging, path).map_err(molten::failures::Failure::from)
     })();
-    if write_result.is_err() {
-        let _ = std::fs::remove_file(&staging);
+    if let Err(err) = write_result {
+        if let Err(cleanup_err) = std::fs::remove_file(&staging)
+            && cleanup_err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(invalid(format!(
+                "{err}; additionally failed to clean up staging file {}: {cleanup_err}",
+                staging.display()
+            )));
+        }
+        return Err(err);
     }
-    write_result
+    Ok(())
 }
 
 pub(super) fn invalid(message: impl Into<String>) -> molten::failures::Failure {
