@@ -76,6 +76,37 @@ pub enum UncleanRestart {
     /// Classify the interrupted run from durable state-root evidence; restart only when every check
     /// holds. The caller asserts that no process of the previous run is still alive.
     Classify,
+    /// Reconcile continuous-daemon durable WAL intent records, project interrupted pre-effect
+    /// external intents strictly as `Uncertain` without silent replay, and fail closed into
+    /// quarantine on any corruption or binding mismatch.
+    ClassifyV2,
+}
+
+/// Alias matching the continuous-daemon `--unclean-restart` policy contract.
+pub type UncleanRestartMode = UncleanRestart;
+
+impl UncleanRestart {
+    /// Parses a CLI `--unclean-restart` mode token (`deny`, `classify`, `classify-v2`).
+    pub fn parse_cli_mode(raw: &str) -> crate::failures::Result<Self> {
+        match raw {
+            "deny" => Ok(Self::Deny),
+            "classify" => Ok(Self::Classify),
+            "classify-v2" => Ok(Self::ClassifyV2),
+            other => Err(crate::failures::Failure::invalid_harness(format!(
+                "unsupported --unclean-restart mode `{other}` (expected deny, classify, or classify-v2)"
+            ))),
+        }
+    }
+
+    /// Canonical CLI flag representation of this restart mode.
+    #[must_use]
+    pub const fn as_cli_str(self) -> &'static str {
+        match self {
+            Self::Deny => "deny",
+            Self::Classify => "classify",
+            Self::ClassifyV2 => "classify-v2",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

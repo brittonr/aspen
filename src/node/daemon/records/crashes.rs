@@ -103,3 +103,90 @@ pub(in super::super) fn unclean_run_classification_value(input: &ClassificationV
         )]),
     ])
 }
+
+/// One interrupted pre-effect external intent projected strictly as `Uncertain` by `classify-v2`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UncertainExternalEffectProjection {
+    pub intent_id: String,
+    pub intent_ref: String,
+    pub payload_ref: String,
+    pub outcome: String,
+}
+
+pub(in super::super) struct ClassificationV2ValueInput<'a> {
+    pub(in super::super) is_recovered: bool,
+    pub(in super::super) startup_receipt_ref: Option<&'a str>,
+    pub(in super::super) run_ref: Option<&'a str>,
+    pub(in super::super) classifier_binding_ref: &'a str,
+    pub(in super::super) evidence_refs: &'a [String],
+    pub(in super::super) adapters: &'a [(String, AdapterCrashClass)],
+    pub(in super::super) reconciled_intent_refs: &'a [String],
+    pub(in super::super) uncertain_effects: &'a [UncertainExternalEffectProjection],
+    pub(in super::super) quarantine_ref: Option<&'a str>,
+    pub(in super::super) checks: &'a [(&'static str, bool)],
+    pub(in super::super) diagnostics: &'a [String],
+}
+
+/// `<node-unclean-run-classification-v2 ...>`: versioned continuous-daemon WAL reconciliation
+/// classification receipt. Never writes or substitutes for a shutdown receipt.
+// r[impl molten.node.unclean_run_classification_v2]
+pub(in super::super) fn unclean_run_classification_v2_value(
+    input: &ClassificationV2ValueInput<'_>,
+) -> preserves::IOValue {
+    crate::codec::record("node-unclean-run-classification-v2", vec![
+        crate::codec::string(super::super::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA_V2),
+        crate::codec::record("decision", vec![crate::codec::string(if input.is_recovered {
+            "recovered-after-unclean-stop"
+        } else {
+            "quarantined-unclean-stop"
+        })]),
+        crate::codec::record("startup", vec![super::super::fields::optional_string(input.startup_receipt_ref)]),
+        crate::codec::record("run", vec![super::super::fields::optional_string(input.run_ref)]),
+        crate::codec::record("classifier", vec![crate::codec::string(input.classifier_binding_ref)]),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
+        )]),
+        crate::codec::record("adapters", vec![crate::codec::sequence(
+            input
+                .adapters
+                .iter()
+                .map(|(name, class)| {
+                    crate::codec::record("adapter", vec![
+                        crate::codec::string(name),
+                        crate::codec::string(class.label()),
+                    ])
+                })
+                .collect(),
+        )]),
+        crate::codec::record("reconciled-intents", vec![crate::codec::sequence(
+            input.reconciled_intent_refs.iter().map(crate::codec::string).collect(),
+        )]),
+        crate::codec::record("uncertain-effects", vec![crate::codec::sequence(
+            input
+                .uncertain_effects
+                .iter()
+                .map(|effect| {
+                    crate::codec::record("uncertain-effect", vec![
+                        crate::codec::string(&effect.intent_id),
+                        crate::codec::string(&effect.intent_ref),
+                        crate::codec::string(&effect.payload_ref),
+                        crate::codec::string(&effect.outcome),
+                    ])
+                })
+                .collect(),
+        )]),
+        crate::codec::record("quarantine", vec![super::super::fields::optional_string(input.quarantine_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
+        )]),
+        crate::codec::record("checks", vec![crate::codec::sequence(
+            input
+                .checks
+                .iter()
+                .map(|(name, holds)| {
+                    super::super::stamps::receipt_check_value(name, super::super::stamps::pass_if(*holds))
+                })
+                .collect(),
+        )]),
+    ])
+}

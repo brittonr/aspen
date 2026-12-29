@@ -115,10 +115,14 @@ pub(in super::super) fn verify_restart_state(
     let shutdown_path = super::super::storage::fixed_node_path(super::super::settings::SHUTDOWN_FILE)?;
     if !root.try_exists(&shutdown_path)? {
         // r[impl molten.node.unclean_run_classification]
+        // r[impl molten.node.unclean_run_classification_v2]
         return match unclean_restart {
             super::super::requests::UncleanRestart::Deny => Err(super::super::recovery::unclean_restart_denial()),
             super::super::requests::UncleanRestart::Classify => {
                 super::super::recovery::classify_unclean_run(root, classifier_binding_ref).map(Some)
+            }
+            super::super::requests::UncleanRestart::ClassifyV2 => {
+                super::super::recovery_v2::classify_unclean_run_v2(root, classifier_binding_ref).map(Some)
             }
         };
     }

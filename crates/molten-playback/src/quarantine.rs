@@ -4,6 +4,13 @@
 //! `ClusterActorRouter` using [`crate::divergence::first_divergence_between_parts`].
 
 use super::*;
+pub use crate::wal_quarantine::WAL_QUARANTINE_RECORD_LABEL;
+pub use crate::wal_quarantine::WAL_QUARANTINE_SCHEMA_V1;
+pub use crate::wal_quarantine::WalQuarantineInput;
+pub use crate::wal_quarantine::WalQuarantineReason;
+pub use crate::wal_quarantine::WalQuarantineRecord;
+pub use crate::wal_quarantine::build_wal_quarantine_record;
+pub use crate::wal_quarantine::parse_wal_quarantine_record;
 
 /// Canonical schema identifier for `ClusterActorRouter` quarantine replay capsules.
 pub const QUARANTINE_CAPSULE_SCHEMA_V1: &str = "aspen.actor-quarantine-replay-capsule.v1";

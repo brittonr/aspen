@@ -15,6 +15,25 @@ pub(in super::super) const UNCLEAN_RUN_DENIAL_FILE: &str = "unclean-run-classifi
 
 pub(in super::super) const NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA: &str = "molten.node.unclean-run-classification.v1";
 
+/// Versioned schema for continuous event-driven daemon `--unclean-restart classify-v2` receipts.
+pub(in super::super) const NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA_V2: &str =
+    "molten.node.unclean-run-classification.v2";
+
+/// Canonical Preserves schema for durable continuous-daemon WAL intent records.
+pub(in super::super) const NODE_WAL_INTENT_SCHEMA_V1: &str = "molten.node.wal-intent.v1";
+
+/// Capability-rooted subdirectory under `control/service` holding checksummed WAL intent frames.
+pub(in super::super) const CONTROL_SERVICE_WAL_INTENTS_DIR: &str = "control/service/wal-intents";
+
+/// Capability-rooted optional Redb WAL store verified fail-closed during `classify-v2`.
+pub(in super::super) const CONTROL_SERVICE_WAL_REDB_FILE: &str = "control/service/wal.redb";
+
+/// Maximum WAL intent records reconciled in one `classify-v2` recovery pass.
+pub(in super::super) const MAX_WAL_INTENT_RECORDS: usize = 4096;
+
+/// Steady-state idle write budget (0.5 KiB/s) enforced for continuous event-driven daemon mode.
+pub const CONTINUOUS_DAEMON_IDLE_WRITE_BUDGET_BYTES_PER_SEC: u64 = 512;
+
 /// Present when the root selects native service hosting, whose hosted services act outside the
 /// root.
 pub(in super::super) const NATIVE_HOSTING_SELECTOR: &str = "service-host-startup";

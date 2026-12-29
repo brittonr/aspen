@@ -1,3 +1,4 @@
+pub(super) mod continuous;
 pub(super) mod dispatches;
 pub(super) mod fixtures;
 pub(super) mod loopbacks;
