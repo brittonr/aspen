@@ -25,6 +25,9 @@ molten-vault-core = { path = "../molten-vault-core" }
 # Dev-only fault-injection seams at lock boundaries; never enabled by production builds.
 test-seams = []
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 [dev-dependencies]
 cap-tempfile = "3"
 toml = "0.9"

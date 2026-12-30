@@ -41,6 +41,8 @@ pub fn probe_from_snapshot(
         interconnects,
         display_outputs,
         hardware_encoders,
+        free_storage_mib: snapshot.free_storage_mib.unwrap_or(0),
+        cgroup_v2_delegated: snapshot.cgroup_v2_delegated,
     };
 
     let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::FabricPortError::from)?;

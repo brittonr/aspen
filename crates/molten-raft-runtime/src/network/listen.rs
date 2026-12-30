@@ -60,34 +60,6 @@ impl super::IrohRaftTransport {
             shutdown,
         } = config;
         pool_limits.validate()?;
-        let validated_relays = relay_policy.validate()?;
-        let relay_mode = relay_policy.to_iroh_relay_mode()?;
-        let idle = pool_limits
-            .idle_timeout
-            .try_into()
-            .map_err(|err| crate::member::RuntimeError::Config(format!("invalid pool idle timeout: {err}")))?;
-        let transport_cfg = iroh::endpoint::QuicTransportConfig::builder()
-            .max_concurrent_bidi_streams(pool_limits.max_concurrent_bidi_streams.into())
-            .max_concurrent_uni_streams(pool_limits.max_concurrent_uni_streams.into())
-            .max_idle_timeout(Some(idle))
-            .build();
-
-        let secret_key = key.derive_iroh_secret_key(node_id);
-        let endpoint = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
-            .relay_mode(relay_mode)
-            .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
-            .clear_ip_transports()
-            .bind_addr(bind_addr)
-            .map_err(|error| crate::member::RuntimeError::Transport(format!("configure iroh bind_addr: {error}")))?
-            .secret_key(secret_key)
-            .transport_config(transport_cfg)
-            .alpns(vec![super::MESH_POOL_ALPN.to_vec(), super::RAFT_RUNTIME_ALPN.to_vec()])
-            .bind()
-            .await
-            .map_err(|error| crate::member::RuntimeError::Transport(format!("bind iroh endpoint: {error}")))?;
-
-        let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
-
         const MAX_RAFT_TRANSPORT_PEERS: usize = 64;
         if peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
             return Err(crate::member::RuntimeError::Transport(format!(
@@ -96,29 +68,24 @@ impl super::IrohRaftTransport {
             )));
         }
 
+        let super::quic::BoundQuicSetup {
+            endpoint,
+            local_addr,
+            peer_endpoints,
+        } = super::quic::bind_endpoint(node_id, bind_addr, peer_addrs, &key, relay_policy, pool_limits).await?;
+
         let counters = std::sync::Arc::new(super::TransportCounters::default());
         let pool = std::sync::Arc::new(super::PeerConnectionPool::new(pool_limits, std::sync::Arc::clone(&counters))?);
-        let mut allowed_sender_entries: Vec<(iroh::EndpointId, String)> = Vec::with_capacity(peer_addrs.len());
-        let mut peer_entries: Vec<(String, super::endpoint::PeerHandle)> = Vec::with_capacity(peer_addrs.len());
+        let mut allowed_sender_entries: Vec<(iroh_base::PublicKey, String)> = Vec::with_capacity(peer_endpoints.len());
+        let mut peer_entries: Vec<(String, super::endpoint::PeerHandle)> = Vec::with_capacity(peer_endpoints.len());
         let mut tasks: Vec<tokio::task::JoinHandle<()>> =
-            Vec::with_capacity(peer_addrs.len().saturating_mul(2).saturating_add(1));
+            Vec::with_capacity(peer_endpoints.len().saturating_mul(2).saturating_add(1));
 
-        for (peer_id, peer_socket) in peer_addrs {
-            if peer_id == node_id {
-                continue;
-            }
-            let remote_id = key.derive_iroh_endpoint_id(peer_id);
-            allowed_sender_entries.push((remote_id, peer_id.clone()));
+        for (peer_id, peer_addr) in peer_endpoints {
+            allowed_sender_entries.push((peer_addr.id, peer_id.clone()));
 
             let (control_tx, control_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(super::CONTROL_CHANNEL_CAPACITY);
             let snapshot_slot = std::sync::Arc::new(super::io::LatestSnapshotSlot::default());
-
-            let mut transport_addrs = Vec::with_capacity(validated_relays.len().saturating_add(1));
-            transport_addrs.push(iroh::TransportAddr::Ip(*peer_socket));
-            for relay_url in &validated_relays {
-                transport_addrs.push(iroh::TransportAddr::Relay(relay_url.clone()));
-            }
-            let peer_addr = iroh::EndpointAddr::from_parts(remote_id, transport_addrs);
 
             tasks.push(super::io::spawn_control_sender(super::io::ControlSenderConfig {
                 endpoint: endpoint.clone(),
@@ -138,13 +105,13 @@ impl super::IrohRaftTransport {
                 shutdown: std::sync::Arc::clone(&shutdown),
             }));
 
-            peer_entries.push((peer_id.clone(), super::endpoint::PeerHandle {
+            peer_entries.push((peer_id, super::endpoint::PeerHandle {
                 endpoint_addr: peer_addr,
                 control_tx,
                 snapshot_slot,
             }));
         }
-        let allowed_senders: std::collections::BTreeMap<iroh::EndpointId, String> =
+        let allowed_senders: std::collections::BTreeMap<iroh_base::PublicKey, String> =
             allowed_sender_entries.into_iter().collect();
         let peers: std::collections::BTreeMap<String, super::endpoint::PeerHandle> = peer_entries.into_iter().collect();
 

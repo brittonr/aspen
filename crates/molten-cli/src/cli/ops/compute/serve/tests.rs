@@ -44,10 +44,16 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
         "revision",
         "topology_generation",
         "observed_at_ms",
+        "free_cpu_cores",
+        "free_memory_mib",
+        "total_memory_mib",
+        "free_storage_mib",
+        "cgroup_v2_delegated",
         "accelerators",
         "warm_model_digests",
         "kv_cache_prefixes",
         "peer_links",
+        "views",
     ]
     .into_iter()
     .collect();
@@ -56,6 +62,65 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
     assert_eq!(parsed["schema"], "molten.compute.offer.v1");
     assert_eq!(parsed["revision"], 1);
     assert_eq!(parsed["topology_generation"], 1);
+    assert!(parsed["total_memory_mib"].as_u64().is_some_and(|m| m > 0));
+    assert!(parsed["free_memory_mib"].as_u64().unwrap_or(u64::MAX) <= parsed["total_memory_mib"].as_u64().unwrap_or(0));
+    assert!(parsed["cgroup_v2_delegated"].is_boolean());
+    assert!(parsed["views"].as_array().is_some_and(|views| !views.is_empty()));
+}
+
+#[test]
+fn compute_serve_deducts_active_reservations_and_restores_on_release() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let state_dir = tempfile::tempdir().expect("state tempdir");
+    let offer_path = dir.path().join("compute-offer.v1.json");
+    let (_handle, signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
+
+    let mut args = base_args(offer_path.clone());
+    args.state_root = Some(state_dir.path().to_path_buf());
+
+    let baseline_summary = execute_serve_loop(&args, &signal).expect("baseline serve");
+    assert_eq!(baseline_summary.active_reservations, 0);
+    let baseline_offer: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&offer_path).expect("read baseline")).expect("json");
+    let baseline_cpu = baseline_offer["free_cpu_cores"].as_u64().expect("baseline cpu");
+
+    // Reserve 64 MiB of host RAM under view:host-cpu-ram in state_dir.
+    super::super::claim::run_reserve(&super::super::input::ComputeReserveArgs {
+        view: String::from("view:host-cpu-ram"),
+        pools: vec![format!("pool:host-ram={}", 64 * 1_024 * 1_024)],
+        consumer: String::from("serve-test"),
+        operation_id: Some(String::from("op-serve-deduct-1")),
+        ttl_secs: 60,
+        state_root: Some(state_dir.path().to_path_buf()),
+        cgroup_root: None,
+        host_id: None,
+        json: true,
+    })
+    .expect("reserve host ram");
+
+    let reserved_summary = execute_serve_loop(&args, &signal).expect("serve with reservation");
+    assert_eq!(reserved_summary.active_reservations, 1);
+    let reserved_offer: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&offer_path).expect("read reserved")).expect("json");
+    let reserved_cpu = reserved_offer["free_cpu_cores"].as_u64().expect("reserved cpu");
+    assert_eq!(reserved_cpu, baseline_cpu.saturating_sub(1));
+
+    // Releasing the lease restores free_cpu_cores and active_reservations on the next tick.
+    let release_receipt = super::super::release::execute_release(&super::super::input::ComputeReleaseArgs {
+        lease: String::from("alloc-op-serve-deduct-1"),
+        state_root: state_dir.path().to_path_buf(),
+        cgroup_root: None,
+        host_id: None,
+        json: true,
+    })
+    .expect("release lease");
+    assert!(release_receipt.released);
+
+    let after_summary = execute_serve_loop(&args, &signal).expect("serve after release");
+    assert_eq!(after_summary.active_reservations, 0);
+    let after_offer: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&offer_path).expect("read after")).expect("json");
+    assert_eq!(after_offer["free_cpu_cores"].as_u64().expect("after cpu"), baseline_cpu);
 }
 
 #[test]

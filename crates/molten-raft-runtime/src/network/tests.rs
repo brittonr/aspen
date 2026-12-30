@@ -75,6 +75,7 @@ fn assert_pool_limits_and_compact_ack() -> Result<(), String> {
 #[test]
 fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), String> {
     assert!(!MeshRelayPolicy::disabled().is_enabled());
+    #[cfg(feature = "iroh-relay")]
     assert!(matches!(
         MeshRelayPolicy::disabled().to_iroh_relay_mode().map_err(|e| e.to_string())?,
         iroh::RelayMode::Disabled
@@ -87,6 +88,7 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
     .map_err(|e| e.to_string())?;
     assert!(admitted.is_enabled());
     assert_eq!(admitted.relay_urls().len(), 2);
+    #[cfg(feature = "iroh-relay")]
     assert!(matches!(admitted.to_iroh_relay_mode().map_err(|e| e.to_string())?, iroh::RelayMode::Custom(_)));
 
     assert!(MeshRelayPolicy::self_hosted(Vec::new()).is_err());
@@ -122,10 +124,13 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
         "case-insensitive duplicate relay URLs must fail closed"
     );
 
-    let forged = MeshRelayPolicy::SelfHosted {
-        relay_urls: vec!["http://insecure.aspen.internal".to_owned()],
-    };
-    assert!(forged.to_iroh_relay_mode().is_err());
+    #[cfg(feature = "iroh-relay")]
+    {
+        let forged = MeshRelayPolicy::SelfHosted {
+            relay_urls: vec!["http://insecure.aspen.internal".to_owned()],
+        };
+        assert!(forged.to_iroh_relay_mode().is_err());
+    }
 
     assert_pool_limits_and_compact_ack()
 }
@@ -209,6 +214,47 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
     assert_eq!(tx_a.counters().digest_acks_verified.load(std::sync::atomic::Ordering::Relaxed), 6);
 
     tx_a.close().await;
+    tx_b.close().await;
+    Ok(())
+}
+
+#[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+#[tokio::test]
+async fn no_reqwest_fails_closed_on_self_hosted_relay_and_rejects_unauthorized_peer() -> Result<(), String> {
+    let key = crate::protocol::ClusterKey::from_secret(&[0x33_u8; 32]).map_err(|e| e.to_string())?;
+    let wrong_key = crate::protocol::ClusterKey::from_secret(&[0x99_u8; 32]).map_err(|e| e.to_string())?;
+    let addr_a = free_udp_addr()?;
+    let addr_b = free_udp_addr()?;
+    let peers = std::collections::BTreeMap::from([("node-a".to_owned(), addr_a), ("node-b".to_owned(), addr_b)]);
+
+    // 1. SelfHosted relay policy MUST fail closed when built without `iroh-relay`.
+    let relay_policy =
+        MeshRelayPolicy::self_hosted(vec!["https://relay.aspen.internal".to_owned()]).map_err(|e| e.to_string())?;
+    let relay_err = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+        node_id: "node-a",
+        bind_addr: addr_a,
+        peer_addrs: &peers,
+        key: key.clone(),
+        relay_policy: &relay_policy,
+        pool_limits: PeerPoolLimits::default(),
+        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    })
+    .await;
+    assert!(
+        matches!(relay_err, Err(crate::member::RuntimeError::Config(ref msg)) if msg.contains("iroh-relay")),
+        "expected fail-closed Config error for relay policy under no-reqwest, got: {relay_err:?}"
+    );
+
+    // 2. Unauthorized peer with different cluster key MUST be rejected at TLS handshake.
+    let (tx_b, _rx_b) = bind_test_transport("node-b", addr_b, &peers, key).await?;
+    let (tx_rogue, _rx_rogue) = bind_test_transport("node-a", addr_a, &peers, wrong_key).await?;
+    let send_err = tx_rogue
+        .send_frame_with_digest_ack(&sample_frame("node-a", "node-b", 1), std::time::Duration::from_secs(2))
+        .await;
+    assert!(send_err.is_err(), "rogue cluster key must fail closed during direct-QUIC handshake");
+
+    tx_rogue.close().await;
     tx_b.close().await;
     Ok(())
 }

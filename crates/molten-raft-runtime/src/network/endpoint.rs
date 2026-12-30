@@ -2,14 +2,14 @@
 //! for `molten-raft-runtime`.
 
 pub(super) struct PeerHandle {
-    pub(super) endpoint_addr: iroh::EndpointAddr,
+    pub(super) endpoint_addr: super::quic::PeerEndpointAddr,
     pub(super) control_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
     pub(super) snapshot_slot: std::sync::Arc<super::io::LatestSnapshotSlot>,
 }
 
 /// Live Iroh QUIC transport for one Raft voter.
 pub struct IrohRaftTransport {
-    pub(super) endpoint: iroh::Endpoint,
+    pub(super) endpoint: super::quic::QuicEndpoint,
     pub(super) local_addr: std::net::SocketAddr,
     pub(super) key: crate::protocol::ClusterKey,
     pub(super) relay_policy: super::MeshRelayPolicy,
@@ -133,7 +133,7 @@ impl IrohRaftTransport {
         }
         drop(self.peers);
         self.pool.clear().await;
-        self.endpoint.close().await;
+        self.endpoint.begin_close().await;
         for mut handle in self.tasks {
             match tokio::time::timeout(std::time::Duration::from_secs(2), &mut handle).await {
                 Ok(Ok(())) => {}
@@ -152,5 +152,6 @@ impl IrohRaftTransport {
                 }
             }
         }
+        self.endpoint.finish_close().await;
     }
 }

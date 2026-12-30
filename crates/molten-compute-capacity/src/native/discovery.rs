@@ -30,6 +30,7 @@ pub use self::raw::NvidiaGpuSnapshot;
 pub use self::raw::TenstorrentChipSnapshot;
 pub use self::raw::VideoDeviceSnapshot;
 pub use self::raw::collect_live_host_snapshot;
+pub use self::raw::collect_live_host_snapshot_with_work_root;
 
 /// Authority and lease-horizon configuration for live or snapshot-based probes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +81,7 @@ impl crate::ports::ComputeTimePort for HostEpochClock {
 pub struct LiveHostComputeProbe<T: crate::ports::ComputeTimePort = HostEpochClock> {
     config: ProbeConfig,
     host_id_override: Option<String>,
+    work_root: Option<std::path::PathBuf>,
     time: T,
     next_revision: u64,
     last_topology_digest: Option<String>,
@@ -101,11 +103,19 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
         Self {
             config,
             host_id_override,
+            work_root: None,
             time,
             next_revision: 1,
             last_topology_digest: None,
             last_inventory: None,
         }
+    }
+
+    /// Configure an explicit compute work root directory for `statvfs` free-storage probing.
+    #[must_use]
+    pub fn with_work_root(mut self, work_root: std::path::PathBuf) -> Self {
+        self.work_root = Some(work_root);
+        self
     }
 
     /// Borrow the most recently probed [`HostAcceleratorInventory`], if any.
@@ -129,7 +139,8 @@ impl<T: crate::ports::ComputeTimePort> LiveHostComputeProbe<T> {
     /// Perform one real live probe of the running host OS and return both canonical offer and
     /// extended [`HostAcceleratorInventory`].
     pub fn probe_now(&mut self) -> molten_transport_fabric::fabric::FabricPortResult<ProbedHostCapacity> {
-        let snapshot = collect_live_host_snapshot(self.host_id_override.as_deref());
+        let snapshot =
+            collect_live_host_snapshot_with_work_root(self.host_id_override.as_deref(), self.work_root.as_deref());
         self.probe_snapshot(&snapshot)
     }
 

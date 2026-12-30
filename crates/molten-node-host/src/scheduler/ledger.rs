@@ -20,6 +20,16 @@ impl ComputeAgentConfig {
     }
 }
 
+/// Host CPU and memory deductions derived from active reservations in
+/// [`ComputeReservationLedger`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HostReservationDeductions {
+    /// Logical host CPU cores reserved by active leases on this host.
+    pub reserved_cpu_cores: u32,
+    /// Host RAM in MiB (rounded up from claimed bytes) reserved by active leases on this host.
+    pub reserved_memory_mib: u64,
+}
+
 /// Point-in-time compute-agent counters exported to [`crate::observability`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ComputeMetricsSnapshot {
@@ -116,6 +126,47 @@ impl ComputeReservationLedger {
     pub fn remove_reservation(&mut self, allocation_id: &str) -> Option<molten_core::compute_capacity::Allocation> {
         let _ = self.expiry_index.remove(allocation_id);
         self.state.allocations.remove(allocation_id)
+    }
+
+    /// Active reservation allocation IDs currently tracked for `host_id` in deterministic order.
+    #[must_use]
+    pub fn active_allocation_ids(&self, host_id: &str) -> Vec<String> {
+        self.state
+            .allocations
+            .values()
+            .filter(|alloc| alloc.host_id == host_id)
+            .map(|alloc| alloc.id.clone())
+            .collect()
+    }
+
+    /// Compute deterministic host CPU and RAM deductions from active reservations for `host_id`.
+    #[must_use]
+    pub fn host_reservation_deductions(&self, host_id: &str) -> HostReservationDeductions {
+        const BYTES_PER_MIB: u64 = 1_024 * 1_024;
+        let mut reserved_ram_bytes: u64 = 0;
+        let mut reserved_cpu_cores: u32 = 0;
+        for alloc in self.state.allocations.values() {
+            if alloc.host_id != host_id || alloc.status != molten_core::compute_capacity::ReservationStatus::Active {
+                continue;
+            }
+            let mut has_explicit_cpu_claim = false;
+            for claim in &alloc.claims {
+                if claim.pool_id == "pool:host-ram" {
+                    reserved_ram_bytes = reserved_ram_bytes.saturating_add(claim.quantity);
+                } else if claim.pool_id == "pool:host-cpu" {
+                    let cores = u32::try_from(claim.quantity).unwrap_or(u32::MAX);
+                    reserved_cpu_cores = reserved_cpu_cores.saturating_add(cores);
+                    has_explicit_cpu_claim = true;
+                }
+            }
+            if !has_explicit_cpu_claim && alloc.view_id == "view:host-cpu-ram" {
+                reserved_cpu_cores = reserved_cpu_cores.saturating_add(1);
+            }
+        }
+        HostReservationDeductions {
+            reserved_cpu_cores,
+            reserved_memory_mib: reserved_ram_bytes.div_ceil(BYTES_PER_MIB),
+        }
     }
 
     /// Reap all reservations whose `valid_until <= now_epoch_secs`, returning their allocation IDs

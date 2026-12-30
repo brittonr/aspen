@@ -138,6 +138,69 @@ pub fn teardown_cgroup_v2(base_dir: &std::path::Path, leaf_name: &str) -> crate:
     }
 }
 
+/// Validate that `base_dir` has no symlink ancestors and `base_dir/<leaf_name>` is an existing
+/// non-symlink cgroup v2 leaf directory whose `cgroup.procs` (if present) is a regular file.
+///
+/// # Errors
+/// Returns [`Failure`] if `leaf_name` is invalid, any ancestor of `base_dir` is a symlink,
+/// `base_dir/<leaf_name>` does not exist or is not a real directory, or `cgroup.procs` is a
+/// symlink or non-file.
+pub fn validate_cgroup_v2_leaf(
+    base_dir: &std::path::Path,
+    leaf_name: &str,
+) -> crate::error::Result<std::path::PathBuf> {
+    if !is_valid_cgroup_leaf(leaf_name) {
+        return Err(crate::error::Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
+    }
+    super::probe::validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
+    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority())
+        .map_err(crate::error::Failure::from)?;
+    let leaf_meta = root.symlink_metadata(leaf_name).map_err(crate::error::Failure::from)?;
+    if leaf_meta.file_type().is_symlink() || !leaf_meta.is_dir() {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "cgroup v2 leaf {leaf_name} must be a non-symlink directory"
+        )));
+    }
+    let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(crate::error::Failure::from)?;
+    match leaf_dir.symlink_metadata("cgroup.procs") {
+        Ok(meta) if meta.file_type().is_symlink() || !meta.is_file() => {
+            return Err(crate::error::Failure::invalid_harness(format!(
+                "cgroup control cgroup.procs in leaf {leaf_name} must be a regular file"
+            )));
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(crate::error::Failure::from(err)),
+    }
+    Ok(base_dir.join(leaf_name))
+}
+
+/// Enroll `pid` into `base_dir/<leaf_name>/cgroup.procs` without following symlinks.
+///
+/// # Errors
+/// Returns [`Failure`] if `pid == 0`, `leaf_name` is invalid, any ancestor or target component is
+/// a symlink, or writing `cgroup.procs` fails.
+pub fn enroll_pid_in_cgroup_v2(
+    base_dir: &std::path::Path,
+    leaf_name: &str,
+    pid: u32,
+) -> crate::error::Result<std::path::PathBuf> {
+    if pid == 0 {
+        return Err(crate::error::Failure::invalid_harness("cannot enroll pid 0 into cgroup v2"));
+    }
+    let leaf_path = validate_cgroup_v2_leaf(base_dir, leaf_name)?;
+    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority())
+        .map_err(crate::error::Failure::from)?;
+    let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(crate::error::Failure::from)?;
+    let mut opts = cap_std::fs::OpenOptions::new();
+    opts.write(true).create(true).follow(cap_fs_ext::FollowSymlinks::No);
+    let mut file = leaf_dir.open_with("cgroup.procs", &opts).map_err(crate::error::Failure::from)?;
+    let rendered = format!("{pid}\n");
+    file.write_all(rendered.as_bytes()).map_err(crate::error::Failure::from)?;
+    file.flush().map_err(crate::error::Failure::from)?;
+    Ok(leaf_path)
+}
+
 fn write_cgroup_control(dir: &cap_std::fs::Dir, filename: &str, bytes: &[u8]) -> crate::error::Result<()> {
     if let Ok(meta) = dir.symlink_metadata(filename)
         && (meta.file_type().is_symlink() || !meta.is_file())

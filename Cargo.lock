@@ -5104,6 +5104,7 @@ dependencies = [
  "molten-retention-core",
  "molten-service-fsm-core",
  "molten-vault-core",
+ "rustix",
  "toml 0.9.12+spec-1.1.0",
 ]
 
@@ -5243,9 +5244,11 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "iroh",
+ "iroh-base",
  "molten-coordination-core",
  "molten-preserves-core",
  "molten-raft-core",
+ "noq",
  "redb 4.1.0",
  "serde",
  "serde_json",

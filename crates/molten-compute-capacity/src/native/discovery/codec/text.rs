@@ -104,7 +104,10 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
         out.push_kv_str("label", &enc.label, false);
         out.push('}');
     }
-    out.push_str("]}");
+    out.push_str("],\"free_storage_mib\":");
+    out.push_str(&inv.free_storage_mib.to_string());
+    out.push_kv_bool("cgroup_v2_delegated", inv.cgroup_v2_delegated, false);
+    out.push('}');
 }
 
 /// Render a deterministic canonical JSON representation of

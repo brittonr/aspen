@@ -22,9 +22,9 @@ impl LatestSnapshotSlot {
 }
 
 pub(super) struct ControlSenderConfig {
-    pub(super) endpoint: iroh::Endpoint,
+    pub(super) endpoint: super::quic::QuicEndpoint,
     pub(super) pool: std::sync::Arc<super::PeerConnectionPool>,
-    pub(super) peer_addr: iroh::EndpointAddr,
+    pub(super) peer_addr: super::quic::PeerEndpointAddr,
     pub(super) rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -57,9 +57,9 @@ pub(super) fn spawn_control_sender(config: ControlSenderConfig) -> tokio::task::
 }
 
 pub(super) struct SnapshotSenderConfig {
-    pub(super) endpoint: iroh::Endpoint,
+    pub(super) endpoint: super::quic::QuicEndpoint,
     pub(super) pool: std::sync::Arc<super::PeerConnectionPool>,
-    pub(super) peer_addr: iroh::EndpointAddr,
+    pub(super) peer_addr: super::quic::PeerEndpointAddr,
     pub(super) slot: std::sync::Arc<LatestSnapshotSlot>,
     pub(super) counters: std::sync::Arc<super::TransportCounters>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -97,9 +97,9 @@ pub(super) fn spawn_snapshot_sender(config: SnapshotSenderConfig) -> tokio::task
 }
 
 async fn send_one_pooled_frame(
-    endpoint: &iroh::Endpoint,
+    endpoint: &super::quic::QuicEndpoint,
     pool: &super::PeerConnectionPool,
-    peer_addr: &iroh::EndpointAddr,
+    peer_addr: &super::quic::PeerEndpointAddr,
     bytes: &[u8],
     timeout: std::time::Duration,
 ) -> Result<(), ()> {
@@ -130,10 +130,10 @@ async fn send_one_pooled_frame(
 }
 
 pub(super) struct IngressLoopConfig {
-    pub(super) endpoint: iroh::Endpoint,
+    pub(super) endpoint: super::quic::QuicEndpoint,
     pub(super) local_node_id: String,
     pub(super) key: crate::protocol::ClusterKey,
-    pub(super) allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh::EndpointId, String>>,
+    pub(super) allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh_base::PublicKey, String>>,
     pub(super) ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
     pub(super) counters: std::sync::Arc<super::TransportCounters>,
     pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -145,21 +145,24 @@ const MAX_ACTIVE_INGRESS_CONN_TASKS: usize = 256;
 struct PeerConnectionContext {
     local_node_id: String,
     key: crate::protocol::ClusterKey,
-    allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh::EndpointId, String>>,
+    allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh_base::PublicKey, String>>,
     ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
     counters: std::sync::Arc<super::TransportCounters>,
     isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
     shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-async fn serve_incoming_peer_connection(incoming: iroh::endpoint::Incoming, ctx: PeerConnectionContext) {
-    let Ok(conn) = tokio::time::timeout(super::IO_TIMEOUT, incoming).await else {
+async fn serve_incoming_peer_connection(incoming: super::quic::QuicIncoming, ctx: PeerConnectionContext) {
+    let Ok(conn) = tokio::time::timeout(super::IO_TIMEOUT, incoming.accept()).await else {
         return;
     };
     let Ok(conn) = conn else {
         return;
     };
-    let remote_id = conn.remote_id();
+    let Some(remote_id) = conn.remote_id() else {
+        ctx.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return;
+    };
     let Some(expected_peer_id) = ctx.allowed_senders.get(&remote_id).cloned() else {
         ctx.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return;

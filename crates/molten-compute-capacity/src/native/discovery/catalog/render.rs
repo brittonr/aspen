@@ -132,11 +132,61 @@ fn project_peer_links(
     peer_links
 }
 
-/// Purely project a probed [`HostAcceleratorInventory`] into a Kiln-compatible
-/// [`FleetComputeOfferV1`].
+fn project_views(views: &[molten_core::compute_capacity::View]) -> Vec<super::FleetComputeViewSummary> {
+    let mut projected = Vec::with_capacity(views.len().min(super::MAX_FLEET_ACCELERATORS));
+    let mut seen_view_ids = std::collections::BTreeSet::new();
+    for (idx, view) in views.iter().enumerate() {
+        if projected.len() >= super::MAX_FLEET_ACCELERATORS {
+            break;
+        }
+        let fallback_id = format!("view-{idx}");
+        let id = sanitize_public_token(&view.id, &fallback_id);
+        if !seen_view_ids.insert(id.clone()) {
+            continue;
+        }
+        let mut backing_pools = Vec::with_capacity(view.backing_pools.len().min(super::MAX_FLEET_ACCELERATORS));
+        let mut seen_pools = std::collections::BTreeSet::new();
+        for (pidx, pool_id) in view.backing_pools.iter().enumerate() {
+            if backing_pools.len() >= super::MAX_FLEET_ACCELERATORS {
+                break;
+            }
+            let fallback_pool = format!("pool-{pidx}");
+            let sanitized_pool = sanitize_public_token(pool_id, &fallback_pool);
+            if seen_pools.insert(sanitized_pool.clone()) {
+                backing_pools.push(sanitized_pool);
+            }
+        }
+        if backing_pools.is_empty() {
+            continue;
+        }
+        projected.push(super::FleetComputeViewSummary {
+            id,
+            granularity: String::from(granularity_wire_str(view.granularity)),
+            backing_pools,
+            is_grouping_enforced: view.is_grouping_enforced,
+        });
+    }
+    projected
+}
+
+const fn granularity_wire_str(granularity: molten_core::compute_capacity::Granularity) -> &'static str {
+    match granularity {
+        molten_core::compute_capacity::Granularity::Chip => "chip",
+        molten_core::compute_capacity::Granularity::MmioBundle => "mmio-bundle",
+        molten_core::compute_capacity::Granularity::Tray => "tray",
+        molten_core::compute_capacity::Granularity::Mesh => "mesh",
+        molten_core::compute_capacity::Granularity::Partition => "partition",
+        molten_core::compute_capacity::Granularity::Alias => "alias",
+    }
+}
+
+/// Purely project a probed [`HostAcceleratorInventory`], advertised views, and active reservation
+/// deductions into a Kiln-compatible [`FleetComputeOfferV1`].
 #[must_use]
 pub fn project_fleet_gres_offer(
     inventory: &crate::live_probe::HostAcceleratorInventory,
+    views: &[molten_core::compute_capacity::View],
+    deductions: molten_node_host::compute_agent::HostReservationDeductions,
     revision: u64,
     topology_generation: u64,
     observed_at_ms: u64,
@@ -146,6 +196,12 @@ pub fn project_fleet_gres_offer(
     let effective_generation = topology_generation.max(1);
     let accelerators = project_accelerators(inventory, effective_generation);
     let peer_links = project_peer_links(&inventory.interconnects, &host_id);
+    let projected_views = project_views(views);
+    let total_memory_mib = (inventory.memory.total_bytes / BYTES_PER_MIB).min(super::MAX_FLEET_VRAM_MIB);
+    let base_free_memory_mib = (inventory.memory.available_bytes / BYTES_PER_MIB).min(total_memory_mib);
+    let free_memory_mib = base_free_memory_mib.saturating_sub(deductions.reserved_memory_mib).min(total_memory_mib);
+    let free_cpu_cores = inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores);
+    let free_storage_mib = inventory.free_storage_mib.min(super::MAX_FLEET_VRAM_MIB);
 
     super::FleetComputeOfferV1 {
         schema: String::from(super::FLEET_COMPUTE_OFFER_V1_SCHEMA),
@@ -153,25 +209,34 @@ pub fn project_fleet_gres_offer(
         revision: effective_revision,
         topology_generation: effective_generation,
         observed_at_ms,
+        free_cpu_cores,
+        free_memory_mib,
+        total_memory_mib,
+        free_storage_mib,
+        cgroup_v2_delegated: inventory.cgroup_v2_delegated,
         accelerators,
         warm_model_digests: std::collections::BTreeSet::new(),
         kv_cache_prefixes: std::collections::BTreeSet::new(),
         peer_links,
+        views: projected_views,
     }
 }
 
-/// Purely convert a probed [`HostAcceleratorInventory`] into a validated, bounded Kiln-compatible
-/// `molten.compute.offer.v1` JSON document (`<= 65,536` bytes).
+/// Purely convert a probed [`HostAcceleratorInventory`], advertised views, and active reservation
+/// deductions into a validated, bounded Kiln-compatible `molten.compute.offer.v1` JSON document
+/// (`<= 65,536` bytes).
 ///
 /// # Errors
 /// Returns [`molten_node_host::error::Failure`] if validation or byte bounds fail.
 pub fn to_fleet_gres_offer_json(
     inventory: &crate::live_probe::HostAcceleratorInventory,
+    views: &[molten_core::compute_capacity::View],
+    deductions: molten_node_host::compute_agent::HostReservationDeductions,
     revision: u64,
     topology_generation: u64,
     observed_at_ms: u64,
 ) -> molten_node_host::error::Result<String> {
-    let offer = project_fleet_gres_offer(inventory, revision, topology_generation, observed_at_ms);
+    let offer = project_fleet_gres_offer(inventory, views, deductions, revision, topology_generation, observed_at_ms);
     let bytes = offer.to_bounded_json_bytes()?;
     String::from_utf8(bytes).map_err(|err| super::wire::invalid(format!("fleet compute offer utf8 error: {err}")))
 }

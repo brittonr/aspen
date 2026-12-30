@@ -4,6 +4,16 @@
 /// OS.
 #[must_use]
 pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> super::HostSysfsSnapshot {
+    collect_live_host_snapshot_with_work_root(host_id_override, None)
+}
+
+/// Collect a live, bounded, symlink-safe [`super::HostSysfsSnapshot`] using an optional compute
+/// work root path for `statvfs` storage headroom probing.
+#[must_use]
+pub fn collect_live_host_snapshot_with_work_root(
+    host_id_override: Option<&str>,
+    work_root: Option<&std::path::Path>,
+) -> super::HostSysfsSnapshot {
     let host_id = host_id_override
         .filter(|id| !id.is_empty())
         .map(String::from)
@@ -22,6 +32,8 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> super::Host
     let has_kfd = molten_node_host::compute_agent::host_fs::is_device_node_present(std::path::Path::new("/dev/kfd"));
     let cpu_entries = collect_cpu_entries();
     let (drm_cards, drm_connectors) = collect_drm_entries();
+    let free_storage_mib = collect_free_storage_mib(work_root);
+    let cgroup_v2_delegated = molten_node_host::compute_agent::host_fs::is_cgroup_v2_delegated();
 
     super::HostSysfsSnapshot {
         host_id,
@@ -39,7 +51,25 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> super::Host
         video_devices: super::probes::collect_video_devices(),
         net_links: super::probes::collect_net_links(),
         infiniband_devices: super::probes::collect_infiniband_devices(),
+        free_storage_mib,
+        cgroup_v2_delegated,
     }
+}
+
+fn collect_free_storage_mib(work_root: Option<&std::path::Path>) -> Option<u64> {
+    if let Some(root) = work_root {
+        return molten_node_host::compute_agent::host_fs::free_storage_mib(root);
+    }
+    for candidate in [
+        std::path::Path::new("/var/lib/molten"),
+        std::path::Path::new("/tmp"),
+        std::path::Path::new("/"),
+    ] {
+        if let Some(mib) = molten_node_host::compute_agent::host_fs::free_storage_mib(candidate) {
+            return Some(mib);
+        }
+    }
+    None
 }
 
 fn collect_cpu_entries() -> Vec<super::CpuSysfsEntry> {

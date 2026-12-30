@@ -188,3 +188,109 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
 
     std::fs::remove_dir_all(&base).expect("cleanup test base");
 }
+
+#[test]
+fn host_fs_storage_delegation_and_cgroup_enrollment_fail_closed() {
+    let base = std::env::temp_dir().join(format!(
+        "aspen-host-cap-test-{}-{}",
+        std::process::id(),
+        super::super::host_fs::now_epoch_millis()
+    ));
+    remove_dir_if_exists(&base);
+    std::fs::create_dir_all(&base).expect("create test base");
+
+    // 1. statvfs reports positive free storage on existing tempdir and None on missing path.
+    #[cfg(unix)]
+    assert!(super::super::host_fs::free_storage_mib(&base).is_some());
+    assert!(super::super::host_fs::free_storage_mib(&base.join("nonexistent-path")).is_none());
+
+    // 2. cgroup v2 delegation detection positive & negative cases.
+    let cg_root = base.join("cgroup");
+    let subtree = cg_root.join("user.slice/molten.service");
+    std::fs::create_dir_all(&subtree).expect("create mock cgroup subtree");
+    // Missing root controllers -> false.
+    assert!(!super::super::host_fs::is_cgroup_v2_delegated_in(&cg_root, "0::/user.slice/molten.service\n"));
+
+    std::fs::write(cg_root.join("cgroup.controllers"), b"cpu memory\n").expect("write root controllers");
+    std::fs::write(subtree.join("cgroup.controllers"), b"cpu memory\n").expect("write subtree controllers");
+    std::fs::write(subtree.join("cgroup.procs"), b"").expect("write procs");
+    std::fs::write(subtree.join("cgroup.subtree_control"), b"").expect("write subtree_control");
+
+    assert!(super::super::host_fs::is_cgroup_v2_delegated_in(&cg_root, "0::/user.slice/molten.service\n"));
+    // Path traversal in /proc/self/cgroup MUST fail closed.
+    assert!(!super::super::host_fs::is_cgroup_v2_delegated_in(&cg_root, "0::/user.slice/../escape\n"));
+    // Missing unified hierarchy line -> false.
+    assert!(!super::super::host_fs::is_cgroup_v2_delegated_in(&cg_root, "1:name=systemd:/user.slice\n"));
+
+    // 3. Symlink-safe cgroup leaf validation and PID enrollment.
+    let cg_work = base.join("cg-work");
+    std::fs::create_dir_all(&cg_work).expect("create cg_work");
+    let leaf =
+        super::super::host_fs::materialize_cgroup_v2(&cg_work, "aspen-exec-1", Some("100000 100000"), Some(8_192))
+            .expect("materialize");
+    assert_eq!(
+        super::super::host_fs::validate_cgroup_v2_leaf(&cg_work, "aspen-exec-1").expect("validate leaf"),
+        leaf
+    );
+    assert!(super::super::host_fs::enroll_pid_in_cgroup_v2(&cg_work, "aspen-exec-1", 0).is_err());
+    assert!(super::super::host_fs::enroll_pid_in_cgroup_v2(&cg_work, "../escape", 4242).is_err());
+    assert!(super::super::host_fs::enroll_pid_in_cgroup_v2(&cg_work, "missing-leaf", 4242).is_err());
+
+    super::super::host_fs::enroll_pid_in_cgroup_v2(&cg_work, "aspen-exec-1", 4242).expect("enroll pid");
+    assert_eq!(std::fs::read_to_string(leaf.join("cgroup.procs")).expect("read procs"), "4242\n");
+
+    #[cfg(unix)]
+    {
+        let victim = base.join("victim.procs");
+        std::fs::write(&victim, b"PROTECTED").expect("write victim");
+        let sym_leaf = super::super::host_fs::materialize_cgroup_v2(&cg_work, "aspen-exec-sym", None, None)
+            .expect("materialize sym leaf");
+        std::os::unix::fs::symlink(&victim, sym_leaf.join("cgroup.procs")).expect("symlink procs");
+        assert!(super::super::host_fs::validate_cgroup_v2_leaf(&cg_work, "aspen-exec-sym").is_err());
+        assert!(super::super::host_fs::enroll_pid_in_cgroup_v2(&cg_work, "aspen-exec-sym", 4242).is_err());
+        assert_eq!(std::fs::read(&victim).expect("victim untouched"), b"PROTECTED");
+    }
+
+    // 4. Ledger deductions reflect active host RAM + CPU reservations and clear on release.
+    let mut ledger = super::super::ComputeReservationLedger::new();
+    let alloc = molten_core::compute_capacity::Allocation {
+        schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
+        id: String::from("alloc-deduct-1"),
+        host_id: String::from("node-a"),
+        host_incarnation: String::from("inc-1"),
+        device_incarnation: String::from("dev-1"),
+        offer_revision: 1,
+        topology_generation: 1,
+        charge_cursor: 1,
+        charge_at: 100,
+        valid_until: 200,
+        authority_ids: vec![String::from("authority:node-a")],
+        view_id: String::from("view:host-cpu-ram"),
+        granularity: molten_core::compute_capacity::Granularity::Partition,
+        consumer_id: String::from("tester"),
+        operation_id: String::from("op-1"),
+        attempt_id: String::from("attempt-1"),
+        owner_generation: 1,
+        grant_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000001"),
+        claims: vec![molten_core::compute_capacity::Claim {
+            pool_id: String::from("pool:host-ram"),
+            quantity: 3 * 1_024 * 1_024 + 1,
+        }],
+        serving_allocation_id: None,
+        kind: molten_core::compute_capacity::AllocationKind::Execution,
+        status: molten_core::compute_capacity::ReservationStatus::Active,
+        enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
+        activation_backend_ref: Some(String::from("ref-1")),
+    };
+    ledger.record_reservation(alloc).expect("record");
+    let deductions = ledger.host_reservation_deductions("node-a");
+    assert_eq!(deductions.reserved_cpu_cores, 1);
+    assert_eq!(deductions.reserved_memory_mib, 4);
+    assert_eq!(ledger.active_allocation_ids("node-a"), vec![String::from("alloc-deduct-1")]);
+    assert_eq!(ledger.host_reservation_deductions("other-host"), super::super::HostReservationDeductions::default());
+
+    let _ = ledger.remove_reservation("alloc-deduct-1");
+    assert_eq!(ledger.host_reservation_deductions("node-a"), super::super::HostReservationDeductions::default());
+
+    std::fs::remove_dir_all(&base).expect("cleanup test base");
+}

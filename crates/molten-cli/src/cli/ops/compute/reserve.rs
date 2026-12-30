@@ -133,6 +133,7 @@ fn persist_reservation_ledger(
     mut existing_live: Vec<super::book::PersistedReservation>,
     allocation: &molten::compute_capacity::Allocation,
     backend_ref: &str,
+    plan: &molten::compute_capacity::ReservationIsolationPlan,
 ) -> molten::failures::Result<()> {
     if !existing_live.iter().any(|r| r.allocation_id == allocation.id) {
         if existing_live.len() >= molten::compute_capacity::MAX_ITEMS {
@@ -148,6 +149,8 @@ fn persist_reservation_ledger(
             operation_id: allocation.operation_id.clone(),
             valid_until: allocation.valid_until,
             backend_ref: String::from(backend_ref),
+            cgroup_name: Some(plan.cgroup_name.clone()),
+            env_vars: plan.env_vars.clone(),
             claims: allocation
                 .claims
                 .iter()
@@ -229,7 +232,7 @@ pub(super) fn run_reserve(args: &super::input::ComputeReserveArgs) -> molten::fa
     let (evidence, plan) =
         replay_and_activate_reservation(&probed, &existing_live, &allocation, args.cgroup_root.as_deref())?;
     if let Some(state_root) = args.state_root.as_deref() {
-        persist_reservation_ledger(state_root, existing_live, &allocation, &evidence.backend_ref)?;
+        persist_reservation_ledger(state_root, existing_live, &allocation, &evidence.backend_ref, &plan)?;
     }
     print_reserve_output(&evidence, &plan, allocation.valid_until, args.json)
 }

@@ -4,6 +4,7 @@ mod probes;
 mod sysfs;
 
 pub use self::sysfs::collect_live_host_snapshot;
+pub use self::sysfs::collect_live_host_snapshot_with_work_root;
 
 /// Hard cap on logical CPUs scanned from `/sys/devices/system/cpu`.
 pub const MAX_SCANNED_CPUS: usize = 256;
@@ -105,4 +106,6 @@ pub struct HostSysfsSnapshot {
     pub video_devices: Vec<VideoDeviceSnapshot>,
     pub net_links: Vec<NetLinkSnapshot>,
     pub infiniband_devices: Vec<InfinibandDeviceSnapshot>,
+    pub free_storage_mib: Option<u64>,
+    pub cgroup_v2_delegated: bool,
 }

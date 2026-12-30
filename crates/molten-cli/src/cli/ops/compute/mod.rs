@@ -1,6 +1,7 @@
-//! Operator commands for live hardware compute offers, durable reservations, periodic offer
-//! serving, and strictly read-only compute capacity inspection (`molten compute offers`,
-//! `molten compute reserve`, `molten compute serve`, `molten compute top`).
+//! Operator commands for live hardware compute offers, durable reservations, lease-scoped
+//! execution, immediate release, periodic offer serving, and strictly read-only compute capacity
+//! inspection (`molten compute offers`, `molten compute reserve`, `molten compute exec`,
+//! `molten compute release`, `molten compute serve`, `molten compute top`).
 
 #[path = "ledger.rs"]
 mod book;
@@ -8,10 +9,12 @@ mod book;
 mod claim;
 #[path = "serve.rs"]
 mod daemon;
+mod exec;
 #[path = "render.rs"]
 mod format;
 #[path = "args.rs"]
 pub(crate) mod input;
+mod release;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -19,10 +22,12 @@ mod tests;
 pub use self::book::PersistedReservation;
 pub use self::book::load_live_reservations_readonly;
 pub use self::daemon::ComputeServeSummary;
+pub use self::exec::ComputeExecReceipt;
 pub use self::format::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use self::format::render_compute_top;
 pub use self::format::render_offers_json;
 pub use self::format::render_offers_text;
+pub use self::release::ComputeReleaseReceipt;
 
 /// Maximum allowed reservation lease TTL via operator CLI (24 hours).
 pub const MAX_RESERVATION_TTL_SECS: u64 = 86_400;
@@ -33,6 +38,8 @@ pub(crate) fn run(command: input::ComputeCommand) -> molten::failures::Result<()
     match command {
         input::ComputeCommand::Offers(args) => run_offers(&args),
         input::ComputeCommand::Reserve(args) => self::claim::run_reserve(&args),
+        input::ComputeCommand::Exec(args) => self::exec::run_exec(&args),
+        input::ComputeCommand::Release(args) => self::release::run_release(&args),
         input::ComputeCommand::Serve(args) => daemon::run_serve(&args),
         input::ComputeCommand::Top(args) => run_top(&args),
     }
@@ -65,6 +72,8 @@ fn run_offers(args: &self::input::ComputeOffersArgs) -> molten::failures::Result
             let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
             let rendered = molten::compute_capacity::to_fleet_gres_offer_json(
                 &probed.inventory,
+                &probed.offer.views,
+                molten_node_host::compute_agent::HostReservationDeductions::default(),
                 probed.offer.revision,
                 probed.offer.topology_generation,
                 observed_at_ms,

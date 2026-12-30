@@ -16,6 +16,7 @@ mod io;
 mod lanes;
 mod listen;
 mod proxy;
+mod quic;
 
 #[cfg(test)]
 mod tests;

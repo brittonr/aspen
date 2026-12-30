@@ -36,18 +36,18 @@ impl ClusterKey {
 
     /// Deterministically derive a node's Ed25519 Iroh `SecretKey` from `(cluster_key, node_id)`.
     #[must_use]
-    pub fn derive_iroh_secret_key(&self, node_id: &str) -> iroh::SecretKey {
+    pub fn derive_iroh_secret_key(&self, node_id: &str) -> iroh_base::SecretKey {
         let mut hasher = blake3::Hasher::new_derive_key(IROH_KEY_DOMAIN);
         hasher.update(&self.0);
         hasher.update(b"\0");
         hasher.update(node_id.as_bytes());
         let bytes = *hasher.finalize().as_bytes();
-        iroh::SecretKey::from_bytes(&bytes)
+        iroh_base::SecretKey::from_bytes(&bytes)
     }
 
-    /// Deterministically derive a peer's public `iroh::EndpointId`.
+    /// Deterministically derive a peer's public `iroh_base::PublicKey` (`iroh::EndpointId`).
     #[must_use]
-    pub fn derive_iroh_endpoint_id(&self, node_id: &str) -> iroh::EndpointId {
+    pub fn derive_iroh_endpoint_id(&self, node_id: &str) -> iroh_base::PublicKey {
         self.derive_iroh_secret_key(node_id).public()
     }
 

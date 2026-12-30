@@ -5,6 +5,10 @@ pub(crate) enum ComputeCommand {
     Offers(ComputeOffersArgs),
     /// Reserve host compute capacity and compute a fail-closed isolation plan.
     Reserve(ComputeReserveArgs),
+    /// Execute a bounded command inside an active compute reservation lease.
+    Exec(ComputeExecArgs),
+    /// Immediately release an active compute reservation lease and tear down its cgroup.
+    Release(ComputeReleaseArgs),
     /// Periodically probe live host hardware and atomically emit Kiln-compatible offer JSON.
     Serve(super::daemon::ComputeServeArgs),
     /// Strictly read-only live compute capacity and accelerator dashboard.
@@ -66,6 +70,49 @@ pub(crate) struct ComputeReserveArgs {
     #[arg(long)]
     pub(crate) host_id: Option<String>,
     /// Emit structured JSON instead of human-readable output.
+    #[arg(long)]
+    pub(crate) json: bool,
+}
+
+/// CLI arguments for `molten compute exec`.
+#[derive(Debug, clap::Args)]
+pub(crate) struct ComputeExecArgs {
+    /// Active reservation allocation identifier (`--lease <ALLOCATION_ID>`).
+    #[arg(long)]
+    pub(crate) lease: String,
+    /// Node state directory containing `compute-reservations.json`.
+    #[arg(long)]
+    pub(crate) state_root: std::path::PathBuf,
+    /// Optional cgroup v2 root directory for symlink-safe child process enrollment.
+    #[arg(long)]
+    pub(crate) cgroup_root: Option<std::path::PathBuf>,
+    /// Optional logical host identifier override.
+    #[arg(long)]
+    pub(crate) host_id: Option<String>,
+    /// Emit structured JSON receipt to stdout instead of human-readable output.
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// Command and arguments to execute under lease isolation (`-- <cmd> [args...]`).
+    #[arg(last = true, required = true)]
+    pub(crate) command: Vec<String>,
+}
+
+/// CLI arguments for `molten compute release`.
+#[derive(Debug, clap::Args)]
+pub(crate) struct ComputeReleaseArgs {
+    /// Active reservation allocation identifier (`--lease <ALLOCATION_ID>`).
+    #[arg(long)]
+    pub(crate) lease: String,
+    /// Node state directory containing `compute-reservations.json`.
+    #[arg(long)]
+    pub(crate) state_root: std::path::PathBuf,
+    /// Optional cgroup v2 root directory for symlink-safe leaf teardown.
+    #[arg(long)]
+    pub(crate) cgroup_root: Option<std::path::PathBuf>,
+    /// Optional logical host identifier override.
+    #[arg(long)]
+    pub(crate) host_id: Option<String>,
+    /// Emit structured JSON receipt instead of human-readable output.
     #[arg(long)]
     pub(crate) json: bool,
 }

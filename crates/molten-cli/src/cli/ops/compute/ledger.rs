@@ -17,6 +17,10 @@ pub struct PersistedReservation {
     pub operation_id: String,
     pub valid_until: u64,
     pub backend_ref: String,
+    #[serde(default)]
+    pub cgroup_name: Option<String>,
+    #[serde(default)]
+    pub env_vars: std::collections::BTreeMap<String, String>,
     pub(super) claims: Vec<PersistedClaim>,
 }
 

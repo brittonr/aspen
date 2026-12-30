@@ -117,7 +117,10 @@ impl ServeRuntime {
             molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
         let mut probe_config = molten::compute_capacity::ProbeConfig::new(resolved_authority);
         probe_config.offer_ttl_ticks = offer_ttl_secs;
-        let probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
+        let mut probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
+        if let Some(state_root) = args.state_root.as_ref() {
+            probe = probe.with_work_root(state_root.clone());
+        }
         let agent =
             molten_node_host::compute_agent::ComputeAgent::new(molten_node_host::compute_agent::ComputeAgentConfig {
                 host_id: resolved_host,
@@ -154,6 +157,16 @@ impl ServeRuntime {
         })?;
         if let Some(state_root) = args.state_root.as_deref() {
             let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
+            let live_ids: std::collections::BTreeSet<&str> = live_reservations
+                .iter()
+                .filter(|rec| rec.host_id == probed.offer.host_id)
+                .map(|rec| rec.allocation_id.as_str())
+                .collect();
+            for existing_id in self.agent.ledger().active_allocation_ids(&probed.offer.host_id) {
+                if !live_ids.contains(existing_id.as_str()) {
+                    let _ = self.agent.ledger_mut().remove_reservation(&existing_id);
+                }
+            }
             for rec in &live_reservations {
                 if rec.host_id == probed.offer.host_id {
                     let alloc = super::book::persisted_to_allocation(rec, &probed);
@@ -163,8 +176,11 @@ impl ServeRuntime {
             let _ = self.agent.ledger_mut().reap_expired(probed.offer.observed_at);
         }
 
+        let deductions = self.agent.ledger().host_reservation_deductions(&probed.offer.host_id);
         let fleet_offer = molten::compute_capacity::project_fleet_gres_offer(
             &probed.inventory,
+            &probed.offer.views,
+            deductions,
             probed.offer.revision,
             probed.offer.topology_generation,
             observed_at_ms,

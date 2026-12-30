@@ -31,13 +31,15 @@ pub(super) fn encode_preserves(inv: &super::HostAcceleratorInventory) -> Result<
         molten_preserves_shell::sequence(inv.interconnects.iter().map(encode_link).collect()),
         molten_preserves_shell::sequence(inv.display_outputs.iter().map(encode_display).collect()),
         molten_preserves_shell::sequence(inv.hardware_encoders.iter().map(encode_encoder).collect()),
+        molten_preserves_shell::u64_value(inv.free_storage_mib),
+        molten_preserves_shell::bool_value(inv.cgroup_v2_delegated),
     ]);
     let reference = molten_preserves_shell::canonical_hash(&value)?;
     Ok(crate::canonical::Record { value, reference })
 }
 
 pub(super) fn decode_preserves(value: &preserves::IOValue) -> Result<super::HostAcceleratorInventory> {
-    let f = molten_preserves_shell::simple_record_fields(value.as_ref().into(), INVENTORY_RECORD, 9)?;
+    let f = molten_preserves_shell::simple_record_fields(value.as_ref().into(), INVENTORY_RECORD, 11)?;
     Ok(super::HostAcceleratorInventory {
         schema: text(&f[0], "inventory schema")?,
         host_id: text(&f[1], "host_id")?,
@@ -48,6 +50,8 @@ pub(super) fn decode_preserves(value: &preserves::IOValue) -> Result<super::Host
         interconnects: seq(&f[6], "interconnects", decode_link)?,
         display_outputs: seq(&f[7], "display_outputs", decode_display)?,
         hardware_encoders: seq(&f[8], "hardware_encoders", decode_encoder)?,
+        free_storage_mib: num_u64(&f[9], "free_storage_mib")?,
+        cgroup_v2_delegated: boolean(&f[10], "cgroup_v2_delegated")?,
     })
 }
 

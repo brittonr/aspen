@@ -81,9 +81,23 @@ fn assert_projected_accelerators_and_links(parsed: &serde_json::Value) {
 fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
     assert_wire_enum_tags();
 
-    let snap = hybrid_fleet_snapshot();
+    let mut snap = hybrid_fleet_snapshot();
+    snap.free_storage_mib = Some(123_456);
+    snap.cgroup_v2_delegated = true;
     let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:fleet"), 3, 1_700_000_000).expect("probe");
-    let json = to_fleet_gres_offer_json(&probed.inventory, 3, 2, 1_700_000_000_123).expect("fleet gres json");
+    assert_eq!(probed.inventory.free_storage_mib, 123_456);
+    assert!(probed.inventory.cgroup_v2_delegated);
+    let pres = probed.inventory.to_preserves().expect("encode preserves");
+    let decoded = HostAcceleratorInventory::from_preserves(&pres.value).expect("decode preserves");
+    assert_eq!(decoded.free_storage_mib, 123_456);
+    assert!(decoded.cgroup_v2_delegated);
+
+    let deductions = molten_node_host::compute_agent::HostReservationDeductions {
+        reserved_cpu_cores: 2,
+        reserved_memory_mib: 1_024,
+    };
+    let json = to_fleet_gres_offer_json(&probed.inventory, &probed.offer.views, deductions, 3, 2, 1_700_000_000_123)
+        .expect("fleet gres json");
     assert!(json.len() <= MAX_FLEET_OFFER_BYTES);
 
     let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
@@ -95,10 +109,16 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
         "revision",
         "topology_generation",
         "observed_at_ms",
+        "free_cpu_cores",
+        "free_memory_mib",
+        "total_memory_mib",
+        "free_storage_mib",
+        "cgroup_v2_delegated",
         "accelerators",
         "warm_model_digests",
         "kv_cache_prefixes",
         "peer_links",
+        "views",
     ]
     .into_iter()
     .collect();
@@ -108,6 +128,28 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
     assert_eq!(parsed["revision"], 3);
     assert_eq!(parsed["topology_generation"], 2);
     assert_eq!(parsed["observed_at_ms"], 1_700_000_000_123_u64);
+    assert_eq!(
+        parsed["free_cpu_cores"],
+        u64::from(probed.inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores))
+    );
+    let expected_total_mib = probed.inventory.memory.total_bytes / (1_024 * 1_024);
+    let expected_base_free_mib = (probed.inventory.memory.available_bytes / (1_024 * 1_024)).min(expected_total_mib);
+    assert_eq!(parsed["total_memory_mib"], expected_total_mib);
+    assert_eq!(parsed["free_memory_mib"], expected_base_free_mib.saturating_sub(deductions.reserved_memory_mib));
+    assert_eq!(parsed["free_storage_mib"], 123_456);
+    assert_eq!(parsed["cgroup_v2_delegated"], true);
+
+    let views = parsed["views"].as_array().expect("views array");
+    assert!(!views.is_empty());
+    assert!(views.iter().any(|v| v["id"] == "view:host-cpu-ram" && v["granularity"] == "partition"));
+    let expected_view_keys: std::collections::BTreeSet<&str> =
+        ["id", "granularity", "backing_pools", "is_grouping_enforced"].into_iter().collect();
+    for view in views {
+        let obj = view.as_object().expect("view object");
+        let actual: std::collections::BTreeSet<&str> = obj.keys().map(String::as_str).collect();
+        assert_eq!(actual, expected_view_keys);
+        assert!(!view["backing_pools"].as_array().expect("backing_pools").is_empty());
+    }
 
     assert_projected_accelerators_and_links(&parsed);
 }
@@ -120,6 +162,11 @@ fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
         revision: 1,
         topology_generation: 1,
         observed_at_ms: 1_000,
+        free_cpu_cores: 16,
+        free_memory_mib: 32_768,
+        total_memory_mib: 65_536,
+        free_storage_mib: 100_000,
+        cgroup_v2_delegated: true,
         accelerators: vec![FleetAcceleratorGresDescriptor {
             device_id: String::from("gpu-0"),
             kind: FleetAcceleratorKind::AmdRocmGpu,
@@ -140,6 +187,12 @@ fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
             bandwidth_gbps: 40,
             healthy: true,
         }],
+        views: vec![FleetComputeViewSummary {
+            id: String::from("view:host-cpu-ram"),
+            granularity: String::from("partition"),
+            backing_pools: vec![String::from("pool:host-ram")],
+            is_grouping_enforced: true,
+        }],
     };
     let bytes = offer.to_bounded_json_bytes().expect("valid offer");
     let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
@@ -156,6 +209,37 @@ fn fleet_gres_offer_validation_fails_closed_on_invalid_bounds() {
     let mut bad_digest = offer.clone();
     bad_digest.warm_model_digests.insert(String::from("not-hex"));
     assert!(bad_digest.validate().is_err());
+
+    let mut bad_free_mem = offer.clone();
+    bad_free_mem.free_memory_mib = bad_free_mem.total_memory_mib + 1;
+    assert!(bad_free_mem.validate().is_err());
+
+    let mut bad_total_mem = offer.clone();
+    bad_total_mem.total_memory_mib = MAX_FLEET_VRAM_MIB + 1;
+    assert!(bad_total_mem.validate().is_err());
+
+    let mut bad_granularity = offer.clone();
+    bad_granularity.views[0].granularity = String::from("bogus");
+    assert!(bad_granularity.validate().is_err());
+
+    let mut bad_empty_pools = offer.clone();
+    bad_empty_pools.views[0].backing_pools.clear();
+    assert!(bad_empty_pools.validate().is_err());
+
+    let mut bad_dup_view = offer.clone();
+    bad_dup_view.views.push(bad_dup_view.views[0].clone());
+    assert!(bad_dup_view.validate().is_err());
+
+    let mut bad_too_many_views = offer.clone();
+    bad_too_many_views.views = (0..=MAX_FLEET_ACCELERATORS)
+        .map(|idx| FleetComputeViewSummary {
+            id: format!("view:v-{idx}"),
+            granularity: String::from("chip"),
+            backing_pools: vec![format!("pool:p-{idx}")],
+            is_grouping_enforced: true,
+        })
+        .collect();
+    assert!(bad_too_many_views.validate().is_err());
 
     offer.accelerators[0].vram_used_mib = 32_768;
     assert!(offer.validate().is_err());

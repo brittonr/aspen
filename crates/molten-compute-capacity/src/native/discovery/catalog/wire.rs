@@ -19,8 +19,20 @@ impl super::FleetComputeOfferV1 {
         if self.revision == 0 || self.topology_generation == 0 {
             return Err(invalid("fleet compute offer revision and topology_generation must be non-zero"));
         }
+        if self.total_memory_mib > super::MAX_FLEET_VRAM_MIB {
+            return Err(invalid("fleet compute offer total_memory_mib exceeds MAX_FLEET_VRAM_MIB"));
+        }
+        if self.free_memory_mib > self.total_memory_mib {
+            return Err(invalid("fleet compute offer free_memory_mib exceeds total_memory_mib"));
+        }
+        if self.free_storage_mib > super::MAX_FLEET_VRAM_MIB {
+            return Err(invalid("fleet compute offer free_storage_mib exceeds MAX_FLEET_VRAM_MIB"));
+        }
         if self.accelerators.len() > super::MAX_FLEET_ACCELERATORS {
             return Err(invalid("fleet compute offer exceeds max accelerators per host"));
+        }
+        if self.views.len() > super::MAX_FLEET_ACCELERATORS {
+            return Err(invalid("fleet compute offer exceeds max views per host"));
         }
         if self.warm_model_digests.len() > super::MAX_FLEET_WARM_MODEL_DIGESTS {
             return Err(invalid("fleet compute offer exceeds max warm_model_digests"));
@@ -81,19 +93,48 @@ impl super::FleetComputeOfferV1 {
                 return Err(invalid("interconnect bandwidth_gbps out of bounds"));
             }
         }
+        let mut seen_views = std::collections::BTreeSet::new();
+        for view in &self.views {
+            if !is_bounded_text(&view.id, super::MAX_FLEET_TOKEN_BYTES) {
+                return Err(invalid("invalid view id in fleet compute offer"));
+            }
+            if !seen_views.insert(view.id.as_str()) {
+                return Err(invalid("duplicate view id in fleet compute offer"));
+            }
+            if !is_valid_granularity(&view.granularity) {
+                return Err(invalid("invalid view granularity in fleet compute offer"));
+            }
+            if view.backing_pools.is_empty() || view.backing_pools.len() > super::MAX_FLEET_ACCELERATORS {
+                return Err(invalid("view backing_pools count out of bounds"));
+            }
+            let mut seen_pools = std::collections::BTreeSet::new();
+            for pool_id in &view.backing_pools {
+                if !is_bounded_text(pool_id, super::MAX_FLEET_TOKEN_BYTES) {
+                    return Err(invalid("invalid view backing_pool id in fleet compute offer"));
+                }
+                if !seen_pools.insert(pool_id.as_str()) {
+                    return Err(invalid("duplicate view backing_pool id in fleet compute offer"));
+                }
+            }
+        }
         Ok(())
     }
 
     /// Render deterministic compact JSON strictly matching Kiln's `ComputeOfferV1` wire schema.
     #[must_use]
     pub fn to_json_string(&self) -> String {
-        let mut out = crate::live_probe::codec::JsonBuffer::with_capacity(512);
+        let mut out = crate::live_probe::codec::JsonBuffer::with_capacity(768);
         out.push('{');
         out.push_kv_str("schema", &self.schema, true);
         out.push_kv_str("host_id", &self.host_id, false);
         out.push_kv_u64("revision", self.revision, false);
         out.push_kv_u64("topology_generation", self.topology_generation, false);
         out.push_kv_u64("observed_at_ms", self.observed_at_ms, false);
+        out.push_kv_u64("free_cpu_cores", u64::from(self.free_cpu_cores), false);
+        out.push_kv_u64("free_memory_mib", self.free_memory_mib, false);
+        out.push_kv_u64("total_memory_mib", self.total_memory_mib, false);
+        out.push_kv_u64("free_storage_mib", self.free_storage_mib, false);
+        out.push_kv_bool("cgroup_v2_delegated", self.cgroup_v2_delegated, false);
 
         out.push_str(",\"accelerators\":[");
         for (idx, accel) in self.accelerators.iter().enumerate() {
@@ -151,6 +192,29 @@ impl super::FleetComputeOfferV1 {
             out.push_kv_bool("healthy", link.healthy, false);
             out.push('}');
         }
+        out.push(']');
+
+        out.push_str(",\"views\":[");
+        for (idx, view) in self.views.iter().enumerate() {
+            if idx > 0 {
+                out.push(',');
+            }
+            out.push('{');
+            out.push_kv_str("id", &view.id, true);
+            out.push_kv_str("granularity", &view.granularity, false);
+            out.push_str(",\"backing_pools\":[");
+            for (pidx, pool_id) in view.backing_pools.iter().enumerate() {
+                if pidx > 0 {
+                    out.push(',');
+                }
+                out.push('"');
+                out.push_escaped(pool_id);
+                out.push('"');
+            }
+            out.push(']');
+            out.push_kv_bool("is_grouping_enforced", view.is_grouping_enforced, false);
+            out.push('}');
+        }
         out.push_str("]}");
         out.into_string()
     }
@@ -177,6 +241,10 @@ impl super::FleetComputeOfferV1 {
 
 fn is_bounded_text(value: &str, max_bytes: usize) -> bool {
     !value.is_empty() && value.len() <= max_bytes && !value.chars().any(char::is_control)
+}
+
+fn is_valid_granularity(value: &str) -> bool {
+    matches!(value, "chip" | "mmio-bundle" | "tray" | "mesh" | "partition" | "alias")
 }
 
 fn is_valid_bao_digest(value: &str) -> bool {

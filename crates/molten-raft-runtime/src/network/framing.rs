@@ -25,7 +25,7 @@ pub fn verify_compact_digest_ack(payload: &[u8], ack: &[u8]) -> Result<(), crate
 }
 
 pub(super) async fn write_uni_frame(
-    conn: &iroh::endpoint::Connection,
+    conn: &super::quic::QuicConnection,
     bytes: &[u8],
     timeout: std::time::Duration,
 ) -> Result<(), ()> {
@@ -34,7 +34,7 @@ pub(super) async fn write_uni_frame(
 }
 
 pub(super) async fn send_bi_with_digest_ack(
-    conn: &iroh::endpoint::Connection,
+    conn: &super::quic::QuicConnection,
     bytes: &[u8],
     timeout: std::time::Duration,
     counters: &super::TransportCounters,
@@ -61,7 +61,7 @@ pub(super) async fn send_bi_with_digest_ack(
 }
 
 pub(super) async fn write_framed(
-    send: &mut iroh::endpoint::SendStream,
+    send: &mut super::quic::QuicSendStream,
     payload: &[u8],
     timeout: std::time::Duration,
 ) -> Result<(), ()> {
@@ -73,14 +73,14 @@ pub(super) async fn write_framed(
 }
 
 pub(super) async fn read_framed(
-    recv: &mut iroh::endpoint::RecvStream,
+    recv: &mut super::quic::QuicRecvStream,
     timeout: std::time::Duration,
 ) -> Result<Vec<u8>, ()> {
     read_framed_bounded(recv, crate::protocol::MAX_FRAME_BYTES, timeout).await
 }
 
 pub(super) async fn read_framed_bounded(
-    recv: &mut iroh::endpoint::RecvStream,
+    recv: &mut super::quic::QuicRecvStream,
     max_bytes: usize,
     timeout: std::time::Duration,
 ) -> Result<Vec<u8>, ()> {

@@ -43,6 +43,7 @@ impl MeshRelayPolicy {
     }
 
     /// Validate this policy and parse its `iroh::RelayUrl` list fail-closed.
+    #[cfg(feature = "iroh-relay")]
     pub fn validate(&self) -> Result<Vec<iroh::RelayUrl>, crate::member::RuntimeError> {
         match self {
             Self::Disabled => Ok(Vec::new()),
@@ -66,6 +67,7 @@ impl MeshRelayPolicy {
     }
 
     /// Resolve this policy into an [`iroh::RelayMode`], failing closed on any invalid URL.
+    #[cfg(feature = "iroh-relay")]
     pub fn to_iroh_relay_mode(&self) -> Result<iroh::RelayMode, crate::member::RuntimeError> {
         match self {
             Self::Disabled => Ok(iroh::RelayMode::Disabled),

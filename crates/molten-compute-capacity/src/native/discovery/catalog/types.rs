@@ -127,6 +127,18 @@ pub struct FleetAcceleratorGresDescriptor {
     pub generation_epoch: u64,
 }
 
+/// Compact advertised view summary projected from `molten_core::compute_capacity::View`.
+#[derive(Debug)]
+#[derive(Clone)]
+#[derive(PartialEq)]
+#[derive(Eq)]
+pub struct FleetComputeViewSummary {
+    pub id: String,
+    pub granularity: String,
+    pub backing_pools: Vec<String>,
+    pub is_grouping_enforced: bool,
+}
+
 /// Kiln-compatible `molten.compute.offer.v1` host GRES offer projection.
 #[derive(Debug)]
 #[derive(Clone)]
@@ -138,8 +150,14 @@ pub struct FleetComputeOfferV1 {
     pub revision: u64,
     pub topology_generation: u64,
     pub observed_at_ms: u64,
+    pub free_cpu_cores: u32,
+    pub free_memory_mib: u64,
+    pub total_memory_mib: u64,
+    pub free_storage_mib: u64,
+    pub cgroup_v2_delegated: bool,
     pub accelerators: Vec<FleetAcceleratorGresDescriptor>,
     pub warm_model_digests: std::collections::BTreeSet<String>,
     pub kv_cache_prefixes: std::collections::BTreeSet<String>,
     pub peer_links: Vec<FleetInterconnectLink>,
+    pub views: Vec<FleetComputeViewSummary>,
 }

@@ -16,6 +16,7 @@ pub use render::to_fleet_gres_offer_json;
 pub use types::FleetAcceleratorGresDescriptor;
 pub use types::FleetAcceleratorKind;
 pub use types::FleetComputeOfferV1;
+pub use types::FleetComputeViewSummary;
 pub use types::FleetHotplugState;
 pub use types::FleetInterconnectKind;
 pub use types::FleetInterconnectLink;

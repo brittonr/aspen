@@ -74,7 +74,7 @@ impl PeerPoolLimits {
 }
 
 struct PooledPeerEntry {
-    connection: iroh::endpoint::Connection,
+    connection: super::quic::QuicConnection,
     streams_used: u64,
     last_touch_seq: u64,
 }
@@ -82,7 +82,7 @@ struct PooledPeerEntry {
 /// Bounded persistent QUIC peer connection cache (`molten/mesh-pool/2`).
 pub struct PeerConnectionPool {
     limits: PeerPoolLimits,
-    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh::EndpointId, PooledPeerEntry>>,
+    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh_base::PublicKey, PooledPeerEntry>>,
     touch_seq: std::sync::atomic::AtomicU64,
     counters: std::sync::Arc<TransportCounters>,
 }
@@ -104,20 +104,18 @@ impl PeerConnectionPool {
 
     /// Acquire a live cached connection or dial a fresh one over `alpn`, returning `(conn,
     /// was_reused)`.
-    pub async fn acquire(
+    pub(super) async fn acquire(
         &self,
-        endpoint: &iroh::Endpoint,
-        peer_addr: &iroh::EndpointAddr,
+        endpoint: &super::quic::QuicEndpoint,
+        peer_addr: &super::quic::PeerEndpointAddr,
         alpn: &[u8],
         connect_timeout: std::time::Duration,
-    ) -> Result<(iroh::endpoint::Connection, bool), crate::member::RuntimeError> {
+    ) -> Result<(super::quic::QuicConnection, bool), crate::member::RuntimeError> {
         let mut has_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
             if let Some(entry) = cache.get_mut(&peer_addr.id) {
-                if entry.connection.close_reason().is_none()
-                    && entry.streams_used < self.limits.max_streams_per_connection
-                {
+                if !entry.connection.is_closed() && entry.streams_used < self.limits.max_streams_per_connection {
                     entry.streams_used = entry.streams_used.saturating_add(1);
                     entry.last_touch_seq =
                         self.touch_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
@@ -125,7 +123,7 @@ impl PeerConnectionPool {
                     return Ok((entry.connection.clone(), true));
                 }
                 if let Some(stale) = cache.remove(&peer_addr.id) {
-                    stale.connection.close(0u8.into(), b"mesh-pool-rotated");
+                    stale.connection.close(0, b"mesh-pool-rotated");
                 }
                 self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 has_replaced_stale = true;
@@ -133,8 +131,8 @@ impl PeerConnectionPool {
         }
 
         let conn = connect_peer(endpoint, peer_addr, alpn, connect_timeout).await?;
-        if conn.remote_id() != peer_addr.id {
-            conn.close(1u8.into(), b"unauthenticated-peer");
+        if conn.remote_id() != Some(peer_addr.id) {
+            conn.close(1, b"unauthenticated-peer");
             self.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             return Err(crate::member::RuntimeError::Unauthenticated(
                 "peer remote_id mismatch during pooled dial".to_owned(),
@@ -156,7 +154,7 @@ impl PeerConnectionPool {
                         cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
                     if let Some(evict_id) = oldest {
                         if let Some(evicted) = cache.remove(&evict_id) {
-                            evicted.connection.close(0u8.into(), b"mesh-pool-capacity-evict");
+                            evicted.connection.close(0, b"mesh-pool-capacity-evict");
                         }
                         self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     } else {
@@ -169,7 +167,7 @@ impl PeerConnectionPool {
                 streams_used: 1,
                 last_touch_seq: seq,
             }) {
-                previous.connection.close(0u8.into(), b"mesh-pool-replaced");
+                previous.connection.close(0, b"mesh-pool-replaced");
                 self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
@@ -178,22 +176,26 @@ impl PeerConnectionPool {
     }
 
     /// Evict the cached connection for `peer_id` if it matches `broken`.
-    pub async fn invalidate_if_same(&self, peer_id: &iroh::EndpointId, broken: &iroh::endpoint::Connection) {
+    pub(super) async fn invalidate_if_same(
+        &self,
+        peer_id: &iroh_base::PublicKey,
+        broken: &super::quic::QuicConnection,
+    ) {
         let mut cache = self.cache.lock().await;
         if let Some(entry) = cache.get(peer_id)
             && entry.connection.stable_id() == broken.stable_id()
             && let Some(removed) = cache.remove(peer_id)
         {
-            removed.connection.close(0u8.into(), b"mesh-pool-broken");
+            removed.connection.close(0, b"mesh-pool-broken");
             self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
     /// Evict a cached peer connection unconditionally.
-    pub async fn evict_peer(&self, peer_id: &iroh::EndpointId) -> bool {
+    pub async fn evict_peer(&self, peer_id: &iroh_base::PublicKey) -> bool {
         let mut cache = self.cache.lock().await;
         if let Some(removed) = cache.remove(peer_id) {
-            removed.connection.close(0u8.into(), b"mesh-pool-evicted");
+            removed.connection.close(0, b"mesh-pool-evicted");
             self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             true
         } else {
@@ -209,7 +211,7 @@ impl PeerConnectionPool {
         };
         let mut count = 0_u64;
         for entry in drained {
-            entry.connection.close(0u8.into(), b"mesh-pool-cleared");
+            entry.connection.close(0, b"mesh-pool-cleared");
             count = count.saturating_add(1);
         }
         if count > 0 {
@@ -229,13 +231,12 @@ impl PeerConnectionPool {
 }
 
 async fn connect_peer(
-    endpoint: &iroh::Endpoint,
-    peer_addr: &iroh::EndpointAddr,
+    endpoint: &super::quic::QuicEndpoint,
+    peer_addr: &super::quic::PeerEndpointAddr,
     alpn: &[u8],
     timeout: std::time::Duration,
-) -> Result<iroh::endpoint::Connection, crate::member::RuntimeError> {
-    tokio::time::timeout(timeout, endpoint.connect(peer_addr.clone(), alpn))
+) -> Result<super::quic::QuicConnection, crate::member::RuntimeError> {
+    tokio::time::timeout(timeout, endpoint.connect(peer_addr, alpn))
         .await
         .map_err(|_| crate::member::RuntimeError::Timeout("timed out dialing peer".to_owned()))?
-        .map_err(|err| crate::member::RuntimeError::Transport(format!("dial peer failed: {err}")))
 }

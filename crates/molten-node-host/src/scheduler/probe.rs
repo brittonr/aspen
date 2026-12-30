@@ -164,6 +164,99 @@ pub fn read_symlink_basename(path: &std::path::Path) -> Option<String> {
     target.file_name()?.to_str().map(String::from)
 }
 
+/// Read available free storage in MiB for the filesystem backing `path` via `statvfs`.
+///
+/// Fails closed (returns `None`) if `path` is inaccessible or on non-Unix platforms.
+#[must_use]
+pub fn free_storage_mib(path: &std::path::Path) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        const BYTES_PER_MIB: u128 = 1_024 * 1_024;
+        let stat = rustix::fs::statvfs(path).ok()?;
+        let avail_blocks = u128::from(stat.f_bavail);
+        let block_bytes = u128::from(if stat.f_frsize > 0 { stat.f_frsize } else { stat.f_bsize });
+        let free_bytes = avail_blocks.checked_mul(block_bytes)?;
+        u64::try_from(free_bytes / BYTES_PER_MIB).ok()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Check whether the running host exposes a unified cgroup v2 hierarchy with a writable
+/// delegated subtree for the current process.
+///
+/// Fails closed (returns `false`) if `/sys/fs/cgroup` is not unified cgroup v2, `/proc/self/cgroup`
+/// is unreadable, any ancestor is a symlink, or the current cgroup subtree is not writable.
+#[must_use]
+pub fn is_cgroup_v2_delegated() -> bool {
+    let Some(self_cgroup) = read_bounded_text(std::path::Path::new("/proc/self/cgroup"), 4_096) else {
+        return false;
+    };
+    is_cgroup_v2_delegated_in(std::path::Path::new("/sys/fs/cgroup"), &self_cgroup)
+}
+
+/// Pure-testable helper verifying unified cgroup v2 delegation under `cgroup_root` using the
+/// contents of `/proc/self/cgroup`.
+#[must_use]
+pub fn is_cgroup_v2_delegated_in(cgroup_root: &std::path::Path, proc_self_cgroup: &str) -> bool {
+    use cap_fs_ext::OpenOptionsFollowExt as _;
+
+    if validate_no_symlink_ancestors(cgroup_root, "cgroup v2").is_err() {
+        return false;
+    }
+    let root_controllers = cgroup_root.join("cgroup.controllers");
+    let Some(controllers) = read_bounded_text(&root_controllers, 4_096) else {
+        return false;
+    };
+    if controllers.trim().is_empty() {
+        return false;
+    }
+
+    let Some(rel_raw) = proc_self_cgroup.lines().find_map(|line| line.strip_prefix("0::")) else {
+        return false;
+    };
+    let rel_trimmed = rel_raw.trim().trim_start_matches('/');
+    if rel_trimmed.bytes().any(|b| b == 0 || b.is_ascii_control()) {
+        return false;
+    }
+
+    let mut target_dir = cgroup_root.to_path_buf();
+    for segment in rel_trimmed.split('/').filter(|s| !s.is_empty()) {
+        if segment == "." || segment == ".." {
+            return false;
+        }
+        target_dir.push(segment);
+    }
+
+    if validate_no_symlink_ancestors(&target_dir, "cgroup v2").is_err() {
+        return false;
+    }
+    if read_bounded_text(&target_dir.join("cgroup.controllers"), 4_096).is_none() {
+        return false;
+    }
+    let Ok(dir) = cap_std::fs::Dir::open_ambient_dir(&target_dir, cap_std::ambient_authority()) else {
+        return false;
+    };
+
+    for control in ["cgroup.procs", "cgroup.subtree_control"] {
+        let Ok(meta) = dir.symlink_metadata(control) else {
+            return false;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return false;
+        }
+        let mut opts = cap_std::fs::OpenOptions::new();
+        opts.write(true).follow(cap_fs_ext::FollowSymlinks::No);
+        if dir.open_with(control, &opts).is_err() {
+            return false;
+        }
+    }
+    true
+}
+
 /// Verify that `base_dir` and every non-empty ancestor component on disk is a real directory
 /// and never a symlink.
 pub(crate) fn validate_no_symlink_ancestors(base_dir: &std::path::Path, label: &str) -> crate::error::Result<()> {

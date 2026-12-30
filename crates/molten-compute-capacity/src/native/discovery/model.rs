@@ -217,6 +217,8 @@ pub struct HostAcceleratorInventory {
     pub interconnects: Vec<InterconnectLink>,
     pub display_outputs: Vec<DisplayOutput>,
     pub hardware_encoders: Vec<HardwareEncoder>,
+    pub free_storage_mib: u64,
+    pub cgroup_v2_delegated: bool,
 }
 
 impl HostAcceleratorInventory {

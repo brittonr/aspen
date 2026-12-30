@@ -4,6 +4,34 @@
 use crate::ports::ComputeBackendPort;
 
 impl super::LiveComputeActuator {
+    /// Configure the optional cgroup v2 root used during subsequent activation or release calls.
+    pub fn set_cgroup_root(&mut self, cgroup_root: Option<std::path::PathBuf>) {
+        self.config.cgroup_root = cgroup_root;
+    }
+
+    /// Release an active reservation and return both its canonical [`BackendReleaseEvidence`] and
+    /// whether a materialized cgroup v2 leaf directory was removed on disk.
+    pub fn release_with_cgroup_status(
+        &mut self,
+        allocation: &molten_core::compute_capacity::Allocation,
+    ) -> Result<(molten_core::compute_capacity::BackendReleaseEvidence, bool), crate::ports::BackendIssue> {
+        if let Some(existing) = self.active.get(&allocation.id) {
+            if existing.allocation.owner_generation != allocation.owner_generation {
+                return Err(super::refused(format!(
+                    "release owner_generation {} does not match active generation {}",
+                    allocation.owner_generation, existing.allocation.owner_generation
+                )));
+            }
+            return self.teardown_active(&allocation.id, "explicit");
+        }
+        if let Some(retired) = self.retired_releases.get(&allocation.id)
+            && retired.owner_generation == allocation.owner_generation
+        {
+            return Ok((retired.clone(), false));
+        }
+        Err(super::refused(format!("unknown allocation {} for release", allocation.id)))
+    }
+
     /// Advance monotonic clock to `now_epoch` and automatically tear down every active reservation
     /// whose `valid_until <= now_epoch`, returning deterministic [`BackendReleaseEvidence`] only
     /// for reservations whose teardown succeeded.
@@ -31,7 +59,7 @@ impl super::LiveComputeActuator {
 
         let mut reaped = Vec::with_capacity(expired_ids.len());
         for id in expired_ids {
-            if let Ok(evidence) = self.teardown_active(&id, "expired") {
+            if let Ok((evidence, _removed)) = self.teardown_active(&id, "expired") {
                 reaped.push(evidence);
             }
         }
@@ -42,7 +70,7 @@ impl super::LiveComputeActuator {
         &mut self,
         allocation_id: &str,
         reason: &str,
-    ) -> Result<molten_core::compute_capacity::BackendReleaseEvidence, crate::ports::BackendIssue> {
+    ) -> Result<(molten_core::compute_capacity::BackendReleaseEvidence, bool), crate::ports::BackendIssue> {
         let cgroup_name = self
             .active
             .get(allocation_id)
@@ -50,14 +78,16 @@ impl super::LiveComputeActuator {
             .ok_or_else(|| super::refused(format!("unknown allocation {allocation_id} for teardown")))?;
 
         // Fail closed BEFORE mutating locks or accounting if cgroup v2 teardown fails.
-        if let Some(base) = &self.config.cgroup_root
-            && let Err(err) = molten_node_host::compute_agent::host_fs::teardown_cgroup_v2(base, &cgroup_name)
-        {
-            return Err(crate::ports::BackendIssue {
-                message: format!("failed to tear down cgroup v2 leaf {cgroup_name}: {err}"),
-                has_possible_effect: true,
-            });
-        }
+        let cgroup_removed = if let Some(base) = &self.config.cgroup_root {
+            molten_node_host::compute_agent::host_fs::teardown_cgroup_v2(base, &cgroup_name).map_err(|err| {
+                crate::ports::BackendIssue {
+                    message: format!("failed to tear down cgroup v2 leaf {cgroup_name}: {err}"),
+                    has_possible_effect: true,
+                }
+            })?
+        } else {
+            false
+        };
 
         let Some(rec) = self.active.remove(allocation_id) else {
             return Err(super::refused(format!("allocation {allocation_id} disappeared before teardown")));
@@ -86,7 +116,7 @@ impl super::LiveComputeActuator {
             enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
         };
         self.record_retired_release(rec.allocation.id, evidence.clone());
-        Ok(evidence)
+        Ok((evidence, cgroup_removed))
     }
 
     fn record_retired_release(
@@ -191,21 +221,7 @@ impl ComputeBackendPort for super::LiveComputeActuator {
         &mut self,
         allocation: &molten_core::compute_capacity::Allocation,
     ) -> Result<molten_core::compute_capacity::BackendReleaseEvidence, crate::ports::BackendIssue> {
-        if let Some(existing) = self.active.get(&allocation.id) {
-            if existing.allocation.owner_generation != allocation.owner_generation {
-                return Err(super::refused(format!(
-                    "release owner_generation {} does not match active generation {}",
-                    allocation.owner_generation, existing.allocation.owner_generation
-                )));
-            }
-            return self.teardown_active(&allocation.id, "explicit");
-        }
-        if let Some(retired) = self.retired_releases.get(&allocation.id)
-            && retired.owner_generation == allocation.owner_generation
-        {
-            return Ok(retired.clone());
-        }
-        Err(super::refused(format!("unknown allocation {} for release", allocation.id)))
+        self.release_with_cgroup_status(allocation).map(|(evidence, _removed)| evidence)
     }
 
     fn observe_activation(

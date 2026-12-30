@@ -33,6 +33,8 @@ mod cli_contract {
     pub(crate) use crate::app::ops::manifest::*;
 }
 pub use crate::app::engine::transform::admit_source_gate_trust_v2_from_root;
+pub use crate::app::ops::capacity::ComputeExecReceipt;
+pub use crate::app::ops::capacity::ComputeReleaseReceipt;
 pub use crate::app::ops::capacity::ComputeServeSummary;
 pub use crate::app::ops::capacity::MAX_COMPUTE_TOP_RENDER_BYTES;
 pub use crate::app::ops::capacity::PersistedReservation;

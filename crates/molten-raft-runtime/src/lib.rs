@@ -13,6 +13,9 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(not(any(feature = "iroh-relay", feature = "no-reqwest")))]
+compile_error!("molten-raft-runtime requires either feature `iroh-relay` or `no-reqwest`");
+
 #[path = "coordination/mod.rs"]
 mod control;
 pub mod coordination {
