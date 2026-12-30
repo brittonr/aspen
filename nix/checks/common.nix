@@ -928,7 +928,7 @@ let
         })
       );
     in
-    withCargoFeatureEnv (
+    (withCargoFeatureEnv (
       (workspace.test.workspaceMembers."molten".build).override (old: {
         buildTests = true;
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
@@ -1151,7 +1151,23 @@ let
               dependency
           ) old.dependencies;
       })
-    );
+    )).overrideAttrs (old: {
+      # Root Cargo.toml sets `autotests = false` and delegates the 8 CLI integration tests to
+      # `crates/molten-cli/Cargo.toml` (which owns `[[bin]] name = "molten"` and
+      # `CARGO_BIN_EXE_molten`). buildRustCrate globs `tests/*.rs` and `tests/*/main.rs`
+      # regardless of `autotests = false`, so exclude those 8 entrypoints from the root test build.
+      preBuild = (old.preBuild or "") + ''
+        rm -f \
+          tests/cliharness.rs \
+          tests/content_replication/main.rs \
+          tests/mantlecoordcli.rs \
+          tests/outside_in/main.rs \
+          tests/risingtidecli.rs \
+          tests/worldpromotioncli.rs \
+          tests/worldpromotiondenials.rs \
+          tests/worldsnapshot.rs
+      '';
+    });
 
   moltenFabricCryptoIdentityTestBinaries =
     let

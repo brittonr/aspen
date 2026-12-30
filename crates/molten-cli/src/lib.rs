@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
 
 #[cfg(test)]
 #[path = "../../../src/test/support.rs"]

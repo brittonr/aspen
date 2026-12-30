@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the actor identity projection uses one private framing owner throughout"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the actor identity projection uses one private framing owner throughout"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

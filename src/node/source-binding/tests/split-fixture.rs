@@ -1,11 +1,8 @@
 //! Test-only signed pair: a runtime output and its build attestation as real retained bytes, with
 //! a recorded store standing in for signatures, closures and NAR identities.
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the test fixture spells recorded store maps and output paths at every fact it records"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the test fixture spells recorded store maps and output paths at every fact it records"
 )]
 
 use std::collections::BTreeMap;

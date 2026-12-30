@@ -3,8 +3,6 @@
 //! live-binding adoption artifacts.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub(crate) mod bounded {
     pub(crate) use molten_preserves_core::bounded::VecSink;

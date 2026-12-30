@@ -1,10 +1,7 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
 )]
 
 use molten_core::world_commit::RootKind;

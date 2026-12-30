@@ -2,21 +2,15 @@
 //! effect-release dispatch.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "world promotion shell adapters keep transaction and dispatch effects explicit"
-    )
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "world promotion shell adapters keep transaction and dispatch effects explicit"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world promotion protocol names remain explicit at the product boundary"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "world promotion protocol names remain explicit at the product boundary"
 )]
 
 mod current;

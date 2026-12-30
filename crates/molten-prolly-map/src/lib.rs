@@ -1,15 +1,12 @@
 //! Capability-rooted Prolly semantic-state map shell.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "the shell keeps application ports, Redb adapter types, and canonical record names explicit"
-    )
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "the shell keeps application ports, Redb adapter types, and canonical record names explicit"
 )]
 
 #[path = "cutoff/mod.rs"]

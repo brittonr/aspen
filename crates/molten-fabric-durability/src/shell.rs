@@ -1,11 +1,8 @@
 //! Application shell for admitted durable effect routing.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the shell visibly composes durable contracts with system-extension effect routing"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the shell visibly composes durable contracts with system-extension effect routing"
 )]
 
 use std::collections::BTreeMap;

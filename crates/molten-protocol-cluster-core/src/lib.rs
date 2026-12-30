@@ -2,8 +2,6 @@
 //! service FSM `IOValue` facade, sans-I/O protocol facade, and schema identity pilot.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod node_service_fsm_core;
 pub mod propagation_core;

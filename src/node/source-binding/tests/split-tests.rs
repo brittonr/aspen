@@ -1,10 +1,7 @@
 //! Runtime-output admission and approval-host attestation verification over real retained bytes.
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the split-output tests name the shared fixture's store paths and the store port they exercise"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the split-output tests name the shared fixture's store paths and the store port they exercise"
 )]
 
 use std::path::Path;

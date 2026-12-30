@@ -1,11 +1,8 @@
 //! Pure source-shape audit for maintained fabric boundaries.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "the bounded architecture auditor reports source-path categories and established Rust file names"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "the bounded architecture auditor reports source-path categories and established Rust file names"
 )]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

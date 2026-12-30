@@ -26,12 +26,9 @@ pub struct LiveClockAdapter {
 }
 
 impl LiveClockAdapter {
-    #[cfg_attr(
-        molten_nightly,
-        allow(
-            tigerstyle::ambient_clock,
-            reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
-        )
+    #[allow(
+        tigerstyle::ambient_clock,
+        reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
     )]
     pub fn new(
         profile: &super::AdmittedTimeProfile,
@@ -58,12 +55,9 @@ impl LiveClockAdapter {
     }
 
     // r[impl molten.fabric_time.live_sim_parity]
-    #[cfg_attr(
-        molten_nightly,
-        allow(
-            tigerstyle::ambient_clock,
-            reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
-        )
+    #[allow(
+        tigerstyle::ambient_clock,
+        reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
     )]
     pub fn observe_wall(&mut self) -> molten_node_host::error::Result<super::WallClockObservation> {
         let duration = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| {

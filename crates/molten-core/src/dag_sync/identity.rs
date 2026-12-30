@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "canonical identity uses ordered graph collections at each explicit framing boundary"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "canonical identity uses ordered graph collections at each explicit framing boundary"
 )]
 
 use alloc::collections::BTreeMap;

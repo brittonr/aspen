@@ -1,8 +1,6 @@
 //! Typed capability-scoped local store facade and bounded filesystem materialization shell.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod local_store;
 pub mod materialization;

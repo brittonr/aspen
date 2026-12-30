@@ -5,19 +5,13 @@
 //! filesystem, process, network, clock, credential, storage, or component
 //! operation.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world operator core composes closed typed protocol records"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the world operator core composes closed typed protocol records"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world operator protocol names remain explicit at the product boundary"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "world operator protocol names remain explicit at the product boundary"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

@@ -1,8 +1,6 @@
 //! Production cryptographic identity adapter shells and canonical evidence.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 mod artifact_auth;
 mod canonical;

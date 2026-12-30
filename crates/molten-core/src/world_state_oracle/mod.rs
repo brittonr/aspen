@@ -1,19 +1,13 @@
 //! Pure authority-neutral semantic-state oracle contracts.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "oracle-qualified public names keep third-party evidence distinct from Molten product state"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "oracle-qualified public names keep third-party evidence distinct from Molten product state"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "validated source and row validators borrow slice and vector views directly"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "validated source and row validators borrow slice and vector views directly"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

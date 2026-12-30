@@ -2,21 +2,15 @@
 //! VM Cohort clone planning, and local Redb runtime-spine materialization for Aspen.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world-snapshot shell owns canonical records and later narrow effect adapters"
-    )
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the world-snapshot shell owns canonical records and later narrow effect adapters"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world-snapshot protocol names stay explicit at the product boundary"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "world-snapshot protocol names stay explicit at the product boundary"
 )]
 
 mod chaoscontrol;

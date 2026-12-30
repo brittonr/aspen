@@ -1,12 +1,9 @@
 //! Application shell for system-extension time, scheduling, and entropy admission.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "the shell composes explicit application-owned time and extension domain types"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "the shell composes explicit application-owned time and extension domain types"
 )]
 
 use molten_node_host::error::Failure;

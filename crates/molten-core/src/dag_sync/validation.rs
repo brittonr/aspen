@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "bounded graph validation uses ordered maps and sets repeatedly to keep decisions canonical"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "bounded graph validation uses ordered maps and sets repeatedly to keep decisions canonical"
 )]
 
 use alloc::collections::BTreeMap;

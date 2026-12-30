@@ -2,8 +2,6 @@
 //! portability, pilot readiness, and development profiling boundary.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub(crate) mod bounded {
     pub(crate) fn ensure_count_at_most(

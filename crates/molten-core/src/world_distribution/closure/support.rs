@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "local validation helpers append to one preallocated bounded typed issue sink"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "local validation helpers append to one preallocated bounded typed issue sink"
 )]
 
 use alloc::collections::BTreeMap;

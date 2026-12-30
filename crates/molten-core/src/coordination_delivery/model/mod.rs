@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the closed DTO modules use concise collection and derive names across versioned fields"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the closed DTO modules use concise collection and derive names across versioned fields"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

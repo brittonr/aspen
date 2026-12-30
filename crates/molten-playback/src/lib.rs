@@ -2,8 +2,6 @@
 //! divergence explanation, coverage matrix, rollup, and evidence indexing for Aspen.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 #[path = "records/catalog.rs"]
 mod catalog;

@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "codec writers require the growable bounded byte vector that they extend"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "codec writers require the growable bounded byte vector that they extend"
 )]
 
 use super::super::ProllyIssue;

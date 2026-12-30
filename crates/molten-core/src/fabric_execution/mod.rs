@@ -1,23 +1,14 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the pure execution core composes one closed set of typed fabric and execution contracts"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the pure execution core composes one closed set of typed fabric and execution contracts"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "execution-qualified public names keep process observations distinct from application outcomes"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "execution-qualified public names keep process observations distinct from application outcomes"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "bounded validators append typed issues to caller-owned diagnostic vectors"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "bounded validators append typed issues to caller-owned diagnostic vectors"
 )]
 //! Pure bounded-execution fabric contracts.
 //!

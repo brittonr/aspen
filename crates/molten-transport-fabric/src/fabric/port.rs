@@ -1,12 +1,9 @@
 //! Application-owned failure vocabulary for external fabric capabilities.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "the port vocabulary keeps explicit domain-qualified infrastructure failure names"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "the port vocabulary keeps explicit domain-qualified infrastructure failure names"
 )]
 
 use molten_node_host::error::Failure;

@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "validation uses ordered sets to bound and stabilize diagnostics"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "validation uses ordered sets to bound and stabilize diagnostics"
 )]
 
 use alloc::collections::BTreeMap;

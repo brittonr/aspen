@@ -1,11 +1,8 @@
 //! Application-owned transport command capability.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the transport port exposes explicit domain command and transition types"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the transport port exposes explicit domain command and transition types"
 )]
 
 use molten_transport_fabric::fabric::FabricPortResult;

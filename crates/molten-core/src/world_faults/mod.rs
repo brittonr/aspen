@@ -5,26 +5,17 @@
 //! meaning. Shell adapters own interruption, restart, durable observation, and
 //! receipt persistence. Subsystem cores retain operation and recovery policy.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "world fault conformance composes closed protocol and reconciliation DTOs"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "world fault conformance composes closed protocol and reconciliation DTOs"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "public world-fault names preserve the protocol domain when consumers import them"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "public world-fault names preserve the protocol domain when consumers import them"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "bounded encoders and validators mutate preallocated byte and diagnostic vectors"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "bounded encoders and validators mutate preallocated byte and diagnostic vectors"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

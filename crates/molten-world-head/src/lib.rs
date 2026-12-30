@@ -1,21 +1,15 @@
 //! World branch-head claims, detached Artifact Auth verification, and atomic local Redb storage.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world-head shell visibly composes canonical records, crypto adapters, ports, and durable storage"
-    )
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the world-head shell visibly composes canonical records, crypto adapters, ports, and durable storage"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "world-head protocol names remain explicit at the product boundary"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "world-head protocol names remain explicit at the product boundary"
 )]
 
 mod ports;

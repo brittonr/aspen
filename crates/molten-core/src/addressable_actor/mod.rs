@@ -7,12 +7,9 @@
 //!
 //! r[impl molten.addressable_actor.profile]
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "public actor vocabulary stays explicit at the composition boundary"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "public actor vocabulary stays explicit at the composition boundary"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

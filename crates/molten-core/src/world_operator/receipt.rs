@@ -97,12 +97,9 @@ fn validate_links(plan: &WorldWorkflowPlan, links: &[WorldReceiptLink]) -> Vec<W
     issues
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_link(
     link: &WorldReceiptLink,
@@ -171,12 +168,9 @@ fn blocker_position(plan: &WorldWorkflowPlan, blocker: &WorldWorkflowBlocker) ->
         .unwrap_or(plan.operations.len())
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_blocker_boundary(
     plan: &WorldWorkflowPlan,

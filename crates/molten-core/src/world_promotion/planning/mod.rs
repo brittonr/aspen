@@ -173,12 +173,9 @@ fn validate_request(request: &WorldPromotionRequest) -> Vec<WorldPromotionIssue>
     issues
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromotionIssue>) {
     let mut intent_refs = BTreeSet::new();

@@ -14,13 +14,10 @@
 //!   `rig` and `mesh`;
 //! - the time port's horizon and the telemetry shell's resource caps: `caps`.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
 )]
 
 // The per-risk test files live under `shell/risks/` and the supervised-service tests and their

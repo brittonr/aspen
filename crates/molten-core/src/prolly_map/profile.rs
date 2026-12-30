@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "profile validation helpers append to one bounded diagnostics vector owned by the caller"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "profile validation helpers append to one bounded diagnostics vector owned by the caller"
 )]
 
 use content_identity_core::Domain;

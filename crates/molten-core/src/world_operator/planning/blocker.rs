@@ -122,12 +122,9 @@ fn required_observations(
     required
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "this internal helper must append to the caller-owned bounded observation vector"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "this internal helper must append to the caller-owned bounded observation vector"
 )]
 fn append_operation_observations(operation: &WorldOperationRequest, required: &mut Vec<ObservationRequirement>) {
     match operation.kind {
@@ -168,12 +165,9 @@ fn append_operation_observations(operation: &WorldOperationRequest, required: &m
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "this internal helper must append to the caller-owned bounded observation vector"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "this internal helper must append to the caller-owned bounded observation vector"
 )]
 fn append_profile_observation(
     operation: &WorldOperationRequest,

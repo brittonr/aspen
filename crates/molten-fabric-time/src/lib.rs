@@ -2,14 +2,11 @@
 //! shells over `molten_core::fabric_time`.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::module_file_count,
-        reason = "time separates capacity, core projection, ports, shells, mechanisms, fixtures, and tests"
-    )
+#![feature(register_tool)]
+#![register_tool(tigerstyle)]
+#![allow(
+    tigerstyle::module_file_count,
+    reason = "time separates capacity, core projection, ports, shells, mechanisms, fixtures, and tests"
 )]
 
 pub mod capacity;

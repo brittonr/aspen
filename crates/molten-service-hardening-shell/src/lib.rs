@@ -2,8 +2,6 @@
 //! readback, and testing-hardening receipt builders.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 #[path = "auto_containment/mod.rs"]
 mod response;

@@ -1,16 +1,10 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the admission unit uses one explicit ordered-set type throughout validation"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the admission unit uses one explicit ordered-set type throughout validation"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "private validation helpers append to one caller-owned bounded issue buffer"
-    )
+#![allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "private validation helpers append to one caller-owned bounded issue buffer"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

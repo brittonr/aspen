@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
 )]
 
 #[cfg(not(any(feature = "std", test)))]

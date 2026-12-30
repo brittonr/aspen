@@ -1,10 +1,7 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "the world-authority CLI keeps operator DTO and denial-receipt ownership explicit"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "the world-authority CLI keeps operator DTO and denial-receipt ownership explicit"
 )]
 
 use std::path::Path;

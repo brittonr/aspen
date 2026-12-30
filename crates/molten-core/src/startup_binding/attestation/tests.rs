@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the attestation decision tests build binding, closure and manifest fixtures from the sibling cores"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the attestation decision tests build binding, closure and manifest fixtures from the sibling cores"
 )]
 
 use super::super::Artifact;

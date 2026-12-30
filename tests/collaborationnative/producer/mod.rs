@@ -7,7 +7,6 @@ mod transport;
 
 pub use transport::sizing::uncommitted_frame_budget;
 
-#[allow(dead_code)]
 pub type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 pub const ADMISSION: &str = "admission.preserves";
 pub const RUNTIME: &str = "collaboration-runtime.preserves";

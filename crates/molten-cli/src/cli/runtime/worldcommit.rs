@@ -1,16 +1,10 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world-commit CLI visibly composes operator DTOs, capability roots, and read-only report builders"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the world-commit CLI visibly composes operator DTOs, capability roots, and read-only report builders"
 )]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "the CLI command keeps the public world-commit spelling used by the top-level command"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "the CLI command keeps the public world-commit spelling used by the top-level command"
 )]
 
 use std::collections::BTreeSet;

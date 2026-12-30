@@ -5,12 +5,9 @@
 //! the attestation's `build-closure` bytes, measures every build path, and, when asked, rebuilds
 //! the candidate derivation and requires bit-identical outputs.
 // r[impl molten.startup_binding.attestation_verification]
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "the approval-host API keeps the attestation names it is exported under from `node_daemon`"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "the approval-host API keeps the attestation names it is exported under from `node_daemon`"
 )]
 
 use super::store::Store;

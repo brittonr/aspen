@@ -2,8 +2,6 @@
 //! name views, and release snapshots for Aspen.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 mod bounds;
 mod core;

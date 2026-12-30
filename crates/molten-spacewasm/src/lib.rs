@@ -1,9 +1,6 @@
 //! Non-default NASA SpaceWasm interpreter pilot; never a Wasmtime fallback.
 //! Exact external materialization/static/differential evidence is mandatory.
 
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
-
 #[forbid(unsafe_code)]
 pub mod admission;
 // Exports NASA SpaceWasm's `extern "C"` `__spacewasm_{alloc,dealloc,memory_statistics}` allocator

@@ -1,8 +1,6 @@
 //! Authority delegation, currentness, revocation cleanup, and `IOValue` admission shell for Aspen.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod hot_reload;
 mod hotreload;

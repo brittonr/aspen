@@ -1,11 +1,8 @@
 //! Application-owned durable command capability.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the durable port exposes explicit domain commands and canonical transitions"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the durable port exposes explicit domain commands and canonical transitions"
 )]
 
 use molten_transport_fabric::fabric::FabricPortResult;

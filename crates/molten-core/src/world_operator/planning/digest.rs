@@ -5,12 +5,9 @@ use super::super::*;
 const BLAKE3_REFERENCE_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_DIGITS: usize = 64;
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 pub(super) fn validate_ref(value: &str, field: &'static str, issues: &mut Vec<WorldWorkflowIssue>) {
     if !is_content_ref(value) {

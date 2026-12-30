@@ -85,12 +85,9 @@ pub fn admit_world_operation_apply(
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn compare_apply_facts(
     plan: &WorldWorkflowPlan,
@@ -121,12 +118,9 @@ fn compare_apply_facts(
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_request_shape(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
     if request.schema != WORLD_WORKFLOW_REQUEST_SCHEMA {
@@ -137,12 +131,9 @@ fn validate_request_shape(request: &WorldWorkflowRequest, issues: &mut Vec<World
     validate_ref(&request.limits.limits_ref, "limits", issues);
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_limits(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
     let limits = &request.limits;
@@ -168,12 +159,9 @@ fn validate_limits(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflo
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_profiles(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
     let mut profile_refs = BTreeSet::new();
@@ -186,12 +174,9 @@ fn validate_profiles(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkf
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_observations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
     let mut observation_keys = BTreeSet::new();
@@ -205,12 +190,9 @@ fn validate_observations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldW
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
     if request.operations.is_empty() {
@@ -225,12 +207,9 @@ fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWor
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_duplicate_operations(
     request: &WorldWorkflowRequest,
@@ -248,12 +227,9 @@ fn validate_duplicate_operations(
     }
 }
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 fn validate_operation(
     request: &WorldWorkflowRequest,

@@ -1,12 +1,9 @@
 //! Application-owned capability contracts for membership orchestration.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        tigerstyle::path_segment_repetition,
-        reason = "membership port contracts use explicit domain-owned request and result types"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    tigerstyle::path_segment_repetition,
+    reason = "membership port contracts use explicit domain-owned request and result types"
 )]
 
 use molten_transport_fabric::fabric::FabricPortResult;

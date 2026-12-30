@@ -1,11 +1,8 @@
 //! Application-owned time and entropy capability contracts.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "time ports name explicit domain observations and typed port results"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "time ports name explicit domain observations and typed port results"
 )]
 
 use molten_transport_fabric::fabric::FabricPortResult;

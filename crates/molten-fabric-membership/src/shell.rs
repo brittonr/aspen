@@ -1,11 +1,8 @@
 //! Imperative membership shell that orders admitted external effects.
 
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::path_segment_repetition,
-        reason = "the membership transaction keeps intent, effect, commit, and uncertainty order visible in one bounded shell"
-    )
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "the membership transaction keeps intent, effect, commit, and uncertainty order visible in one bounded shell"
 )]
 
 use super::*;

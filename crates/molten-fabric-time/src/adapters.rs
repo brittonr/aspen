@@ -6,20 +6,14 @@ mod virtualclock;
 
 use std::io::Read;
 
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "time mechanisms implement the application-owned typed port contracts"
-    )
+#[allow(
+    tigerstyle::non_trait_imports,
+    reason = "time mechanisms implement the application-owned typed port contracts"
 )]
 use molten_transport_fabric::fabric::FabricPortError;
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "time mechanisms implement the application-owned typed port contracts"
-    )
+#[allow(
+    tigerstyle::non_trait_imports,
+    reason = "time mechanisms implement the application-owned typed port contracts"
 )]
 use molten_transport_fabric::fabric::FabricPortResult;
 

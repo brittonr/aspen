@@ -1,9 +1,6 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the adapter stores explicit payload and manifest bindings in deterministic maps"
-    )
+#![allow(
+    tigerstyle::non_trait_imports,
+    reason = "the adapter stores explicit payload and manifest bindings in deterministic maps"
 )]
 
 use std::collections::BTreeMap;

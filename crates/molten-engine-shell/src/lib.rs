@@ -4,8 +4,6 @@
 //! adapters.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(molten_nightly, feature(register_tool))]
-#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 #[path = "vat/mod.rs"]
 mod actor_cell;

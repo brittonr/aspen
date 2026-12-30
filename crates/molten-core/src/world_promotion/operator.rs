@@ -63,12 +63,9 @@ pub fn validate_operator_authority(input: WorldOperatorAuthorityInput<'_>) -> Re
 
 /// Checks shared by every grant use: admitted, unexpired, unconsumed, and naming exactly the
 /// expected action and target.
-#[cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::borrowed_argument_types,
-        reason = "the bounded validator appends typed issues to one preallocated local sink"
-    )
+#[allow(
+    tigerstyle::borrowed_argument_types,
+    reason = "the bounded validator appends typed issues to one preallocated local sink"
 )]
 pub(super) fn push_grant_issues(
     grant: &WorldPromotionGrant,

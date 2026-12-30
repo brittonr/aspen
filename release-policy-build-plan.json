@@ -2,6 +2,7 @@
   "version": 1,
   "workspaceRoot": "/workspace",
   "roots": [
+    "path+file:///workspace/crates/molten-release-policy#0.1.0",
     "path+file:///workspace/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
@@ -9,7 +10,7 @@
     "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0"
   },
   "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
-  "inputsHash": "442edd19bba7739dec188eec1b0aeeafce40035163ac84242073ecdbc0cc9553",
+  "inputsHash": "103c029d2e3c35ff7abe4e82cefdad7d3d03261c6455c58e79bffcef6af20381",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
