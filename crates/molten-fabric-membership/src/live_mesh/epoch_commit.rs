@@ -64,33 +64,29 @@ impl MeshMembershipProvider {
         let mut next_failures = self.authoritative_epoch.committed_failure_observations.clone();
         let mut next_drained = self.authoritative_epoch.drained_nodes.clone();
 
-        match &proposal.kind {
+        let pending_failure = match &proposal.kind {
             EpochTransitionKind::MarkUnavailable {
                 subject_node_id,
                 supporting_event_refs,
-            } => {
-                upsert_committed_failure(
-                    &mut next_failures,
-                    &self.liveness,
-                    subject_node_id,
-                    FailureObservationClass::Unavailable,
-                    observed_now_ticks,
-                    supporting_event_refs,
-                );
-            }
+            } => Some(build_committed_failure(
+                &self.liveness,
+                subject_node_id,
+                FailureObservationClass::Unavailable,
+                observed_now_ticks,
+                supporting_event_refs,
+            )),
             EpochTransitionKind::MarkRecovered {
                 subject_node_id,
                 supporting_event_refs,
             } => {
                 next_drained.remove(subject_node_id);
-                upsert_committed_failure(
-                    &mut next_failures,
+                Some(build_committed_failure(
                     &self.liveness,
                     subject_node_id,
                     FailureObservationClass::Recovered,
                     observed_now_ticks,
                     supporting_event_refs,
-                );
+                ))
             }
             EpochTransitionKind::AdmitJoin {
                 descriptor,
@@ -107,21 +103,26 @@ impl MeshMembershipProvider {
                     next_descriptors.sort_by(|a, b| a.node_id.cmp(&b.node_id));
                 }
                 self.last_heartbeat_ticks.insert(descriptor.node_id.clone(), observed_now_ticks);
+                None
             }
             EpochTransitionKind::MarkDraining {
                 subject_node_id,
                 supporting_event_refs,
             } => {
                 next_drained.insert(subject_node_id.clone());
-                upsert_committed_failure(
-                    &mut next_failures,
+                Some(build_committed_failure(
                     &self.liveness,
                     subject_node_id,
                     FailureObservationClass::Unavailable,
                     observed_now_ticks,
                     supporting_event_refs,
-                );
+                ))
             }
+        };
+        if let Some(observation) = pending_failure {
+            next_failures.retain(|obs| obs.subject_node_id != observation.subject_node_id);
+            next_failures.push(observation);
+            next_failures.sort_by(|a, b| a.subject_node_id.cmp(&b.subject_node_id));
         }
 
         for obs in &mut next_failures {
@@ -130,14 +131,14 @@ impl MeshMembershipProvider {
         }
 
         let member_ids: Vec<String> = next_view.members.iter().map(|m| m.node_id.clone()).collect();
-        let epoch_digest_ref = canonical_epoch_digest(
-            proof.membership_epoch,
-            proof.placement_epoch,
-            proof.raft_term,
-            proof.raft_log_index,
-            &proof.raft_commit_receipt_ref,
-            &member_ids,
-        )?;
+        let epoch_digest_ref = canonical_epoch_digest(&super::auth::EpochDigestInput {
+            membership_epoch: proof.membership_epoch,
+            placement_epoch: proof.placement_epoch,
+            raft_term: proof.raft_term,
+            raft_log_index: proof.raft_log_index,
+            raft_commit_receipt_ref: &proof.raft_commit_receipt_ref,
+            member_ids: &member_ids,
+        })?;
         let committed = AuthoritativeMembershipEpoch {
             membership_epoch: proof.membership_epoch,
             placement_epoch: proof.placement_epoch,
@@ -242,16 +243,14 @@ pub(super) fn validate_commit_proof(
     Ok(())
 }
 
-fn upsert_committed_failure(
-    observations: &mut Vec<FailureObservation>,
+fn build_committed_failure(
     liveness: &LivenessWindowConfig,
     subject_node_id: &str,
     class: FailureObservationClass,
     observed_at_ticks: u64,
     supporting_event_refs: &[String],
-) {
-    observations.retain(|obs| obs.subject_node_id != subject_node_id);
-    observations.push(FailureObservation {
+) -> FailureObservation {
+    FailureObservation {
         schema: FAILURE_OBSERVATION_SCHEMA.to_owned(),
         subject_node_id: subject_node_id.to_owned(),
         detector_profile_ref: liveness.detector_profile.profile_ref.clone(),
@@ -260,6 +259,5 @@ fn upsert_committed_failure(
         valid_until_ticks: observed_at_ticks.saturating_add(liveness.observation_ttl_ticks),
         confidence_basis_points: MAX_CONFIDENCE_BASIS_POINTS,
         supporting_event_refs: supporting_event_refs.to_vec(),
-    });
-    observations.sort_by(|a, b| a.subject_node_id.cmp(&b.subject_node_id));
+    }
 }

@@ -21,11 +21,14 @@ mod registry;
 
 pub use self::cadence::CatchUpPolicy;
 pub use self::cadence::ScheduleCadence;
+pub use self::claims::SlotLeaseRequest;
 pub use self::error::DurableScheduleError;
+pub use self::model::CalendarSlotSpec;
 pub use self::model::CompletedSlotReceipt;
 pub use self::model::DURABLE_SCHEDULE_SCHEMA;
 pub use self::model::DueScheduleSlot;
 pub use self::model::DurableScheduleV1;
+pub use self::model::IntervalSpec;
 pub use self::model::MAX_DURABLE_SCHEDULES;
 pub use self::model::ScheduleTickOutcome;
 pub use self::model::ScheduleTriggerClaim;

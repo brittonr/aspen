@@ -93,42 +93,44 @@ pub struct ReapWorkspacesReceiptV1 {
     pub expired_workspace_ids: Vec<String>,
 }
 
+/// Parameters for materializing a lease-fenced copy-on-write agent directory.
+#[derive(Clone)]
+#[derive(Copy)]
+#[derive(Debug)]
+pub struct LeaseProvisionRequest<'a> {
+    pub repo_name: &'a str,
+    pub ref_name: &'a str,
+    pub agent_id: &'a str,
+    pub now_tick: u64,
+    pub lease_ttl_ticks: u64,
+    pub dir: &'a Path,
+}
+
 /// Creates a copy-on-write agent workspace for `(repo_name, ref_name)` with an auto-generated
 /// deterministic `workspace_id`.
 pub fn create_workspace(
-    repo_name: &str,
-    ref_name: &str,
-    agent_id: &str,
-    now_tick: u64,
-    lease_ttl_ticks: u64,
-    workspace_dir: &Path,
+    request: &LeaseProvisionRequest<'_>,
     store: &mut AspenVcsStore,
 ) -> Result<WorkspaceManifest, VcsStoreError> {
     let next_seq = store.state().next_fence_token.saturating_add(1);
-    let workspace_id = format!("ws-{agent_id}-{next_seq}");
-    create_workspace_with_id(
-        &workspace_id,
-        repo_name,
-        ref_name,
-        agent_id,
-        now_tick,
-        lease_ttl_ticks,
-        workspace_dir,
-        store,
-    )
+    let workspace_id = format!("ws-{}-{next_seq}", request.agent_id);
+    create_workspace_with_id(&workspace_id, request, store)
 }
 
 /// Creates a copy-on-write agent workspace under an explicit `workspace_id`.
 pub fn create_workspace_with_id(
     workspace_id: &str,
-    repo_name: &str,
-    ref_name: &str,
-    agent_id: &str,
-    now_tick: u64,
-    lease_ttl_ticks: u64,
-    workspace_dir: &Path,
+    request: &LeaseProvisionRequest<'_>,
     store: &mut AspenVcsStore,
 ) -> Result<WorkspaceManifest, VcsStoreError> {
+    let LeaseProvisionRequest {
+        repo_name,
+        ref_name,
+        agent_id,
+        now_tick,
+        lease_ttl_ticks,
+        dir: workspace_dir,
+    } = *request;
     validate_identifier("workspace_id", workspace_id)?;
     validate_repo_name(repo_name)?;
     validate_ref_name(ref_name)?;
@@ -203,7 +205,8 @@ pub fn flush_workspace(
     reject_if_symlink(workspace_dir)?;
 
     let manifest_path = workspace_dir.join(WORKSPACE_MANIFEST_FILENAME);
-    let manifest_bytes = read_regular_file_bounded(&manifest_path, MAX_WORKSPACE_MANIFEST_BYTES, "workspace_manifest")?;
+    let manifest_bytes =
+        read_regular_file_bounded(&manifest_path, MAX_WORKSPACE_MANIFEST_BYTES as u64, "workspace_manifest")?;
     let manifest: WorkspaceManifest =
         serde_json::from_slice(&manifest_bytes).map_err(|err| VcsStoreError::InvalidData {
             context: "decode workspace manifest".to_string(),
@@ -283,16 +286,7 @@ pub fn flush_workspace(
     let base_by_path: BTreeMap<String, VcsTreeEntry> =
         base_tree.entries.iter().map(|entry| (entry.path.clone(), entry.clone())).collect();
 
-    let mut upserts: BTreeMap<String, VcsTreeEntry> = BTreeMap::new();
-    let mut seen_paths: BTreeSet<String> = BTreeSet::new();
-    scan_and_stage_workspace_changes(
-        workspace_dir,
-        workspace_dir,
-        &base_by_path,
-        &mut seen_paths,
-        &mut upserts,
-        store,
-    )?;
+    let (seen_paths, upserts) = scan_and_stage_workspace_changes(workspace_dir, workspace_dir, &base_by_path, store)?;
 
     let mut deletes: BTreeSet<String> = BTreeSet::new();
     for base_path in base_by_path.keys() {
@@ -303,14 +297,14 @@ pub fn flush_workspace(
 
     let delta = OverlayDelta { upserts, deletes };
     let new_tree: VcsTree = delta.apply_to_tree(&base_tree)?;
-    let new_commit = VcsCommit::new(
-        vec![lease.base_commit.clone()],
-        new_tree.digest.clone(),
-        format!("agent:{}", lease.agent_id),
-        now_tick,
-        commit_msg.to_string(),
-        None,
-    )?;
+    let new_commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+        parents: vec![lease.base_commit.clone()],
+        tree_digest: new_tree.digest.clone(),
+        author: format!("agent:{}", lease.agent_id),
+        timestamp_epoch: now_tick,
+        message: commit_msg.to_string(),
+        git_oid: None,
+    })?;
 
     let upserts_count = delta.upserts.len();
     let deletes_count = delta.deletes.len();
@@ -367,10 +361,11 @@ fn scan_and_stage_workspace_changes(
     dir: &Path,
     root: &Path,
     base_by_path: &BTreeMap<String, VcsTreeEntry>,
-    seen_paths: &mut BTreeSet<String>,
-    upserts: &mut BTreeMap<String, VcsTreeEntry>,
     store: &AspenVcsStore,
-) -> Result<(), VcsStoreError> {
+) -> Result<(BTreeSet<String>, BTreeMap<String, VcsTreeEntry>), VcsStoreError> {
+    let mut seen_paths: BTreeSet<String> = BTreeSet::new();
+    let mut upserts_vec: Vec<(String, VcsTreeEntry)> = Vec::with_capacity(64);
+    let max_blob_bytes = MAX_BLOB_BYTES as u64;
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
     while let Some((current_dir, depth)) = stack.pop() {
         if depth > MAX_TRAVERSAL_DEPTH {
@@ -428,7 +423,7 @@ fn scan_and_stage_workspace_changes(
                         max: MAX_TREE_ENTRIES,
                     }));
                 }
-                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "workspace_file")?;
+                let bytes = read_regular_file_bounded(&path, max_blob_bytes, "workspace_file")?;
                 let rel = path
                     .strip_prefix(root)
                     .map_err(|err| VcsStoreError::InvalidData {
@@ -439,14 +434,14 @@ fn scan_and_stage_workspace_changes(
                     .replace('\\', "/");
                 let digest = VcsDigest::of_bytes(&bytes);
                 let size_bytes = bytes.len() as u64;
-                let unchanged = base_by_path
+                let is_unchanged = base_by_path
                     .get(&rel)
                     .is_some_and(|base_entry| base_entry.blob_digest == digest && base_entry.size_bytes == size_bytes);
-                if !unchanged {
+                if !is_unchanged {
                     let stored = store.put_blob(&bytes)?;
                     let mode = base_by_path.get(&rel).map_or(VcsFileMode::Regular, |e| e.mode);
                     let tree_entry = VcsTreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
-                    upserts.insert(rel.clone(), tree_entry);
+                    upserts_vec.push((rel.clone(), tree_entry));
                 }
                 seen_paths.insert(rel);
             }
@@ -455,5 +450,6 @@ fn scan_and_stage_workspace_changes(
             stack.push(sub);
         }
     }
-    Ok(())
+    let upserts: BTreeMap<String, VcsTreeEntry> = upserts_vec.into_iter().collect();
+    Ok((seen_paths, upserts))
 }

@@ -28,8 +28,17 @@ fn make_portable_snapshot(
         },
     ];
     let idempotency_keys = keys.iter().map(|k| (*k).to_string()).collect();
-    PortableActorSnapshotV1::seal(actor_id, arch, module_blake3, 1, memory, globals, committed_seq, idempotency_keys)
-        .unwrap()
+    PortableActorSnapshotV1::seal(ActorSnapshotSealInput {
+        actor_id: actor_id.to_owned(),
+        source_arch: arch,
+        module_blake3: module_blake3.to_owned(),
+        linear_memory_pages: 1,
+        linear_memory: memory,
+        globals_canonical: globals,
+        committed_seq,
+        idempotency_keys,
+    })
+    .unwrap()
 }
 
 #[test]

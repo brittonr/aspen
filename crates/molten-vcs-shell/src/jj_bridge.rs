@@ -80,7 +80,9 @@ pub fn sync_jj_repo(
                 let sub = jj_repo_dir.join(subdir);
                 reject_if_symlink(&sub)?;
                 if sub.is_dir() {
-                    capture_dir_blobs(&sub, &jj_repo_dir, &mut op_store_entries, &mut op_store_blobs_captured, store)?;
+                    let batch = capture_dir_blobs(&sub, &jj_repo_dir, op_store_entries.len(), store)?;
+                    op_store_blobs_captured = op_store_blobs_captured.saturating_add(batch.len() as u64);
+                    op_store_entries.extend(batch);
                 }
             }
         }
@@ -88,9 +90,7 @@ pub fn sync_jj_repo(
     op_store_entries.sort_by(|a, b| a.0.cmp(&b.0));
 
     // Capture the working-copy files (excluding `.git`, `.jj`, and `.aspen-workspace.json`).
-    let mut wc_entries: Vec<VcsTreeEntry> = Vec::new();
-    let mut registered_digests: Vec<VcsDigest> = Vec::with_capacity(op_store_entries.len());
-    scan_working_tree(repo_dir, repo_dir, &mut wc_entries, &mut registered_digests, store)?;
+    let (wc_entries, mut registered_digests) = scan_working_tree(repo_dir, repo_dir, store)?;
     let working_copy_files_captured = wc_entries.len() as u64;
     let wc_tree = VcsTree::from_entries(wc_entries)?;
     let wc_tree_digest = store.put_tree(&wc_tree)?;
@@ -108,14 +108,14 @@ pub fn sync_jj_repo(
         })
         .collect();
 
-    let wc_commit = VcsCommit::new(
-        parent_commits,
-        wc_tree_digest.clone(),
-        format!("jj-sync@{origin_node}"),
+    let wc_commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+        parents: parent_commits,
+        tree_digest: wc_tree_digest.clone(),
+        author: format!("jj-sync@{origin_node}"),
         timestamp_epoch,
-        format!("jj working copy snapshot from {origin_node}"),
-        None,
-    )?;
+        message: format!("jj working copy snapshot from {origin_node}"),
+        git_oid: None,
+    })?;
     let wc_commit_digest = store.put_commit(&wc_commit)?;
 
     // Compute canonical `view_digest` over op_store metadata + working-copy tree digest.
@@ -194,10 +194,11 @@ pub fn materialize_jj_op(
 fn capture_dir_blobs(
     dir: &Path,
     root: &Path,
-    out: &mut Vec<(String, VcsDigest)>,
-    count: &mut u64,
+    existing_count: usize,
     store: &AspenVcsStore,
-) -> Result<(), VcsStoreError> {
+) -> Result<Vec<(String, VcsDigest)>, VcsStoreError> {
+    let mut out = Vec::with_capacity(64);
+    let max_blob_bytes = MAX_BLOB_BYTES as u64;
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
     while let Some((current_dir, depth)) = stack.pop() {
         if depth > MAX_TRAVERSAL_DEPTH {
@@ -243,14 +244,15 @@ fn capture_dir_blobs(
             if meta.file_type().is_dir() {
                 subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
-                if out.len() >= MAX_TREE_ENTRIES {
+                let total_entries = existing_count.saturating_add(out.len());
+                if total_entries >= MAX_TREE_ENTRIES {
                     return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
                         kind: "jj_op_store_entries".to_string(),
-                        actual: out.len().saturating_add(1),
+                        actual: total_entries.saturating_add(1),
                         max: MAX_TREE_ENTRIES,
                     }));
                 }
-                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "jj_op_file")?;
+                let bytes = read_regular_file_bounded(&path, max_blob_bytes, "jj_op_file")?;
                 let digest = store.put_blob(&bytes)?;
                 let rel = path
                     .strip_prefix(root)
@@ -261,23 +263,23 @@ fn capture_dir_blobs(
                     .to_string_lossy()
                     .replace('\\', "/");
                 out.push((rel, digest));
-                *count = count.saturating_add(1);
             }
         }
         for sub in subdirs.into_iter().rev() {
             stack.push(sub);
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 fn scan_working_tree(
     dir: &Path,
     root: &Path,
-    entries_out: &mut Vec<VcsTreeEntry>,
-    registered_digests: &mut Vec<VcsDigest>,
     store: &AspenVcsStore,
-) -> Result<(), VcsStoreError> {
+) -> Result<(Vec<VcsTreeEntry>, Vec<VcsDigest>), VcsStoreError> {
+    let mut entries_out = Vec::with_capacity(64);
+    let mut registered_digests = Vec::with_capacity(64);
+    let max_blob_bytes = MAX_BLOB_BYTES as u64;
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
     while let Some((current_dir, depth)) = stack.pop() {
         if depth > MAX_TRAVERSAL_DEPTH {
@@ -335,7 +337,7 @@ fn scan_working_tree(
                         max: MAX_TREE_ENTRIES,
                     }));
                 }
-                let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "working_copy_file")?;
+                let bytes = read_regular_file_bounded(&path, max_blob_bytes, "working_copy_file")?;
                 let digest = store.put_blob(&bytes)?;
                 registered_digests.push(digest.clone());
                 let rel = path
@@ -354,5 +356,5 @@ fn scan_working_tree(
             stack.push(sub);
         }
     }
-    Ok(())
+    Ok((entries_out, registered_digests))
 }

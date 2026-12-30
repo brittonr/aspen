@@ -117,11 +117,14 @@ impl LinuxHostObservationStream {
     pub fn new(
         observation_profile: ObservationProfile,
         ebpf_profile: EbpfProfile,
-        max_projections: usize,
-        max_gaps: usize,
+        max_projections: u64,
+        max_gaps: u64,
     ) -> Self {
-        let bounded_projections = max_projections.clamp(1, MAX_EBPF_RETAINED_PROJECTIONS);
-        let bounded_gaps = max_gaps.clamp(1, MAX_EBPF_GAP_WATERMARKS);
+        let bounded_projections = usize::try_from(max_projections)
+            .unwrap_or(MAX_EBPF_RETAINED_PROJECTIONS)
+            .clamp(1, MAX_EBPF_RETAINED_PROJECTIONS);
+        let bounded_gaps =
+            usize::try_from(max_gaps).unwrap_or(MAX_EBPF_GAP_WATERMARKS).clamp(1, MAX_EBPF_GAP_WATERMARKS);
         Self {
             observation_profile,
             ebpf_profile,
@@ -232,8 +235,8 @@ impl LinuxHostObservationStream {
         self.last_generation = Some(window.generation);
         self.reconnect_attempts = 0;
 
-        let complete = projection.complete && projection.health.state == HealthState::Healthy;
-        if !complete {
+        let is_complete = projection.complete && projection.health.state == HealthState::Healthy;
+        if !is_complete {
             let dropped = window
                 .accounting
                 .as_ref()
@@ -258,7 +261,7 @@ impl LinuxHostObservationStream {
         EbpfIngestOutcome::Projected {
             state: self.state,
             sample_count,
-            complete,
+            complete: is_complete,
             gap_recorded,
         }
     }

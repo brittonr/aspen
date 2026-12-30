@@ -135,7 +135,12 @@ impl VcsStateMachine {
                 ref_name,
                 commit_digest,
                 git_oid,
-            } => self.apply_bootstrap_import_ref(log_index, term, repo, ref_name, commit_digest, git_oid)?,
+            } => self.apply_bootstrap_import_ref(log_index, term, mutations::BootstrapImportInput {
+                repo,
+                ref_name,
+                commit_digest,
+                git_oid,
+            })?,
             VcsCommand::AdvanceRef {
                 repo,
                 ref_name,
@@ -144,17 +149,15 @@ impl VcsStateMachine {
                 proof_bundle,
                 allow_force,
                 touched_paths,
-            } => self.apply_advance_ref(
-                log_index,
-                term,
+            } => self.apply_advance_ref(log_index, term, mutations::RefAdvanceInput {
                 repo,
                 ref_name,
                 expected_old,
                 new_commit,
                 proof_bundle,
-                allow_force,
+                is_force_allowed: allow_force,
                 touched_paths,
-            )?,
+            })?,
             VcsCommand::AppendJjOp {
                 repo,
                 op_id,
@@ -162,16 +165,14 @@ impl VcsStateMachine {
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            } => self.apply_append_jj_op(
-                log_index,
-                term,
+            } => self.apply_append_jj_op(log_index, term, mutations::JjOpAppendInput {
                 repo,
                 op_id,
                 parent_ops,
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            )?,
+            })?,
             VcsCommand::UpsertCob {
                 repo,
                 cob_type,
@@ -180,9 +181,7 @@ impl VcsStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            } => self.apply_upsert_cob(
-                log_index,
-                term,
+            } => self.apply_upsert_cob(log_index, term, mutations::CobUpsertInput {
                 repo,
                 cob_type,
                 object_id,
@@ -190,7 +189,7 @@ impl VcsStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            )?,
+            })?,
             VcsCommand::AcquireWorkspaceLease {
                 workspace_id,
                 repo,
@@ -199,7 +198,7 @@ impl VcsStateMachine {
                 agent_id,
                 now_tick,
                 lease_ttl_ticks,
-            } => self.apply_acquire_workspace_lease(
+            } => self.apply_acquire_workspace_lease(workspace::LeaseAcquireInput {
                 workspace_id,
                 repo,
                 base_ref,
@@ -207,7 +206,7 @@ impl VcsStateMachine {
                 agent_id,
                 now_tick,
                 lease_ttl_ticks,
-            )?,
+            })?,
             VcsCommand::FlushWorkspaceOverlay {
                 workspace_id,
                 agent_id,
@@ -215,9 +214,14 @@ impl VcsStateMachine {
                 now_tick,
                 delta,
                 new_commit,
-            } => {
-                self.apply_flush_workspace_overlay(workspace_id, agent_id, fence_token, now_tick, delta, new_commit)?
-            }
+            } => self.apply_flush_workspace_overlay(workspace::OverlayFlushInput {
+                workspace_id,
+                agent_id,
+                fence_token,
+                now_tick,
+                delta,
+                new_commit,
+            })?,
             VcsCommand::ReleaseWorkspaceLease {
                 workspace_id,
                 agent_id,

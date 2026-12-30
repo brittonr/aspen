@@ -159,13 +159,13 @@ impl MeshPoolClient {
         &self,
         target: &MeshPeerTarget,
     ) -> molten_node_host::error::Result<(iroh::endpoint::Connection, bool)> {
-        let mut replaced_stale = false;
+        let mut was_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
             if let Some(entry) = cache.get_mut(&target.endpoint_id) {
                 let is_open = entry.connection.close_reason().is_none();
-                let under_stream_cap = entry.streams_used < self.config.max_streams_per_connection;
-                if is_open && under_stream_cap {
+                let is_under_stream_cap = entry.streams_used < self.config.max_streams_per_connection;
+                if is_open && is_under_stream_cap {
                     entry.streams_used = entry.streams_used.saturating_add(1);
                     entry.last_touch_seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
                     self.counters.pool_hits.fetch_add(1, Ordering::Relaxed);
@@ -176,7 +176,7 @@ impl MeshPoolClient {
                     stale.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-rotated");
                 }
                 self.counters.evictions.fetch_add(1, Ordering::Relaxed);
-                replaced_stale = true;
+                was_replaced_stale = true;
             }
         }
 
@@ -196,7 +196,7 @@ impl MeshPoolClient {
 
         self.counters.pool_misses.fetch_add(1, Ordering::Relaxed);
         self.counters.handshakes_completed.fetch_add(1, Ordering::Relaxed);
-        if replaced_stale {
+        if was_replaced_stale {
             self.counters.reconnects.fetch_add(1, Ordering::Relaxed);
         }
 

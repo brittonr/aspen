@@ -79,7 +79,7 @@ pub enum VcsSubcommand {
         ucan_grant: Option<String>,
         #[arg(long)]
         se_approval: Option<String>,
-        #[arg(long, default_value_t = false)]
+        #[arg(long)]
         allow_force: bool,
         #[arg(long = "touched-path")]
         touched_paths: Vec<String>,
@@ -319,20 +319,17 @@ pub fn execute_args_with_clock(
                     workspace_dir,
                 } => {
                     let tick = resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace create --now-tick")?;
+                    let request = crate::workspace::LeaseProvisionRequest {
+                        repo_name: &repo,
+                        ref_name: &ref_name,
+                        agent_id: &agent_id,
+                        now_tick: tick,
+                        lease_ttl_ticks: lease_ttl,
+                        dir: &workspace_dir,
+                    };
                     let manifest = match workspace_id {
-                        Some(id) => create_workspace_with_id(
-                            &id,
-                            &repo,
-                            &ref_name,
-                            &agent_id,
-                            tick,
-                            lease_ttl,
-                            &workspace_dir,
-                            &mut store,
-                        )?,
-                        None => {
-                            create_workspace(&repo, &ref_name, &agent_id, tick, lease_ttl, &workspace_dir, &mut store)?
-                        }
+                        Some(id) => create_workspace_with_id(&id, &request, &mut store)?,
+                        None => create_workspace(&request, &mut store)?,
                     };
                     to_json_value(&manifest)
                 }
@@ -410,12 +407,12 @@ fn build_optional_proof_bundle(
     ucan_grant: Option<&str>,
     se_approval: Option<&str>,
 ) -> Result<Option<ProofCarryingMergeBundle>, VcsStoreError> {
-    let any_present = cairn_receipt.is_some()
+    let is_any_present = cairn_receipt.is_some()
         || octet_receipt.is_some()
         || valence_receipt.is_some()
         || ucan_grant.is_some()
         || se_approval.is_some();
-    if !any_present {
+    if !is_any_present {
         return Ok(None);
     }
     let (Some(cairn), Some(octet), Some(ucan)) = (cairn_receipt, octet_receipt, ucan_grant) else {

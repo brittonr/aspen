@@ -100,9 +100,9 @@ pub struct FlightRecorder {
 impl FlightRecorder {
     /// Construct a fixed-capacity flight recorder anchored to an initial [`CapsuleClosure`].
     #[must_use]
-    pub fn new(max_turns: usize, closure: CapsuleClosure, redaction: RedactionPolicy) -> Self {
+    pub fn new(max_turns: u64, closure: CapsuleClosure, redaction: RedactionPolicy) -> Self {
         let hard_max = usize::try_from(MAX_CAPSULE_TURNS).unwrap_or(4_096);
-        let bounded = max_turns.clamp(1, hard_max);
+        let bounded = usize::try_from(max_turns).unwrap_or(hard_max).clamp(1, hard_max);
         Self {
             max_turns: bounded,
             redaction,
@@ -134,8 +134,8 @@ impl FlightRecorder {
     }
 
     #[must_use]
-    pub fn retained_turns(&self) -> usize {
-        self.turns.len()
+    pub fn retained_turns(&self) -> u64 {
+        self.turns.len() as u64
     }
 
     /// Seal a live capsule, fencing seal authorization on `fence`'s current grant generation and

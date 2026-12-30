@@ -235,15 +235,15 @@ pub async fn run_child_server(cfg_path: &std::path::Path) -> TestResult<()> {
     std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
 
-    let mut revoked_once = false;
+    let mut has_revoked_once = false;
     let run_loop = tokio::time::timeout(std::time::Duration::from_secs(30), async {
         while !cfg.stop_file.exists() {
-            if !revoked_once && cfg.revoke_seed_file.exists() {
+            if !has_revoked_once && cfg.revoke_seed_file.exists() {
                 let txt = std::fs::read_to_string(&cfg.revoke_seed_file).map_err(|e| e.to_string())?;
                 let seed: u8 = txt.trim().parse().map_err(|e: std::num::ParseIntError| e.to_string())?;
                 let target_id = make_secret_key(seed).public();
                 let _ = server.revoke_peer(target_id).await.map_err(|e| e.to_string())?;
-                revoked_once = true;
+                has_revoked_once = true;
             }
             tokio::time::sleep(std::time::Duration::from_millis(15)).await;
         }

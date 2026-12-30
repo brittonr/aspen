@@ -77,19 +77,32 @@ pub struct PortableActorSnapshotV1 {
     pub snapshot_digest: String,
 }
 
+/// Inputs required to construct and seal a canonical [`PortableActorSnapshotV1`].
+#[derive(Debug, Clone)]
+pub struct ActorSnapshotSealInput {
+    pub actor_id: String,
+    pub source_arch: NodeArch,
+    pub module_blake3: String,
+    pub linear_memory_pages: u32,
+    pub linear_memory: Vec<u8>,
+    pub globals_canonical: Vec<PortableGlobalEntry>,
+    pub committed_seq: u64,
+    pub idempotency_keys: BTreeSet<String>,
+}
+
 impl PortableActorSnapshotV1 {
     /// Constructs and cryptographically seals a canonical [`PortableActorSnapshotV1`].
-    pub fn seal(
-        actor_id: impl Into<String>,
-        source_arch: NodeArch,
-        module_blake3: impl Into<String>,
-        linear_memory_pages: u32,
-        linear_memory: Vec<u8>,
-        mut globals_canonical: Vec<PortableGlobalEntry>,
-        committed_seq: u64,
-        idempotency_keys: BTreeSet<String>,
-    ) -> Result<Self, ClusterRouterError> {
-        let actor_id = actor_id.into();
+    pub fn seal(input: ActorSnapshotSealInput) -> Result<Self, ClusterRouterError> {
+        let ActorSnapshotSealInput {
+            actor_id,
+            source_arch,
+            module_blake3,
+            linear_memory_pages,
+            linear_memory,
+            mut globals_canonical,
+            committed_seq,
+            idempotency_keys,
+        } = input;
         let expected_len = usize::try_from(linear_memory_pages)
             .ok()
             .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
@@ -116,7 +129,7 @@ impl PortableActorSnapshotV1 {
             schema: PORTABLE_SNAPSHOT_SCHEMA_V1.to_string(),
             actor_id,
             source_arch,
-            module_blake3: module_blake3.into(),
+            module_blake3,
             linear_memory_pages,
             linear_memory,
             linear_memory_blake3,

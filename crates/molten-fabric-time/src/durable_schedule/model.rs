@@ -72,20 +72,46 @@ pub struct DurableScheduleV1 {
     pub required_capabilities: BTreeSet<String>,
 }
 
+/// Configuration for constructing an interval [`DurableScheduleV1`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IntervalSpec {
+    pub schedule_id: String,
+    pub target_job: String,
+    pub every_ticks: u64,
+    pub first_due_tick: u64,
+    pub lease_ttl_ticks: u64,
+    pub catch_up: CatchUpPolicy,
+}
+
+/// Configuration for constructing a calendar-slot [`DurableScheduleV1`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CalendarSlotSpec {
+    pub schedule_id: String,
+    pub target_job: String,
+    pub slot_width_ticks: u64,
+    pub cycle_length_slots: u64,
+    pub active_slots: BTreeSet<u64>,
+    pub epoch_offset_ticks: u64,
+    pub start_tick: u64,
+    pub lease_ttl_ticks: u64,
+    pub catch_up: CatchUpPolicy,
+}
+
 impl DurableScheduleV1 {
     /// Construct a new interval schedule starting at `first_due_tick`.
-    pub fn new_interval(
-        schedule_id: impl Into<String>,
-        target_job: impl Into<String>,
-        every_ticks: u64,
-        first_due_tick: u64,
-        lease_ttl_ticks: u64,
-        catch_up: CatchUpPolicy,
-    ) -> Result<Self, DurableScheduleError> {
+    pub fn new_interval(spec: IntervalSpec) -> Result<Self, DurableScheduleError> {
+        let IntervalSpec {
+            schedule_id,
+            target_job,
+            every_ticks,
+            first_due_tick,
+            lease_ttl_ticks,
+            catch_up,
+        } = spec;
         let schedule = Self {
             schema: DURABLE_SCHEDULE_SCHEMA.to_owned(),
-            schedule_id: schedule_id.into(),
-            target_job: target_job.into(),
+            schedule_id,
+            target_job,
             cadence: ScheduleCadence::Interval {
                 every_ticks,
                 anchor_tick: first_due_tick,
@@ -107,17 +133,18 @@ impl DurableScheduleV1 {
     }
 
     /// Construct a new calendar-slot schedule aligned to the first slot at or after `start_tick`.
-    pub fn new_calendar_slot(
-        schedule_id: impl Into<String>,
-        target_job: impl Into<String>,
-        slot_width_ticks: u64,
-        cycle_length_slots: u64,
-        active_slots: BTreeSet<u64>,
-        epoch_offset_ticks: u64,
-        start_tick: u64,
-        lease_ttl_ticks: u64,
-        catch_up: CatchUpPolicy,
-    ) -> Result<Self, DurableScheduleError> {
+    pub fn new_calendar_slot(spec: CalendarSlotSpec) -> Result<Self, DurableScheduleError> {
+        let CalendarSlotSpec {
+            schedule_id,
+            target_job,
+            slot_width_ticks,
+            cycle_length_slots,
+            active_slots,
+            epoch_offset_ticks,
+            start_tick,
+            lease_ttl_ticks,
+            catch_up,
+        } = spec;
         let cadence = ScheduleCadence::CalendarSlot {
             slot_width_ticks,
             cycle_length_slots,
@@ -130,8 +157,8 @@ impl DurableScheduleV1 {
             .ok_or_else(|| DurableScheduleError::InvalidSchedule("calendar cadence overflowed tick domain".into()))?;
         let schedule = Self {
             schema: DURABLE_SCHEDULE_SCHEMA.to_owned(),
-            schedule_id: schedule_id.into(),
-            target_job: target_job.into(),
+            schedule_id,
+            target_job,
             cadence,
             catch_up,
             lease_ttl_ticks,

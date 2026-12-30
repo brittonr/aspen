@@ -9,7 +9,7 @@ use molten_vcs_core::validate_git_oid;
 use crate::store::VcsStoreError;
 use crate::store::reject_if_symlink;
 
-pub(super) const MAX_GIT_META_BYTES: usize = 16 * 1024 * 1024;
+pub(super) const MAX_GIT_META_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_STDERR_BYTES: usize = 64 * 1024;
 
 pub(super) fn peel_tag_to_commit(git_dir: &Path, tag_oid: &str) -> Result<String, VcsStoreError> {
@@ -37,7 +37,7 @@ pub(super) fn resolve_git_dir(path: &Path) -> Result<PathBuf, VcsStoreError> {
 }
 
 /// Executes `git` safely without shell interpolation and with bounded stdout/stderr reads.
-pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u8>, VcsStoreError> {
+pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: u64) -> Result<Vec<u8>, VcsStoreError> {
     let mut cmd = Command::new("git");
     cmd.env("GIT_TERMINAL_PROMPT", "0")
         .arg("--git-dir")
@@ -74,16 +74,16 @@ pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u
             let stdout_res = (|| -> Result<Vec<u8>, VcsStoreError> {
                 let mut stdout_buf = Vec::new();
                 if let Some(stdout) = stdout_pipe {
-                    let max_stdout_u64 = u64::try_from(max_stdout).map_err(|err| VcsStoreError::Io {
+                    let max_stdout_usize = usize::try_from(max_stdout).map_err(|err| VcsStoreError::Io {
                         context: format!("convert max_stdout for git {args:?}"),
                         message: err.to_string(),
                     })?;
-                    let mut limited = stdout.take(max_stdout_u64.saturating_add(1));
+                    let mut limited = stdout.take(max_stdout.saturating_add(1));
                     limited.read_to_end(&mut stdout_buf).map_err(|err| VcsStoreError::Io {
                         context: format!("read git stdout {args:?}"),
                         message: err.to_string(),
                     })?;
-                    if stdout_buf.len() > max_stdout {
+                    if stdout_buf.len() > max_stdout_usize {
                         if let Err(kill_err) = child.kill()
                             && kill_err.kind() != std::io::ErrorKind::InvalidInput
                         {
@@ -94,7 +94,7 @@ pub fn run_git(git_dir: &Path, args: &[&str], max_stdout: usize) -> Result<Vec<u
                         }
                         return Err(VcsStoreError::OutputLimitExceeded {
                             program: "git",
-                            limit_bytes: max_stdout,
+                            limit_bytes: max_stdout_usize,
                         });
                     }
                 }

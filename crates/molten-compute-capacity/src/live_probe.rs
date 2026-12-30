@@ -12,7 +12,7 @@ pub mod snapshot;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::codec::push_json_escaped as codec_escape;
+pub(crate) use self::codec::JsonBuffer;
 pub use self::fleet_gres::*;
 pub use self::parser::probe_from_snapshot;
 pub use self::snapshot::AccelDeviceSnapshot;

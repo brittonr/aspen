@@ -53,8 +53,8 @@ pub fn read_hostname() -> String {
 ///
 /// Rejects non-existent paths, device nodes/FIFOs, and payloads exceeding the cap.
 #[must_use]
-pub fn read_bounded_text(path: &Path, max_bytes: usize) -> Option<String> {
-    let cap = max_bytes.min(MAX_HOST_PROBE_FILE_BYTES);
+pub fn read_bounded_text(path: &Path, max_bytes: u64) -> Option<String> {
+    let cap = usize::try_from(max_bytes).unwrap_or(MAX_HOST_PROBE_FILE_BYTES).min(MAX_HOST_PROBE_FILE_BYTES);
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
@@ -72,8 +72,8 @@ pub fn read_bounded_text(path: &Path, max_bytes: usize) -> Option<String> {
 /// Read bounded bytes from a `/proc/device-tree/*` property, replacing interior NULs with
 /// spaces.
 #[must_use]
-pub fn read_bounded_nul_separated_text(path: &Path, max_bytes: usize) -> Option<String> {
-    let cap = max_bytes.min(MAX_HOST_PROBE_FILE_BYTES);
+pub fn read_bounded_nul_separated_text(path: &Path, max_bytes: u64) -> Option<String> {
+    let cap = usize::try_from(max_bytes).unwrap_or(MAX_HOST_PROBE_FILE_BYTES).min(MAX_HOST_PROBE_FILE_BYTES);
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
@@ -101,7 +101,7 @@ pub fn read_bounded_nul_separated_text(path: &Path, max_bytes: usize) -> Option<
 ///
 /// Uses `cap_std::fs::Dir` so enumeration is explicit and sorted deterministically.
 #[must_use]
-pub fn list_dir_names_sorted(path: &Path, max_entries: usize) -> Vec<String> {
+pub fn list_dir_names_sorted(path: &Path, max_entries: u64) -> Vec<String> {
     list_dir_names_with_prefix_sorted(path, "", max_entries)
 }
 
@@ -111,9 +111,9 @@ pub fn list_dir_names_sorted(path: &Path, max_entries: usize) -> Vec<String> {
 /// Filters by `prefix` BEFORE capping so large directories (such as `/dev` or
 /// `/sys/devices/system/cpu`) never drop matching entries due to unrelated siblings.
 #[must_use]
-pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries: usize) -> Vec<String> {
+pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries: u64) -> Vec<String> {
     const MAX_DIR_SCAN_ENTRIES: usize = 4_096;
-    let cap = max_entries.min(MAX_HOST_PROBE_ENTRIES);
+    let cap = usize::try_from(max_entries).unwrap_or(MAX_HOST_PROBE_ENTRIES).min(MAX_HOST_PROBE_ENTRIES);
     let Ok(dir) = cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()) else {
         return Vec::new();
     };

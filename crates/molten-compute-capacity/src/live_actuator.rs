@@ -59,15 +59,15 @@ impl LiveComputeActuator {
 
     /// Number of currently active reservations.
     #[must_use]
-    pub fn active_count(&self) -> usize {
-        self.active.len()
+    pub fn active_count(&self) -> u64 {
+        self.active.len() as u64
     }
 
     /// Number of retained retired release records (capped at
     /// [`molten_core::compute_capacity::MAX_ITEMS`]).
     #[must_use]
-    pub fn retired_count(&self) -> usize {
-        self.retired_releases.len()
+    pub fn retired_count(&self) -> u64 {
+        self.retired_releases.len() as u64
     }
 
     /// Inspect the active [`ReservationIsolationPlan`] for `allocation_id`, if active.

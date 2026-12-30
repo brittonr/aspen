@@ -16,7 +16,7 @@ use super::error::VcsStoreError;
 /// Fails closed with `SymlinkRejected` if `path` is a symlink or non-regular file, and with
 /// `VcsModelError::PayloadTooLarge` if either `metadata.len()` or the bytes read via
 /// `Read::take(max_bytes + 1)` exceed `max_bytes`.
-pub fn read_regular_file_bounded(path: &Path, max_bytes: usize, kind: &str) -> Result<Vec<u8>, VcsStoreError> {
+pub fn read_regular_file_bounded(path: &Path, max_bytes: u64, kind: &str) -> Result<Vec<u8>, VcsStoreError> {
     let meta = fs::symlink_metadata(path).map_err(|err| VcsStoreError::Io {
         context: format!("symlink_metadata {}", path.display()),
         message: err.to_string(),
@@ -26,13 +26,17 @@ pub fn read_regular_file_bounded(path: &Path, max_bytes: usize, kind: &str) -> R
             path: path.display().to_string(),
         });
     }
+    let max_bytes_usize = usize::try_from(max_bytes).map_err(|err| VcsStoreError::Io {
+        context: format!("convert max_bytes for {}", path.display()),
+        message: err.to_string(),
+    })?;
     let meta_len = match usize::try_from(meta.len()) {
-        Ok(len) if len <= max_bytes => len,
+        Ok(len) if len <= max_bytes_usize => len,
         Ok(len) => {
             return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
                 kind: kind.to_string(),
                 actual: len,
-                max: max_bytes,
+                max: max_bytes_usize,
             }));
         }
         Err(_) => {
@@ -46,21 +50,17 @@ pub fn read_regular_file_bounded(path: &Path, max_bytes: usize, kind: &str) -> R
         context: format!("open {}", path.display()),
         message: err.to_string(),
     })?;
-    let max_bytes_u64 = u64::try_from(max_bytes).map_err(|err| VcsStoreError::Io {
-        context: format!("convert max_bytes for {}", path.display()),
-        message: err.to_string(),
-    })?;
-    let mut limited = file.take(max_bytes_u64.saturating_add(1));
+    let mut limited = file.take(max_bytes.saturating_add(1));
     let mut bytes = Vec::with_capacity(meta_len);
     limited.read_to_end(&mut bytes).map_err(|err| VcsStoreError::Io {
         context: format!("read {}", path.display()),
         message: err.to_string(),
     })?;
-    if bytes.len() > max_bytes {
+    if bytes.len() > max_bytes_usize {
         return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
             kind: kind.to_string(),
             actual: bytes.len(),
-            max: max_bytes,
+            max: max_bytes_usize,
         }));
     }
     Ok(bytes)

@@ -83,29 +83,58 @@ impl PeerProbeAuthRegistry {
     }
 }
 
-/// Sign a peer probe deterministically using canonical packed Preserves BLAKE3 over
-/// `(secret, cluster_scope, sender_node_id, credential_ref, epoch_hint, observed_at_ticks, kind)`.
-pub fn sign_peer_probe(
-    sender_node_id: impl Into<String>,
-    cluster_scope: impl Into<String>,
+/// Inputs for signing a deterministic [`SignedPeerProbe`].
+#[derive(Debug, Clone)]
+pub struct PeerProbeSignRequest<'a> {
+    pub sender_node_id: String,
+    pub cluster_scope: String,
+    pub membership_epoch_hint: u64,
+    pub observed_at_ticks: u64,
+    pub kind: PeerProbeKind,
+    pub credential_ref: String,
+    pub shared_secret: &'a str,
+}
+
+/// Inputs for computing a canonical epoch digest over a Raft-committed membership epoch.
+#[derive(Debug, Clone, Copy)]
+pub struct EpochDigestInput<'a> {
+    pub membership_epoch: u64,
+    pub placement_epoch: u64,
+    pub raft_term: u64,
+    pub raft_log_index: u64,
+    pub raft_commit_receipt_ref: &'a str,
+    pub member_ids: &'a [String],
+}
+
+struct ProbeTagFields<'a> {
+    sender_node_id: &'a str,
+    cluster_scope: &'a str,
     membership_epoch_hint: u64,
     observed_at_ticks: u64,
-    kind: PeerProbeKind,
-    credential_ref: impl Into<String>,
-    shared_secret: &str,
-) -> Result<SignedPeerProbe, LiveMeshError> {
-    let sender_node_id = sender_node_id.into();
-    let cluster_scope = cluster_scope.into();
-    let credential_ref = credential_ref.into();
-    let auth_tag = compute_probe_auth_tag(
-        shared_secret,
-        &sender_node_id,
-        &cluster_scope,
+    kind: &'a PeerProbeKind,
+    credential_ref: &'a str,
+}
+
+/// Sign a peer probe deterministically using canonical packed Preserves BLAKE3 over
+/// `(secret, cluster_scope, sender_node_id, credential_ref, epoch_hint, observed_at_ticks, kind)`.
+pub fn sign_peer_probe(request: PeerProbeSignRequest<'_>) -> Result<SignedPeerProbe, LiveMeshError> {
+    let PeerProbeSignRequest {
+        sender_node_id,
+        cluster_scope,
         membership_epoch_hint,
         observed_at_ticks,
-        &kind,
-        &credential_ref,
-    )?;
+        kind,
+        credential_ref,
+        shared_secret,
+    } = request;
+    let auth_tag = compute_probe_auth_tag(shared_secret, &ProbeTagFields {
+        sender_node_id: &sender_node_id,
+        cluster_scope: &cluster_scope,
+        membership_epoch_hint,
+        observed_at_ticks,
+        kind: &kind,
+        credential_ref: &credential_ref,
+    })?;
     Ok(SignedPeerProbe {
         sender_node_id,
         cluster_scope,
@@ -140,15 +169,14 @@ pub fn verify_peer_probe(registry: &PeerProbeAuthRegistry, probe: &SignedPeerPro
             reason: "probe auth_tag is not a valid blake3 digest".to_owned(),
         });
     }
-    let expected_tag = compute_probe_auth_tag(
-        secret,
-        &probe.sender_node_id,
-        &probe.cluster_scope,
-        probe.membership_epoch_hint,
-        probe.observed_at_ticks,
-        &probe.kind,
-        &probe.credential_ref,
-    )?;
+    let expected_tag = compute_probe_auth_tag(secret, &ProbeTagFields {
+        sender_node_id: &probe.sender_node_id,
+        cluster_scope: &probe.cluster_scope,
+        membership_epoch_hint: probe.membership_epoch_hint,
+        observed_at_ticks: probe.observed_at_ticks,
+        kind: &probe.kind,
+        credential_ref: &probe.credential_ref,
+    })?;
     if expected_tag != probe.auth_tag {
         return Err(LiveMeshError::UnauthenticatedProbe {
             sender_node_id: probe.sender_node_id.clone(),
@@ -216,21 +244,14 @@ pub fn canonical_proposal_digest(
 }
 
 /// Canonical digest binding one Raft-committed `(membership_epoch, placement_epoch, term, index)`.
-pub fn canonical_epoch_digest(
-    membership_epoch: u64,
-    placement_epoch: u64,
-    raft_term: u64,
-    raft_log_index: u64,
-    raft_commit_receipt_ref: &str,
-    member_ids: &[String],
-) -> Result<String, LiveMeshError> {
+pub fn canonical_epoch_digest(input: &EpochDigestInput<'_>) -> Result<String, LiveMeshError> {
     let val = molten_preserves_shell::record("live-mesh-authoritative-epoch-v1", vec![
-        molten_preserves_shell::u64_value(membership_epoch),
-        molten_preserves_shell::u64_value(placement_epoch),
-        molten_preserves_shell::u64_value(raft_term),
-        molten_preserves_shell::u64_value(raft_log_index),
-        molten_preserves_shell::string(raft_commit_receipt_ref),
-        molten_preserves_shell::sequence(member_ids.iter().map(molten_preserves_shell::string).collect()),
+        molten_preserves_shell::u64_value(input.membership_epoch),
+        molten_preserves_shell::u64_value(input.placement_epoch),
+        molten_preserves_shell::u64_value(input.raft_term),
+        molten_preserves_shell::u64_value(input.raft_log_index),
+        molten_preserves_shell::string(input.raft_commit_receipt_ref),
+        molten_preserves_shell::sequence(input.member_ids.iter().map(molten_preserves_shell::string).collect()),
     ]);
     molten_preserves_shell::canonical_hash(&val).map_err(|err| LiveMeshError::InvalidCommitProof {
         reason: format!("hash epoch: {err}"),
@@ -257,16 +278,8 @@ fn canonical_probe_event_ref(probe: &SignedPeerProbe) -> Result<String, LiveMesh
     })
 }
 
-fn compute_probe_auth_tag(
-    shared_secret: &str,
-    sender_node_id: &str,
-    cluster_scope: &str,
-    membership_epoch_hint: u64,
-    observed_at_ticks: u64,
-    kind: &PeerProbeKind,
-    credential_ref: &str,
-) -> Result<String, LiveMeshError> {
-    let kind_detail = match kind {
+fn compute_probe_auth_tag(shared_secret: &str, fields: &ProbeTagFields<'_>) -> Result<String, LiveMeshError> {
+    let kind_detail = match fields.kind {
         PeerProbeKind::Heartbeat => molten_preserves_shell::string("heartbeat"),
         PeerProbeKind::DrainIntent => molten_preserves_shell::string("drain-intent"),
         PeerProbeKind::JoinIntent { descriptor } => molten_preserves_shell::record("join-intent", vec![
@@ -279,15 +292,15 @@ fn compute_probe_auth_tag(
     };
     let val = molten_preserves_shell::record("live-mesh-probe-mac-v1", vec![
         molten_preserves_shell::string(shared_secret),
-        molten_preserves_shell::string(sender_node_id),
-        molten_preserves_shell::string(cluster_scope),
-        molten_preserves_shell::u64_value(membership_epoch_hint),
-        molten_preserves_shell::u64_value(observed_at_ticks),
-        molten_preserves_shell::string(credential_ref),
+        molten_preserves_shell::string(fields.sender_node_id),
+        molten_preserves_shell::string(fields.cluster_scope),
+        molten_preserves_shell::u64_value(fields.membership_epoch_hint),
+        molten_preserves_shell::u64_value(fields.observed_at_ticks),
+        molten_preserves_shell::string(fields.credential_ref),
         kind_detail,
     ]);
     molten_preserves_shell::canonical_hash(&val).map_err(|err| LiveMeshError::UnauthenticatedProbe {
-        sender_node_id: sender_node_id.to_owned(),
+        sender_node_id: fields.sender_node_id.to_owned(),
         reason: format!("compute probe mac: {err}"),
     })
 }

@@ -8,7 +8,6 @@ use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use molten_preserves_core::build as preserves_build;
 use molten_preserves_core::model::PackedValue;
 use molten_preserves_core::reader::DecodeLimits;
 use molten_preserves_core::reader::decode_canonical;
@@ -62,9 +61,9 @@ impl VcsStateMachine {
     pub fn encode_snapshot_preserves(&self) -> Result<Vec<u8>, VcsModelError> {
         let json_bytes = self.encode_snapshot_json()?;
         let digest = VcsDigest::of_domain_parts(VCS_STATE_DOMAIN, &[&json_bytes]);
-        let record = preserves_build::record(VCS_SNAPSHOT_PRESERVES_LABEL, vec![
-            preserves_build::u64_value(VCS_SNAPSHOT_SCHEMA_VERSION),
-            preserves_build::string(digest.as_str()),
+        let record = molten_preserves_core::build::record(VCS_SNAPSHOT_PRESERVES_LABEL, vec![
+            molten_preserves_core::build::u64_value(VCS_SNAPSHOT_SCHEMA_VERSION),
+            molten_preserves_core::build::string(digest.as_str()),
             PackedValue::ByteString(json_bytes),
         ]);
         Ok(encode_canonical(&record))
@@ -90,7 +89,7 @@ impl VcsStateMachine {
                 message: "Preserves VCS snapshot record must have 3 fields".to_string(),
             });
         };
-        if *version_val != preserves_build::u64_value(VCS_SNAPSHOT_SCHEMA_VERSION) {
+        if *version_val != molten_preserves_core::build::u64_value(VCS_SNAPSHOT_SCHEMA_VERSION) {
             return Err(VcsModelError::Serialization {
                 message: "unsupported Preserves VCS snapshot schema version".to_string(),
             });

@@ -158,12 +158,14 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     let ws_dir = tmp.path().join("ws-agent-1");
     let manifest = create_workspace_with_id(
         "ws-1",
-        "OnixResearch/sample",
-        "refs/heads/main",
-        "worker-av1",
-        1_000,
-        60,
-        &ws_dir,
+        &molten_vcs_shell::LeaseProvisionRequest {
+            repo_name: "OnixResearch/sample",
+            ref_name: "refs/heads/main",
+            agent_id: "worker-av1",
+            now_tick: 1_000,
+            lease_ttl_ticks: 60,
+            dir: &ws_dir,
+        },
         &mut store,
     )
     .expect("create workspace");
@@ -203,12 +205,14 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     let ws_dir_2 = tmp.path().join("ws-agent-2");
     let manifest_2 = create_workspace_with_id(
         "ws-1",
-        "OnixResearch/sample",
-        "refs/heads/main",
-        "worker-av1",
-        1_070,
-        60,
-        &ws_dir_2,
+        &molten_vcs_shell::LeaseProvisionRequest {
+            repo_name: "OnixResearch/sample",
+            ref_name: "refs/heads/main",
+            agent_id: "worker-av1",
+            now_tick: 1_070,
+            lease_ttl_ticks: 60,
+            dir: &ws_dir_2,
+        },
         &mut store,
     )
     .expect("reacquire workspace");
@@ -392,14 +396,14 @@ fn export_refuses_symlink_mode_tree_entries() {
     let sym_entry = VcsTreeEntry::new("escape".to_string(), blob, VcsFileMode::Symlink, 11).expect("sym entry");
     let tree = VcsTree::from_entries(vec![sym_entry]).expect("tree");
     let tree_digest = store.put_tree(&tree).expect("put tree");
-    let commit = VcsCommit::new(
-        vec![],
+    let commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+        parents: vec![],
         tree_digest,
-        "tester <tester@onix.dev>".to_string(),
-        1_700_000_000,
-        "symlink tree".to_string(),
-        None,
-    )
+        author: "tester <tester@onix.dev>".to_string(),
+        timestamp_epoch: 1_700_000_000,
+        message: "symlink tree".to_string(),
+        git_oid: None,
+    })
     .expect("commit");
     let commit_digest = store.put_commit(&commit).expect("put commit");
 
@@ -545,12 +549,14 @@ fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
     let ws_dir = tmp.path().join("ws-tamper");
     let manifest = create_workspace_with_id(
         "ws-tamper",
-        "OnixResearch/sample",
-        "refs/heads/main",
-        "agent-1",
-        100,
-        60,
-        &ws_dir,
+        &molten_vcs_shell::LeaseProvisionRequest {
+            repo_name: "OnixResearch/sample",
+            ref_name: "refs/heads/main",
+            agent_id: "agent-1",
+            now_tick: 100,
+            lease_ttl_ticks: 60,
+            dir: &ws_dir,
+        },
         &mut store,
     )
     .expect("create workspace");

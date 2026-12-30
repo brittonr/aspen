@@ -67,7 +67,8 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
     let written = host_fs::publish_compute_offer_atomic(&offer_path, payload_v1).expect("publish v1");
     assert_eq!(written, payload_v1.len());
     let meta = std::fs::symlink_metadata(&offer_path).expect("offer metadata");
-    assert!(meta.is_file() && !meta.file_type().is_symlink());
+    assert!(meta.is_file());
+    assert!(!meta.file_type().is_symlink());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;

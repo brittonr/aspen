@@ -9,11 +9,8 @@ use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthority
 use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness;
 use molten_capability_authority_core::zero_trust::CONTAINMENT_POLICY_AUTHORITY_ABILITY;
 use molten_capability_authority_core::zero_trust::HardwareAttestationError;
-use molten_capability_authority_core::zero_trust::HardwareAttestationRootKind as AuthHwRootKind;
 use molten_capability_authority_core::zero_trust::HardwareAttestationVerifierPort;
-use molten_capability_authority_core::zero_trust::MAX_CONTAINMENT_REVOCATION_SLO_MS as AUTH_MAX_REVOCATION_SLO_MS;
 use molten_capability_authority_core::zero_trust::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST as AUTH_PROTECTED_RESCUE_ALLOWLIST;
 use molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding;
 use molten_capability_authority_core::zero_trust::ProtectedRescueUnitMatch;
 use molten_capability_authority_core::zero_trust::RootCustodyDomain;
@@ -58,7 +55,6 @@ use molten_retention_core::continuity_holds::RetentionAuthorityError;
 use molten_retention_core::continuity_holds::RetentionAuthorityVerifierPort;
 use molten_retention_core::continuity_holds::UnwiredRetentionAuthorityVerifier;
 use molten_retention_core::continuity_holds::admit_retention_authority;
-use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST as FSM_PROTECTED_RESCUE_ALLOWLIST;
 use molten_service_fsm_core::auto_containment::ProtectedUnitMatch;
 use molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS;
 use molten_vault_core::BreakGlassRecoveryPorts;
@@ -105,9 +101,11 @@ fn hex_32(bytes: &[u8; 32]) -> String {
 // r[verify molten.authority.ephemeral_hardware_attested_leases]
 #[test]
 fn protected_rescue_allowlist_and_zero_trust_constants_match_across_pure_cores() {
-    assert_eq!(AUTH_PROTECTED_RESCUE_ALLOWLIST.len(), 7);
-    assert_eq!(FSM_PROTECTED_RESCUE_ALLOWLIST.len(), 7);
-    for (auth_entry, fsm_entry) in AUTH_PROTECTED_RESCUE_ALLOWLIST.iter().zip(FSM_PROTECTED_RESCUE_ALLOWLIST.iter()) {
+    let auth_allowlist = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST;
+    let fsm_allowlist = molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
+    assert_eq!(auth_allowlist.len(), 7);
+    assert_eq!(fsm_allowlist.len(), 7);
+    for (auth_entry, fsm_entry) in auth_allowlist.iter().zip(fsm_allowlist.iter()) {
         assert_eq!(auth_entry.rescue_id, fsm_entry.rescue_id);
         assert_eq!(auth_entry.cgroup_prefix, fsm_entry.cgroup_prefix);
         assert_eq!(auth_entry.required_store_prefix, fsm_entry.required_store_prefix);
@@ -118,8 +116,11 @@ fn protected_rescue_allowlist_and_zero_trust_constants_match_across_pure_cores()
             other => panic!("unit_match drift for {}: {other:?}", auth_entry.rescue_id),
         }
     }
-    assert_eq!(AUTH_MAX_REVOCATION_SLO_MS, MAX_CONTAINMENT_REVOCATION_SLO_MS);
-    assert_eq!(AUTH_MAX_REVOCATION_SLO_MS, 100);
+    assert_eq!(
+        molten_capability_authority_core::zero_trust::MAX_CONTAINMENT_REVOCATION_SLO_MS,
+        MAX_CONTAINMENT_REVOCATION_SLO_MS
+    );
+    assert_eq!(molten_capability_authority_core::zero_trust::MAX_CONTAINMENT_REVOCATION_SLO_MS, 100);
     assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, BREAK_GLASS_MAX_RECOVERY_TTL_SECS);
     assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, 900);
 }
@@ -756,7 +757,7 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
 }
 
 fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAuthorityWitness {
-    let pins: Vec<PinnedRescueDigestBinding> = AUTH_PROTECTED_RESCUE_ALLOWLIST
+    let pins: Vec<PinnedRescueDigestBinding> = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| PinnedRescueDigestBinding {
             rescue_id: entry.rescue_id.to_owned(),
@@ -822,7 +823,7 @@ fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAut
     };
     let digest = request.canonical_policy_update_digest_ref();
     let evidence = UntrustedHardwareAttestationEvidence {
-        root_kind: AuthHwRootKind::Tpm2UkiSiliconToCommit,
+        root_kind: molten_capability_authority_core::zero_trust::HardwareAttestationRootKind::Tpm2UkiSiliconToCommit,
         cohort_ref: String::from("cohort-home"),
         request_digest_ref: digest.clone(),
         attestation_payload_bytes: b"tpm2-quote-payload".to_vec(),

@@ -107,13 +107,14 @@ impl ObserveStreamHub {
         kind: ObserveStreamKind,
         grant: Option<&ObserveGrant>,
         now_ms: u64,
-        queue_limit: usize,
+        queue_limit: u64,
     ) -> Result<u64, ObserveStreamError> {
         let grant = grant.ok_or(ObserveStreamError::MissingGrant)?;
         let _gen = self.fence.verify_grant(grant, kind.required_scope(), now_ms)?;
         let subscriber_id = self.next_subscriber_id;
         self.next_subscriber_id = self.next_subscriber_id.saturating_add(1);
-        let bounded_limit = queue_limit.clamp(1, MAX_WATCHER_QUEUE_FRAMES);
+        let bounded_limit =
+            usize::try_from(queue_limit).unwrap_or(MAX_WATCHER_QUEUE_FRAMES).clamp(1, MAX_WATCHER_QUEUE_FRAMES);
         self.subscribers.insert(subscriber_id, SubscriberSlot {
             subscriber_id,
             kind,
@@ -197,7 +198,7 @@ impl ObserveStreamHub {
     }
 
     #[must_use]
-    pub fn queued_len(&self, subscriber_id: u64) -> usize {
-        self.subscribers.get(&subscriber_id).map_or(0, |slot| slot.queue.len())
+    pub fn queued_len(&self, subscriber_id: u64) -> u64 {
+        self.subscribers.get(&subscriber_id).map_or(0, |slot| slot.queue.len() as u64)
     }
 }

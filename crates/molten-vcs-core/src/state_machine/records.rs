@@ -49,6 +49,15 @@ pub struct ProtectedBranchPolicy {
 
 impl Default for ProtectedBranchPolicy {
     fn default() -> Self {
+        Self::standard()
+    }
+}
+
+impl ProtectedBranchPolicy {
+    /// Returns the standard protected branch policy guarding `refs/heads/main` and
+    /// `refs/heads/molten`.
+    #[must_use]
+    pub fn standard() -> Self {
         let mut protected_refs = BTreeSet::new();
         protected_refs.insert("refs/heads/main".to_string());
         protected_refs.insert("refs/heads/molten".to_string());
@@ -59,9 +68,7 @@ impl Default for ProtectedBranchPolicy {
             revoked_ucan_grants: BTreeSet::new(),
         }
     }
-}
 
-impl ProtectedBranchPolicy {
     /// Returns `true` if `ref_name` is protected by this policy.
     #[must_use]
     pub fn is_protected_ref(&self, ref_name: &str) -> bool {

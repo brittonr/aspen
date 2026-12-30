@@ -71,6 +71,7 @@ pub use otlp::OtlpFlushReport;
 pub use otlp::OtlpSinkPort;
 pub use otlp::OtlpSpanRecord;
 pub use otlp::UnreachableOtlpSink;
+pub use priority_revocation::HostEnforcementInput;
 pub use priority_revocation::HostRevocationEnforcementOutcome;
 pub use priority_revocation::MAX_TRACKED_REVOKED_CAPABILITIES;
 pub use priority_revocation::ObservePriorityRevocationLane;

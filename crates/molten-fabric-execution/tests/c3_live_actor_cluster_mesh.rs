@@ -44,29 +44,31 @@ fn b3(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn emit_receipt(
-    scenario: &str,
-    initial_state: &str,
-    planted_fault: &str,
-    observed_outcome: &str,
-    pass_predicate: &str,
-    passed: bool,
-) -> TestResult<String> {
-    if !passed {
-        return Err(format!("actor receipt failed predicate for {scenario}"));
+struct ReceiptSpec<'a> {
+    scenario: &'a str,
+    initial_state: &'a str,
+    planted_fault: &'a str,
+    observed_outcome: &'a str,
+    pass_predicate: &'a str,
+    is_passed: bool,
+}
+
+fn emit_receipt(spec: &ReceiptSpec<'_>) -> TestResult<String> {
+    if !spec.is_passed {
+        return Err(format!("actor receipt failed predicate for {}", spec.scenario));
     }
     let val = record("molten-c3-actor-cluster-receipt-v1", vec![
-        string(scenario),
-        string(initial_state),
-        string(planted_fault),
-        string(observed_outcome),
-        string(pass_predicate),
+        string(spec.scenario),
+        string(spec.initial_state),
+        string(spec.planted_fault),
+        string(spec.observed_outcome),
+        string(spec.pass_predicate),
     ]);
     let receipt_ref = canonical_hash(&val).map_err(|e| e.to_string())?;
     if !receipt_ref.starts_with("blake3:") || receipt_ref.len() != 71 {
         return Err(format!("invalid canonical receipt ref: {receipt_ref}"));
     }
-    println!("c3_actor_receipt scenario={scenario} ref={receipt_ref} outcome={observed_outcome}");
+    println!("c3_actor_receipt scenario={} ref={receipt_ref} outcome={}", spec.scenario, spec.observed_outcome);
     Ok(receipt_ref)
 }
 
@@ -294,14 +296,14 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
     let is_conflict_denied = matches!(conflict_err, Err(ClusterRouterError::DedupPayloadConflict { .. }));
     assert!(is_conflict_denied, "expected DedupPayloadConflict, got {conflict_err:?}");
 
-    let _ = emit_receipt(
-        "actor_cluster_routing_failover_and_stale_incarnation",
-        "owner=node-b,epoch=1,inc=1",
-        "owner_crash + stale_incarnation_fence + dedup_payload_conflict",
-        "rerouted=node-c,epoch=2,inc=3,dedup_exact=true,stale_denied=true,conflict_denied=true",
-        "rerouted_to_c && exact_once_dedup && stale_fence_denied && conflict_denied",
-        r2_dup.deduplicated && is_stale_fence_denied && is_conflict_denied,
-    )?;
+    let _ = emit_receipt(&ReceiptSpec {
+        scenario: "actor_cluster_routing_failover_and_stale_incarnation",
+        initial_state: "owner=node-b,epoch=1,inc=1",
+        planted_fault: "owner_crash + stale_incarnation_fence + dedup_payload_conflict",
+        observed_outcome: "rerouted=node-c,epoch=2,inc=3,dedup_exact=true,stale_denied=true,conflict_denied=true",
+        pass_predicate: "rerouted_to_c && exact_once_dedup && stale_fence_denied && conflict_denied",
+        is_passed: r2_dup.deduplicated && is_stale_fence_denied && is_conflict_denied,
+    })?;
     Ok(())
 }
 
@@ -373,12 +375,12 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         &mut handler,
         &mut transport,
     );
-    let over_quarantined = matches!(
+    let is_over_quarantined = matches!(
         over_err,
         Err(ClusterRouterError::Quarantined(ref cap))
             if cap.schema == QUARANTINE_CAPSULE_SCHEMA_V1 && cap.reason.kind_str() == "budget-exceeded"
     );
-    assert!(over_quarantined, "oversized envelope must emit budget-exceeded quarantine capsule");
+    assert!(is_over_quarantined, "oversized envelope must emit budget-exceeded quarantine capsule");
 
     // 4. Poison message (invalid command trap) quarantines actor and blocks subsequent invokes.
     let poison_err = router.invoke_actor_uri(
@@ -392,14 +394,14 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         &mut handler,
         &mut transport,
     );
-    let poison_quarantined = matches!(
+    let is_poison_quarantined = matches!(
         poison_err,
         Err(ClusterRouterError::Quarantined(ref cap))
             if cap.schema == QUARANTINE_CAPSULE_SCHEMA_V1
                 && cap.reason.kind_str() == "actor-trap"
                 && cap.capsule_ref.starts_with("blake3:")
     );
-    assert!(poison_quarantined, "poison message must emit actor-trap quarantine capsule");
+    assert!(is_poison_quarantined, "poison message must emit actor-trap quarantine capsule");
     let blocked_after = router.invoke_actor_uri(
         &ClusterInvocationRequest {
             caller_node: "node-a",
@@ -446,27 +448,27 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         },
         &mut bad_replay,
     );
-    let div_quarantined = matches!(
+    let is_div_quarantined = matches!(
         div_err,
         Err(ClusterRouterError::Quarantined(ref cap))
             if cap.reason.kind_str() == "replay-divergence" && cap.expected_state_ref != cap.actual_state_ref
     );
-    assert!(div_quarantined, "replay divergence must emit quarantine capsule");
+    assert!(is_div_quarantined, "replay divergence must emit quarantine capsule");
 
-    let _ = emit_receipt(
-        "actor_poison_oversized_advisory_and_divergence_denials",
-        "max_envelope_bytes=4096",
-        "oversized_uri + oversized_req_id + advisory_placement + oversized_payload + poison_message + replay_divergence",
-        "all_6_planted_negatives_denied_fail_closed_with_quarantine_capsules",
-        "long_ns_denied && long_key_denied && req_bound_denied && advisory_denied && over_quarantined && poison_quarantined && blocked_after && div_quarantined",
-        is_long_ns_denied
+    let _ = emit_receipt(&ReceiptSpec {
+        scenario: "actor_poison_oversized_advisory_and_divergence_denials",
+        initial_state: "max_envelope_bytes=4096",
+        planted_fault: "oversized_uri + oversized_req_id + advisory_placement + oversized_payload + poison_message + replay_divergence",
+        observed_outcome: "all_6_planted_negatives_denied_fail_closed_with_quarantine_capsules",
+        pass_predicate: "long_ns_denied && long_key_denied && req_bound_denied && advisory_denied && over_quarantined && poison_quarantined && blocked_after && div_quarantined",
+        is_passed: is_long_ns_denied
             && is_long_key_denied
             && is_req_bound_denied
             && is_advisory_denied
-            && over_quarantined
-            && poison_quarantined
+            && is_over_quarantined
+            && is_poison_quarantined
             && is_blocked_after
-            && div_quarantined,
-    )?;
+            && is_div_quarantined,
+    })?;
     Ok(())
 }

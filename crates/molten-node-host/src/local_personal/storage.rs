@@ -182,29 +182,53 @@ fn read_os_entropy() -> Result<[u8; TRUST_ROOT_SECRET_BYTES]> {
 }
 
 pub(super) fn compute_session_token_ref(input: &SessionTokenInput<'_>) -> Result<String> {
-    let mut payload = Vec::with_capacity(256);
-    push_field(&mut payload, input.secret)?;
-    push_field(&mut payload, input.node_id.as_bytes())?;
-    payload.extend_from_slice(&input.bound_uid.to_be_bytes());
-    push_field(&mut payload, input.binding.key.port_id.as_bytes())?;
-    push_field(&mut payload, input.binding.key.version.as_bytes())?;
-    push_field(&mut payload, input.binding.class.as_str().as_bytes())?;
-    push_field(&mut payload, input.binding.implementation_profile.as_bytes())?;
+    let mut payload = FramedPayload::with_capacity(256);
+    payload.push_field(input.secret)?;
+    payload.push_field(input.node_id.as_bytes())?;
+    payload.push_raw(&input.bound_uid.to_be_bytes());
+    payload.push_field(input.binding.key.port_id.as_bytes())?;
+    payload.push_field(input.binding.key.version.as_bytes())?;
+    payload.push_field(input.binding.class.as_str().as_bytes())?;
+    payload.push_field(input.binding.implementation_profile.as_bytes())?;
     for scope in input.scopes {
-        push_field(&mut payload, scope.as_bytes())?;
+        payload.push_field(scope.as_bytes())?;
     }
-    payload.extend_from_slice(&input.issued_at_tick.to_be_bytes());
-    payload.extend_from_slice(&input.expires_at_tick.to_be_bytes());
-    payload.extend_from_slice(&input.session_nonce.to_be_bytes());
-    Ok(domain_ref(SESSION_UCAN_DOMAIN, &payload))
+    payload.push_raw(&input.issued_at_tick.to_be_bytes());
+    payload.push_raw(&input.expires_at_tick.to_be_bytes());
+    payload.push_raw(&input.session_nonce.to_be_bytes());
+    Ok(domain_ref(SESSION_UCAN_DOMAIN, payload.as_bytes()))
 }
 
-pub(super) fn push_field(target: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
-    let len = u64::try_from(bytes.len())
-        .map_err(|_| Failure::invalid_harness("local personal field length exceeds u64 range"))?;
-    target.extend_from_slice(&len.to_be_bytes());
-    target.extend_from_slice(bytes);
-    Ok(())
+pub(super) struct FramedPayload {
+    bytes: Vec<u8>,
+}
+
+impl FramedPayload {
+    pub(super) fn new() -> Self {
+        Self { bytes: Vec::new() }
+    }
+
+    pub(super) fn with_capacity(capacity: usize) -> Self {
+        Self {
+            bytes: Vec::with_capacity(capacity),
+        }
+    }
+
+    pub(super) fn push_raw(&mut self, slice: &[u8]) {
+        self.bytes.extend_from_slice(slice);
+    }
+
+    pub(super) fn push_field(&mut self, bytes: &[u8]) -> Result<()> {
+        let len = u64::try_from(bytes.len())
+            .map_err(|_| Failure::invalid_harness("local personal field length exceeds u64 range"))?;
+        self.bytes.extend_from_slice(&len.to_be_bytes());
+        self.bytes.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    pub(super) fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 fn encode_hex(bytes: &[u8]) -> String {

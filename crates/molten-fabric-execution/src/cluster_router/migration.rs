@@ -13,6 +13,17 @@ use super::types::ActorSnapshot;
 use super::types::ClusterNodeState;
 use super::types::CrossIsaMigrationReceiptV1;
 
+/// Inputs for a lease-fenced cross-ISA portable actor transfer with explicit freeze latency.
+#[derive(Debug, Clone)]
+pub struct PortableTransferRequest<'a> {
+    pub actor_id: &'a str,
+    pub source_node: &'a str,
+    pub target_node: &'a str,
+    pub snapshot: PortableActorSnapshotV1,
+    pub now_tick: u64,
+    pub freeze_latency_micros: u64,
+}
+
 impl ClusterActorRouter {
     /// Performs a live, lease-fenced cross-ISA actor migration using an architecture-neutral
     /// [`PortableActorSnapshotV1`] (`x86_64-linux <-> aarch64-linux`).
@@ -35,27 +46,30 @@ impl ClusterActorRouter {
             .saturating_mul(180)
             .saturating_add((snapshot.globals_canonical.len() as u64).saturating_mul(15))
             .saturating_add(120);
-        self.migrate_actor_portable_with_latency(
+        self.migrate_actor_portable_with_latency(PortableTransferRequest {
             actor_id,
             source_node,
             target_node,
             snapshot,
             now_tick,
-            estimated_micros,
-        )
+            freeze_latency_micros: estimated_micros,
+        })
     }
 
     /// Performs a live, lease-fenced cross-ISA actor migration while recording an explicit
     /// measured `freeze_latency_micros` in the emitted [`CrossIsaMigrationReceiptV1`].
     pub fn migrate_actor_portable_with_latency(
         &mut self,
-        actor_id: &str,
-        source_node: &str,
-        target_node: &str,
-        mut snapshot: PortableActorSnapshotV1,
-        now_tick: u64,
-        freeze_latency_micros: u64,
+        request: PortableTransferRequest<'_>,
     ) -> Result<CrossIsaMigrationReceiptV1, ClusterRouterError> {
+        let PortableTransferRequest {
+            actor_id,
+            source_node,
+            target_node,
+            mut snapshot,
+            now_tick,
+            freeze_latency_micros,
+        } = request;
         self.ensure_not_quarantined(actor_id)?;
         if source_node == target_node {
             return Err(ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));

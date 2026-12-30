@@ -11,7 +11,9 @@ mod types;
 #[cfg(test)]
 mod tests;
 
+pub use auth::EpochDigestInput;
 pub use auth::PeerProbeAuthRegistry;
+pub use auth::PeerProbeSignRequest;
 pub use auth::canonical_epoch_digest;
 pub use auth::canonical_proposal_digest;
 pub use auth::sign_peer_probe;

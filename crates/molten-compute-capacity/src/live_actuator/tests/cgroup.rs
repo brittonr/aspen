@@ -130,5 +130,5 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
         actuator.activate(&a).expect("activate");
         actuator.release(&a).expect("release");
     }
-    assert_eq!(actuator.retired_count(), MAX_ITEMS);
+    assert_eq!(actuator.retired_count(), MAX_ITEMS as u64);
 }

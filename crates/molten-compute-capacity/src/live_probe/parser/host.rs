@@ -76,7 +76,8 @@ pub(super) fn update_unified_memory(
     }
 }
 
-pub(super) fn append_video_encoders(snapshot: &HostSysfsSnapshot, encoders: &mut Vec<HardwareEncoder>) {
+pub(super) fn collect_video_encoders(snapshot: &HostSysfsSnapshot) -> Vec<HardwareEncoder> {
+    let mut encoders = Vec::with_capacity(snapshot.video_devices.len());
     for dev in &snapshot.video_devices {
         let lower = dev.name.to_ascii_lowercase();
         if lower.contains("avd") || lower.contains("macproavd") || lower.contains("apple-avd") {
@@ -87,6 +88,7 @@ pub(super) fn append_video_encoders(snapshot: &HostSysfsSnapshot, encoders: &mut
             });
         }
     }
+    encoders
 }
 
 pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<InterconnectLink> {

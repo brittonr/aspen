@@ -88,7 +88,7 @@ impl MeshPoolServer {
     pub async fn serve_one_connection(
         &self,
         expected_client_id: iroh::EndpointId,
-        max_frames: usize,
+        max_frames: u64,
         timeout: Duration,
     ) -> molten_node_host::error::Result<Vec<Vec<u8>>> {
         let incoming = tokio::time::timeout(timeout, self.endpoint.accept())
@@ -109,7 +109,8 @@ impl MeshPoolServer {
         }
         self.accepted_connections.fetch_add(1, Ordering::Relaxed);
 
-        let mut received_frames = Vec::with_capacity(max_frames.min(128));
+        let initial_cap = usize::try_from(max_frames.min(128)).unwrap_or(128);
+        let mut received_frames = Vec::with_capacity(initial_cap);
         for _ in 0..max_frames {
             let (mut send, mut receive) = match tokio::time::timeout(timeout, connection.accept_bi()).await {
                 Ok(Ok(pair)) => pair,

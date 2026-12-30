@@ -13,17 +13,28 @@ use crate::store::AspenVcsStore;
 use crate::store::MAX_BLOB_BYTES;
 use crate::store::VcsStoreError;
 
+pub(super) struct ObjectExtractTarget<'a> {
+    pub(super) git_dir: &'a Path,
+    pub(super) obj_type: &'a str,
+    pub(super) git_oid: &'a str,
+    pub(super) actor_id: &'a str,
+}
+
 pub(super) fn extract_cob_payload_json(
-    git_dir: &Path,
-    obj_type: &str,
-    git_oid: &str,
-    actor_id: &str,
+    target: &ObjectExtractTarget<'_>,
     seen_blobs: &mut BTreeSet<VcsDigest>,
     blobs_imported: &mut u64,
     store: &mut AspenVcsStore,
 ) -> Result<String, VcsStoreError> {
+    let ObjectExtractTarget {
+        git_dir,
+        obj_type,
+        git_oid,
+        actor_id,
+    } = *target;
+    let max_blob_bytes = MAX_BLOB_BYTES as u64;
     if obj_type == "blob" {
-        let bytes = run_git(git_dir, &["cat-file", "blob", git_oid], MAX_BLOB_BYTES)?;
+        let bytes = run_git(git_dir, &["cat-file", "blob", git_oid], max_blob_bytes)?;
         let digest = store.put_blob(&bytes)?;
         if seen_blobs.insert(digest.clone()) {
             *blobs_imported = blobs_imported.saturating_add(1);
@@ -73,7 +84,7 @@ pub(super) fn extract_cob_payload_json(
                 continue;
             }
             validate_git_oid(entry_oid)?;
-            let blob_bytes = run_git(git_dir, &["cat-file", "blob", entry_oid], MAX_BLOB_BYTES)?;
+            let blob_bytes = run_git(git_dir, &["cat-file", "blob", entry_oid], max_blob_bytes)?;
             let blob_digest = store.put_blob(&blob_bytes)?;
             if seen_blobs.insert(blob_digest.clone()) {
                 *blobs_imported = blobs_imported.saturating_add(1);

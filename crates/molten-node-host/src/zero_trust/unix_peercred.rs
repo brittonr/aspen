@@ -30,7 +30,7 @@ use molten_core::fabric_transport::validate_local_peer_policy;
 
 use crate::compute_agent::probe::read_bounded_text;
 
-const MAX_PROC_FILE_BYTES: usize = 8_192;
+const MAX_PROC_FILE_BYTES: u64 = 8_192;
 
 /// Typed fail-closed error returned by the host local `AF_UNIX` peer-credential listener/adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -385,8 +385,8 @@ fn verify_proc_status_uid_gid(
     expected_gid: u32,
     pid: u32,
 ) -> Result<(), LocalUnixHostError> {
-    let mut found_uid = false;
-    let mut found_gid = false;
+    let mut has_found_uid = false;
+    let mut has_found_gid = false;
     for line in status_text.lines() {
         if let Some(rest) = line.strip_prefix("Uid:") {
             let mut cols = rest.split_whitespace();
@@ -398,7 +398,7 @@ fn verify_proc_status_uid_gid(
                     detail: "procfs status UID does not match SO_PEERCRED UID",
                 });
             }
-            found_uid = true;
+            has_found_uid = true;
         } else if let Some(rest) = line.strip_prefix("Gid:") {
             let mut cols = rest.split_whitespace();
             let real_gid = cols.next().and_then(|s| s.parse::<u32>().ok());
@@ -409,10 +409,10 @@ fn verify_proc_status_uid_gid(
                     detail: "procfs status GID does not match SO_PEERCRED GID",
                 });
             }
-            found_gid = true;
+            has_found_gid = true;
         }
     }
-    if !found_uid || !found_gid {
+    if !has_found_uid || !has_found_gid {
         return Err(LocalUnixHostError::ProcfsProvenanceUnavailable(format!(
             "incomplete Uid/Gid fields in /proc/{pid}/status"
         )));

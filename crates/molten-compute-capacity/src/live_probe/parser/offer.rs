@@ -218,32 +218,22 @@ fn summarize_compatibility(inv: &HostAcceleratorInventory) -> (String, String) {
     let has_nvidia = inv.accelerators.iter().any(|a| a.kind == AcceleratorKind::NvidiaEgpu);
     let has_apple = inv.accelerators.iter().any(|a| a.kind == AcceleratorKind::AppleG14dGpu);
 
-    let backend = if tt_count > 0 {
-        String::from("tenstorrent")
-    } else if has_nvidia && has_amd {
-        String::from("rocm-cuda-hybrid")
-    } else if has_nvidia {
-        String::from("cuda")
-    } else if has_amd {
-        String::from("rocm-vulkan")
-    } else if has_apple {
-        String::from("apple-g14d")
-    } else {
-        String::from("cpu-only")
+    let backend = match (tt_count > 0, has_nvidia, has_amd, has_apple) {
+        (true, _, _, _) => String::from("tenstorrent"),
+        (false, true, true, _) => String::from("rocm-cuda-hybrid"),
+        (false, true, false, _) => String::from("cuda"),
+        (false, false, true, _) => String::from("rocm-vulkan"),
+        (false, false, false, true) => String::from("apple-g14d"),
+        (false, false, false, false) => String::from("cpu-only"),
     };
 
-    let topology = if tt_count > 0 {
-        format!("p150a-x{tt_count}")
-    } else if has_amd && has_nvidia && has_xdna {
-        String::from("strix-halo-xdna2-egpu")
-    } else if has_amd && has_nvidia {
-        String::from("strix-halo-egpu")
-    } else if has_amd {
-        String::from("strix-halo-unified")
-    } else if has_apple {
-        String::from("m2-ultra-pe-banks")
-    } else {
-        String::from("homogeneous-cpu")
+    let topology = match (tt_count > 0, has_amd, has_nvidia, has_xdna, has_apple) {
+        (true, _, _, _, _) => format!("p150a-x{tt_count}"),
+        (false, true, true, true, _) => String::from("strix-halo-xdna2-egpu"),
+        (false, true, true, false, _) => String::from("strix-halo-egpu"),
+        (false, true, false, _, _) => String::from("strix-halo-unified"),
+        (false, false, _, _, true) => String::from("m2-ultra-pe-banks"),
+        (false, false, _, _, false) => String::from("homogeneous-cpu"),
     };
 
     (backend, topology)

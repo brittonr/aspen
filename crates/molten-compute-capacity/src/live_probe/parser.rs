@@ -11,7 +11,7 @@ use molten_transport_fabric::fabric::FabricPortResult;
 
 use self::accelerators::parse_accelerators;
 use self::cpu::parse_cpu_topology;
-use self::host::append_video_encoders;
+use self::host::collect_video_encoders;
 use self::host::parse_display_outputs;
 use self::host::parse_interconnects;
 use self::host::parse_meminfo;
@@ -43,7 +43,7 @@ pub fn probe_from_snapshot(
     let (mut memory, raw_mem_total) = parse_meminfo(&snapshot.meminfo)?;
     let (accelerators, mut hardware_encoders) = parse_accelerators(snapshot, raw_mem_total);
     update_unified_memory(&mut memory, &accelerators, raw_mem_total);
-    append_video_encoders(snapshot, &mut hardware_encoders);
+    hardware_encoders.extend(collect_video_encoders(snapshot));
     let interconnects = parse_interconnects(snapshot);
     let display_outputs = parse_display_outputs(snapshot);
 

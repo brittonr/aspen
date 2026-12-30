@@ -234,7 +234,16 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
     };
     let event_ref = publisher.publish_revocation(&directive, &clock).expect("publish revocation");
     let receipt = enforcer
-        .recv_and_enforce_next(&server, client.local_endpoint_id(), AUTHORITY_NODE, Some(&mut replica), 150, &clock)
+        .recv_and_enforce_next(
+            &server,
+            molten_fabric_transport::revocation_lane::EnforcementTarget {
+                target_endpoint: client.local_endpoint_id(),
+                authenticated_sender: AUTHORITY_NODE,
+                replica: Some(&mut replica),
+                now_tick: 150,
+            },
+            &clock,
+        )
         .await
         .expect("priority revocation enforces within <100ms");
 

@@ -97,32 +97,32 @@ fn tree_digest_is_order_independent_and_rejects_duplicates() {
 fn proof_carrying_main_enforces_bundle_cas_and_fast_forward() {
     let mut sm = VcsStateMachine::default();
     let tree1 = VcsTree::from_entries(vec![]).expect("empty tree 1");
-    let commit1 = VcsCommit::new(
-        vec![],
-        tree1.digest.clone(),
-        "alice <alice@onix.dev>".to_string(),
-        1_700_000_001,
-        "initial".to_string(),
-        None,
-    )
+    let commit1 = VcsCommit::new(crate::VcsRevisionDraft {
+        parents: vec![],
+        tree_digest: tree1.digest.clone(),
+        author: "alice <alice@onix.dev>".to_string(),
+        timestamp_epoch: 1_700_000_001,
+        message: "initial".to_string(),
+        git_oid: None,
+    })
     .expect("commit1");
-    let commit2 = VcsCommit::new(
-        vec![commit1.commit_digest.clone()],
-        tree1.digest.clone(),
-        "alice <alice@onix.dev>".to_string(),
-        1_700_000_002,
-        "second".to_string(),
-        None,
-    )
+    let commit2 = VcsCommit::new(crate::VcsRevisionDraft {
+        parents: vec![commit1.commit_digest.clone()],
+        tree_digest: tree1.digest.clone(),
+        author: "alice <alice@onix.dev>".to_string(),
+        timestamp_epoch: 1_700_000_002,
+        message: "second".to_string(),
+        git_oid: None,
+    })
     .expect("commit2");
-    let commit_diverged = VcsCommit::new(
-        vec![],
-        tree1.digest.clone(),
-        "mallory <mallory@onix.dev>".to_string(),
-        1_700_000_003,
-        "diverged".to_string(),
-        None,
-    )
+    let commit_diverged = VcsCommit::new(crate::VcsRevisionDraft {
+        parents: vec![],
+        tree_digest: tree1.digest.clone(),
+        author: "mallory <mallory@onix.dev>".to_string(),
+        timestamp_epoch: 1_700_000_003,
+        message: "diverged".to_string(),
+        git_oid: None,
+    })
     .expect("commit diverged");
 
     sm.apply_committed(1, 1, VcsCommand::RegisterCommit {

@@ -104,13 +104,13 @@ impl FleetComputeOfferV1 {
     /// Render deterministic compact JSON strictly matching Kiln's `ComputeOfferV1` wire schema.
     #[must_use]
     pub fn to_json_string(&self) -> String {
-        let mut out = String::with_capacity(512);
+        let mut out = codec::JsonBuffer::with_capacity(512);
         out.push('{');
-        codec::push_kv_str(&mut out, "schema", &self.schema, true);
-        codec::push_kv_str(&mut out, "host_id", &self.host_id, false);
-        codec::push_kv_u64(&mut out, "revision", self.revision, false);
-        codec::push_kv_u64(&mut out, "topology_generation", self.topology_generation, false);
-        codec::push_kv_u64(&mut out, "observed_at_ms", self.observed_at_ms, false);
+        out.push_kv_str("schema", &self.schema, true);
+        out.push_kv_str("host_id", &self.host_id, false);
+        out.push_kv_u64("revision", self.revision, false);
+        out.push_kv_u64("topology_generation", self.topology_generation, false);
+        out.push_kv_u64("observed_at_ms", self.observed_at_ms, false);
 
         out.push_str(",\"accelerators\":[");
         for (idx, accel) in self.accelerators.iter().enumerate() {
@@ -118,17 +118,17 @@ impl FleetComputeOfferV1 {
                 out.push(',');
             }
             out.push('{');
-            codec::push_kv_str(&mut out, "device_id", &accel.device_id, true);
-            codec::push_kv_str(&mut out, "kind", accel.kind.as_str(), false);
+            out.push_kv_str("device_id", &accel.device_id, true);
+            out.push_kv_str("kind", accel.kind.as_str(), false);
             if let Some(label) = accel.label.as_deref() {
-                codec::push_kv_str(&mut out, "label", label, false);
+                out.push_kv_str("label", label, false);
             }
-            codec::push_kv_u64(&mut out, "vram_total_mib", accel.vram_total_mib, false);
-            codec::push_kv_u64(&mut out, "vram_used_mib", accel.vram_used_mib, false);
-            codec::push_kv_u64(&mut out, "compute_util_permille", u64::from(accel.compute_util_permille), false);
-            codec::push_kv_bool(&mut out, "unified_memory_pool", accel.unified_memory_pool, false);
-            codec::push_kv_str(&mut out, "hotplug_state", accel.hotplug_state.as_str(), false);
-            codec::push_kv_u64(&mut out, "generation_epoch", accel.generation_epoch, false);
+            out.push_kv_u64("vram_total_mib", accel.vram_total_mib, false);
+            out.push_kv_u64("vram_used_mib", accel.vram_used_mib, false);
+            out.push_kv_u64("compute_util_permille", u64::from(accel.compute_util_permille), false);
+            out.push_kv_bool("unified_memory_pool", accel.unified_memory_pool, false);
+            out.push_kv_str("hotplug_state", accel.hotplug_state.as_str(), false);
+            out.push_kv_u64("generation_epoch", accel.generation_epoch, false);
             out.push('}');
         }
         out.push(']');
@@ -139,7 +139,7 @@ impl FleetComputeOfferV1 {
                 out.push(',');
             }
             out.push('"');
-            codec::push_json_escaped(&mut out, digest);
+            out.push_escaped(digest);
             out.push('"');
         }
         out.push(']');
@@ -150,7 +150,7 @@ impl FleetComputeOfferV1 {
                 out.push(',');
             }
             out.push('"');
-            codec::push_json_escaped(&mut out, prefix);
+            out.push_escaped(prefix);
             out.push('"');
         }
         out.push(']');
@@ -161,15 +161,15 @@ impl FleetComputeOfferV1 {
                 out.push(',');
             }
             out.push('{');
-            codec::push_kv_str(&mut out, "peer_host", &link.peer_host, true);
-            codec::push_kv_str(&mut out, "transport", link.transport.as_str(), false);
-            codec::push_kv_u64(&mut out, "mtu_bytes", u64::from(link.mtu_bytes), false);
-            codec::push_kv_u64(&mut out, "bandwidth_gbps", u64::from(link.bandwidth_gbps), false);
-            codec::push_kv_bool(&mut out, "healthy", link.healthy, false);
+            out.push_kv_str("peer_host", &link.peer_host, true);
+            out.push_kv_str("transport", link.transport.as_str(), false);
+            out.push_kv_u64("mtu_bytes", u64::from(link.mtu_bytes), false);
+            out.push_kv_u64("bandwidth_gbps", u64::from(link.bandwidth_gbps), false);
+            out.push_kv_bool("healthy", link.healthy, false);
             out.push('}');
         }
         out.push_str("]}");
-        out
+        out.into_string()
     }
 
     /// Validate and serialize to UTF-8 JSON bytes bounded to [`MAX_FLEET_OFFER_BYTES`] (65,536

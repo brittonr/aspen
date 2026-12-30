@@ -67,15 +67,15 @@ impl ReservationIsolationPlan {
     /// Render deterministic canonical JSON for CLI and audit inspection.
     #[must_use]
     pub fn to_json_string(&self) -> String {
-        let mut out = String::with_capacity(512);
+        let mut out = crate::live_probe::JsonBuffer::with_capacity(512);
         out.push('{');
-        push_str(&mut out, "allocation_id", &self.allocation_id, true);
-        push_str(&mut out, "host_id", &self.host_id, false);
-        push_str(&mut out, "view_id", &self.view_id, false);
-        push_u64(&mut out, "valid_until", self.valid_until, false);
-        push_str(&mut out, "cgroup_name", &self.cgroup_name, false);
-        push_opt_str(&mut out, "cgroup_cpu_max", self.cgroup_cpu_max.as_deref(), false);
-        push_opt_u64(&mut out, "cgroup_memory_max_bytes", self.cgroup_memory_max_bytes, false);
+        out.push_kv_str("allocation_id", &self.allocation_id, true);
+        out.push_kv_str("host_id", &self.host_id, false);
+        out.push_kv_str("view_id", &self.view_id, false);
+        out.push_kv_u64("valid_until", self.valid_until, false);
+        out.push_kv_str("cgroup_name", &self.cgroup_name, false);
+        out.push_kv_opt_str("cgroup_cpu_max", self.cgroup_cpu_max.as_deref(), false);
+        out.push_kv_opt_u64("cgroup_memory_max_bytes", self.cgroup_memory_max_bytes, false);
 
         out.push_str(",\"cpu_affinity_mask\":[");
         for (idx, &cpu) in self.cpu_affinity_mask.iter().enumerate() {
@@ -92,9 +92,9 @@ impl ReservationIsolationPlan {
                 out.push(',');
             }
             out.push('"');
-            crate::live_probe::codec_escape(&mut out, key);
+            out.push_escaped(key);
             out.push_str("\":\"");
-            crate::live_probe::codec_escape(&mut out, val);
+            out.push_escaped(val);
             out.push('"');
         }
         out.push('}');
@@ -105,15 +105,15 @@ impl ReservationIsolationPlan {
                 out.push(',');
             }
             out.push('"');
-            crate::live_probe::codec_escape(&mut out, lock);
+            out.push_escaped(lock);
             out.push('"');
         }
         out.push(']');
 
         let mat_str = self.materialized_cgroup_path.as_ref().map(|p| p.display().to_string());
-        push_opt_str(&mut out, "materialized_cgroup_path", mat_str.as_deref(), false);
+        out.push_kv_opt_str("materialized_cgroup_path", mat_str.as_deref(), false);
         out.push('}');
-        out
+        out.into_string()
     }
 }
 
@@ -122,57 +122,4 @@ pub(super) struct ActiveRecord {
     pub(super) allocation: Allocation,
     pub(super) evidence: ActivationEvidence,
     pub(super) plan: ReservationIsolationPlan,
-}
-
-fn push_str(out: &mut String, key: &str, value: &str, is_first: bool) {
-    if !is_first {
-        out.push(',');
-    }
-    out.push('"');
-    crate::live_probe::codec_escape(out, key);
-    out.push_str("\":\"");
-    crate::live_probe::codec_escape(out, value);
-    out.push('"');
-}
-
-fn push_opt_str(out: &mut String, key: &str, value: Option<&str>, is_first: bool) {
-    if !is_first {
-        out.push(',');
-    }
-    out.push('"');
-    crate::live_probe::codec_escape(out, key);
-    out.push_str("\":");
-    match value {
-        Some(v) => {
-            out.push('"');
-            crate::live_probe::codec_escape(out, v);
-            out.push('"');
-        }
-        None => out.push_str("null"),
-    }
-}
-
-fn push_u64(out: &mut String, key: &str, value: u64, is_first: bool) {
-    if !is_first {
-        out.push(',');
-    }
-    out.push('"');
-    crate::live_probe::codec_escape(out, key);
-    out.push_str("\":");
-    out.push_str(&value.to_string());
-}
-
-fn push_opt_u64(out: &mut String, key: &str, value: Option<u64>, is_first: bool) {
-    if !is_first {
-        out.push(',');
-    }
-    out.push('"');
-    crate::live_probe::codec_escape(out, key);
-    out.push_str("\":");
-    match value {
-        Some(v) => {
-            out.push_str(&v.to_string());
-        }
-        None => out.push_str("null"),
-    }
 }

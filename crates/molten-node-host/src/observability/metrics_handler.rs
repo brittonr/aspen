@@ -311,7 +311,7 @@ fn render_openmetrics_body(
             out.push_str(metric_type);
             out.push('\n');
         }
-        write_labeled_sample(&mut out, metric_name, labels, *value);
+        out.push_str(&format_labeled_sample(metric_name, labels, *value));
     }
     if !overflow_buckets.is_empty() {
         out.push_str("# HELP ");
@@ -320,7 +320,7 @@ fn render_openmetrics_body(
         out.push_str(OVERFLOW_SERIES_METRIC);
         out.push_str(" counter\n");
         for (labels, count) in overflow_buckets {
-            write_labeled_sample(&mut out, OVERFLOW_SERIES_METRIC, labels, *count);
+            out.push_str(&format_labeled_sample(OVERFLOW_SERIES_METRIC, labels, *count));
         }
     }
     out.push_str("# EOF\n");
@@ -333,7 +333,8 @@ fn render_openmetrics_body(
     Ok(out)
 }
 
-fn write_labeled_sample(out: &mut String, metric_name: &str, labels: &[(String, String)], value: u64) {
+fn format_labeled_sample(metric_name: &str, labels: &[(String, String)], value: u64) -> String {
+    let mut out = String::with_capacity(metric_name.len().saturating_add(64));
     out.push_str(metric_name);
     if !labels.is_empty() {
         out.push('{');
@@ -358,4 +359,5 @@ fn write_labeled_sample(out: &mut String, metric_name: &str, labels: &[(String, 
     out.push(' ');
     out.push_str(&value.to_string());
     out.push('\n');
+    out
 }

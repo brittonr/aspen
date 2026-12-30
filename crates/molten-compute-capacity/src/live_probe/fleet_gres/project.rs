@@ -194,10 +194,10 @@ fn classify_device(dev: &AcceleratorDevice) -> (FleetAcceleratorKind, bool, u64,
             } else {
                 FleetAcceleratorKind::NvidiaCudaGpu
             };
-            let unified = is_gb10 || dev.gtt_total_bytes > 0;
+            let is_unified = is_gb10 || dev.gtt_total_bytes > 0;
             let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes);
             let used = dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes).min(total);
-            (kind, unified, total, used)
+            (kind, is_unified, total, used)
         }
         AcceleratorKind::AppleG14dGpu => {
             let total = dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes);
@@ -228,7 +228,7 @@ fn classify_peer_link(kind: InterconnectKind, name: &str) -> Option<(FleetInterc
 
 fn sanitize_public_token(raw: &str, fallback: &str) -> String {
     let mut cleaned = String::new();
-    let mut prev_dot = false;
+    let mut is_prev_dot = false;
     for ch in raw.trim().chars() {
         if cleaned.len() >= MAX_FLEET_TOKEN_BYTES {
             break;
@@ -240,10 +240,10 @@ fn sanitize_public_token(raw: &str, fallback: &str) -> String {
         } else {
             '-'
         };
-        if mapped == '.' && prev_dot {
+        if mapped == '.' && is_prev_dot {
             continue;
         }
-        prev_dot = mapped == '.';
+        is_prev_dot = mapped == '.';
         cleaned.push(mapped);
     }
     if cleaned.is_empty() {

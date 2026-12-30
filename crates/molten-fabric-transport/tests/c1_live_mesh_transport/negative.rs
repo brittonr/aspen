@@ -23,11 +23,11 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
         rogue_ep.connect(server.endpoint_addr(), molten_fabric_transport::MESH_POOL_V2_ALPN.as_bytes()),
     )
     .await;
-    let rogue_closed = match rogue_dial {
+    let is_rogue_closed = match rogue_dial {
         Ok(Ok(conn)) => tokio::time::timeout(std::time::Duration::from_secs(2), conn.closed()).await.is_ok(),
         _ => true,
     };
-    assert!(rogue_closed, "unadmitted peer identity must be closed fail-closed");
+    assert!(is_rogue_closed, "unadmitted peer identity must be closed fail-closed");
 
     // Planted fault 2: admitted peer dials unauthorized legacy ALPN.
     let legacy_ep = bind_raw_endpoint(0x22).await?;
@@ -36,8 +36,8 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
         legacy_ep.connect(server.endpoint_addr(), molten_fabric_transport::LEGACY_ECHO_ALPN.as_bytes()),
     )
     .await;
-    let legacy_refused = !matches!(legacy_dial, Ok(Ok(_)));
-    assert!(legacy_refused, "unauthorized legacy ALPN must be refused fail-closed");
+    let is_legacy_refused = !matches!(legacy_dial, Ok(Ok(_)));
+    assert!(is_legacy_refused, "unauthorized legacy ALPN must be refused fail-closed");
     legacy_ep.close().await;
     rogue_ep.close().await;
 
@@ -64,12 +64,12 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
         initial_state: serde_json::json!({"admitted_client_seed": 0x22, "rogue_seed": 0x23}),
         planted_fault: "unadmitted_peer_identity + unauthorized_legacy_alpn",
         observed_outcome: serde_json::json!({
-            "rogue_closed": rogue_closed,
-            "legacy_alpn_refused": legacy_refused,
+            "rogue_closed": is_rogue_closed,
+            "legacy_alpn_refused": is_legacy_refused,
             "authorized_frames_acked": stats.frames_acked,
         }),
         pass_predicate: "rogue_closed && legacy_alpn_refused && authorized_frames_acked == 1",
-        passed: rogue_closed && legacy_refused && stats.frames_acked == 1,
+        passed: is_rogue_closed && is_legacy_refused && stats.frames_acked == 1,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     good_cli.close().await;
@@ -254,11 +254,11 @@ async fn distinct_process_ack_anomalies_disconnect_reconnect_and_revocation() ->
             molten_fabric_transport::MeshTickMs::new(2),
         )
         .await;
-    let dead_failed_closed = match &after_kill {
+    let is_dead_failed_closed = match &after_kill {
         Err(_) => true,
         Ok(r) => r.verdict.outcome != molten_fabric_transport::DeliveryOutcome::Delivered,
     };
-    assert!(dead_failed_closed, "request to killed peer must never report Delivered");
+    assert!(is_dead_failed_closed, "request to killed peer must never report Delivered");
 
     let mut cfg_g2 = default_child_cfg(dir.path(), 0x39, "reconn-g2", vec![0x3A], ChildFaultSpec::Normal);
     cfg_g2.initial_generation = 2;
@@ -287,11 +287,11 @@ async fn distinct_process_ack_anomalies_disconnect_reconnect_and_revocation() ->
             molten_fabric_transport::MeshTickMs::new(4),
         )
         .await;
-    let revoked_denied = match &after_revoke {
+    let is_revoked_denied = match &after_revoke {
         Err(_) => true,
         Ok(r) => r.verdict.outcome != molten_fabric_transport::DeliveryOutcome::Delivered,
     };
-    assert!(revoked_denied, "revoked peer must never earn Delivered after server revocation");
+    assert!(is_revoked_denied, "revoked peer must never earn Delivered after server revocation");
 
     cli.close().await;
     let stats_g2 = srv_g2.stop_and_collect_stats().await?;
@@ -303,13 +303,13 @@ async fn distinct_process_ack_anomalies_disconnect_reconnect_and_revocation() ->
         initial_state: serde_json::json!({"initial_generation": 1, "rotated_generation": 2}),
         planted_fault: "withhold_ack + wrong_stream_ack + corrupt_digest_ack + sigkill_disconnect + live_revocation",
         observed_outcome: serde_json::json!({
-            "dead_peer_failed_closed": dead_failed_closed,
+            "dead_peer_failed_closed": is_dead_failed_closed,
             "gen2_reconnect_delivered": r2.verdict.outcome == molten_fabric_transport::DeliveryOutcome::Delivered,
-            "revoked_peer_denied": revoked_denied,
+            "revoked_peer_denied": is_revoked_denied,
             "gen2_frames_acked": stats_g2.frames_acked,
         }),
         pass_predicate: "all_ack_anomalies_uncertain && dead_peer_failed_closed && gen2_reconnect_delivered && revoked_peer_denied",
-        passed: dead_failed_closed && revoked_denied && stats_g2.frames_acked == 1,
+        passed: is_dead_failed_closed && is_revoked_denied && stats_g2.frames_acked == 1,
     };
     let _ = record_and_verify_receipt(&receipt)?;
     Ok(())

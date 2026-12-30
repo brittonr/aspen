@@ -136,9 +136,16 @@ fn build_cpu_banks(
     let min_freq = entries.iter().filter_map(|e| e.max_freq_khz).min();
     let has_asymmetric_freq = matches!((min_freq, max_freq), (Some(lo), Some(hi)) if lo < hi);
 
+    let hints = AsymmetricCoreHints {
+        has_asymmetric_cap,
+        max_cap,
+        has_asymmetric_freq,
+        max_freq,
+    };
+
     let mut banks: Vec<CpuCoreBank> = Vec::with_capacity(entries.len());
     for entry in entries {
-        let kind = classify_core_kind(entry, cpuinfo_parts, has_asymmetric_cap, max_cap, has_asymmetric_freq, max_freq);
+        let kind = classify_core_kind(entry, cpuinfo_parts, hints);
         let should_merge = banks.last().is_some_and(|prev| {
             prev.kind == kind
                 && prev.cluster_id == entry.cluster_id
@@ -161,22 +168,31 @@ fn build_cpu_banks(
     banks
 }
 
-fn classify_core_kind(
-    entry: &CpuSysfsEntry,
-    cpuinfo_parts: &BTreeMap<u32, String>,
+#[derive(Clone, Copy)]
+struct AsymmetricCoreHints {
     has_asymmetric_cap: bool,
     max_cap: Option<u32>,
     has_asymmetric_freq: bool,
     max_freq: Option<u64>,
+}
+
+fn classify_core_kind(
+    entry: &CpuSysfsEntry,
+    cpuinfo_parts: &BTreeMap<u32, String>,
+    hints: AsymmetricCoreHints,
 ) -> CpuCoreKind {
-    if has_asymmetric_cap && let (Some(cap), Some(hi)) = (entry.cpu_capacity, max_cap) {
+    if hints.has_asymmetric_cap
+        && let (Some(cap), Some(hi)) = (entry.cpu_capacity, hints.max_cap)
+    {
         return if cap < hi {
             CpuCoreKind::Efficiency
         } else {
             CpuCoreKind::Performance
         };
     }
-    if has_asymmetric_freq && let (Some(freq), Some(hi)) = (entry.max_freq_khz, max_freq) {
+    if hints.has_asymmetric_freq
+        && let (Some(freq), Some(hi)) = (entry.max_freq_khz, hints.max_freq)
+    {
         return if freq < hi {
             CpuCoreKind::Efficiency
         } else {

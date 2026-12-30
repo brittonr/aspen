@@ -180,26 +180,40 @@ impl ObservePriorityRevocationLane {
         }
         Ok(())
     }
+}
 
-    /// Validate a [`PriorityRevocationDirective`], record the capability in the bounded denylist,
+/// Host enforcement context passed to [`ObservePriorityRevocationLane::apply_revocation`].
+pub struct HostEnforcementInput<'a> {
+    pub authenticated_sender: &'a str,
+    pub replica: Option<&'a mut ContinuityDataspaceReplica>,
+    pub now_tick: u64,
+    pub observed_propagation_ms: u64,
+    pub should_enforce_slo: bool,
+}
+
+impl ObservePriorityRevocationLane {
+    /// Validate `directive`, record the capability and endpoint in the bounded host denylist,
     /// bump [`ObserveGrantFence`], and optionally retract bound Continuity dataspace assertions in
-    /// `replica`.
+    /// `input.replica`.
     ///
     /// # Errors
     /// Returns [`PriorityRevocationLaneError`] fail-closed if the directive is malformed, exceeds
-    /// denylist capacity, violates the `<100 ms` SLO when `enforce_slo` is set, or fails
-    /// authenticated dataspace retraction.
+    /// denylist capacity, violates the `<100 ms` SLO when `input.should_enforce_slo` is set, or
+    /// fails authenticated dataspace retraction.
     // r[impl molten.authority.midstream_observe_revocation]
     // r[impl molten.authority.ephemeral_hardware_attested_leases]
     pub fn apply_revocation(
         &mut self,
         directive: &PriorityRevocationDirective,
-        authenticated_sender: &str,
-        replica: Option<&mut ContinuityDataspaceReplica>,
-        now_tick: u64,
-        observed_propagation_ms: u64,
-        enforce_slo: bool,
+        input: HostEnforcementInput<'_>,
     ) -> Result<HostRevocationEnforcementOutcome, PriorityRevocationLaneError> {
+        let HostEnforcementInput {
+            authenticated_sender,
+            replica,
+            now_tick,
+            observed_propagation_ms,
+            should_enforce_slo,
+        } = input;
         validate_directive(directive)?;
         self.prepare_denylist_slot(&directive.capability_id, now_tick)?;
 
@@ -234,8 +248,8 @@ impl ObservePriorityRevocationLane {
             self.revoked_endpoints.insert(directive.target_endpoint_id.clone());
         }
 
-        let within_slo = observed_propagation_ms < PRIORITY_REVOCATION_SLO_MS;
-        if enforce_slo && !within_slo {
+        let is_within_slo = observed_propagation_ms < PRIORITY_REVOCATION_SLO_MS;
+        if should_enforce_slo && !is_within_slo {
             return Err(PriorityRevocationLaneError::SloExceeded {
                 observed_ms: observed_propagation_ms,
                 limit_ms: PRIORITY_REVOCATION_SLO_MS,
@@ -248,7 +262,7 @@ impl ObservePriorityRevocationLane {
             new_observe_generation,
             dataspace_retraction,
             observed_propagation_ms,
-            within_slo,
+            within_slo: is_within_slo,
         })
     }
 

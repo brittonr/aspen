@@ -27,6 +27,8 @@ pub use mesh::RaftFailoverRequest;
 pub use mesh::RecordingForwardTransport;
 pub use mesh::UncertainEffectInput;
 pub use mesh::UncertainEffectRecord;
+pub use migration::PortableTransferRequest;
+pub use portable::ActorSnapshotSealInput;
 pub use portable::MAX_PORTABLE_MEMORY_PAGES;
 pub use portable::PORTABLE_SNAPSHOT_SCHEMA_V1;
 pub use portable::PortableActorSnapshotV1;

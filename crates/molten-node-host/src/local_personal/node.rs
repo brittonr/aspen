@@ -14,13 +14,13 @@ use super::ClusterUpgradeHandoff;
 use super::ColdStartMetrics;
 use super::LocalPersonalNodeConfig;
 use super::SessionUcanDelegation;
+use super::storage::FramedPayload;
 use super::storage::SessionTokenInput;
 use super::storage::compute_session_token_ref;
 use super::storage::load_or_bootstrap_trust_root;
 use super::storage::load_or_init_logical_tick;
 use super::storage::normalize_scopes;
 use super::storage::persist_logical_tick;
-use super::storage::push_field;
 use super::storage::validate_node_id;
 use super::types::TRUST_ROOT_SECRET_BYTES;
 use super::types::UPGRADE_HANDOFF_DOMAIN;
@@ -299,17 +299,17 @@ impl LocalPersonalNode {
             return Err(Failure::invalid_harness("cluster_trust_ref must be a canonical blake3 ref"));
         }
         let descriptors = self.port_registry.descriptors().to_vec();
-        let mut payload = Vec::new();
-        push_field(&mut payload, self.node_id.as_bytes())?;
-        push_field(&mut payload, self.trust_root_ref.as_bytes())?;
-        push_field(&mut payload, cluster_trust_ref.as_bytes())?;
-        payload.extend_from_slice(&self.logical_tick.to_be_bytes());
+        let mut payload = FramedPayload::new();
+        payload.push_field(self.node_id.as_bytes())?;
+        payload.push_field(self.trust_root_ref.as_bytes())?;
+        payload.push_field(cluster_trust_ref.as_bytes())?;
+        payload.push_raw(&self.logical_tick.to_be_bytes());
         for descriptor in &descriptors {
-            push_field(&mut payload, descriptor.port_id.as_bytes())?;
-            push_field(&mut payload, descriptor.version.as_bytes())?;
-            push_field(&mut payload, descriptor.implementation_profile.as_bytes())?;
+            payload.push_field(descriptor.port_id.as_bytes())?;
+            payload.push_field(descriptor.version.as_bytes())?;
+            payload.push_field(descriptor.implementation_profile.as_bytes())?;
         }
-        let handoff_ref = domain_ref(UPGRADE_HANDOFF_DOMAIN, &payload);
+        let handoff_ref = domain_ref(UPGRADE_HANDOFF_DOMAIN, payload.as_bytes());
         Ok(ClusterUpgradeHandoff {
             handoff_ref,
             node_id: self.node_id.clone(),

@@ -76,7 +76,7 @@ pub(super) fn load_state_snapshot(db: &Database) -> Result<VcsStateMachine, VcsS
         message: err.to_string(),
     })? {
         Some(guard) => Ok(VcsStateMachine::decode_snapshot_preserves(guard.value())?),
-        None => Ok(VcsStateMachine::default()),
+        None => Ok(VcsStateMachine::new(molten_vcs_core::ProtectedBranchPolicy::standard())),
     }
 }
 

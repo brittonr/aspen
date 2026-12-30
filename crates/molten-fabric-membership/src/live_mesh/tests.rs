@@ -95,7 +95,15 @@ fn build_three_node_provider() -> MeshMembershipProvider {
         placement_epoch: 1,
         proposal_digest_ref: blake3_ref("genesis-proposal"),
     };
-    let epoch_digest_ref = canonical_epoch_digest(1, 1, 1, 1, &receipt_ref, &member_ids).expect("epoch digest");
+    let epoch_digest_ref = canonical_epoch_digest(&super::EpochDigestInput {
+        membership_epoch: 1,
+        placement_epoch: 1,
+        raft_term: 1,
+        raft_log_index: 1,
+        raft_commit_receipt_ref: &receipt_ref,
+        member_ids: &member_ids,
+    })
+    .expect("epoch digest");
     let initial_epoch = AuthoritativeMembershipEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
@@ -175,15 +183,16 @@ fn two_replica_request() -> PlacementRequest {
 }
 
 fn signed_probe(node: &str, ticks: u64, kind: PeerProbeKind) -> super::SignedPeerProbe {
-    sign_peer_probe(
-        node,
-        "cluster-live",
-        1,
-        ticks,
+    let secret = format!("secret-material-for-{node}");
+    sign_peer_probe(super::PeerProbeSignRequest {
+        sender_node_id: node.to_owned(),
+        cluster_scope: "cluster-live".to_owned(),
+        membership_epoch_hint: 1,
+        observed_at_ticks: ticks,
         kind,
-        blake3_ref(&format!("cred-{node}")),
-        &format!("secret-material-for-{node}"),
-    )
+        credential_ref: blake3_ref(&format!("cred-{node}")),
+        shared_secret: &secret,
+    })
     .expect("sign probe")
 }
 
@@ -264,17 +273,17 @@ fn unauthenticated_revoked_and_uncommitted_advisory_observations_are_refused_fai
     assert!(matches!(provider.ingest_probe(&forged, 110), Err(LiveMeshError::UnauthenticatedProbe { .. })));
 
     // 2. Unregistered peer emitting forged join intent MUST deny fail-closed.
-    let rogue_join = sign_peer_probe(
-        "rogue-node",
-        "cluster-live",
-        1,
-        110,
-        PeerProbeKind::JoinIntent {
+    let rogue_join = sign_peer_probe(super::PeerProbeSignRequest {
+        sender_node_id: "rogue-node".to_owned(),
+        cluster_scope: "cluster-live".to_owned(),
+        membership_epoch_hint: 1,
+        observed_at_ticks: 110,
+        kind: PeerProbeKind::JoinIntent {
             descriptor: node_descriptor("rogue-node", "zone-z"),
         },
-        blake3_ref("cred-rogue"),
-        "rogue-secret-material-0000",
-    )
+        credential_ref: blake3_ref("cred-rogue"),
+        shared_secret: "rogue-secret-material-0000",
+    })
     .expect("sign rogue");
     assert!(matches!(provider.ingest_probe(&rogue_join, 110), Err(LiveMeshError::UnauthenticatedProbe { .. })));
 

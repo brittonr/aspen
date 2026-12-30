@@ -144,9 +144,10 @@ impl AspenVcsStore {
         ensure_dir_no_symlink(&shard_dir)?;
 
         let final_path = shard_dir.join(digest.as_str());
+        let max_blob_bytes = MAX_BLOB_BYTES as u64;
         if fs::symlink_metadata(&final_path).is_ok() {
             // Verify existing on-disk blob integrity with bounded read before accepting dedup.
-            let existing = read_regular_file_bounded(&final_path, MAX_BLOB_BYTES, "blob")?;
+            let existing = read_regular_file_bounded(&final_path, max_blob_bytes, "blob")?;
             let actual = VcsDigest::of_bytes(&existing);
             if actual != digest {
                 return Err(VcsStoreError::IntegrityMismatch {
@@ -180,7 +181,7 @@ impl AspenVcsStore {
             drop(file);
 
             // Re-read & verify temp file BLAKE3 with bounded read before publishing.
-            let written = read_regular_file_bounded(&tmp_path, MAX_BLOB_BYTES, "blob")?;
+            let written = read_regular_file_bounded(&tmp_path, max_blob_bytes, "blob")?;
             let actual = VcsDigest::of_bytes(&written);
             if actual != digest {
                 return Err(VcsStoreError::IntegrityMismatch {
@@ -229,7 +230,7 @@ impl AspenVcsStore {
                 message: err.to_string(),
             });
         }
-        let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES, "blob")?;
+        let bytes = read_regular_file_bounded(&path, MAX_BLOB_BYTES as u64, "blob")?;
         let actual = VcsDigest::of_bytes(&bytes);
         if actual != *digest {
             return Err(VcsStoreError::IntegrityMismatch {

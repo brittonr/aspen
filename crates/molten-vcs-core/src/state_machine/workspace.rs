@@ -14,17 +14,39 @@ use crate::model::validate_identifier;
 use crate::model::validate_ref_name;
 use crate::model::validate_repo_name;
 
+pub(super) struct LeaseAcquireInput {
+    pub workspace_id: String,
+    pub repo: String,
+    pub base_ref: String,
+    pub base_commit: VcsDigest,
+    pub agent_id: String,
+    pub now_tick: u64,
+    pub lease_ttl_ticks: u64,
+}
+
+pub(super) struct OverlayFlushInput {
+    pub workspace_id: String,
+    pub agent_id: String,
+    pub fence_token: u64,
+    pub now_tick: u64,
+    pub delta: OverlayDelta,
+    pub new_commit: VcsDigest,
+}
+
 impl VcsStateMachine {
     pub(super) fn apply_acquire_workspace_lease(
         &mut self,
-        workspace_id: String,
-        repo: String,
-        base_ref: String,
-        base_commit: VcsDigest,
-        agent_id: String,
-        now_tick: u64,
-        lease_ttl_ticks: u64,
+        input: LeaseAcquireInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let LeaseAcquireInput {
+            workspace_id,
+            repo,
+            base_ref,
+            base_commit,
+            agent_id,
+            now_tick,
+            lease_ttl_ticks,
+        } = input;
         validate_identifier("workspace_id", &workspace_id)?;
         validate_repo_name(&repo)?;
         validate_ref_name(&base_ref)?;
@@ -75,13 +97,16 @@ impl VcsStateMachine {
 
     pub(super) fn apply_flush_workspace_overlay(
         &mut self,
-        workspace_id: String,
-        agent_id: String,
-        fence_token: u64,
-        now_tick: u64,
-        delta: OverlayDelta,
-        new_commit: VcsDigest,
+        input: OverlayFlushInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let OverlayFlushInput {
+            workspace_id,
+            agent_id,
+            fence_token,
+            now_tick,
+            delta,
+            new_commit,
+        } = input;
         validate_identifier("workspace_id", &workspace_id)?;
         validate_identifier("agent_id", &agent_id)?;
         delta.validate()?;

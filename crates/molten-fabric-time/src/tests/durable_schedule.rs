@@ -9,14 +9,14 @@ use super::*;
 #[test]
 fn durable_schedule_fires_slot_at_most_once_under_concurrent_claim_race_and_leader_failover() {
     let mut registry = DurableScheduleRegistry::new();
-    let schedule = DurableScheduleV1::new_interval(
-        "rising-tide:nightly-kvm",
-        "aspen-verify-kvm",
-        60,
-        100,
-        30,
-        CatchUpPolicy::RunLatestOnce,
-    )
+    let schedule = DurableScheduleV1::new_interval(IntervalSpec {
+        schedule_id: "rising-tide:nightly-kvm".to_owned(),
+        target_job: "aspen-verify-kvm".to_owned(),
+        every_ticks: 60,
+        first_due_tick: 100,
+        lease_ttl_ticks: 30,
+        catch_up: CatchUpPolicy::RunLatestOnce,
+    })
     .expect("valid interval schedule");
     registry.register(schedule).expect("register schedule");
 
@@ -32,14 +32,28 @@ fn durable_schedule_fires_slot_at_most_once_under_concurrent_claim_race_and_lead
 
     // Leader 1 (aspen1, term 1, index 10) wins the claim race for slot 100 (lease until 130).
     let claim1 = registry
-        .claim_slot("rising-tide:nightly-kvm", 100, "aspen1", 1, 10, 100)
+        .claim_slot(SlotLeaseRequest {
+            schedule_id: "rising-tide:nightly-kvm",
+            slot_epoch: 100,
+            holder_node: "aspen1",
+            fence_term: 1,
+            fence_index: 10,
+            now_tick: 100,
+        })
         .expect("aspen1 claims slot 100");
     assert_eq!(claim1.lease_until_tick, 130);
     assert_eq!(claim1.attempt, 1);
 
     // Concurrent claim race from aspen2 BEFORE lease expiry MUST fail even with a higher Raft fence!
     assert_eq!(
-        registry.claim_slot("rising-tide:nightly-kvm", 100, "aspen2", 1, 11, 110),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "rising-tide:nightly-kvm",
+            slot_epoch: 100,
+            holder_node: "aspen2",
+            fence_term: 1,
+            fence_index: 11,
+            now_tick: 110,
+        }),
         Err(DurableScheduleError::AlreadyClaimed {
             schedule_id: "rising-tide:nightly-kvm".into(),
             slot_epoch: 100,
@@ -58,20 +72,44 @@ fn durable_schedule_fires_slot_at_most_once_under_concurrent_claim_race_and_lead
 
     // Stale fence (term 1, index 10) cannot re-claim after expiry.
     assert!(matches!(
-        registry.claim_slot("rising-tide:nightly-kvm", 100, "aspen1", 1, 10, 131),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "rising-tide:nightly-kvm",
+            slot_epoch: 100,
+            holder_node: "aspen1",
+            fence_term: 1,
+            fence_index: 10,
+            now_tick: 131,
+        }),
         Err(DurableScheduleError::StaleFenceToken { .. })
     ));
 
     // New leader/worker aspen2 (term 2, index 15) cleanly takes over slot 100.
     let claim2 = registry
-        .claim_slot("rising-tide:nightly-kvm", 100, "aspen2", 2, 15, 131)
+        .claim_slot(SlotLeaseRequest {
+            schedule_id: "rising-tide:nightly-kvm",
+            slot_epoch: 100,
+            holder_node: "aspen2",
+            fence_term: 2,
+            fence_index: 15,
+            now_tick: 131,
+        })
         .expect("aspen2 takes over slot 100");
     assert_eq!(claim2.attempt, 2);
     assert_eq!(claim2.lease_until_tick, 161);
 
     // Crashed aspen1 wakes up and tries to complete slot 100 with stale fence (1, 10) -> REJECTED!
     assert_eq!(
-        registry.complete_slot("rising-tide:nightly-kvm", 100, "aspen1", 1, 10, Some("blake3:stale".into()), 135,),
+        registry.complete_slot(
+            SlotLeaseRequest {
+                schedule_id: "rising-tide:nightly-kvm",
+                slot_epoch: 100,
+                holder_node: "aspen1",
+                fence_term: 1,
+                fence_index: 10,
+                now_tick: 135,
+            },
+            Some("blake3:stale".into()),
+        ),
         Err(DurableScheduleError::StaleFenceToken {
             schedule_id: "rising-tide:nightly-kvm".into(),
             required: (2, 15),
@@ -81,21 +119,48 @@ fn durable_schedule_fires_slot_at_most_once_under_concurrent_claim_race_and_lead
 
     // Active aspen2 completes slot 100 cleanly.
     let receipt = registry
-        .complete_slot("rising-tide:nightly-kvm", 100, "aspen2", 2, 15, Some("blake3:valid-receipt".into()), 136)
+        .complete_slot(
+            SlotLeaseRequest {
+                schedule_id: "rising-tide:nightly-kvm",
+                slot_epoch: 100,
+                holder_node: "aspen2",
+                fence_term: 2,
+                fence_index: 15,
+                now_tick: 136,
+            },
+            Some("blake3:valid-receipt".into()),
+        )
         .expect("aspen2 completes slot 100");
     assert_eq!(receipt.completed_by_node, "aspen2");
     assert!(registry.is_slot_completed("rising-tide:nightly-kvm", 100));
 
     // Any subsequent attempt to claim or complete slot 100 again is strictly rejected (at-most-once).
     assert_eq!(
-        registry.claim_slot("rising-tide:nightly-kvm", 100, "aspen3", 3, 20, 140),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "rising-tide:nightly-kvm",
+            slot_epoch: 100,
+            holder_node: "aspen3",
+            fence_term: 3,
+            fence_index: 20,
+            now_tick: 140,
+        }),
         Err(DurableScheduleError::SlotAlreadyCompleted {
             schedule_id: "rising-tide:nightly-kvm".into(),
             slot_epoch: 100,
         })
     );
     assert_eq!(
-        registry.complete_slot("rising-tide:nightly-kvm", 100, "aspen2", 2, 15, None, 140),
+        registry.complete_slot(
+            SlotLeaseRequest {
+                schedule_id: "rising-tide:nightly-kvm",
+                slot_epoch: 100,
+                holder_node: "aspen2",
+                fence_term: 2,
+                fence_index: 15,
+                now_tick: 140,
+            },
+            None,
+        ),
         Err(DurableScheduleError::SlotAlreadyCompleted {
             schedule_id: "rising-tide:nightly-kvm".into(),
             slot_epoch: 100,
@@ -110,14 +175,28 @@ fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
     // Interval every 60 ticks starting at 60: SkipMissed vs RunLatestOnce.
     registry
         .register(
-            DurableScheduleV1::new_interval("interval-skip", "job-a", 60, 60, 20, CatchUpPolicy::SkipMissed)
-                .expect("skip schedule"),
+            DurableScheduleV1::new_interval(IntervalSpec {
+                schedule_id: "interval-skip".to_owned(),
+                target_job: "job-a".to_owned(),
+                every_ticks: 60,
+                first_due_tick: 60,
+                lease_ttl_ticks: 20,
+                catch_up: CatchUpPolicy::SkipMissed,
+            })
+            .expect("skip schedule"),
         )
         .expect("register skip");
     registry
         .register(
-            DurableScheduleV1::new_interval("interval-latest", "job-b", 60, 60, 20, CatchUpPolicy::RunLatestOnce)
-                .expect("latest schedule"),
+            DurableScheduleV1::new_interval(IntervalSpec {
+                schedule_id: "interval-latest".to_owned(),
+                target_job: "job-b".to_owned(),
+                every_ticks: 60,
+                first_due_tick: 60,
+                lease_ttl_ticks: 20,
+                catch_up: CatchUpPolicy::RunLatestOnce,
+            })
+            .expect("latest schedule"),
         )
         .expect("register latest");
 
@@ -127,17 +206,17 @@ fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
     daily_slots.insert(15);
     registry
         .register(
-            DurableScheduleV1::new_calendar_slot(
-                "daily-backup",
-                "onix-backup",
-                3600,
-                24,
-                daily_slots,
-                0,
-                0,
-                600,
-                CatchUpPolicy::RunLatestOnce,
-            )
+            DurableScheduleV1::new_calendar_slot(CalendarSlotSpec {
+                schedule_id: "daily-backup".to_owned(),
+                target_job: "onix-backup".to_owned(),
+                slot_width_ticks: 3600,
+                cycle_length_slots: 24,
+                active_slots: daily_slots,
+                epoch_offset_ticks: 0,
+                start_tick: 0,
+                lease_ttl_ticks: 600,
+                catch_up: CatchUpPolicy::RunLatestOnce,
+            })
             .expect("calendar schedule"),
         )
         .expect("register calendar");
@@ -187,15 +266,29 @@ fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
 
     // Invalid interval == 0 rejected.
     assert!(matches!(
-        DurableScheduleV1::new_interval("bad-zero", "job", 0, 100, 10, CatchUpPolicy::SkipMissed),
+        DurableScheduleV1::new_interval(IntervalSpec {
+            schedule_id: "bad-zero".to_owned(),
+            target_job: "job".to_owned(),
+            every_ticks: 0,
+            first_due_tick: 100,
+            lease_ttl_ticks: 10,
+            catch_up: CatchUpPolicy::SkipMissed,
+        }),
         Err(DurableScheduleError::InvalidSchedule(_))
     ));
 
     let mut registry = DurableScheduleRegistry::new();
     registry
         .register(
-            DurableScheduleV1::new_interval("delayed-latest", "job-x", 60, 100, 100, CatchUpPolicy::RunLatestOnce)
-                .expect("valid schedule"),
+            DurableScheduleV1::new_interval(IntervalSpec {
+                schedule_id: "delayed-latest".to_owned(),
+                target_job: "job-x".to_owned(),
+                every_ticks: 60,
+                first_due_tick: 100,
+                lease_ttl_ticks: 100,
+                catch_up: CatchUpPolicy::RunLatestOnce,
+            })
+            .expect("valid schedule"),
         )
         .expect("register");
 
@@ -203,9 +296,28 @@ fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
     assert!(registry.tick(50).expect("tick 50").due_slots.is_empty());
 
     // Claim slot 100 at tick 100, then complete it late at tick 180 (after slot 160 elapsed).
-    registry.claim_slot("delayed-latest", 100, "aspen1", 1, 1, 100).expect("claim 100");
     registry
-        .complete_slot("delayed-latest", 100, "aspen1", 1, 1, None, 180)
+        .claim_slot(SlotLeaseRequest {
+            schedule_id: "delayed-latest",
+            slot_epoch: 100,
+            holder_node: "aspen1",
+            fence_term: 1,
+            fence_index: 1,
+            now_tick: 100,
+        })
+        .expect("claim 100");
+    registry
+        .complete_slot(
+            SlotLeaseRequest {
+                schedule_id: "delayed-latest",
+                slot_epoch: 100,
+                holder_node: "aspen1",
+                fence_term: 1,
+                fence_index: 1,
+                now_tick: 180,
+            },
+            None,
+        )
         .expect("delayed complete at 180");
 
     // B6: next_due_tick MUST advance to 160 (NOT 220), so tick(180) surfaces slot 160!
@@ -226,21 +338,52 @@ fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
 
     // B6: Off-cadence and skipped slots are rejected by claim_slot.
     assert!(matches!(
-        registry.claim_slot("delayed-latest", 341, "aspen1", 2, 1, 345),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "delayed-latest",
+            slot_epoch: 341,
+            holder_node: "aspen1",
+            fence_term: 2,
+            fence_index: 1,
+            now_tick: 345,
+        }),
         Err(DurableScheduleError::InvalidSchedule(_))
     ));
     assert!(matches!(
-        registry.claim_slot("delayed-latest", 220, "aspen1", 2, 1, 345),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "delayed-latest",
+            slot_epoch: 220,
+            holder_node: "aspen1",
+            fence_term: 2,
+            fence_index: 1,
+            now_tick: 345,
+        }),
         Err(DurableScheduleError::SlotNotDue { .. })
     ));
 
     // B4: Rejected calls passing now_tick = u64::MAX must NOT poison logical_tick.
     assert!(matches!(
-        registry.claim_slot("delayed-latest", 340, "aspen1", 2, 1, u64::MAX),
+        registry.claim_slot(SlotLeaseRequest {
+            schedule_id: "delayed-latest",
+            slot_epoch: 340,
+            holder_node: "aspen1",
+            fence_term: 2,
+            fence_index: 1,
+            now_tick: u64::MAX,
+        }),
         Err(DurableScheduleError::InvalidSchedule(_))
     ));
     assert!(matches!(
-        registry.complete_slot("delayed-latest", 340, "aspen1", 2, 1, None, u64::MAX),
+        registry.complete_slot(
+            SlotLeaseRequest {
+                schedule_id: "delayed-latest",
+                slot_epoch: 340,
+                holder_node: "aspen1",
+                fence_term: 2,
+                fence_index: 1,
+                now_tick: u64::MAX,
+            },
+            None,
+        ),
         Err(DurableScheduleError::NoActiveClaim { .. })
     ));
     assert_eq!(registry.logical_tick(), 340);

@@ -167,11 +167,22 @@ impl MeshPriorityRevocationEnforcer {
         self.host_lane.check_capability_not_revoked(capability_id).map_err(RevocationLaneError::HostLane)?;
         mesh.admit_peer(peer).map_err(RevocationLaneError::Transport)
     }
+}
 
+/// Target peer, authenticated sender, and optional dataspace replica for enforcing a priority
+/// revocation.
+pub struct EnforcementTarget<'a> {
+    pub target_endpoint: iroh::EndpointId,
+    pub authenticated_sender: &'a str,
+    pub replica: Option<&'a mut ContinuityDataspaceReplica>,
+    pub now_tick: u64,
+}
+
+impl MeshPriorityRevocationEnforcer {
     /// Receive the next priority revocation frame from `molten/observe/1`, decode its canonical
     /// packed Preserves payload, immediately fence and close active `IrohPeerMesh` connections for
-    /// `target_endpoint`, retract bound Continuity dataspace assertions in `replica`, measure real
-    /// propagation latency (`<100 ms`), and emit a canonical
+    /// `target.target_endpoint`, retract bound Continuity dataspace assertions in `target.replica`,
+    /// measure real propagation latency (`<100 ms`), and emit a canonical
     /// [`PriorityRevocationEnforcementReceipt`].
     ///
     /// # Errors
@@ -182,12 +193,15 @@ impl MeshPriorityRevocationEnforcer {
     pub async fn recv_and_enforce_next(
         &mut self,
         mesh: &IrohPeerMesh,
-        target_endpoint: iroh::EndpointId,
-        authenticated_sender: &str,
-        replica: Option<&mut ContinuityDataspaceReplica>,
-        now_tick: u64,
+        target: EnforcementTarget<'_>,
         clock: &dyn RevocationClockPort,
     ) -> Result<PriorityRevocationEnforcementReceipt, RevocationLaneError> {
+        let EnforcementTarget {
+            target_endpoint,
+            authenticated_sender,
+            replica,
+            now_tick,
+        } = target;
         let frame = match self.rx.recv().await {
             Ok(frame) => frame,
             Err(tokio::sync::broadcast::error::RecvError::Closed) => {
@@ -206,7 +220,13 @@ impl MeshPriorityRevocationEnforcer {
         let pre_elapsed_ms = clock.now_ms().saturating_sub(frame.published_at_ms);
         let outcome = self
             .host_lane
-            .apply_revocation(&directive, authenticated_sender, replica, now_tick, pre_elapsed_ms, true)
+            .apply_revocation(&directive, molten_node_host::observability::HostEnforcementInput {
+                authenticated_sender,
+                replica,
+                now_tick,
+                observed_propagation_ms: pre_elapsed_ms,
+                should_enforce_slo: true,
+            })
             .map_err(RevocationLaneError::HostLane)?;
 
         // 2. Immediately halt & fence all active `IrohPeerMesh` connections for the revoked peer.

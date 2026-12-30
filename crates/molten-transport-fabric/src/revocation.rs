@@ -162,7 +162,7 @@ pub fn build_priority_revocation_receipt(
 ) -> PriorityRevocationEnforcementReceipt {
     retracted_assertion_refs.sort();
     retracted_assertion_refs.dedup();
-    let within_100ms_slo = observed_propagation_ms < PRIORITY_REVOCATION_SLO_MS;
+    let is_within_100ms_slo = observed_propagation_ms < PRIORITY_REVOCATION_SLO_MS;
     let retracted_seq: Vec<preserves::IOValue> =
         retracted_assertion_refs.iter().map(molten_preserves_shell::string).collect();
     let value = molten_preserves_shell::record("priority-revocation-receipt-v1", vec![
@@ -174,7 +174,7 @@ pub fn build_priority_revocation_receipt(
         kv("halted-stream-count", molten_preserves_shell::u64_value(halted_stream_count)),
         kv("retracted-assertions", molten_preserves_shell::sequence(retracted_seq)),
         kv("observed-propagation-ms", molten_preserves_shell::u64_value(observed_propagation_ms)),
-        kv("within-100ms-slo", preserves::IOValue::new(within_100ms_slo)),
+        kv("within-100ms-slo", preserves::IOValue::new(is_within_100ms_slo)),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
         domain_ref(PRIORITY_REVOCATION_RECEIPT_DOMAIN, directive.revocation_id.as_bytes()).into_string()
@@ -187,7 +187,7 @@ pub fn build_priority_revocation_receipt(
         halted_stream_count,
         retracted_assertion_refs,
         observed_propagation_ms,
-        within_100ms_slo,
+        within_100ms_slo: is_within_100ms_slo,
         receipt_ref,
         value,
     }

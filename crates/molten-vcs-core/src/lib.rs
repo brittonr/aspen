@@ -26,6 +26,8 @@ pub use model::VcsCommit;
 pub use model::VcsDigest;
 pub use model::VcsFileMode;
 pub use model::VcsModelError;
+pub use model::VcsRevisionDigestInput;
+pub use model::VcsRevisionDraft;
 pub use model::VcsTree;
 pub use model::VcsTreeEntry;
 pub use model::compute_commit_digest;

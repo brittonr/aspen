@@ -52,29 +52,34 @@ fn b3_ref(label: &str) -> TestResult<String> {
     canonical_hash(&val).map_err(|e| e.to_string())
 }
 
-fn emit_receipt(
-    scenario: &str,
-    initial_state: &str,
-    planted_fault: &str,
-    observed_outcome: &str,
-    pass_predicate: &str,
-    passed: bool,
-) -> TestResult<String> {
-    if !passed {
-        return Err(format!("membership receipt failed predicate for {scenario}"));
+struct ReceiptSpec<'a> {
+    scenario: &'a str,
+    initial_state: &'a str,
+    planted_fault: &'a str,
+    observed_outcome: &'a str,
+    pass_predicate: &'a str,
+    is_passed: bool,
+}
+
+fn emit_receipt(spec: &ReceiptSpec<'_>) -> TestResult<String> {
+    if !spec.is_passed {
+        return Err(format!("membership receipt failed predicate for {}", spec.scenario));
     }
     let val = record("molten-c3-membership-receipt-v1", vec![
-        string(scenario),
-        string(initial_state),
-        string(planted_fault),
-        string(observed_outcome),
-        string(pass_predicate),
+        string(spec.scenario),
+        string(spec.initial_state),
+        string(spec.planted_fault),
+        string(spec.observed_outcome),
+        string(spec.pass_predicate),
     ]);
     let receipt_ref = canonical_hash(&val).map_err(|e| e.to_string())?;
     if !receipt_ref.starts_with("blake3:") || receipt_ref.len() != 71 {
         return Err(format!("invalid canonical receipt ref: {receipt_ref}"));
     }
-    println!("c3_membership_receipt scenario={scenario} ref={receipt_ref} outcome={observed_outcome}");
+    println!(
+        "c3_membership_receipt scenario={} ref={receipt_ref} outcome={}",
+        spec.scenario, spec.observed_outcome
+    );
     Ok(receipt_ref)
 }
 
@@ -134,7 +139,15 @@ fn build_provider() -> TestResult<MeshMembershipProvider> {
         placement_epoch: 1,
         proposal_digest_ref: b3_ref("genesis-proposal")?,
     };
-    let epoch_digest_ref = canonical_epoch_digest(1, 1, 1, 1, &receipt_ref, &member_ids).map_err(|e| e.to_string())?;
+    let epoch_digest_ref = canonical_epoch_digest(&molten_fabric_membership::live_mesh::EpochDigestInput {
+        membership_epoch: 1,
+        placement_epoch: 1,
+        raft_term: 1,
+        raft_log_index: 1,
+        raft_commit_receipt_ref: &receipt_ref,
+        member_ids: &member_ids,
+    })
+    .map_err(|e| e.to_string())?;
     let initial_epoch = AuthoritativeMembershipEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
@@ -212,8 +225,17 @@ fn two_replica_request() -> TestResult<PlacementRequest> {
 }
 
 fn signed_probe(node: &str, ticks: u64, kind: PeerProbeKind) -> TestResult<SignedPeerProbe> {
-    sign_peer_probe(node, "cluster-c3", 1, ticks, kind, b3_ref(&format!("cred-{node}"))?, &format!("secret-for-{node}"))
-        .map_err(|e| e.to_string())
+    let secret = format!("secret-for-{node}");
+    sign_peer_probe(molten_fabric_membership::live_mesh::PeerProbeSignRequest {
+        sender_node_id: node.to_owned(),
+        cluster_scope: "cluster-c3".to_owned(),
+        membership_epoch_hint: 1,
+        observed_at_ticks: ticks,
+        kind,
+        credential_ref: b3_ref(&format!("cred-{node}"))?,
+        shared_secret: &secret,
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[test]
@@ -273,14 +295,14 @@ fn live_membership_crash_detection_commits_raft_epoch_and_reassigns_workloads() 
     let nodes2: BTreeSet<String> = plan2.roles.iter().map(|r| r.node_id.clone()).collect();
     assert_eq!(nodes2, BTreeSet::from(["node-a".to_owned(), "node-b".to_owned()]));
 
-    let _ = emit_receipt(
-        "live_membership_crash_detection_and_raft_epoch_reassignment",
-        "members={node-a,node-b,node-c},epoch=1",
-        "node_c_silent_60_ticks",
-        "epoch_advanced=2,node_c=Unavailable,reassigned={node-a,node-b}",
-        "pre_commit_epoch_1 && post_commit_epoch_2 && reassigned_off_crashed_node",
-        committed.membership_epoch == 2 && !nodes2.contains("node-c"),
-    )?;
+    let _ = emit_receipt(&ReceiptSpec {
+        scenario: "live_membership_crash_detection_and_raft_epoch_reassignment",
+        initial_state: "members={node-a,node-b,node-c},epoch=1",
+        planted_fault: "node_c_silent_60_ticks",
+        observed_outcome: "epoch_advanced=2,node_c=Unavailable,reassigned={node-a,node-b}",
+        pass_predicate: "pre_commit_epoch_1 && post_commit_epoch_2 && reassigned_off_crashed_node",
+        is_passed: committed.membership_epoch == 2 && !nodes2.contains("node-c"),
+    })?;
     Ok(())
 }
 
@@ -299,17 +321,17 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
     assert!(is_forged_denied, "expected UnauthenticatedProbe for forged MAC, got {forged_err:?}");
 
     // 2. Unregistered rogue peer join intent denied.
-    let rogue = sign_peer_probe(
-        "rogue-node",
-        "cluster-c3",
-        1,
-        110,
-        PeerProbeKind::JoinIntent {
+    let rogue = sign_peer_probe(molten_fabric_membership::live_mesh::PeerProbeSignRequest {
+        sender_node_id: "rogue-node".to_owned(),
+        cluster_scope: "cluster-c3".to_owned(),
+        membership_epoch_hint: 1,
+        observed_at_ticks: 110,
+        kind: PeerProbeKind::JoinIntent {
             descriptor: descriptor("rogue-node", "zone-z")?,
         },
-        b3_ref("cred-rogue")?,
-        "rogue-secret",
-    )
+        credential_ref: b3_ref("cred-rogue")?,
+        shared_secret: "rogue-secret",
+    })
     .map_err(|e| e.to_string())?;
     let rogue_err = provider.ingest_probe(&rogue, 110);
     let is_rogue_denied = matches!(rogue_err, Err(LiveMeshError::UnauthenticatedProbe { .. }));
@@ -360,19 +382,19 @@ fn unauthenticated_revoked_advisory_and_invalid_commit_proof_refuse_fail_closed(
     assert!(is_bad_proof_denied, "expected InvalidCommitProof, got {bad_proof_err:?}");
     assert_eq!(provider.authoritative_epoch().membership_epoch, 1);
 
-    let _ = emit_receipt(
-        "membership_unauthenticated_revoked_advisory_and_bad_proof_denials",
-        "epoch=1,admitted={node-a,node-b,node-c}",
-        "forged_mac + rogue_join + revoked_peer + uncommitted_advisory + future_epoch + zero_term_proof",
-        "rejected_probes=3,epoch_unchanged=1,all_6_negatives_denied",
-        "forged_denied && rogue_denied && revoked_denied && advisory_denied && future_denied && bad_proof_denied && epoch == 1",
-        is_forged_denied
+    let _ = emit_receipt(&ReceiptSpec {
+        scenario: "membership_unauthenticated_revoked_advisory_and_bad_proof_denials",
+        initial_state: "epoch=1,admitted={node-a,node-b,node-c}",
+        planted_fault: "forged_mac + rogue_join + revoked_peer + uncommitted_advisory + future_epoch + zero_term_proof",
+        observed_outcome: "rejected_probes=3,epoch_unchanged=1,all_6_negatives_denied",
+        pass_predicate: "forged_denied && rogue_denied && revoked_denied && advisory_denied && future_denied && bad_proof_denied && epoch == 1",
+        is_passed: is_forged_denied
             && is_rogue_denied
             && is_revoked_denied
             && is_advisory_denied
             && is_future_denied
             && is_bad_proof_denied
             && provider.authoritative_epoch().membership_epoch == 1,
-    )?;
+    })?;
     Ok(())
 }

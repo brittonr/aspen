@@ -32,7 +32,7 @@ async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack(
 
     let server_task = tokio::spawn(async move {
         let frames = server
-            .serve_one_connection(client_id, FRAME_COUNT, Duration::from_secs(5))
+            .serve_one_connection(client_id, FRAME_COUNT as u64, Duration::from_secs(5))
             .await
             .expect("serve pooled connection");
         let conns = server.accepted_connections();

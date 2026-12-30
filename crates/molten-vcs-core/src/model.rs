@@ -7,6 +7,8 @@ mod tree;
 mod validate;
 
 pub use commit::VcsCommit;
+pub use commit::VcsRevisionDigestInput;
+pub use commit::VcsRevisionDraft;
 pub use commit::compute_commit_digest;
 pub use digest::VcsDigest;
 pub use digest::VcsModelError;

@@ -169,8 +169,8 @@ impl NonBlockingOtlpExporter {
     /// Construct a bounded non-blocking OTLP exporter with ring capacity clamped to
     /// `1..=MAX_OTLP_QUEUE_CAPACITY`.
     #[must_use]
-    pub fn new(capacity: usize, redaction: RedactionPolicy) -> Self {
-        let bounded = capacity.clamp(1, MAX_OTLP_QUEUE_CAPACITY);
+    pub fn new(capacity: u64, redaction: RedactionPolicy) -> Self {
+        let bounded = usize::try_from(capacity).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
         Self {
             capacity: bounded,
             redaction,
@@ -197,18 +197,18 @@ impl NonBlockingOtlpExporter {
         guard.accounting.redacted_attributes_total =
             guard.accounting.redacted_attributes_total.saturating_add(u64::from(scrubbed.redacted_count));
 
-        let mut dropped_oldest = false;
+        let mut was_dropped_oldest = false;
         while guard.queue.len() >= self.capacity {
             if guard.queue.pop_front().is_some() {
                 guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_sub(1);
             }
             guard.accounting.dropped_queue_full = guard.accounting.dropped_queue_full.saturating_add(1);
-            dropped_oldest = true;
+            was_dropped_oldest = true;
         }
         guard.queue.push_back(span);
         guard.accounting.enqueued_total = guard.accounting.enqueued_total.saturating_add(1);
         guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_add(1);
-        if dropped_oldest {
+        if was_dropped_oldest {
             OtlpEnqueueOutcome::EnqueuedAfterDroppingOldest
         } else {
             OtlpEnqueueOutcome::Enqueued
@@ -220,8 +220,8 @@ impl NonBlockingOtlpExporter {
     /// If the collector is unreachable, counts the batch under `dropped_collector_unreachable` and
     /// returns immediately without stalling the caller.
     #[must_use]
-    pub fn flush_once(&self, sink: &dyn OtlpSinkPort, max_batch: usize) -> OtlpFlushReport {
-        let limit = max_batch.clamp(1, MAX_OTLP_QUEUE_CAPACITY);
+    pub fn flush_once(&self, sink: &dyn OtlpSinkPort, max_batch: u64) -> OtlpFlushReport {
+        let limit = usize::try_from(max_batch).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
         let (batch, attempted) = {
             let mut guard = match self.state.lock() {
                 Ok(guard) => guard,

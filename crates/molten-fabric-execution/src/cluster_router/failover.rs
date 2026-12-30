@@ -37,8 +37,8 @@ impl ClusterActorRouter {
         self.ensure_not_quarantined(actor_id)?;
         self.require_healthy_node(target_node)?;
         let current = self.require_lease(actor_id)?.clone();
-        let owner_is_draining = self.nodes.get(&current.owner_node) == Some(&ClusterNodeState::Draining);
-        if !owner_is_draining && !current.is_expired_at(now_tick) {
+        let is_owner_draining = self.nodes.get(&current.owner_node) == Some(&ClusterNodeState::Draining);
+        if !is_owner_draining && !current.is_expired_at(now_tick) {
             return Err(ClusterRouterError::LeaseNotExpired {
                 actor_id: actor_id.to_string(),
                 current_owner: current.owner_node,

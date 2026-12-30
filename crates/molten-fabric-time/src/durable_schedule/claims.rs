@@ -4,6 +4,17 @@ use super::DurableScheduleRegistry;
 use super::DurableScheduleV1;
 use super::ScheduleTriggerClaim;
 
+/// Monotonically fenced lease parameters for claiming, renewing, or completing a due slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlotLeaseRequest<'a> {
+    pub schedule_id: &'a str,
+    pub slot_epoch: u64,
+    pub holder_node: &'a str,
+    pub fence_term: u64,
+    pub fence_index: u64,
+    pub now_tick: u64,
+}
+
 impl DurableScheduleRegistry {
     /// Claim `(schedule_id, slot_epoch)` with monotonic Raft fence `(fence_term, fence_index)`.
     ///
@@ -12,15 +23,15 @@ impl DurableScheduleRegistry {
     /// - Rejects stale/equal `(fence_term, fence_index)`.
     /// - Rejects concurrent claim races while an unexpired claim holds the slot.
     /// - Automatically takes over when a previous holder's lease has expired (`<= now_tick`).
-    pub fn claim_slot(
-        &mut self,
-        schedule_id: &str,
-        slot_epoch: u64,
-        holder_node: &str,
-        fence_term: u64,
-        fence_index: u64,
-        now_tick: u64,
-    ) -> Result<ScheduleTriggerClaim, DurableScheduleError> {
+    pub fn claim_slot(&mut self, request: SlotLeaseRequest<'_>) -> Result<ScheduleTriggerClaim, DurableScheduleError> {
+        let SlotLeaseRequest {
+            schedule_id,
+            slot_epoch,
+            holder_node,
+            fence_term,
+            fence_index,
+            now_tick,
+        } = request;
         if holder_node.trim().is_empty() {
             return Err(DurableScheduleError::InvalidSchedule("holder_node must not be empty".into()));
         }
@@ -117,15 +128,13 @@ impl DurableScheduleRegistry {
     }
 
     /// Renew an active lease for `(schedule_id, slot_epoch)` held by `holder_node`.
-    pub fn renew_claim(
-        &mut self,
-        schedule_id: &str,
-        slot_epoch: u64,
-        holder_node: &str,
-        fence_term: u64,
-        fence_index: u64,
-        now_tick: u64,
-    ) -> Result<ScheduleTriggerClaim, DurableScheduleError> {
+    pub fn renew_claim(&mut self, request: SlotLeaseRequest<'_>) -> Result<ScheduleTriggerClaim, DurableScheduleError> {
+        let SlotLeaseRequest {
+            schedule_id,
+            slot_epoch,
+            now_tick,
+            ..
+        } = request;
         self.check_tick_monotonic(now_tick)?;
         let schedule = self
             .schedules
@@ -134,7 +143,7 @@ impl DurableScheduleRegistry {
         let lease_until_tick = now_tick
             .checked_add(schedule.lease_ttl_ticks)
             .ok_or_else(|| DurableScheduleError::InvalidSchedule("lease_until_tick overflow".into()))?;
-        verify_active_claim(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
+        verify_active_claim(schedule, request)?;
 
         self.logical_tick = now_tick;
         let schedule = self
@@ -153,14 +162,17 @@ impl DurableScheduleRegistry {
     /// holder identity, and unexpired lease.
     pub fn complete_slot(
         &mut self,
-        schedule_id: &str,
-        slot_epoch: u64,
-        holder_node: &str,
-        fence_term: u64,
-        fence_index: u64,
+        request: SlotLeaseRequest<'_>,
         receipt_ref: Option<String>,
-        now_tick: u64,
     ) -> Result<CompletedSlotReceipt, DurableScheduleError> {
+        let SlotLeaseRequest {
+            schedule_id,
+            slot_epoch,
+            holder_node,
+            fence_term,
+            fence_index,
+            now_tick,
+        } = request;
         self.check_tick_monotonic(now_tick)?;
         let key = (schedule_id.to_owned(), slot_epoch);
         if self.completed_slots.contains_key(&key) {
@@ -174,7 +186,7 @@ impl DurableScheduleRegistry {
             .schedules
             .get(schedule_id)
             .ok_or_else(|| DurableScheduleError::ScheduleNotFound(schedule_id.to_owned()))?;
-        verify_active_claim(schedule, schedule_id, slot_epoch, holder_node, fence_term, fence_index, now_tick)?;
+        verify_active_claim(schedule, request)?;
 
         self.logical_tick = now_tick;
         if let Some(schedule) = self.schedules.get_mut(schedule_id) {
@@ -203,13 +215,16 @@ impl DurableScheduleRegistry {
 
 fn verify_active_claim<'a>(
     schedule: &'a DurableScheduleV1,
-    schedule_id: &str,
-    slot_epoch: u64,
-    holder_node: &str,
-    fence_term: u64,
-    fence_index: u64,
-    now_tick: u64,
+    request: SlotLeaseRequest<'_>,
 ) -> Result<&'a ScheduleTriggerClaim, DurableScheduleError> {
+    let SlotLeaseRequest {
+        schedule_id,
+        slot_epoch,
+        holder_node,
+        fence_term,
+        fence_index,
+        now_tick,
+    } = request;
     let required = (schedule.fence_term, schedule.fence_index);
     let presented = (fence_term, fence_index);
     if presented < required {

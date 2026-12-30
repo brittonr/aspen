@@ -150,7 +150,7 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
 
 fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
     let cpu_root = Path::new("/sys/devices/system/cpu");
-    let names = host_fs::list_dir_names_with_prefix_sorted(cpu_root, "cpu", MAX_SCANNED_CPUS);
+    let names = host_fs::list_dir_names_with_prefix_sorted(cpu_root, "cpu", MAX_SCANNED_CPUS as u64);
     let mut entries = Vec::with_capacity(names.len());
     for name in names {
         let Some(suffix) = name.strip_prefix("cpu") else {
@@ -234,7 +234,7 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
 }
 
 fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String> {
-    const MAX_KFD_NODES: usize = 64;
+    const MAX_KFD_NODES: u64 = 64;
     let nodes_root = Path::new("/sys/class/kfd/kfd/topology/nodes");
     host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
         .into_iter()
@@ -265,7 +265,7 @@ fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String>
 }
 
 fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
-    const MAX_TENSTORRENT_CHIPS: usize = 64;
+    const MAX_TENSTORRENT_CHIPS: u64 = 64;
     let dev_root = Path::new("/dev/tenstorrent");
     let names = host_fs::list_dir_names_sorted(dev_root, MAX_TENSTORRENT_CHIPS);
     let mut chips = Vec::with_capacity(names.len());
@@ -294,7 +294,7 @@ fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
 }
 
 fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
-    const MAX_ACCEL_DEVICES: usize = 64;
+    const MAX_ACCEL_DEVICES: u64 = 64;
     let dev_root = Path::new("/dev/accel");
     let names = host_fs::list_dir_names_sorted(dev_root, MAX_ACCEL_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
@@ -319,7 +319,7 @@ fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
 }
 
 fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
-    const MAX_NVIDIA_GPUS: usize = 32;
+    const MAX_NVIDIA_GPUS: u64 = 32;
     const MAX_NVIDIA_INDEX: u32 = 32;
     let proc_gpus = Path::new("/proc/driver/nvidia/gpus");
     let info_texts: Vec<String> = host_fs::list_dir_names_sorted(proc_gpus, MAX_NVIDIA_GPUS)
@@ -327,7 +327,7 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
         .filter_map(|pci_dir| host_fs::read_bounded_text(&proc_gpus.join(pci_dir).join("information"), 8_192))
         .collect();
 
-    let mut gpus = Vec::with_capacity(MAX_NVIDIA_GPUS);
+    let mut gpus = Vec::with_capacity(usize::try_from(MAX_NVIDIA_GPUS).unwrap_or(32));
     for (slot, index) in (0..MAX_NVIDIA_INDEX).enumerate() {
         let dev_path_str = format!("/dev/nvidia{index}");
         if !host_fs::is_device_node_present(Path::new(&dev_path_str)) {
@@ -344,7 +344,7 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
 }
 
 fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
-    const MAX_INFINIBAND_DEVICES: usize = 64;
+    const MAX_INFINIBAND_DEVICES: u64 = 64;
     let ib_root = Path::new("/sys/class/infiniband");
     let names = host_fs::list_dir_names_sorted(ib_root, MAX_INFINIBAND_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
@@ -359,7 +359,7 @@ fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
 }
 
 fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
-    const MAX_VIDEO_DEVICES: usize = 64;
+    const MAX_VIDEO_DEVICES: u64 = 64;
     let v4l_root = Path::new("/sys/class/video4linux");
     let names = host_fs::list_dir_names_sorted(v4l_root, MAX_VIDEO_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
@@ -381,7 +381,7 @@ fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
 }
 
 fn collect_net_links() -> Vec<NetLinkSnapshot> {
-    const MAX_NET_LINKS: usize = 128;
+    const MAX_NET_LINKS: u64 = 128;
     let net_root = Path::new("/sys/class/net");
     let names = host_fs::list_dir_names_sorted(net_root, MAX_NET_LINKS);
     let mut links = Vec::with_capacity(names.len());

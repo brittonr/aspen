@@ -22,6 +22,42 @@ use crate::model::validate_ref_name;
 use crate::model::validate_relative_path;
 use crate::model::validate_repo_name;
 
+pub(super) struct BootstrapImportInput {
+    pub repo: String,
+    pub ref_name: String,
+    pub commit_digest: VcsDigest,
+    pub git_oid: String,
+}
+
+pub(super) struct RefAdvanceInput {
+    pub repo: String,
+    pub ref_name: String,
+    pub expected_old: Option<VcsDigest>,
+    pub new_commit: VcsDigest,
+    pub proof_bundle: Option<ProofCarryingMergeBundle>,
+    pub is_force_allowed: bool,
+    pub touched_paths: Vec<String>,
+}
+
+pub(super) struct JjOpAppendInput {
+    pub repo: String,
+    pub op_id: VcsDigest,
+    pub parent_ops: Vec<VcsDigest>,
+    pub view_digest: VcsDigest,
+    pub working_copy_commit: VcsDigest,
+    pub origin_node: String,
+}
+
+pub(super) struct CobUpsertInput {
+    pub repo: String,
+    pub cob_type: String,
+    pub object_id: String,
+    pub actor_id: String,
+    pub expected_epoch: u64,
+    pub payload_digest: VcsDigest,
+    pub payload_json: String,
+}
+
 impl VcsStateMachine {
     pub(super) fn apply_register_commit(&mut self, commit: VcsCommit) -> Result<VcsApplyOutcome, VcsStateError> {
         commit.verify()?;
@@ -45,11 +81,14 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        repo: String,
-        ref_name: String,
-        commit_digest: VcsDigest,
-        git_oid: String,
+        input: BootstrapImportInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let BootstrapImportInput {
+            repo,
+            ref_name,
+            commit_digest,
+            git_oid,
+        } = input;
         validate_repo_name(&repo)?;
         validate_ref_name(&ref_name)?;
         validate_git_oid(&git_oid)?;
@@ -82,14 +121,17 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        repo: String,
-        ref_name: String,
-        expected_old: Option<VcsDigest>,
-        new_commit: VcsDigest,
-        proof_bundle: Option<ProofCarryingMergeBundle>,
-        allow_force: bool,
-        touched_paths: Vec<String>,
+        input: RefAdvanceInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let RefAdvanceInput {
+            repo,
+            ref_name,
+            expected_old,
+            new_commit,
+            proof_bundle,
+            is_force_allowed,
+            touched_paths,
+        } = input;
         validate_repo_name(&repo)?;
         validate_ref_name(&ref_name)?;
         for path in &touched_paths {
@@ -115,7 +157,7 @@ impl VcsStateMachine {
         if let Some(old_commit) = &actual_old
             && old_commit != &new_commit
             && !self.is_ancestor(old_commit, &new_commit)
-            && (is_protected || !allow_force)
+            && (is_protected || !is_force_allowed)
         {
             return Err(VcsStateError::NonFastForward {
                 repo,
@@ -146,13 +188,16 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        repo: String,
-        op_id: VcsDigest,
-        parent_ops: Vec<VcsDigest>,
-        view_digest: VcsDigest,
-        working_copy_commit: VcsDigest,
-        origin_node: String,
+        input: JjOpAppendInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let JjOpAppendInput {
+            repo,
+            op_id,
+            parent_ops,
+            view_digest,
+            working_copy_commit,
+            origin_node,
+        } = input;
         validate_repo_name(&repo)?;
         validate_identifier("origin_node", &origin_node)?;
         if parent_ops.contains(&op_id) {
@@ -206,14 +251,17 @@ impl VcsStateMachine {
         &mut self,
         log_index: u64,
         term: u64,
-        repo: String,
-        cob_type: String,
-        object_id: String,
-        actor_id: String,
-        expected_epoch: u64,
-        payload_digest: VcsDigest,
-        payload_json: String,
+        input: CobUpsertInput,
     ) -> Result<VcsApplyOutcome, VcsStateError> {
+        let CobUpsertInput {
+            repo,
+            cob_type,
+            object_id,
+            actor_id,
+            expected_epoch,
+            payload_digest,
+            payload_json,
+        } = input;
         validate_repo_name(&repo)?;
         validate_identifier("cob_type", &cob_type)?;
         validate_identifier("object_id", &object_id)?;

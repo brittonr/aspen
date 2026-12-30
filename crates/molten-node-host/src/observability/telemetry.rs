@@ -76,18 +76,18 @@ impl TelemetryEvent {
         out.push_str(",\"level\":\"");
         out.push_str(self.level.as_str());
         out.push_str("\",\"component\":\"");
-        push_json_escaped(&mut out, &self.component);
+        out.push_str(&escape_json_str(&self.component));
         out.push_str("\",\"event\":\"");
-        push_json_escaped(&mut out, &self.event);
+        out.push_str(&escape_json_str(&self.event));
         out.push_str("\",\"fields\":{");
         for (idx, (key, val)) in self.fields.iter().enumerate() {
             if idx > 0 {
                 out.push(',');
             }
             out.push('"');
-            push_json_escaped(&mut out, key);
+            out.push_str(&escape_json_str(key));
             out.push_str("\":\"");
-            push_json_escaped(&mut out, val);
+            out.push_str(&escape_json_str(val));
             out.push('"');
         }
         out.push_str("}}");
@@ -130,7 +130,7 @@ pub struct BufferedTelemetrySink {
 
 impl Default for BufferedTelemetrySink {
     fn default() -> Self {
-        Self::new(MAX_TELEMETRY_BUFFER_EVENTS)
+        Self::new(MAX_TELEMETRY_BUFFER_EVENTS as u64)
     }
 }
 
@@ -138,8 +138,10 @@ impl BufferedTelemetrySink {
     /// Construct a bounded telemetry buffer retaining at most `capacity` lines (clamped to
     /// `1..=MAX_TELEMETRY_BUFFER_EVENTS`).
     #[must_use]
-    pub fn new(capacity: usize) -> Self {
-        let bounded = capacity.clamp(1, MAX_TELEMETRY_BUFFER_EVENTS);
+    pub fn new(capacity: u64) -> Self {
+        let bounded = usize::try_from(capacity)
+            .unwrap_or(MAX_TELEMETRY_BUFFER_EVENTS)
+            .clamp(1, MAX_TELEMETRY_BUFFER_EVENTS);
         Self {
             capacity: bounded,
             lines: std::sync::Mutex::new(VecDeque::with_capacity(bounded.min(64))),
@@ -168,7 +170,8 @@ impl TelemetrySink for BufferedTelemetrySink {
     }
 }
 
-fn push_json_escaped(out: &mut String, raw: &str) {
+fn escape_json_str(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
     for ch in raw.chars() {
         match ch {
             '\\' => out.push_str("\\\\"),
@@ -182,4 +185,5 @@ fn push_json_escaped(out: &mut String, raw: &str) {
             other => out.push(other),
         }
     }
+    out
 }

@@ -25,14 +25,21 @@ pub(super) struct SingleCommitStats {
     pub(super) blobs_added: u64,
 }
 
+pub(super) struct ImportTracker<'a> {
+    pub(super) seen_blobs: &'a mut BTreeSet<VcsDigest>,
+    pub(super) seen_trees: &'a mut BTreeSet<VcsDigest>,
+    pub(super) store: &'a mut AspenVcsStore,
+}
+
 pub(super) fn import_single_commit(
     repo_name: &str,
     git_dir: &Path,
     commit_oid: &str,
-    seen_blobs: &mut BTreeSet<VcsDigest>,
-    seen_trees: &mut BTreeSet<VcsDigest>,
-    store: &mut AspenVcsStore,
+    tracker: &mut ImportTracker<'_>,
 ) -> Result<SingleCommitStats, VcsStoreError> {
+    let seen_blobs = &mut *tracker.seen_blobs;
+    let seen_trees = &mut *tracker.seen_trees;
+    let store = &mut *tracker.store;
     let meta_raw =
         run_git(git_dir, &["show", "-s", "--format=%P%x00%an <%ae>%x00%at%x00%B", commit_oid], MAX_GIT_META_BYTES)?;
     let mut parts = meta_raw.splitn(4, |b| *b == 0);
@@ -118,7 +125,7 @@ pub(super) fn import_single_commit(
         };
         validate_git_oid(blob_oid)?;
 
-        let blob_bytes = run_git(git_dir, &["cat-file", "blob", blob_oid], MAX_BLOB_BYTES)?;
+        let blob_bytes = run_git(git_dir, &["cat-file", "blob", blob_oid], MAX_BLOB_BYTES as u64)?;
         let expected_digest = VcsDigest::of_bytes(&blob_bytes);
         let stored_digest = store.put_blob(&blob_bytes)?;
         if stored_digest != expected_digest {
@@ -144,7 +151,14 @@ pub(super) fn import_single_commit(
     let tree_digest = store.put_tree(&tree)?;
     let trees_added = u64::from(seen_trees.insert(tree_digest.clone()));
 
-    let commit = VcsCommit::new(parents, tree_digest, author, timestamp_epoch, message, Some(commit_oid.to_string()))?;
+    let commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+        parents,
+        tree_digest,
+        author,
+        timestamp_epoch,
+        message,
+        git_oid: Some(commit_oid.to_string()),
+    })?;
     let commit_digest = store.put_commit(&commit)?;
     store.record_git_mapping(repo_name, commit_oid, &commit_digest)?;
 

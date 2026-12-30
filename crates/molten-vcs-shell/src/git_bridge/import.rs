@@ -136,14 +136,12 @@ pub fn import_git_repo_with_proof(
             if store.lookup_aspen_by_git(repo_name, commit_oid)?.is_some() {
                 continue;
             }
-            let imported = import_single_commit(
-                repo_name,
-                &resolved_git_dir,
-                commit_oid,
-                &mut seen_blobs,
-                &mut seen_trees,
-                store,
-            )?;
+            let imported =
+                import_single_commit(repo_name, &resolved_git_dir, commit_oid, &mut super::commit::ImportTracker {
+                    seen_blobs: &mut seen_blobs,
+                    seen_trees: &mut seen_trees,
+                    store,
+                })?;
             commits_imported = commits_imported.saturating_add(1);
             trees_imported = trees_imported.saturating_add(imported.trees_added);
             blobs_imported = blobs_imported.saturating_add(imported.blobs_added);
@@ -189,10 +187,12 @@ pub fn import_git_repo_with_proof(
             continue;
         };
         let payload_json = extract_cob_payload_json(
-            &resolved_git_dir,
-            &obj_type,
-            &git_oid,
-            &actor_id,
+            &super::cob::ObjectExtractTarget {
+                git_dir: &resolved_git_dir,
+                obj_type: &obj_type,
+                git_oid: &git_oid,
+                actor_id: &actor_id,
+            },
             &mut seen_blobs,
             &mut blobs_imported,
             store,
@@ -220,11 +220,13 @@ pub fn import_git_repo_with_proof(
     let state_digest = store.state().state_digest();
     Ok(MigrationReceiptV1::build(
         repo_name.to_string(),
-        commits_imported,
-        trees_imported,
-        blobs_imported,
-        refs_imported,
-        cobs_imported,
+        super::receipts::MigrationCounts {
+            commits_imported,
+            trees_imported,
+            blobs_imported,
+            refs_imported,
+            cobs_imported,
+        },
         state_digest,
     ))
 }

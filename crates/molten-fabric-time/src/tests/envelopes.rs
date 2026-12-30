@@ -57,14 +57,14 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
     assert_eq!(readback.final_time_ticks, 100);
     assert_eq!(decoded_run_env.envelope_digest, run_env.envelope_digest);
 
-    let schedule = crate::DurableScheduleV1::new_interval(
-        "mantle-gc-hourly",
-        "mantle.gc.sweep",
-        3_600,
-        10_000,
-        300,
-        crate::CatchUpPolicy::RunLatestOnce,
-    )
+    let schedule = crate::DurableScheduleV1::new_interval(crate::IntervalSpec {
+        schedule_id: "mantle-gc-hourly".to_owned(),
+        target_job: "mantle.gc.sweep".to_owned(),
+        every_ticks: 3_600,
+        first_due_tick: 10_000,
+        lease_ttl_ticks: 300,
+        catch_up: crate::CatchUpPolicy::RunLatestOnce,
+    })
     .expect("durable schedule");
     let sched_env = canonical::encode_durable_schedule_envelope(&schedule).expect("encode schedule");
     let (decoded_sched, decoded_sched_env) =
@@ -90,14 +90,14 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
 
 #[test]
 fn fabric_time_envelopes_fail_closed_on_tampered_bytes_trailing_bytes_and_schema_mismatch() {
-    let schedule = crate::DurableScheduleV1::new_interval(
-        "rising-tide-nightly",
-        "rising-tide.verify",
-        86_400,
-        1_000,
-        600,
-        crate::CatchUpPolicy::SkipMissed,
-    )
+    let schedule = crate::DurableScheduleV1::new_interval(crate::IntervalSpec {
+        schedule_id: "rising-tide-nightly".to_owned(),
+        target_job: "rising-tide.verify".to_owned(),
+        every_ticks: 86_400,
+        first_due_tick: 1_000,
+        lease_ttl_ticks: 600,
+        catch_up: crate::CatchUpPolicy::SkipMissed,
+    })
     .expect("durable schedule");
     let env = canonical::encode_durable_schedule_envelope(&schedule).expect("encode schedule");
 

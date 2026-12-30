@@ -28,6 +28,7 @@ pub use store::VcsStoreError;
 pub use store::VcsStoreStatus;
 pub use store::read_regular_file_bounded;
 pub use workspace::FlushWorkspaceReceiptV1;
+pub use workspace::LeaseProvisionRequest;
 pub use workspace::MAX_WORKSPACE_MANIFEST_BYTES;
 pub use workspace::ReapWorkspacesReceiptV1;
 pub use workspace::WORKSPACE_MANIFEST_FILENAME;

@@ -24,16 +24,23 @@ pub struct MigrationReceiptV1 {
     pub receipt_digest: VcsDigest,
 }
 
+pub(super) struct MigrationCounts {
+    pub(super) commits_imported: u64,
+    pub(super) trees_imported: u64,
+    pub(super) blobs_imported: u64,
+    pub(super) refs_imported: u64,
+    pub(super) cobs_imported: u64,
+}
+
 impl MigrationReceiptV1 {
-    pub(super) fn build(
-        repo: String,
-        commits_imported: u64,
-        trees_imported: u64,
-        blobs_imported: u64,
-        refs_imported: u64,
-        cobs_imported: u64,
-        state_digest: VcsDigest,
-    ) -> Self {
+    pub(super) fn build(repo: String, counts: MigrationCounts, state_digest: VcsDigest) -> Self {
+        let MigrationCounts {
+            commits_imported,
+            trees_imported,
+            blobs_imported,
+            refs_imported,
+            cobs_imported,
+        } = counts;
         let receipt_digest = VcsDigest::of_domain_parts(MIGRATION_RECEIPT_DOMAIN, &[
             repo.as_bytes(),
             &commits_imported.to_le_bytes(),
