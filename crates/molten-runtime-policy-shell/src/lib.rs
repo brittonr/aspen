@@ -13,5 +13,8 @@ pub mod lineage_meta;
 pub mod node_profile_config_core;
 pub mod quorum;
 pub mod remediator;
-pub mod source_gate_trust;
+mod verify;
+pub mod source_gate_trust {
+    pub use crate::verify::*;
+}
 pub mod watchdog;

@@ -34,7 +34,7 @@ impl ReferenceHarness {
             }
         }
         if !self.holds_assertion(actor, value) {
-            self.assertions.change(assertion, super::harness::SYNDICATE_BAG_INSERT_DELTA);
+            self.assertions.change(assertion, super::spec::SYNDICATE_BAG_INSERT_DELTA);
         }
         Ok(events)
     }
@@ -65,7 +65,7 @@ impl ReferenceHarness {
                 });
             }
         }
-        self.assertions.change_clamped(assertion, super::harness::SYNDICATE_BAG_RETRACT_DELTA);
+        self.assertions.change_clamped(assertion, super::spec::SYNDICATE_BAG_RETRACT_DELTA);
         Ok(events)
     }
 

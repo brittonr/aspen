@@ -110,7 +110,7 @@ pub fn to_text(value: &IoValue) -> Result<String> {
 
 /// Canonical packed bytes of `value`, without annotations, from the kernel's borrowed encoder.
 pub fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::bridge::encode::encode_iovalue(value)
+    crate::bridge::encode::write_iovalue(value)
 }
 
 /// The kernel `PackedValue` of `value`, for shells that hand a value to a `no_std` kernel.

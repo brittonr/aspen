@@ -75,7 +75,7 @@ fn measure(label: &str, value: &super::IoValue, rounds: u32) {
         let packed = crate::bridge::values::packed_from_iovalue(value).expect("kernel model");
         molten_preserves_core::writer::encode_canonical(&packed)
     };
-    let borrowed = || crate::bridge::encode::encode_iovalue(value).expect("borrowed bytes");
+    let borrowed = || crate::bridge::encode::write_iovalue(value).expect("borrowed bytes");
     assert_eq!(borrowed(), writer());
     assert_eq!(tree(), writer());
     let writer_ns = nanos_per_round(rounds, writer);

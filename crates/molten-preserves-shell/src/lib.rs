@@ -23,8 +23,8 @@ mod bridge;
 mod builders;
 mod encoding;
 mod fields;
-mod inspection;
 pub mod kamacite_v2;
+mod probe;
 mod scan;
 mod schemas;
 mod toolkit;
@@ -36,7 +36,7 @@ pub mod packed_bounds {
 pub use self::builders::*;
 pub use self::encoding::*;
 pub use self::fields::*;
-pub use self::inspection::*;
+pub use self::probe::*;
 pub use self::scan::*;
 pub use self::schemas::*;
 pub use self::toolkit::*;

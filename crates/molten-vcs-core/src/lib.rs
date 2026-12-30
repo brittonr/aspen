@@ -6,51 +6,58 @@
 
 extern crate alloc;
 
-pub mod model;
-pub mod state_machine;
+mod engine;
+mod objects;
+
+pub mod model {
+    pub use crate::objects::*;
+}
+pub mod state_machine {
+    pub use crate::engine::*;
+}
 
 #[cfg(test)]
 mod tests;
 
-pub use model::MAX_AUTHOR_BYTES;
-pub use model::MAX_IDENTIFIER_BYTES;
-pub use model::MAX_MESSAGE_BYTES;
-pub use model::MAX_PATH_BYTES;
-pub use model::MAX_TREE_ENTRIES;
-pub use model::VCS_COMMIT_DOMAIN;
-pub use model::VCS_SNAPSHOT_PRESERVES_LABEL;
-pub use model::VCS_STATE_DOMAIN;
-pub use model::VCS_TREE_DOMAIN;
-pub use model::VcsBlob;
-pub use model::VcsCommit;
-pub use model::VcsDigest;
-pub use model::VcsFileMode;
-pub use model::VcsModelError;
-pub use model::VcsRevisionDigestInput;
-pub use model::VcsRevisionDraft;
-pub use model::VcsTree;
-pub use model::VcsTreeEntry;
-pub use model::compute_commit_digest;
-pub use model::compute_tree_digest;
-pub use model::validate_git_oid;
-pub use model::validate_identifier;
-pub use model::validate_ref_name;
-pub use model::validate_relative_path;
-pub use model::validate_repo_name;
-pub use state_machine::CobRecord;
-pub use state_machine::JjOpLogState;
-pub use state_machine::JjOperation;
-pub use state_machine::MAX_ANCESTRY_WALK_STEPS;
-pub use state_machine::MAX_COB_PAYLOAD_BYTES;
-pub use state_machine::MissingObjectsDelta;
-pub use state_machine::OverlayDelta;
-pub use state_machine::ProofCarryingMergeBundle;
-pub use state_machine::ProtectedBranchPolicy;
-pub use state_machine::RefRecord;
-pub use state_machine::VCS_SNAPSHOT_SCHEMA_VERSION;
-pub use state_machine::VcsApplyOutcome;
-pub use state_machine::VcsApplyReceipt;
-pub use state_machine::VcsCommand;
-pub use state_machine::VcsStateError;
-pub use state_machine::VcsStateMachine;
-pub use state_machine::VirtualWorkspaceLease;
+pub use engine::CobRecord;
+pub use engine::JjOpLogState;
+pub use engine::JjOperation;
+pub use engine::MAX_ANCESTRY_WALK_STEPS;
+pub use engine::MAX_COB_PAYLOAD_BYTES;
+pub use engine::MissingObjectsDelta;
+pub use engine::OverlayDelta;
+pub use engine::ProofCarryingMergeBundle;
+pub use engine::ProtectedBranchPolicy;
+pub use engine::RefRecord;
+pub use engine::VCS_SNAPSHOT_SCHEMA_VERSION;
+pub use engine::VcsApplyOutcome;
+pub use engine::VcsApplyReceipt;
+pub use engine::VcsCommand;
+pub use engine::VcsStateError;
+pub use engine::VcsStateMachine;
+pub use engine::VirtualWorkspaceLease;
+pub use objects::MAX_AUTHOR_BYTES;
+pub use objects::MAX_IDENTIFIER_BYTES;
+pub use objects::MAX_MESSAGE_BYTES;
+pub use objects::MAX_PATH_BYTES;
+pub use objects::MAX_TREE_ENTRIES;
+pub use objects::VCS_COMMIT_DOMAIN;
+pub use objects::VCS_SNAPSHOT_PRESERVES_LABEL;
+pub use objects::VCS_STATE_DOMAIN;
+pub use objects::VCS_TREE_DOMAIN;
+pub use objects::VcsBlob;
+pub use objects::VcsCommit;
+pub use objects::VcsDigest;
+pub use objects::VcsFileMode;
+pub use objects::VcsModelError;
+pub use objects::VcsRevisionDigestInput;
+pub use objects::VcsRevisionDraft;
+pub use objects::VcsTree;
+pub use objects::VcsTreeEntry;
+pub use objects::compute_commit_digest;
+pub use objects::compute_tree_digest;
+pub use objects::validate_git_oid;
+pub use objects::validate_identifier;
+pub use objects::validate_ref_name;
+pub use objects::validate_relative_path;
+pub use objects::validate_repo_name;

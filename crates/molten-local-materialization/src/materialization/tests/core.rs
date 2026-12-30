@@ -156,7 +156,7 @@ fn staged_commit_denies_wrong_root_stale_plan_partial_bytes_and_replacement() {
         !first
             .inner
             .dir
-            .try_exists(crate::materialization::root::stage_path(&plan).expect("stage path"))
+            .try_exists(crate::materialization::target::stage_path(&plan).expect("stage path"))
             .expect("stage absence")
     );
 

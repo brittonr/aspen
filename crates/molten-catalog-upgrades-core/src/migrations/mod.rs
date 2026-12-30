@@ -14,6 +14,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 mod addressing;
+mod canary;
 mod charter;
 mod chores;
 mod codec;
@@ -22,12 +23,16 @@ mod issuance;
 mod limits;
 mod records;
 mod ripple;
-pub mod shadow_rebase;
+
+pub mod shadow_rebase {
+    pub use super::canary::*;
+}
 
 #[cfg(test)]
 mod tests;
 
 pub use addressing::*;
+pub use canary::*;
 pub use charter::*;
 pub use chores::*;
 pub(crate) use codec::numerals::*;
@@ -37,4 +42,3 @@ pub use issuance::*;
 pub use limits::*;
 pub use records::*;
 pub use ripple::*;
-pub use shadow_rebase::*;

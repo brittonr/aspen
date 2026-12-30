@@ -144,7 +144,7 @@ pub(super) fn large_values_use_chunk_backed_content_refs() {
 }
 
 #[test]
-pub(super) fn storage_admission_denies_missing_schema_unadmitted_decoder_and_function_payloads() {
+pub(super) fn storage_policy_denies_missing_schema_unadmitted_decoder_and_function_payloads() {
     let missing_schema = typed_ref_fixture(
         record("schema-ref", vec![record("none", Vec::new())]),
         default_typed_ref_checks(),

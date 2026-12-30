@@ -2,7 +2,7 @@ use super::super::*;
 use super::*;
 
 #[test]
-fn archive_round_trip_is_bounded_and_rejects_duplicates_and_special_entries() {
+fn bundle_round_trip_is_bounded_and_rejects_duplicates_and_special_entries() {
     // r[verify molten.filesystem_materialization.archive_members]
     let policy = policy(ReplacementPolicy::NoReplace);
     let payloads = payloads();

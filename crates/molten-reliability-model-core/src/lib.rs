@@ -16,10 +16,14 @@ extern crate alloc;
 
 pub mod fault;
 pub mod generator;
+mod guardrail;
 pub mod history;
 pub mod mechanism;
 pub mod profile;
-pub mod shadow_slo;
+
+pub mod shadow_slo {
+    pub use crate::guardrail::*;
+}
 
 #[cfg(test)]
 mod tests;

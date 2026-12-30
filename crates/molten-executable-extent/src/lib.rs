@@ -5,11 +5,15 @@
 
 #![forbid(unsafe_code)]
 
+mod canary;
 mod orchestrator;
 mod ports;
 pub mod producer;
 mod record;
-pub mod shadow_upgrade;
+
+pub mod shadow_upgrade {
+    pub use crate::canary::*;
+}
 mod store;
 
 pub use orchestrator::ConsumeError;

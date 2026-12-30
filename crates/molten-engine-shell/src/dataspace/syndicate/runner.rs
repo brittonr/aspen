@@ -1,4 +1,4 @@
-use super::harness::BoundedPush;
+use super::spec::BoundedPush;
 use super::*;
 
 // r[impl molten.syndicate_dataspace.reference_harness]
@@ -11,7 +11,7 @@ pub fn run_reference_harness(
     capabilities: &CapabilityContext,
     budget: ResourceBudget,
 ) -> Result<ReferenceRun> {
-    let mut molten_state = super::super::RuntimeState::new(super::harness::DEFAULT_SYNDICATE_HARNESS_SEED);
+    let mut molten_state = super::super::RuntimeState::new(super::spec::DEFAULT_SYNDICATE_HARNESS_SEED);
     let mut syndicate_state = ReferenceHarness::new();
     let mut molten_events = Vec::new();
     let mut syndicate_events = Vec::new();
@@ -32,7 +32,7 @@ pub fn run_reference_harness(
         let fanout_usize = usize::try_from(fanout)
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("syndicate fanout count overflow"))?;
         let flow = flow_control_receipt(step, fanout_usize, budget)?;
-        let is_flow_passed = flow.decision == super::harness::SYNDICATE_DECISION_PASS;
+        let is_flow_passed = flow.decision == super::spec::SYNDICATE_DECISION_PASS;
         flow_control.push(flow);
         if !is_flow_passed {
             let rollback = denied_event(step, "Syndicate account fanout exceeds Molten resource budget");
@@ -73,7 +73,7 @@ fn flow_control_receipt(step: &Step, fanout: usize, budget: ResourceBudget) -> R
     let step_ref = step.step_ref();
     let account_value = molten_preserves_shell::record("syndicate-account-observation-v1", vec![
         molten_preserves_shell::record("surface", vec![molten_preserves_shell::string(
-            super::harness::SYNDICATE_REFERENCE_SURFACE,
+            super::spec::SYNDICATE_REFERENCE_SURFACE,
         )]),
         molten_preserves_shell::record("syndicate-version", vec![molten_preserves_shell::string(
             ::syndicate::syndicate_package_version(),
@@ -89,9 +89,9 @@ fn flow_control_receipt(step: &Step, fanout: usize, budget: ResourceBudget) -> R
     ]);
     let account_observation_ref = molten_preserves_shell::canonical_hash(&account_value)?;
     let (decision, diagnostics) = if fanout <= budget.max_fanout {
-        (super::harness::SYNDICATE_DECISION_PASS.to_string(), Vec::new())
+        (super::spec::SYNDICATE_DECISION_PASS.to_string(), Vec::new())
     } else {
-        (super::harness::SYNDICATE_DECISION_DENY.to_string(), vec![
+        (super::spec::SYNDICATE_DECISION_DENY.to_string(), vec![
             "syndicate-account-fanout-budget-exceeded".to_string(),
         ])
     };
@@ -137,13 +137,13 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
     let syndicate_event_refs = event_refs(syndicate_events);
     let diagnostics = parity_diagnostics(&molten_event_refs, &syndicate_event_refs)?;
     let decision = if diagnostics.is_empty() {
-        super::harness::SYNDICATE_DECISION_PASS.to_string()
+        super::spec::SYNDICATE_DECISION_PASS.to_string()
     } else {
-        super::harness::SYNDICATE_DECISION_DENY.to_string()
+        super::spec::SYNDICATE_DECISION_DENY.to_string()
     };
     let value = molten_preserves_shell::record("syndicate-parity-receipt-v1", vec![
         molten_preserves_shell::record("surface", vec![molten_preserves_shell::string(
-            super::harness::SYNDICATE_REFERENCE_SURFACE,
+            super::spec::SYNDICATE_REFERENCE_SURFACE,
         )]),
         molten_preserves_shell::record("syndicate-version", vec![molten_preserves_shell::string(
             ::syndicate::syndicate_package_version(),
@@ -169,15 +169,15 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
 fn trace_evidence(events: &[Event]) -> Result<TraceEvidence> {
     let event_refs = event_refs(events);
     let (replayability_status, diagnostics) = if event_refs.is_empty() {
-        (super::harness::SYNDICATE_DIAGNOSTIC_ONLY.to_string(), vec![
+        (super::spec::SYNDICATE_DIAGNOSTIC_ONLY.to_string(), vec![
             "syndicate-trace-has-no-committed-action-refs".to_string(),
         ])
     } else {
-        (super::harness::SYNDICATE_REPLAY_RECORDED.to_string(), Vec::new())
+        (super::spec::SYNDICATE_REPLAY_RECORDED.to_string(), Vec::new())
     };
     let value = molten_preserves_shell::record("syndicate-trace-evidence-v1", vec![
         molten_preserves_shell::record("surface", vec![molten_preserves_shell::string(
-            super::harness::SYNDICATE_REFERENCE_SURFACE,
+            super::spec::SYNDICATE_REFERENCE_SURFACE,
         )]),
         molten_preserves_shell::record("syndicate-version", vec![molten_preserves_shell::string(
             ::syndicate::syndicate_package_version(),

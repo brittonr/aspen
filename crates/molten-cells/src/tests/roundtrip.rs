@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-pub(super) fn roundtrip_schema_tagged_preserves_value() {
+pub(super) fn preserves_schema_tagged_value_across_put_and_get() {
     let root = temp_dir("typed-storage-roundtrip");
     let value = molten_preserves_shell::parse_text("<profile \"alice\" 7>").expect("parse value");
     let producer_ref = test_ref("producer");

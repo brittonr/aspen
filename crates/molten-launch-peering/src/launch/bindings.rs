@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn validate_candidate_evidence_bindings(
+pub(super) fn validate_candidate_evidence(
     label: &'static str,
     bindings: &[CandidateEvidenceBinding<'_>],
     expected_source_ref: &str,
@@ -49,7 +49,7 @@ pub(super) fn candidate_evidence_field(label: &'static str, bindings: &[Candidat
 }
 
 pub fn release_candidate_gate_value(input: &ReleaseCandidateGateInput<'_>) -> Result<IoValue> {
-    let gate = ReleaseCandidateGate::new(input);
+    let gate = ReleaseGate::new(input);
     gate.validate()?;
     gate.value()
 }

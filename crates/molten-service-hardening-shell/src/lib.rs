@@ -5,7 +5,11 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
-pub mod auto_containment;
+mod response;
+
+pub mod auto_containment {
+    pub use crate::response::*;
+}
 pub mod evidence_matrix;
 pub mod hardening_core;
 pub mod registry;

@@ -1,0 +1,277 @@
+//! Lease-fenced failover, graceful drain/failback, and deterministic log replay for
+//! [`ClusterActorRouter`].
+
+use super::types::ClusterActorHandler;
+
+pub(super) struct TransferOwnershipPlan<'a> {
+    pub(super) actor_id: &'a str,
+    pub(super) current: &'a super::types::ActorPlacementLease,
+    pub(super) target_node: &'a str,
+    pub(super) new_epoch: u64,
+    pub(super) now_tick: u64,
+}
+
+impl super::broker::ClusterActorRouter {
+    /// Fails over `actor_id` to `target_node` once the previous lease has expired (or the
+    /// previous owner is `Draining`), replaying the committed log/snapshot onto `target_node`
+    /// and advancing `placement_epoch` monotonically.
+    pub fn failover_actor<H: ClusterActorHandler>(
+        &mut self,
+        actor_id: &str,
+        target_node: &str,
+        now_tick: u64,
+        replay_handler: &mut H,
+    ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
+        self.ensure_not_quarantined(actor_id)?;
+        self.require_healthy_node(target_node)?;
+        let current = self.require_lease(actor_id)?.clone();
+        let is_owner_draining = self.nodes.get(&current.owner_node) == Some(&super::types::ClusterNodeState::Draining);
+        if !is_owner_draining && !current.is_expired_at(now_tick) {
+            return Err(super::fault::ClusterRouterError::LeaseNotExpired {
+                actor_id: actor_id.to_string(),
+                current_owner: current.owner_node,
+                expires_at_tick: current.expires_at_tick,
+                now_tick,
+            });
+        }
+        let new_epoch =
+            current
+                .placement_epoch
+                .checked_add(1)
+                .ok_or_else(|| super::fault::ClusterRouterError::EpochOverflow {
+                    actor_id: actor_id.to_string(),
+                })?;
+        self.transfer_ownership_at_epoch(
+            TransferOwnershipPlan {
+                actor_id,
+                current: &current,
+                target_node,
+                new_epoch,
+                now_tick,
+            },
+            replay_handler,
+        )
+    }
+
+    /// Performs a graceful drain and failback (`C -> B`) after `target_node` recovers and
+    /// rejoins healthy, guaranteeing zero duplicate side effects and monotonic epoch fencing.
+    pub fn drain_and_failback<H: ClusterActorHandler>(
+        &mut self,
+        actor_id: &str,
+        source_node: &str,
+        target_node: &str,
+        now_tick: u64,
+        replay_handler: &mut H,
+    ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
+        self.ensure_not_quarantined(actor_id)?;
+        if source_node == target_node {
+            return Err(super::fault::ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));
+        }
+        self.require_healthy_node(source_node)?;
+        self.require_healthy_node(target_node)?;
+        let current = self.require_lease(actor_id)?.clone();
+        if current.owner_node != source_node {
+            return Err(super::fault::ClusterRouterError::NotLeaseOwner {
+                actor_id: actor_id.to_string(),
+                presented_node: source_node.to_string(),
+                actual_owner: current.owner_node,
+            });
+        }
+        let new_epoch =
+            current
+                .placement_epoch
+                .checked_add(1)
+                .ok_or_else(|| super::fault::ClusterRouterError::EpochOverflow {
+                    actor_id: actor_id.to_string(),
+                })?;
+        self.set_node_state(source_node, super::types::ClusterNodeState::Draining)?;
+        let result = self.transfer_ownership_at_epoch(
+            TransferOwnershipPlan {
+                actor_id,
+                current: &current,
+                target_node,
+                new_epoch,
+                now_tick,
+            },
+            replay_handler,
+        );
+        self.set_node_state(source_node, super::types::ClusterNodeState::Healthy)?;
+        result
+    }
+
+    pub(super) fn transfer_ownership_at_epoch<H: ClusterActorHandler>(
+        &mut self,
+        plan: TransferOwnershipPlan<'_>,
+        replay_handler: &mut H,
+    ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
+        let TransferOwnershipPlan {
+            actor_id,
+            current,
+            target_node,
+            new_epoch,
+            now_tick,
+        } = plan;
+        let log = self
+            .committed_logs
+            .get(actor_id)
+            .ok_or_else(|| super::fault::ClusterRouterError::UnknownActor(actor_id.to_string()))?
+            .clone();
+        let snapshot = self
+            .snapshots
+            .get(actor_id)
+            .ok_or_else(|| super::fault::ClusterRouterError::UnknownActor(actor_id.to_string()))?
+            .clone();
+        let initial_state = self
+            .initial_states
+            .get(actor_id)
+            .ok_or_else(|| super::fault::ClusterRouterError::UnknownActor(actor_id.to_string()))?
+            .clone();
+
+        let existing_replica = self.node_replicas.get(&(target_node.to_string(), actor_id.to_string())).cloned();
+        let (start_seq, mut state_bytes) = match existing_replica {
+            Some(rep) if rep.last_seq <= snapshot.last_seq => (rep.last_seq, rep.state_bytes),
+            _ => {
+                // Replay from the actor's persisted initial_state so non-empty initial states
+                // survive full failover and cold-node replay faithfully.
+                if log.is_empty() {
+                    (snapshot.last_seq, snapshot.state_bytes.clone())
+                } else {
+                    (0, initial_state)
+                }
+            }
+        };
+
+        let mut replayed = 0usize;
+        for entry in log.iter().filter(|e| e.seq > start_seq) {
+            match replay_handler.apply(&state_bytes, &entry.command_id, &entry.payload) {
+                Ok(step) => {
+                    let observed_ref = super::digest::blake3_ref(&step.new_state);
+                    if observed_ref != entry.after_state_ref {
+                        let reason = super::types::QuarantineReason::ReplayDivergence {
+                            expected_state_ref: entry.after_state_ref.clone(),
+                            actual_state_ref: observed_ref.clone(),
+                        };
+                        let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+                            actor_id,
+                            node_id: target_node,
+                            placement_epoch: new_epoch,
+                            failed_seq: entry.seq,
+                            lease_fence_digest: &current.fence_digest,
+                            command_id: &entry.command_id,
+                            reason,
+                            expected_state_ref: entry.after_state_ref.clone(),
+                            actual_state_ref: observed_ref,
+                            input_ref: super::digest::blake3_ref(&entry.payload),
+                            effect_request_ref: step.effect_request_ref,
+                            effect_response_ref: step.effect_response_ref,
+                            output_ref: step.output_ref,
+                            replayed_log_len: replayed,
+                        });
+                        self.quarantines.insert(actor_id.to_string(), capsule.clone());
+                        return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+                    }
+                    state_bytes = step.new_state;
+                    replayed = replayed.saturating_add(1);
+                }
+                Err(reason) => {
+                    let actual_ref = super::digest::domain_ref("aspen.quarantine-replay-error.v1", &[
+                        actor_id.as_bytes(),
+                        entry.command_id.as_bytes(),
+                        reason.detail_string().as_bytes(),
+                    ]);
+                    let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+                        actor_id,
+                        node_id: target_node,
+                        placement_epoch: new_epoch,
+                        failed_seq: entry.seq,
+                        lease_fence_digest: &current.fence_digest,
+                        command_id: &entry.command_id,
+                        reason,
+                        expected_state_ref: entry.after_state_ref.clone(),
+                        actual_state_ref: actual_ref,
+                        input_ref: super::digest::blake3_ref(&entry.payload),
+                        effect_request_ref: entry.effect_ref.clone(),
+                        effect_response_ref: entry.effect_response_ref.clone(),
+                        output_ref: entry.output_ref.clone(),
+                        replayed_log_len: replayed,
+                    });
+                    self.quarantines.insert(actor_id.to_string(), capsule.clone());
+                    return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+                }
+            }
+        }
+
+        let verified_state_ref = super::digest::blake3_ref(&state_bytes);
+        if verified_state_ref != snapshot.state_ref {
+            let reason = super::types::QuarantineReason::ReplayDivergence {
+                expected_state_ref: snapshot.state_ref.clone(),
+                actual_state_ref: verified_state_ref.clone(),
+            };
+            let last_entry = log.last();
+            let capsule = super::digest::build_quarantine_capsule(super::digest::QuarantineCapsuleInput {
+                actor_id,
+                node_id: target_node,
+                placement_epoch: new_epoch,
+                failed_seq: snapshot.last_seq,
+                lease_fence_digest: &current.fence_digest,
+                command_id: last_entry.map_or("snapshot-verification", |e| e.command_id.as_str()),
+                reason,
+                expected_state_ref: snapshot.state_ref.clone(),
+                actual_state_ref: verified_state_ref,
+                input_ref: last_entry.map_or_else(
+                    || super::digest::blake3_ref(&snapshot.state_bytes),
+                    |e| super::digest::blake3_ref(&e.payload),
+                ),
+                effect_request_ref: last_entry.map_or_else(
+                    || {
+                        super::digest::domain_ref("aspen.snapshot-effect-request.v1", &[
+                            actor_id.as_bytes(),
+                            &snapshot.last_seq.to_le_bytes(),
+                        ])
+                    },
+                    |e| e.effect_ref.clone(),
+                ),
+                effect_response_ref: last_entry.map_or_else(
+                    || {
+                        super::digest::domain_ref("aspen.snapshot-effect-response.v1", &[
+                            actor_id.as_bytes(),
+                            &snapshot.last_seq.to_le_bytes(),
+                        ])
+                    },
+                    |e| e.effect_response_ref.clone(),
+                ),
+                output_ref: last_entry.map_or_else(
+                    || {
+                        super::digest::domain_ref("aspen.snapshot-output.v1", &[
+                            actor_id.as_bytes(),
+                            &snapshot.state_bytes,
+                        ])
+                    },
+                    |e| e.output_ref.clone(),
+                ),
+                replayed_log_len: replayed,
+            });
+            self.quarantines.insert(actor_id.to_string(), capsule.clone());
+            return Err(super::fault::ClusterRouterError::Quarantined(Box::new(capsule)));
+        }
+
+        self.node_replicas
+            .insert((target_node.to_string(), actor_id.to_string()), super::broker::NodeLocalReplica {
+                last_seq: snapshot.last_seq,
+                state_bytes,
+            });
+
+        let lease = super::digest::build_lease(actor_id, target_node, new_epoch, now_tick, self.lease_duration_ticks);
+        self.leases.insert(actor_id.to_string(), lease.clone());
+        Ok(super::types::FailoverReceipt {
+            actor_id: actor_id.to_string(),
+            previous_owner: current.owner_node.clone(),
+            previous_epoch: current.placement_epoch,
+            new_owner: target_node.to_string(),
+            new_epoch,
+            replayed_entries: replayed,
+            verified_state_ref,
+            lease,
+        })
+    }
+}

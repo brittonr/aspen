@@ -19,9 +19,13 @@ pub(crate) mod bounded {
     }
 }
 
+mod attestation;
+
 pub mod cluster;
 pub mod drift_core;
 pub mod live_binding_adoption;
 pub mod proofs;
 pub mod trace_core;
-pub mod world_mesh_proof;
+pub mod world_mesh_proof {
+    pub use crate::attestation::*;
+}

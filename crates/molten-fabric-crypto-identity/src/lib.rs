@@ -8,15 +8,19 @@ mod artifact_auth;
 mod canonical;
 #[path = "file/adapter/mod.rs"]
 mod file_adapter;
-pub mod hybrid_pq;
+mod kex;
+
+pub mod hybrid_pq {
+    pub use crate::kex::*;
+}
 mod integration;
 mod tpm2;
 
 pub use artifact_auth::*;
 pub use canonical::*;
 pub use file_adapter::*;
-pub use hybrid_pq::*;
 pub use integration::*;
+pub use kex::*;
 pub use molten_core::fabric_crypto_identity::*;
 pub use tpm2::*;
 

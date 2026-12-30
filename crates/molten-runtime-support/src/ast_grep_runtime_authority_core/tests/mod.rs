@@ -107,5 +107,5 @@ pub(super) fn failed_check<'a>(receipt: &'a AuditReceipt, name: &str) -> &'a Rec
     check
 }
 
-mod profile;
 mod receipts;
+mod spec;

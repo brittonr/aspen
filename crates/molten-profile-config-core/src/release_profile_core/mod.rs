@@ -1,5 +1,5 @@
+mod check;
 mod helpers;
-mod validate;
 
+pub use self::check::*;
 use self::helpers::*;
-pub use self::validate::*;

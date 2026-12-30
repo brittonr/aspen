@@ -2,16 +2,16 @@
 // steps against the kernel dataspace and records parity, trace and flow-control receipts.
 
 mod assertions;
-mod harness;
 mod runner;
+mod spec;
 
-pub use self::harness::FlowControlReceipt;
-pub use self::harness::ParityReceipt;
-pub use self::harness::ReferenceHarness;
-pub use self::harness::ReferenceRun;
-pub use self::harness::ResourceBudget;
-pub use self::harness::TraceEvidence;
 pub use self::runner::run_reference_harness;
+pub use self::spec::FlowControlReceipt;
+pub use self::spec::ParityReceipt;
+pub use self::spec::ReferenceHarness;
+pub use self::spec::ReferenceRun;
+pub use self::spec::ResourceBudget;
+pub use self::spec::TraceEvidence;
 
 type AdmissionRequest = crate::AdmissionRequest;
 type Assertion = crate::RuntimeAssertion;

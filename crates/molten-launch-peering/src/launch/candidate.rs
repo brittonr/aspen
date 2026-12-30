@@ -163,11 +163,11 @@ pub fn pilot_decision_value(input: &PilotDecisionInput<'_>) -> Result<IoValue> {
     ]))
 }
 
-pub(super) struct ReleaseCandidateGate<'a> {
+pub(super) struct ReleaseGate<'a> {
     input: &'a ReleaseCandidateGateInput<'a>,
 }
 
-impl<'a> ReleaseCandidateGate<'a> {
+impl<'a> ReleaseGate<'a> {
     pub(super) fn new(input: &'a ReleaseCandidateGateInput<'a>) -> Self {
         Self { input }
     }
@@ -200,7 +200,7 @@ impl<'a> ReleaseCandidateGate<'a> {
 
     fn require_candidate_bound_evidence(&self) -> Result<()> {
         for (label, bindings) in self.evidence_groups() {
-            validate_candidate_evidence_bindings(label, bindings, self.input.source_ref, self.input.decision)?;
+            validate_candidate_evidence(label, bindings, self.input.source_ref, self.input.decision)?;
         }
         Ok(())
     }

@@ -67,7 +67,7 @@ fn wrong_profile_is_rejected_before_admission() {
 
 // r[verify molten.provenance_state_proof.direct_binding_ref_envelope]
 #[test]
-fn direct_build_binding_preflights_existing_ref_envelope() {
+fn direct_build_preflights_existing_ref_envelope() {
     let case = super::evaluation::seed();
     let verification = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,

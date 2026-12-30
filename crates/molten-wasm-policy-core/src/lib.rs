@@ -14,12 +14,19 @@
 
 extern crate alloc;
 
+mod canary;
+mod sdk;
+
 pub mod component;
 pub mod fabric;
-pub mod guest_sdk;
+pub mod guest_sdk {
+    pub use crate::sdk::*;
+}
 pub mod performance;
 pub mod refs;
-pub mod shadow_upgrade;
+pub mod shadow_upgrade {
+    pub use crate::canary::*;
+}
 pub mod witrpc;
 
 #[cfg(test)]

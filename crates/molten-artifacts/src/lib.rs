@@ -7,27 +7,27 @@
 
 mod bounds;
 mod core;
+mod publish;
 mod registry;
-mod release;
 
 use self::bounds::*;
-pub use self::core::chunk_store::*;
+use self::core::attestation::*;
+pub use self::core::blobs::*;
 use self::core::codec::*;
-use self::core::identity::*;
-pub use self::core::install::*;
-use self::core::install_receipts::*;
+use self::core::fingerprint::*;
+pub use self::core::ingest::*;
 use self::core::storage::*;
 pub use self::core::types::*;
+pub use self::publish::aliases::*;
+use self::publish::checks::*;
+use self::publish::links::*;
+pub use self::publish::snapshots::*;
+use self::publish::validation::*;
 pub use self::registry::graph::*;
 pub use self::registry::impact::*;
 pub use self::registry::receipts::*;
 pub use self::registry::records::*;
 pub use self::registry::views::*;
-use self::release::checks::*;
-use self::release::edges::*;
-pub use self::release::pointers::*;
-pub use self::release::snapshots::*;
-use self::release::validation::*;
 
 #[cfg(test)]
 mod tests;

@@ -37,8 +37,12 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+mod custody;
+
 pub mod codec;
-pub mod continuity_holds;
+pub mod continuity_holds {
+    pub use crate::custody::*;
+}
 pub mod digest;
 pub mod failure;
 pub mod guard;

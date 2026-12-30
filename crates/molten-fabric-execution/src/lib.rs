@@ -12,18 +12,22 @@
 )]
 
 mod canonical;
-pub mod cluster_router;
+mod dispatch;
 mod handle;
 mod live;
 mod mechanics;
 mod ports;
 mod simulation;
 
+pub mod cluster_router {
+    pub use crate::dispatch::*;
+}
+
 #[cfg(test)]
 mod tests;
 
 pub use canonical::*;
-pub use cluster_router::*;
+pub use dispatch::*;
 pub use live::*;
 pub use molten_core::fabric_execution::*;
 pub use ports::*;

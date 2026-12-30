@@ -138,7 +138,7 @@ fn production_ops_pass_denies_missing_or_degraded_evidence() {
 }
 
 #[test]
-fn security_readiness_receipts_require_mapped_drills_and_denials() {
+fn security_readiness_receipts_require_mapped_exercises_and_denials() {
     let base_refs = refs(&["base"]);
     let threats = texts(&["leaked live ticket"]);
     let diagnostics = texts(&["pilot only"]);

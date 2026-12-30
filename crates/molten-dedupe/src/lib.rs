@@ -7,21 +7,25 @@
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 
-mod check;
 mod codec;
 mod decisions;
+mod ledger;
 mod model;
-mod publication;
-mod store;
-pub mod world_replication;
+mod outbox;
+mod probe;
+mod sync;
 
-pub use self::check::*;
+pub mod world_replication {
+    pub use crate::sync::*;
+}
+
 pub use self::codec::*;
 use self::decisions::*;
+use self::ledger::*;
 pub use self::model::*;
-pub use self::publication::*;
-use self::store::*;
-pub use self::world_replication::*;
+pub use self::outbox::*;
+pub use self::probe::*;
+pub use self::sync::*;
 
 #[cfg(test)]
 pub(crate) mod test_support {

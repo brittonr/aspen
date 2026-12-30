@@ -1,7 +1,7 @@
-pub(super) mod chunk_store;
+pub(super) mod attestation;
+pub(super) mod blobs;
 pub(super) mod codec;
-pub(super) mod identity;
-pub(super) mod install;
-pub(super) mod install_receipts;
+pub(super) mod fingerprint;
+pub(super) mod ingest;
 pub(super) mod storage;
 pub(super) mod types;

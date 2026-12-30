@@ -1,9 +1,9 @@
 use super::*;
 
-mod identity;
+mod digest;
 mod releases;
 mod support;
-mod views_and_graph;
+mod topology;
 
 use self::releases::*;
 use self::support::*;

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn negative_security_denies_stale_revoked_wrong_scope_and_wrong_refs() {
+fn negative_checks_deny_stale_revoked_wrong_scope_and_wrong_refs() {
     let (binding, handle, scope, policy_ref, capability_ref) = binding_and_handle("send");
     let parsed = parse_effect_handle(&handle).expect("parse handle");
     let base = EffectHandleRequest {

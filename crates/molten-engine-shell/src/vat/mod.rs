@@ -1,18 +1,18 @@
-mod distributed;
 mod fixtures;
 mod helpers;
+mod remote;
 mod replay;
 mod timetravel;
 mod types;
 
-pub use self::distributed::run_vat_ambient_authority_fixture;
-pub use self::distributed::run_vat_distributed_ref_fixture;
-pub use self::distributed::run_vat_restore_fixture;
-pub use self::distributed::run_vat_rights_fixture;
 pub use self::fixtures::run_vat_fixture;
 pub use self::fixtures::run_vat_promise_fixture;
 pub use self::fixtures::run_vat_snapshot_fixture;
 use self::helpers::*;
+pub use self::remote::run_vat_ambient_authority_fixture;
+pub use self::remote::run_vat_distributed_ref_fixture;
+pub use self::remote::run_vat_restore_fixture;
+pub use self::remote::run_vat_rights_fixture;
 pub use self::replay::run_vat_authority_graph_fixture;
 pub use self::replay::run_vat_portable_storage_fixture;
 pub use self::replay::run_vat_replay_fixture_with_generic_receipts;

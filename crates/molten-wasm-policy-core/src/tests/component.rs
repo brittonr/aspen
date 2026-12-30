@@ -100,9 +100,9 @@ fn slicing_binds_only_the_time_sliced_profile_with_a_covering_budget() {
 // r[verify molten.evidence_gates.canonical_wasm_ref_and_tracey_sync]
 #[test]
 fn canonical_profile_ref_hashes_packed_preserves_deterministically_and_ignores_debug_text() {
-    struct MutatedDebugWrapper<'a>(&'a crate::component::model::RuntimeProfile);
+    struct MutatedFmtWrapper<'a>(&'a crate::component::model::RuntimeProfile);
 
-    impl core::fmt::Debug for MutatedDebugWrapper<'_> {
+    impl core::fmt::Debug for MutatedFmtWrapper<'_> {
         fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
             formatter.write_str("MutatedDebugOutput { completely: \"different\", field_order: [9, 8, 7] }")
         }
@@ -126,7 +126,7 @@ fn canonical_profile_ref_hashes_packed_preserves_deterministically_and_ignores_d
     assert!(crate::refs::valid_content_ref(&actual_ref));
 
     // Negative control: altering Debug formatting text cannot alter the canonical packed Preserves ref.
-    let wrapped = MutatedDebugWrapper(&profile);
+    let wrapped = MutatedFmtWrapper(&profile);
     assert_ne!(alloc::format!("{profile:?}"), alloc::format!("{wrapped:?}"));
     assert_eq!(crate::component::profile::r#ref(wrapped.0), actual_ref);
 

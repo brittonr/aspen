@@ -1,12 +1,12 @@
 mod catalog;
-mod checks;
 mod identity;
-mod profile;
+mod spec;
+mod verify;
 
 pub use self::catalog::*;
-use self::checks::*;
 pub use self::identity::*;
-pub use self::profile::*;
+pub use self::spec::*;
+use self::verify::*;
 
 #[cfg(test)]
 mod tests;

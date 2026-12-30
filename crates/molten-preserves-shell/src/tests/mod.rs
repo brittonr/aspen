@@ -1,10 +1,10 @@
 use super::*;
 
-mod boundary;
 mod core;
-mod embedded;
+mod edge;
 mod kamacite_v2;
+mod nested;
 mod seams;
-mod toolkit;
+mod utils;
 
 use self::core::*;

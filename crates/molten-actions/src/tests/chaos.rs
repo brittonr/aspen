@@ -16,7 +16,7 @@ fn setup() -> Env {
     }
 }
 
-fn chaos_binding(env: &Env) -> IoValue {
+fn fault_binding(env: &Env) -> IoValue {
     handler_binding_value(&HandlerBindingInput {
         profile: HANDLER_PROFILE_CHAOS.to_string(),
         scope: env.scope.clone(),
@@ -33,7 +33,7 @@ fn chaos_binding(env: &Env) -> IoValue {
     .expect("chaos binding")
 }
 
-fn chaos_handle(env: &Env, binding_ref: String) -> IoValue {
+fn fault_handle(env: &Env, binding_ref: String) -> IoValue {
     effect_handle_value(&EffectHandleInput {
         kind: ADAPTER_KIND_DATASPACE.to_string(),
         scope: env.scope.clone(),
@@ -52,8 +52,8 @@ fn chaos_handle(env: &Env, binding_ref: String) -> IoValue {
     .expect("chaos handle")
 }
 
-fn assert_chaos_variant(env: &Env) {
-    let binding = chaos_binding(env);
+fn assert_fault_variant(env: &Env) {
+    let binding = fault_binding(env);
     let binding_ref = molten_preserves_shell::canonical_hash(&binding).expect("chaos binding ref");
     let profile = handler_profile_value(&HandlerProfileInput {
         profile: HANDLER_PROFILE_CHAOS.to_string(),
@@ -65,7 +65,7 @@ fn assert_chaos_variant(env: &Env) {
     })
     .expect("chaos profile");
     assert_eq!(parse_handler_profile(&profile).expect("parse chaos profile").profile, HANDLER_PROFILE_CHAOS);
-    let handle = chaos_handle(env, binding_ref);
+    let handle = fault_handle(env, binding_ref);
     validate_handle_for_request(&binding, &handle, &EffectHandleRequest {
         kind: ADAPTER_KIND_DATASPACE,
         operation: "delay",
@@ -129,9 +129,9 @@ fn assert_metric_variant(env: &Env) {
 }
 
 #[test]
-fn chaos_and_profiling_profiles_are_bounded_evidence_only() {
+fn fault_and_profiling_profiles_are_bounded_evidence_only() {
     let env = setup();
-    assert_chaos_variant(&env);
+    assert_fault_variant(&env);
     assert_metric_variant(&env);
 }
 
