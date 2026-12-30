@@ -2,7 +2,7 @@
   "https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": "sha256-yS9QXmEHZWv8Xd/IiJoCCEzAjCF/waQO265JQ4w5oJA=",
   "https://github.com/OnixResearch/bounded-exec.git?rev=36f5a09ae5c2251decee8f86d5c8709eb015ff88#bounded-exec@0.1.0": "sha256-dakf2Efg0nQd0btEZeQFYVRR0u4OBPH2iC/gqRcJU/M=",
   "https://github.com/OnixResearch/choregraph.git?rev=bec559fadaffd29a7f4d67d54e300d305d883e22#choregraph-core@0.1.0": "sha256-hlQsje8YsX1DrVESciMKDbmfrQFMJ767MgDXl1a5wDM=",
-  "https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U=",
+  "https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0": "sha256-tRs7WTPPDHre3JuM9EKdua4MJQI7Hn94KGyCQEO+FVQ=",
   "https://github.com/OnixResearch/mantle.git?rev=f272cd976ff4816a4faaebdc0dcfc02ae6408644#crunch-wasm-component-core@0.1.0": "sha256-h4A+mGvV3aSM8ll8V6WQUe/pY18D1El0qxIi4pmqd48=",
   "https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0": "sha256-Xr7ocFkPN15XYb6NA4bv3I9Q42NvoSYtXWfsrj7I3WY=",
   "https://github.com/OnixResearch/release-channel.git?rev=0fc7b4d182b8b0ac7847371f1197d2061422b56e#release-channel-index@0.1.0": "sha256-c6HYT7I66AOeZDzk3CVL6Gi9IgajWFcMca+flzb92iM=",

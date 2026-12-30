@@ -2,7 +2,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 pub const ARTIFACT_BINDING_REVISION: &str = "5f3962d7471d1547e044f57daeda72f56621fd52";
-pub const KAMACITE_SEMANTIC_REVISION: &str = "e6d6c4cc58702f78b5e178a40d355c22edb86344";
+pub const KAMACITE_SEMANTIC_REVISION: &str = "091609d77027c429e5568e4e40a53ba1a874e735";
 pub const ARTIFACT_BINDING_SOURCE: &str = "https://github.com/OnixResearch/onix-artifact.git";
 pub const KAMACITE_SEMANTIC_SOURCE: &str = "https://github.com/OnixResearch/kamacite.git";
 pub const IDENTIFIER_MAXIMUM_BYTES: usize = 256;

@@ -162,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "059c3a6f5c7ba5d6bf53215f2b75e3cd225b14bb859163441ebebbef73be4431",
-  "inputsHash": "d0526088cab2773153745754311eead405dafe39eee924c689ac0c38103f0a1a",
+  "cargoLockHash": "c401ef5f4754f3c5b3df8780ac73dba0612e1692f3658e42da6276df0ac345b1",
+  "inputsHash": "e39894430853609921e77d11b29d7660b629abb22f2ccee61a8745de5ce794e0",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -604,7 +604,7 @@
       "description": "Pure no-std immutable branchable event history for Choregraph consumers.",
       "license": "AGPL-3.0-or-later"
     },
-    "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0": {
+    "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0": {
       "crateName": "kamacite-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -612,9 +612,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/kamacite.git",
-        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
+        "rev": "091609d77027c429e5568e4e40a53ba1a874e735",
         "subDir": "crates/kamacite-core",
-        "sha256": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U="
+        "sha256": "sha256-tRs7WTPPDHre3JuM9EKdua4MJQI7Hn94KGyCQEO+FVQ="
       },
       "features": [
         "default",
@@ -2406,7 +2406,7 @@
           "externCrateName": "iroh_gossip"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
           "externCrateName": "kamacite_core"
         },
         {
@@ -3729,7 +3729,7 @@
           "externCrateName": "executable_extent_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
           "externCrateName": "kamacite_core"
         },
         {
@@ -4134,7 +4134,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
           "externCrateName": "kamacite_core"
         },
         {
@@ -12150,7 +12150,7 @@
           "externCrateName": "data_encoding"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.117",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@1.0.109",
           "externCrateName": "syn"
         }
       ],

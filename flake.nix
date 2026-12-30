@@ -65,7 +65,7 @@
       flake = false;
     };
     kamacite-src = {
-      url = "github:OnixResearch/kamacite/e6d6c4cc58702f78b5e178a40d355c22edb86344";
+      url = "github:OnixResearch/kamacite/091609d77027c429e5568e4e40a53ba1a874e735";
       flake = false;
     };
     hegel-src = {
@@ -540,7 +540,7 @@
             && builtins.all (binding: binding.revision == mantleExecutableExtentRevision) bindings
           ) "Molten Mantle producer fixture identity drifted";
           bindings;
-        kamaciteRevision = "e6d6c4cc58702f78b5e178a40d355c22edb86344";
+        kamaciteRevision = "091609d77027c429e5568e4e40a53ba1a874e735";
         kamaciteRepository = "https://github.com/OnixResearch/kamacite.git";
         kamaciteCargoDependencies = [
           artifactRootDependencies.kamacite-core

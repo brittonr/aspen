@@ -2,14 +2,15 @@
   "version": 1,
   "workspaceRoot": "/workspace",
   "roots": [
+    "path+file:///workspace/crates/molten-release-policy#0.1.0",
     "path+file:///workspace/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "059c3a6f5c7ba5d6bf53215f2b75e3cd225b14bb859163441ebebbef73be4431",
-  "inputsHash": "d3da2b53c1babb2bf108485d85a54198128ffe38980f32b7a541d2ee15046067",
+  "cargoLockHash": "c401ef5f4754f3c5b3df8780ac73dba0612e1692f3658e42da6276df0ac345b1",
+  "inputsHash": "a557adf9a888528a1e93d86745a6012ad33793a3f281d34ef573a4947467084c",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -380,7 +381,7 @@
       "description": "Pure no-std immutable branchable event history for Choregraph consumers.",
       "license": "AGPL-3.0-or-later"
     },
-    "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0": {
+    "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0": {
       "crateName": "kamacite-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -388,9 +389,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/OnixResearch/kamacite.git",
-        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
+        "rev": "091609d77027c429e5568e4e40a53ba1a874e735",
         "subDir": "crates/kamacite-core",
-        "sha256": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U="
+        "sha256": "sha256-tRs7WTPPDHre3JuM9EKdua4MJQI7Hn94KGyCQEO+FVQ="
       },
       "features": [
         "default",
@@ -876,7 +877,7 @@
           "externCrateName": "content_identity_core"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#kamacite-core@0.1.0",
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
           "externCrateName": "kamacite_core"
         },
         {

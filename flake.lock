@@ -907,17 +907,17 @@
     "kamacite-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797830907,
-        "narHash": "sha256-Mp80q2AWHDFYdFVopfI+T5/4w2yxQhTnj5hT/mE7b3U=",
+        "lastModified": 1798591003,
+        "narHash": "sha256-tRs7WTPPDHre3JuM9EKdua4MJQI7Hn94KGyCQEO+FVQ=",
         "owner": "OnixResearch",
         "repo": "kamacite",
-        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
+        "rev": "091609d77027c429e5568e4e40a53ba1a874e735",
         "type": "github"
       },
       "original": {
         "owner": "OnixResearch",
         "repo": "kamacite",
-        "rev": "e6d6c4cc58702f78b5e178a40d355c22edb86344",
+        "rev": "091609d77027c429e5568e4e40a53ba1a874e735",
         "type": "github"
       }
     },

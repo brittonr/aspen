@@ -304,7 +304,7 @@ clap = { version = "4", features = ["derive", "env"] }
 iroh = "1.5.0"
 iroh-blobs = "0.105.0"
 iroh-gossip = "0.102.0"
-kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "e6d6c4cc58702f78b5e178a40d355c22edb86344", version = "0.1.0" }
+kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "091609d77027c429e5568e4e40a53ba1a874e735", version = "0.1.0" }
 n0-future = "0.3.2"
 nickel-eval = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5fdG9F.git", rev = "2d1fb2b59f373967cc69e13ec289759d9cd4df46", version = "0.1.0", optional = true }
 nickel-lang = "2.2.0"

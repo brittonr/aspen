@@ -1770,7 +1770,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccc2776f0c61eca1ca32528f85548abd1a4be8fb53d1b21c013e4f18da1e7090"
 dependencies = [
  "data-encoding",
- "syn 2.0.117",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -4052,7 +4052,7 @@ dependencies = [
 [[package]]
 name = "kamacite-core"
 version = "0.1.0"
-source = "git+https://github.com/OnixResearch/kamacite.git?rev=e6d6c4cc58702f78b5e178a40d355c22edb86344#e6d6c4cc58702f78b5e178a40d355c22edb86344"
+source = "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#091609d77027c429e5568e4e40a53ba1a874e735"
 dependencies = [
  "blake3",
  "preserves",
