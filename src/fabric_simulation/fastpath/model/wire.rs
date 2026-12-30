@@ -35,10 +35,10 @@ impl Frame {
     pub(in super::super) fn descriptor(&self, operation_of: impl Fn(&str) -> Option<usize>) -> String {
         match &self.payload {
             Payload::Raft(envelope) => raft_descriptor(&envelope.message),
-            Payload::Request(index) => format!("request:{}", super::super::names::operation_id(*index)),
+            Payload::Request(index) => format!("request:{}", super::super::model::names::operation_id(*index)),
             Payload::Acknowledgement(ack) => {
                 let operation = operation_of(&ack.acknowledgement.operation.command_ref)
-                    .map_or_else(|| "unknown".to_owned(), super::super::names::operation_id);
+                    .map_or_else(|| "unknown".to_owned(), super::super::model::names::operation_id);
                 format!("ack:{operation}:v{}:p{}", ack.acknowledgement.acceleration_view, ack.position)
             }
             Payload::Report(report) => format!("report:v{}:n{}", report.base_view, report.accepted.len()),
@@ -51,9 +51,9 @@ impl Frame {
         let from = if self.from == CLIENT {
             "client".to_owned()
         } else {
-            super::super::names::node_id(self.from)
+            super::super::model::names::node_id(self.from)
         };
-        format!("{descriptor}:{from}>{}", super::super::names::node_id(self.to))
+        format!("{descriptor}:{from}>{}", super::super::model::names::node_id(self.to))
     }
 }
 

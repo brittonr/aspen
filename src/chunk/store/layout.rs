@@ -78,7 +78,7 @@ pub(super) fn refs_from_dir(
             crate::bounded::push(
                 &mut refs,
                 reference,
-                crate::blocks::limits::MAX_CHUNK_STORE_REFS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
                 "chunk store refs from directory",
             )?;
         }
@@ -105,7 +105,7 @@ pub(super) fn pinned_refs(
         crate::bounded::push(
             &mut refs,
             root.root().read_to_string(&entry.path)?,
-            crate::blocks::limits::MAX_CHUNK_STORE_REFS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
             "chunk store pinned refs",
         )?;
     }
@@ -146,7 +146,7 @@ pub(super) fn write_immutable_blob(
     write: &ImmutableWrite<'_>,
 ) -> crate::failures::Result<crate::local_store::ContentMember> {
     store_member(write, |existing| {
-        let existing_ref = crate::blocks::integrity::hash_blob_bytes(existing);
+        let existing_ref = crate::blocks::tree::integrity::hash_blob_bytes(existing);
         if existing_ref != write.expected_ref {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "immutable blob path for {} contains corrupted bytes hashing to {existing_ref}",
@@ -167,7 +167,7 @@ pub(super) fn store_member(
 ) -> crate::failures::Result<crate::local_store::ContentMember> {
     let member = write.root.root().publish_content_member(write.path, write.bytes, verify)?;
     if let crate::local_store::ContentMember::RepairedTorn { torn_len } = member {
-        crate::blocks::registry::receipt(write.receipt_root, &torn_repair_receipt_value(write, torn_len))?;
+        crate::blocks::tree::registry::receipt(write.receipt_root, &torn_repair_receipt_value(write, torn_len))?;
     }
     Ok(member)
 }
@@ -188,7 +188,7 @@ pub(super) fn needs_chunk_copy(
 }
 
 fn torn_repair_receipt_value(write: &ImmutableWrite<'_>, torn_len: u64) -> preserves::IOValue {
-    crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+    crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
         operation: "torn-member-repair",
         decision: "pass",
         manifest_ref: None,

@@ -3,8 +3,6 @@ mod codec;
 mod tests;
 
 use self::codec::*;
-use super::invalid;
-use super::problem;
 use crate::system_extension::NativeHostJournal;
 
 const MAX_VALUE_BYTES: u64 = 262_144;

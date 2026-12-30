@@ -211,7 +211,7 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
             "the deterministic fixture admits in-process-native or sandboxed-component profiles only",
         ));
     }
-    let [admitted, upgrade_manifest, rollback_manifest] = fixture_manifests(profile)?;
+    let [admitted, upgrade_manifest, rollback_manifest] = super::manifests::fixture_manifests(profile)?;
     let manifest_ref = admitted.manifest_ref().to_string();
     let manifest_value = admitted.value().clone();
     let mut host = super::Dispatcher::new(admitted, EchoExecutor::new(profile)?)?;
@@ -245,12 +245,12 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
         .status;
     host.dispatch_request(HASH_C, REQUEST_BYTES, POST_ROLLBACK_REQUEST_TICK)?
         .require_executed("post-rollback request")?;
-    let recovered_status = fail_and_recover(&mut host)?;
+    let recovered_status = super::manifests::fail_and_recover(&mut host)?;
     host.drain(DRAIN_TICK)?;
     host.shutdown(SHUTDOWN_TICK)?;
     let final_status = host.operator_status()?;
 
-    let conformance = validated_conformance(&host)?;
+    let conformance = super::manifests::validated_conformance(&host)?;
 
     Ok(ExecutableRun {
         profile,

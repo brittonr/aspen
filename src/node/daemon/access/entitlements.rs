@@ -2,13 +2,13 @@
 
 #[derive(Debug, Clone, Copy)]
 pub struct LiveWorkflowLifecycleInput<'a> {
-    pub bundle: Option<&'a super::super::artifacts::ControlLiveWorkflowBundle>,
-    pub gate: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleGateReceipt>,
-    pub apply: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleApplyReceipt>,
-    pub reconcile: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleReconcileReceipt>,
-    pub ack: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleAck>,
-    pub ack_import: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleAckImport>,
-    pub protocol_gate: Option<&'a super::super::artifacts::ControlLiveWorkflowProtocolGate>,
+    pub bundle: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundle>,
+    pub gate: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGateReceipt>,
+    pub apply: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApplyReceipt>,
+    pub reconcile: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcileReceipt>,
+    pub ack: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAck>,
+    pub ack_import: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport>,
+    pub protocol_gate: Option<&'a super::super::vocabulary::artifacts::ControlLiveWorkflowProtocolGate>,
     pub expected_bundle_ref: Option<&'a str>,
     pub expected_envelope_ref: Option<&'a str>,
     pub expected_operation_ref: Option<&'a str>,
@@ -73,9 +73,9 @@ impl ControlLivePeerAdmission {
     /// present and syntactically valid (either explicit `peer_endpoint_id` or `peer_id` itself).
     pub fn pinned_endpoint_id(&self) -> Option<&str> {
         if let Some(endpoint_id) = self.peer_endpoint_id.as_deref() {
-            return super::super::endpoints::validate_iroh_endpoint_id(endpoint_id).ok().map(|_| endpoint_id);
+            return super::super::listen::endpoints::validate_iroh_endpoint_id(endpoint_id).ok().map(|_| endpoint_id);
         }
-        super::super::endpoints::validate_iroh_endpoint_id(&self.peer_id)
+        super::super::listen::endpoints::validate_iroh_endpoint_id(&self.peer_id)
             .ok()
             .map(|_| self.peer_id.as_str())
     }

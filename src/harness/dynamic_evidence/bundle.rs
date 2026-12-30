@@ -5,26 +5,7 @@
 //! Reuses the bounded per-artifact (`<=64 MiB`), per-run judged reread (`<=128 MiB`), relative
 //! path normalization, BLAKE3 digest, and canonical Preserves hashing machinery.
 
-use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL;
-use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION;
-
-use super::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA;
-use super::classes::DYNAMIC_BUNDLE_SCHEMA;
-use super::classes::DYNAMIC_EVIDENCE_CLASSES;
-use super::classes::DYNAMIC_PROFILE_VERSION;
-use super::classes::is_forbidden_static_profile;
-use super::classes::is_static_production_class;
-use super::content::ListedArtifacts;
-use super::declaration::DynamicEnvironmentDeclaration;
 pub use super::issue::DynamicIssue;
-use crate::live_reliability::campaign::bundle::Artifact;
-use crate::live_reliability::campaign::bundle::Locator;
-use crate::live_reliability::campaign::bundle::MAX_ARTIFACTS;
-use crate::live_reliability::campaign::bundle::MAX_ENTRIES;
-use crate::live_reliability::campaign::bundle::MAX_JUDGED_BYTES;
-use crate::live_reliability::campaign::bundle::MAX_NAME_BYTES;
-use crate::live_reliability::campaign::bundle::artifact_len_admitted;
-use crate::live_reliability::campaign::bundle::path_admitted;
 
 /// One dynamic evidence bundle document (`molten.dynamic-evidence-bundle[-input].v1`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -47,8 +28,8 @@ pub struct DynamicRun<A> {
     pub artifacts: Vec<A>,
 }
 
-pub type DynamicInput = DynamicBundleDocument<Locator>;
-pub type DynamicDigested = DynamicBundleDocument<Artifact>;
+pub type DynamicInput = DynamicBundleDocument<crate::live_reliability::campaign::bundle::Locator>;
+pub type DynamicDigested = DynamicBundleDocument<crate::live_reliability::campaign::bundle::Artifact>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicAssembled {
@@ -63,16 +44,21 @@ pub type DynamicReader<'a> = dyn FnMut(&str) -> Result<Vec<u8>, DynamicIssue> + 
 // r[impl molten.consensus.multihost_dynamic_raft_qualification]
 pub fn assemble_dynamic_bundle(
     input: &DynamicInput,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     read: &mut DynamicReader<'_>,
 ) -> Result<DynamicAssembled, DynamicIssue> {
-    assemble_dynamic_bundle_within(input, declaration, read, MAX_JUDGED_BYTES)
+    assemble_dynamic_bundle_within(
+        input,
+        declaration,
+        read,
+        crate::live_reliability::campaign::bundle::MAX_JUDGED_BYTES,
+    )
 }
 
 /// [`assemble_dynamic_bundle`] with an explicit per-run judged re-read byte bound (`<=128 MiB`).
 pub fn assemble_dynamic_bundle_within(
     input: &DynamicInput,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     read: &mut DynamicReader<'_>,
     judged_bytes: u64,
 ) -> Result<DynamicAssembled, DynamicIssue> {
@@ -87,16 +73,21 @@ pub fn assemble_dynamic_bundle_within(
 // r[impl molten.consensus.multihost_dynamic_raft_qualification]
 pub fn verify_dynamic_evidence_bundle(
     bundle: &DynamicDigested,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     read: &mut DynamicReader<'_>,
 ) -> Result<String, DynamicIssue> {
-    verify_dynamic_evidence_bundle_within(bundle, declaration, read, MAX_JUDGED_BYTES)
+    verify_dynamic_evidence_bundle_within(
+        bundle,
+        declaration,
+        read,
+        crate::live_reliability::campaign::bundle::MAX_JUDGED_BYTES,
+    )
 }
 
 /// [`verify_dynamic_evidence_bundle`] with an explicit per-run judged re-read byte bound.
 pub fn verify_dynamic_evidence_bundle_within(
     bundle: &DynamicDigested,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     read: &mut DynamicReader<'_>,
     judged_bytes: u64,
 ) -> Result<String, DynamicIssue> {
@@ -105,10 +96,10 @@ pub fn verify_dynamic_evidence_bundle_within(
     {
         return Err(DynamicIssue::StaticBundleRejected);
     }
-    if bundle.schema != DYNAMIC_BUNDLE_SCHEMA {
+    if bundle.schema != super::classes::DYNAMIC_BUNDLE_SCHEMA {
         return Err(DynamicIssue::Schema);
     }
-    if is_forbidden_static_profile(&bundle.profile_version) {
+    if super::classes::is_forbidden_static_profile(&bundle.profile_version) {
         return Err(DynamicIssue::StaticProfileRejected);
     }
     strictly_ordered(bundle.entries.iter().map(|entry| &entry.run_id), DynamicIssue::DuplicateRun)?;
@@ -131,7 +122,7 @@ pub fn verify_dynamic_evidence_bundle_within(
 // r[impl molten.consensus.multihost_dynamic_raft_qualification]
 pub fn verify_dynamic_bundle_json(
     document: &serde_json::Value,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     read: &mut DynamicReader<'_>,
 ) -> Result<String, DynamicIssue> {
     if let Some(schema) = document.get("schema").and_then(serde_json::Value::as_str)
@@ -143,7 +134,7 @@ pub fn verify_dynamic_bundle_json(
     if document
         .get("profile_version")
         .and_then(serde_json::Value::as_str)
-        .is_some_and(is_forbidden_static_profile)
+        .is_some_and(super::classes::is_forbidden_static_profile)
     {
         return Err(DynamicIssue::StaticProfileRejected);
     }
@@ -153,42 +144,46 @@ pub fn verify_dynamic_bundle_json(
 
 fn digest_input(input: &DynamicInput, read: &mut DynamicReader<'_>) -> Result<DynamicDigested, DynamicIssue> {
     validate_header(input)?;
-    bounded_count(input.entries.len(), MAX_ENTRIES, DynamicIssue::Entries)?;
+    bounded_count(input.entries.len(), crate::live_reliability::campaign::bundle::MAX_ENTRIES, DynamicIssue::Entries)?;
     let mut entries = Vec::with_capacity(input.entries.len());
     for entry in &input.entries {
         entries.push(digest_entry(input, entry, read)?);
     }
     entries.sort_by(|left, right| left.run_id.cmp(&right.run_id));
     strictly_ordered(entries.iter().map(|entry| &entry.run_id), DynamicIssue::DuplicateRun)?;
-    Ok(input.with_schema(DYNAMIC_BUNDLE_SCHEMA, entries))
+    Ok(input.with_schema(super::classes::DYNAMIC_BUNDLE_SCHEMA, entries))
 }
 
 fn digest_entry(
     input: &DynamicInput,
-    entry: &DynamicRun<Locator>,
+    entry: &DynamicRun<crate::live_reliability::campaign::bundle::Locator>,
     read: &mut DynamicReader<'_>,
-) -> Result<DynamicRun<Artifact>, DynamicIssue> {
+) -> Result<DynamicRun<crate::live_reliability::campaign::bundle::Artifact>, DynamicIssue> {
     if !name_admitted(&entry.run_id) {
         return Err(DynamicIssue::RunId);
     }
-    bounded_count(entry.artifacts.len(), MAX_ARTIFACTS, DynamicIssue::Artifacts)?;
+    bounded_count(
+        entry.artifacts.len(),
+        crate::live_reliability::campaign::bundle::MAX_ARTIFACTS,
+        DynamicIssue::Artifacts,
+    )?;
     let mut artifacts = Vec::with_capacity(entry.artifacts.len());
     for item in &entry.artifacts {
         if !name_admitted(&item.role) {
             return Err(DynamicIssue::Role);
         }
-        if !path_admitted(&item.path) {
+        if !crate::live_reliability::campaign::bundle::path_admitted(&item.path) {
             return Err(DynamicIssue::Path);
         }
         if !item.path.strip_prefix(entry.run_id.as_str()).is_some_and(|rest| rest.starts_with('/')) {
             return Err(DynamicIssue::RunPath);
         }
         let bytes = read(&item.path)?;
-        if !artifact_len_admitted(bytes.len() as u64) {
+        if !crate::live_reliability::campaign::bundle::artifact_len_admitted(bytes.len() as u64) {
             return Err(DynamicIssue::ArtifactBytes);
         }
         super::content::check_summary_bytes(input, &entry.run_id, &bytes)?;
-        artifacts.push(Artifact {
+        artifacts.push(crate::live_reliability::campaign::bundle::Artifact {
             role: item.role.clone(),
             path: item.path.clone(),
             blake3: crate::live_reliability::campaign::digest(&bytes),
@@ -207,7 +202,7 @@ fn digest_entry(
 
 fn judge_entries(
     input: &DynamicInput,
-    declaration: &DynamicEnvironmentDeclaration,
+    declaration: &super::declaration::DynamicEnvironmentDeclaration,
     bundle: &DynamicDigested,
     read: &mut DynamicReader<'_>,
     judged_bytes: u64,
@@ -219,7 +214,7 @@ fn judge_entries(
         return Err(DynamicIssue::DeclarationRef);
     }
     for entry in &bundle.entries {
-        let artifacts = ListedArtifacts::of(entry, read, judged_bytes);
+        let artifacts = super::content::ListedArtifacts::of(entry, read, judged_bytes);
         super::content::check_dynamic_run(input, declaration, artifacts)?;
     }
     Ok(())
@@ -231,19 +226,19 @@ fn validate_header(input: &DynamicInput) -> Result<(), DynamicIssue> {
     {
         return Err(DynamicIssue::StaticBundleRejected);
     }
-    if input.schema != DYNAMIC_BUNDLE_INPUT_SCHEMA {
+    if input.schema != super::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA {
         return Err(DynamicIssue::Schema);
     }
-    if is_forbidden_static_profile(&input.profile_version) {
+    if super::classes::is_forbidden_static_profile(&input.profile_version) {
         return Err(DynamicIssue::StaticProfileRejected);
     }
-    if input.profile_version != DYNAMIC_PROFILE_VERSION {
+    if input.profile_version != super::classes::DYNAMIC_PROFILE_VERSION {
         return Err(DynamicIssue::SummaryProfile);
     }
-    if is_static_production_class(&input.class) {
+    if super::classes::is_static_production_class(&input.class) {
         return Err(DynamicIssue::StaticBundleRejected);
     }
-    if !DYNAMIC_EVIDENCE_CLASSES.contains(&input.class.as_str()) {
+    if !super::classes::DYNAMIC_EVIDENCE_CLASSES.contains(&input.class.as_str()) {
         return Err(DynamicIssue::Class);
     }
     if !environment_admitted(&input.environment) {
@@ -270,14 +265,14 @@ fn to_input(bundle: &DynamicDigested) -> DynamicInput {
             artifacts: entry
                 .artifacts
                 .iter()
-                .map(|artifact| Locator {
+                .map(|artifact| crate::live_reliability::campaign::bundle::Locator {
                     role: artifact.role.clone(),
                     path: artifact.path.clone(),
                 })
                 .collect(),
         })
         .collect();
-    bundle.with_schema(DYNAMIC_BUNDLE_INPUT_SCHEMA, entries)
+    bundle.with_schema(super::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA, entries)
 }
 
 impl<A> DynamicBundleDocument<A> {
@@ -296,9 +291,15 @@ impl<A> DynamicBundleDocument<A> {
 }
 
 fn environment_admitted(environment: &str) -> bool {
-    let is_reserved = [CONSENSUS_ENVIRONMENT_PRODUCTION, CONSENSUS_ENVIRONMENT_MODEL].contains(&environment);
+    let is_reserved = [
+        molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION,
+        molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL,
+    ]
+    .contains(&environment);
     let is_charset = environment.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
-    (1..=MAX_NAME_BYTES).contains(&environment.len()) && is_charset && !is_reserved
+    (1..=crate::live_reliability::campaign::bundle::MAX_NAME_BYTES).contains(&environment.len())
+        && is_charset
+        && !is_reserved
 }
 
 fn revision_admitted(revision: &str) -> bool {
@@ -307,7 +308,7 @@ fn revision_admitted(revision: &str) -> bool {
 
 fn name_admitted(name: &str) -> bool {
     let is_charset = name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-._:".contains(&byte));
-    (1..=MAX_NAME_BYTES).contains(&name.len()) && is_charset
+    (1..=crate::live_reliability::campaign::bundle::MAX_NAME_BYTES).contains(&name.len()) && is_charset
 }
 
 fn bounded_count(count: usize, max: usize, issue: DynamicIssue) -> Result<(), DynamicIssue> {

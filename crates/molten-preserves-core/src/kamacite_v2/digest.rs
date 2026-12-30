@@ -1,8 +1,6 @@
 //! Strict canonical lowercase 64-hex BLAKE3 digest validation and domain-separated hashing.
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
-use alloc::string::String;
-
 /// Short prefix accepted only when explicitly declared by a wire schema (`b3:<64 lowercase hex>`).
 pub const B3_SHORT_PREFIX: &str = "b3:";
 /// Canonical long content-ref prefix (`blake3:<64 lowercase hex>`).
@@ -62,7 +60,7 @@ impl crate::fault::Classified for CanonicalDigestError {
 
 /// Validated canonical lowercase 64-character hexadecimal BLAKE3 digest (stored without prefix).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CanonicalBlake3Hex(String);
+pub struct CanonicalBlake3Hex(alloc::string::String);
 
 impl CanonicalBlake3Hex {
     /// Parses a bare 64-character lowercase hex digest, rejecting any prefix or uppercase digits.
@@ -74,12 +72,12 @@ impl CanonicalBlake3Hex {
     /// `blake3:blake3:`, mixed prefixes), uppercase hex, wrong lengths, and non-hex characters.
     pub fn parse_with_policy(raw: &str, policy: DigestPrefixPolicy) -> Result<Self, CanonicalDigestError> {
         let bare = validate_blake3_hex_with_policy(raw, policy)?;
-        Ok(Self(String::from(bare)))
+        Ok(Self(alloc::string::String::from(bare)))
     }
 
     /// Wraps a `blake3::Hash` in canonical lowercase 64-hex representation.
     pub fn from_hash(hash: blake3::Hash) -> Self {
-        Self(String::from(hash.to_hex().as_str()))
+        Self(alloc::string::String::from(hash.to_hex().as_str()))
     }
 
     /// Computes the plain canonical BLAKE3 digest of `bytes`.
@@ -103,16 +101,16 @@ impl CanonicalBlake3Hex {
     }
 
     /// Formats with a single `b3:` prefix (`b3:<64 lowercase hex>`).
-    pub fn to_b3_prefixed(&self) -> String {
-        let mut out = String::with_capacity(B3_SHORT_PREFIX.len().saturating_add(BLAKE3_HEX_LEN));
+    pub fn to_b3_prefixed(&self) -> alloc::string::String {
+        let mut out = alloc::string::String::with_capacity(B3_SHORT_PREFIX.len().saturating_add(BLAKE3_HEX_LEN));
         out.push_str(B3_SHORT_PREFIX);
         out.push_str(&self.0);
         out
     }
 
     /// Formats with the canonical `blake3:` prefix (`blake3:<64 lowercase hex>`).
-    pub fn to_blake3_prefixed(&self) -> String {
-        let mut out = String::with_capacity(BLAKE3_LONG_PREFIX.len().saturating_add(BLAKE3_HEX_LEN));
+    pub fn to_blake3_prefixed(&self) -> alloc::string::String {
+        let mut out = alloc::string::String::with_capacity(BLAKE3_LONG_PREFIX.len().saturating_add(BLAKE3_HEX_LEN));
         out.push_str(BLAKE3_LONG_PREFIX);
         out.push_str(&self.0);
         out

@@ -141,8 +141,8 @@ pub(in super::super) struct EntryCatalog {
 impl EntryCatalog {
     pub(in super::super) fn new(command_refs: impl Iterator<Item = String>) -> Self {
         Self {
-            command_schema: super::super::names::command_schema_ref(),
-            marker_schema: super::super::names::marker_schema_ref(),
+            command_schema: super::super::model::names::command_schema_ref(),
+            marker_schema: super::super::model::names::marker_schema_ref(),
             commands: command_refs.enumerate().map(|(index, reference)| (reference, index)).collect(),
             markers: std::collections::BTreeMap::new(),
         }

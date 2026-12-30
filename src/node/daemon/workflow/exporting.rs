@@ -1,16 +1,16 @@
 //! Live workflow bundle export and bundle receipt binding checks.
 
 pub fn export_control_live_workflow_bundle(
-    input: &super::super::bundling::ControlLiveWorkflowBundleExportInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleExport> {
-    let ticket = super::super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
-    let admission = super::super::peering::parse_control_live_peer_admission(input.peer_admission_value)?;
-    let authority = super::super::issuance::parse_control_authority_grant(input.authority_grant_value)?;
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleExportInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport> {
+    let ticket = super::super::access::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
+    let admission = super::super::access::peering::parse_control_live_peer_admission(input.peer_admission_value)?;
+    let authority = super::super::access::issuance::parse_control_authority_grant(input.authority_grant_value)?;
     let receipt_refs = live_workflow_bundle_receipt_refs(input.receipt_values)?;
     let mut diagnostics = live_workflow_bundle_binding_diagnostics(&ticket, &admission, &authority);
     diagnostics.extend(live_workflow_bundle_receipt_diagnostics(input.receipt_values));
-    let bundle_value =
-        super::super::exports::live_workflow_bundle_value(&super::super::exports::LiveWorkflowBundleValueInput {
+    let bundle_value = super::super::encoding::exports::live_workflow_bundle_value(
+        &super::super::encoding::exports::LiveWorkflowBundleValueInput {
             ticket: &ticket,
             admission: &admission,
             authority: &authority,
@@ -19,9 +19,10 @@ pub fn export_control_live_workflow_bundle(
             authority_value: input.authority_grant_value,
             receipt_values: input.receipt_values,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let bundle_ref = crate::codec::canonical_hash(&bundle_value)?;
-    let bundle = super::super::artifacts::ControlLiveWorkflowBundle {
+    let bundle = super::super::vocabulary::artifacts::ControlLiveWorkflowBundle {
         bundle_ref,
         bundle_value,
         ticket_ref: ticket.ticket_ref,
@@ -34,15 +35,15 @@ pub fn export_control_live_workflow_bundle(
         receipt_values: input.receipt_values.iter().map(|value| (**value).clone()).collect(),
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = super::super::exports::live_workflow_bundle_export_receipt_value(
-        &super::super::exports::LiveWorkflowBundleExportReceiptValueInput {
+    let receipt_value = super::super::encoding::exports::live_workflow_bundle_export_receipt_value(
+        &super::super::encoding::exports::LiveWorkflowBundleExportReceiptValueInput {
             decision,
             bundle: &bundle,
             diagnostics: &diagnostics,
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    Ok(super::super::artifacts::ControlLiveWorkflowBundleExport {
+    Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport {
         bundle,
         receipt_ref,
         receipt_value,
@@ -52,9 +53,9 @@ pub fn export_control_live_workflow_bundle(
 }
 
 pub(in super::super) fn live_workflow_bundle_binding_diagnostics(
-    ticket: &super::super::entitlements::ControlLiveTicket,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
-    authority: &super::super::entitlements::ControlAuthorityGrant,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
+    authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(8);
     if admission.decision != "pass" {

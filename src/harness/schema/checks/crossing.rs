@@ -1,36 +1,36 @@
 #[derive(Clone, Copy)]
 struct BoundaryEvidence<'a> {
     suite: &'a super::super::model::Suite,
-    policy_gate: &'a super::super::observed::PolicyGateEvidence,
-    capability_gate: &'a super::super::observed::CapabilityGateEvidence,
-    budget_gate: &'a super::super::observed::BudgetGateEvidence,
+    policy_gate: &'a super::super::model::observed::PolicyGateEvidence,
+    capability_gate: &'a super::super::model::observed::CapabilityGateEvidence,
+    budget_gate: &'a super::super::model::observed::BudgetGateEvidence,
 }
 
 struct ExpectedBoundary<'a> {
     suite: &'a super::super::model::Suite,
     step: &'a crate::testbed::nucleus::CoreStep,
     position: usize,
-    observation: &'a super::super::observed::Observation,
-    context: super::super::observed::HostcallEvidenceContext<'a>,
-    admission: &'a super::super::observed::AdmissionDecisionEvent,
-    authority: &'a super::super::observed::AdmissionAuthorityEvidence,
+    observation: &'a super::super::model::observed::Observation,
+    context: super::super::model::observed::HostcallEvidenceContext<'a>,
+    admission: &'a super::super::model::observed::AdmissionDecisionEvent,
+    authority: &'a super::super::model::observed::AdmissionAuthorityEvidence,
 }
 
 struct RuntimeBoundary<'a> {
     suite: &'a super::super::model::Suite,
     step: &'a crate::testbed::nucleus::CoreStep,
     position: usize,
-    observation: &'a super::super::observed::Observation,
+    observation: &'a super::super::model::observed::Observation,
     decision: &'a crate::engine::AdmissionDecision,
     runtime_events: &'a [preserves::IOValue],
 }
 
 pub fn validate_hostcall_evidence(
     suite: &super::super::model::Suite,
-    observations: &[super::super::observed::Observation],
-    policy_gate: &super::super::observed::PolicyGateEvidence,
-    capability_gate: &super::super::observed::CapabilityGateEvidence,
-    budget_gate: &super::super::observed::BudgetGateEvidence,
+    observations: &[super::super::model::observed::Observation],
+    policy_gate: &super::super::model::observed::PolicyGateEvidence,
+    capability_gate: &super::super::model::observed::CapabilityGateEvidence,
+    budget_gate: &super::super::model::observed::BudgetGateEvidence,
 ) -> crate::failures::Result<()> {
     if observations.len() != suite.steps.len() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -55,19 +55,19 @@ fn validate_boundary_observation(
     evidence: BoundaryEvidence<'_>,
     position: usize,
     step: &crate::testbed::nucleus::CoreStep,
-    observation: &super::super::observed::Observation,
+    observation: &super::super::model::observed::Observation,
 ) -> crate::failures::Result<()> {
     let step_ref = validated_step_ref(position, step, observation)?;
     let (actor_output_index, actor_output_event) = actor_output_slot(position, observation)?;
     boundary_order(position, observation, actor_output_event)?;
-    let admission = super::super::vetting::parse_admission_decision_event(&observation.events[0])?;
+    let admission = super::super::checks::vetting::parse_admission_decision_event(&observation.events[0])?;
     let authority = admission.authority.as_ref().ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!(
             "missing capability authority evidence for hostcall decision at observation {position}"
         ))
     })?;
-    let suite_ref = super::super::intake::suite_ref(evidence.suite)?;
-    let context = super::super::observed::HostcallEvidenceContext {
+    let suite_ref = super::super::model::intake::suite_ref(evidence.suite)?;
+    let context = super::super::model::observed::HostcallEvidenceContext {
         sequence: position as u64,
         suite_ref: &suite_ref,
         step_ref: &step_ref,
@@ -93,16 +93,17 @@ fn validate_boundary_observation(
         decision: &admission.decision,
         runtime_events,
     })?;
-    let expected_output = super::super::calls::actor_output_value(step, context, &admission.decision, runtime_events)?;
+    let expected_output =
+        super::super::trace::calls::actor_output_value(step, context, &admission.decision, runtime_events)?;
     require_hostcall_event(position, "actor-output", actor_output_event, &expected_output)
 }
 
 fn validated_step_ref(
     position: usize,
     step: &crate::testbed::nucleus::CoreStep,
-    observation: &super::super::observed::Observation,
+    observation: &super::super::model::observed::Observation,
 ) -> crate::failures::Result<String> {
-    let step_ref = crate::codec::canonical_hash(&super::super::events::step_value(step)?)?;
+    let step_ref = crate::codec::canonical_hash(&super::super::trace::events::step_value(step)?)?;
     if observation.step_ref != step_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "hostcall step ref mismatch at observation {position}"
@@ -113,14 +114,14 @@ fn validated_step_ref(
 
 fn actor_output_slot(
     position: usize,
-    observation: &super::super::observed::Observation,
+    observation: &super::super::model::observed::Observation,
 ) -> crate::failures::Result<(usize, &preserves::IOValue)> {
     if observation.events.len() < 5 {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "missing executor hostcall boundary evidence at observation {position}"
         )));
     }
-    let actor_output_index = if observation.events.last().is_some_and(super::super::vetting::is_turn_journal) {
+    let actor_output_index = if observation.events.last().is_some_and(super::super::checks::vetting::is_turn_journal) {
         observation.events.len() - 2
     } else {
         observation.events.len() - 1
@@ -135,15 +136,17 @@ fn actor_output_slot(
 
 fn boundary_order(
     position: usize,
-    observation: &super::super::observed::Observation,
+    observation: &super::super::model::observed::Observation,
     actor_output_event: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    if super::super::tape::event_boundary(&observation.events[1]) != super::super::observed::EventBoundary::ActorInput
-        || super::super::tape::event_boundary(&observation.events[2])
-            != super::super::observed::EventBoundary::HostcallRequest
-        || super::super::tape::event_boundary(&observation.events[3])
-            != super::super::observed::EventBoundary::HostcallDecision
-        || super::super::tape::event_boundary(actor_output_event) != super::super::observed::EventBoundary::ActorOutput
+    if super::super::trace::tape::event_boundary(&observation.events[1])
+        != super::super::model::observed::EventBoundary::ActorInput
+        || super::super::trace::tape::event_boundary(&observation.events[2])
+            != super::super::model::observed::EventBoundary::HostcallRequest
+        || super::super::trace::tape::event_boundary(&observation.events[3])
+            != super::super::model::observed::EventBoundary::HostcallDecision
+        || super::super::trace::tape::event_boundary(actor_output_event)
+            != super::super::model::observed::EventBoundary::ActorOutput
     {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor hostcall boundary order mismatch at observation {position}"
@@ -153,12 +156,16 @@ fn boundary_order(
 }
 
 fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::failures::Result<()> {
-    let expected_input = super::super::calls::actor_input_value(input.suite, input.step, input.context)?;
+    let expected_input = super::super::trace::calls::actor_input_value(input.suite, input.step, input.context)?;
     require_hostcall_event(input.position, "actor-input", &input.observation.events[1], &expected_input)?;
-    let expected_request =
-        super::super::calls::hostcall_request_value(input.suite, input.step, input.context, &input.admission.decision)?;
+    let expected_request = super::super::trace::calls::hostcall_request_value(
+        input.suite,
+        input.step,
+        input.context,
+        &input.admission.decision,
+    )?;
     require_hostcall_event(input.position, "hostcall-request", &input.observation.events[2], &expected_request)?;
-    let expected_decision = super::super::calls::hostcall_decision_value(
+    let expected_decision = super::super::trace::calls::hostcall_decision_value(
         input.context,
         &input.observation.events[0],
         input.authority,
@@ -168,21 +175,23 @@ fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::failures::
 }
 
 fn validate_runtime_boundary(input: &RuntimeBoundary<'_>) -> crate::failures::Result<()> {
-    super::super::scheme::validate_steel_execution_evidence(
+    super::super::checks::scheme::validate_steel_execution_evidence(
         input.suite,
         input.step,
         input.position,
         input.decision,
         input.runtime_events,
     )?;
-    super::super::bytecode::validate_wasm_execution_evidence(&super::super::bytecode::WasmExecutionEvidenceInput {
-        suite: input.suite,
-        step: input.step,
-        position: input.position,
-        decision: input.decision,
-        actor_input: &input.observation.events[1],
-        runtime_events: input.runtime_events,
-    })
+    super::super::checks::bytecode::validate_wasm_execution_evidence(
+        &super::super::checks::bytecode::WasmExecutionEvidenceInput {
+            suite: input.suite,
+            step: input.step,
+            position: input.position,
+            decision: input.decision,
+            actor_input: &input.observation.events[1],
+            runtime_events: input.runtime_events,
+        },
+    )
 }
 
 fn require_hostcall_event(

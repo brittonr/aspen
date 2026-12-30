@@ -56,9 +56,6 @@ pub(super) fn captured_source_check(source: &str) -> Result<()> {
 }
 
 #[path = "inputs/literal.rs"]
-mod literal;
+pub(super) mod literal;
 #[path = "inputs/parameters.rs"]
-mod parameters;
-
-pub(super) use self::literal::job_nickel_literal;
-pub(super) use self::parameters::bound_job_parameters;
+pub(super) mod parameters;

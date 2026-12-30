@@ -2,10 +2,6 @@
 //! tombstone-first catch-up delta application) for [`super::FederatedDataspaceShell`].
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use molten_dataspace_core::federated::RangeBounds;
-use molten_dataspace_core::federated::RangeDiffAction;
-use molten_dataspace_core::federated::RevocationTombstone;
-
 use super::frame::*;
 use super::shell::*;
 use super::wire_reconcile::*;
@@ -117,7 +113,9 @@ impl FederatedDataspaceShell {
         {
             return Ok(Vec::new());
         }
-        let full_summary = WireRangeSummary::from_core(&self.state.range_summary(&RangeBounds::full()));
+        let full_summary = WireRangeSummary::from_core(
+            &self.state.range_summary(&molten_dataspace_core::federated::RangeBounds::full()),
+        );
         Ok(vec![FederatedShellAction::AntiEntropyReply {
             to_node: signed.digest.origin_node,
             frame: Box::new(FederatedGossipFrame::RangeProbe {
@@ -135,17 +133,19 @@ impl FederatedDataspaceShell {
         depth: usize,
     ) -> Result<Vec<FederatedShellAction>, FederatedShellError> {
         match self.state.reconcile_range_probe(&remote.into_core(), depth)? {
-            RangeDiffAction::InSync => Ok(Vec::new()),
-            RangeDiffAction::Split { left, right } => Ok(vec![FederatedShellAction::AntiEntropyReply {
-                to_node: sender_node.to_owned(),
-                frame: Box::new(FederatedGossipFrame::RangeSplit {
-                    sender_node: self.local_node_id.clone(),
-                    left: Box::new(WireRangeSummary::from_core(&left)),
-                    right: Box::new(WireRangeSummary::from_core(&right)),
-                    depth,
-                }),
-            }]),
-            RangeDiffAction::TransferItems {
+            molten_dataspace_core::federated::RangeDiffAction::InSync => Ok(Vec::new()),
+            molten_dataspace_core::federated::RangeDiffAction::Split { left, right } => {
+                Ok(vec![FederatedShellAction::AntiEntropyReply {
+                    to_node: sender_node.to_owned(),
+                    frame: Box::new(FederatedGossipFrame::RangeSplit {
+                        sender_node: self.local_node_id.clone(),
+                        left: Box::new(WireRangeSummary::from_core(&left)),
+                        right: Box::new(WireRangeSummary::from_core(&right)),
+                        depth,
+                    }),
+                }])
+            }
+            molten_dataspace_core::federated::RangeDiffAction::TransferItems {
                 assertions,
                 tombstones,
                 facet_fences,
@@ -171,7 +171,8 @@ impl FederatedDataspaceShell {
         peer_retracted_epochs: Vec<(String, u64)>,
         wire_assertions: Vec<WireAssertion>,
     ) -> Result<Vec<FederatedShellAction>, FederatedShellError> {
-        let mut tombstones: Vec<RevocationTombstone> = Vec::with_capacity(wire_tombstones.len());
+        let mut tombstones: Vec<molten_dataspace_core::federated::RevocationTombstone> =
+            Vec::with_capacity(wire_tombstones.len());
         for tomb in wire_tombstones {
             tombstones.push(tomb.into_core()?);
         }

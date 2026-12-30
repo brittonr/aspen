@@ -13,9 +13,9 @@ mod validation;
 #[serde(deny_unknown_fields)]
 pub struct Input {
     pub run_id: String,
-    pub group: super::consensus::Group,
+    pub group: super::setup::consensus::Group,
     pub workload: super::super::profile::Register,
-    pub registry: super::registry::RegistryAdmission,
+    pub registry: super::setup::registry::RegistryAdmission,
     pub operator: OperatorInput,
     pub mechanisms: MechanismInput,
     /// Exactly the static voter count the group's engine implementation profile binds.
@@ -76,13 +76,13 @@ pub struct NodeInput {
     pub storage_namespace: String,
     pub health_path: String,
     pub supervision_ref: String,
-    pub bindings: Vec<super::launch::PortBinding>,
+    pub bindings: Vec<super::setup::launch::PortBinding>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Output {
     pub schema: String,
-    pub configurations: std::collections::BTreeMap<String, super::decoder::Configuration>,
+    pub configurations: std::collections::BTreeMap<String, super::setup::decoder::Configuration>,
     pub unsigned_policy: super::super::authority::Policy,
     pub unsigned_grants: std::collections::BTreeMap<String, super::super::authority::Grant>,
     pub readiness_admission: std::collections::BTreeMap<String, ReadinessAdmission>,
@@ -137,7 +137,7 @@ pub fn materialize(input: Input) -> crate::failures::Result<Output> {
 
 fn readiness(grant: &super::super::authority::Grant) -> crate::failures::Result<ReadinessAdmission> {
     let grant_ref = super::super::authority::grant_identity(grant)?;
-    let bootstrap_ref = super::control::bootstrap_reference(&grant_ref, grant)?;
+    let bootstrap_ref = super::operator::control::bootstrap_reference(&grant_ref, grant)?;
     Ok(ReadinessAdmission {
         probe_public_key: grant.probe_public_key.clone(),
         state: super::super::authority::ProbeState {
@@ -171,7 +171,7 @@ fn grant(
     input: &Input,
     node: &NodeInput,
     group: &crate::fabric_consistency::Group,
-    config: &super::decoder::Configuration,
+    config: &super::setup::decoder::Configuration,
 ) -> crate::failures::Result<super::super::authority::Grant> {
     Ok(super::super::authority::Grant {
         schema: "molten.coordination-grant.v1".into(),

@@ -1,20 +1,24 @@
 //! Live workflow bundle verify and gate with their input checks.
 
 pub fn verify_control_live_workflow_bundle(
-    input: &super::super::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleVerify> {
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify> {
     validate_live_workflow_bundle_verify_input(input)?;
     let bundle_ref = crate::codec::canonical_hash(input.bundle_value)?;
     let expected = live_workflow_bundle_expected_input_from_verify(input);
-    let parsed = super::super::manifests::parse_control_live_workflow_bundle(input.bundle_value);
+    let parsed = super::super::records::manifests::parse_control_live_workflow_bundle(input.bundle_value);
     let (ticket_ref, peer_admission_ref, authority_grant_ref, receipt_refs, diagnostics) = match parsed {
         Ok(bundle) => {
-            let ticket = super::super::issuance::parse_control_live_ticket(&bundle.ticket_value)?;
-            let admission = super::super::peering::parse_control_live_peer_admission(&bundle.peer_admission_value)?;
-            let authority = super::super::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
+            let ticket = super::super::access::issuance::parse_control_live_ticket(&bundle.ticket_value)?;
+            let admission =
+                super::super::access::peering::parse_control_live_peer_admission(&bundle.peer_admission_value)?;
+            let authority =
+                super::super::access::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
             let receipt_value_refs = bundle.receipt_values.iter().collect::<Vec<_>>();
             let mut diagnostics = live_workflow_bundle_expected_diagnostics(&expected, &ticket, &admission, &authority);
-            diagnostics.extend(super::super::exporting::live_workflow_bundle_receipt_diagnostics(&receipt_value_refs));
+            diagnostics.extend(super::super::workflow::exporting::live_workflow_bundle_receipt_diagnostics(
+                &receipt_value_refs,
+            ));
             (
                 Some(bundle.ticket_ref),
                 Some(bundle.peer_admission_ref),
@@ -28,8 +32,8 @@ pub fn verify_control_live_workflow_bundle(
         )]),
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = super::super::exports::live_workflow_bundle_verify_receipt_value(
-        &super::super::exports::LiveWorkflowBundleVerifyReceiptValueInput {
+    let receipt_value = super::super::encoding::exports::live_workflow_bundle_verify_receipt_value(
+        &super::super::encoding::exports::LiveWorkflowBundleVerifyReceiptValueInput {
             decision,
             bundle_ref: &bundle_ref,
             ticket_ref: ticket_ref.as_deref(),
@@ -41,7 +45,7 @@ pub fn verify_control_live_workflow_bundle(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    Ok(super::super::artifacts::ControlLiveWorkflowBundleVerify {
+    Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify {
         bundle_ref,
         ticket_ref,
         peer_admission_ref,
@@ -55,14 +59,15 @@ pub fn verify_control_live_workflow_bundle(
 }
 
 pub fn gate_control_live_workflow_bundle(
-    input: &super::super::bundling::ControlLiveWorkflowBundleGateInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleGate> {
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate> {
     let verify_input = live_workflow_bundle_verify_input_from_gate(input);
     let verified = verify_control_live_workflow_bundle(&verify_input)?;
     let expected = live_workflow_bundle_expected_input_from_verify(&verify_input);
     let mut diagnostics = verified.diagnostics.clone();
     let verify_receipt_ref = match input.verify_receipt_value {
-        Some(value) => match super::super::manifests::parse_control_live_workflow_bundle_verify_receipt(value) {
+        Some(value) => match super::super::records::manifests::parse_control_live_workflow_bundle_verify_receipt(value)
+        {
             Ok(receipt) => {
                 if receipt.receipt_ref != verified.receipt_ref {
                     diagnostics.push(format!(
@@ -88,8 +93,8 @@ pub fn gate_control_live_workflow_bundle(
         }
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = super::super::gates::live_workflow_bundle_gate_receipt_value(
-        &super::super::gates::LiveWorkflowBundleGateReceiptValueInput {
+    let receipt_value = super::super::encoding::gates::live_workflow_bundle_gate_receipt_value(
+        &super::super::encoding::gates::LiveWorkflowBundleGateReceiptValueInput {
             decision,
             bundle_ref: &verified.bundle_ref,
             verify_receipt_ref: verify_receipt_ref.as_deref(),
@@ -103,7 +108,7 @@ pub fn gate_control_live_workflow_bundle(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    Ok(super::super::artifacts::ControlLiveWorkflowBundleGate {
+    Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate {
         bundle_ref: verified.bundle_ref,
         verify_receipt_ref,
         recomputed_verify_receipt_ref: verified.receipt_ref,
@@ -119,36 +124,36 @@ pub fn gate_control_live_workflow_bundle(
 }
 
 pub(in super::super) fn validate_live_workflow_bundle_verify_input(
-    input: &super::super::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
 ) -> crate::failures::Result<()> {
     if let Some(node) = input.expected_node {
-        super::super::storage::validate_node_id(node)?;
+        super::super::state::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::storage::validate_node_id(topic)?;
+        super::super::state::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::storage::validate_node_id(endpoint)?;
+        super::super::state::storage::validate_node_id(endpoint)?;
     }
     if let Some(peer) = input.expected_peer {
-        super::super::storage::validate_node_id(peer)?;
+        super::super::state::storage::validate_node_id(peer)?;
     }
     for operation in input.expected_operations {
-        super::super::storage::validate_node_id(operation)?;
+        super::super::state::storage::validate_node_id(operation)?;
     }
     if let Some(scope) = input.expected_target_scope {
-        super::super::storage::validate_node_id(scope)?;
+        super::super::state::storage::validate_node_id(scope)?;
     }
     if let Some(scope) = input.expected_resource_scope {
-        super::super::storage::validate_node_id(scope)?;
+        super::super::state::storage::validate_node_id(scope)?;
     }
     Ok(())
 }
 
 pub(in super::super) fn live_workflow_bundle_expected_input_from_verify<'a>(
-    input: &'a super::super::bundling::ControlLiveWorkflowBundleVerifyInput<'a>,
-) -> super::super::intake::LiveWorkflowBundleExpectedInput<'a> {
-    super::super::intake::LiveWorkflowBundleExpectedInput {
+    input: &'a super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'a>,
+) -> super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a> {
+    super::super::protocol::intake::LiveWorkflowBundleExpectedInput {
         expected_node: input.expected_node,
         expected_topic: input.expected_topic,
         expected_endpoint: input.expected_endpoint,
@@ -162,9 +167,9 @@ pub(in super::super) fn live_workflow_bundle_expected_input_from_verify<'a>(
 }
 
 fn live_workflow_bundle_verify_input_from_gate<'a>(
-    input: &'a super::super::bundling::ControlLiveWorkflowBundleGateInput<'a>,
-) -> super::super::bundling::ControlLiveWorkflowBundleVerifyInput<'a> {
-    super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    input: &'a super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput<'a>,
+) -> super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'a> {
+    super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
         bundle_value: input.bundle_value,
         expected_node: input.expected_node,
         expected_topic: input.expected_topic,
@@ -179,14 +184,14 @@ fn live_workflow_bundle_verify_input_from_gate<'a>(
 }
 
 pub(in super::super) fn live_workflow_bundle_expected_diagnostics(
-    input: &super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
-    ticket: &super::super::entitlements::ControlLiveTicket,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
-    authority: &super::super::entitlements::ControlAuthorityGrant,
+    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
+    authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
     let mut diagnostics =
-        super::super::exporting::live_workflow_bundle_binding_diagnostics(ticket, admission, authority);
-    diagnostics.extend(super::super::scoping::live_ticket_expected_diagnostics(input, ticket, admission));
-    diagnostics.extend(super::super::scoping::authority_grant_expected_diagnostics(input, authority));
+        super::super::workflow::exporting::live_workflow_bundle_binding_diagnostics(ticket, admission, authority);
+    diagnostics.extend(super::super::access::scoping::live_ticket_expected_diagnostics(input, ticket, admission));
+    diagnostics.extend(super::super::access::scoping::authority_grant_expected_diagnostics(input, authority));
     diagnostics
 }

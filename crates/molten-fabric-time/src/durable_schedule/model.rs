@@ -1,10 +1,3 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use super::CatchUpPolicy;
-use super::DurableScheduleError;
-use super::ScheduleCadence;
-
 pub const DURABLE_SCHEDULE_SCHEMA: &str = "aspen.durable-schedule.v1";
 pub const MAX_DURABLE_SCHEDULES: usize = 2_048;
 
@@ -48,7 +41,7 @@ pub struct DueScheduleSlot {
 pub struct ScheduleTickOutcome {
     pub now_tick: u64,
     pub expired_claims: Vec<ScheduleTriggerClaim>,
-    pub skipped_missed: BTreeMap<String, u64>,
+    pub skipped_missed: std::collections::BTreeMap<String, u64>,
     pub due_slots: Vec<DueScheduleSlot>,
 }
 
@@ -58,8 +51,8 @@ pub struct DurableScheduleV1 {
     pub schema: String,
     pub schedule_id: String,
     pub target_job: String,
-    pub cadence: ScheduleCadence,
-    pub catch_up: CatchUpPolicy,
+    pub cadence: super::ScheduleCadence,
+    pub catch_up: super::CatchUpPolicy,
     pub lease_ttl_ticks: u64,
     pub enabled: bool,
     pub next_due_tick: u64,
@@ -69,7 +62,7 @@ pub struct DurableScheduleV1 {
     pub pending_takeover_slot: Option<u64>,
     pub fence_term: u64,
     pub fence_index: u64,
-    pub required_capabilities: BTreeSet<String>,
+    pub required_capabilities: std::collections::BTreeSet<String>,
 }
 
 /// Configuration for constructing an interval [`DurableScheduleV1`].
@@ -80,7 +73,7 @@ pub struct IntervalSpec {
     pub every_ticks: u64,
     pub first_due_tick: u64,
     pub lease_ttl_ticks: u64,
-    pub catch_up: CatchUpPolicy,
+    pub catch_up: super::CatchUpPolicy,
 }
 
 /// Configuration for constructing a calendar-slot [`DurableScheduleV1`].
@@ -90,16 +83,16 @@ pub struct CalendarSlotSpec {
     pub target_job: String,
     pub slot_width_ticks: u64,
     pub cycle_length_slots: u64,
-    pub active_slots: BTreeSet<u64>,
+    pub active_slots: std::collections::BTreeSet<u64>,
     pub epoch_offset_ticks: u64,
     pub start_tick: u64,
     pub lease_ttl_ticks: u64,
-    pub catch_up: CatchUpPolicy,
+    pub catch_up: super::CatchUpPolicy,
 }
 
 impl DurableScheduleV1 {
     /// Construct a new interval schedule starting at `first_due_tick`.
-    pub fn new_interval(spec: IntervalSpec) -> Result<Self, DurableScheduleError> {
+    pub fn new_interval(spec: IntervalSpec) -> Result<Self, super::DurableScheduleError> {
         let IntervalSpec {
             schedule_id,
             target_job,
@@ -112,7 +105,7 @@ impl DurableScheduleV1 {
             schema: DURABLE_SCHEDULE_SCHEMA.to_owned(),
             schedule_id,
             target_job,
-            cadence: ScheduleCadence::Interval {
+            cadence: super::ScheduleCadence::Interval {
                 every_ticks,
                 anchor_tick: first_due_tick,
             },
@@ -126,14 +119,14 @@ impl DurableScheduleV1 {
             pending_takeover_slot: None,
             fence_term: 0,
             fence_index: 0,
-            required_capabilities: BTreeSet::new(),
+            required_capabilities: std::collections::BTreeSet::new(),
         };
         schedule.validate()?;
         Ok(schedule)
     }
 
     /// Construct a new calendar-slot schedule aligned to the first slot at or after `start_tick`.
-    pub fn new_calendar_slot(spec: CalendarSlotSpec) -> Result<Self, DurableScheduleError> {
+    pub fn new_calendar_slot(spec: CalendarSlotSpec) -> Result<Self, super::DurableScheduleError> {
         let CalendarSlotSpec {
             schedule_id,
             target_job,
@@ -145,16 +138,16 @@ impl DurableScheduleV1 {
             lease_ttl_ticks,
             catch_up,
         } = spec;
-        let cadence = ScheduleCadence::CalendarSlot {
+        let cadence = super::ScheduleCadence::CalendarSlot {
             slot_width_ticks,
             cycle_length_slots,
             active_slots,
             epoch_offset_ticks,
         };
         cadence.validate()?;
-        let next_due_tick = cadence
-            .first_slot_at_or_after(start_tick)
-            .ok_or_else(|| DurableScheduleError::InvalidSchedule("calendar cadence overflowed tick domain".into()))?;
+        let next_due_tick = cadence.first_slot_at_or_after(start_tick).ok_or_else(|| {
+            super::DurableScheduleError::InvalidSchedule("calendar cadence overflowed tick domain".into())
+        })?;
         let schedule = Self {
             schema: DURABLE_SCHEDULE_SCHEMA.to_owned(),
             schedule_id,
@@ -170,27 +163,29 @@ impl DurableScheduleV1 {
             pending_takeover_slot: None,
             fence_term: 0,
             fence_index: 0,
-            required_capabilities: BTreeSet::new(),
+            required_capabilities: std::collections::BTreeSet::new(),
         };
         schedule.validate()?;
         Ok(schedule)
     }
 
-    pub fn validate(&self) -> Result<(), DurableScheduleError> {
+    pub fn validate(&self) -> Result<(), super::DurableScheduleError> {
         if self.schema != DURABLE_SCHEDULE_SCHEMA {
-            return Err(DurableScheduleError::InvalidSchedule(format!(
+            return Err(super::DurableScheduleError::InvalidSchedule(format!(
                 "invalid schema `{}`, expected `{DURABLE_SCHEDULE_SCHEMA}`",
                 self.schema
             )));
         }
         if self.schedule_id.trim().is_empty() {
-            return Err(DurableScheduleError::InvalidSchedule("schedule_id must not be empty".into()));
+            return Err(super::DurableScheduleError::InvalidSchedule("schedule_id must not be empty".into()));
         }
         if self.target_job.trim().is_empty() {
-            return Err(DurableScheduleError::InvalidSchedule("target_job must not be empty".into()));
+            return Err(super::DurableScheduleError::InvalidSchedule("target_job must not be empty".into()));
         }
         if self.lease_ttl_ticks == 0 {
-            return Err(DurableScheduleError::InvalidSchedule("lease_ttl_ticks must be greater than zero".into()));
+            return Err(super::DurableScheduleError::InvalidSchedule(
+                "lease_ttl_ticks must be greater than zero".into(),
+            ));
         }
         self.cadence.validate()
     }

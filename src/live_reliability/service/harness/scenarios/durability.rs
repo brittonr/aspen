@@ -56,30 +56,34 @@ fn a_store_missing_either_level_denies_the_append_or_the_flush_the_raft_port_nee
 #[test]
 fn recipe_configured_hosts_commit_through_every_host_and_recover_their_logs_without_quarantine() {
     let mut cluster =
-        super::super::hosts::Cluster::start("durable", Default::default()).expect("three reliability hosts");
-    let [a, b, c] = super::super::cohort::NODES;
-    cluster.expect(cluster.leader_via(a, super::super::cohort::VALUES[0], &[b, c]).map(drop), "first commit");
-    for (node_id, value) in
-        super::super::cohort::NODES.into_iter().zip(super::super::cohort::VALUES.into_iter().cycle())
+        super::super::support::hosts::Cluster::start("durable", Default::default()).expect("three reliability hosts");
+    let [a, b, c] = super::super::support::cohort::NODES;
+    cluster.expect(cluster.leader_via(a, super::super::support::cohort::VALUES[0], &[b, c]).map(drop), "first commit");
+    for (node_id, value) in super::super::support::cohort::NODES
+        .into_iter()
+        .zip(super::super::support::cohort::VALUES.into_iter().cycle())
     {
-        let commit = cluster.client.committed_write(cluster.endpoint(node_id), value, super::super::hosts::CONVERGENCE);
+        let commit =
+            cluster
+                .client
+                .committed_write(cluster.endpoint(node_id), value, super::super::support::hosts::CONVERGENCE);
         cluster.expect(commit.map(drop), "write through every host");
     }
-    for node_id in super::super::cohort::NODES {
+    for node_id in super::super::support::cohort::NODES {
         let read = cluster.client.answered_read(
             cluster.endpoint(node_id),
             cluster.endpoint(node_id),
-            super::super::hosts::CONVERGENCE,
+            super::super::support::hosts::CONVERGENCE,
         );
         let value = cluster.expect(read, "read through every host").value;
-        assert_eq!(value, serde_json::json!({"type": "integer", "value": super::super::cohort::VALUES[0]}));
+        assert_eq!(value, serde_json::json!({"type": "integer", "value": super::super::support::cohort::VALUES[0]}));
         assert!(cluster.is_running(node_id), "{node_id} never quarantined");
     }
 
     // Every host stops cleanly, then recovers from its own durable log and commits again.
-    for node_id in super::super::cohort::NODES {
+    for node_id in super::super::support::cohort::NODES {
         let teardown = cluster.expect(cluster.client.teardown(cluster.endpoint(node_id)), "sign teardown");
-        super::super::client::send(&teardown, cluster.endpoint(node_id));
+        super::super::support::client::send(&teardown, cluster.endpoint(node_id));
         let exit = cluster.exit(node_id);
         assert!(exit.is_stopped(), "{node_id} stops without a latched failure: {exit:?}");
         let relaunched = cluster.launch(node_id);
@@ -87,15 +91,15 @@ fn recipe_configured_hosts_commit_through_every_host_and_recover_their_logs_with
     }
     let commit = cluster.client.committed_write(
         cluster.endpoint(a),
-        super::super::cohort::VALUES[1],
-        super::super::hosts::CONVERGENCE,
+        super::super::support::cohort::VALUES[1],
+        super::super::support::hosts::CONVERGENCE,
     );
     cluster.expect(commit.map(drop), "commit after every host recovered");
 }
 
 /// The durable store declaration the recipe signs into every node's configuration.
 fn recipe_store() -> super::super::super::Durability {
-    let material = super::super::cohort::materialize(Default::default()).expect("recipe cohort");
+    let material = super::super::support::cohort::materialize(Default::default()).expect("recipe cohort");
     let configuration: super::super::super::Configuration =
         serde_json::from_value(material.nodes[0].grant.configuration.clone()).expect("signed configuration");
     configuration.durability
@@ -107,15 +111,15 @@ fn port(
     durability: &super::super::super::Durability,
     levels: &[&str],
 ) -> crate::failures::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
-    let mut definition =
-        serde_json::to_value(&durability.profile).map_err(|error| super::super::cohort::invalid(error.to_string()))?;
+    let mut definition = serde_json::to_value(&durability.profile)
+        .map_err(|error| super::super::support::cohort::invalid(error.to_string()))?;
     definition["supported_levels"] = serde_json::json!(levels);
     if let Some(fields) = definition.as_object_mut() {
         fields.remove("profile_ref");
     }
     let profile: super::super::super::profiles::DurableStateProfileDto =
         serde_json::from_value(super::super::super::profiles::referenced(definition)?)
-            .map_err(|error| super::super::cohort::invalid(error.to_string()))?;
+            .map_err(|error| super::super::support::cohort::invalid(error.to_string()))?;
     let mut namespace = durability.namespace.clone();
     namespace.profile_ref.clone_from(&profile.profile_ref);
     namespace.atomicity_domain.supported_levels = levels.iter().map(|level| (*level).to_string()).collect();
@@ -124,8 +128,8 @@ fn port(
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)?;
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
-        super::super::cohort::reference("durable-log"),
-        super::super::cohort::reference("snapshot-store"),
+        super::super::support::cohort::reference("durable-log"),
+        super::super::support::cohort::reference("snapshot-store"),
     )
 }
 
@@ -133,8 +137,8 @@ fn entry() -> crate::fabric_consistency::raft::ReplicatedEntry {
     crate::fabric_consistency::raft::ReplicatedEntry {
         index: 1,
         term: 1,
-        request_ref: super::super::cohort::reference("request"),
-        command_ref: super::super::cohort::reference("command"),
-        command_schema_ref: super::super::cohort::reference("command-schema"),
+        request_ref: super::super::support::cohort::reference("request"),
+        command_ref: super::super::support::cohort::reference("command"),
+        command_schema_ref: super::super::support::cohort::reference("command-schema"),
     }
 }

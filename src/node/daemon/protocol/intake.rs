@@ -23,7 +23,7 @@ pub(in super::super) struct LiveWorkflowBundleExpectedInput<'a> {
 #[derive(Debug, Clone, Copy)]
 struct LiveWorkflowBundleImportReceiptValueInput<'a> {
     decision: &'a str,
-    bundle: &'a super::super::artifacts::ControlLiveWorkflowBundle,
+    bundle: &'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundle,
     ticket_import_ref: Option<&'a str>,
     authority_import_ref: Option<&'a str>,
     imported_refs: &'a [String],
@@ -31,45 +31,46 @@ struct LiveWorkflowBundleImportReceiptValueInput<'a> {
 }
 
 pub fn import_control_live_workflow_bundle(
-    input: &super::super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleImport> {
-    super::super::storage::validate_state_root(input.state_root)?;
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport> {
+    super::super::state::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_live_workflow_bundle_with_root(&state_root, input)
 }
 
 pub(in super::super) fn import_control_live_workflow_bundle_with_root(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleImport> {
-    super::super::storage::ensure_state_layout(state_root)?;
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport> {
+    super::super::state::storage::ensure_state_layout(state_root)?;
     if let Some(node) = input.expected_node {
-        super::super::storage::validate_node_id(node)?;
+        super::super::state::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::storage::validate_node_id(topic)?;
+        super::super::state::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::storage::validate_node_id(endpoint)?;
+        super::super::state::storage::validate_node_id(endpoint)?;
     }
     if let Some(peer) = input.expected_peer {
-        super::super::storage::validate_node_id(peer)?;
+        super::super::state::storage::validate_node_id(peer)?;
     }
     for operation in input.expected_operations {
-        super::super::storage::validate_node_id(operation)?;
+        super::super::state::storage::validate_node_id(operation)?;
     }
     if let Some(scope) = input.expected_target_scope {
-        super::super::storage::validate_node_id(scope)?;
+        super::super::state::storage::validate_node_id(scope)?;
     }
     if let Some(scope) = input.expected_resource_scope {
-        super::super::storage::validate_node_id(scope)?;
+        super::super::state::storage::validate_node_id(scope)?;
     }
-    let bundle = super::super::manifests::parse_control_live_workflow_bundle(input.bundle_value)?;
-    let ticket = super::super::issuance::parse_control_live_ticket(&bundle.ticket_value)?;
-    let admission = super::super::peering::parse_control_live_peer_admission(&bundle.peer_admission_value)?;
-    let authority = super::super::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
-    let mut diagnostics =
-        super::super::applying::live_workflow_bundle_import_diagnostics(input, &ticket, &admission, &authority);
+    let bundle = super::super::records::manifests::parse_control_live_workflow_bundle(input.bundle_value)?;
+    let ticket = super::super::access::issuance::parse_control_live_ticket(&bundle.ticket_value)?;
+    let admission = super::super::access::peering::parse_control_live_peer_admission(&bundle.peer_admission_value)?;
+    let authority = super::super::access::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
+    let mut diagnostics = super::super::workflow::applying::live_workflow_bundle_import_diagnostics(
+        input, &ticket, &admission, &authority,
+    );
     let mut parts = ImportParts {
         imported_refs: Vec::with_capacity(bundle.receipt_values.len().saturating_add(5)),
         ticket_import_ref: None,
@@ -90,8 +91,8 @@ pub(in super::super) fn import_control_live_workflow_bundle_with_root(
         diagnostics: &diagnostics,
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::super::artifacts::ControlLiveWorkflowBundleImport {
+    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport {
         bundle_ref: bundle.bundle_ref,
         ticket_import_ref: parts.ticket_import_ref,
         authority_import_ref: parts.authority_import_ref,
@@ -105,8 +106,8 @@ pub(in super::super) fn import_control_live_workflow_bundle_with_root(
 
 fn import_parts(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
-    bundle: &super::super::artifacts::ControlLiveWorkflowBundle,
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'_>,
+    bundle: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundle,
 ) -> crate::failures::Result<(ImportParts, Vec<String>)> {
     let mut diagnostics = Vec::new();
     let mut parts = ImportParts {
@@ -114,7 +115,7 @@ fn import_parts(
         ticket_import_ref: None,
         authority_import_ref: None,
     };
-    let ticket_import_input = super::super::offers::ControlLiveTicketImportInput {
+    let ticket_import_input = super::super::vocabulary::offers::ControlLiveTicketImportInput {
         state_root: input.state_root,
         ticket_value: &bundle.ticket_value,
         peer_admission_value: Some(&bundle.peer_admission_value),
@@ -125,8 +126,8 @@ fn import_parts(
         as_of_sequence: input.as_of_sequence,
     };
     let ticket_import =
-        super::super::importing::import_control_live_ticket_with_root(state_root, &ticket_import_input)?;
-    let authority_import_input = super::super::offers::ControlAuthorityGrantImportInput {
+        super::super::access::importing::import_control_live_ticket_with_root(state_root, &ticket_import_input)?;
+    let authority_import_input = super::super::vocabulary::offers::ControlAuthorityGrantImportInput {
         state_root: input.state_root,
         grant_value: &bundle.authority_grant_value,
         expected_peer: input.expected_peer,
@@ -136,8 +137,10 @@ fn import_parts(
         expected_resource_scope: input.expected_resource_scope,
         as_of_epoch: input.as_of_epoch,
     };
-    let authority_import =
-        super::super::importing::import_control_authority_grant_checked_with_root(state_root, &authority_import_input)?;
+    let authority_import = super::super::access::importing::import_control_authority_grant_checked_with_root(
+        state_root,
+        &authority_import_input,
+    )?;
     parts.ticket_import_ref = Some(ticket_import.receipt_ref.clone());
     parts.authority_import_ref = Some(authority_import.receipt_ref.clone());
     if ticket_import.decision != "pass" {
@@ -149,9 +152,11 @@ fn import_parts(
     if diagnostics.is_empty() {
         parts.imported_refs.extend(ticket_import.imported_refs);
         parts.imported_refs.extend(authority_import.imported_refs);
-        parts.imported_refs.push(super::super::storage::import_artifact(state_root, input.bundle_value)?);
+        parts
+            .imported_refs
+            .push(super::super::state::storage::import_artifact(state_root, input.bundle_value)?);
         for receipt_value in &bundle.receipt_values {
-            parts.imported_refs.push(super::super::storage::import_artifact(state_root, receipt_value)?);
+            parts.imported_refs.push(super::super::state::storage::import_artifact(state_root, receipt_value)?);
         }
     }
     Ok((parts, diagnostics))
@@ -160,20 +165,22 @@ fn import_parts(
 fn live_workflow_bundle_import_receipt_value(
     input: &LiveWorkflowBundleImportReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(crate::codec::record("node-control-live-workflow-bundle-import-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
-        crate::codec::record("state-root", vec![crate::codec::string(&super::super::storage::state_root_profile_ref(
-            &(),
-        )?)]),
+        crate::codec::record("state-root", vec![crate::codec::string(
+            &super::super::state::storage::state_root_profile_ref(&())?,
+        )]),
         crate::codec::record("bundle", vec![crate::codec::string(&input.bundle.bundle_ref)]),
         crate::codec::record("ticket", vec![crate::codec::string(&input.bundle.ticket_ref)]),
         crate::codec::record("peer-admission", vec![crate::codec::string(&input.bundle.peer_admission_ref)]),
         crate::codec::record("authority-grant", vec![crate::codec::string(&input.bundle.authority_grant_ref)]),
-        crate::codec::record("ticket-import", vec![super::super::fields::optional_string(input.ticket_import_ref)]),
-        crate::codec::record("authority-import", vec![super::super::fields::optional_string(
+        crate::codec::record("ticket-import", vec![super::super::records::fields::optional_string(
+            input.ticket_import_ref,
+        )]),
+        crate::codec::record("authority-import", vec![super::super::records::fields::optional_string(
             input.authority_import_ref,
         )]),
         crate::codec::record("imported", vec![crate::codec::sequence(

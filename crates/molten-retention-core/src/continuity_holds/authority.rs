@@ -6,17 +6,6 @@
 //! or `FromStr` / `TryFrom<PackedValue>`, and can ONLY be minted by [`admit_retention_authority`]
 //! after validating bounds and invoking a wired [`RetentionAuthorityVerifierPort`].
 
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::ContentRef;
-
-use super::model::MAX_CONTINUITY_HOLD_TTL_TICKS;
-use super::model::validate_hold_name;
-use crate::vocab::MAX_REFS;
-
 /// Schema tag bound into canonical [`VerifiedRetentionAuthorityWitness`] digests.
 pub const RETENTION_AUTHORITY_WITNESS_SCHEMA: &str = "molten.retention.verified-authority-witness.v1";
 
@@ -42,12 +31,12 @@ impl RetentionAuthorityAction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetentionAuthorityClaim {
     pub action: RetentionAuthorityAction,
-    pub actor_ref: ContentRef,
-    pub authority_grant_ref: ContentRef,
-    pub target_hold_name: String,
-    pub target_hold_ref: Option<ContentRef>,
-    pub policy_refs: Vec<ContentRef>,
-    pub evidence_refs: Vec<ContentRef>,
+    pub actor_ref: molten_preserves_core::identity::ContentRef,
+    pub authority_grant_ref: molten_preserves_core::identity::ContentRef,
+    pub target_hold_name: alloc::string::String,
+    pub target_hold_ref: Option<molten_preserves_core::identity::ContentRef>,
+    pub policy_refs: alloc::vec::Vec<molten_preserves_core::identity::ContentRef>,
+    pub evidence_refs: alloc::vec::Vec<molten_preserves_core::identity::ContentRef>,
     pub granted_at_tick: u64,
     pub expires_at_tick: u64,
 }
@@ -63,7 +52,7 @@ pub enum RetentionAuthorityError {
     AuthorityWindowInvalid,
     AuthorityExpired,
     AuthorityTtlExceedsCeiling,
-    VerifierDenied(String),
+    VerifierDenied(alloc::string::String),
 }
 
 impl core::fmt::Display for RetentionAuthorityError {
@@ -143,14 +132,14 @@ impl RetentionAuthorityVerifierPort for UnwiredRetentionAuthorityVerifier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedRetentionAuthorityWitness {
     action: RetentionAuthorityAction,
-    actor_ref: ContentRef,
-    authority_grant_ref: ContentRef,
-    target_hold_name: String,
-    target_hold_ref: Option<ContentRef>,
-    evidence_refs: Vec<ContentRef>,
+    actor_ref: molten_preserves_core::identity::ContentRef,
+    authority_grant_ref: molten_preserves_core::identity::ContentRef,
+    target_hold_name: alloc::string::String,
+    target_hold_ref: Option<molten_preserves_core::identity::ContentRef>,
+    evidence_refs: alloc::vec::Vec<molten_preserves_core::identity::ContentRef>,
     granted_at_tick: u64,
     expires_at_tick: u64,
-    witness_digest_ref: ContentRef,
+    witness_digest_ref: molten_preserves_core::identity::ContentRef,
 }
 
 impl VerifiedRetentionAuthorityWitness {
@@ -160,12 +149,12 @@ impl VerifiedRetentionAuthorityWitness {
     }
 
     #[must_use]
-    pub fn actor_ref(&self) -> &ContentRef {
+    pub fn actor_ref(&self) -> &molten_preserves_core::identity::ContentRef {
         &self.actor_ref
     }
 
     #[must_use]
-    pub fn authority_grant_ref(&self) -> &ContentRef {
+    pub fn authority_grant_ref(&self) -> &molten_preserves_core::identity::ContentRef {
         &self.authority_grant_ref
     }
 
@@ -175,12 +164,12 @@ impl VerifiedRetentionAuthorityWitness {
     }
 
     #[must_use]
-    pub fn target_hold_ref(&self) -> Option<&ContentRef> {
+    pub fn target_hold_ref(&self) -> Option<&molten_preserves_core::identity::ContentRef> {
         self.target_hold_ref.as_ref()
     }
 
     #[must_use]
-    pub fn evidence_refs(&self) -> &[ContentRef] {
+    pub fn evidence_refs(&self) -> &[molten_preserves_core::identity::ContentRef] {
         &self.evidence_refs
     }
 
@@ -195,7 +184,7 @@ impl VerifiedRetentionAuthorityWitness {
     }
 
     #[must_use]
-    pub fn witness_digest_ref(&self) -> &ContentRef {
+    pub fn witness_digest_ref(&self) -> &molten_preserves_core::identity::ContentRef {
         &self.witness_digest_ref
     }
 
@@ -221,7 +210,7 @@ pub fn admit_retention_authority(
     if !verifier.is_authority_verifier_wired() {
         return Err(RetentionAuthorityError::UnwiredAuthorityVerifier);
     }
-    if validate_hold_name(&claim.target_hold_name).is_err() {
+    if super::model::validate_hold_name(&claim.target_hold_name).is_err() {
         return Err(RetentionAuthorityError::InvalidHoldName);
     }
     if claim.action == RetentionAuthorityAction::ReleaseHold && claim.target_hold_ref.is_none() {
@@ -231,7 +220,7 @@ pub fn admit_retention_authority(
         return Err(RetentionAuthorityError::EmptyPolicyOrEvidenceRefs);
     }
     let total_refs = (claim.policy_refs.len() as u64).saturating_add(claim.evidence_refs.len() as u64);
-    if total_refs > MAX_REFS {
+    if total_refs > crate::vocab::MAX_REFS {
         return Err(RetentionAuthorityError::AuthorityRefBoundExceeded);
     }
     if claim.expires_at_tick <= claim.granted_at_tick || now_tick < claim.granted_at_tick {
@@ -241,7 +230,7 @@ pub fn admit_retention_authority(
         return Err(RetentionAuthorityError::AuthorityExpired);
     }
     let ttl = claim.expires_at_tick.saturating_sub(claim.granted_at_tick);
-    if ttl > MAX_CONTINUITY_HOLD_TTL_TICKS {
+    if ttl > super::model::MAX_CONTINUITY_HOLD_TTL_TICKS {
         return Err(RetentionAuthorityError::AuthorityTtlExceedsCeiling);
     }
 
@@ -252,20 +241,22 @@ pub fn admit_retention_authority(
     evidence_refs.dedup();
 
     let target_ref_value = match &claim.target_hold_ref {
-        Some(r) => build::record("some", vec![build::string(r.as_str())]),
-        None => build::record("none", Vec::new()),
+        Some(r) => {
+            molten_preserves_core::build::record("some", alloc::vec![molten_preserves_core::build::string(r.as_str())])
+        }
+        None => molten_preserves_core::build::record("none", alloc::vec::Vec::new()),
     };
-    let ev_seq = evidence_refs.iter().map(|r| build::string(r.as_str())).collect();
-    let witness_value = build::record("verified-retention-authority-witness-v1", vec![
-        build::string(RETENTION_AUTHORITY_WITNESS_SCHEMA),
-        build::string(claim.action.as_str()),
-        build::string(claim.actor_ref.as_str()),
-        build::string(claim.authority_grant_ref.as_str()),
-        build::string(&claim.target_hold_name),
+    let ev_seq = evidence_refs.iter().map(|r| molten_preserves_core::build::string(r.as_str())).collect();
+    let witness_value = molten_preserves_core::build::record("verified-retention-authority-witness-v1", alloc::vec![
+        molten_preserves_core::build::string(RETENTION_AUTHORITY_WITNESS_SCHEMA),
+        molten_preserves_core::build::string(claim.action.as_str()),
+        molten_preserves_core::build::string(claim.actor_ref.as_str()),
+        molten_preserves_core::build::string(claim.authority_grant_ref.as_str()),
+        molten_preserves_core::build::string(&claim.target_hold_name),
         target_ref_value,
-        build::sequence(ev_seq),
-        build::u64_value(claim.granted_at_tick),
-        build::u64_value(claim.expires_at_tick),
+        molten_preserves_core::build::sequence(ev_seq),
+        molten_preserves_core::build::u64_value(claim.granted_at_tick),
+        molten_preserves_core::build::u64_value(claim.expires_at_tick),
     ]);
 
     Ok(VerifiedRetentionAuthorityWitness {
@@ -277,6 +268,6 @@ pub fn admit_retention_authority(
         evidence_refs,
         granted_at_tick: claim.granted_at_tick,
         expires_at_tick: claim.expires_at_tick,
-        witness_digest_ref: ContentRef::of_value(&witness_value),
+        witness_digest_ref: molten_preserves_core::identity::ContentRef::of_value(&witness_value),
     })
 }

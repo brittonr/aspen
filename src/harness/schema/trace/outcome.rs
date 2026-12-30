@@ -7,13 +7,13 @@ pub struct ReportValueInput<'a> {
     pub capability_gate: preserves::IOValue,
     pub budget_gate: preserves::IOValue,
     pub observations: Vec<preserves::IOValue>,
-    pub effect_log: Vec<super::super::observed::EffectLogEntry>,
+    pub effect_log: Vec<super::super::model::observed::EffectLogEntry>,
     pub budget: &'a super::super::model::Budget,
     pub usage: &'a super::super::model::BudgetUsage,
 }
 
 pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
-    let executor_preflights = match super::super::readiness::executor_preflights_value(input.suite) {
+    let executor_preflights = match super::super::preflight::readiness::executor_preflights_value(input.suite) {
         Ok(value) => value,
         Err(error) => crate::codec::record("executor-preflights-invalid-v1", vec![
             crate::codec::string(crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
@@ -33,11 +33,11 @@ pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
         input.policy_gate,
         input.capability_gate,
         input.budget_gate,
-        super::super::roster::actor_registry_value(&input.suite.actors),
+        super::super::preflight::roster::actor_registry_value(&input.suite.actors),
         executor_preflights,
         crate::codec::sequence(input.observations),
-        super::super::tape::effect_log_value(&input.effect_log),
-        super::super::allowance::budget_value(input.budget, input.usage),
+        super::super::trace::tape::effect_log_value(&input.effect_log),
+        super::super::gates::allowance::budget_value(input.budget, input.usage),
     ])
 }
 
@@ -79,8 +79,8 @@ pub fn report_failure_value(
 }
 
 pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::failures::Result<super::super::model::Failure> {
-    let failure = super::super::fields::simple_record(failure_value, "harness-failure-v1", 5)?;
-    let schema = super::super::fields::required_string(&failure[0], "failure schema")?;
+    let failure = super::super::model::fields::simple_record(failure_value, "harness-failure-v1", 5)?;
+    let schema = super::super::model::fields::required_string(&failure[0], "failure schema")?;
     if schema != crate::codec::HARNESS_FAILURE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported failure schema {schema}; expected {}",
@@ -88,21 +88,21 @@ pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::failures::Res
         )));
     }
     let phase_value = crate::codec::value_to_iovalue(&failure[1]);
-    let phase_record = super::super::fields::simple_record(&phase_value, "phase", 1)?;
-    let phase = super::super::fields::required_string(&phase_record[0], "failure phase")?;
+    let phase_record = super::super::model::fields::simple_record(&phase_value, "phase", 1)?;
+    let phase = super::super::model::fields::required_string(&phase_record[0], "failure phase")?;
     if !matches!(phase.as_str(), "preflight" | "execute" | "replay" | "validate" | "export" | "verify" | "unpack") {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported failure phase {phase}")));
     }
     let kind_value = crate::codec::value_to_iovalue(&failure[2]);
-    let kind_record = super::super::fields::simple_record(&kind_value, "kind", 1)?;
-    let kind = super::super::fields::required_string(&kind_record[0], "failure kind")?;
+    let kind_record = super::super::model::fields::simple_record(&kind_value, "kind", 1)?;
+    let kind = super::super::model::fields::required_string(&kind_record[0], "failure kind")?;
     if kind.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("failure kind must not be empty"));
     }
     let message_value = crate::codec::value_to_iovalue(&failure[3]);
-    let message_record = super::super::fields::simple_record(&message_value, "message", 1)?;
-    let message = super::super::fields::required_string(&message_record[0], "failure message")?;
-    let diagnostic_values = super::super::fields::required_sequence(&failure[4], "failure diagnostics")?;
+    let message_record = super::super::model::fields::simple_record(&message_value, "message", 1)?;
+    let message = super::super::model::fields::required_string(&message_record[0], "failure message")?;
+    let diagnostic_values = super::super::model::fields::required_sequence(&failure[4], "failure diagnostics")?;
     let mut diagnostics = Vec::with_capacity(diagnostic_values.len());
     for diagnostic in diagnostic_values.iter() {
         diagnostics.push(crate::codec::value_to_iovalue(diagnostic));

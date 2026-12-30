@@ -28,7 +28,7 @@ fn ensure_part(
     chunk_size: usize,
 ) -> crate::failures::Result<(String, bool)> {
     let chunk_ref = crate::blocks::hash_chunk(chunk, chunk_size);
-    let path = crate::blocks::layout::chunk_path(&chunk_ref)?;
+    let path = crate::blocks::tree::layout::chunk_path(&chunk_ref)?;
     if let Some(kind) = root.root().entry_kind_optional(&path)?
         && kind != crate::local_store::MemberKind::File
     {
@@ -38,16 +38,16 @@ fn ensure_part(
         record_dedup_denial(root, &chunk_ref, &error)?;
         return Err(error);
     }
-    let write = crate::blocks::layout::ImmutableWrite {
+    let write = crate::blocks::tree::layout::ImmutableWrite {
         root,
         receipt_root: root,
         path: &path,
         bytes: chunk,
         expected_ref: &chunk_ref,
     };
-    let member = crate::blocks::layout::store_member(&write, |existing| {
+    let member = crate::blocks::tree::layout::store_member(&write, |existing| {
         let verified =
-            crate::blocks::integrity::verify_existing_chunk(existing, &chunk_ref, chunk.len() as u64, chunk_size);
+            crate::blocks::tree::integrity::verify_existing_chunk(existing, &chunk_ref, chunk.len() as u64, chunk_size);
         if let Err(error) = &verified {
             record_dedup_denial(root, &chunk_ref, error)?;
         }
@@ -61,7 +61,7 @@ fn record_dedup_denial(
     chunk_ref: &str,
     error: &crate::failures::Failure,
 ) -> crate::failures::Result<()> {
-    let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
         "dedup-hit",
         None,
         &[chunk_ref.to_string()],
@@ -71,7 +71,7 @@ fn record_dedup_denial(
             ("deny-corrupt-dedup-source", "pass"),
         ],
     );
-    crate::blocks::registry::receipt(root, &receipt_value)
+    crate::blocks::tree::registry::receipt(root, &receipt_value)
 }
 
 pub(super) fn write_put_parts(
@@ -91,7 +91,7 @@ pub(super) fn write_put_parts(
             crate::bounded::push(
                 &mut dedup_refs,
                 chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store dedup chunks",
             )?;
         }
@@ -100,17 +100,17 @@ pub(super) fn write_put_parts(
             crate::blocks::ChunkRef {
                 chunk_ref: chunk_ref.clone(),
                 length: chunk.len() as u64,
-                domain: crate::blocks::integrity::chunk_domain(chunk_size),
+                domain: crate::blocks::tree::integrity::chunk_domain(chunk_size),
                 chunker: crate::blocks::FIXED_V1_CHUNKER.to_string(),
                 transforms: transforms.clone(),
             },
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store chunk refs",
         )?;
         crate::bounded::push(
             &mut values,
-            crate::blocks::wire::encode::chunk_ref_value(&chunk_ref, chunk.len() as u64, chunk_size, transforms),
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::wire::encode::chunk_ref_value(&chunk_ref, chunk.len() as u64, chunk_size, transforms),
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store chunk values",
         )?;
     }
@@ -131,7 +131,7 @@ fn note_reuse(
         return Ok(());
     }
     let dedup_receipt =
-        crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "dedup-hit",
             decision: "pass",
             manifest_ref: Some(manifest_ref),
@@ -145,7 +145,7 @@ fn note_reuse(
                 refs.len() as u64,
             )])],
         });
-    crate::blocks::registry::receipt(root, &dedup_receipt)
+    crate::blocks::tree::registry::receipt(root, &dedup_receipt)
 }
 
 pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<crate::blocks::ChunkPut> {
@@ -155,9 +155,9 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
         dedup_refs,
         dedup_hits,
     } = input.written;
-    let root_ref = crate::blocks::wire::encode::chunk_root_ref(&refs)?;
-    let manifest_value =
-        crate::blocks::wire::encode::manifest_value(&crate::blocks::wire::encode::ChunkManifestValueInput {
+    let root_ref = crate::blocks::tree::wire::encode::chunk_root_ref(&refs)?;
+    let manifest_value = crate::blocks::tree::wire::encode::manifest_value(
+        &crate::blocks::tree::wire::encode::ChunkManifestValueInput {
             object_kind: input.object_kind,
             total_len: input.total_len,
             chunk_size: input.chunk_size_input,
@@ -167,13 +167,14 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
             chunks: &values,
             root_ref: &root_ref,
             evidence_refs: &[],
-        });
+        },
+    );
     let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
-    crate::blocks::layout::write_immutable_bytes(
-        &crate::blocks::layout::ImmutableWrite {
+    crate::blocks::tree::layout::write_immutable_bytes(
+        &crate::blocks::tree::layout::ImmutableWrite {
             root: input.root,
             receipt_root: input.root,
-            path: &crate::blocks::layout::manifest_path(&manifest_ref)?,
+            path: &crate::blocks::tree::layout::manifest_path(&manifest_ref)?,
             bytes: &crate::codec::canonical_bytes(&manifest_value)?,
             expected_ref: &manifest_ref,
         },
@@ -181,7 +182,7 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
     )?;
     let receipt_chunk_refs = refs.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     let receipt_value =
-        crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "manifest-create",
             decision: "pass",
             manifest_ref: Some(&manifest_ref),
@@ -203,7 +204,7 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
                 crate::codec::record("dedup-hits", vec![crate::codec::u64_value(dedup_hits as u64)]),
             ],
         });
-    crate::blocks::registry::update::index_put(input.root, &manifest_value, &refs, &receipt_value)?;
+    crate::blocks::tree::registry::update::index_put(input.root, &manifest_value, &refs, &receipt_value)?;
     note_reuse(input.root, &manifest_ref, &dedup_refs)?;
     Ok(crate::blocks::ChunkPut {
         manifest_ref,

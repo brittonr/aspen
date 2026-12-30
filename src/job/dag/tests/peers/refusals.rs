@@ -192,20 +192,25 @@ fn assert_stale_sync(fixture: &WorkerFixture) {
 }
 
 fn assert_target_mismatch(fixture: &WorkerFixture) {
-    let envelope = crate::meshspace::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
-        from_peer: "peer:a".to_string(),
-        from_actor: "source-worker".to_string(),
-        to_peer: "peer:c".to_string(),
-        topic: "molten.job.worker".to_string(),
-        operation: crate::meshspace::Operation::Message,
-        payload: fixture.worker_request.clone(),
-        content_refs: Vec::new(),
-        capability_refs: vec![fixture.context_ref.clone()],
-        evidence_refs: fixture.evidence_refs.clone(),
-    })
-    .expect("target mismatch envelope");
-    crate::meshspace::incoming_publish_fixture(&fixture.root.join("target-mismatch-transport"), &envelope, "peer:a")
-        .expect("publish mismatch");
+    let envelope =
+        crate::meshspace::dataspace::wire::build::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
+            from_peer: "peer:a".to_string(),
+            from_actor: "source-worker".to_string(),
+            to_peer: "peer:c".to_string(),
+            topic: "molten.job.worker".to_string(),
+            operation: crate::meshspace::Operation::Message,
+            payload: fixture.worker_request.clone(),
+            content_refs: Vec::new(),
+            capability_refs: vec![fixture.context_ref.clone()],
+            evidence_refs: fixture.evidence_refs.clone(),
+        })
+        .expect("target mismatch envelope");
+    crate::meshspace::dataspace::ingress::publish::incoming_publish_fixture(
+        &fixture.root.join("target-mismatch-transport"),
+        &envelope,
+        "peer:a",
+    )
+    .expect("publish mismatch");
     let delivery = crate::meshspace::deliver_local_gossip(
         &fixture.root.join("target-mismatch-transport"),
         "molten.job.worker",

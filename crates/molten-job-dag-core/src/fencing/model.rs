@@ -1,16 +1,5 @@
 //! Fence token, ownership phase, claim record, and error types for fenced job DAG claims.
 
-use alloc::string::String;
-use alloc::vec;
-
-use molten_preserves_core::build::optional_ref_value;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::build::u64_value;
-use molten_preserves_core::model::PackedValue;
-
-use super::JOB_FENCED_CLAIM_SCHEMA;
-
 /// Strictly monotonic Raft fencing token guarding job ownership transitions.
 #[derive(Debug)]
 #[derive(Clone)]
@@ -33,11 +22,11 @@ impl JobFenceToken {
         sequence: 0,
     };
 
-    pub fn to_packed_value(self) -> PackedValue {
-        record("job-fence-token-v1", vec![
-            u64_value(self.term),
-            u64_value(self.log_index),
-            u64_value(self.sequence),
+    pub fn to_packed_value(self) -> molten_preserves_core::model::PackedValue {
+        molten_preserves_core::build::record("job-fence-token-v1", alloc::vec![
+            molten_preserves_core::build::u64_value(self.term),
+            molten_preserves_core::build::u64_value(self.log_index),
+            molten_preserves_core::build::u64_value(self.sequence),
         ])
     }
 }
@@ -83,30 +72,44 @@ impl JobOwnershipPhase {
 #[derive(PartialEq)]
 #[derive(Eq)]
 pub struct FencedJobClaim {
-    pub job_ref: String,
-    pub owner_node: Option<String>,
-    pub worker_session: Option<String>,
+    pub job_ref: alloc::string::String,
+    pub owner_node: Option<alloc::string::String>,
+    pub worker_session: Option<alloc::string::String>,
     pub fence: JobFenceToken,
     pub lease_until_tick: u64,
     pub phase: JobOwnershipPhase,
     pub attempt: u64,
-    pub last_receipt_ref: Option<String>,
-    pub last_diagnostic: Option<String>,
+    pub last_receipt_ref: Option<alloc::string::String>,
+    pub last_diagnostic: Option<alloc::string::String>,
 }
 
 impl FencedJobClaim {
     /// Canonical packed Preserves representation for evidence and receipt binding.
-    pub fn to_packed_value(&self) -> PackedValue {
-        record("job-fenced-claim-v1", vec![
-            string(JOB_FENCED_CLAIM_SCHEMA),
-            record("job", vec![string(&self.job_ref)]),
-            record("owner-node", vec![optional_ref_value(self.owner_node.as_deref())]),
-            record("worker-session", vec![optional_ref_value(self.worker_session.as_deref())]),
-            record("fence", vec![self.fence.to_packed_value()]),
-            record("lease-until-tick", vec![u64_value(self.lease_until_tick)]),
-            record("phase", vec![string(self.phase.as_str())]),
-            record("attempt", vec![u64_value(self.attempt)]),
-            record("receipt", vec![optional_ref_value(self.last_receipt_ref.as_deref())]),
+    pub fn to_packed_value(&self) -> molten_preserves_core::model::PackedValue {
+        molten_preserves_core::build::record("job-fenced-claim-v1", alloc::vec![
+            molten_preserves_core::build::string(super::JOB_FENCED_CLAIM_SCHEMA),
+            molten_preserves_core::build::record("job", alloc::vec![molten_preserves_core::build::string(
+                &self.job_ref
+            )]),
+            molten_preserves_core::build::record("owner-node", alloc::vec![
+                molten_preserves_core::build::optional_ref_value(self.owner_node.as_deref())
+            ]),
+            molten_preserves_core::build::record("worker-session", alloc::vec![
+                molten_preserves_core::build::optional_ref_value(self.worker_session.as_deref())
+            ]),
+            molten_preserves_core::build::record("fence", alloc::vec![self.fence.to_packed_value()]),
+            molten_preserves_core::build::record("lease-until-tick", alloc::vec![
+                molten_preserves_core::build::u64_value(self.lease_until_tick)
+            ]),
+            molten_preserves_core::build::record("phase", alloc::vec![molten_preserves_core::build::string(
+                self.phase.as_str()
+            )]),
+            molten_preserves_core::build::record("attempt", alloc::vec![molten_preserves_core::build::u64_value(
+                self.attempt
+            )]),
+            molten_preserves_core::build::record("receipt", alloc::vec![
+                molten_preserves_core::build::optional_ref_value(self.last_receipt_ref.as_deref())
+            ]),
         ])
     }
 }
@@ -118,10 +121,10 @@ impl FencedJobClaim {
 #[derive(Eq)]
 pub enum JobFenceError {
     EmptyField(&'static str),
-    JobAlreadyRegistered(String),
-    JobNotFound(String),
+    JobAlreadyRegistered(alloc::string::String),
+    JobNotFound(alloc::string::String),
     JobTerminal {
-        job_ref: String,
+        job_ref: alloc::string::String,
         phase: JobOwnershipPhase,
     },
     TickRegression {
@@ -129,28 +132,28 @@ pub enum JobFenceError {
         presented_tick: u64,
     },
     StaleFenceToken {
-        job_ref: String,
+        job_ref: alloc::string::String,
         high_water: JobFenceToken,
         presented: JobFenceToken,
     },
     AlreadyHeld {
-        job_ref: String,
-        holder_node: String,
+        job_ref: alloc::string::String,
+        holder_node: alloc::string::String,
         lease_until_tick: u64,
     },
-    NotClaimed(String),
+    NotClaimed(alloc::string::String),
     OwnerMismatch {
-        job_ref: String,
-        expected: String,
-        presented: String,
+        job_ref: alloc::string::String,
+        expected: alloc::string::String,
+        presented: alloc::string::String,
     },
     LeaseExpired {
-        job_ref: String,
+        job_ref: alloc::string::String,
         lease_until_tick: u64,
         now_tick: u64,
     },
     InvalidPhaseTransition {
-        job_ref: String,
+        job_ref: alloc::string::String,
         from: JobOwnershipPhase,
         to: JobOwnershipPhase,
     },

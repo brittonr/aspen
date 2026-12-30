@@ -103,7 +103,7 @@ impl Application {
             return Err(denied(Denial::Domain));
         }
         let value = self.materialize_command(&command.command_ref)?;
-        let (request, decisions) = command::parse_proposal(&value)?;
+        let (request, decisions) = super::super::codec::command::parse_proposal(&value)?;
         if request.reference.as_str() != command.request_ref {
             return Err(denied(Denial::Domain));
         }

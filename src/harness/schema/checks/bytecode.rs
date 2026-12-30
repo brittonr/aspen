@@ -15,13 +15,14 @@ pub(in super::super) fn validate_wasm_execution_evidence(
     input: &WasmExecutionEvidenceInput<'_>,
 ) -> crate::failures::Result<()> {
     let actor = input.step.primary_actor();
-    let decl = super::super::intake::actor_decl_for_primary_actor(input.suite, actor)?;
+    let decl = super::super::model::intake::actor_decl_for_primary_actor(input.suite, actor)?;
     if decl.kind != super::super::model::ActorKind::Wasm {
         return Ok(());
     }
     if !input.decision.is_allowed() {
         if input.runtime_events.iter().any(|event| {
-            super::super::tape::event_boundary(event) == super::super::observed::EventBoundary::WasmExecution
+            super::super::trace::tape::event_boundary(event)
+                == super::super::model::observed::EventBoundary::WasmExecution
         }) {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "denied Wasm step at observation {} must not carry Wasm execution evidence",
@@ -56,14 +57,14 @@ fn validate_wasm_execution_receipt(
         )));
     }
     let receipt = &receipt_value;
-    let schema = super::super::fields::required_string(&receipt[0], "Wasm execution receipt schema")?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "Wasm execution receipt schema")?;
     if schema != crate::codec::RUNTIME_WASM_EXECUTION_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm execution receipt schema {schema}; expected {}",
             crate::codec::RUNTIME_WASM_EXECUTION_RECEIPT_SCHEMA
         )));
     }
-    let actor_id = super::super::fields::required_record_string(&receipt[1], "actor", "Wasm execution actor")?;
+    let actor_id = super::super::model::fields::required_record_string(&receipt[1], "actor", "Wasm execution actor")?;
     if actor_id != actor.id {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution actor mismatch at observation {position}: got {actor_id}, expected {}",
@@ -80,16 +81,16 @@ fn validate_wasm_execution_receipt(
         )));
     };
     let module_ref =
-        super::super::fields::required_record_hash(&receipt[2], "module-ref", "Wasm execution module ref")?;
-    if module_ref != super::super::introspect::wasm_module_ref(config)? {
+        super::super::model::fields::required_record_hash(&receipt[2], "module-ref", "Wasm execution module ref")?;
+    if module_ref != super::super::executors::introspect::wasm_module_ref(config)? {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution module ref mismatch for actor {} at observation {position}",
             actor.id
         )));
     }
     let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string();
-    let expected_export = super::super::introspect::wasm_executor_export_name(&operation);
-    let export = super::super::fields::required_record_string(&receipt[3], "export", "Wasm execution export")?;
+    let expected_export = super::super::executors::introspect::wasm_executor_export_name(&operation);
+    let export = super::super::model::fields::required_record_string(&receipt[3], "export", "Wasm execution export")?;
     if export != expected_export {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution export mismatch for actor {} at observation {position}",
@@ -97,15 +98,18 @@ fn validate_wasm_execution_receipt(
         )));
     }
     let receipt_operation =
-        super::super::fields::required_record_string(&receipt[4], "operation", "Wasm execution operation")?;
+        super::super::model::fields::required_record_string(&receipt[4], "operation", "Wasm execution operation")?;
     if receipt_operation != operation {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution operation mismatch for actor {} at observation {position}",
             actor.id
         )));
     }
-    let hostcalls =
-        super::super::fields::required_record_string_sequence(&receipt[5], "hostcalls", "Wasm execution hostcalls")?;
+    let hostcalls = super::super::model::fields::required_record_string_sequence(
+        &receipt[5],
+        "hostcalls",
+        "Wasm execution hostcalls",
+    )?;
     if hostcalls != vec![operation] {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution hostcalls mismatch for actor {} at observation {position}",
@@ -113,7 +117,7 @@ fn validate_wasm_execution_receipt(
         )));
     }
     let checks_index = wasm_execution_checks_index(actor, position, actor_input, receipt, arity)?;
-    let checks = super::super::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
+    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
     require_wasm_execution_checks(&checks, arity)
 }
 
@@ -137,15 +141,15 @@ fn validate_wasm_execution_resources(
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<()> {
     let fuel_value = crate::codec::value_to_iovalue(&receipt[6]);
-    let fuel = super::super::fields::simple_record(&fuel_value, "fuel", 2)?;
-    let fuel_limit = super::super::fields::required_u64(&fuel[0], "Wasm execution fuel limit")?;
-    let fuel_remaining = super::super::fields::required_u64(&fuel[1], "Wasm execution fuel remaining")?;
+    let fuel = super::super::model::fields::simple_record(&fuel_value, "fuel", 2)?;
+    let fuel_limit = super::super::model::fields::required_u64(&fuel[0], "Wasm execution fuel limit")?;
+    let fuel_remaining = super::super::model::fields::required_u64(&fuel[1], "Wasm execution fuel remaining")?;
     if fuel_remaining > fuel_limit {
         return Err(crate::failures::Failure::invalid_harness("Wasm execution remaining fuel exceeds limit"));
     }
     let memory_value = crate::codec::value_to_iovalue(&receipt[7]);
-    let memory = super::super::fields::simple_record(&memory_value, "memory-limit", 1)?;
-    super::super::fields::required_u64(&memory[0], "Wasm execution memory limit")?;
+    let memory = super::super::model::fields::simple_record(&memory_value, "memory-limit", 1)?;
+    super::super::model::fields::required_u64(&memory[0], "Wasm execution memory limit")?;
     Ok(())
 }
 
@@ -155,14 +159,15 @@ fn validate_wasm_abi_fields(
     actor_input: &preserves::IOValue,
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<()> {
-    let abi = super::super::fields::required_record_string(&receipt[8], "abi", "Wasm execution ABI schema")?;
+    let abi = super::super::model::fields::required_record_string(&receipt[8], "abi", "Wasm execution ABI schema")?;
     if abi != crate::codec::RUNTIME_WASM_ABI_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm execution ABI schema {abi}; expected {}",
             crate::codec::RUNTIME_WASM_ABI_SCHEMA
         )));
     }
-    let input_ref = super::super::fields::required_record_hash(&receipt[9], "input-ref", "Wasm execution input ref")?;
+    let input_ref =
+        super::super::model::fields::required_record_hash(&receipt[9], "input-ref", "Wasm execution input ref")?;
     let expected_input_ref = crate::codec::canonical_hash(actor_input)?;
     if input_ref != expected_input_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -170,9 +175,12 @@ fn validate_wasm_abi_fields(
             actor.id
         )));
     }
-    super::super::fields::required_record_hash(&receipt[10], "output-ref", "Wasm execution output ref")?;
-    let output_bytes =
-        super::super::fields::required_record_u64(&receipt[11], "output-bytes", "Wasm execution output byte count")?;
+    super::super::model::fields::required_record_hash(&receipt[10], "output-ref", "Wasm execution output ref")?;
+    let output_bytes = super::super::model::fields::required_record_u64(
+        &receipt[11],
+        "output-bytes",
+        "Wasm execution output byte count",
+    )?;
     if output_bytes > WASM_ABI_MAX_OUTPUT_BYTES_FOR_VALIDATION {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution output byte count exceeds molten.wasm.abi.v1 limit for actor {} at observation {position}",
@@ -184,15 +192,15 @@ fn validate_wasm_abi_fields(
 
 fn require_wasm_execution_checks(checks: &[String], arity: usize) -> crate::failures::Result<()> {
     if arity == 13 {
-        super::super::clearance::require_executor_preflight_check(checks, "preserves-abi-v1")?;
-        super::super::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
-        super::super::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
-        super::super::clearance::require_executor_preflight_check(checks, "guest-memory-bounds")?;
+        super::super::preflight::clearance::require_executor_preflight_check(checks, "preserves-abi-v1")?;
+        super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
+        super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
+        super::super::preflight::clearance::require_executor_preflight_check(checks, "guest-memory-bounds")?;
     }
-    super::super::clearance::require_executor_preflight_check(checks, "wasmtime-instantiated")?;
-    super::super::clearance::require_executor_preflight_check(checks, "no-wasi")?;
-    super::super::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
-    super::super::clearance::require_executor_preflight_check(checks, "memory-bounded")?;
-    super::super::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
+    super::super::preflight::clearance::require_executor_preflight_check(checks, "wasmtime-instantiated")?;
+    super::super::preflight::clearance::require_executor_preflight_check(checks, "no-wasi")?;
+    super::super::preflight::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
+    super::super::preflight::clearance::require_executor_preflight_check(checks, "memory-bounded")?;
+    super::super::preflight::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
     Ok(())
 }

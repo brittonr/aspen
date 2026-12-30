@@ -5,13 +5,6 @@
 //! or relay URLs outside C1's per-recipient-scope `EncryptedSignedHintLookup`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use std::time::Duration;
-use std::time::Instant;
-
-use bytes::Bytes;
-use iroh_gossip::proto::Scope;
-use iroh_gossip::proto::topic;
-
 use super::frame::*;
 
 /// Exact wire ALPN constant for Aspen-scoped `/iroh-gossip/1`.
@@ -40,11 +33,11 @@ pub struct PeerDataSuppressionStats {
 pub enum GossipOutboundAction {
     SendWireMessage {
         to: GossipPeerKey,
-        message: topic::Message<GossipPeerKey>,
+        message: iroh_gossip::proto::topic::Message<GossipPeerKey>,
     },
     ScheduleTimer {
-        delay: Duration,
-        timer: topic::Timer<GossipPeerKey>,
+        delay: std::time::Duration,
+        timer: iroh_gossip::proto::topic::Timer<GossipPeerKey>,
     },
     DisconnectPeer(GossipPeerKey),
     NeighborUp(GossipPeerKey),
@@ -60,13 +53,18 @@ pub enum GossipOutboundAction {
 pub enum GossipInboundAction {
     RecvWireMessage {
         from: GossipPeerKey,
-        message: topic::Message<GossipPeerKey>,
+        message: iroh_gossip::proto::topic::Message<GossipPeerKey>,
     },
-    TimerExpired(topic::Timer<GossipPeerKey>),
+    TimerExpired(iroh_gossip::proto::topic::Timer<GossipPeerKey>),
     PeerDisconnected(GossipPeerKey),
 }
 
-type TopicStepFn = Box<dyn FnMut(topic::InEvent<GossipPeerKey>, Instant) -> Vec<topic::OutEvent<GossipPeerKey>>>;
+type TopicStepFn = Box<
+    dyn FnMut(
+        iroh_gossip::proto::topic::InEvent<GossipPeerKey>,
+        std::time::Instant,
+    ) -> Vec<iroh_gossip::proto::topic::OutEvent<GossipPeerKey>>,
+>;
 
 /// Aspen-scoped `/iroh-gossip/1` protocol driver wrapping `iroh_gossip::proto::topic::State` with
 /// `me_data: None` and unconditional `OutEvent::PeerData` suppression.
@@ -85,7 +83,7 @@ impl std::fmt::Debug for AspenGossipDriver {
 impl AspenGossipDriver {
     /// Creates an Aspen-scoped gossip driver with `me_data: None` (zero peer address data).
     pub fn new(me: GossipPeerKey) -> Self {
-        let config = topic::Config {
+        let config = iroh_gossip::proto::topic::Config {
             membership: iroh_gossip::proto::HyparviewConfig {
                 active_view_capacity: 5,
                 passive_view_capacity: 30,
@@ -94,21 +92,21 @@ impl AspenGossipDriver {
                 shuffle_random_walk_length: iroh_gossip::proto::Ttl(6),
                 shuffle_active_view_count: 3,
                 shuffle_passive_view_count: 4,
-                shuffle_interval: Duration::from_secs(60),
-                neighbor_request_timeout: Duration::from_secs(3),
+                shuffle_interval: std::time::Duration::from_secs(60),
+                neighbor_request_timeout: std::time::Duration::from_secs(3),
             },
             broadcast: iroh_gossip::proto::PlumtreeConfig {
-                graft_timeout_1: Duration::from_millis(80),
-                graft_timeout_2: Duration::from_millis(40),
-                dispatch_timeout: Duration::from_millis(5),
+                graft_timeout_1: std::time::Duration::from_millis(80),
+                graft_timeout_2: std::time::Duration::from_millis(40),
+                dispatch_timeout: std::time::Duration::from_millis(5),
                 optimization_threshold: iroh_gossip::proto::Round::from(7),
-                message_cache_retention: Duration::from_secs(30),
-                message_id_retention: Duration::from_secs(90),
-                cache_evict_interval: Duration::from_secs(1),
+                message_cache_retention: std::time::Duration::from_secs(30),
+                message_id_retention: std::time::Duration::from_secs(90),
+                cache_evict_interval: std::time::Duration::from_secs(1),
             },
             max_message_size: MAX_FEDERATED_FRAME_BYTES.saturating_add(1_024),
         };
-        let mut topic_state = topic::State::new(me, None, config);
+        let mut topic_state = iroh_gossip::proto::topic::State::new(me, None, config);
         let step_topic: TopicStepFn = Box::new(move |input, now| topic_state.handle(input, now.into()).collect());
         Self {
             me,
@@ -131,19 +129,22 @@ impl AspenGossipDriver {
 
     /// Joins the federated dataspace gossip swarm with bootstrap peer keys (never exchanging
     /// plaintext `EndpointAddr` or relay URLs in `PeerData`).
-    pub fn join(&mut self, peers: Vec<GossipPeerKey>, now: Instant) -> Vec<GossipOutboundAction> {
-        self.drive(topic::InEvent::Command(topic::Command::Join(peers)), now)
+    pub fn join(&mut self, peers: Vec<GossipPeerKey>, now: std::time::Instant) -> Vec<GossipOutboundAction> {
+        self.drive(iroh_gossip::proto::topic::InEvent::Command(iroh_gossip::proto::topic::Command::Join(peers)), now)
     }
 
     /// Broadcasts an encoded [`FederatedGossipFrame`] across the PlumTree gossip overlay.
     pub fn broadcast_frame(
         &mut self,
         frame: &FederatedGossipFrame,
-        now: Instant,
+        now: std::time::Instant,
     ) -> Result<Vec<GossipOutboundAction>, FederatedShellError> {
         let payload = encode_frame(frame)?;
-        let cmd = topic::Command::Broadcast(Bytes::from(payload), Scope::Swarm);
-        Ok(self.drive(topic::InEvent::Command(cmd), now))
+        let cmd = iroh_gossip::proto::topic::Command::Broadcast(
+            bytes::Bytes::from(payload),
+            iroh_gossip::proto::Scope::Swarm,
+        );
+        Ok(self.drive(iroh_gossip::proto::topic::InEvent::Command(cmd), now))
     }
 
     /// Explicitly rejects any attempt to inject plaintext `PeerData` (addresses or relay URLs)
@@ -158,16 +159,22 @@ impl AspenGossipDriver {
     }
 
     /// Injects one inbound wire message, timer firing, or disconnect into `iroh_gossip::proto`.
-    pub fn handle_inbound(&mut self, event: GossipInboundAction, now: Instant) -> Vec<GossipOutboundAction> {
+    pub fn handle_inbound(&mut self, event: GossipInboundAction, now: std::time::Instant) -> Vec<GossipOutboundAction> {
         let proto_in = match event {
-            GossipInboundAction::RecvWireMessage { from, message } => topic::InEvent::RecvMessage(from, message),
-            GossipInboundAction::TimerExpired(timer) => topic::InEvent::TimerExpired(timer),
-            GossipInboundAction::PeerDisconnected(peer) => topic::InEvent::PeerDisconnected(peer),
+            GossipInboundAction::RecvWireMessage { from, message } => {
+                iroh_gossip::proto::topic::InEvent::RecvMessage(from, message)
+            }
+            GossipInboundAction::TimerExpired(timer) => iroh_gossip::proto::topic::InEvent::TimerExpired(timer),
+            GossipInboundAction::PeerDisconnected(peer) => iroh_gossip::proto::topic::InEvent::PeerDisconnected(peer),
         };
         self.drive(proto_in, now)
     }
 
-    fn drive(&mut self, input: topic::InEvent<GossipPeerKey>, now: Instant) -> Vec<GossipOutboundAction> {
+    fn drive(
+        &mut self,
+        input: iroh_gossip::proto::topic::InEvent<GossipPeerKey>,
+        now: std::time::Instant,
+    ) -> Vec<GossipOutboundAction> {
         const MAX_GOSSIP_STEP_ACTIONS: usize = 4_096;
         let mut actions = Vec::with_capacity(16);
         for out in (self.step_topic)(input, now) {
@@ -175,29 +182,35 @@ impl AspenGossipDriver {
                 break;
             }
             match out {
-                topic::OutEvent::SendMessage(to, message) => {
+                iroh_gossip::proto::topic::OutEvent::SendMessage(to, message) => {
                     self.stats.outbound_messages_emitted = self.stats.outbound_messages_emitted.saturating_add(1);
                     actions.push(GossipOutboundAction::SendWireMessage { to, message });
                 }
-                topic::OutEvent::ScheduleTimer(delay, timer) => {
+                iroh_gossip::proto::topic::OutEvent::ScheduleTimer(delay, timer) => {
                     actions.push(GossipOutboundAction::ScheduleTimer { delay, timer });
                 }
-                topic::OutEvent::DisconnectPeer(peer) => {
+                iroh_gossip::proto::topic::OutEvent::DisconnectPeer(peer) => {
                     actions.push(GossipOutboundAction::DisconnectPeer(peer));
                 }
-                topic::OutEvent::PeerData(_peer, _data) => {
+                iroh_gossip::proto::topic::OutEvent::PeerData(_peer, _data) => {
                     // Strictly suppress all inbound PeerData so gossip can NEVER feed plaintext
                     // addresses or relay URLs into address lookup.
                     self.stats.suppressed_inbound_peer_data_events =
                         self.stats.suppressed_inbound_peer_data_events.saturating_add(1);
                 }
-                topic::OutEvent::EmitEvent(ev) => match ev {
-                    topic::Event::NeighborUp(peer) => actions.push(GossipOutboundAction::NeighborUp(peer)),
-                    topic::Event::NeighborDown(peer) => actions.push(GossipOutboundAction::NeighborDown(peer)),
-                    topic::Event::Received(msg) => actions.push(GossipOutboundAction::DeliverFrame {
-                        delivered_from: msg.delivered_from,
-                        payload_bytes: msg.content.to_vec(),
-                    }),
+                iroh_gossip::proto::topic::OutEvent::EmitEvent(ev) => match ev {
+                    iroh_gossip::proto::topic::Event::NeighborUp(peer) => {
+                        actions.push(GossipOutboundAction::NeighborUp(peer))
+                    }
+                    iroh_gossip::proto::topic::Event::NeighborDown(peer) => {
+                        actions.push(GossipOutboundAction::NeighborDown(peer))
+                    }
+                    iroh_gossip::proto::topic::Event::Received(msg) => {
+                        actions.push(GossipOutboundAction::DeliverFrame {
+                            delivered_from: msg.delivered_from,
+                            payload_bytes: msg.content.to_vec(),
+                        })
+                    }
                     _ => {}
                 },
                 _ => {}

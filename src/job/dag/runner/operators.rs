@@ -46,7 +46,7 @@ impl NodeState for super::super::JobRunOptions<'_> {
         node: &super::super::JobNode,
         effects: &mut impl crate::bounded::VecSink<String>,
     ) -> super::super::Result<Vec<super::super::IoValue>> {
-        super::super::ingest::execute_source(node, self, effects)
+        super::super::runner::ingest::execute_source(node, self, effects)
     }
 
     fn materialize(
@@ -55,18 +55,18 @@ impl NodeState for super::super::JobRunOptions<'_> {
         inputs: &[super::super::IoValue],
         effects: &mut impl crate::bounded::VecSink<String>,
     ) -> super::super::Result<Vec<super::super::IoValue>> {
-        super::super::emit::execute_materialize(node, inputs, self, effects)
+        super::super::runner::emit::execute_materialize(node, inputs, self, effects)
     }
 }
 
-impl NodeState for super::super::pipeline::CapabilityJobRunOptions<'_> {
+impl NodeState for super::super::runner::pipeline::CapabilityJobRunOptions<'_> {
     const CHECKS: &'static [(&'static str, &'static str)] = CAPABILITY_STAGE_CHECKS;
     fn source(
         &self,
         node: &super::super::JobNode,
         effects: &mut impl crate::bounded::VecSink<String>,
     ) -> super::super::Result<Vec<super::super::IoValue>> {
-        super::super::ingest::execute_source_with_capabilities(node, self, effects)
+        super::super::runner::ingest::execute_source_with_capabilities(node, self, effects)
     }
 
     fn materialize(
@@ -75,7 +75,7 @@ impl NodeState for super::super::pipeline::CapabilityJobRunOptions<'_> {
         inputs: &[super::super::IoValue],
         effects: &mut impl crate::bounded::VecSink<String>,
     ) -> super::super::Result<Vec<super::super::IoValue>> {
-        super::super::emit::execute_materialize_with_capabilities(node, inputs, self, effects)
+        super::super::runner::emit::execute_materialize_with_capabilities(node, inputs, self, effects)
     }
 }
 
@@ -94,7 +94,7 @@ pub(in super::super) fn execute_stage_with_capabilities(
     request: &super::super::JobOutputRequest,
     node: &super::super::JobNode,
     inputs: &[super::super::IoValue],
-    options: &super::super::pipeline::CapabilityJobRunOptions<'_>,
+    options: &super::super::runner::pipeline::CapabilityJobRunOptions<'_>,
 ) -> super::super::Result<super::super::JobStageRun> {
     execute_in(dag, request, node, inputs, options)
 }
@@ -108,27 +108,28 @@ fn execute_in<S: NodeState>(
 ) -> super::super::Result<super::super::JobStageRun> {
     let mut effects = Vec::new();
     let output_values = stage_outputs(dag, node, inputs, state, &mut effects)?;
-    let output_refs = super::super::caching::refs_for_values(&output_values)?;
+    let output_refs = super::super::runner::caching::refs_for_values(&output_values)?;
     let operation = if node.kind == "materialize" {
         "materialize"
     } else {
         "stage"
     };
-    let receipt_value = super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
-        operation,
-        decision: "pass",
-        job_ref: Some(&dag.job_ref),
-        request_ref: Some(&request.request_ref),
-        stage_id: Some(&node.id),
-        input_refs: &super::super::caching::refs_for_values(inputs)?,
-        output_refs: &output_refs,
-        cache_ref: None,
-        effect_refs: &effects,
-        policy_refs: &super::super::topology::combined_policy_refs(dag, request, Some(node)),
-        evidence_refs: &node.evidence_refs,
-        diagnostics: &[],
-        checks: S::CHECKS,
-    })?;
+    let receipt_value =
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+            operation,
+            decision: "pass",
+            job_ref: Some(&dag.job_ref),
+            request_ref: Some(&request.request_ref),
+            stage_id: Some(&node.id),
+            input_refs: &super::super::runner::caching::refs_for_values(inputs)?,
+            output_refs: &output_refs,
+            cache_ref: None,
+            effect_refs: &effects,
+            policy_refs: &super::super::facade::topology::combined_policy_refs(dag, request, Some(node)),
+            evidence_refs: &node.evidence_refs,
+            diagnostics: &[],
+            checks: S::CHECKS,
+        })?;
     Ok(super::super::JobStageRun {
         node_id: node.id.clone(),
         output_values,
@@ -145,7 +146,7 @@ fn stage_outputs(
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::execute_selected_stage(node, inputs);
+        return super::super::selected_routing::execute_selected_stage(node, inputs);
     }
     match node.kind.as_str() {
         "source" => state.source(node, effects),
@@ -158,19 +159,19 @@ fn stage_outputs(
 }
 
 fn validated_name(value: &super::super::Value<super::super::IoValue>) -> super::super::Result<String> {
-    let name = super::super::fields::required_string(value, "stage operation")?;
-    molten_job_dag_core::graph::validate_stage_operation(&name).map_err(super::super::convert::denied)?;
+    let name = super::super::bridge::fields::required_string(value, "stage operation")?;
+    molten_job_dag_core::graph::validate_stage_operation(&name).map_err(super::super::bridge::convert::denied)?;
     Ok(name)
 }
 
 /// The `<op name argument>` or `<op name>` operation of a stage config.
 pub(in super::super) fn stage_operation(config: &super::super::IoValue) -> super::super::Result<StageOperation> {
-    if let Ok(fields) = super::super::fields::simple_record(config, "op", 2) {
+    if let Ok(fields) = super::super::bridge::fields::simple_record(config, "op", 2) {
         let name = validated_name(&fields[0])?;
         let argument = Some(crate::codec::value_to_iovalue(&fields[1]));
         return Ok(StageOperation { name, argument });
     }
-    let fields = super::super::fields::simple_record(config, "op", 1)?;
+    let fields = super::super::bridge::fields::simple_record(config, "op", 1)?;
     let name = validated_name(&fields[0])?;
     Ok(StageOperation { name, argument: None })
 }
@@ -190,17 +191,17 @@ fn execute_map(
     inputs: &[super::super::IoValue],
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let op = stage_operation(&node.config)?;
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         inputs.len(),
-        super::super::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
         "map input values",
     )?;
     let mut output = Vec::with_capacity(inputs.len());
     for value in inputs {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut output,
             apply_map_op(&op, value)?,
-            super::super::fields::MAX_JOB_STAGE_VALUES,
+            super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
             "map output values",
         )?;
     }
@@ -255,10 +256,10 @@ fn execute_filter(
     let mut output = Vec::new();
     for value in inputs {
         if apply_filter_op(&op, value)? {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 &mut output,
                 value.clone(),
-                super::super::fields::MAX_JOB_STAGE_VALUES,
+                super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
                 "filter output values",
             )?;
         }
@@ -273,7 +274,7 @@ fn execute_reduce(
     let op = stage_operation(&node.config)?;
     match op.name.as_str() {
         "count" => {
-            let count = super::super::fields::usize_to_u64(inputs.len(), "count reducer input count")?;
+            let count = super::super::bridge::fields::usize_to_u64(inputs.len(), "count reducer input count")?;
             Ok(vec![crate::codec::u64_value(count)])
         }
         "sum-u64" | "sum-integers" => sum_u64(inputs),
@@ -286,7 +287,7 @@ fn sum_u64(inputs: &[super::super::IoValue]) -> super::super::Result<Vec<super::
     let mut sum = 0_u64;
     for value in inputs {
         sum = sum
-            .checked_add(super::super::fields::required_u64_value(value, "sum-u64 input")?)
+            .checked_add(super::super::bridge::fields::required_u64_value(value, "sum-u64 input")?)
             .ok_or_else(|| super::super::MoltenError::invalid_harness("sum-u64 reducer overflowed u64"))?;
     }
     Ok(vec![crate::codec::u64_value(sum)])
@@ -299,10 +300,10 @@ fn concat_lists(inputs: &[super::super::IoValue]) -> super::super::Result<Vec<su
             return Err(super::super::MoltenError::invalid_harness("concat-lists reducer requires sequence inputs"));
         };
         for item in items.iter() {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 &mut values,
                 crate::codec::value_to_iovalue(item),
-                super::super::fields::MAX_JOB_STAGE_VALUES,
+                super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
                 "concat-list output values",
             )?;
         }

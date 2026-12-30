@@ -61,7 +61,7 @@ pub fn run_job_dag(dag: &super::super::JobDag, options: &JobRunOptions<'_>) -> s
         stage: |request: &super::super::JobOutputRequest,
                 node: &super::super::JobNode,
                 inputs: &[super::super::IoValue]| {
-            super::super::caching::run_stage_with_cache(dag, request, node, inputs, options)
+            super::super::runner::caching::run_stage_with_cache(dag, request, node, inputs, options)
         },
     })
 }
@@ -76,7 +76,7 @@ pub(in super::super) fn run_job_dag_with_capabilities(
         stage: |request: &super::super::JobOutputRequest,
                 node: &super::super::JobNode,
                 inputs: &[super::super::IoValue]| {
-            super::super::operators::execute_stage_with_capabilities(dag, request, node, inputs, options)
+            super::super::runner::operators::execute_stage_with_capabilities(dag, request, node, inputs, options)
         },
     })
 }
@@ -87,13 +87,21 @@ where F: FnMut(
         &super::super::JobNode,
         &[super::super::IoValue],
     ) -> super::super::Result<JobStageRun> {
-    super::super::validate_selected_current(dag)?;
-    let request = super::super::framing::request_for_dag(dag, mode.output_request)?;
-    super::super::fields::ensure_count_at_most(dag.nodes.len(), super::super::fields::MAX_JOB_NODES, "job run nodes")?;
-    super::super::fields::ensure_count_at_most(dag.edges.len(), super::super::fields::MAX_JOB_EDGES, "job run edges")?;
-    let plan = super::super::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
+    super::super::selected_routing::validate_selected_current(dag)?;
+    let request = super::super::analysis::framing::request_for_dag(dag, mode.output_request)?;
+    super::super::bridge::fields::ensure_count_at_most(
+        dag.nodes.len(),
+        super::super::bridge::fields::MAX_JOB_NODES,
+        "job run nodes",
+    )?;
+    super::super::bridge::fields::ensure_count_at_most(
+        dag.edges.len(),
+        super::super::bridge::fields::MAX_JOB_EDGES,
+        "job run edges",
+    )?;
+    let plan = super::super::facade::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
     let stages = run_stages(dag, &request, &plan, &mut mode)?;
-    let finish = super::super::completion::complete_run(super::super::completion::CompleteInput {
+    let finish = super::super::runner::completion::complete_run(super::super::runner::completion::CompleteInput {
         dag,
         request: &request,
         plan: &plan,
@@ -117,7 +125,7 @@ where F: FnMut(
 fn run_stages<F>(
     dag: &super::super::JobDag,
     request: &super::super::JobOutputRequest,
-    plan: &super::super::topology::TrellisExecutionPlan,
+    plan: &super::super::facade::topology::TrellisExecutionPlan,
     mode: &mut RunMode<'_, F>,
 ) -> super::super::Result<RunStages>
 where
@@ -134,12 +142,12 @@ where
         completed_indices: Vec::with_capacity(plan.kernel.order_ids.len()),
     };
     for node_id in &plan.kernel.order_ids {
-        if !super::super::topology::dependencies_ready(plan, node_id, &stages.completed_indices) {
+        if !super::super::facade::topology::dependencies_ready(plan, node_id, &stages.completed_indices) {
             return Err(super::super::MoltenError::invalid_harness(format!(
                 "trellis dependency readiness failed for job node {node_id}"
             )));
         }
-        let node = super::super::fields::find_job_node(&dag.nodes, node_id)?;
+        let node = super::super::bridge::fields::find_job_node(&dag.nodes, node_id)?;
         let inputs = stage_inputs(dag, node, &stages.outputs_by_index, plan)?;
         let stage = (mode.stage)(request, node, &inputs)?;
         let receipt_ref = crate::codec::canonical_hash(&stage.receipt_value)?;
@@ -155,36 +163,41 @@ fn stage_inputs(
     dag: &super::super::JobDag,
     node: &super::super::JobNode,
     outputs_by_index: &[Option<Vec<super::super::IoValue>>],
-    plan: &super::super::topology::TrellisExecutionPlan,
+    plan: &super::super::facade::topology::TrellisExecutionPlan,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::gather_selected_inputs(node, &dag.edges, outputs_by_index, &plan.node_index);
+        return super::super::selected_routing::gather_selected_inputs(
+            node,
+            &dag.edges,
+            outputs_by_index,
+            &plan.node_index,
+        );
     }
-    super::super::topology::gather_inputs(node, &dag.edges, outputs_by_index, plan)
+    super::super::facade::topology::gather_inputs(node, &dag.edges, outputs_by_index, plan)
 }
 
 /// Publish an executed stage's receipt and outputs under its node index and mark it complete.
 fn record_stage(
     stages: &mut RunStages,
-    plan: &super::super::topology::TrellisExecutionPlan,
+    plan: &super::super::facade::topology::TrellisExecutionPlan,
     node_id: &str,
     receipt_ref: String,
     stage: JobStageRun,
 ) -> super::super::Result<()> {
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         stage.output_refs.len(),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job stage output refs",
     )?;
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         stage.output_values.len(),
-        super::super::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
         "job stage output values",
     )?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut stages.receipt_refs,
         receipt_ref,
-        super::super::fields::MAX_JOB_NODES,
+        super::super::bridge::fields::MAX_JOB_NODES,
         "job stage receipt refs",
     )?;
     let node_index = *plan.node_index.get(node_id).ok_or_else(|| {
@@ -198,10 +211,10 @@ fn record_stage(
         super::super::MoltenError::invalid_harness(format!("job output index {node_index} outside node set"))
     })?;
     *output_slot = Some(stage.output_values);
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut stages.completed_indices,
-        super::super::fields::usize_to_u64(node_index, "trellis completed node index")?,
-        super::super::fields::MAX_JOB_NODES,
+        super::super::bridge::fields::usize_to_u64(node_index, "trellis completed node index")?,
+        super::super::bridge::fields::MAX_JOB_NODES,
         "trellis completed node indices",
     )
 }

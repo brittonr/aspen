@@ -77,14 +77,14 @@ pub fn execution_loopback(input: ExecutionLoopbackInput<'_>) -> super::super::Re
         Ok(dag) => dag,
         Err(error) => return missing_target(vetted, &error),
     };
-    super::super::fields::push_check(&mut vetted.checks, "target-job-present", true);
-    let selection = super::super::targeting::SelectionInput {
+    super::super::bridge::fields::push_check(&mut vetted.checks, "target-job-present", true);
+    let selection = super::super::execution::targeting::SelectionInput {
         target_registry: input.target_registry,
         request: &vetted.request,
         admission: &vetted.admission,
         dag: &dag,
     };
-    super::super::targeting::check_target_selection(selection, &mut vetted.diagnostics, &mut vetted.checks)?;
+    super::super::execution::targeting::check_target_selection(selection, &mut vetted.diagnostics, &mut vetted.checks)?;
     if has_failed_check(&vetted.checks) {
         return deny_result(vetted, &[NO_STAGE_EXECUTION_ON_DENY]);
     }
@@ -111,21 +111,25 @@ pub fn execution_loopback_with_node_state(
         Ok(dag) => dag,
         Err(error) => return missing_target(vetted, &error),
     };
-    super::super::fields::push_check(&mut vetted.checks, "target-job-present", true);
-    let selection = super::super::targeting::SelectionInput {
+    super::super::bridge::fields::push_check(&mut vetted.checks, "target-job-present", true);
+    let selection = super::super::execution::targeting::SelectionInput {
         target_registry: &target_registry,
         request: &vetted.request,
         admission: &vetted.admission,
         dag: &dag,
     };
-    super::super::targeting::check_target_selection_with_root(selection, &mut vetted.diagnostics, &mut vetted.checks)?;
+    super::super::execution::targeting::check_target_selection_with_root(
+        selection,
+        &mut vetted.diagnostics,
+        &mut vetted.checks,
+    )?;
     if has_failed_check(&vetted.checks) {
         return deny_result(vetted, &[NO_STAGE_EXECUTION_ON_DENY]);
     }
-    let options = super::super::pipeline::CapabilityJobRunOptions {
+    let options = super::super::runner::pipeline::CapabilityJobRunOptions {
         chunk_root: &chunk_root,
     };
-    let run = super::super::pipeline::run_job_dag_with_capabilities(&dag, &options)?;
+    let run = super::super::runner::pipeline::run_job_dag_with_capabilities(&dag, &options)?;
     pass_result(vetted, run)
 }
 
@@ -133,9 +137,9 @@ pub fn execution_loopback_with_node_state(
 fn execution_receipt_value(
     input: molten_job_dag_core::outcomes::ExecutionReceiptValueInput<'_, super::super::IoValue>,
 ) -> super::super::Result<super::super::IoValue> {
-    let receipt =
-        molten_job_dag_core::outcomes::job_execution_receipt_value(input).map_err(super::super::convert::denied)?;
-    super::super::convert::shell(receipt)
+    let receipt = molten_job_dag_core::outcomes::job_execution_receipt_value(input)
+        .map_err(super::super::bridge::convert::denied)?;
+    super::super::bridge::convert::shell(receipt)
 }
 
 fn deny_result(
@@ -150,7 +154,7 @@ fn deny_result(
         output_refs: &[],
         run_receipt_refs: &[],
         diagnostics: &vetted.diagnostics,
-        checks: &super::super::fields::checks_with_extra(&vetted.checks, extra_checks),
+        checks: &super::super::bridge::fields::checks_with_extra(&vetted.checks, extra_checks),
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobExecutionLoopback {
@@ -174,7 +178,7 @@ fn pass_result(vetted: Vetted, run: super::super::JobRun) -> super::super::Resul
         output_refs: &run.output_refs,
         run_receipt_refs: std::slice::from_ref(&run_receipt_ref),
         diagnostics: &vetted.diagnostics,
-        checks: &super::super::fields::checks_with_extra(&vetted.checks, &PASS_CHECKS),
+        checks: &super::super::bridge::fields::checks_with_extra(&vetted.checks, &PASS_CHECKS),
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobExecutionLoopback {

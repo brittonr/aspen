@@ -46,9 +46,9 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     let decision = status(diagnostics.is_empty()).to_string();
     let is_executable = !shards.is_empty()
         && shards.len() == input.shard_values.len()
-        && shards.iter().all(|shard| shard.evidence_scope == super::NIXOS_VM_SCOPE_EXECUTABLE_VM);
+        && shards.iter().all(|shard| shard.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM);
     let value = record("nixos-vm-multinode-aggregate-v1", vec![
-        string(super::NIXOS_VM_MULTINODE_AGGREGATE_SCHEMA),
+        string(super::super::NIXOS_VM_MULTINODE_AGGREGATE_SCHEMA),
         record("decision", vec![string(&decision)]),
         record("topology", vec![string(input.topology_ref)]),
         record("package", vec![string(input.package_ref)]),
@@ -92,7 +92,7 @@ pub(super) fn aggregate_diagnostics(
         if shard.decision != "pass" {
             push_diagnostic(diagnostics, format!("vm-aggregate-denied-shard:{}", shard.shard_id))?;
         }
-        if shard.evidence_scope != super::NIXOS_VM_SCOPE_EXECUTABLE_VM {
+        if shard.evidence_scope != super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM {
             push_diagnostic(
                 diagnostics,
                 format!("vm-aggregate-non-executable-platform-scope:{}", shard.evidence_scope),

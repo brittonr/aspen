@@ -2,25 +2,16 @@
 //! canonical lowercase 64-hex BLAKE3 digest validation, and domain-separated hashing.
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]
 
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
 use crate::kamacite_v2::*;
-use crate::model::PackedValue;
-use crate::model::collections::PackedDictionary;
-use crate::reader::failure::DecodeError;
-use crate::tags;
-use crate::writer::encode_canonical;
 
-fn sample_payload() -> PackedValue {
-    let mut dict = PackedDictionary::new();
-    dict.insert(PackedValue::symbol("zeta"), PackedValue::from(2_u64));
-    dict.insert(PackedValue::symbol("alpha"), PackedValue::string("canonical"));
-    PackedValue::symbol_record("world-receipt", vec![
-        PackedValue::string("aspen.world.receipt.v2"),
-        PackedValue::Dictionary(dict),
-        PackedValue::Boolean(true),
+fn sample_payload() -> crate::model::PackedValue {
+    let mut dict = crate::model::collections::PackedDictionary::new();
+    dict.insert(crate::model::PackedValue::symbol("zeta"), crate::model::PackedValue::from(2_u64));
+    dict.insert(crate::model::PackedValue::symbol("alpha"), crate::model::PackedValue::string("canonical"));
+    crate::model::PackedValue::symbol_record("world-receipt", alloc::vec![
+        crate::model::PackedValue::string("aspen.world.receipt.v2"),
+        crate::model::PackedValue::Dictionary(dict),
+        crate::model::PackedValue::Boolean(true),
     ])
 }
 
@@ -141,67 +132,75 @@ fn vein_envelope_rejects_trailing_bytes_non_canonical_ordering_uppercase_and_tam
     with_trailing.push(0x00);
     assert_eq!(
         VeinEnvelope::decode_canonical(&with_trailing, &limits),
-        Err(VeinEnvelopeError::Decode(DecodeError::TrailingBytes))
+        Err(VeinEnvelopeError::Decode(crate::reader::failure::DecodeError::TrailingBytes))
     );
 
     // 2. Non-canonical dictionary key ordering denies fail-closed ("zeta" > "beta" in byte order).
-    let mut non_canonical_dict = Vec::new();
-    non_canonical_dict.push(tags::DICTIONARY);
-    non_canonical_dict.extend_from_slice(&encode_canonical(&PackedValue::symbol("zeta")));
-    non_canonical_dict.extend_from_slice(&encode_canonical(&PackedValue::from(2_u64)));
-    non_canonical_dict.extend_from_slice(&encode_canonical(&PackedValue::symbol("beta")));
-    non_canonical_dict.extend_from_slice(&encode_canonical(&PackedValue::string("canonical")));
-    non_canonical_dict.push(tags::END);
-    let mut manual_env = Vec::new();
-    manual_env.push(tags::RECORD);
-    manual_env.extend_from_slice(&encode_canonical(&PackedValue::symbol(VEIN_ENVELOPE_RECORD_LABEL)));
-    manual_env.extend_from_slice(&encode_canonical(&PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2)));
-    manual_env.extend_from_slice(&encode_canonical(&PackedValue::string("aspen.test.v1")));
-    manual_env.extend_from_slice(&encode_canonical(&PackedValue::string("aspen.test.domain")));
+    let mut non_canonical_dict = alloc::vec::Vec::new();
+    non_canonical_dict.push(crate::tags::DICTIONARY);
+    non_canonical_dict.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::symbol("zeta")));
+    non_canonical_dict.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::from(2_u64)));
+    non_canonical_dict.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::symbol("beta")));
+    non_canonical_dict
+        .extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string("canonical")));
+    non_canonical_dict.push(crate::tags::END);
+    let mut manual_env = alloc::vec::Vec::new();
+    manual_env.push(crate::tags::RECORD);
+    manual_env.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::symbol(
+        VEIN_ENVELOPE_RECORD_LABEL,
+    )));
+    manual_env.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string(
+        KAMACITE_PRESERVES_FORMAT_V2,
+    )));
+    manual_env.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string("aspen.test.v1")));
+    manual_env
+        .extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string("aspen.test.domain")));
     manual_env.extend_from_slice(&non_canonical_dict);
-    manual_env.extend_from_slice(&encode_canonical(&PackedValue::string(sealed.payload_digest().as_hex())));
-    manual_env.push(tags::END);
+    manual_env.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string(
+        sealed.payload_digest().as_hex(),
+    )));
+    manual_env.push(crate::tags::END);
     assert_eq!(
         VeinEnvelope::decode_canonical(&manual_env, &limits),
-        Err(VeinEnvelopeError::Decode(DecodeError::UnsortedElements))
+        Err(VeinEnvelopeError::Decode(crate::reader::failure::DecodeError::UnsortedElements))
     );
 
     // 3. Uppercase payload digest denies fail-closed.
-    let upper_env_value = PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, vec![
-        PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
-        PackedValue::string("aspen.test.v1"),
-        PackedValue::string("aspen.test.domain"),
+    let upper_env_value = crate::model::PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, alloc::vec![
+        crate::model::PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
+        crate::model::PackedValue::string("aspen.test.v1"),
+        crate::model::PackedValue::string("aspen.test.domain"),
         sample_payload(),
-        PackedValue::string(&sealed.payload_digest().as_hex().to_ascii_uppercase()),
+        crate::model::PackedValue::string(&sealed.payload_digest().as_hex().to_ascii_uppercase()),
     ]);
     assert_eq!(
-        VeinEnvelope::decode_canonical(&encode_canonical(&upper_env_value), &limits),
+        VeinEnvelope::decode_canonical(&crate::writer::encode_canonical(&upper_env_value), &limits),
         Err(VeinEnvelopeError::InvalidPayloadDigest(CanonicalDigestError::UppercaseHex))
     );
 
     // 4. Double `b3:b3:` prefix in payload digest denies fail-closed.
-    let double_b3_env = PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, vec![
-        PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
-        PackedValue::string("aspen.test.v1"),
-        PackedValue::string("aspen.test.domain"),
+    let double_b3_env = crate::model::PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, alloc::vec![
+        crate::model::PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
+        crate::model::PackedValue::string("aspen.test.v1"),
+        crate::model::PackedValue::string("aspen.test.domain"),
         sample_payload(),
-        PackedValue::string(&alloc::format!("b3:b3:{}", sealed.payload_digest().as_hex())),
+        crate::model::PackedValue::string(&alloc::format!("b3:b3:{}", sealed.payload_digest().as_hex())),
     ]);
     assert_eq!(
-        VeinEnvelope::decode_canonical(&encode_canonical(&double_b3_env), &limits),
+        VeinEnvelope::decode_canonical(&crate::writer::encode_canonical(&double_b3_env), &limits),
         Err(VeinEnvelopeError::InvalidPayloadDigest(CanonicalDigestError::DuplicatePrefix))
     );
 
     // 5. Mutated payload with original digest denies fail-closed with PayloadDigestMismatch.
-    let mutated_env = PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, vec![
-        PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
-        PackedValue::string("aspen.test.v1"),
-        PackedValue::string("aspen.test.domain"),
-        PackedValue::string("mutated-payload"),
-        PackedValue::string(sealed.payload_digest().as_hex()),
+    let mutated_env = crate::model::PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, alloc::vec![
+        crate::model::PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
+        crate::model::PackedValue::string("aspen.test.v1"),
+        crate::model::PackedValue::string("aspen.test.domain"),
+        crate::model::PackedValue::string("mutated-payload"),
+        crate::model::PackedValue::string(sealed.payload_digest().as_hex()),
     ]);
     assert!(matches!(
-        VeinEnvelope::decode_canonical(&encode_canonical(&mutated_env), &limits),
+        VeinEnvelope::decode_canonical(&crate::writer::encode_canonical(&mutated_env), &limits),
         Err(VeinEnvelopeError::PayloadDigestMismatch { .. })
     ));
 
@@ -226,7 +225,7 @@ fn vein_envelope_rejects_trailing_bytes_non_canonical_ordering_uppercase_and_tam
     ));
 
     // 7. Ad-hoc JSON bytes never decode as a vein_envelope.
-    let json_bytes = String::from(r#"{"schema":"aspen.test.v1"}"#);
+    let json_bytes = alloc::string::String::from(r#"{"schema":"aspen.test.v1"}"#);
     assert!(matches!(
         VeinEnvelope::decode_canonical(json_bytes.as_bytes(), &limits),
         Err(VeinEnvelopeError::Decode(_))

@@ -9,7 +9,7 @@ pub fn validate_budget_fixture_evidence(suite: &super::super::model::Suite) -> c
 }
 
 pub fn budget_gate_value(budget: &super::super::model::Budget) -> crate::failures::Result<preserves::IOValue> {
-    let preflight = super::super::allotment::budget_preflight_material(budget)?;
+    let preflight = super::super::gates::allotment::budget_preflight_material(budget)?;
     Ok(crate::codec::record("budget-gate-v1", vec![
         crate::codec::string(crate::codec::HARNESS_BUDGET_GATE_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -23,23 +23,24 @@ pub fn budget_gate_value(budget: &super::super::model::Budget) -> crate::failure
 
 pub fn parse_budget_gate(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::BudgetGateEvidence> {
-    let gate = super::super::fields::simple_record(value, "budget-gate-v1", 7)?;
-    let schema = super::super::fields::required_string(&gate[0], "budget gate schema")?;
+) -> crate::failures::Result<super::super::model::observed::BudgetGateEvidence> {
+    let gate = super::super::model::fields::simple_record(value, "budget-gate-v1", 7)?;
+    let schema = super::super::model::fields::required_string(&gate[0], "budget gate schema")?;
     if schema != crate::codec::HARNESS_BUDGET_GATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported budget gate schema {schema}; expected {}",
             crate::codec::HARNESS_BUDGET_GATE_SCHEMA
         )));
     }
-    let decision = super::super::fields::required_record_string(&gate[1], "decision", "budget gate decision")?;
+    let decision = super::super::model::fields::required_record_string(&gate[1], "decision", "budget gate decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported budget gate decision {decision}")));
     }
-    let budget_ref = super::super::fields::required_record_hash(&gate[2], "budget-ref", "budget gate budget ref")?;
-    let nickel_source = super::super::allotment::parse_budget_nickel_source_evidence(&gate[3])?;
-    let resource_contract = super::super::allotment::parse_resource_contract_evidence(&gate[4])?;
-    let resource_preflight = super::super::allotment::parse_basalt_resource_preflight_evidence(&gate[5])?;
+    let budget_ref =
+        super::super::model::fields::required_record_hash(&gate[2], "budget-ref", "budget gate budget ref")?;
+    let nickel_source = super::super::gates::allotment::parse_budget_nickel_source_evidence(&gate[3])?;
+    let resource_contract = super::super::gates::allotment::parse_resource_contract_evidence(&gate[4])?;
+    let resource_preflight = super::super::gates::allotment::parse_basalt_resource_preflight_evidence(&gate[5])?;
     if nickel_source.budget_ref != budget_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel resource policy budget ref does not match budget gate ref",
@@ -75,7 +76,7 @@ pub fn parse_budget_gate(
     require_budget_gate_check(&checks, "nickel-resource-export")?;
     require_budget_gate_check(&checks, "basalt-resource-receipt")?;
     require_budget_gate_check(&checks, "budget-usage-binding")?;
-    Ok(super::super::observed::BudgetGateEvidence {
+    Ok(super::super::model::observed::BudgetGateEvidence {
         value: value.clone(),
         budget_ref,
         nickel_source_ref: nickel_source.source_ref,
@@ -87,7 +88,7 @@ pub fn parse_budget_gate(
 
 pub fn validate_budget_gate_evidence(
     suite: &super::super::model::Suite,
-    budget_gate: Option<&super::super::observed::BudgetGateEvidence>,
+    budget_gate: Option<&super::super::model::observed::BudgetGateEvidence>,
 ) -> crate::failures::Result<()> {
     if !suite.budget_explicit {
         return Err(crate::failures::Failure::invalid_harness(
@@ -99,7 +100,8 @@ pub fn validate_budget_gate_evidence(
             "missing budget gate evidence; resource policy must pass preflight before side effects",
         )
     })?;
-    let expected_ref = crate::codec::canonical_hash(&super::super::allowance::budget_limits_value(&suite.budget))?;
+    let expected_ref =
+        crate::codec::canonical_hash(&super::super::gates::allowance::budget_limits_value(&suite.budget))?;
     if budget_gate.budget_ref != expected_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "budget gate ref mismatch: gate has {}, embedded budget hashes to {expected_ref}",
@@ -120,9 +122,9 @@ pub fn validate_budget_gate_evidence(
 pub(in super::super) fn nickel_budget_source(budget: &super::super::model::Budget, budget_ref: &str) -> String {
     format!(
         "{{\n  schema_version = {},\n  budget_schema = {},\n  budget_ref = {},\n  limits = {{\n    max_steps = {},\n    max_effects = {},\n    max_events = {},\n    max_report_bytes = {},\n  }},\n}}",
-        super::super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA),
-        super::super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_SCHEMA),
-        super::super::evaluator::nickel_string(budget_ref),
+        super::super::gates::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA),
+        super::super::gates::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_SCHEMA),
+        super::super::gates::evaluator::nickel_string(budget_ref),
         budget.max_steps,
         budget.max_effects,
         budget.max_events,

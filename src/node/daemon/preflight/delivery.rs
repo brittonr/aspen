@@ -2,33 +2,33 @@
 
 pub fn parse_control_ingress_envelope(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressEnvelope> {
     crate::codec::validate_boundary_schema(value, &crate::codec::NODE_CONTROL_INGRESS_BOUNDARY_SCHEMA)?;
     let fields = value
         .collect_simple_record("node-control-ingress-envelope-v1", Some(15))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-ingress-envelope-v1 ...>"))?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA,
         "node control ingress envelope",
     )?;
-    let transport = super::super::fields::record_string(&fields[1], "transport")?;
-    let topic = super::super::fields::record_string(&fields[2], "topic")?;
-    let from_peer = super::super::fields::record_string(&fields[3], "from-peer")?;
-    let to_node = super::super::fields::record_string(&fields[4], "to-node")?;
-    let sequence = super::super::fields::record_u64_string(&fields[5], "sequence")?;
-    let operation_ref = super::super::fields::record_ref_string(&fields[6], "operation")?;
-    let request_ref = super::super::fields::record_ref_string(&fields[7], "request-ref")?;
-    let request_value = super::super::fields::record_value(&fields[8], "request")?;
+    let transport = super::super::records::fields::record_string(&fields[1], "transport")?;
+    let topic = super::super::records::fields::record_string(&fields[2], "topic")?;
+    let from_peer = super::super::records::fields::record_string(&fields[3], "from-peer")?;
+    let to_node = super::super::records::fields::record_string(&fields[4], "to-node")?;
+    let sequence = super::super::records::fields::record_u64_string(&fields[5], "sequence")?;
+    let operation_ref = super::super::records::fields::record_ref_string(&fields[6], "operation")?;
+    let request_ref = super::super::records::fields::record_ref_string(&fields[7], "request-ref")?;
+    let request_value = super::super::records::fields::record_value(&fields[8], "request")?;
     let request = crate::kernel::parse_control_request(&request_value)?;
     if request.request_ref != request_ref {
         return Err(crate::failures::Failure::invalid_harness("node control ingress embedded request ref mismatch"));
     }
-    let peer_bootstrap_refs = super::super::fields::record_ref_strings(&fields[9], "peer-bootstrap")?;
-    let authority_refs = super::super::fields::record_ref_strings(&fields[10], "authority")?;
-    let policy_refs = super::super::fields::record_ref_strings(&fields[11], "policy")?;
-    let resource_refs = super::super::fields::record_ref_strings(&fields[12], "resource")?;
-    let evidence_refs = super::super::fields::record_ref_strings(&fields[13], "evidence")?;
+    let peer_bootstrap_refs = super::super::records::fields::record_ref_strings(&fields[9], "peer-bootstrap")?;
+    let authority_refs = super::super::records::fields::record_ref_strings(&fields[10], "authority")?;
+    let policy_refs = super::super::records::fields::record_ref_strings(&fields[11], "policy")?;
+    let resource_refs = super::super::records::fields::record_ref_strings(&fields[12], "resource")?;
+    let evidence_refs = super::super::records::fields::record_ref_strings(&fields[13], "evidence")?;
     let expected_scope = crate::dedupe::remote_topic_scope_ref(&topic, &to_node)?;
     let expected_operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref: expected_scope,
@@ -43,7 +43,7 @@ pub fn parse_control_ingress_envelope(
         return Err(crate::failures::Failure::invalid_harness("node control ingress operation ref mismatch"));
     }
     // r[impl molten.runtime_spine.canonical_content_refs.node_control]
-    Ok(super::super::transits::ControlIngressEnvelope {
+    Ok(super::super::vocabulary::transits::ControlIngressEnvelope {
         envelope_ref: crate::codec::canonical_hash(value)?,
         transport,
         topic,
@@ -62,19 +62,20 @@ pub fn parse_control_ingress_envelope(
 }
 
 pub fn publish_control_ingress(
-    input: &super::super::requests::ControlIngressPublishInput<'_>,
-) -> crate::failures::Result<super::super::transits::ControlIngressPublish> {
+    input: &super::super::vocabulary::requests::ControlIngressPublishInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressPublish> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::storage::validate_state_root(input.state_root)?;
-    super::super::storage::ensure_state_layout(&state_root)?;
+    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::state::storage::ensure_state_layout(&state_root)?;
     let envelope = parse_control_ingress_envelope(input.envelope_value)?;
-    let envelope_locator = super::super::paths::control_ingress_envelope_path(&envelope.topic, &envelope.envelope_ref)?;
-    let envelope_path = super::super::ambient::diagnostic_node_state_path(input.state_root, &envelope_locator);
-    super::super::writers::write_ingress_envelope_and_verify(&state_root, &envelope.topic, &envelope)?;
-    super::super::storage::import_artifact(&state_root, &envelope.value)?;
+    let envelope_locator =
+        super::super::state::paths::control_ingress_envelope_path(&envelope.topic, &envelope.envelope_ref)?;
+    let envelope_path = super::super::state::ambient::diagnostic_node_state_path(input.state_root, &envelope_locator);
+    super::super::state::writers::write_ingress_envelope_and_verify(&state_root, &envelope.topic, &envelope)?;
+    super::super::state::storage::import_artifact(&state_root, &envelope.value)?;
     let diagnostics = Vec::new();
-    let receipt_value =
-        super::super::ingresses::ingress_receipt_value(&super::super::ingresses::IngressReceiptValueInput {
+    let receipt_value = super::super::stamping::ingresses::ingress_receipt_value(
+        &super::super::stamping::ingresses::IngressReceiptValueInput {
             decision: "pass",
             phase: "publish",
             transport: &envelope.transport,
@@ -82,15 +83,16 @@ pub fn publish_control_ingress(
             idempotency_receipt_ref: None,
             queue_receipt_ref: None,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::write_preserves(
+    super::super::state::storage::write_preserves(
         &state_root,
-        &super::super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "publish")?,
+        &super::super::state::paths::control_ingress_receipt_path(&envelope.envelope_ref, "publish")?,
         &receipt_value,
     )?;
-    super::super::storage::import_artifact(&state_root, &receipt_value)?;
-    Ok(super::super::transits::ControlIngressPublish {
+    super::super::state::storage::import_artifact(&state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::transits::ControlIngressPublish {
         envelope_ref: envelope.envelope_ref,
         envelope_path,
         receipt_ref,
@@ -109,16 +111,16 @@ pub(in super::super) struct EnqueueOutcome {
 
 fn apply_ingress_enqueue(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<EnqueueOutcome> {
     super::super::ingress::enqueue(state_root, envelope)
 }
 
 pub fn deliver_control_ingress(
-    input: &super::super::requests::ControlIngressDeliverInput<'_>,
-) -> crate::failures::Result<super::super::transits::ControlIngressDeliver> {
+    input: &super::super::vocabulary::requests::ControlIngressDeliverInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressDeliver> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::storage::validate_state_root(input.state_root)?;
+    super::super::state::storage::validate_state_root(input.state_root)?;
     deliver_control_ingress_with_root(&state_root, input.topic, input.envelope_ref, None)
 }
 
@@ -127,13 +129,13 @@ pub(in super::super) fn deliver_control_ingress_with_root(
     topic: &str,
     envelope_ref: &str,
     delivered_from: Option<&str>,
-) -> crate::failures::Result<super::super::transits::ControlIngressDeliver> {
-    super::super::storage::validate_node_id(topic)?;
-    super::super::guards::validate_ingress_ref(envelope_ref, "node control ingress envelope ref")?;
-    super::super::storage::ensure_state_layout(state_root)?;
-    let envelope_value = super::super::storage::read_preserves(
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressDeliver> {
+    super::super::state::storage::validate_node_id(topic)?;
+    super::super::records::guards::validate_ingress_ref(envelope_ref, "node control ingress envelope ref")?;
+    super::super::state::storage::ensure_state_layout(state_root)?;
+    let envelope_value = super::super::state::storage::read_preserves(
         state_root,
-        &super::super::paths::control_ingress_envelope_path(topic, envelope_ref)?,
+        &super::super::state::paths::control_ingress_envelope_path(topic, envelope_ref)?,
     )?;
     let envelope = parse_control_ingress_envelope(&envelope_value)?;
     if envelope.envelope_ref != envelope_ref {
@@ -149,8 +151,8 @@ pub(in super::super) fn deliver_control_ingress_with_root(
         diagnostics.append(&mut enqueue.diagnostics);
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value =
-        super::super::ingresses::ingress_receipt_value(&super::super::ingresses::IngressReceiptValueInput {
+    let receipt_value = super::super::stamping::ingresses::ingress_receipt_value(
+        &super::super::stamping::ingresses::IngressReceiptValueInput {
             decision,
             phase: if enqueue.phase.is_empty() {
                 "duplicate-or-deny"
@@ -162,15 +164,16 @@ pub(in super::super) fn deliver_control_ingress_with_root(
             idempotency_receipt_ref: enqueue.idempotency_receipt_ref.as_deref(),
             queue_receipt_ref: enqueue.queue_receipt_ref.as_deref(),
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let ingress_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::write_preserves(
+    super::super::state::storage::write_preserves(
         state_root,
-        &super::super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?,
+        &super::super::state::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?,
         &receipt_value,
     )?;
-    super::super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::super::transits::ControlIngressDeliver {
+    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::transits::ControlIngressDeliver {
         envelope_ref: envelope.envelope_ref,
         request_ref: envelope.request.request_ref,
         ingress_receipt_ref,
@@ -184,23 +187,23 @@ pub(in super::super) fn deliver_control_ingress_with_root(
 fn ingress_pre_enqueue_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
     delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if !matches!(
         envelope.transport.as_str(),
-        super::super::settings::LOCAL_CONTROL_INGRESS_TRANSPORT
-            | super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+        super::super::vocabulary::settings::LOCAL_CONTROL_INGRESS_TRANSPORT
+            | super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT
     ) {
         diagnostics.push(format!("unsupported node control ingress transport {}", envelope.transport));
     }
     if envelope.topic != topic {
         diagnostics.push(format!("node control ingress topic {} does not match requested {topic}", envelope.topic));
     }
-    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
         state_root,
-        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
     if envelope.to_node != identity.node_id {
         diagnostics
@@ -218,15 +221,19 @@ fn ingress_pre_enqueue_diagnostics(
     if envelope.resource_refs.is_empty() || envelope.request.resource_refs.is_empty() {
         diagnostics.push("node control ingress resource refs missing".to_string());
     }
-    if diagnostics.is_empty() && envelope.transport == super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
-        diagnostics.extend(super::super::newcomers::evaluate_live_peer_bootstrap(
+    if diagnostics.is_empty()
+        && envelope.transport == super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+    {
+        diagnostics.extend(super::super::trust::newcomers::evaluate_live_peer_bootstrap(
             state_root,
             envelope,
             delivered_from,
         )?);
     }
-    if diagnostics.is_empty() && envelope.transport == super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
-        diagnostics.extend(super::super::mandates::evaluate_live_authority_delegation(
+    if diagnostics.is_empty()
+        && envelope.transport == super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+    {
+        diagnostics.extend(super::super::trust::mandates::evaluate_live_authority_delegation(
             state_root,
             envelope,
             delivered_from,

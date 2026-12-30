@@ -8,7 +8,7 @@ async fn live_iroh_blobs_stream_preserves_molten_identity_and_uses_opaque_admitt
     let identity_workspace = temp_dir("content-adapter-live-identity");
     let (namespace, backend_ref, material) = live_transport_identity(&identity_workspace);
     let endpoint_id = material.endpoint_id.clone();
-    let profile = profile(ContentAdapterClass::IrohBlobs);
+    let profile = super::core::test_profile(ContentAdapterClass::IrohBlobs);
     assert!(
         publish_chunks(&profile, &root, &manifest.manifest_ref, Identity {
             namespace: &namespace,
@@ -28,7 +28,7 @@ async fn live_iroh_blobs_stream_preserves_molten_identity_and_uses_opaque_admitt
     .await
     .expect("live publication");
     assert_eq!(publication.manifest().manifest_ref, manifest.manifest_ref);
-    let get = command(&profile, publication.manifest(), ContentOperation::Get, None);
+    let get = super::core::test_command(&profile, publication.manifest(), ContentOperation::Get, None);
     let execution = fetch_stream(StreamGetInput {
         profile: &profile,
         publication: &publication,
@@ -99,7 +99,7 @@ fn live_transport_identity(
 // r[verify molten.content_store_adapter.final_validation]
 #[test]
 fn status_and_backend_protection_are_redacted_bounded_and_non_authoritative() {
-    let profile = profile(ContentAdapterClass::CapabilityLocal);
+    let profile = super::core::test_profile(ContentAdapterClass::CapabilityLocal);
     let backend_label = "/private/root?ticket=secret";
     let status = bounded_status(StatusInput {
         profile: &profile,

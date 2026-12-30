@@ -14,7 +14,7 @@ pub struct JobInstall {
 /// `refs`, or a single local placeholder ref of `kind` for the job when there are none.
 fn refs_or_placeholder(refs: &[String], kind: &str, job_ref: &str) -> Vec<String> {
     if refs.is_empty() {
-        return vec![super::super::fields::local_ref(kind, job_ref)];
+        return vec![super::super::bridge::fields::local_ref(kind, job_ref)];
     }
     refs.to_vec()
 }
@@ -24,12 +24,15 @@ fn artifact_input(dag: &super::super::JobDag, stage_deps: &[String]) -> crate::o
         kind: JOB_ARTIFACT_KIND.to_string(),
         payload: dag.value.clone(),
         schema_refs: dag.schema_refs.clone(),
-        dependency_refs: super::super::fields::sorted_unique(stage_deps),
+        dependency_refs: super::super::bridge::fields::sorted_unique(stage_deps),
         effect_manifest_ref: None,
         policy_refs: refs_or_placeholder(&dag.policy_refs, "job-install-policy", &dag.job_ref),
         evidence_refs: refs_or_placeholder(&dag.evidence_refs, "job-install-evidence", &dag.job_ref),
-        installer_ref: super::super::fields::local_ref("job-installer", &dag.job_ref),
-        capability_refs: vec![super::super::fields::local_ref("job-install-capability", &dag.job_ref)],
+        installer_ref: super::super::bridge::fields::local_ref("job-installer", &dag.job_ref),
+        capability_refs: vec![super::super::bridge::fields::local_ref(
+            "job-install-capability",
+            &dag.job_ref,
+        )],
     }
 }
 
@@ -47,25 +50,26 @@ pub fn install_job_dag(
         .iter()
         .map(|reference| format!("missing stage dependency {reference}"))
         .collect::<Vec<_>>();
-    let receipt_value = super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
-        operation: "install",
-        decision: &install.decision,
-        job_ref: Some(&dag.job_ref),
-        request_ref: None,
-        stage_id: None,
-        input_refs: &stage_deps,
-        output_refs: std::slice::from_ref(&install.artifact_ref),
-        cache_ref: None,
-        effect_refs: &[],
-        policy_refs: &install.artifact.policy_refs,
-        evidence_refs: &evidence_refs,
-        diagnostics: &diagnostics,
-        checks: &[
-            ("canonical-dag", "pass"),
-            ("no-mobile-closures", "pass"),
-            ("artifact-registry-install", super::super::fields::status(install.decision == "pass")),
-        ],
-    })?;
+    let receipt_value =
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+            operation: "install",
+            decision: &install.decision,
+            job_ref: Some(&dag.job_ref),
+            request_ref: None,
+            stage_id: None,
+            input_refs: &stage_deps,
+            output_refs: std::slice::from_ref(&install.artifact_ref),
+            cache_ref: None,
+            effect_refs: &[],
+            policy_refs: &install.artifact.policy_refs,
+            evidence_refs: &evidence_refs,
+            diagnostics: &diagnostics,
+            checks: &[
+                ("canonical-dag", "pass"),
+                ("no-mobile-closures", "pass"),
+                ("artifact-registry-install", super::super::bridge::fields::status(install.decision == "pass")),
+            ],
+        })?;
     Ok(JobInstall {
         job_ref: dag.job_ref,
         artifact_ref: install.artifact_ref,

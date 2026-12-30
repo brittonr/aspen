@@ -28,15 +28,18 @@ fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile(
     .expect("canonical durability binding");
     let adapter = SimulatedDurableStateAdapter::new(simulation, descriptor()).expect("simulation adapter");
     let mut port = RegisteredDurableEffectPort::new(adapter);
-    port.register(OPERATION_REF.to_string(), DurablePortCommand::Append(append_request(DurabilityLevel::ProcessLoss)))
-        .expect("register durable request");
+    port.register(
+        super::live::OPERATION_REF.to_string(),
+        DurablePortCommand::Append(super::live::append_request(DurabilityLevel::ProcessLoss)),
+    )
+    .expect("register durable request");
     let effect = molten_core::system_extension::TypedEffectRequest {
         target: molten_core::system_extension::EffectTarget::FabricPort(binding.binding.key.clone()),
         operation: "append".to_string(),
         input_schema_ref: DURABLE_STATE_OPERATION_SCHEMA.to_string(),
         output_schema_ref: DURABLE_STATE_OUTCOME_SCHEMA.to_string(),
-        request_ref: OPERATION_REF.to_string(),
-        generation: molten_core::system_extension::Generation::new(GENERATION),
+        request_ref: super::live::OPERATION_REF.to_string(),
+        generation: molten_core::system_extension::Generation::new(super::live::GENERATION),
         incarnation: molten_core::system_extension::Incarnation::new(0),
         accounted_bytes: 1,
     };
@@ -45,36 +48,44 @@ fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile(
     assert_eq!(port.adapter().state().durable_log.len(), 1);
 
     let mut unknown = effect;
-    unknown.request_ref = VALUE_REF.to_string();
+    unknown.request_ref = super::live::VALUE_REF.to_string();
     assert!(port.route_effect(&binding, &unknown).is_err());
 }
 // r[verify molten.fabric_durability.port_contracts]
 #[test]
 fn extension_context_denies_stale_generation_unbound_port_and_profile_substitution() {
     let simulation = profile(DurableAdapterKind::DeterministicSimulation);
-    let context = ExtensionContext::from_test_snapshot("service-a", GENERATION, &simulation, vec![
+    let context = ExtensionContext::from_test_snapshot("service-a", super::live::GENERATION, &simulation, vec![
         FABRIC_DURABLE_LOG_PORT_ID.to_string(),
     ]);
-    assert!(context.admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", GENERATION, 1).is_ok());
     assert!(
         context
-            .admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", STALE_GENERATION, 1)
+            .admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::GENERATION, 1)
+            .is_ok()
+    );
+    assert!(
+        context
+            .admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::STALE_GENERATION, 1)
             .is_err()
     );
     assert!(
         context
-            .admit_operation(&simulation, FABRIC_ORDERED_STORE_PORT_ID, "service-a", GENERATION, 1)
+            .admit_operation(&simulation, FABRIC_ORDERED_STORE_PORT_ID, "service-a", super::live::GENERATION, 1)
             .is_err()
     );
     let live = profile(DurableAdapterKind::LiveRedb);
-    assert!(context.admit_operation(&live, FABRIC_DURABLE_LOG_PORT_ID, "service-a", GENERATION, 1).is_err());
+    assert!(
+        context
+            .admit_operation(&live, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::GENERATION, 1)
+            .is_err()
+    );
 }
 
 fn persisted_legacy_log(root: &std::path::Path, values: &[&[u8]]) {
     let mut adapter = RedbDurableStateAdapter::open(root, profile(DurableAdapterKind::LiveRedb), descriptor())
         .expect("open legacy Redb log");
     for value in values {
-        let mut request = append_request(DurabilityLevel::MachineLoss);
+        let mut request = super::live::append_request(DurabilityLevel::MachineLoss);
         request.expected_sequence = adapter.state().next_log_sequence().expect("next persisted sequence");
         request.value = value.to_vec();
         adapter.append(&request).expect("persist legacy log record");
@@ -99,7 +110,7 @@ fn redb_restore_preflights_persisted_record_count() {
     persisted_legacy_log(&exact_root, &[b"first".as_slice(), b"second".as_slice()]);
     persisted_legacy_log(&excess_root, &[b"first".as_slice(), b"second".as_slice(), b"third".as_slice()]);
 
-    let current = current_restore_profile(2, OPERATION_BYTE_LIMIT, NAMESPACE_BYTE_LIMIT);
+    let current = current_restore_profile(2, super::live::OPERATION_BYTE_LIMIT, super::live::NAMESPACE_BYTE_LIMIT);
     let exact = RedbDurableStateAdapter::open(&exact_root, current.clone(), descriptor())
         .expect("exactly the current profile log-record limit must restore");
     assert_eq!(exact.state().durable_log.len(), 2);
@@ -127,7 +138,7 @@ fn redb_restore_preflights_persisted_record_bytes() {
     persisted_legacy_log(&exact_root, &[b"12345678".as_slice()]);
     persisted_legacy_log(&excess_root, &[b"123456789".as_slice()]);
 
-    let current = current_restore_profile(PROFILE_LIMIT, 8, NAMESPACE_BYTE_LIMIT);
+    let current = current_restore_profile(super::live::PROFILE_LIMIT, 8, super::live::NAMESPACE_BYTE_LIMIT);
     let exact = RedbDurableStateAdapter::open(&exact_root, current.clone(), descriptor())
         .expect("exactly the current operation byte limit must restore");
     assert_eq!(exact.state().durable_log[0].value, b"12345678");
@@ -144,8 +155,8 @@ fn redb_restore_preflights_persisted_record_bytes() {
     persisted_legacy_log(&quota_excess_root, &[b"12345678".as_slice(), b"abcdefghi".as_slice()]);
     let mut bounded_descriptor = descriptor();
     bounded_descriptor.atomicity_domain.max_bytes = 16;
-    bounded_descriptor.quota_bytes = NAMESPACE_BYTE_LIMIT;
-    let current_quota = current_restore_profile(PROFILE_LIMIT, OPERATION_BYTE_LIMIT, 16);
+    bounded_descriptor.quota_bytes = super::live::NAMESPACE_BYTE_LIMIT;
+    let current_quota = current_restore_profile(super::live::PROFILE_LIMIT, super::live::OPERATION_BYTE_LIMIT, 16);
     let exact_quota =
         RedbDurableStateAdapter::open(&quota_exact_root, current_quota.clone(), bounded_descriptor.clone())
             .expect("exactly the current namespace byte limit must restore");
@@ -160,7 +171,11 @@ fn redb_restore_preflights_persisted_record_bytes() {
 
     let mut descriptor_quota = descriptor();
     descriptor_quota.quota_bytes = 16;
-    let current_descriptor_quota = current_restore_profile(PROFILE_LIMIT, OPERATION_BYTE_LIMIT, NAMESPACE_BYTE_LIMIT);
+    let current_descriptor_quota = current_restore_profile(
+        super::live::PROFILE_LIMIT,
+        super::live::OPERATION_BYTE_LIMIT,
+        super::live::NAMESPACE_BYTE_LIMIT,
+    );
     let exact_descriptor =
         RedbDurableStateAdapter::open(&quota_exact_root, current_descriptor_quota.clone(), descriptor_quota.clone())
             .expect("exactly the descriptor quota must restore under a wider current profile");

@@ -1,12 +1,12 @@
-mod dataspace {
+pub(crate) mod dataspace {
     mod close;
     pub mod federated;
-    mod ingress;
+    pub(crate) mod ingress;
     mod recorded;
     mod recordedstore;
     mod session;
     mod types;
-    mod wire;
+    pub(crate) mod wire;
 
     pub use molten_distributed_multinode_core::remote_traversal::ExternalDigestMappingInput;
     pub use molten_distributed_multinode_core::remote_traversal::ExternalDigestMappingReceipt;
@@ -51,8 +51,6 @@ mod dataspace {
     pub use self::ingress::live::publish_live_gossip;
     pub use self::ingress::publish::EnvelopePublication;
     pub use self::ingress::publish::deliver_local_gossip;
-    #[cfg(test)]
-    pub(crate) use self::ingress::publish::incoming_publish_fixture;
     pub use self::ingress::publish::parse_envelope;
     pub use self::ingress::publish::publish_local_gossip;
     pub use self::ingress::publish::publish_local_gossip_with_evidence;
@@ -98,8 +96,6 @@ mod dataspace {
     pub use self::wire::build::assert_envelope;
     pub use self::wire::build::build_envelope;
     pub use self::wire::build::build_envelope_with_evidence;
-    #[cfg(test)]
-    pub(crate) use self::wire::build::incoming_envelope_fixture;
     pub use self::wire::build::outbound_envelope_denial;
     use self::wire::build::*;
     pub use self::wire::introduced::IntroducedReferences;
@@ -117,9 +113,4 @@ mod dataspace {
     #[path = "recordedtests/mod.rs"]
     mod recorded_session_tests;
 }
-
-#[cfg(test)]
-pub(crate) use self::dataspace::incoming_envelope_fixture;
-#[cfg(test)]
-pub(crate) use self::dataspace::incoming_publish_fixture;
 pub use self::dataspace::*;

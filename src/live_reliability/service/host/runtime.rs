@@ -40,11 +40,12 @@ impl HostAdmission {
 
 pub struct Host {
     pub(in super::super) admission: HostAdmission,
-    pub(in super::super) replica: crate::fabric_consistency::raft::ScopedLiveReplica<super::super::launch::Ports>,
+    pub(in super::super) replica:
+        crate::fabric_consistency::raft::ScopedLiveReplica<super::super::setup::launch::Ports>,
     pub(in super::super) ingress: crate::fabric_consistency::raft::ReplicaIngressPump,
     pub(in super::super) timers: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaEvent>,
     pub(in super::super) observations: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
-    pub(in super::super) context: super::super::session::Context,
+    pub(in super::super) context: super::super::host::session::Context,
     pub(in super::super) fail_stop: FailStop,
     /// Recoveries this host has run; each takes its quorum-read refs from its own round.
     pub(in super::super) recovery_rounds: u64,
@@ -163,16 +164,16 @@ pub(in super::super) fn leader_route(
 impl Host {
     pub(in super::super) fn new(
         admission: HostAdmission,
-        replica: crate::fabric_consistency::raft::ScopedLiveReplica<super::super::launch::Ports>,
+        replica: crate::fabric_consistency::raft::ScopedLiveReplica<super::super::setup::launch::Ports>,
         ingress: crate::fabric_consistency::raft::ReplicaIngressPump,
         channels: (
             tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaEvent>,
             tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
         ),
-        context: super::super::session::Context,
+        context: super::super::host::session::Context,
     ) -> Self {
         Self {
-            rebuild: super::super::probe::advance(None, super::super::probe::is_rebuilding(&replica)),
+            rebuild: super::super::host::probe::advance(None, super::super::host::probe::is_rebuilding(&replica)),
             admission,
             replica,
             ingress,
@@ -183,8 +184,8 @@ impl Host {
             recovery_rounds: 0,
         }
     }
-    pub fn observation(&self) -> crate::failures::Result<super::super::diagnostics::HostObservation> {
-        super::super::diagnostics::observe(&self.replica, &self.context.source_gate, self.admission.endpoint)
+    pub fn observation(&self) -> crate::failures::Result<super::super::host::diagnostics::HostObservation> {
+        super::super::host::diagnostics::observe(&self.replica, &self.context.source_gate, self.admission.endpoint)
     }
 
     fn admit(&self, request: &super::super::super::protocol::Request) -> std::result::Result<(), String> {

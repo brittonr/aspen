@@ -460,9 +460,9 @@ pub struct WorldMeshReplicationReceipt {
 }
 
 pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(WorldMeshError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -472,10 +472,10 @@ pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), Wo
 }
 
 pub(super) fn validate_identifier(field: &'static str, value: &str) -> Result<(), WorldMeshError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(WorldMeshError::InvalidIdentifier {
             field,
             value: value.to_string(),

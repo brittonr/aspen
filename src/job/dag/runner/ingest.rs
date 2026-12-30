@@ -4,8 +4,8 @@
 const TYPED_STORAGE_SOURCE_FIELD_COUNT: usize = 3;
 
 fn required_ref(value: &super::super::Value<super::super::IoValue>, field: &str) -> super::super::Result<String> {
-    let value = super::super::fields::required_string(value, field)?;
-    super::super::fields::validate_ref(&value, field)?;
+    let value = super::super::bridge::fields::required_string(value, field)?;
+    super::super::bridge::fields::validate_ref(&value, field)?;
     Ok(value)
 }
 
@@ -23,14 +23,14 @@ fn parse_optional_ref_value(
 
 /// The payload of a stage's `<source payload>` config.
 fn source_payload(node: &super::super::JobNode) -> super::super::Result<super::super::IoValue> {
-    let source = super::super::fields::simple_record(&node.config, "source", 1)?;
+    let source = super::super::bridge::fields::simple_record(&node.config, "source", 1)?;
     Ok(crate::codec::value_to_iovalue(&source[0]))
 }
 
 /// The values of an inline `<values [...]>` or `<value v>` payload; `None` for any other payload.
 fn inline_values(payload: &super::super::IoValue) -> Option<super::super::Result<Vec<super::super::IoValue>>> {
     if let Some(values) = payload.collect_simple_record("values", Some(1)) {
-        return Some(super::super::fields::sequence_items(&values[0], "source values"));
+        return Some(super::super::bridge::fields::sequence_items(&values[0], "source values"));
     }
     let value = payload.collect_simple_record("value", Some(1))?;
     Some(Ok(vec![crate::codec::value_to_iovalue(&value[0])]))
@@ -52,17 +52,17 @@ fn chunk_values(
     let Some(items) = value.collect_sequence() else {
         return Ok(vec![value]);
     };
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         items.len(),
-        super::super::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
         "source chunk values",
     )?;
     let mut output = Vec::with_capacity(items.len());
     for item in items.iter() {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut output,
             crate::codec::value_to_iovalue(item),
-            super::super::fields::MAX_JOB_STAGE_VALUES,
+            super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
             "source chunk values",
         )?;
     }
@@ -74,8 +74,8 @@ fn typed_storage_values(
     options: &super::super::JobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
-    let namespace = super::super::fields::required_string(&typed[0], "source typed storage namespace")?;
-    let key = super::super::fields::required_string(&typed[1], "source typed storage key")?;
+    let namespace = super::super::bridge::fields::required_string(&typed[0], "source typed storage namespace")?;
+    let key = super::super::bridge::fields::required_string(&typed[1], "source typed storage key")?;
     let schema_ref = parse_optional_ref_value(&typed[2])?;
     let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
     let get = crate::cells::get_value(options.storage_root, &namespace, &key, schema_ref.as_deref(), &admission)?;
@@ -106,7 +106,7 @@ pub(in super::super) fn execute_source(
 
 pub(in super::super) fn execute_source_with_capabilities(
     node: &super::super::JobNode,
-    options: &super::super::pipeline::CapabilityJobRunOptions<'_>,
+    options: &super::super::runner::pipeline::CapabilityJobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let payload = source_payload(node)?;

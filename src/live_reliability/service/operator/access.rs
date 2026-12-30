@@ -57,7 +57,7 @@ impl Authorization {
 
     pub(in super::super) fn validate_start(
         &self,
-        input: &super::super::launch::Startup,
+        input: &super::super::setup::launch::Startup,
     ) -> crate::failures::Result<()> {
         self.require("serve")?;
         let grant = self.grant.grant();

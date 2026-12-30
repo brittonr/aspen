@@ -2,7 +2,7 @@
 //! or the graph's inline default, with every requested root a node of the graph.
 
 fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
-    super::super::convert::denied(error)
+    super::super::bridge::convert::denied(error)
 }
 
 /// The inline request over the graph's declared roots (or its sinks).
@@ -10,7 +10,7 @@ pub(in super::super) fn default_output_request(
     dag: &super::super::JobDag,
 ) -> super::super::Result<super::super::JobOutputRequest> {
     let request = molten_job_dag_core::intake::default_output_request(dag).map_err(denied)?;
-    request.map_values(&mut super::super::convert::shell)
+    request.map_values(&mut super::super::bridge::convert::shell)
 }
 
 /// The roots a request materializes; a selected-sequence request may not repeat a root.
@@ -19,7 +19,7 @@ pub(in super::super) fn requested_output_roots(
     request: &super::super::JobOutputRequest,
 ) -> super::super::Result<Vec<String>> {
     let roots = molten_job_dag_core::intake::requested_roots(dag, request).map_err(denied)?;
-    super::super::validate_selected_output_roots(dag, &roots)?;
+    super::super::selected_routing::validate_selected_output_roots(dag, &roots)?;
     Ok(roots)
 }
 

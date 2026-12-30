@@ -53,7 +53,7 @@ impl Fixture {
             .insert(head.branch_id.as_str(), bytes.as_slice())
             .unwrap();
         write
-            .open_table(crate::store::WITNESS_HIGHEST)
+            .open_table(molten_world_head::store::WITNESS_HIGHEST)
             .unwrap()
             .insert(head.branch_id.as_str(), highest_bytes.as_slice())
             .unwrap();

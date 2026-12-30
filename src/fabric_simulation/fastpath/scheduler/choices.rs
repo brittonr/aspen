@@ -43,7 +43,7 @@ pub(in super::super) struct Candidate {
 /// Whether a replica option is eligible, its choice kind, its verb, and its action.
 type ReplicaOption = (bool, molten_core::fabric_simulation::SchedulerChoiceKind, &'static str, Action);
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// Every choice eligible at `position`, sorted, one per choice id. Between fault steps, a world
     /// with nothing else to do waits for its next fault or timer instead of ending.
     pub(in super::super) fn candidates(&self, position: u64) -> Vec<Candidate> {
@@ -142,7 +142,7 @@ impl super::super::cluster::FastPathWorld {
     fn replica_options(
         &self,
         index: usize,
-        node: &super::super::host::Node,
+        node: &super::super::model::host::Node,
         is_fault_step: bool,
     ) -> [ReplicaOption; 12] {
         let is_active = node.is_up && !node.is_draining;
@@ -230,7 +230,7 @@ impl super::super::cluster::FastPathWorld {
         // Each operation offers at most a submission and a cancellation.
         let mut candidates = Vec::with_capacity(self.workload.len().saturating_mul(2));
         for operation in 0..self.workload.len() {
-            let name = super::super::names::operation_id(operation);
+            let name = super::super::model::names::operation_id(operation);
             if self.is_submittable(operation, is_fault_step) {
                 let submit = Action::Submit(operation);
                 candidates.push(self.candidate(
@@ -274,6 +274,8 @@ impl super::super::cluster::FastPathWorld {
     }
 
     pub(in super::super) fn has_request_in_flight(&self, operation: usize) -> bool {
-        self.frames.values().any(|frame| frame.payload == super::super::wire::Payload::Request(operation))
+        self.frames
+            .values()
+            .any(|frame| frame.payload == super::super::model::wire::Payload::Request(operation))
     }
 }

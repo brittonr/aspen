@@ -2,21 +2,22 @@ use preserves::ValueImpl;
 
 pub fn parse_executor_preflights(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::ExecutorPreflightsEvidence> {
-    let preflights = super::super::fields::simple_record(value, "executor-preflights-v1", 2)?;
-    let schema = super::super::fields::required_string(&preflights[0], "executor preflights schema")?;
+) -> crate::failures::Result<super::super::model::observed::ExecutorPreflightsEvidence> {
+    let preflights = super::super::model::fields::simple_record(value, "executor-preflights-v1", 2)?;
+    let schema = super::super::model::fields::required_string(&preflights[0], "executor preflights schema")?;
     if schema != crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported executor preflights schema {schema}; expected {}",
             crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA
         )));
     }
-    let preflight_values = super::super::fields::required_sequence(&preflights[1], "executor preflight entries")?;
+    let preflight_values =
+        super::super::model::fields::required_sequence(&preflights[1], "executor preflight entries")?;
     let mut entries = Vec::with_capacity(preflight_values.len());
     for preflight in preflight_values.iter() {
         entries.push(parse_executor_preflight(&crate::codec::value_to_iovalue(preflight))?);
     }
-    Ok(super::super::observed::ExecutorPreflightsEvidence {
+    Ok(super::super::model::observed::ExecutorPreflightsEvidence {
         value: value.clone(),
         preflights: entries,
     })
@@ -24,7 +25,7 @@ pub fn parse_executor_preflights(
 
 fn parse_executor_preflight(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::ExecutorPreflightEvidence> {
+) -> crate::failures::Result<super::super::model::observed::ExecutorPreflightEvidence> {
     let preflight = value
         .collect_simple_record("executor-preflight-v1", None)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <executor-preflight-v1 ...>"))?;
@@ -34,33 +35,33 @@ fn parse_executor_preflight(
             "expected <executor-preflight-v1 ...> with arity 8 or 9, got {arity}"
         )));
     }
-    let schema = super::super::fields::required_string(&preflight[0], "executor preflight schema")?;
+    let schema = super::super::model::fields::required_string(&preflight[0], "executor preflight schema")?;
     if schema != crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported executor preflight schema {schema}; expected {}",
             crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA
         )));
     }
-    let actor_id = super::super::fields::required_record_string(&preflight[1], "actor", "executor preflight actor")?;
-    let kind = super::super::roster::parse_actor_kind(&super::super::fields::required_record_string(
-        &preflight[2],
-        "kind",
-        "executor preflight kind",
-    )?)?;
+    let actor_id =
+        super::super::model::fields::required_record_string(&preflight[1], "actor", "executor preflight actor")?;
+    let kind = super::super::preflight::roster::parse_actor_kind(
+        &super::super::model::fields::required_record_string(&preflight[2], "kind", "executor preflight kind")?,
+    )?;
     let artifact_ref = optional_executor_hash(&preflight[3], "artifact-ref", "executor artifact ref")?;
-    let sandbox_ref = super::super::fields::required_record_hash(&preflight[4], "sandbox-ref", "executor sandbox ref")?;
-    let allowed_hostcalls = super::super::fields::required_record_string_sequence(
+    let sandbox_ref =
+        super::super::model::fields::required_record_hash(&preflight[4], "sandbox-ref", "executor sandbox ref")?;
+    let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &preflight[5],
         "allowed-hostcalls",
         "executor allowed hostcalls",
     )?;
-    let conformance_refs = super::super::fields::required_record_hash_sequence(
+    let conformance_refs = super::super::model::fields::required_record_hash_sequence(
         &preflight[6],
         "conformance-suites",
         "executor conformance suites",
     )?;
     let (executor_receipts, checks_index) = if arity == 9 {
-        let receipts = super::super::fields::required_record_iovalue_sequence(
+        let receipts = super::super::model::fields::required_record_iovalue_sequence(
             &preflight[7],
             "executor-receipts",
             "executor receipts",
@@ -75,7 +76,7 @@ fn parse_executor_preflight(
     require_executor_preflight_check(&checks, "actor-kind-binding")?;
     require_executor_preflight_check(&checks, "allowed-hostcall-binding")?;
     require_executor_preflight_check(&checks, "no-ambient-executor-io")?;
-    Ok(super::super::observed::ExecutorPreflightEvidence {
+    Ok(super::super::model::observed::ExecutorPreflightEvidence {
         value: value.clone(),
         actor_id,
         kind,
@@ -92,7 +93,7 @@ fn parse_executor_preflight(
 
 fn parse_optional_steel_review_receipt(
     receipts: &[preserves::IOValue],
-) -> crate::failures::Result<Option<super::super::observed::SteelReviewReceipt>> {
+) -> crate::failures::Result<Option<super::super::model::observed::SteelReviewReceipt>> {
     let mut parsed = None;
     for receipt in receipts {
         if receipt.collect_simple_record("steel-review-receipt-v1", None).is_some() {
@@ -109,9 +110,9 @@ fn parse_optional_steel_review_receipt(
 
 fn parse_steel_review_receipt(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::SteelReviewReceipt> {
-    let receipt = super::super::fields::simple_record(value, "steel-review-receipt-v1", 6)?;
-    let schema = super::super::fields::required_string(&receipt[0], "Steel review receipt schema")?;
+) -> crate::failures::Result<super::super::model::observed::SteelReviewReceipt> {
+    let receipt = super::super::model::fields::simple_record(value, "steel-review-receipt-v1", 6)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "Steel review receipt schema")?;
     if schema != crate::codec::RUNTIME_STEEL_REVIEW_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Steel review receipt schema {schema}; expected {}",
@@ -119,17 +120,20 @@ fn parse_steel_review_receipt(
         )));
     }
     let decision =
-        super::super::fields::required_record_string(&receipt[1], "decision", "Steel review receipt decision")?;
+        super::super::model::fields::required_record_string(&receipt[1], "decision", "Steel review receipt decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Steel review receipt decision {decision}"
         )));
     }
-    let source_ref =
-        super::super::fields::required_record_hash(&receipt[2], "source-ref", "Steel review receipt source ref")?;
+    let source_ref = super::super::model::fields::required_record_hash(
+        &receipt[2],
+        "source-ref",
+        "Steel review receipt source ref",
+    )?;
     let callable =
-        super::super::fields::required_record_string(&receipt[3], "callable", "Steel review receipt callable")?;
-    let allowed_hostcalls = super::super::fields::required_record_string_sequence(
+        super::super::model::fields::required_record_string(&receipt[3], "callable", "Steel review receipt callable")?;
+    let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[4],
         "allowed-hostcalls",
         "Steel review receipt allowed hostcalls",
@@ -139,7 +143,7 @@ fn parse_steel_review_receipt(
     require_executor_preflight_check(&checks, "reviewed-callable")?;
     require_executor_preflight_check(&checks, "allowed-hostcall-contract")?;
     require_executor_preflight_check(&checks, "no-ambient-steel-io")?;
-    Ok(super::super::observed::SteelReviewReceipt {
+    Ok(super::super::model::observed::SteelReviewReceipt {
         value: value.clone(),
         source_ref,
         callable,
@@ -150,7 +154,7 @@ fn parse_steel_review_receipt(
 
 fn parse_optional_wasm_inspection_receipt(
     receipts: &[preserves::IOValue],
-) -> crate::failures::Result<Option<super::super::observed::WasmInspectionReceipt>> {
+) -> crate::failures::Result<Option<super::super::model::observed::WasmInspectionReceipt>> {
     let mut parsed = None;
     for receipt in receipts {
         if receipt.collect_simple_record("wasm-inspection-receipt-v1", None).is_some() {
@@ -167,25 +171,31 @@ fn parse_optional_wasm_inspection_receipt(
 
 fn parse_wasm_inspection_receipt(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::WasmInspectionReceipt> {
-    let receipt = super::super::fields::simple_record(value, "wasm-inspection-receipt-v1", 8)?;
-    let schema = super::super::fields::required_string(&receipt[0], "Wasm inspection receipt schema")?;
+) -> crate::failures::Result<super::super::model::observed::WasmInspectionReceipt> {
+    let receipt = super::super::model::fields::simple_record(value, "wasm-inspection-receipt-v1", 8)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "Wasm inspection receipt schema")?;
     if schema != crate::codec::RUNTIME_WASM_INSPECTION_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm inspection receipt schema {schema}; expected {}",
             crate::codec::RUNTIME_WASM_INSPECTION_RECEIPT_SCHEMA
         )));
     }
-    let decision =
-        super::super::fields::required_record_string(&receipt[1], "decision", "Wasm inspection receipt decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        "Wasm inspection receipt decision",
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm inspection receipt decision {decision}"
         )));
     }
-    let module_ref =
-        super::super::fields::required_record_hash(&receipt[2], "module-ref", "Wasm inspection receipt module ref")?;
-    let module_kind = super::super::fields::required_record_string(
+    let module_ref = super::super::model::fields::required_record_hash(
+        &receipt[2],
+        "module-ref",
+        "Wasm inspection receipt module ref",
+    )?;
+    let module_kind = super::super::model::fields::required_record_string(
         &receipt[3],
         "module-kind",
         "Wasm inspection receipt module kind",
@@ -196,13 +206,13 @@ fn parse_wasm_inspection_receipt(
         )));
     }
     let import_values =
-        super::super::fields::required_record_sequence(&receipt[4], "imports", "Wasm inspection imports")?;
+        super::super::model::fields::required_record_sequence(&receipt[4], "imports", "Wasm inspection imports")?;
     let mut imports = Vec::with_capacity(import_values.len());
     for import_value in import_values {
         imports.push(parse_wasm_import(&crate::codec::value_to_iovalue(&import_value))?);
     }
-    let wit_ref = super::super::fields::required_record_hash(&receipt[5], "wit-ref", "Wasm inspection WIT ref")?;
-    let allowed_hostcalls = super::super::fields::required_record_string_sequence(
+    let wit_ref = super::super::model::fields::required_record_hash(&receipt[5], "wit-ref", "Wasm inspection WIT ref")?;
+    let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[6],
         "allowed-hostcalls",
         "Wasm inspection allowed hostcalls",
@@ -213,7 +223,7 @@ fn parse_wasm_inspection_receipt(
     require_executor_preflight_check(&checks, "deny-by-default-wasi")?;
     require_executor_preflight_check(&checks, "allowed-hostcall-contract")?;
     require_executor_preflight_check(&checks, "wit-interface-binding")?;
-    Ok(super::super::observed::WasmInspectionReceipt {
+    Ok(super::super::model::observed::WasmInspectionReceipt {
         value: value.clone(),
         module_ref,
         module_kind,
@@ -226,12 +236,12 @@ fn parse_wasm_inspection_receipt(
 
 fn parse_wasm_import(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::super::observed::WasmImportEvidence> {
-    let import = super::super::fields::simple_record(value, "import", 3)?;
-    Ok(super::super::observed::WasmImportEvidence {
-        module: super::super::fields::required_string(&import[0], "Wasm import module")?,
-        name: super::super::fields::required_string(&import[1], "Wasm import name")?,
-        kind: super::super::fields::required_string(&import[2], "Wasm import kind")?,
+) -> crate::failures::Result<super::super::model::observed::WasmImportEvidence> {
+    let import = super::super::model::fields::simple_record(value, "import", 3)?;
+    Ok(super::super::model::observed::WasmImportEvidence {
+        module: super::super::model::fields::required_string(&import[0], "Wasm import module")?,
+        name: super::super::model::fields::required_string(&import[1], "Wasm import name")?,
+        kind: super::super::model::fields::required_string(&import[2], "Wasm import kind")?,
     })
 }
 
@@ -241,10 +251,10 @@ fn optional_executor_hash(
     field: &str,
 ) -> crate::failures::Result<Option<String>> {
     let value = crate::codec::value_to_iovalue(value);
-    let record = super::super::fields::simple_record(&value, label, 1)?;
-    let parsed = super::super::fields::optional_request_string(&record[0], field)?;
+    let record = super::super::model::fields::simple_record(&value, label, 1)?;
+    let parsed = super::super::model::fields::optional_request_string(&record[0], field)?;
     if let Some(hash) = parsed.as_deref() {
-        super::super::fields::required_hash(&crate::codec::string(hash), field)?;
+        super::super::model::fields::required_hash(&crate::codec::string(hash), field)?;
     }
     Ok(parsed)
 }

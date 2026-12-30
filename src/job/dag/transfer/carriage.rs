@@ -26,10 +26,10 @@ fn target_missing_refs(
     let mut missing_refs = Vec::new();
     for artifact_ref in closure_refs {
         if crate::objects::read_artifact(target_registry, artifact_ref).is_err() {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 &mut missing_refs,
                 artifact_ref.clone(),
-                super::super::fields::MAX_JOB_REFS,
+                super::super::bridge::fields::MAX_JOB_REFS,
                 "job sync missing refs",
             )?;
         }
@@ -54,8 +54,8 @@ fn plan_receipt_value(
             checks: &SYNC_PLAN_CHECKS,
         },
     )
-    .map_err(super::super::convert::denied)?;
-    super::super::convert::shell(receipt)
+    .map_err(super::super::bridge::convert::denied)?;
+    super::super::bridge::convert::shell(receipt)
 }
 
 pub fn sync_plan_value(
@@ -74,7 +74,7 @@ pub fn sync_plan_value(
         )));
     }
     let missing_refs = target_missing_refs(target_registry, &closure.closure_refs)?;
-    let value = super::super::convert::shell(molten_job_dag_core::outcomes::job_sync_plan_value(
+    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::job_sync_plan_value(
         molten_job_dag_core::outcomes::SyncPlanValueInput {
             request: &request,
             root_refs: &roots,
@@ -107,10 +107,10 @@ fn sync_roots(
     for node in &dag.nodes {
         let is_selected = selected.is_empty() || selected.contains(&node.id);
         if is_selected && let Some(stage_artifact_ref) = node.stage_artifact_ref.as_ref() {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 &mut roots,
                 stage_artifact_ref.clone(),
-                super::super::fields::MAX_JOB_REFS,
+                super::super::bridge::fields::MAX_JOB_REFS,
                 "job sync roots",
             )?;
         }
@@ -141,17 +141,17 @@ fn push_install_frames(
     pending: &mut impl crate::bounded::VecSink<(String, bool)>,
 ) -> super::super::Result<()> {
     let artifact = crate::objects::read_artifact(source_registry, &current_ref)?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         pending,
         (current_ref, true),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         INSTALL_FRAMES,
     )?;
     for dependency_ref in artifact.dependency_refs.iter().rev() {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             pending,
             (dependency_ref.clone(), false),
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             INSTALL_FRAMES,
         )?;
     }
@@ -167,21 +167,21 @@ fn visit_install_order(
     visited: &mut super::super::OrderedSet<String>,
     order: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<()> {
-    super::super::fields::validate_ref(artifact_ref, ARTIFACT_REF_FIELD)?;
+    super::super::bridge::fields::validate_ref(artifact_ref, ARTIFACT_REF_FIELD)?;
     let mut pending = Vec::with_capacity(1);
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut pending,
         (artifact_ref.to_string(), false),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         INSTALL_FRAMES,
     )?;
     while let Some((current_ref, is_exit_frame)) = pending.pop() {
-        super::super::fields::validate_ref(&current_ref, ARTIFACT_REF_FIELD)?;
+        super::super::bridge::fields::validate_ref(&current_ref, ARTIFACT_REF_FIELD)?;
         if is_exit_frame {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 order,
                 current_ref,
-                super::super::fields::MAX_JOB_REFS,
+                super::super::bridge::fields::MAX_JOB_REFS,
                 "job sync install order",
             )?;
             continue;

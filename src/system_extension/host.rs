@@ -5,9 +5,6 @@ mod lifecycle;
 mod recovery;
 mod types;
 
-use self::effects::effect_request_count;
-use self::recovery::collect_artifacts;
-use self::recovery::validation_error;
 pub use self::types::ActivationArtifacts;
 pub use self::types::DispatchResult;
 pub use self::types::Dispatcher;

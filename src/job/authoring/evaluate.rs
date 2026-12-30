@@ -42,8 +42,8 @@ fn run_captured_nickel(input: &CapturedNickelJobInput<'_>, source: Vec<u8>, vers
         },
         limits: bounded_exec::ExecutionLimits {
             timeout_ms: 3_000,
-            stdin_max_bytes: MAX_JOB_AUTHORING_BYTES,
-            stdout_max_bytes: MAX_JOB_AUTHORING_BYTES,
+            stdin_max_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+            stdout_max_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
             stderr_max_bytes: 4_096,
             poll_interval_ms: 10,
             teardown_timeout_ms: 1_000,
@@ -75,29 +75,41 @@ fn run_captured_nickel(input: &CapturedNickelJobInput<'_>, source: Vec<u8>, vers
 pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<LoweredNickelJob> {
     ensure_count_at_most(input.source_name.len(), 128, "captured logical source name")?;
     validate_node_id(input.source_name)?;
-    captured_source_check(input.source)?;
+    super::authoring_inputs::captured_source_check(input.source)?;
     ensure_count_at_most(input.modules.len(), 64, "captured modules")?;
     let mut modules = OrderedMap::new();
     let mut source_bytes = input.source.len();
     for module in input.modules {
         ensure_count_at_most(module.key.len(), 128, "captured module key")?;
         validate_node_id(&module.key)?;
-        captured_source_check(&module.source)?;
-        source_bytes =
-            checked_count_sum(source_bytes, module.source.len(), MAX_JOB_AUTHORING_BYTES, "captured source closure")?;
+        super::authoring_inputs::captured_source_check(&module.source)?;
+        source_bytes = checked_count_sum(
+            source_bytes,
+            module.source.len(),
+            super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+            "captured source closure",
+        )?;
         if modules.insert(module.key.clone(), module.source.clone()).is_some() {
             return Err(MoltenError::invalid_harness("duplicate captured module key"));
         }
     }
-    let parameters = job_nickel_literal(input.parameters, 0)?;
-    ensure_count_at_most(parameters.len(), MAX_JOB_AUTHORING_BYTES, "captured parameter bytes")?;
+    let parameters = super::authoring_inputs::literal::job_nickel_literal(input.parameters, 0)?;
+    ensure_count_at_most(
+        parameters.len(),
+        super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+        "captured parameter bytes",
+    )?;
     let mut definitions = Vec::with_capacity(modules.len());
     for (key, source) in &modules {
         let key = serde_json::to_string(key).map_err(|error| MoltenError::invalid_harness(error.to_string()))?;
         definitions.push(format!("{key} = ({source})"));
     }
     let source = format!("({}) {{{}}} ({parameters})", input.source, definitions.join(","));
-    ensure_count_at_most(source.len(), MAX_JOB_AUTHORING_BYTES, "captured expanded evaluator input")?;
+    ensure_count_at_most(
+        source.len(),
+        super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+        "captured expanded evaluator input",
+    )?;
     let evaluator_ref = job_evaluator_identity(input.nickel)?;
     let limiter_ref = job_evaluator_identity(input.prlimit)?;
     if evaluator_ref != input.expected_evaluator_ref || limiter_ref != input.expected_limiter_ref {
@@ -117,7 +129,7 @@ pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<Lo
     if evaluator_ref != job_evaluator_identity(input.nickel)? || limiter_ref != job_evaluator_identity(input.prlimit)? {
         return Err(MoltenError::invalid_harness("captured evaluator/limiter changed during export"));
     }
-    let mut lowered = lower_job_graph_export(&export_text, &source, &evaluator_ref, &limiter_ref, &modules)
+    let mut lowered = super::authoring_lower::lower_job_graph_export(&export_text, &source, &evaluator_ref, &limiter_ref, &modules)
         .map_err(|_| MoltenError::invalid_harness(format!("captured graph admission rejected at {}; inspect bounded instance/port origins; source locations unavailable", input.source_name)))?;
     lowered.provenance = crate::codec::record("job-nickel-capture-v1", vec![
         crate::codec::string(input.source_name),

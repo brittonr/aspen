@@ -8,13 +8,13 @@ pub(in super::super) fn diagnostic_node_state_path(
 }
 
 pub fn config_path(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(super::super::settings::CONFIG_FILE)
+    state_root.join(super::super::vocabulary::settings::CONFIG_FILE)
 }
 
 pub fn startup_path(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(super::super::settings::STARTUP_FILE)
+    state_root.join(super::super::vocabulary::settings::STARTUP_FILE)
 }
 
 pub fn shutdown_path(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(super::super::settings::SHUTDOWN_FILE)
+    state_root.join(super::super::vocabulary::settings::SHUTDOWN_FILE)
 }

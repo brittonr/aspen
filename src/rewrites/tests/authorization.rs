@@ -1,6 +1,5 @@
 // r[verify molten.local_rewrite.upgrade_hook_authority]
 // r[verify molten.upgrades.authenticated_source_gate]
-use super::super::codec::sorted_unique_refs;
 use super::*;
 
 #[test]
@@ -19,7 +18,7 @@ fn apply_receipt_builds_upgrade_plan_from_authenticated_source_gate() {
     let evidence = parsed.evidence_refs.as_slice();
     assert!(bound.iter().all(|reference| evidence.iter().any(|item| item.as_str() == *reference)));
     // Beyond the rewrite and binding refs, the plan binds its own strict source-gate validation ref.
-    let inputs = sorted_unique_refs(&[
+    let inputs = super::super::codec::sorted_unique_refs(&[
         applied.preview.plan_ref.clone(),
         canonical_hash(&applied.preview.receipt_value).expect("preview receipt ref"),
         canonical_hash(&applied.receipt_value).expect("apply receipt ref"),

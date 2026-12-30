@@ -2,8 +2,6 @@
 //! `molten-harness verify-net`), cross-host Wasm actor failover judge (`caller A`, owner
 //! `B -> C -> B`), and Lattice DAG promotion/failure-retention gate judge.
 
-use super::bundle::DynamicIssue;
-
 pub const PREFLIGHT_SCHEMA: &str = "molten.verify-net.preflight.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -108,12 +106,12 @@ pub struct ActorFailoverRun {
 /// exactly-once committed effects, stale-incarnation refusal, honest `Uncertain` + offline replay)
 /// and denies zero-progress runs, stale-incarnation writes, and unauthorized cross-host dials.
 // r[impl molten.addressable_actor.cross_host_wasm_failover_proof]
-pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), DynamicIssue> {
+pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), super::bundle::DynamicIssue> {
     if run.unauthorized_dials_accepted > 0 {
-        return Err(DynamicIssue::UnauthorizedDialDenied);
+        return Err(super::bundle::DynamicIssue::UnauthorizedDialDenied);
     }
     if run.stale_incarnation_commits_accepted > 0 {
-        return Err(DynamicIssue::StaleIncarnationDenied);
+        return Err(super::bundle::DynamicIssue::StaleIncarnationDenied);
     }
     let has_distinct_roles = !run.caller_host.is_empty()
         && !run.initial_owner.is_empty()
@@ -127,13 +125,13 @@ pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), DynamicIssue> 
         || run.committed_during_failover == 0
         || run.committed_after_return == 0
     {
-        return Err(DynamicIssue::ZeroProgressActorDenied);
+        return Err(super::bundle::DynamicIssue::ZeroProgressActorDenied);
     }
     if run.duplicate_committed_effects > 0
         || !run.uncertain_classified_honestly
         || !run.replay_complete_offline_verified
     {
-        return Err(DynamicIssue::ContentMalformed);
+        return Err(super::bundle::DynamicIssue::ContentMalformed);
     }
     Ok(())
 }
@@ -168,24 +166,24 @@ pub struct LatticePromotionVerdict {
 // r[impl molten.testing_harness.lattice_golden_multihost_workflow]
 pub fn evaluate_lattice_promotion_gate(
     input: &LatticePromotionGateInput,
-) -> Result<LatticePromotionVerdict, (DynamicIssue, LatticePromotionVerdict)> {
+) -> Result<LatticePromotionVerdict, (super::bundle::DynamicIssue, LatticePromotionVerdict)> {
     if input.provenance_mode == "cassette-replay" {
         let verdict = LatticePromotionVerdict {
             promoted: false,
-            denial: Some(DynamicIssue::CassetteReplayDenied.as_str().into()),
+            denial: Some(super::bundle::DynamicIssue::CassetteReplayDenied.as_str().into()),
             retained_raw_diagnostics: input.retained_raw_diagnostics.clone(),
         };
-        return Err((DynamicIssue::CassetteReplayDenied, verdict));
+        return Err((super::bundle::DynamicIssue::CassetteReplayDenied, verdict));
     }
     let has_stage_failed = input.stages.is_empty() || input.stages.iter().any(|stage| !stage.passed);
     let is_soak_gap_exceeded = input.observed_soak_gap_ms > input.max_soak_gap_ms;
     if has_stage_failed || is_soak_gap_exceeded {
         let verdict = LatticePromotionVerdict {
             promoted: false,
-            denial: Some(DynamicIssue::SoakGapOrFailure.as_str().into()),
+            denial: Some(super::bundle::DynamicIssue::SoakGapOrFailure.as_str().into()),
             retained_raw_diagnostics: input.retained_raw_diagnostics.clone(),
         };
-        return Err((DynamicIssue::SoakGapOrFailure, verdict));
+        return Err((super::bundle::DynamicIssue::SoakGapOrFailure, verdict));
     }
     Ok(LatticePromotionVerdict {
         promoted: true,

@@ -19,8 +19,9 @@ fn legacy_dedup_with_exact_inbox_repairs_observation_without_fabricated_intent()
     let case = Case::new("ingress_legacy_inbox");
     let reservation = case.dedup();
     case.write_inbox();
-    let before = case
-        .read(&super::super::super::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path"));
+    let before = case.read(
+        &super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path"),
+    );
     let delivered = case.deliver();
     assert!(!delivered.has_enqueued);
     assert_eq!(
@@ -30,7 +31,8 @@ fn legacy_dedup_with_exact_inbox_repairs_observation_without_fabricated_intent()
     assert_eq!(case.queue().phase, "publication-observed");
     assert_eq!(
         case.read(
-            &super::super::super::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path")
+            &super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref)
+                .expect("inbox path")
         ),
         before
     );
@@ -73,7 +75,8 @@ fn legacy_dedup_with_exact_result_suppresses_reenqueue_without_intent() {
     let dispatched = case.dispatch().expect("actual legacy dispatch");
     case.reopen()
         .remove_regular_file(
-            &super::super::super::paths::queue_receipt_path(&case.envelope.request.request_ref).expect("queue path"),
+            &super::super::super::state::paths::queue_receipt_path(&case.envelope.request.request_ref)
+                .expect("queue path"),
         )
         .expect("controlled original receipt loss");
     let before = case.facts();
@@ -82,7 +85,7 @@ fn legacy_dedup_with_exact_result_suppresses_reenqueue_without_intent() {
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.phase, "completed-dispatch");
     assert!(!delivered.has_enqueued);
-    let value = super::super::super::storage::read_ledger_artifact(
+    let value = super::super::super::state::storage::read_ledger_artifact(
         &case.reopen(),
         delivered.queue_receipt_ref.as_deref().expect("observation ref"),
     )

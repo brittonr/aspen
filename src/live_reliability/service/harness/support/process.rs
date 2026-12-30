@@ -63,7 +63,10 @@ impl Host {
     /// Wait for the host to exit on its own within `bound`; a host still running is killed and
     /// reported as an error.
     pub(in super::super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::failures::Result<Exit> {
-        let child = self.child.as_mut().ok_or_else(|| super::super::cohort::invalid("host process already reaped"))?;
+        let child = self
+            .child
+            .as_mut()
+            .ok_or_else(|| super::super::support::cohort::invalid("host process already reaped"))?;
         let mut deadline = crate::fabric_time::SupervisionDeadline::after(bound)?;
         while !deadline.is_expired()? {
             if let Some(status) = child.try_wait().map_err(crate::failures::Failure::from)? {
@@ -77,7 +80,7 @@ impl Host {
             std::thread::sleep(EXIT_POLL);
         }
         self.kill();
-        Err(super::super::cohort::invalid("reliability host did not exit within its bound"))
+        Err(super::super::support::cohort::invalid("reliability host did not exit within its bound"))
     }
 
     fn kill(&mut self) {
@@ -119,7 +122,7 @@ fn serve(node_root: &std::path::Path) -> crate::failures::Result<()> {
     let authorization = super::super::super::Authorization::load(&root)?;
     authorization.require("serve")?;
     let (configuration, group) = super::super::super::Configuration::load(&authorization, &source)?;
-    super::super::super::control::check_bootstrap(&authorization)?;
+    super::super::super::operator::control::check_bootstrap(&authorization)?;
     // One thread, so every readiness read of the host sees the installed source.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

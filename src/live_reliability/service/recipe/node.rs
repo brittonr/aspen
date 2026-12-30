@@ -4,10 +4,10 @@ pub(super) fn configuration(
     group: &crate::fabric_consistency::Group,
     mechanisms: &super::super::profiles::Experimental,
     endpoints: &super::network::Endpoints,
-) -> crate::failures::Result<super::super::decoder::Configuration> {
+) -> crate::failures::Result<super::super::setup::decoder::Configuration> {
     let transport = super::network::configuration(input, node, mechanisms, endpoints)?;
     let replica = replica(input, node, group, mechanisms)?;
-    let admission = super::super::runtime::HostAdmission {
+    let admission = super::super::host::runtime::HostAdmission {
         run_id: input.run_id.clone(),
         endpoint: node.endpoint,
         // Simultaneously served public connections; later connections wait in the listen backlog.
@@ -20,31 +20,31 @@ pub(super) fn configuration(
         .iter()
         .filter(|peer| peer.node_id != node.node_id)
         .map(|peer| {
-            (peer.node_id.clone(), super::super::leader::PeerProbe {
+            (peer.node_id.clone(), super::super::host::leader::PeerProbe {
                 public_key: peer.probe_public_key.clone(),
                 source_binding_ref: peer.source_binding_ref.clone(),
                 transport_session_ref: peer.transport_session_ref.clone(),
             })
         })
         .collect();
-    Ok(super::super::decoder::Configuration {
+    Ok(super::super::setup::decoder::Configuration {
         schema: "molten.live-registry-service.v1".into(),
         node_id: node.node_id.clone(),
         group: input.group.clone(),
-        membership: super::super::consensus::Membership {
+        membership: super::super::setup::consensus::Membership {
             membership_ref: input.group.membership_ref.clone(),
             config_epoch: input.group.config_epoch,
             voters: input.nodes.iter().map(|node| node.node_id.clone()).collect(),
         },
         replica,
         bindings: node.bindings.clone(),
-        durability: super::super::decoder::Durability {
+        durability: super::super::setup::decoder::Durability {
             profile: mechanisms.durable.clone(),
             namespace: mechanisms.namespace.clone(),
             storage_namespace: node.storage_namespace.clone(),
         },
         transport,
-        time: super::super::decoder::Time {
+        time: super::super::setup::decoder::Time {
             profile: mechanisms.time.clone(),
             capability_ref: node.time_capability_ref.clone(),
             tick_ms: input.tick_ms,
@@ -65,7 +65,7 @@ fn replica(
     node: &super::NodeInput,
     group: &crate::fabric_consistency::Group,
     mechanisms: &super::super::profiles::Experimental,
-) -> crate::failures::Result<super::super::consensus::Replica> {
+) -> crate::failures::Result<super::super::setup::consensus::Replica> {
     let protocol_ref = super::identity(&mechanisms.protocol)?;
     let durable_log_ref = store_ref("log", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
     let snapshot_store_ref = store_ref("snapshot", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
@@ -73,7 +73,7 @@ fn replica(
         "schema": "molten.experimental-os-entropy-binding.v1", "time_profile_ref": mechanisms.time.profile_ref,
         "capability_ref": node.time_capability_ref, "source_binding_ref": node.source_binding_ref,
     }))?;
-    let mut profile = super::super::consensus::Replica {
+    let mut profile = super::super::setup::consensus::Replica {
         profile_ref: String::new(),
         group_binding_ref: group.binding_ref.clone(),
         service_generation: input.group.service_generation,
@@ -101,7 +101,7 @@ fn replica(
 }
 
 /// Identity of the replica definition: every field except the reference itself.
-fn definition_ref(profile: &super::super::consensus::Replica) -> crate::failures::Result<String> {
+fn definition_ref(profile: &super::super::setup::consensus::Replica) -> crate::failures::Result<String> {
     let mut definition = serde_json::to_value(profile).map_err(|error| super::invalid(error.to_string()))?;
     definition
         .as_object_mut()
@@ -127,7 +127,7 @@ fn store_ref(
 /// node whose durable log fills.
 #[cfg(test)]
 pub(in crate::live_reliability::service) fn rebind_durable_log_records(
-    config: &mut super::super::decoder::Configuration,
+    config: &mut super::super::setup::decoder::Configuration,
     max_log_records: u64,
 ) -> crate::failures::Result<()> {
     let mut definition =
@@ -151,7 +151,10 @@ pub(in crate::live_reliability::service) fn rebind_durable_log_records(
 /// peer exchange timeout by the recipe's rule, so it stays below the node's minimum election
 /// timeout as the service admission requires; a slower tick keeps the recipe's timeout.
 #[cfg(test)]
-pub(in crate::live_reliability::service) fn retick(config: &mut super::super::decoder::Configuration, tick_ms: u64) {
+pub(in crate::live_reliability::service) fn retick(
+    config: &mut super::super::setup::decoder::Configuration,
+    tick_ms: u64,
+) {
     config.time.tick_ms = tick_ms;
     config.transport.timeout_ms = config.transport.timeout_ms.min(super::network::transport_timeout_ms(tick_ms));
 }

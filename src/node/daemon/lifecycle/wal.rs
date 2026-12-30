@@ -93,7 +93,7 @@ pub struct WalReconciliationOutcome {
     pub evidence_refs: Vec<String>,
     pub reconciled_intent_refs: Vec<String>,
     pub completed_external_refs: Vec<String>,
-    pub uncertain_effects: Vec<super::super::crashes::UncertainExternalEffectProjection>,
+    pub uncertain_effects: Vec<super::super::records::crashes::UncertainExternalEffectProjection>,
 }
 
 /// Fail-closed WAL verification error mapping directly to `molten_playback::quarantine`.
@@ -109,13 +109,13 @@ pub fn wal_intent_value(intent: &WalIntentRecord) -> crate::failures::Result<pre
     validate_intent_invariants(intent)?;
     let checksum = wal_intent_body_checksum(intent)?;
     Ok(crate::codec::record(WAL_INTENT_RECORD_LABEL, vec![
-        crate::codec::string(super::super::settings::NODE_WAL_INTENT_SCHEMA_V1),
+        crate::codec::string(super::super::vocabulary::settings::NODE_WAL_INTENT_SCHEMA_V1),
         crate::codec::record("intent-id", vec![crate::codec::string(&intent.intent_id)]),
         crate::codec::record("domain", vec![crate::codec::string(intent.domain.as_str())]),
         crate::codec::record("state", vec![crate::codec::string(intent.state.as_str())]),
         crate::codec::record("startup", vec![crate::codec::string(&intent.startup_receipt_ref)]),
         crate::codec::record("payload-ref", vec![crate::codec::string(&intent.payload_ref)]),
-        crate::codec::record("completion-receipt-ref", vec![super::super::fields::optional_string(
+        crate::codec::record("completion-receipt-ref", vec![super::super::records::fields::optional_string(
             intent.completion_receipt_ref.as_deref(),
         )]),
         crate::codec::record("checksum", vec![crate::codec::string(&checksum)]),
@@ -129,11 +129,11 @@ pub fn write_wal_intent_with_root(
 ) -> crate::failures::Result<String> {
     let value = wal_intent_value(intent)?;
     let intent_ref = crate::codec::canonical_hash(&value)?;
-    let path = super::super::paths::node_leaf_path(
-        super::super::settings::CONTROL_SERVICE_WAL_INTENTS_DIR,
+    let path = super::super::state::paths::node_leaf_path(
+        super::super::vocabulary::settings::CONTROL_SERVICE_WAL_INTENTS_DIR,
         &format!("{}.wal-intent.preserves", intent.intent_id),
     )?;
-    super::super::storage::publish_preserves(root, &path, &value)?;
+    super::super::state::storage::publish_preserves(root, &path, &value)?;
     Ok(intent_ref)
 }
 
@@ -161,12 +161,12 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
         .list_entries()
         .map_err(|err| corrupt(format!("WAL intent directory listing failed: {err}"), None))?;
     entries.sort_by(|left, right| left.name.cmp(&right.name));
-    if entries.len() > super::super::settings::MAX_WAL_INTENT_RECORDS {
+    if entries.len() > super::super::vocabulary::settings::MAX_WAL_INTENT_RECORDS {
         return Err(corrupt(
             format!(
                 "WAL intent record count {} exceeds bound {}",
                 entries.len(),
-                super::super::settings::MAX_WAL_INTENT_RECORDS
+                super::super::vocabulary::settings::MAX_WAL_INTENT_RECORDS
             ),
             None,
         ));
@@ -183,7 +183,7 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
         let bytes = wal_scope.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES).map_err(|err| {
             corrupt(format!("WAL intent `{}` unreadable: {err}", entry.name), Some(entry.name.clone()))
         })?;
-        let value = super::super::storage::decode_preserves(&entry.name, bytes).map_err(|err| {
+        let value = super::super::state::storage::decode_preserves(&entry.name, bytes).map_err(|err| {
             corrupt(format!("WAL intent `{}` truncated or corrupt: {err}", entry.name), Some(entry.name.clone()))
         })?;
         let (intent, intent_ref) = verify_wal_intent_value(&value, &entry.name)?;
@@ -201,7 +201,7 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
         match intent.state {
             WalIntentState::CommittedLocal => outcome.reconciled_intent_refs.push(intent_ref),
             WalIntentState::PreEffectPending => {
-                outcome.uncertain_effects.push(super::super::crashes::UncertainExternalEffectProjection {
+                outcome.uncertain_effects.push(super::super::records::crashes::UncertainExternalEffectProjection {
                     intent_id: intent.intent_id,
                     intent_ref,
                     payload_ref: intent.payload_ref,
@@ -215,8 +215,10 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
 }
 
 fn verify_optional_redb_wal(root: &crate::node_state::DirectoryRoot) -> std::result::Result<(), WalQuarantineFailure> {
-    let redb_path = super::super::storage::fixed_node_path(super::super::settings::CONTROL_SERVICE_WAL_REDB_FILE)
-        .map_err(|err| corrupt(format!("invalid Redb WAL path: {err}"), None))?;
+    let redb_path = super::super::state::storage::fixed_node_path(
+        super::super::vocabulary::settings::CONTROL_SERVICE_WAL_REDB_FILE,
+    )
+    .map_err(|err| corrupt(format!("invalid Redb WAL path: {err}"), None))?;
     if !root.try_exists(&redb_path).map_err(|err| corrupt(format!("Redb WAL probe failed: {err}"), None))? {
         return Ok(());
     }
@@ -264,20 +266,23 @@ fn parse_wal_intent_fields(value: &preserves::IOValue) -> crate::failures::Resul
     let fields = value
         .collect_simple_record(WAL_INTENT_RECORD_LABEL, Some(WAL_INTENT_FIELD_COUNT))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-wal-intent-v1 ...>"))?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
-        super::super::settings::NODE_WAL_INTENT_SCHEMA_V1,
+        super::super::vocabulary::settings::NODE_WAL_INTENT_SCHEMA_V1,
         "node WAL intent",
     )?;
     let intent = WalIntentRecord {
-        intent_id: super::super::fields::record_string(&fields[1], "intent-id")?,
-        domain: WalIntentDomain::parse(&super::super::fields::record_string(&fields[2], "domain")?)?,
-        state: WalIntentState::parse(&super::super::fields::record_string(&fields[3], "state")?)?,
-        startup_receipt_ref: super::super::fields::record_string(&fields[4], "startup")?,
-        payload_ref: super::super::fields::record_string(&fields[5], "payload-ref")?,
-        completion_receipt_ref: super::super::fields::record_optional_string(&fields[6], "completion-receipt-ref")?,
+        intent_id: super::super::records::fields::record_string(&fields[1], "intent-id")?,
+        domain: WalIntentDomain::parse(&super::super::records::fields::record_string(&fields[2], "domain")?)?,
+        state: WalIntentState::parse(&super::super::records::fields::record_string(&fields[3], "state")?)?,
+        startup_receipt_ref: super::super::records::fields::record_string(&fields[4], "startup")?,
+        payload_ref: super::super::records::fields::record_string(&fields[5], "payload-ref")?,
+        completion_receipt_ref: super::super::records::fields::record_optional_string(
+            &fields[6],
+            "completion-receipt-ref",
+        )?,
     };
-    let stored_checksum = super::super::fields::record_string(&fields[7], "checksum")?;
+    let stored_checksum = super::super::records::fields::record_string(&fields[7], "checksum")?;
     validate_intent_invariants(&intent)?;
     Ok((intent, stored_checksum, intent_ref))
 }
@@ -288,10 +293,10 @@ fn validate_intent_invariants(intent: &WalIntentRecord) -> crate::failures::Resu
     {
         return Err(crate::failures::Failure::invalid_harness("WAL intent id must be non-empty ASCII [A-Za-z0-9_-]"));
     }
-    super::super::guards::validate_ingress_ref(&intent.startup_receipt_ref, "WAL intent startup")?;
-    super::super::guards::validate_ingress_ref(&intent.payload_ref, "WAL intent payload")?;
+    super::super::records::guards::validate_ingress_ref(&intent.startup_receipt_ref, "WAL intent startup")?;
+    super::super::records::guards::validate_ingress_ref(&intent.payload_ref, "WAL intent payload")?;
     if let Some(completion) = intent.completion_receipt_ref.as_deref() {
-        super::super::guards::validate_ingress_ref(completion, "WAL intent completion receipt")?;
+        super::super::records::guards::validate_ingress_ref(completion, "WAL intent completion receipt")?;
     }
     match (intent.domain.is_local_reconcilable(), intent.state, intent.completion_receipt_ref.is_some()) {
         (true, WalIntentState::CommittedLocal, false)
@@ -313,7 +318,7 @@ fn wal_intent_body_checksum(intent: &WalIntentRecord) -> crate::failures::Result
         crate::codec::string(intent.state.as_str()),
         crate::codec::string(&intent.startup_receipt_ref),
         crate::codec::string(&intent.payload_ref),
-        super::super::fields::optional_string(intent.completion_receipt_ref.as_deref()),
+        super::super::records::fields::optional_string(intent.completion_receipt_ref.as_deref()),
     ]))
 }
 

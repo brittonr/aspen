@@ -43,9 +43,9 @@ pub(in super::super) fn redacted_report_for_profile(
     state.marker_refs.dedup();
     state.encrypted_refs.sort();
     state.encrypted_refs.dedup();
-    let redacted_report = super::super::reading::parse_report(&redacted_report_value)?;
-    super::super::audience::validate_profiled_output(&redacted_report_value, profile)?;
-    let manifest_value = super::super::ledgering::redaction_transform_manifest_value(
+    let redacted_report = super::super::trace::reading::parse_report(&redacted_report_value)?;
+    super::super::redaction::audience::validate_profiled_output(&redacted_report_value, profile)?;
+    let manifest_value = super::super::redaction::ledgering::redaction_transform_manifest_value(
         report,
         &redacted_report,
         profile,
@@ -53,8 +53,8 @@ pub(in super::super) fn redacted_report_for_profile(
         &state.encrypted_refs,
     );
     let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
-    let receipt_value = super::super::ledgering::redaction_transform_receipt_value(
-        &super::super::ledgering::RedactionTransformReceiptInput {
+    let receipt_value = super::super::redaction::ledgering::redaction_transform_receipt_value(
+        &super::super::redaction::ledgering::RedactionTransformReceiptInput {
             source_report_ref: &report.report_ref,
             source_suite_ref: &report.suite_ref,
             policy_ref,
@@ -77,11 +77,11 @@ pub(in super::super) fn redacted_report_for_profile(
 }
 
 fn rebind_report_suite_ref(report_value: &preserves::IOValue) -> crate::failures::Result<preserves::IOValue> {
-    let report = super::super::fields::simple_record(report_value, "harness-report-v1", 17)
-        .or_else(|_| super::super::fields::simple_record(report_value, "harness-report-v1", 16))
-        .or_else(|_| super::super::fields::simple_record(report_value, "harness-report-v1", 15))
-        .or_else(|_| super::super::fields::simple_record(report_value, "harness-report-v1", 14))
-        .or_else(|_| super::super::fields::simple_record(report_value, "harness-report-v1", 13))?;
+    let report = super::super::model::fields::simple_record(report_value, "harness-report-v1", 17)
+        .or_else(|_| super::super::model::fields::simple_record(report_value, "harness-report-v1", 16))
+        .or_else(|_| super::super::model::fields::simple_record(report_value, "harness-report-v1", 15))
+        .or_else(|_| super::super::model::fields::simple_record(report_value, "harness-report-v1", 14))
+        .or_else(|_| super::super::model::fields::simple_record(report_value, "harness-report-v1", 13))?;
     let suite_value = crate::codec::value_to_iovalue(&report[8]);
     let suite_ref = crate::codec::canonical_hash(&suite_value)?;
     let field_count = report.fields_iter().count();
@@ -101,7 +101,7 @@ fn transform_sensitive_value(
     path: &str,
     state: &mut RedactionTransformState,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::scrub::RedactionTraversal::new(state).run(value, path)
+    super::super::redaction::scrub::RedactionTraversal::new(state).run(value, path)
 }
 
 pub(in super::super) fn transform_sensitive_record(
@@ -183,7 +183,7 @@ fn encrypted_ref_for_value(
     let encrypted_value = crate::vault::encrypted_ref_value(&crate::vault::EncryptedRefInput {
         ciphertext_ref,
         commitment_ref: commitment_ref.clone(),
-        encryption_ref: crate::codec::canonical_hash(&super::super::audience::repro_export_profile_value(
+        encryption_ref: crate::codec::canonical_hash(&super::super::redaction::audience::repro_export_profile_value(
             state.profile,
         ))?,
         schema_ref: crate::codec::canonical_hash(&crate::codec::string(label))?,

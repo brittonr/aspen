@@ -2,29 +2,6 @@
 //! outage drop accounting, and cross-node causal span correlation tests for C6.
 // r[verify molten.fabric_observability.live_telemetry_and_causal_propagation]
 
-use std::collections::BTreeSet;
-use std::net::SocketAddr;
-
-use molten_core::fabric_observability::CardinalityBudget;
-use molten_core::fabric_observability::CardinalityBudgetConfig;
-use molten_core::fabric_observability::RedactionPolicy;
-use molten_dataspace_core::journal::ActorIncarnation;
-use molten_dataspace_core::journal::CausalParentRef;
-use molten_dataspace_core::journal::RuntimeTurnCause;
-use molten_node_host::observability::InMemoryOtlpSink;
-use molten_node_host::observability::MetricsHandlerError;
-use molten_node_host::observability::MetricsScrapeHandler;
-use molten_node_host::observability::NonBlockingOtlpExporter;
-use molten_node_host::observability::OBSERVE_METRICS_SCRAPE_SCOPE;
-use molten_node_host::observability::OPENMETRICS_CONTENT_TYPE;
-use molten_node_host::observability::OpenMetricsSample;
-use molten_node_host::observability::OtlpEnqueueOutcome;
-use molten_node_host::observability::OtlpSpanRecord;
-use molten_node_host::observability::ScrapeAuthError;
-use molten_node_host::observability::ScrapeAuthPolicy;
-use molten_node_host::observability::ScrapeCapability;
-use molten_node_host::observability::UnreachableOtlpSink;
-use molten_node_host::observability::validate_unicast_bind_addr;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
 
@@ -46,7 +23,7 @@ fn parse_http_header_token(request_text: &str) -> Option<(String, String, u64)> 
     Some((token?, scope?, expires_at))
 }
 
-async fn send_http_metrics_request(addr: SocketAddr, extra_headers: &str) -> String {
+async fn send_http_metrics_request(addr: std::net::SocketAddr, extra_headers: &str) -> String {
     let mut stream = tokio::net::TcpStream::connect(addr).await.expect("connect metrics loopback");
     let req = format!("GET /metrics HTTP/1.1\r\nHost: 127.0.0.1\r\n{extra_headers}\r\n");
     stream.write_all(req.as_bytes()).await.expect("write http request");
@@ -56,9 +33,9 @@ async fn send_http_metrics_request(addr: SocketAddr, extra_headers: &str) -> Str
     response
 }
 
-fn sample_metrics_for_burst(secret_ucan: &str) -> Vec<OpenMetricsSample> {
+fn sample_metrics_for_burst(secret_ucan: &str) -> Vec<molten_node_host::observability::OpenMetricsSample> {
     vec![
-        OpenMetricsSample {
+        molten_node_host::observability::OpenMetricsSample {
             metric_name: "aspen_actor_turns_total".to_string(),
             help: "Actor turns processed.".to_string(),
             metric_type: "counter",
@@ -68,21 +45,21 @@ fn sample_metrics_for_burst(secret_ucan: &str) -> Vec<OpenMetricsSample> {
             ],
             value: 10,
         },
-        OpenMetricsSample {
+        molten_node_host::observability::OpenMetricsSample {
             metric_name: "aspen_actor_turns_total".to_string(),
             help: "Actor turns processed.".to_string(),
             metric_type: "counter",
             labels: vec![("actor".to_string(), "actor-2".to_string())],
             value: 20,
         },
-        OpenMetricsSample {
+        molten_node_host::observability::OpenMetricsSample {
             metric_name: "aspen_actor_turns_total".to_string(),
             help: "Actor turns processed.".to_string(),
             metric_type: "counter",
             labels: vec![("actor".to_string(), "actor-3".to_string())],
             value: 30,
         },
-        OpenMetricsSample {
+        molten_node_host::observability::OpenMetricsSample {
             metric_name: "aspen_actor_turns_total".to_string(),
             help: "Actor turns processed.".to_string(),
             metric_type: "counter",
@@ -92,31 +69,39 @@ fn sample_metrics_for_burst(secret_ucan: &str) -> Vec<OpenMetricsSample> {
     ]
 }
 
-fn build_scrape_handler(bind_addr: SocketAddr) -> MetricsScrapeHandler {
-    let mut allowed = BTreeSet::new();
+fn build_scrape_handler(bind_addr: std::net::SocketAddr) -> molten_node_host::observability::MetricsScrapeHandler {
+    let mut allowed = std::collections::BTreeSet::new();
     allowed.insert("valid-scrape-tok".to_string());
-    let mut revoked = BTreeSet::new();
+    let mut revoked = std::collections::BTreeSet::new();
     revoked.insert("revoked-scrape-tok".to_string());
-    let policy = ScrapeAuthPolicy {
-        required_scope: OBSERVE_METRICS_SCRAPE_SCOPE.to_string(),
+    let policy = molten_node_host::observability::ScrapeAuthPolicy {
+        required_scope: molten_node_host::observability::OBSERVE_METRICS_SCRAPE_SCOPE.to_string(),
         allowed_tokens: allowed,
         revoked_tokens: revoked,
     };
-    let budget = CardinalityBudget::new(CardinalityBudgetConfig {
-        max_series: 2,
-        max_labels_per_series: 4,
-        max_label_name_bytes: 32,
-        max_label_value_bytes: 64,
-        max_values_per_label_key: 2,
-    })
+    let budget = molten_core::fabric_observability::CardinalityBudget::new(
+        molten_core::fabric_observability::CardinalityBudgetConfig {
+            max_series: 2,
+            max_labels_per_series: 4,
+            max_label_name_bytes: 32,
+            max_label_value_bytes: 64,
+            max_values_per_label_key: 2,
+        },
+    )
     .expect("budget");
-    MetricsScrapeHandler::new(bind_addr, policy, budget, RedactionPolicy::strict_default()).expect("handler")
+    molten_node_host::observability::MetricsScrapeHandler::new(
+        bind_addr,
+        policy,
+        budget,
+        molten_core::fabric_observability::RedactionPolicy::strict_default(),
+    )
+    .expect("handler")
 }
 
 fn spawn_metrics_http_server(
     listener: tokio::net::TcpListener,
-    mut handler: MetricsScrapeHandler,
-    samples: Vec<OpenMetricsSample>,
+    mut handler: molten_node_host::observability::MetricsScrapeHandler,
+    samples: Vec<molten_node_host::observability::OpenMetricsSample>,
     secret_ucan: &'static str,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
@@ -125,17 +110,25 @@ fn spawn_metrics_http_server(
             let mut buf = vec![0_u8; 2_048];
             let read_len = socket.read(&mut buf).await.expect("read req");
             let req_text = String::from_utf8_lossy(&buf[..read_len]);
-            let cap = parse_http_header_token(&req_text).map(|(tok, scope, exp)| ScrapeCapability {
-                token_id: tok,
-                scope,
-                expires_at_ms: exp,
-                revoked: false,
+            let cap = parse_http_header_token(&req_text).map(|(tok, scope, exp)| {
+                molten_node_host::observability::ScrapeCapability {
+                    token_id: tok,
+                    scope,
+                    expires_at_ms: exp,
+                    revoked: false,
+                }
             });
             let resp_text = match handler.handle_scrape(&samples, cap.as_ref(), 10_000, &[secret_ucan.as_bytes()]) {
-                Ok(ok) => format!("HTTP/1.1 200 OK\r\nContent-Type: {OPENMETRICS_CONTENT_TYPE}\r\n\r\n{}", ok.body),
-                Err(MetricsHandlerError::Auth(ScrapeAuthError::MissingCapability)) => {
-                    "HTTP/1.1 401 Unauthorized\r\n\r\nmissing-capability".to_string()
+                Ok(ok) => {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\n\r\n{}",
+                        molten_node_host::observability::OPENMETRICS_CONTENT_TYPE,
+                        ok.body
+                    )
                 }
+                Err(molten_node_host::observability::MetricsHandlerError::Auth(
+                    molten_node_host::observability::ScrapeAuthError::MissingCapability,
+                )) => "HTTP/1.1 401 Unauthorized\r\n\r\nmissing-capability".to_string(),
                 Err(err) => format!("HTTP/1.1 403 Forbidden\r\n\r\n{err:?}"),
             };
             socket.write_all(resp_text.as_bytes()).await.expect("write resp");
@@ -146,12 +139,12 @@ fn spawn_metrics_http_server(
 #[tokio::test]
 async fn live_metrics_http_auth_cardinality_burst_and_zero_secret_leakage() {
     assert!(matches!(
-        validate_unicast_bind_addr("0.0.0.0:9090".parse().expect("wildcard")),
-        Err(MetricsHandlerError::WildcardBindForbidden(_))
+        molten_node_host::observability::validate_unicast_bind_addr("0.0.0.0:9090".parse().expect("wildcard")),
+        Err(molten_node_host::observability::MetricsHandlerError::WildcardBindForbidden(_))
     ));
     assert!(matches!(
-        validate_unicast_bind_addr("127.0.0.1:0".parse().expect("zero port")),
-        Err(MetricsHandlerError::ZeroPortForbidden(_))
+        molten_node_host::observability::validate_unicast_bind_addr("127.0.0.1:0".parse().expect("zero port")),
+        Err(molten_node_host::observability::MetricsHandlerError::ZeroPortForbidden(_))
     ));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind loopback");
@@ -186,7 +179,7 @@ async fn live_metrics_http_auth_cardinality_burst_and_zero_secret_leakage() {
     )
     .await;
     assert!(authorized.starts_with("HTTP/1.1 200 OK"));
-    assert!(authorized.contains(OPENMETRICS_CONTENT_TYPE));
+    assert!(authorized.contains(molten_node_host::observability::OPENMETRICS_CONTENT_TYPE));
     assert!(authorized.contains("aspen_observability_cardinality_overflow_total"));
     assert!(authorized.contains("[REDACTED]"));
     assert!(!authorized.contains("live-root-bearer-secret-999"));
@@ -196,51 +189,44 @@ async fn live_metrics_http_auth_cardinality_burst_and_zero_secret_leakage() {
 
 #[test]
 fn live_otlp_outage_non_blocking_drop_accounting_and_cross_node_causal_correlation() {
+    type Span = molten_node_host::observability::OtlpSpanRecord;
+    type Outcome = molten_node_host::observability::OtlpEnqueueOutcome;
+    type Incarnation = molten_dataspace_core::journal::ActorIncarnation;
+    type TurnCause = molten_dataspace_core::journal::RuntimeTurnCause;
+
     let secret_ucan = "ucan:live-root-bearer-secret-999";
-    let exporter = NonBlockingOtlpExporter::new(2, RedactionPolicy::strict_default());
-    let parent_ref = CausalParentRef::from_bytes([0x5a; 32]).expect("causal parent");
-    let node_a_cause = RuntimeTurnCause::external("node-a-ingress")
-        .with_causal_index(Some(ActorIncarnation::new("actor:orders/a", 1).expect("inc")), Some(parent_ref))
+    let exporter = molten_node_host::observability::NonBlockingOtlpExporter::new(
+        2,
+        molten_core::fabric_observability::RedactionPolicy::strict_default(),
+    );
+    let parent_ref = molten_dataspace_core::journal::CausalParentRef::from_bytes([0x5a; 32]).expect("causal parent");
+    let node_a_cause = TurnCause::external("node-a-ingress")
+        .with_causal_index(Some(Incarnation::new("actor:orders/a", 1).expect("inc")), Some(parent_ref))
         .expect("node a cause");
-    let node_b_cause = RuntimeTurnCause::external("node-b-hop")
-        .with_causal_index(Some(ActorIncarnation::new("actor:orders/b", 2).expect("inc")), Some(parent_ref))
+    let node_b_cause = TurnCause::external("node-b-hop")
+        .with_causal_index(Some(Incarnation::new("actor:orders/b", 2).expect("inc")), Some(parent_ref))
         .expect("node b cause");
 
     assert_eq!(
-        exporter.enqueue(OtlpSpanRecord::from_turn_cause(
-            "hop-a",
-            "node-alpha",
-            "actor:orders",
-            &node_a_cause,
-            1_000,
-            vec![("authorization".to_string(), secret_ucan.to_string())],
-        )),
-        OtlpEnqueueOutcome::Enqueued
+        exporter.enqueue(Span::from_turn_cause("hop-a", "node-alpha", "actor:orders", &node_a_cause, 1_000, vec![(
+            "authorization".to_string(),
+            secret_ucan.to_string()
+        )],)),
+        Outcome::Enqueued
     );
     assert_eq!(
-        exporter.enqueue(OtlpSpanRecord::from_turn_cause(
-            "hop-b",
-            "node-beta",
-            "actor:orders",
-            &node_b_cause,
-            1_010,
-            vec![("private_key".to_string(), "-----BEGIN PRIVATE KEY-----raw".to_string())],
-        )),
-        OtlpEnqueueOutcome::Enqueued
+        exporter.enqueue(Span::from_turn_cause("hop-b", "node-beta", "actor:orders", &node_b_cause, 1_010, vec![(
+            "private_key".to_string(),
+            "-----BEGIN PRIVATE KEY-----raw".to_string()
+        )],)),
+        Outcome::Enqueued
     );
     assert_eq!(
-        exporter.enqueue(OtlpSpanRecord::from_turn_cause(
-            "hop-c",
-            "node-gamma",
-            "actor:orders",
-            &node_b_cause,
-            1_020,
-            vec![],
-        )),
-        OtlpEnqueueOutcome::EnqueuedAfterDroppingOldest
+        exporter.enqueue(Span::from_turn_cause("hop-c", "node-gamma", "actor:orders", &node_b_cause, 1_020, vec![])),
+        Outcome::EnqueuedAfterDroppingOldest
     );
 
-    let healthy_sink = InMemoryOtlpSink::default();
+    let healthy_sink = molten_node_host::observability::InMemoryOtlpSink::default();
     let flushed = exporter.flush_once(&healthy_sink, 8);
     assert_eq!(flushed.exported, 2);
     let spans = healthy_sink.snapshot();
@@ -249,7 +235,7 @@ fn live_otlp_outage_non_blocking_drop_accounting_and_cross_node_causal_correlati
     assert_eq!(spans[0].w3c_traceparent, spans[1].w3c_traceparent);
     assert_eq!(spans[0].attributes[0].1, "[REDACTED]");
 
-    let _ = exporter.enqueue(OtlpSpanRecord::from_turn_cause(
+    let _ = exporter.enqueue(Span::from_turn_cause(
         "hop-outage",
         "node-delta",
         "actor:orders",
@@ -257,7 +243,7 @@ fn live_otlp_outage_non_blocking_drop_accounting_and_cross_node_causal_correlati
         2_000,
         vec![],
     ));
-    let unreachable = UnreachableOtlpSink {
+    let unreachable = molten_node_host::observability::UnreachableOtlpSink {
         reason: "otlp collector down".to_string(),
     };
     let outage = exporter.flush_once(&unreachable, 8);

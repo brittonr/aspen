@@ -9,8 +9,8 @@ fn binding(label: &str) -> String {
     crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
-fn site(environment: &str, source_binding_ref: &str) -> super::super::contentfixtures::Site {
-    super::super::contentfixtures::Site {
+fn site(environment: &str, source_binding_ref: &str) -> super::super::content::contentfixtures::Site {
+    super::super::content::contentfixtures::Site {
         environment: environment.into(),
         binding: source_binding_ref.into(),
     }
@@ -19,16 +19,16 @@ fn site(environment: &str, source_binding_ref: &str) -> super::super::contentfix
 /// One live process-restart run on `site`, and the `class` bundle input naming it.
 fn input(
     class: &str,
-    site: &super::super::contentfixtures::Site,
-) -> (super::super::bundle::Input, super::super::contentfixtures::Files) {
+    site: &super::super::content::contentfixtures::Site,
+) -> (super::super::bundle::Input, super::super::content::contentfixtures::Files) {
     let scenario = crate::live_reliability::intake::fixture::Scenario::restart();
-    let run = super::super::contentfixtures::workload(scenario, "run-a", site);
-    super::super::contentfixtures::bundled(class, site, vec![("run-a", run)])
+    let run = super::super::content::contentfixtures::workload(scenario, "run-a", site);
+    super::super::content::contentfixtures::bundled(class, site, vec![("run-a", run)])
 }
 
 fn assembled(class: &str, environment: &str, source_binding_ref: &str) -> super::super::bundle::Assembled {
     let (input, files) = input(class, &site(environment, source_binding_ref));
-    super::super::contentfixtures::assemble(&input, &files).expect("assembled bundle")
+    super::super::content::contentfixtures::assemble(&input, &files).expect("assembled bundle")
 }
 
 /// The kernel's parse of a policy binding `evidence` on `source_binding_ref`.
@@ -104,10 +104,10 @@ fn a_bundle_assembled_for_another_binding_or_environment_is_refused() {
 #[test]
 fn a_bundle_whose_summaries_ran_on_another_binding_does_not_assemble() {
     let (input, mut files) = input(CLASSES[0], &site(ENV, &binding("evidenced binding.json")));
-    super::super::contentfixtures::edit(&mut files, "run-a/summary.json", |summary| {
+    super::super::content::contentfixtures::edit(&mut files, "run-a/summary.json", |summary| {
         summary["source_binding_ref"] = binding("upgraded binding.json").into();
     });
-    let outcome = super::super::contentfixtures::assemble(&input, &files);
+    let outcome = super::super::content::contentfixtures::assemble(&input, &files);
     assert_eq!(outcome.err(), Some(super::super::bundle::Issue::SummaryBinding));
     assert_eq!(super::super::bundle::Issue::SummaryBinding.as_str(), "summary-binding");
 }

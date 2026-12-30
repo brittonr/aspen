@@ -4,26 +4,29 @@
 type Kernel = molten_job_dag_core::denial::JobDagError;
 
 fn denied(error: Kernel) -> super::super::MoltenError {
-    super::super::convert::denied(error)
+    super::super::bridge::convert::denied(error)
 }
 
 pub fn job_node_value(input: super::super::NodeValueInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let input = input.map_values(&mut |config| super::super::convert::packed(&config))?;
-    let value = molten_job_dag_core::graph::job_node_value(input, &super::super::ports::ValueOrder).map_err(denied)?;
-    super::super::convert::shell(value)
+    let input = input.map_values(&mut |config| super::super::bridge::convert::packed(&config))?;
+    let value =
+        molten_job_dag_core::graph::job_node_value(input, &super::super::bridge::ports::ValueOrder).map_err(denied)?;
+    super::super::bridge::convert::shell(value)
 }
 
 pub fn job_edge_value(input: super::super::EdgeValueInput<'_>) -> super::super::Result<super::super::IoValue> {
-    super::super::convert::shell(molten_job_dag_core::graph::job_edge_value(input).map_err(denied)?)
+    super::super::bridge::convert::shell(molten_job_dag_core::graph::job_edge_value(input).map_err(denied)?)
 }
 
 pub fn job_dag_value(input: super::super::DagValueInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let input = input.map_values(&mut |value| super::super::convert::packed(&value))?;
-    super::super::convert::shell(molten_job_dag_core::graph::job_dag_value(input).map_err(denied)?)
+    let input = input.map_values(&mut |value| super::super::bridge::convert::packed(&value))?;
+    super::super::bridge::convert::shell(molten_job_dag_core::graph::job_dag_value(input).map_err(denied)?)
 }
 
 pub fn builtin_stage_operation_value(operation: &str) -> super::super::Result<super::super::IoValue> {
-    super::super::convert::shell(molten_job_dag_core::graph::builtin_stage_operation_value(operation).map_err(denied)?)
+    super::super::bridge::convert::shell(
+        molten_job_dag_core::graph::builtin_stage_operation_value(operation).map_err(denied)?,
+    )
 }
 
 pub fn builtin_stage_operation_ref(operation: &str) -> super::super::Result<String> {
@@ -33,22 +36,22 @@ pub fn builtin_stage_operation_ref(operation: &str) -> super::super::Result<Stri
 /// Parse and admit a `job-dag-v1` or selected-sequence graph under Trellis ordering and the
 /// selected-sequence registry, naming any ambient stage-config token in value order.
 pub fn parse_job_dag_value(value: &super::super::IoValue) -> super::super::Result<super::super::JobDag> {
-    let packed = super::super::convert::packed(value)?;
+    let packed = super::super::bridge::convert::packed(value)?;
     let dag = molten_job_dag_core::graph::parse_job_dag_value(
         &packed,
-        &super::super::ports::Trellis,
-        &super::super::ports::SelectedRegistry,
-        &super::super::ports::ValueOrder,
+        &super::super::bridge::ports::Trellis,
+        &super::super::bridge::ports::SelectedRegistry,
+        &super::super::bridge::ports::ValueOrder,
     )
     .map_err(denied)?;
-    dag.map_values(&mut super::super::convert::shell)
+    dag.map_values(&mut super::super::bridge::convert::shell)
 }
 
 /// A parsed graph as the kernel's packed graph.
 pub(in super::super) fn packed_dag(
     dag: &super::super::JobDag,
 ) -> super::super::Result<molten_job_dag_core::graph::JobDag> {
-    dag.clone().map_values(&mut |value| super::super::convert::packed(&value))
+    dag.clone().map_values(&mut |value| super::super::bridge::convert::packed(&value))
 }
 
 /// The Trellis-checked execution plan with each node's host index.
@@ -69,15 +72,20 @@ pub(in super::super) fn trellis_execution_plan(
     nodes: &[super::super::JobNode],
     edges: &[super::super::JobEdge],
 ) -> super::super::Result<TrellisExecutionPlan> {
-    let kernel =
-        molten_job_dag_core::ordering::execution_plan(nodes, edges, &super::super::ports::Trellis).map_err(denied)?;
+    let kernel = molten_job_dag_core::ordering::execution_plan(nodes, edges, &super::super::bridge::ports::Trellis)
+        .map_err(denied)?;
     let node_index = kernel.node_index.iter().map(host_index).collect::<super::super::Result<_>>()?;
     Ok(TrellisExecutionPlan { kernel, node_index })
 }
 
 /// Whether Trellis's readiness checks admit `node_id` after the `completed` indices.
 pub(in super::super) fn dependencies_ready(plan: &TrellisExecutionPlan, node_id: &str, completed: &[u64]) -> bool {
-    molten_job_dag_core::ordering::dependencies_ready(&plan.kernel, node_id, completed, &super::super::ports::Trellis)
+    molten_job_dag_core::ordering::dependencies_ready(
+        &plan.kernel,
+        node_id,
+        completed,
+        &super::super::bridge::ports::Trellis,
+    )
 }
 
 /// The inputs of `node` along its incoming edges.

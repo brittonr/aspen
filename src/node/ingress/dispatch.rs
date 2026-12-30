@@ -6,8 +6,8 @@ pub(in crate::daemon_core) fn run(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
     store: &mut crate::dedupe::PublicationStore<'_>,
-    action: impl FnOnce() -> crate::failures::Result<super::super::tracking::ObservedControlDispatch>,
-) -> crate::failures::Result<super::super::tracking::ObservedControlDispatch> {
+    action: impl FnOnce() -> crate::failures::Result<super::super::state::tracking::ObservedControlDispatch>,
+) -> crate::failures::Result<super::super::state::tracking::ObservedControlDispatch> {
     store.require_healthy()?;
     let mut intents = prepare(root, request, store)?;
     let result = (|| {

@@ -18,7 +18,7 @@ fn record_check(
     (name, is_ok): (&'static str, bool),
     diagnostic: impl FnOnce() -> String,
 ) {
-    super::super::fields::push_check(checks, name, is_ok);
+    super::super::bridge::fields::push_check(checks, name, is_ok);
     if !is_ok {
         diagnostics.push_item(diagnostic());
     }
@@ -59,20 +59,21 @@ fn check_selection<R: ?Sized>(
     record_check(checks, diagnostics, ("selected-stage-binding", stage_order == admission.stage_order), || {
         "job execution selected stages do not match admission stage order".to_string()
     });
-    let full_stage_order = super::super::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?.kernel.order_ids;
+    let full_stage_order =
+        super::super::facade::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?.kernel.order_ids;
     record_check(checks, diagnostics, ("selected-stages-full-target", stage_order == full_stage_order), || {
         "job execution loopback currently requires admitted stages to cover the full target DAG".to_string()
     });
     match recompute(target_registry, dag, &stage_order) {
         Ok(closure_refs) => {
-            let has_recomputed_closure = super::super::fields::sorted_unique(&closure_refs)
-                == super::super::fields::sorted_unique(&admission.closure_refs);
+            let has_recomputed_closure = super::super::bridge::fields::sorted_unique(&closure_refs)
+                == super::super::bridge::fields::sorted_unique(&admission.closure_refs);
             record_check(checks, diagnostics, ("target-closure-recomputed", has_recomputed_closure), || {
                 "job execution recomputed target closure diverges from admission closure".to_string()
             });
         }
         Err(error) => {
-            super::super::fields::push_check(checks, "target-closure-recomputed", false);
+            super::super::bridge::fields::push_check(checks, "target-closure-recomputed", false);
             diagnostics.push_item(format!("job execution target closure recompute failed: {error}"));
         }
     }
@@ -115,7 +116,7 @@ fn recompute_execution_closure(
     stage_order: &[String],
 ) -> super::super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::super::OrderedSet<_>>();
-    let roots = super::super::readiness::admission_roots(target_registry, dag, &selected)?;
+    let roots = super::super::admission::readiness::admission_roots(target_registry, dag, &selected)?;
     complete_closure_refs(crate::objects::dependency_closure(target_registry, &roots)?)
 }
 
@@ -125,6 +126,6 @@ fn recompute_execution_closure_with_root(
     stage_order: &[String],
 ) -> super::super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::super::OrderedSet<_>>();
-    let roots = super::super::readiness::admission_roots_with_root(target_registry, dag, &selected)?;
+    let roots = super::super::admission::readiness::admission_roots_with_root(target_registry, dag, &selected)?;
     complete_closure_refs(crate::objects::dependency_closure_with_root(target_registry, &roots)?)
 }

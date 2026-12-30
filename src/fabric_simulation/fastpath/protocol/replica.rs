@@ -5,7 +5,7 @@
 //! Persist-before-acknowledge is the shell contract [`AcceptanceLog::accept`] demands: only a
 //! durable record is accepted, and the acknowledgement leaves in the same step.
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// A client request for workload operation `operation` reached `node`.
     pub(in super::super) fn receive_request(&mut self, node: usize, operation: usize) {
         if self.nodes[node].is_draining {
@@ -37,7 +37,7 @@ impl super::super::cluster::FastPathWorld {
                 }
                 Ok(record) => {
                     self.nodes[node].inbox.remove(0);
-                    if self.has_defect(super::super::config::FastPathDefect::AcknowledgeBeforePersist) {
+                    if self.has_defect(super::super::model::config::FastPathDefect::AcknowledgeBeforePersist) {
                         let claimed = molten_fastpath_core::acceleration::accept::PersistedAcceptance {
                             record,
                             durability_ref: "claimed-before-write".to_owned(),
@@ -142,7 +142,7 @@ impl super::super::cluster::FastPathWorld {
         match self.nodes[node].view_leaders.get(&view).copied() {
             Some(leader) if leader == node => self.observe_acknowledgement(node, acknowledgement),
             Some(leader) => {
-                self.send(node, leader, super::super::wire::Payload::Acknowledgement(Box::new(acknowledgement)))
+                self.send(node, leader, super::super::model::wire::Payload::Acknowledgement(Box::new(acknowledgement)))
             }
             None => self.count("acknowledgement-unrouted"),
         }
@@ -155,7 +155,7 @@ impl super::super::cluster::FastPathWorld {
         if term <= joined {
             return Ok(());
         }
-        let report = if self.has_defect(super::super::config::FastPathDefect::ViewStraddledAcknowledgement) {
+        let report = if self.has_defect(super::super::model::config::FastPathDefect::ViewStraddledAcknowledgement) {
             self.nodes[node].straddled_view = Some(term);
             molten_fastpath_core::acceleration::recover::RecoveryReport {
                 replica_id: self.nodes[node].id.clone(),
@@ -177,7 +177,7 @@ impl super::super::cluster::FastPathWorld {
         node: usize,
         report: molten_fastpath_core::acceleration::recover::RecoveryReport,
     ) {
-        self.broadcast(node, &super::super::wire::Payload::Report(Box::new(report.clone())));
+        self.broadcast(node, &super::super::model::wire::Payload::Report(Box::new(report.clone())));
         self.receive_report(node, report);
     }
 
@@ -218,7 +218,7 @@ impl super::super::cluster::FastPathWorld {
             return;
         }
         let replica = &mut self.nodes[node];
-        replica.durable = super::super::host::DurableAcceptance {
+        replica.durable = super::super::model::host::DurableAcceptance {
             view,
             installed: order,
             records: Vec::new(),

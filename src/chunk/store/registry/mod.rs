@@ -25,10 +25,10 @@ pub(super) fn deny_unsupported_transform(
     manifest: &crate::blocks::ChunkManifest,
     chunk_refs: &[String],
 ) -> crate::failures::Result<()> {
-    let Some(message) = crate::blocks::wire::policy::unsupported_transform_message(manifest) else {
+    let Some(message) = crate::blocks::tree::wire::policy::unsupported_transform_message(manifest) else {
         return Ok(());
     };
-    let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
         operation,
         Some(&manifest.manifest_ref),
         chunk_refs,
@@ -63,7 +63,7 @@ fn receipt_in_tx(
 pub(super) fn ensure_index_tables(
     root: &crate::blocks::CapabilityChunkRoot,
 ) -> crate::failures::Result<redb::Database> {
-    let database_file = root.root().open_database_file(&crate::blocks::layout::path(INDEX_FILE)?)?;
+    let database_file = root.root().open_database_file(&crate::blocks::tree::layout::path(INDEX_FILE)?)?;
     let db = redb::Database::builder().create_file(database_file).map_err(index_error)?;
     let write_txn = db.begin_write().map_err(index_error)?;
     {

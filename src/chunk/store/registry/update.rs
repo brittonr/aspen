@@ -10,7 +10,9 @@ pub(super) fn chunk_index_value(chunk: &crate::blocks::ChunkRef) -> preserves::I
         crate::codec::record("length", vec![crate::codec::u64_value(chunk.length)]),
         crate::codec::record("domain", vec![crate::codec::string(&chunk.domain)]),
         crate::codec::record("chunker", vec![crate::codec::string(&chunk.chunker)]),
-        crate::codec::record("transforms", vec![crate::blocks::wire::encode::transforms_value(&chunk.transforms)]),
+        crate::codec::record("transforms", vec![crate::blocks::tree::wire::encode::transforms_value(
+            &chunk.transforms,
+        )]),
     ])
 }
 
@@ -63,32 +65,32 @@ pub(in crate::blocks) fn index_set_manifest_chunk_availability(
     let available = available.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let missing = missing.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let manifest_bytes = crate::codec::canonical_bytes(&manifest.value)?;
-    let db = crate::blocks::registry::ensure_index_tables(root)?;
-    let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(root)?;
+    let write_txn = db.begin_write().map_err(crate::blocks::tree::registry::index_error)?;
     {
         let mut manifests = write_txn
-            .open_table(crate::blocks::registry::INDEX_MANIFESTS)
-            .map_err(crate::blocks::registry::index_error)?;
+            .open_table(crate::blocks::tree::registry::INDEX_MANIFESTS)
+            .map_err(crate::blocks::tree::registry::index_error)?;
         manifests
             .insert(manifest.manifest_ref.as_str(), manifest_bytes.as_slice())
-            .map_err(crate::blocks::registry::index_error)?;
+            .map_err(crate::blocks::tree::registry::index_error)?;
     }
     {
         let mut chunks = write_txn
-            .open_table(crate::blocks::registry::INDEX_CHUNKS)
-            .map_err(crate::blocks::registry::index_error)?;
+            .open_table(crate::blocks::tree::registry::INDEX_CHUNKS)
+            .map_err(crate::blocks::tree::registry::index_error)?;
         let mut availability = write_txn
-            .open_table(crate::blocks::registry::INDEX_AVAILABILITY)
-            .map_err(crate::blocks::registry::index_error)?;
+            .open_table(crate::blocks::tree::registry::INDEX_AVAILABILITY)
+            .map_err(crate::blocks::tree::registry::index_error)?;
         for chunk in &manifest.chunks {
             let chunk_value = crate::codec::canonical_bytes(&chunk_index_value(chunk))?;
             chunks
                 .insert(chunk.chunk_ref.as_str(), chunk_value.as_slice())
-                .map_err(crate::blocks::registry::index_error)?;
+                .map_err(crate::blocks::tree::registry::index_error)?;
             let status = if missing.contains(&chunk.chunk_ref) {
                 "missing"
             } else if available.contains(&chunk.chunk_ref)
-                || root.root().try_exists(&crate::blocks::layout::chunk_path(&chunk.chunk_ref)?)?
+                || root.root().try_exists(&crate::blocks::tree::layout::chunk_path(&chunk.chunk_ref)?)?
             {
                 "available"
             } else {
@@ -96,13 +98,13 @@ pub(in crate::blocks) fn index_set_manifest_chunk_availability(
             };
             availability
                 .insert(chunk.chunk_ref.as_str(), status)
-                .map_err(crate::blocks::registry::index_error)?;
+                .map_err(crate::blocks::tree::registry::index_error)?;
         }
     }
     if let Some(receipt_value) = receipt_value {
-        crate::blocks::registry::receipt_in_tx(&write_txn, receipt_value)?;
+        crate::blocks::tree::registry::receipt_in_tx(&write_txn, receipt_value)?;
     }
-    write_txn.commit().map_err(crate::blocks::registry::index_error)
+    write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }
 
 pub(in crate::blocks) fn index_set_partial_fetch(
@@ -113,17 +115,17 @@ pub(in crate::blocks) fn index_set_partial_fetch(
     fetched: &[String],
 ) -> crate::failures::Result<()> {
     let value = crate::codec::canonical_bytes(&partial_fetch_value(manifest_ref, status, missing_before, fetched))?;
-    let db = crate::blocks::registry::ensure_index_tables(root)?;
-    let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(root)?;
+    let write_txn = db.begin_write().map_err(crate::blocks::tree::registry::index_error)?;
     {
         let mut partial_fetches = write_txn
-            .open_table(crate::blocks::registry::INDEX_PARTIAL_FETCHES)
-            .map_err(crate::blocks::registry::index_error)?;
+            .open_table(crate::blocks::tree::registry::INDEX_PARTIAL_FETCHES)
+            .map_err(crate::blocks::tree::registry::index_error)?;
         partial_fetches
             .insert(manifest_ref, value.as_slice())
-            .map_err(crate::blocks::registry::index_error)?;
+            .map_err(crate::blocks::tree::registry::index_error)?;
     }
-    write_txn.commit().map_err(crate::blocks::registry::index_error)
+    write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }
 
 pub(in crate::blocks) fn index_set_pin(
@@ -133,23 +135,23 @@ pub(in crate::blocks) fn index_set_pin(
     pinned: bool,
     receipt_value: Option<&preserves::IOValue>,
 ) -> crate::failures::Result<()> {
-    let db = crate::blocks::registry::ensure_index_tables(root)?;
-    let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(root)?;
+    let write_txn = db.begin_write().map_err(crate::blocks::tree::registry::index_error)?;
     {
         let mut pins = write_txn
-            .open_table(crate::blocks::registry::INDEX_PINS)
-            .map_err(crate::blocks::registry::index_error)?;
-        let key = crate::blocks::registry::pin_key(kind, reference);
+            .open_table(crate::blocks::tree::registry::INDEX_PINS)
+            .map_err(crate::blocks::tree::registry::index_error)?;
+        let key = crate::blocks::tree::registry::pin_key(kind, reference);
         if pinned {
-            pins.insert(key.as_str(), kind).map_err(crate::blocks::registry::index_error)?;
+            pins.insert(key.as_str(), kind).map_err(crate::blocks::tree::registry::index_error)?;
         } else {
-            pins.remove(key.as_str()).map_err(crate::blocks::registry::index_error)?;
+            pins.remove(key.as_str()).map_err(crate::blocks::tree::registry::index_error)?;
         }
     }
     if let Some(receipt_value) = receipt_value {
-        crate::blocks::registry::receipt_in_tx(&write_txn, receipt_value)?;
+        crate::blocks::tree::registry::receipt_in_tx(&write_txn, receipt_value)?;
     }
-    write_txn.commit().map_err(crate::blocks::registry::index_error)
+    write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }
 
 pub(in crate::blocks) struct IndexApplyGcInput<'a> {
@@ -162,42 +164,42 @@ pub(in crate::blocks) struct IndexApplyGcInput<'a> {
 }
 
 pub(in crate::blocks) fn index_apply_gc(input: &IndexApplyGcInput<'_>) -> crate::failures::Result<()> {
-    let db = crate::blocks::registry::ensure_index_tables(input.root)?;
-    let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(input.root)?;
+    let write_txn = db.begin_write().map_err(crate::blocks::tree::registry::index_error)?;
     if !input.dry_run {
         {
             let mut manifests = write_txn
-                .open_table(crate::blocks::registry::INDEX_MANIFESTS)
-                .map_err(crate::blocks::registry::index_error)?;
+                .open_table(crate::blocks::tree::registry::INDEX_MANIFESTS)
+                .map_err(crate::blocks::tree::registry::index_error)?;
             let mut partial_fetches = write_txn
-                .open_table(crate::blocks::registry::INDEX_PARTIAL_FETCHES)
-                .map_err(crate::blocks::registry::index_error)?;
+                .open_table(crate::blocks::tree::registry::INDEX_PARTIAL_FETCHES)
+                .map_err(crate::blocks::tree::registry::index_error)?;
             for manifest_ref in input.removed_manifests {
-                manifests.remove(manifest_ref.as_str()).map_err(crate::blocks::registry::index_error)?;
-                partial_fetches.remove(manifest_ref.as_str()).map_err(crate::blocks::registry::index_error)?;
+                manifests.remove(manifest_ref.as_str()).map_err(crate::blocks::tree::registry::index_error)?;
+                partial_fetches.remove(manifest_ref.as_str()).map_err(crate::blocks::tree::registry::index_error)?;
             }
         }
         {
             let mut chunks = write_txn
-                .open_table(crate::blocks::registry::INDEX_CHUNKS)
-                .map_err(crate::blocks::registry::index_error)?;
+                .open_table(crate::blocks::tree::registry::INDEX_CHUNKS)
+                .map_err(crate::blocks::tree::registry::index_error)?;
             let mut availability = write_txn
-                .open_table(crate::blocks::registry::INDEX_AVAILABILITY)
-                .map_err(crate::blocks::registry::index_error)?;
+                .open_table(crate::blocks::tree::registry::INDEX_AVAILABILITY)
+                .map_err(crate::blocks::tree::registry::index_error)?;
             let mut pins = write_txn
-                .open_table(crate::blocks::registry::INDEX_PINS)
-                .map_err(crate::blocks::registry::index_error)?;
+                .open_table(crate::blocks::tree::registry::INDEX_PINS)
+                .map_err(crate::blocks::tree::registry::index_error)?;
             for chunk_ref in input.removed_chunks {
-                chunks.remove(chunk_ref.as_str()).map_err(crate::blocks::registry::index_error)?;
-                availability.remove(chunk_ref.as_str()).map_err(crate::blocks::registry::index_error)?;
-                pins.remove(crate::blocks::registry::pin_key("chunk", chunk_ref).as_str())
-                    .map_err(crate::blocks::registry::index_error)?;
+                chunks.remove(chunk_ref.as_str()).map_err(crate::blocks::tree::registry::index_error)?;
+                availability.remove(chunk_ref.as_str()).map_err(crate::blocks::tree::registry::index_error)?;
+                pins.remove(crate::blocks::tree::registry::pin_key("chunk", chunk_ref).as_str())
+                    .map_err(crate::blocks::tree::registry::index_error)?;
             }
         }
     }
-    crate::blocks::registry::receipt_in_tx(&write_txn, input.receipt_value)?;
+    crate::blocks::tree::registry::receipt_in_tx(&write_txn, input.receipt_value)?;
     if let Some(tombstone_receipt) = input.tombstone_receipt {
-        crate::blocks::registry::receipt_in_tx(&write_txn, tombstone_receipt)?;
+        crate::blocks::tree::registry::receipt_in_tx(&write_txn, tombstone_receipt)?;
     }
-    write_txn.commit().map_err(crate::blocks::registry::index_error)
+    write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }

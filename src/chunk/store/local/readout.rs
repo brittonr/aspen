@@ -12,7 +12,7 @@ pub fn read_manifest_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<crate::blocks::ChunkManifest> {
-    let bytes = root.root().read(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
+    let bytes = root.root().read(&crate::blocks::tree::layout::manifest_path(manifest_ref)?)?;
     let value = crate::codec::parse_canonical_bytes(&bytes)?;
     crate::blocks::parse_manifest_value(&value, Some(manifest_ref))
 }
@@ -27,7 +27,7 @@ pub(in crate::blocks) fn read_admitted_manifest(
     match read_manifest_with_root(root, manifest_ref) {
         Ok(manifest) => Ok(manifest),
         Err(error) => {
-            let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+            let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
                 operation,
                 Some(manifest_ref),
                 &[],
@@ -37,7 +37,7 @@ pub(in crate::blocks) fn read_admitted_manifest(
                     ("deny-missing-or-invalid-manifest", "pass"),
                 ],
             );
-            crate::blocks::registry::receipt(root, &receipt_value)?;
+            crate::blocks::tree::registry::receipt(root, &receipt_value)?;
             Err(error)
         }
     }
@@ -57,20 +57,20 @@ pub fn verify_manifest_with_root(
 ) -> crate::failures::Result<crate::blocks::ChunkVerify> {
     let manifest = read_admitted_manifest(root, "chunk-verify", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
-    crate::blocks::registry::deny_unsupported_transform(root, "chunk-verify", &manifest, &chunk_refs)?;
-    if let Err(error) = crate::blocks::integrity::verify_manifest_chunks(root, &manifest) {
-        let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+    crate::blocks::tree::registry::deny_unsupported_transform(root, "chunk-verify", &manifest, &chunk_refs)?;
+    if let Err(error) = crate::blocks::tree::integrity::verify_manifest_chunks(root, &manifest) {
+        let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
             "chunk-verify",
             Some(&manifest.manifest_ref),
             &chunk_refs,
             error.to_string(),
             vec![("chunk-hash-length", "fail"), ("deny-corrupt-or-missing-chunk", "pass")],
         );
-        crate::blocks::registry::receipt(root, &receipt_value)?;
+        crate::blocks::tree::registry::receipt(root, &receipt_value)?;
         return Err(error);
     }
     let receipt_value =
-        crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "chunk-verify",
             decision: "pass",
             manifest_ref: Some(&manifest.manifest_ref),
@@ -86,7 +86,7 @@ pub fn verify_manifest_with_root(
                 manifest.total_len,
             )])],
         });
-    crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkVerify {
         manifest_ref: manifest.manifest_ref,
         total_len: manifest.total_len,
@@ -106,11 +106,11 @@ pub fn read_object_with_root(
 ) -> crate::failures::Result<crate::blocks::ChunkRead> {
     let manifest = read_admitted_manifest(root, "fetch", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
-    crate::blocks::registry::deny_unsupported_transform(root, "fetch", &manifest, &chunk_refs)?;
-    let bytes = match crate::blocks::integrity::reconstruct_object(root, &manifest) {
+    crate::blocks::tree::registry::deny_unsupported_transform(root, "fetch", &manifest, &chunk_refs)?;
+    let bytes = match crate::blocks::tree::integrity::reconstruct_object(root, &manifest) {
         Ok(bytes) => bytes,
         Err(error) => {
-            let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+            let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
                 "fetch",
                 Some(&manifest.manifest_ref),
                 &chunk_refs,
@@ -120,12 +120,12 @@ pub fn read_object_with_root(
                     ("deny-corrupt-or-missing-chunk", "pass"),
                 ],
             );
-            crate::blocks::registry::receipt(root, &receipt_value)?;
+            crate::blocks::tree::registry::receipt(root, &receipt_value)?;
             return Err(error);
         }
     };
     let receipt_value =
-        crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "fetch",
             decision: "pass",
             manifest_ref: Some(&manifest.manifest_ref),
@@ -140,7 +140,7 @@ pub fn read_object_with_root(
                 bytes.len() as u64,
             )])],
         });
-    crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkRead {
         manifest_ref: manifest.manifest_ref,
         bytes,
@@ -161,23 +161,23 @@ pub fn missing_chunks_with_root(
     let mut missing = Vec::new();
     let mut available = Vec::new();
     for chunk in &manifest.chunks {
-        if root.root().try_exists(&crate::blocks::layout::chunk_path(&chunk.chunk_ref)?)? {
+        if root.root().try_exists(&crate::blocks::tree::layout::chunk_path(&chunk.chunk_ref)?)? {
             crate::bounded::push(
                 &mut available,
                 chunk.chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store available chunks",
             )?;
         } else {
             crate::bounded::push(
                 &mut missing,
                 chunk.chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store missing chunks",
             )?;
         }
     }
-    crate::blocks::registry::update::index_set_manifest_chunk_availability(
+    crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         root, &manifest, &available, &missing, None,
     )?;
     Ok(missing)

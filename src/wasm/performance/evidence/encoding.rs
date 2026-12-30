@@ -1,4 +1,4 @@
-fn benchmark_run_value(run: &super::model::BenchmarkRun) -> preserves::IOValue {
+fn benchmark_run_value(run: &super::super::model::BenchmarkRun) -> preserves::IOValue {
     let phases = run
         .phases
         .iter()
@@ -38,12 +38,12 @@ fn benchmark_run_value(run: &super::model::BenchmarkRun) -> preserves::IOValue {
         crate::codec::record("host-class-ref", vec![crate::codec::string(&run.host_class_ref)]),
         crate::codec::record("measurement", vec![crate::codec::string(&run.measurement)]),
         crate::codec::record("resource-envelope-ref", vec![crate::codec::string(&run.resource_envelope_ref)]),
-        crate::codec::record("recorded-effect-refs", vec![strings(&run.recorded_effect_refs)]),
+        crate::codec::record("recorded-effect-refs", vec![super::encoding::strings(&run.recorded_effect_refs)]),
         crate::codec::record("phases", vec![crate::codec::sequence(phases)]),
     ])
 }
 
-pub(super) fn optional_run(run: Option<&super::model::BenchmarkRun>) -> preserves::IOValue {
+pub(super) fn optional_run(run: Option<&super::super::model::BenchmarkRun>) -> preserves::IOValue {
     run.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |run| crate::codec::record("some", vec![benchmark_run_value(run)]),

@@ -113,7 +113,7 @@ fn retained(
     if input.stage.staged.selected_profile == molten_core::world_witness::AssuranceProfile::LocalGenerationV1
         && matches!(retained, molten_core::world_witness::RetainedWitnessState::Missing)
     {
-        let required = write.open_table(super::WITNESS_REQUIRED).map_err(super::failure)?;
+        let required = write.open_table(molten_world_head::store::WITNESS_REQUIRED).map_err(super::failure)?;
         if redb::ReadableTable::get(&required, branch).map_err(super::failure)?.is_none() {
             return Ok(molten_core::world_witness::RetainedWitnessState::Empty);
         }
@@ -144,7 +144,7 @@ fn persist(
         .map_err(super::failure)?;
     if let Some(highest_bytes) = highest_bytes {
         write
-            .open_table(super::WITNESS_HIGHEST)
+            .open_table(molten_world_head::store::WITNESS_HIGHEST)
             .map_err(super::failure)?
             .insert(branch, highest_bytes.as_slice())
             .map_err(super::failure)?;

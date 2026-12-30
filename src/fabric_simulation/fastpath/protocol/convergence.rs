@@ -1,7 +1,7 @@
 //! Path convergence: each committed path result reaches the extension once, through the
 //! coordinator's session-keyed reply ledger, and both paths carry one canonical operation.
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// The original path committed the leader's proposal `request_ref`.
     pub(in super::super) fn original_committed(&mut self, node: usize, request_ref: &str) {
         let Some(operation) = self.request_index(request_ref) else {
@@ -51,13 +51,13 @@ impl super::super::cluster::FastPathWorld {
             path,
             operation: molten_fastpath_core::acceleration::tether::CanonicalOperation {
                 identity: self.workload[operation].identity.clone(),
-                fencing_epoch: super::super::membership::GROUP_EPOCH,
+                fencing_epoch: super::super::model::membership::GROUP_EPOCH,
             },
             proposer_id: proposer.clone(),
             acceleration_view: view,
             base_view: view,
         };
-        let is_guarded = !self.has_defect(super::super::config::FastPathDefect::MissingProposerAcknowledgement);
+        let is_guarded = !self.has_defect(super::super::model::config::FastPathDefect::MissingProposerAcknowledgement);
         molten_fastpath_core::acceleration::muster::AttemptScope {
             fast: submission(molten_fastpath_core::acceleration::tether::PathKind::Fast),
             original: submission(molten_fastpath_core::acceleration::tether::PathKind::Original),

@@ -48,10 +48,10 @@ pub(in super::super) fn worker_outputs(
     let mut output_refs = Vec::new();
     let mut stage_receipt_refs = Vec::new();
     let mut resource_receipt_refs = request.resource_refs.clone();
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut resource_receipt_refs,
-        super::super::fields::local_ref("job-worker-resource-accounting", &request.request_ref),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::local_ref("job-worker-resource-accounting", &request.request_ref),
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job worker resource receipt refs",
     )?;
     if let Some(execution) = execution {
@@ -61,7 +61,7 @@ pub(in super::super) fn worker_outputs(
                 &execution.admission.stage_order,
                 &run.stage_receipt_refs,
             )
-            .map_err(super::super::convert::denied)?;
+            .map_err(super::super::bridge::convert::denied)?;
         }
         diagnostics.extend_cloned_items(&execution.diagnostics);
     }
@@ -82,7 +82,7 @@ struct DeliveryCheckBuffers {
 
 impl DeliveryCheckBuffers {
     fn push(&mut self, name: &'static str, is_pass: bool) {
-        super::super::fields::push_check(&mut self.checks, name, is_pass);
+        super::super::bridge::fields::push_check(&mut self.checks, name, is_pass);
     }
 
     fn note(&mut self, value: impl Into<String>) {
@@ -248,7 +248,7 @@ fn push_authority_checks(
 ) {
     let has_authority = !request.authority_refs.is_empty()
         && !admission.authority_receipt_refs.is_empty()
-        && super::super::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
+        && super::super::execution::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
     buffers.push("authority-binding", has_authority);
     if !has_authority {
         buffers.note("job worker missing explicit authority refs admitted for job:execute");
@@ -256,7 +256,7 @@ fn push_authority_checks(
 
     let has_resource = !request.resource_refs.is_empty()
         && admission.resource_verdict == "pass"
-        && super::super::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
+        && super::super::execution::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
     buffers.push("resource-binding", has_resource);
     if !has_resource {
         buffers.note("job worker missing admitted resource refs");

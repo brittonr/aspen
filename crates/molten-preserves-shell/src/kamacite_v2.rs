@@ -2,11 +2,6 @@
 //! framing and lossless operator-inspection JSON projections.
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
-use molten_preserves_core::kamacite_v2::DigestPrefixPolicy;
-use molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
-use molten_preserves_core::kamacite_v2::VeinEnvelope;
-
 use super::*;
 
 /// Verified `IOValue`-backed Kamacite Preserves v2 `vein_envelope` produced or decoded through the
@@ -16,8 +11,8 @@ pub struct IoVeinEnvelope {
     pub schema_id: String,
     pub domain_tag: String,
     pub payload: IoValue,
-    pub payload_digest: CanonicalBlake3Hex,
-    pub envelope_digest: CanonicalBlake3Hex,
+    pub payload_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+    pub envelope_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     pub canonical_bytes: Vec<u8>,
 }
 
@@ -28,7 +23,7 @@ impl IoVeinEnvelope {
         let canonical_byte_len = u64::try_from(self.canonical_bytes.len())
             .map_err(|_| MoltenError::invalid_harness("vein_envelope byte length exceeds u64"))?;
         Ok(JsonEnvelopeProjection {
-            format: KAMACITE_PRESERVES_FORMAT_V2.to_owned(),
+            format: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2.to_owned(),
             schema_id: self.schema_id.clone(),
             domain_tag: self.domain_tag.clone(),
             payload_digest_blake3: self.payload_digest.as_hex().to_owned(),
@@ -58,23 +53,29 @@ pub struct JsonEnvelopeProjection {
 }
 
 /// Validates a BLAKE3 hexadecimal digest string under `policy` through `molten-preserves-core`.
-pub fn parse_canonical_blake3_hex(raw: &str, policy: DigestPrefixPolicy) -> Result<CanonicalBlake3Hex> {
-    CanonicalBlake3Hex::parse_with_policy(raw, policy).map_err(MoltenError::from_kernel)
+pub fn parse_canonical_blake3_hex(
+    raw: &str,
+    policy: molten_preserves_core::kamacite_v2::DigestPrefixPolicy,
+) -> Result<molten_preserves_core::kamacite_v2::CanonicalBlake3Hex> {
+    molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(raw, policy)
+        .map_err(MoltenError::from_kernel)
 }
 
 /// Seals a `preserves::IOValue` into a canonical `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope` via `molten-preserves-core`.
 pub fn seal_iovalue_vein_envelope(schema_id: &str, domain_tag: &str, payload: &IoValue) -> Result<IoVeinEnvelope> {
     let packed_payload = packed_from_iovalue(payload)?;
-    let envelope = VeinEnvelope::seal(schema_id, domain_tag, packed_payload).map_err(MoltenError::from_kernel)?;
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(schema_id, domain_tag, packed_payload)
+        .map_err(MoltenError::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 
 /// Strictly decodes and verifies a canonical `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope` into an [`IoVeinEnvelope`].
 pub fn decode_iovalue_vein_envelope(bytes: &[u8]) -> Result<IoVeinEnvelope> {
-    let limits = VeinEnvelope::default_limits();
-    let envelope = VeinEnvelope::decode_canonical(bytes, &limits).map_err(MoltenError::from_kernel)?;
+    let limits = molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits();
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical(bytes, &limits)
+        .map_err(MoltenError::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 
@@ -85,13 +86,18 @@ pub fn decode_iovalue_vein_envelope_for_schema(
     expected_schema: &str,
     expected_domain: &str,
 ) -> Result<IoVeinEnvelope> {
-    let limits = VeinEnvelope::default_limits();
-    let envelope = VeinEnvelope::decode_canonical_for_schema(bytes, expected_schema, expected_domain, &limits)
-        .map_err(MoltenError::from_kernel)?;
+    let limits = molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits();
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
+        bytes,
+        expected_schema,
+        expected_domain,
+        &limits,
+    )
+    .map_err(MoltenError::from_kernel)?;
     io_envelope_from_core(envelope)
 }
 
-fn io_envelope_from_core(envelope: VeinEnvelope) -> Result<IoVeinEnvelope> {
+fn io_envelope_from_core(envelope: molten_preserves_core::kamacite_v2::VeinEnvelope) -> Result<IoVeinEnvelope> {
     let payload = iovalue_from_packed(envelope.payload())?;
     Ok(IoVeinEnvelope {
         schema_id: envelope.schema_id().to_owned(),

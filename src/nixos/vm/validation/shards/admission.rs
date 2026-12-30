@@ -45,7 +45,7 @@ pub(in super::super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmissio
     }
     let schema = raw.first().and_then(|schema| required_string(schema, "VM shard schema").ok());
     if fields.len() == LEGACY_SHARD_RUN_ARITY
-        || schema.as_deref() == Some(super::super::NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA)
+        || schema.as_deref() == Some(super::super::super::NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA)
     {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-legacy-shard-layout:{shard_ref}")));
     }
@@ -68,7 +68,7 @@ pub(in super::super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmissio
 
 pub(in super::super) fn is_layout_complete(fields: &[IoValue], schema: Option<&str>) -> bool {
     fields.len() == SHARD_RUN_ARITY
-        && schema == Some(super::super::NIXOS_VM_SHARD_RUN_SCHEMA)
+        && schema == Some(super::super::super::NIXOS_VM_SHARD_RUN_SCHEMA)
         && fields[1..]
             .iter()
             .zip(SHARD_RUN_FIELD_LABELS)
@@ -118,7 +118,7 @@ pub(in super::super) fn is_shard_consistent(
         return Ok(shard.decision == "deny" && !diagnostics.is_empty());
     }
     let is_pass_shape = diagnostics.is_empty()
-        && shard.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM
+        && shard.evidence_scope == super::super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM
         && !shard.unavailable
         && !observations.is_empty()
         && (observations.len() < 2 || transport.len() == CROSS_NODE_TRANSPORT_RECEIPTS);

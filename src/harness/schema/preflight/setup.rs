@@ -49,22 +49,24 @@ pub(in super::super) fn parse_actor_executor_config(
 fn parse_steel_executor_config(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::model::SteelExecutorConfig> {
-    let config = super::super::fields::simple_record(value, "steel-executor-v1", 4)?;
-    let schema = super::super::fields::required_string(&config[0], "Steel executor schema")?;
+    let config = super::super::model::fields::simple_record(value, "steel-executor-v1", 4)?;
+    let schema = super::super::model::fields::required_string(&config[0], "Steel executor schema")?;
     if schema != crate::codec::RUNTIME_STEEL_EXECUTOR_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Steel executor schema {schema}; expected {}",
             crate::codec::RUNTIME_STEEL_EXECUTOR_SCHEMA
         )));
     }
-    let source = super::super::fields::required_record_string(&config[1], "source", "Steel executor source")?;
-    let callable = super::super::fields::required_record_string(&config[2], "callable", "Steel executor callable")?;
-    let allowed_hostcalls =
-        super::super::roster::normalize_allowed_hostcalls(super::super::fields::required_record_string_sequence(
+    let source = super::super::model::fields::required_record_string(&config[1], "source", "Steel executor source")?;
+    let callable =
+        super::super::model::fields::required_record_string(&config[2], "callable", "Steel executor callable")?;
+    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+        super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
             "Steel executor allowed hostcalls",
-        )?)?;
+        )?,
+    )?;
     Ok(super::super::model::SteelExecutorConfig {
         source,
         callable,
@@ -75,25 +77,26 @@ fn parse_steel_executor_config(
 fn parse_wasm_executor_config(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::model::WasmExecutorConfig> {
-    let config = super::super::fields::simple_record(value, "wasm-executor-v1", 4)?;
-    let schema = super::super::fields::required_string(&config[0], "Wasm executor schema")?;
+    let config = super::super::model::fields::simple_record(value, "wasm-executor-v1", 4)?;
+    let schema = super::super::model::fields::required_string(&config[0], "Wasm executor schema")?;
     if schema != crate::codec::RUNTIME_WASM_EXECUTOR_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm executor schema {schema}; expected {}",
             crate::codec::RUNTIME_WASM_EXECUTOR_SCHEMA
         )));
     }
-    let module_hex = super::super::introspect::normalize_hex(
-        &super::super::fields::required_record_string(&config[1], "module-hex", "Wasm executor module hex")?,
+    let module_hex = super::super::executors::introspect::normalize_hex(
+        &super::super::model::fields::required_record_string(&config[1], "module-hex", "Wasm executor module hex")?,
         "Wasm executor module hex",
     )?;
-    let wit = super::super::fields::required_record_string(&config[2], "wit", "Wasm executor WIT interface")?;
-    let allowed_hostcalls =
-        super::super::roster::normalize_allowed_hostcalls(super::super::fields::required_record_string_sequence(
+    let wit = super::super::model::fields::required_record_string(&config[2], "wit", "Wasm executor WIT interface")?;
+    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+        super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
             "Wasm executor allowed hostcalls",
-        )?)?;
+        )?,
+    )?;
     Ok(super::super::model::WasmExecutorConfig {
         module_hex,
         wit,
@@ -104,23 +107,25 @@ fn parse_wasm_executor_config(
 fn parse_adapter_executor_config(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::model::AdapterExecutorConfig> {
-    let config = super::super::fields::simple_record(value, "adapter-executor-v1", 5)?;
-    let schema = super::super::fields::required_string(&config[0], "adapter executor schema")?;
+    let config = super::super::model::fields::simple_record(value, "adapter-executor-v1", 5)?;
+    let schema = super::super::model::fields::required_string(&config[0], "adapter executor schema")?;
     if schema != crate::codec::RUNTIME_ADAPTER_EXECUTOR_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported adapter executor schema {schema}; expected {}",
             crate::codec::RUNTIME_ADAPTER_EXECUTOR_SCHEMA
         )));
     }
-    let manifest = super::super::fields::required_record_string(&config[1], "manifest", "adapter manifest")?;
-    let abi = super::super::fields::required_record_string(&config[2], "abi", "adapter ABI")?;
-    let allowed_hostcalls =
-        super::super::roster::normalize_allowed_hostcalls(super::super::fields::required_record_string_sequence(
+    let manifest = super::super::model::fields::required_record_string(&config[1], "manifest", "adapter manifest")?;
+    let abi = super::super::model::fields::required_record_string(&config[2], "abi", "adapter ABI")?;
+    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+        super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
             "adapter allowed hostcalls",
-        )?)?;
-    let transcript = super::super::fields::required_record_string(&config[4], "transcript", "adapter transcript")?;
+        )?,
+    )?;
+    let transcript =
+        super::super::model::fields::required_record_string(&config[4], "transcript", "adapter transcript")?;
     Ok(super::super::model::AdapterExecutorConfig {
         manifest,
         abi,
@@ -132,24 +137,28 @@ fn parse_adapter_executor_config(
 fn parse_remote_proxy_executor_config(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::model::RemoteProxyExecutorConfig> {
-    let config = super::super::fields::simple_record(value, "remote-proxy-executor-v1", 6)?;
-    let schema = super::super::fields::required_string(&config[0], "remote-proxy executor schema")?;
+    let config = super::super::model::fields::simple_record(value, "remote-proxy-executor-v1", 6)?;
+    let schema = super::super::model::fields::required_string(&config[0], "remote-proxy executor schema")?;
     if schema != crate::codec::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported remote-proxy executor schema {schema}; expected {}",
             crate::codec::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA
         )));
     }
-    let peer = super::super::fields::required_record_string(&config[1], "peer", "remote-proxy peer")?;
-    let endpoint = super::super::fields::required_record_string(&config[2], "endpoint", "remote-proxy endpoint")?;
-    let contract = super::super::fields::required_record_string(&config[3], "contract", "remote-proxy contract")?;
-    let allowed_hostcalls =
-        super::super::roster::normalize_allowed_hostcalls(super::super::fields::required_record_string_sequence(
+    let peer = super::super::model::fields::required_record_string(&config[1], "peer", "remote-proxy peer")?;
+    let endpoint =
+        super::super::model::fields::required_record_string(&config[2], "endpoint", "remote-proxy endpoint")?;
+    let contract =
+        super::super::model::fields::required_record_string(&config[3], "contract", "remote-proxy contract")?;
+    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+        super::super::model::fields::required_record_string_sequence(
             &config[4],
             "allowed-hostcalls",
             "remote-proxy allowed hostcalls",
-        )?)?;
-    let transcript = super::super::fields::required_record_string(&config[5], "transcript", "remote-proxy transcript")?;
+        )?,
+    )?;
+    let transcript =
+        super::super::model::fields::required_record_string(&config[5], "transcript", "remote-proxy transcript")?;
     Ok(super::super::model::RemoteProxyExecutorConfig {
         peer,
         endpoint,

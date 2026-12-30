@@ -20,7 +20,7 @@ impl Session {
         profile: crate::live_reliability::profile::Register,
     ) -> crate::failures::Result<Self> {
         Ok(Self {
-            key: iroh::SecretKey::from_bytes(&super::super::cohort::CLIENT_SECRET),
+            key: iroh::SecretKey::from_bytes(&super::super::support::cohort::CLIENT_SECRET),
             grant: crate::live_reliability::authority::load(root)?,
             profile,
             operations: std::cell::Cell::new(0),
@@ -150,7 +150,7 @@ impl Session {
         crate::live_reliability::protocol::Request {
             schema: crate::live_reliability::protocol::SCHEMA.into(),
             phase,
-            run_id: super::super::cohort::RUN_ID.into(),
+            run_id: super::super::support::cohort::RUN_ID.into(),
             endpoint: endpoint.to_string(),
             operation,
             deadline_ms: DEADLINE_MS,
@@ -164,8 +164,8 @@ impl Session {
         let sequence = self.operations.get() + 1;
         self.operations.set(sequence);
         let mut operation = serde_json::json!({
-            "id": format!("operation-{sequence}"), "process": super::super::cohort::CLIENT_PROCESS,
-            "object_key": super::super::cohort::OBJECT_KEY, "function": function,
+            "id": format!("operation-{sequence}"), "process": super::super::support::cohort::CLIENT_PROCESS,
+            "object_key": super::super::support::cohort::OBJECT_KEY, "function": function,
         });
         if let Some(value) = value {
             operation["value"] = value;
@@ -212,7 +212,7 @@ pub(in super::super) fn eventually<T>(
         }
         std::thread::sleep(RETRY_INTERVAL);
     }
-    Err(super::super::cohort::invalid(format!("timed out waiting until {condition}")))
+    Err(super::super::support::cohort::invalid(format!("timed out waiting until {condition}")))
 }
 
 /// Name the last answer a timed-out retry loop saw.
@@ -220,7 +220,7 @@ fn with_last_answer<T>(
     result: crate::failures::Result<T>,
     last: Option<crate::live_reliability::protocol::Response>,
 ) -> crate::failures::Result<T> {
-    result.map_err(|error| super::super::cohort::invalid(format!("{error}; last answer: {last:?}")))
+    result.map_err(|error| super::super::support::cohort::invalid(format!("{error}; last answer: {last:?}")))
 }
 
 /// Resend `request` to `target` until it is answered definitively. Only for requests whose denial

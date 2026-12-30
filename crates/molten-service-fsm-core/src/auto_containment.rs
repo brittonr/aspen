@@ -18,13 +18,8 @@
 //!    [`ContainmentAuthorityGrant`] with `forbids_bpf_loader_mutation == true` and a complete,
 //!    uncorrupted observation window.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
-
-fn field_string(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+fn field_string(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(value)])
 }
 
 #[cfg(not(test))]
@@ -576,8 +571,8 @@ fn build_action_plan(
     obs: &EbpfContainmentObservation,
     trigger_kind: EbpfContainmentTriggerKind,
 ) -> ContainmentActionPlan {
-    let canonical_value = record("ebpf-auto-containment-plan-v1", vec![
-        string(CONTAINMENT_ACTION_PLAN_SCHEMA),
+    let canonical_value = molten_preserves_core::build::record("ebpf-auto-containment-plan-v1", vec![
+        molten_preserves_core::build::string(CONTAINMENT_ACTION_PLAN_SCHEMA),
         field_string("policy", &policy.policy_ref),
         field_string("authority", &grant.authority_ref),
         field_string("window", &obs.window_ref),
@@ -585,7 +580,7 @@ fn build_action_plan(
         field_string("cgroup", &obs.cgroup_path),
         field_string("trigger", trigger_kind.as_str()),
     ]);
-    let plan_ref = canonical_hash(&canonical_value);
+    let plan_ref = molten_preserves_core::build::canonical_hash(&canonical_value);
     ContainmentActionPlan {
         schema: CONTAINMENT_ACTION_PLAN_SCHEMA.to_string(),
         target_unit: obs.unit_name.clone(),

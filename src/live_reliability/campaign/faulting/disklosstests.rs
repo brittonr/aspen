@@ -10,7 +10,7 @@ const NAMESPACE: [&str; 2] = [
 ];
 
 fn second() -> String {
-    super::super::testsupport::endpoints()[1].clone()
+    super::super::admission::testsupport::endpoints()[1].clone()
 }
 
 fn disk_loss(endpoint: &str, down_ms: u64) -> Mechanism {
@@ -21,10 +21,9 @@ fn disk_loss(endpoint: &str, down_ms: u64) -> Mechanism {
 }
 
 fn selection(mechanism: Mechanism, heal_deadline_ms: u64) -> super::super::config::Selection {
-    super::super::testsupport::config(super::super::drivertests::workload(super::super::testsupport::fault(
-        mechanism,
-        heal_deadline_ms,
-    )))
+    super::super::admission::testsupport::config(super::super::execution::drivertests::workload(
+        super::super::admission::testsupport::fault(mechanism, heal_deadline_ms),
+    ))
 }
 
 fn admitted() -> super::super::config::Admitted {
@@ -46,7 +45,8 @@ fn a_disk_loss_selection_is_admitted_only_for_one_cohort_member_within_the_gener
     let long = refused(disk_loss(&second(), 500), 120_001);
     assert_eq!(long.as_deref(), Some("fault:invalid-fault-bound"));
     let mut several = serde_json::to_value(selection(disk_loss(&second(), 500), 10_000)).expect("selection");
-    several["scenario"]["fault"]["fault"]["endpoints"] = serde_json::json!(super::super::testsupport::endpoints());
+    several["scenario"]["fault"]["fault"]["endpoints"] =
+        serde_json::json!(super::super::admission::testsupport::endpoints());
     assert!(
         serde_json::from_value::<super::super::config::Selection>(several).is_err(),
         "one member, named once"
@@ -68,14 +68,14 @@ fn a_disk_loss_deletes_exactly_its_stopped_targets_raft_namespace() {
     assert_eq!(super::super::faults::raft_namespace(&target.state_root), NAMESPACE);
     let wipes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = std::sync::Arc::clone(&wipes);
-    let readiness = super::super::testsupport::readiness_hook();
+    let readiness = super::super::admission::testsupport::readiness_hook();
     let hook: super::super::simulated::Hook = Box::new(move |host, action| {
         if let super::super::actions::Action::Wipe { pid, paths } = action {
             seen.lock().expect("wipes").push((host.node.clone(), *pid != 0, paths.clone()));
         }
         readiness(host, action)
     });
-    let outcome = super::super::drivertests::drive(&admitted, Some(hook)).0.expect("driver completes");
+    let outcome = super::super::execution::drivertests::drive(&admitted, Some(hook)).0.expect("driver completes");
     let planned = (target.node.clone(), true, NAMESPACE.map(String::from).to_vec());
     assert_eq!(*wipes.lock().expect("wipes"), vec![planned], "one wipe of a stopped process's namespace");
     let record: serde_json::Value = serde_json::from_slice(&outcome.campaign.effects["disk-loss"]).expect("record");
@@ -93,7 +93,11 @@ fn a_disk_loss_deletes_exactly_its_stopped_targets_raft_namespace() {
 #[test]
 fn a_dry_run_disk_loss_whose_member_rebuilt_imports_as_disk_loss_evidence() {
     let admitted = admitted();
-    let outcome = super::super::drivertests::drive(&admitted, Some(super::super::testsupport::readiness_hook())).0;
+    let outcome = super::super::execution::drivertests::drive(
+        &admitted,
+        Some(super::super::admission::testsupport::readiness_hook()),
+    )
+    .0;
     let outcome = outcome.expect("driver completes");
     assert_eq!(outcome.issues, Vec::<String>::new());
     assert_eq!(outcome.classification(), "bounded-live-valid");
@@ -105,7 +109,7 @@ fn a_dry_run_disk_loss_whose_member_rebuilt_imports_as_disk_loss_evidence() {
     };
     let intake = crate::live_reliability::intake::convert(&outcome.campaign, &operator).expect("intake");
     assert_eq!(intake.observed.faults[0].mechanism, "disk-loss");
-    let receipt = super::super::drivertests::import(&admitted, &outcome).expect("imported campaign");
+    let receipt = super::super::execution::drivertests::import(&admitted, &outcome).expect("imported campaign");
     assert_eq!(receipt.status, "bounded-valid");
 }
 
@@ -137,33 +141,40 @@ impl super::super::ports::Client for Reporting<'_> {
 
 fn reported(report: fn(Option<RebuildStatus>) -> Option<RebuildStatus>) -> super::super::driver::Outcome {
     let admitted = admitted();
-    let cohort =
-        super::super::simulated::Cohort::new(&admitted.config, Some(super::super::testsupport::readiness_hook()));
+    let cohort = super::super::simulated::Cohort::new(
+        &admitted.config,
+        Some(super::super::admission::testsupport::readiness_hook()),
+    );
     let client = Reporting {
         cohort: &cohort,
         report,
     };
-    super::super::drivertests::drive_with(&admitted, &cohort, &client).0.expect("driver completes")
+    super::super::execution::drivertests::drive_with(&admitted, &cohort, &client)
+        .0
+        .expect("driver completes")
 }
 
 fn assert_refused(outcome: &super::super::driver::Outcome, issue: &str) {
     assert!(outcome.issues.contains(&issue.to_owned()), "{:?}", outcome.issues);
     assert_eq!(outcome.classification(), "bounded-live-incomplete");
-    assert!(super::super::drivertests::import(&admitted(), outcome).is_err(), "{issue} imports as nothing");
+    assert!(
+        super::super::execution::drivertests::import(&admitted(), outcome).is_err(),
+        "{issue} imports as nothing"
+    );
 }
 
 // r[verify molten.testing.live_cohort_disk_loss]
 // r[verify molten.testing.live_disk_loss_evidence]
 #[test]
 fn a_disk_loss_whose_wipe_or_rebuild_was_not_observed_is_not_evidence() {
-    let readiness = super::super::testsupport::readiness_hook();
+    let readiness = super::super::admission::testsupport::readiness_hook();
     let kept: super::super::simulated::Hook = Box::new(move |host, action| match action {
         super::super::actions::Action::Wipe { .. } => {
             Some(super::super::simulated::output(1, "", "rm: Permission denied"))
         }
         _ => readiness(host, action),
     });
-    let outcome = super::super::drivertests::drive(&admitted(), Some(kept)).0.expect("driver completes");
+    let outcome = super::super::execution::drivertests::drive(&admitted(), Some(kept)).0.expect("driver completes");
     assert_refused(&outcome, "fault-not-applied");
     assert_refused(&outcome, "fault-not-observed");
     // A member that never reports a rebuild started as a voter: its state was not lost.

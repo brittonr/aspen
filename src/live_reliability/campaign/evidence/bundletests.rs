@@ -2,20 +2,19 @@
 //! validation has an admitted and a refused case. A bound or name that is admitted but whose run
 //! holds no campaign content is refused only for its content (`contenttests` covers content).
 
-use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
-
 type Issue = super::super::bundle::Issue;
-type Files = super::super::contentfixtures::Files;
-type Site = super::super::contentfixtures::Site;
+type Files = super::super::content::contentfixtures::Files;
+type Site = super::super::content::contentfixtures::Site;
 
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
 type SummaryEdit = fn(&mut serde_json::Value);
 
 /// Two process-restart runs listed out of canonical order, as a `crash-and-restart` bundle.
 fn fixture_on(site: &Site) -> (super::super::bundle::Input, Files) {
-    let restart =
-        |run_id: &'static str| (run_id, super::super::contentfixtures::workload(Scenario::restart(), run_id, site));
-    super::super::contentfixtures::bundled("crash-and-restart", site, vec![restart("run-b"), restart("run-a")])
+    let restart = |run_id: &'static str| {
+        (run_id, super::super::content::contentfixtures::workload(Scenario::restart(), run_id, site))
+    };
+    super::super::content::contentfixtures::bundled("crash-and-restart", site, vec![restart("run-b"), restart("run-a")])
 }
 
 fn fixture() -> (super::super::bundle::Input, Files) {
@@ -30,11 +29,11 @@ fn locator(role: &str, path: &str) -> super::super::bundle::Locator {
 }
 
 fn assemble(input: &super::super::bundle::Input, files: &Files) -> Result<super::super::bundle::Assembled, Issue> {
-    super::super::contentfixtures::assemble(input, files)
+    super::super::content::contentfixtures::assemble(input, files)
 }
 
 fn verify(bundle: &super::super::bundle::Digested, files: &Files) -> Result<String, Issue> {
-    let declaration = super::super::contentselections::declaration(&bundle.environment);
+    let declaration = super::super::admission::contentselections::declaration(&bundle.environment);
     super::super::bundle::verify(bundle, &declaration, &mut |path: &str| files.get(path).cloned().ok_or(Issue::Read))
 }
 
@@ -99,7 +98,7 @@ fn class_must_be_a_production_evidence_class() {
     for class in ["crash-and-restart", "elections"] {
         assert!(outcome(|input, _| input.class = class.into()).is_ok(), "{class}");
     }
-    for class in PRODUCTION_EVIDENCE_CLASSES {
+    for class in molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES {
         assert_ne!(outcome(|input, _| input.class = class.into()).err(), Some(Issue::Class), "{class}");
     }
     assert_eq!(denied(|input, _| input.class = "dashboard-uptime".into()), Issue::Class);
@@ -114,7 +113,7 @@ fn environment_is_a_bounded_stable_non_reserved_id() {
     };
     for environment in [
         "a",
-        super::super::contentfixtures::ENVIRONMENT,
+        super::super::content::contentfixtures::ENVIRONMENT,
         "e".repeat(128).as_str(),
     ] {
         let (input, files) = fixture_on(&site(environment));
@@ -130,7 +129,7 @@ fn environment_is_a_bounded_stable_non_reserved_id() {
 
 #[test]
 fn revision_and_binding_ref_are_exact_digests() {
-    let rev = super::super::contentfixtures::REV;
+    let rev = super::super::content::contentfixtures::REV;
     let (upper, letter) = (rev.to_uppercase(), format!("{}g", &rev[1..]));
     for revision in [&rev[1..], upper.as_str(), letter.as_str()] {
         assert_eq!(denied(|input, _| input.aspen_rev = revision.into()), Issue::AspenRev);
@@ -147,7 +146,7 @@ fn planted(run: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Issue {
     denied(|_, files| {
         let bytes = files[&path].clone();
         files.insert("run-a/summary.json".into(), bytes);
-        super::super::contentfixtures::edit(files, "run-a/summary.json", edit);
+        super::super::content::contentfixtures::edit(files, "run-a/summary.json", edit);
     })
 }
 
@@ -195,7 +194,9 @@ fn verify_recomputes_digests_requires_canonical_order_and_rejudges() {
     assert_eq!(verify(&changed(|copy| copy.class = "uptime".into()), &files), Err(Issue::Class));
     assert_eq!(verify(&changed(|copy| copy.class = "durable-recovery".into()), &files), Err(Issue::RunKind));
     let summary = files["run-a/summary.json"].clone();
-    super::super::contentfixtures::edit(&mut files, "run-a/summary.json", |value| value["mode"] = "dry-run".into());
+    super::super::content::contentfixtures::edit(&mut files, "run-a/summary.json", |value| {
+        value["mode"] = "dry-run".into()
+    });
     assert_eq!(verify(&bundle, &files), Err(Issue::SummaryMode));
     files.insert("run-a/summary.json".into(), summary);
     // A tampered artifact, still well-formed content, is refused by its digest.

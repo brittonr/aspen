@@ -114,43 +114,44 @@ fn failure_bundle_is_canonical_diagnostic_evidence_not_pass_evidence() {
 #[test]
 fn run_index_entry_count_is_bounded() {
     let index_with = |count: usize| {
-        let mut index = format!("{}\n", super::runner::RUN_INDEX_HEADER);
+        let mut index = format!("{}\n", super::runner::entry::RUN_INDEX_HEADER);
         for position in 0..count {
             index.push_str(&format!("artifact-{position}.preserves\tkind\t{}\tpreserves\n", test_ref("index")));
         }
         index
     };
 
-    let at_limit =
-        super::runner::parse_run_index(&index_with(super::runner::MAX_RUN_INDEX_ENTRIES)).expect("at-limit index");
-    assert_eq!(at_limit.len(), super::runner::MAX_RUN_INDEX_ENTRIES);
-    let last_path = format!("artifact-{}.preserves", super::runner::MAX_RUN_INDEX_ENTRIES - 1);
+    let at_limit = super::runner::observe::parse_run_index(&index_with(super::runner::entry::MAX_RUN_INDEX_ENTRIES))
+        .expect("at-limit index");
+    assert_eq!(at_limit.len(), super::runner::entry::MAX_RUN_INDEX_ENTRIES);
+    let last_path = format!("artifact-{}.preserves", super::runner::entry::MAX_RUN_INDEX_ENTRIES - 1);
     assert_eq!(at_limit.last().map(|entry| entry.relative_path.as_str()), Some(last_path.as_str()));
 
-    let past_limit = super::runner::parse_run_index(&index_with(super::runner::MAX_RUN_INDEX_ENTRIES + 1))
-        .expect_err("one-past-limit index denied");
+    let past_limit =
+        super::runner::observe::parse_run_index(&index_with(super::runner::entry::MAX_RUN_INDEX_ENTRIES + 1))
+            .expect_err("one-past-limit index denied");
     let expected = format!(
         "cluster run index entry count {} exceeds maximum {}",
-        super::runner::MAX_RUN_INDEX_ENTRIES + 1,
-        super::runner::MAX_RUN_INDEX_ENTRIES
+        super::runner::entry::MAX_RUN_INDEX_ENTRIES + 1,
+        super::runner::entry::MAX_RUN_INDEX_ENTRIES
     );
     assert!(past_limit.to_string().contains(&expected));
 }
 
 #[test]
 fn run_index_byte_size_is_bounded() {
-    let header = format!("{}\n", super::runner::RUN_INDEX_HEADER);
+    let header = format!("{}\n", super::runner::entry::RUN_INDEX_HEADER);
     let suffix = "\tkind\tref\tpreserves\n";
-    let payload = "y".repeat(super::runner::MAX_RUN_INDEX_BYTES - header.len() - 1 - suffix.len());
+    let payload = "y".repeat(super::runner::entry::MAX_RUN_INDEX_BYTES - header.len() - 1 - suffix.len());
     let mut index = format!("{header}x{payload}{suffix}");
-    assert_eq!(index.len(), super::runner::MAX_RUN_INDEX_BYTES);
+    assert_eq!(index.len(), super::runner::entry::MAX_RUN_INDEX_BYTES);
     assert_eq!(
-        super::runner::parse_run_index(&index).expect("maximum-byte index").len(),
+        super::runner::observe::parse_run_index(&index).expect("maximum-byte index").len(),
         1,
         "maximum-size index keeps its single admitted entry"
     );
     index.push('x');
-    let error = super::runner::parse_run_index(&index).expect_err("oversized index denied");
+    let error = super::runner::observe::parse_run_index(&index).expect_err("oversized index denied");
     assert!(error.to_string().contains("cluster run index exceeds 4194304 bytes"));
 }
 

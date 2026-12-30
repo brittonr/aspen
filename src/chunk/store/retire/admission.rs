@@ -92,7 +92,7 @@ impl GcNotes {
         crate::bounded::push(
             &mut self.receipts,
             evaluation.receipt.receipt_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
             "chunk store retention receipt refs",
         )?;
         let is_execution_denied = if env.is_dry_run {
@@ -104,7 +104,7 @@ impl GcNotes {
             crate::bounded::push(
                 &mut self.denials,
                 object.object_ref.to_string(),
-                crate::blocks::limits::MAX_CHUNK_STORE_REFS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
                 "chunk store retention denials",
             )?;
         }
@@ -116,7 +116,7 @@ impl GcNotes {
             crate::bounded::push(
                 &mut self.admission_diagnostics,
                 diagnostic.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
                 "chunk store retention admission diagnostics",
             )?;
         }
@@ -124,7 +124,7 @@ impl GcNotes {
             crate::bounded::push(
                 &mut self.admission_refs,
                 reference.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
                 "chunk store retention admission refs",
             )?;
         }
@@ -153,7 +153,7 @@ impl GcNotes {
         crate::bounded::push(
             &mut self.execution_gates,
             execution_gate.execution_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
             "chunk store retention execution gate refs",
         )?;
         if execution_gate.decision == "pass" {
@@ -163,7 +163,7 @@ impl GcNotes {
             crate::bounded::push(
                 &mut self.execution_diagnostics,
                 diagnostic.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
                 "chunk store retention execution diagnostics",
             )?;
         }

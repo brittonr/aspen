@@ -32,7 +32,7 @@ pub(super) async fn restage(
     let staged = crate::codec::parse_canonical_bytes(&bytes.bytes)?;
     let expected = crate::collaboration_scope::parse_staged_command(&staged)?;
     let value = runtime.application_mut().materialize_command(&expected.command_ref)?;
-    let (request, _) = crate::collaboration_scope::command::parse_proposal(&value)?;
+    let (request, _) = crate::collaboration_scope::codec::command::parse_proposal(&value)?;
     if request.reference.as_str() != expected.request_ref {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain));
     }

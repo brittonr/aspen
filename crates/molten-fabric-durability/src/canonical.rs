@@ -3,8 +3,6 @@ mod model;
 
 pub use self::encode::DurabilityHostDescriptor;
 use self::encode::*;
-use self::model::DURABILITY_PORT_COUNT;
-use self::model::DURABILITY_PROFILE_RECORD;
 pub use self::model::DurableProfile;
 pub use self::model::DurableStatusReadback;
 pub use self::model::ExtensionContext;

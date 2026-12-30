@@ -1,7 +1,7 @@
 use super::*;
-impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
-    pub fn open(input: super::Open<'a, '_, C>) -> crate::failures::Result<Self> {
-        let super::Open {
+impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C> {
+    pub fn open(input: super::super::Open<'a, '_, C>) -> crate::failures::Result<Self> {
+        let super::super::Open {
             storage,
             engine_epoch,
             configuration,
@@ -13,12 +13,12 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         if !validate_actor_key(&configuration.actor_key).is_empty()
             || !validate_addressable_actor_profile(&configuration.profile).is_empty()
         {
-            return Err(super::invalid("native actor configuration is invalid"));
+            return Err(super::super::invalid("native actor configuration is invalid"));
         }
         if configuration.profile.delivery_profile_ref != delivery.delivery_manifest_ref()
             || configuration.profile.time_profile_ref != delivery.time_profile_ref()
         {
-            return Err(super::invalid("native actor delivery/time profile was silently substituted"));
+            return Err(super::super::invalid("native actor delivery/time profile was silently substituted"));
         }
         let store = crate::addressable_actor::Local::open(storage, engine_epoch).map_err(problem)?;
         Ok(Self {
@@ -40,21 +40,24 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
     ) -> crate::failures::Result<crate::addressable_actor::PublishedState> {
         let key = identify_actor_key(&self.configuration.actor_key);
         if self.store.load(&key).map_err(problem)?.is_some() {
-            return Err(super::invalid("actor is already initialized"));
+            return Err(super::super::invalid("actor is already initialized"));
         }
         let input_ref = crate::codec::canonical_hash(&crate::codec::record("native-actor-initialize-v1", vec![
             crate::codec::string(&key),
             crate::codec::string(identify_addressable_actor_profile(&self.configuration.profile)),
         ]))?;
-        let observed = super::binding::observe(self.owner, self.signing, self.placement, super::binding::Input {
-            configuration: self.configuration,
-            input_ref: &input_ref,
-            logical_tick,
-        })?;
+        let observed =
+            super::super::binding::observe(self.owner, self.signing, self.placement, super::super::binding::Input {
+                configuration: self.configuration,
+                input_ref: &input_ref,
+                logical_tick,
+            })?;
         if observed.instance.lifecycle.phase != crate::system_extension::LifecyclePhase::Drained {
-            return Err(super::invalid("native actor must be checkpointed and drained before metadata initialization"));
+            return Err(super::super::invalid(
+                "native actor must be checkpointed and drained before metadata initialization",
+            ));
         }
-        super::prepare(
+        super::super::prepare(
             self.signing,
             self.owner,
             crate::node_service_hosting::native::actor::Input::CheckpointValue(&key),
@@ -65,7 +68,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         if counter.actor_key_ref != key
             || observed.instance.checkpoint_ref.as_deref() != Some(checkpoint.value_ref.as_str())
         {
-            return Err(super::invalid("native checkpoint does not bind the selected actor key"));
+            return Err(super::super::invalid("native checkpoint does not bind the selected actor key"));
         }
         let mut state = ActorState::dormant(
             &key,
@@ -93,21 +96,25 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             || !result.currentness.is_current()
             || result.durability != crate::addressable_actor::DurabilityOutcome::Durable
         {
-            return Err(super::invalid("native actor initialization was not confirmed current and durable"));
+            return Err(super::super::invalid("native actor initialization was not confirmed current and durable"));
         }
         Ok(next)
     }
 
-    pub fn fence(&mut self, logical_tick: u64) -> crate::failures::Result<super::Fence> {
+    pub fn fence(&mut self, logical_tick: u64) -> crate::failures::Result<super::super::Fence> {
         let key = identify_actor_key(&self.configuration.actor_key);
-        let current =
-            self.store.load(&key).map_err(problem)?.ok_or_else(|| super::invalid("actor is not initialized"))?;
-        let observed = super::binding::observe(self.owner, self.signing, self.placement, super::binding::Input {
-            configuration: self.configuration,
-            input_ref: &current.state_ref,
-            logical_tick,
-        })?;
-        Ok(super::Fence {
+        let current = self
+            .store
+            .load(&key)
+            .map_err(problem)?
+            .ok_or_else(|| super::super::invalid("actor is not initialized"))?;
+        let observed =
+            super::super::binding::observe(self.owner, self.signing, self.placement, super::super::binding::Input {
+                configuration: self.configuration,
+                input_ref: &current.state_ref,
+                logical_tick,
+            })?;
+        Ok(super::super::Fence {
             actor_key_ref: key,
             placement_ref: current.state.placement_ref,
             generation: current.state.extension_generation,
@@ -120,8 +127,11 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         })
     }
 
-    pub fn apply(&mut self, input: super::Apply<'_>) -> crate::failures::Result<crate::addressable_actor::Outcome> {
-        let super::Apply {
+    pub fn apply(
+        &mut self,
+        input: super::super::Apply<'_>,
+    ) -> crate::failures::Result<crate::addressable_actor::Outcome> {
+        let super::super::Apply {
             fence,
             operation_id,
             mut operation,
@@ -130,13 +140,14 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             acknowledgement,
         } = input;
         let input_ref = operation_input(fence, operation_id, &operation)?;
-        let observed = super::binding::observe(self.owner, self.signing, self.placement, super::binding::Input {
-            configuration: self.configuration,
-            input_ref: &input_ref,
-            logical_tick,
-        })?;
+        let observed =
+            super::super::binding::observe(self.owner, self.signing, self.placement, super::super::binding::Input {
+                configuration: self.configuration,
+                input_ref: &input_ref,
+                logical_tick,
+            })?;
         if observed.instance.lifecycle.incarnation.get() != fence.incarnation {
-            return Err(super::invalid("stale native actor incarnation"));
+            return Err(super::super::invalid("stale native actor incarnation"));
         }
         if let ActorOperation::IdleSleep {
             pending_mailbox_items,
@@ -146,7 +157,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         {
             *pending_mailbox_items = self.delivery.pending_items(&self.configuration.queue_id)?;
             *unresolved_effects = u32::try_from(observed.instance.unresolved.len())
-                .map_err(|_| super::invalid("native unresolved operation count exceeds actor bound"))?;
+                .map_err(|_| super::super::invalid("native unresolved operation count exceeds actor bound"))?;
         }
         let host = observed.host(self.configuration);
         self.validate_survival(&operation, logical_tick)?;
@@ -162,7 +173,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             admission: admission(self.configuration, &host, fence, observed),
             operation,
         };
-        let mut effects = super::effects::Executor {
+        let mut effects = super::super::effects::Executor {
             configuration: self.configuration,
             owner: self.owner,
             placement: self.placement,
@@ -189,9 +200,10 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         )
         .map_err(problem)?;
         if crate::addressable_actor::public_outcome(&outcome) == crate::addressable_actor::PublicOutcome::Applied {
-            let work = work.ok_or_else(|| super::invalid("successful completion lost original native ingress"))?;
-            let acknowledgement =
-                acknowledgement.ok_or_else(|| super::invalid("successful completion lost original acknowledgement"))?;
+            let work =
+                work.ok_or_else(|| super::super::invalid("successful completion lost original native ingress"))?;
+            let acknowledgement = acknowledgement
+                .ok_or_else(|| super::super::invalid("successful completion lost original acknowledgement"))?;
             self.store
                 .retain_completion(&crate::addressable_actor::store::completion::Evidence {
                     ingress_ref: work.ingress.request_ref.clone(),

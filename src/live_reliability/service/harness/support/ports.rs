@@ -18,7 +18,7 @@ pub(in super::super) struct Sockets {
 /// when claimed.
 // r[impl molten.testing.reliability_harness_port_lanes]
 pub(in super::super) fn reserve_sockets() -> crate::failures::Result<(Vec<Sockets>, crate::test_loopback::PortClaims)> {
-    let wanted = super::super::cohort::NODES.len() * PORTS_PER_NODE;
+    let wanted = super::super::support::cohort::NODES.len() * PORTS_PER_NODE;
     let (ports, claims) = crate::test_loopback::claim_ports(std::net::Ipv4Addr::LOCALHOST, wanted)
         .map_err(crate::failures::Failure::from)?;
     Ok((sockets(&ports), claims))

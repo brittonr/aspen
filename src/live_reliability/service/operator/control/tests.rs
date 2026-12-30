@@ -9,14 +9,15 @@ const CORRUPT: &[u8] = b"{\"schema\":";
 struct Fixture {
     workspace: crate::test_support::ProcessWorkspace,
     root: crate::node_state::DirectoryRoot,
-    authorization: super::super::super::access::Authorization,
+    authorization: super::super::super::operator::access::Authorization,
     instance_ref: String,
 }
 
 impl Fixture {
     fn new(label: &str) -> Self {
         let (workspace, root) = super::super::super::recipe::cohorttests::provisioned_member(label);
-        let authorization = super::super::super::access::Authorization::load(&root).expect("provisioned authority");
+        let authorization =
+            super::super::super::operator::access::Authorization::load(&root).expect("provisioned authority");
         let instance_ref = super::instance_ref(&authorization.grant).expect("process instance");
         Self {
             workspace,

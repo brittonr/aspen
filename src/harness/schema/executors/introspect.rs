@@ -5,7 +5,7 @@ const _: () = assert!(MAX_WASM_IMPORT_EVIDENCE <= 16_384);
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WasmInspection {
     module_kind: String,
-    imports: Vec<super::super::observed::WasmImportEvidence>,
+    imports: Vec<super::super::model::observed::WasmImportEvidence>,
 }
 
 pub(in super::super) fn wasm_inspection_receipt_value(
@@ -28,7 +28,7 @@ pub(in super::super) fn wasm_inspection_receipt_value(
                 .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
                 .collect::<Vec<_>>(),
         )]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "module-ref-binding",
             "wasmparser-validated",
             "deny-by-default-wasi",
@@ -77,9 +77,9 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
                     let import = import.map_err(|error| {
                         crate::failures::Failure::invalid_harness(format!("wasm import parse failed: {error}"))
                     })?;
-                    super::super::tape::push_bounded(
+                    super::super::trace::tape::push_bounded(
                         &mut imports,
-                        super::super::observed::WasmImportEvidence {
+                        super::super::model::observed::WasmImportEvidence {
                             module: import.module.to_string(),
                             name: import.name.to_string(),
                             kind: wasm_type_ref_kind(&import.ty).to_string(),
@@ -96,9 +96,9 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
                             "wasm component import parse failed: {error}"
                         ))
                     })?;
-                    super::super::tape::push_bounded(
+                    super::super::trace::tape::push_bounded(
                         &mut imports,
-                        super::super::observed::WasmImportEvidence {
+                        super::super::model::observed::WasmImportEvidence {
                             module: "component".to_string(),
                             name: import.name.0.to_string(),
                             kind: format!("component:{:?}", import.ty.kind()),
@@ -119,7 +119,7 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
 
 pub(in super::super) fn validate_wasm_imports(
     actor_id: &str,
-    imports: &[super::super::observed::WasmImportEvidence],
+    imports: &[super::super::model::observed::WasmImportEvidence],
     allowed_hostcalls: &[String],
 ) -> crate::failures::Result<()> {
     for import in imports {
@@ -159,7 +159,7 @@ fn wasm_type_ref_kind(ty: &wasmparser::TypeRef) -> &'static str {
     }
 }
 
-fn wasm_import_value(import: &super::super::observed::WasmImportEvidence) -> preserves::IOValue {
+fn wasm_import_value(import: &super::super::model::observed::WasmImportEvidence) -> preserves::IOValue {
     crate::codec::record("import", vec![
         crate::codec::string(&import.module),
         crate::codec::string(&import.name),

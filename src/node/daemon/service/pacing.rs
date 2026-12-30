@@ -4,12 +4,13 @@
 pub(in super::super) const POLL_MS: u64 = 100;
 
 /// Polls one wait may take: every interval fits, plus the first and last partial poll.
-const MAX_WAIT_POLLS: u64 = super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS / POLL_MS + 2;
+const MAX_WAIT_POLLS: u64 = super::super::vocabulary::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS / POLL_MS + 2;
 
 const WAIT_CLOCK_PROFILE_ID: &str = "molten.node.control-service-wait";
 const NANOS_PER_MILLISECOND: u64 = 1_000_000;
 /// The wait clock arms no deadline longer than the largest tick interval.
-const WAIT_CLOCK_MAX_TICKS: u64 = super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS * NANOS_PER_MILLISECOND;
+const WAIT_CLOCK_MAX_TICKS: u64 =
+    super::super::vocabulary::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS * NANOS_PER_MILLISECOND;
 /// The wait clock admits no timers, runnables, entropy draws or scheduler work of its own.
 const WAIT_CLOCK_UNIT_BOUND: u64 = 1;
 
@@ -83,7 +84,7 @@ pub(in super::super) enum WaitEnd {
 /// `undelivered` failed delivery on the last tick and do not count as new work.
 // r[impl molten.node.control_service_pacing]
 pub(in super::super) fn wait_for_work(
-    input: &super::super::serving::ServiceTickInput<'_>,
+    input: &super::super::service::serving::ServiceTickInput<'_>,
     deadline_ms: u64,
     undelivered: &[String],
 ) -> crate::failures::Result<WaitEnd> {
@@ -91,7 +92,7 @@ pub(in super::super) fn wait_for_work(
         if stop_marker_present(input)? {
             return Ok(WaitEnd::Stop);
         }
-        if super::super::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
+        if super::super::service::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
             return Ok(WaitEnd::Work);
         }
         let remaining_ms = deadline_ms.saturating_sub(input.wait.now_ms());
@@ -104,7 +105,7 @@ pub(in super::super) fn wait_for_work(
 }
 
 pub(in super::super) fn stop_marker_present(
-    input: &super::super::serving::ServiceTickInput<'_>,
+    input: &super::super::service::serving::ServiceTickInput<'_>,
 ) -> crate::failures::Result<bool> {
     marker_present(input.state_root, input.stop_marker)
 }

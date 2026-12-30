@@ -38,11 +38,11 @@ fn snapshot_frame_admission_honors_maximum_width_encoded_boundary() {
     let profile = output.configurations["node-1"].replica.decode();
     let message = maximum_width_snapshot(profile.request_retention_entries);
     let bytes = u64::try_from(message.bytes.len()).unwrap();
-    super::super::super::snapshot::admit(&profile, bytes).unwrap();
-    assert!(super::super::super::snapshot::admit(&profile, bytes - 1).is_err());
+    super::super::super::setup::snapshot::admit(&profile, bytes).unwrap();
+    assert!(super::super::super::setup::snapshot::admit(&profile, bytes - 1).is_err());
     let mut larger = profile.clone();
     larger.request_retention_entries += 1;
-    assert!(super::super::super::snapshot::admit(&larger, bytes).is_err());
+    assert!(super::super::super::setup::snapshot::admit(&larger, bytes).is_err());
     let config = &output.configurations["node-1"];
     let transport = config.transport.profile.clone().into_profile().unwrap();
     let protocol = config.transport.protocol.clone().into_descriptor(&transport).unwrap();

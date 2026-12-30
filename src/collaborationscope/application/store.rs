@@ -5,7 +5,7 @@ const STATE_KEY: &[u8] = b"collaboration/current";
 /// Uses the existing capability-rooted, admitted Redb durability adapter. No
 /// ambient path, second database implementation, or visibility-only write.
 pub struct Database {
-    adapter: super::super::storage::Backend,
+    adapter: super::super::application::storage::Backend,
     domain: crate::fabric_durability::AtomicityDomain,
 }
 
@@ -14,7 +14,7 @@ impl Database {
         adapter: crate::fabric_durability::RedbDurableStateAdapter,
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
-        Self::from_storage(super::super::storage::Backend::Live(Box::new(adapter)), domain)
+        Self::from_storage(super::super::application::storage::Backend::Live(Box::new(adapter)), domain)
     }
 
     pub fn simulated(
@@ -22,7 +22,7 @@ impl Database {
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
         Self::from_storage(
-            super::super::storage::Backend::Simulation {
+            super::super::application::storage::Backend::Simulation {
                 adapter: Box::new(adapter),
                 next_fault: None,
                 is_uncertain: false,
@@ -32,7 +32,7 @@ impl Database {
     }
 
     fn from_storage(
-        adapter: super::super::storage::Backend,
+        adapter: super::super::application::storage::Backend,
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
         let descriptor = &adapter.state().descriptor;
@@ -136,10 +136,10 @@ impl Database {
         receipt: &preserves::IOValue,
         receipt_ref: &str,
     ) -> crate::failures::Result<Vec<crate::fabric_durability::OrderedMutation>> {
-        let fields = decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
+        let fields = super::super::codec::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
         let mut requests = std::collections::BTreeSet::new();
-        for value in decode::items(&fields[4], MAX_OPERATIONS)? {
-            requests.insert(decode::string(&value)?);
+        for value in super::super::codec::decode::items(&fields[4], MAX_OPERATIONS)? {
+            requests.insert(super::super::codec::decode::string(&value)?);
         }
         let value = crate::codec::record("collaboration-operation-result-v1", vec![crate::codec::string(receipt_ref)]);
         let bytes = crate::codec::canonical_bytes(&value)?;
@@ -168,8 +168,8 @@ impl Database {
         let key = format!("collaboration/result/{request}").into_bytes();
         let value = self.adapter.state().ordered.get(&key).ok_or_else(|| denied(Denial::Missing))?;
         let value = decode_value(&value.value, &value.value_ref)?;
-        let fields = decode::fields(&value, "collaboration-operation-result-v1", 1)?;
-        decode::string(&fields[0])
+        let fields = super::super::codec::decode::fields(&value, "collaboration-operation-result-v1", 1)?;
+        super::super::codec::decode::string(&fields[0])
     }
 
     pub(crate) fn receipt(&self, reference: &str) -> crate::failures::Result<preserves::IOValue> {

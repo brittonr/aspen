@@ -40,7 +40,7 @@ pub struct Peer {
 impl Transport {
     pub async fn open(
         &self,
-        authority: &super::super::access::Authorization,
+        authority: &super::super::operator::access::Authorization,
         protocol_ref: &str,
     ) -> crate::failures::Result<Runtime> {
         authority.require("serve")?;
@@ -150,7 +150,7 @@ impl Transport {
 
     fn capability(
         &self,
-        authority: &super::super::access::Authorization,
+        authority: &super::super::operator::access::Authorization,
     ) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
         let root = authority.root.secrets()?;
         let path = crate::node_state::RelativePath::parse(&self.key_file)?;

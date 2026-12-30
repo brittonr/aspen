@@ -33,18 +33,20 @@ pub fn build_chunk_lineage_with_root(
 
     let chain =
         crate::lineage::ChainScope::new("chunk-lineage", manifest.manifest_ref.clone(), manifest.root_ref.clone());
-    let producer = crate::blocks::history::scan::lineage_producer()?;
+    let producer = crate::blocks::tree::history::scan::lineage_producer()?;
     let series = link_series(&manifest, &receipts, &chain, &producer)?;
     let evidence =
-        crate::blocks::history::attest::pass_evidence(&chain, &manifest, &series.refs, &series.receipt_refs)?;
-    let value = crate::blocks::history::binding::lineage_value(&crate::blocks::history::binding::LineageValueInput {
-        manifest_ref: &manifest.manifest_ref,
-        root_ref: &manifest.root_ref,
-        link_values: &series.values,
-        receipt_values: &series.receipt_values,
-        verify_receipt_value: &evidence.verify_value,
-        predicate_values: &evidence.predicate_values,
-    });
+        crate::blocks::tree::history::attest::pass_evidence(&chain, &manifest, &series.refs, &series.receipt_refs)?;
+    let value = crate::blocks::tree::history::binding::lineage_value(
+        &crate::blocks::tree::history::binding::LineageValueInput {
+            manifest_ref: &manifest.manifest_ref,
+            root_ref: &manifest.root_ref,
+            link_values: &series.values,
+            receipt_values: &series.receipt_values,
+            verify_receipt_value: &evidence.verify_value,
+            predicate_values: &evidence.predicate_values,
+        },
+    );
     let lineage_ref = crate::codec::canonical_hash(&value)?;
     Ok(crate::blocks::ChunkLineage {
         lineage_ref,
@@ -71,11 +73,8 @@ fn link_series(
     chain: &crate::lineage::ChainScope,
     producer: &crate::lineage::ChainProducer,
 ) -> crate::failures::Result<LinkSeries> {
-    crate::bounded::ensure_count_at_most(
-        receipts.len(),
-        crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
-        "chunk lineage receipts",
-    )?;
+    let max_receipts = crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS;
+    crate::bounded::ensure_count_at_most(receipts.len(), max_receipts, "chunk lineage receipts")?;
     let mut links = Vec::with_capacity(receipts.len());
     let mut values = Vec::with_capacity(receipts.len());
     let mut receipt_refs = Vec::with_capacity(receipts.len());
@@ -92,19 +91,14 @@ fn link_series(
             crate::codec::string(&receipt.receipt_ref),
             crate::codec::string(&receipt.operation),
         ]))?;
+        let context = crate::blocks::tree::history::scan::lineage_context_refs(manifest, receipt)?;
         let input = if let Some(previous) = links.last() {
-            crate::lineage::ChainLinkInput::append(
-                previous,
-                payload,
-                crate::blocks::history::scan::lineage_context_refs(manifest, receipt)?,
-                producer.clone(),
-                trellis_input_ref,
-            )
+            crate::lineage::ChainLinkInput::append(previous, payload, context, producer.clone(), trellis_input_ref)
         } else {
             crate::lineage::ChainLinkInput::genesis(
                 chain.clone(),
                 payload,
-                crate::blocks::history::scan::lineage_context_refs(manifest, receipt)?,
+                context,
                 producer.clone(),
                 trellis_input_ref,
             )
@@ -114,22 +108,12 @@ fn link_series(
         crate::bounded::push(
             &mut receipt_refs,
             receipt.receipt_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            max_receipts,
             "chunk lineage receipt refs",
         )?;
-        crate::bounded::push(
-            &mut receipt_values,
-            receipt.value.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
-            "chunk lineage receipt values",
-        )?;
-        crate::bounded::push(
-            &mut values,
-            link_value,
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
-            "chunk lineage link values",
-        )?;
-        crate::bounded::push(&mut links, link, crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS, "chunk lineage links")?;
+        crate::bounded::push(&mut receipt_values, receipt.value.clone(), max_receipts, "chunk lineage receipt values")?;
+        crate::bounded::push(&mut values, link_value, max_receipts, "chunk lineage link values")?;
+        crate::bounded::push(&mut links, link, max_receipts, "chunk lineage links")?;
     }
     Ok(LinkSeries {
         refs: links.iter().map(|link| link.link_ref.clone()).collect(),

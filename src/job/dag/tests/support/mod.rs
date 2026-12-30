@@ -161,11 +161,11 @@ pub(crate) fn execution_order(nodes: &[JobNode], edges: &[JobEdge]) -> Result<Ve
 
 /// A node value parsed by the kernel, as the shell's `IOValue` node record.
 pub(crate) fn parse_job_node_value(value: &IoValue) -> Result<JobNode> {
-    let packed = crate::workload::convert::packed(value)?;
-    let order = crate::workload::ports::ValueOrder;
-    let node =
-        molten_job_dag_core::graph::parse_job_node_value(&packed, &order).map_err(crate::workload::convert::denied)?;
-    node.map_values(&mut crate::workload::convert::shell)
+    let packed = crate::workload::tree::bridge::convert::packed(value)?;
+    let order = crate::workload::tree::bridge::ports::ValueOrder;
+    let node = molten_job_dag_core::graph::parse_job_node_value(&packed, &order)
+        .map_err(crate::workload::tree::bridge::convert::denied)?;
+    node.map_values(&mut crate::workload::tree::bridge::convert::shell)
 }
 
 /// A blob-ref job submission whose executable is the inline `token` record instead of a content

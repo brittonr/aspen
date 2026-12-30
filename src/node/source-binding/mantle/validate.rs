@@ -1,9 +1,5 @@
 //! Binary field readers, strict path/hex/key validators, and `O_NOFOLLOW` filesystem helpers.
 
-use super::types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
-use super::types::MAX_BUNDLE_FILENAME_BYTES;
-use super::types::MAX_HOST_BYTES;
-
 pub(super) fn read_u16_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u16> {
     let end = offset.checked_add(2).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
     let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
@@ -33,7 +29,7 @@ pub(super) fn read_bytes32(bytes: &[u8], offset: usize, field: &str) -> crate::f
 
 pub(super) fn validate_bundle_filename(filename: &str) -> crate::failures::Result<()> {
     if filename.is_empty()
-        || filename.len() > MAX_BUNDLE_FILENAME_BYTES
+        || filename.len() > super::types::MAX_BUNDLE_FILENAME_BYTES
         || filename.trim() != filename
         || filename.contains('\0')
         || filename.contains('/')
@@ -54,7 +50,7 @@ pub(super) fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> cr
     if value.to_ascii_lowercase().contains("dev") {
         return Err(super::super::invalid(format!("mantle source trust {field} rejects dev LMS public key")));
     }
-    if value.eq_ignore_ascii_case(DEV_CI_LMS_PUBKEY_BLAKE3_HEX) {
+    if value.eq_ignore_ascii_case(super::types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX) {
         return Err(super::super::invalid(format!(
             "mantle source trust {field} rejects known CI dev LMS public key digest"
         )));
@@ -80,7 +76,7 @@ pub(super) fn decode_ed25519_verifying_key(
 }
 
 pub(super) fn validate_host(host: &str) -> crate::failures::Result<()> {
-    if host.is_empty() || host.len() > MAX_HOST_BYTES || host.contains('\0') || host.trim() != host {
+    if host.is_empty() || host.len() > super::types::MAX_HOST_BYTES || host.contains('\0') || host.trim() != host {
         return Err(super::super::invalid(
             "mantle source trust host must be a non-empty bounded string without NUL bytes",
         ));

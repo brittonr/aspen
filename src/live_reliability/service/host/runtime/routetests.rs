@@ -157,7 +157,7 @@ fn rebuilt(
         serde_json::Value::Null,
         None,
     );
-    super::super::super::probe::advised(answered, request, state, rebuild)
+    super::super::super::host::probe::advised(answered, request, state, rebuild)
 }
 
 // r[verify molten.consensus.reliability_probe_leader]
@@ -229,7 +229,7 @@ fn only_an_unchallenged_probe_reports_the_process_rebuild() {
 #[test]
 fn a_process_reports_rebuilding_while_it_rebuilds_and_rebuilt_for_the_rest_of_its_life() {
     type Status = super::super::super::super::protocol::RebuildStatus;
-    let advance = super::super::super::probe::advance;
+    let advance = super::super::super::host::probe::advance;
     assert_eq!(advance(None, Some(false)), None, "a voter start reports no rebuild");
     let started = advance(None, Some(true));
     assert_eq!(started, Some(Status::Rebuilding));

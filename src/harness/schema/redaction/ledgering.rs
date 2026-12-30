@@ -27,7 +27,7 @@ pub(in super::super) fn redaction_transform_manifest_value(
     source_report: &super::super::model::Report,
     output_report: &super::super::model::Report,
     profile: super::super::model::ReproExportProfile,
-    entries: &[super::super::masking::RedactionManifestEntry],
+    entries: &[super::super::redaction::masking::RedactionManifestEntry],
     encrypted_refs: &[String],
 ) -> preserves::IOValue {
     crate::codec::record("redaction-transform-manifest-v1", vec![
@@ -84,8 +84,8 @@ pub(in super::super) fn redaction_transform_receipt_value(
 pub(in super::super) fn parse_redaction_transform_receipt(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<RedactionTransformReceiptEvidence> {
-    let receipt = super::super::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
-    let schema = super::super::fields::required_string(&receipt[0], "redaction transform schema")?;
+    let receipt = super::super::model::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "redaction transform schema")?;
     if schema != crate::codec::HARNESS_REDACTION_TRANSFORM_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform schema {schema}; expected {}",
@@ -93,24 +93,28 @@ pub(in super::super) fn parse_redaction_transform_receipt(
         )));
     }
     let decision =
-        super::super::fields::required_record_string(&receipt[1], "decision", "redaction transform decision")?;
+        super::super::model::fields::required_record_string(&receipt[1], "decision", "redaction transform decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform decision {decision}"
         )));
     }
     let source_report_ref =
-        super::super::fields::required_record_hash(&receipt[2], "source-report", "redaction source report")?;
+        super::super::model::fields::required_record_hash(&receipt[2], "source-report", "redaction source report")?;
     let source_suite_ref =
-        super::super::fields::required_record_hash(&receipt[3], "source-suite", "redaction source suite")?;
-    let policy_ref = super::super::fields::required_record_hash(&receipt[4], "policy", "redaction policy")?;
-    let profile_name = super::super::fields::required_record_string(&receipt[5], "profile", "redaction profile")?;
+        super::super::model::fields::required_record_hash(&receipt[3], "source-suite", "redaction source suite")?;
+    let policy_ref = super::super::model::fields::required_record_hash(&receipt[4], "policy", "redaction policy")?;
+    let profile_name =
+        super::super::model::fields::required_record_string(&receipt[5], "profile", "redaction profile")?;
     let profile = super::super::model::ReproExportProfile::parse(&profile_name)?;
-    let manifest_ref =
-        super::super::fields::required_record_hash(&receipt[6], "transform-manifest", "redaction transform manifest")?;
+    let manifest_ref = super::super::model::fields::required_record_hash(
+        &receipt[6],
+        "transform-manifest",
+        "redaction transform manifest",
+    )?;
     let output_bundle_ref =
-        super::super::fields::required_record_hash(&receipt[7], "output-bundle", "redaction output bundle")?;
-    let loss_classification = super::super::fields::required_record_string(
+        super::super::model::fields::required_record_hash(&receipt[7], "output-bundle", "redaction output bundle")?;
+    let loss_classification = super::super::model::fields::required_record_string(
         &receipt[8],
         "loss-classification",
         "redaction loss classification",
@@ -121,15 +125,15 @@ pub(in super::super) fn parse_redaction_transform_receipt(
         ));
     }
     let marker_refs =
-        super::super::fields::required_record_hash_sequence(&receipt[9], "markers", "redaction marker refs")?;
-    let encrypted_refs = super::super::fields::required_record_hash_sequence(
+        super::super::model::fields::required_record_hash_sequence(&receipt[9], "markers", "redaction marker refs")?;
+    let encrypted_refs = super::super::model::fields::required_record_hash_sequence(
         &receipt[10],
         "encrypted-refs",
         "redaction encrypted refs",
     )?;
-    let checks = super::super::disclosure::parse_redaction_gate_checks(&receipt[11])?;
+    let checks = super::super::redaction::disclosure::parse_redaction_gate_checks(&receipt[11])?;
     for check in redaction_transform_check_names(profile) {
-        super::super::disclosure::require_redaction_check(&checks, check)?;
+        super::super::redaction::disclosure::require_redaction_check(&checks, check)?;
     }
     Ok(RedactionTransformReceiptEvidence {
         receipt_ref: crate::codec::canonical_hash(value)?,

@@ -77,14 +77,14 @@ pub(in super::super) struct Material {
 
 pub(in super::super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Result<Material> {
     let source = crate::daemon_core::fixture_source_gate_for_tests()?;
-    let (sockets, ports) = super::super::ports::reserve_sockets()?;
+    let (sockets, ports) = super::super::support::ports::reserve_sockets()?;
     let nodes = NODES
         .iter()
         .zip(&sockets)
         .zip(0u8..)
         .map(|((node_id, sockets), index)| node_input(node_id, index, sockets, source.binding_ref()))
         .collect::<Vec<_>>();
-    let workload = super::super::register::workload(&sockets);
+    let workload = super::super::support::register::workload(&sockets);
     let mut output = super::super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
     let nodes = NODES
         .iter()
@@ -130,9 +130,9 @@ fn recipe_input(
     let now = now_ms()?;
     Ok(super::super::super::recipe::Input {
         run_id: RUN_ID.into(),
-        group: super::super::register::group(),
+        group: super::super::support::register::group(),
         workload,
-        registry: super::super::super::registry::RegistryAdmission {
+        registry: super::super::super::setup::registry::RegistryAdmission {
             object_key: OBJECT_KEY.into(),
             command_schema_ref: reference("command-schema"),
             endpoints: VALUES.map(|value| (value, reference(&format!("registry-value-{value}")))).into(),
@@ -162,7 +162,7 @@ fn recipe_input(
 fn node_input(
     node_id: &str,
     index: u8,
-    sockets: &super::super::ports::Sockets,
+    sockets: &super::super::support::ports::Sockets,
     source_binding_ref: &str,
 ) -> super::super::super::recipe::NodeInput {
     super::super::super::recipe::NodeInput {
@@ -202,7 +202,7 @@ fn node_input(
         supervision_ref: reference("supervision"),
         bindings: crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS
             .iter()
-            .map(|(port, version)| super::super::super::launch::PortBinding {
+            .map(|(port, version)| super::super::super::setup::launch::PortBinding {
                 port_id: (*port).into(),
                 version: (*version).into(),
                 implementation_profile: "experimental".into(),

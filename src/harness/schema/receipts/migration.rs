@@ -4,8 +4,8 @@ pub fn upgrade_replay_receipt_value(
     migration_receipt_ref: Option<&str>,
     compatibility_diagnostic_ref: Option<&str>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let old_report = super::super::reading::parse_report(old_report_value)?;
-    let new_report = super::super::reading::parse_report(new_report_value)?;
+    let old_report = super::super::trace::reading::parse_report(old_report_value)?;
+    let new_report = super::super::trace::reading::parse_report(new_report_value)?;
     let old_trace_ref = report_trace_ref(&old_report)?;
     let new_trace_ref = report_trace_ref(&new_report)?;
     let is_stable_replay = old_trace_ref == new_trace_ref && old_report.final_state_hash == new_report.final_state_hash;
@@ -43,7 +43,7 @@ pub fn upgrade_replay_receipt_value(
         crate::codec::record("compatibility-diagnostic-ref", vec![crate::codec::string(
             compatibility_diagnostic_ref.unwrap_or("none"),
         )]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "old-report-bound",
             "new-report-bound",
             "canonical-trace-compare",
@@ -58,14 +58,17 @@ pub fn validate_upgrade_replay_receipt(
     old_report_value: &preserves::IOValue,
     new_report_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    let receipt = super::super::fields::simple_record(value, "upgrade-replay-receipt-v1", 12)?;
+    let receipt = super::super::model::fields::simple_record(value, "upgrade-replay-receipt-v1", 12)?;
     let outcome = require_upgrade_replay_header(&receipt)?;
-    let old_report = super::super::reading::parse_report(old_report_value)?;
-    let new_report = super::super::reading::parse_report(new_report_value)?;
+    let old_report = super::super::trace::reading::parse_report(old_report_value)?;
+    let new_report = super::super::trace::reading::parse_report(new_report_value)?;
     let (old_trace_ref, new_trace_ref) = require_upgrade_replay_report_refs(&receipt, &old_report, &new_report)?;
-    let migration_receipt_ref =
-        super::super::fields::required_record_string(&receipt[9], "migration-receipt-ref", "migration receipt ref")?;
-    let compatibility_diagnostic_ref = super::super::fields::required_record_string(
+    let migration_receipt_ref = super::super::model::fields::required_record_string(
+        &receipt[9],
+        "migration-receipt-ref",
+        "migration receipt ref",
+    )?;
+    let compatibility_diagnostic_ref = super::super::model::fields::required_record_string(
         &receipt[10],
         "compatibility-diagnostic-ref",
         "compatibility diagnostic ref",
@@ -83,20 +86,22 @@ pub fn validate_upgrade_replay_receipt(
 fn require_upgrade_replay_header(
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<String> {
-    let schema = super::super::fields::required_string(&receipt[0], "upgrade replay receipt schema")?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "upgrade replay receipt schema")?;
     if schema != crate::codec::HARNESS_UPGRADE_REPLAY_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported upgrade replay receipt schema {schema}; expected {}",
             crate::codec::HARNESS_UPGRADE_REPLAY_RECEIPT_SCHEMA
         )));
     }
-    let decision = super::super::fields::required_record_string(&receipt[1], "decision", "upgrade replay decision")?;
+    let decision =
+        super::super::model::fields::required_record_string(&receipt[1], "decision", "upgrade replay decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported upgrade replay decision {decision}"
         )));
     }
-    let outcome = super::super::fields::required_record_string(&receipt[2], "outcome", "upgrade replay outcome")?;
+    let outcome =
+        super::super::model::fields::required_record_string(&receipt[2], "outcome", "upgrade replay outcome")?;
     if !matches!(outcome.as_str(), "stable" | "migrated" | "diagnosed") {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported upgrade replay outcome {outcome}")));
     }
@@ -108,34 +113,34 @@ fn require_upgrade_replay_report_refs(
     old_report: &super::super::model::Report,
     new_report: &super::super::model::Report,
 ) -> crate::failures::Result<(String, String)> {
-    if super::super::fields::required_record_hash(&receipt[3], "old-report-ref", "old upgrade report ref")?
+    if super::super::model::fields::required_record_hash(&receipt[3], "old-report-ref", "old upgrade report ref")?
         != old_report.report_ref
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay old report ref mismatch"));
     }
-    if super::super::fields::required_record_hash(&receipt[4], "new-report-ref", "new upgrade report ref")?
+    if super::super::model::fields::required_record_hash(&receipt[4], "new-report-ref", "new upgrade report ref")?
         != new_report.report_ref
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay new report ref mismatch"));
     }
     let old_trace_ref = report_trace_ref(old_report)?;
     let new_trace_ref = report_trace_ref(new_report)?;
-    if super::super::fields::required_record_hash(&receipt[5], "old-trace-ref", "old upgrade trace ref")?
+    if super::super::model::fields::required_record_hash(&receipt[5], "old-trace-ref", "old upgrade trace ref")?
         != old_trace_ref
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay old trace ref mismatch"));
     }
-    if super::super::fields::required_record_hash(&receipt[6], "new-trace-ref", "new upgrade trace ref")?
+    if super::super::model::fields::required_record_hash(&receipt[6], "new-trace-ref", "new upgrade trace ref")?
         != new_trace_ref
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay new trace ref mismatch"));
     }
-    if super::super::fields::required_record_hash(&receipt[7], "old-state-ref", "old upgrade state ref")?
+    if super::super::model::fields::required_record_hash(&receipt[7], "old-state-ref", "old upgrade state ref")?
         != old_report.final_state_hash
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay old state ref mismatch"));
     }
-    if super::super::fields::required_record_hash(&receipt[8], "new-state-ref", "new upgrade state ref")?
+    if super::super::model::fields::required_record_hash(&receipt[8], "new-state-ref", "new upgrade state ref")?
         != new_report.final_state_hash
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay new state ref mismatch"));
@@ -174,7 +179,7 @@ fn require_upgrade_replay_drift_evidence(
 }
 
 fn require_upgrade_replay_checks(checks_value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
-    let checks = super::super::clearance::parse_executor_preflight_checks(checks_value)?;
+    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(checks_value)?;
     for expected in [
         "old-report-bound",
         "new-report-bound",
@@ -182,7 +187,7 @@ fn require_upgrade_replay_checks(checks_value: &preserves::Value<preserves::IOVa
         "state-hash-compare",
         "drift-explained",
     ] {
-        super::super::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }

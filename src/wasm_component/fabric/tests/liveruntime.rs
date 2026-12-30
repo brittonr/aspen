@@ -5,7 +5,6 @@
 // r[verify molten.system_extension.fabric_component_execution]
 
 use super::super::ports::EffectLogPort;
-use super::livefixtures::LiveVerificationReceipt;
 
 fn build_live_session(
     fence: molten_wasm_policy_core::fabric::session::Fence,
@@ -116,7 +115,7 @@ async fn assert_offline_replay_and_divergence(ctx: ReplayCheckCtx<'_>) {
     assert_eq!(divergence.class, molten_wasm_policy_core::fabric::DenialClass::ReplayDivergence);
     assert!(divergence.detail.contains("first divergence at sequence 3"), "detail: {}", divergence.detail);
 
-    let receipt = LiveVerificationReceipt::record(
+    let receipt = super::livefixtures::LiveVerificationReceipt::record(
         "c4-six-interface-live-and-offline-replay",
         format!("component={} records=6", ctx.live_out.component_ref),
         "tampered-effect-seq-3",
@@ -199,7 +198,7 @@ async fn assert_hostcall_cap_and_admission_denials(
         .class,
         molten_wasm_policy_core::fabric::DenialClass::InvalidEvidenceRef
     );
-    let receipt = LiveVerificationReceipt::record(
+    let receipt = super::livefixtures::LiveVerificationReceipt::record(
         "c4-fuel-cap-wasi-loose-denials",
         "tier=micro-callback max_hostcalls_per_turn=1".to_string(),
         "infinite-loop-hostcall-cap-wasi-loose-bytes",

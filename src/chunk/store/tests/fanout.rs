@@ -37,7 +37,7 @@ fn chunk_traversal_sync_plans_partitioned_missing_fetches() {
         manifest: &manifest,
         verified_present_refs: &present,
         candidate_peers: &peers,
-        strategy: crate::blocks::planner::CHUNK_SYNC_PARTITIONED_LEAF,
+        strategy: crate::blocks::tree::planner::CHUNK_SYNC_PARTITIONED_LEAF,
     })
     .expect("chunk sync plan");
     assert_eq!(plan.decision, "pass");
@@ -106,8 +106,8 @@ fn remote_byte_source_hint_verifies_range_before_exposure() {
 fn chunk_manifest_count_preflight_bounds_remote_readback() {
     let (_root, mut manifest, bytes) = adoption_manifest();
     let chunk = manifest.chunks[0].clone();
-    manifest.chunks.resize(crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS, chunk);
-    manifest.total_len = manifest.chunk_size * crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS as u64;
+    manifest.chunks.resize(crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS, chunk);
+    manifest.total_len = manifest.chunk_size * crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS as u64;
     let hint = crate::blocks::remote_byte_source_hint(&crate::blocks::RemoteByteSourceHintInput {
         manifest_ref: &manifest.manifest_ref,
         location: "https://example.invalid/object",
@@ -158,7 +158,7 @@ fn chunk_manifest_count_preflight_bounds_traversal_before_strategy() {
     assert!(error.to_string().contains("content ref must start with"));
     manifest.chunks[0].chunk_ref = original_ref;
     let chunk = manifest.chunks[0].clone();
-    manifest.chunks.resize(crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS, chunk);
+    manifest.chunks.resize(crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS, chunk);
     let error = match crate::blocks::plan_chunk_traversal_sync(&crate::blocks::ChunkTraversalSyncInput {
         manifest: &manifest,
         verified_present_refs: &[],
@@ -195,7 +195,7 @@ fn remote_readback_preflights_supplied_chunk_count() {
     })
     .expect("remote hint");
     let irrelevant = adoption_chunk_ref("irrelevant");
-    let mut supplied = vec![(irrelevant.clone(), Vec::new()); crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS - 1];
+    let mut supplied = vec![(irrelevant.clone(), Vec::new()); crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS - 1];
     supplied.push((manifest.chunks[0].chunk_ref.clone(), b"abcd".to_vec()));
     let exact = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,

@@ -98,6 +98,4 @@ pub fn selected_dag_value(input: DagValueInput<'_>) -> Result<IoValue> {
 }
 
 #[path = "registry/admission.rs"]
-mod admission;
-pub(super) use self::admission::validate_selected_graph;
-pub(super) use self::admission::validate_selected_port_metadata;
+pub(super) mod admission;

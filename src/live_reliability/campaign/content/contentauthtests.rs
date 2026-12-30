@@ -4,8 +4,8 @@
 //! selection names, and replay and runbook content that covers the selected cohort and plan.
 
 type Issue = super::super::bundle::Issue;
-type Files = super::super::contentfixtures::Files;
-type Site = super::super::contentfixtures::Site;
+type Files = super::super::content::contentfixtures::Files;
+type Site = super::super::content::contentfixtures::Site;
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
 type Request = crate::live_reliability::protocol::Request;
 
@@ -13,7 +13,7 @@ const REPLAY: &str = "replay-transcript.json";
 
 /// The outcome of a `class` bundle of `run` as `run-a`, judged against `declaration`.
 fn judged_against(class: &str, run: Files, declaration: &serde_json::Value) -> Result<String, Issue> {
-    let (input, files) = super::super::contentfixtures::bundled(class, &Site::fixture(), vec![("run-a", run)]);
+    let (input, files) = super::super::content::contentfixtures::bundled(class, &Site::fixture(), vec![("run-a", run)]);
     let declaration = crate::fabric_consistency::raft::source::parse_declaration(declaration).expect("declaration");
     let outcome = super::super::bundle::assemble(&input, &declaration, &mut |path: &str| {
         files.get(path).cloned().ok_or(Issue::Read)
@@ -26,20 +26,22 @@ fn judged(class: &str, run: Files) -> Result<String, Issue> {
     judged_against(
         class,
         run,
-        &super::super::contentselections::declaration_document(super::super::contentfixtures::ENVIRONMENT),
+        &super::super::admission::contentselections::declaration_document(
+            super::super::content::contentfixtures::ENVIRONMENT,
+        ),
     )
 }
 
 fn restart() -> Files {
-    super::super::contentfixtures::workload(Scenario::restart(), "run-a", &Site::fixture())
+    super::super::content::contentfixtures::workload(Scenario::restart(), "run-a", &Site::fixture())
 }
 
 fn replay() -> Files {
-    super::super::contentfixtures::replay("run-a", &Site::fixture())
+    super::super::content::contentfixtures::replay("run-a", &Site::fixture())
 }
 
 fn edited(mut files: Files, path: &str, change: impl FnOnce(&mut serde_json::Value)) -> Files {
-    super::super::contentfixtures::edit(&mut files, path, change);
+    super::super::content::contentfixtures::edit(&mut files, path, change);
     files
 }
 
@@ -47,7 +49,7 @@ fn edited(mut files: Files, path: &str, change: impl FnOnce(&mut serde_json::Val
 fn reselected(files: Files, change: impl FnOnce(&mut serde_json::Value)) -> Files {
     let mut files = edited(files, super::super::content::SELECTION_FILE, change);
     let selection_ref = super::super::digest(&files[super::super::content::SELECTION_FILE]);
-    super::super::contentfixtures::edit(&mut files, "summary.json", |summary| {
+    super::super::content::contentfixtures::edit(&mut files, "summary.json", |summary| {
         summary["selection_ref"] = selection_ref.into()
     });
     files
@@ -111,8 +113,9 @@ fn readiness_proofs_verify_only_under_the_declared_probe_key_and_expected_challe
     let resigned = reattested(restart(), "node-b", ("node-b", &member));
     assert!(judged("crash-and-restart", resigned).is_ok(), "the member's own key and identity");
     // The key comes from the declaration, never from the run: another declared key refuses it.
-    let mut declaration =
-        super::super::contentselections::declaration_document(super::super::contentfixtures::ENVIRONMENT);
+    let mut declaration = super::super::admission::contentselections::declaration_document(
+        super::super::content::contentfixtures::ENVIRONMENT,
+    );
     declaration["hosts"][1]["probe_public_key"] = attacker.public().to_string().into();
     assert_eq!(judged_against("crash-and-restart", restart(), &declaration), Err(Issue::Readiness));
 }
@@ -128,11 +131,12 @@ fn replay_requests_verify_only_under_the_declared_client_key() {
         transcript["steps"][3]["request"]["authorization"]["signature"] = serde_json::json!(vec![1; 64]);
     });
     assert_eq!(judged("stale-epoch-fencing", unsigned), Err(Issue::RequestSignature));
-    let client = super::super::contentselections::client_key();
+    let client = super::super::admission::contentselections::client_key();
     let elsewhere = resigned(replay(), &client, |request| request.run_id = "another-cohort".into());
     assert_eq!(judged("stale-epoch-fencing", elsewhere), Err(Issue::RequestSignature));
-    let mut declaration =
-        super::super::contentselections::declaration_document(super::super::contentfixtures::ENVIRONMENT);
+    let mut declaration = super::super::admission::contentselections::declaration_document(
+        super::super::content::contentfixtures::ENVIRONMENT,
+    );
     declaration["topology"]["controller_client_public_key"] = attacker.public().to_string().into();
     assert_eq!(judged_against("stale-epoch-fencing", replay(), &declaration), Err(Issue::RequestSignature));
 }
@@ -202,7 +206,7 @@ fn replay_final_reads_cover_exactly_the_endpoints_its_steps_addressed() {
 // r[verify molten.fabric_consistency.production_evidence_content]
 #[test]
 fn runbook_actions_must_be_the_selected_plan_on_every_host_it_names() {
-    let runbook = || super::super::contentfixtures::runbook("run-a", &Site::fixture());
+    let runbook = || super::super::content::contentfixtures::runbook("run-a", &Site::fixture());
     assert!(judged("operator-recovery", runbook()).is_ok());
     let one_member = edited(runbook(), "runbook-transcript.json", |transcript| {
         for step in transcript["steps"].as_array_mut().expect("steps") {
@@ -223,7 +227,7 @@ fn runbook_actions_must_be_the_selected_plan_on_every_host_it_names() {
 // r[verify molten.fabric_consistency.production_evidence_content]
 #[test]
 fn a_run_of_one_scenario_family_is_derived_from_its_bound_selection() {
-    let membership = || super::super::contentfixtures::membership("run-a", &Site::fixture());
+    let membership = || super::super::content::contentfixtures::membership("run-a", &Site::fixture());
     let mixed = || {
         let mut files = membership();
         files.insert(REPLAY.into(), replay()[REPLAY].clone());
@@ -262,7 +266,7 @@ fn the_selection_must_be_the_summarys_and_select_the_declared_cohort() {
     let refaulted =
         reselected(restart(), |selection| selection["scenario"]["fault"]["heal_deadline_ms"] = 3_000.into());
     assert_eq!(judged("crash-and-restart", refaulted), Err(Issue::Selection));
-    let membership = super::super::contentfixtures::membership("run-a", &Site::fixture());
+    let membership = super::super::content::contentfixtures::membership("run-a", &Site::fixture());
     let reprobed = reselected(membership, |selection| {
         selection["scenario"]["probes"][0]["expect"] = "cohort has no such".into();
     });

@@ -7,8 +7,8 @@ pub(in super::super) async fn receive_first_live_ingress_event(
     receiver: &mut iroh_gossip::api::GossipTopic,
     topic: &str,
     receiver_node: &str,
-) -> crate::failures::Result<super::super::transits::ControlLiveIngressReceive> {
-    for _ in 0..super::super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
+    for _ in 0..super::super::vocabulary::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
         let Some(event) = receiver.next().await else {
             return Err(crate::failures::Failure::invalid_harness(
                 "live Iroh receiver closed before node control envelope arrived",
@@ -16,7 +16,7 @@ pub(in super::super) async fn receive_first_live_ingress_event(
         };
         let event = event
             .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh receive failed: {error}")))?;
-        if let Some(received) = super::super::receiving::receive_control_live_ingress_event_with_root(
+        if let Some(received) = super::super::live::receiving::receive_control_live_ingress_event_with_root(
             state_root,
             &event,
             topic,
@@ -34,17 +34,17 @@ pub(in super::super) fn live_receive_diagnostics(
     topic: &str,
     receiver_node: &str,
     delivered_from: &str,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> Vec<String> {
     let mut diagnostics = Vec::new();
-    if let Err(error) = super::super::endpoints::validate_iroh_endpoint_id(delivered_from) {
+    if let Err(error) = super::super::listen::endpoints::validate_iroh_endpoint_id(delivered_from) {
         diagnostics.push(format!("node control live receive invalid transport peer identity: {error}"));
     }
-    if envelope.transport != super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
+    if envelope.transport != super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
         diagnostics.push(format!(
             "node control live receive requires transport {LIVE_CONTROL_INGRESS_TRANSPORT}, got {}",
             envelope.transport,
-            LIVE_CONTROL_INGRESS_TRANSPORT = super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+            LIVE_CONTROL_INGRESS_TRANSPORT = super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT
         ));
     }
     if envelope.topic != topic {

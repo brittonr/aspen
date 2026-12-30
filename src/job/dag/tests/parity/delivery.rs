@@ -34,7 +34,7 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
         checks: &[("loopback-admission", "pass"), ("no-execution", "pass")],
     };
     let receipt = molten_job_dag_core::outcomes::job_admission_receipt_value(input).expect("admission receipt value");
-    let receipt = crate::workload::convert::shell(receipt).expect("admission receipt shell value");
+    let receipt = crate::workload::tree::bridge::convert::shell(receipt).expect("admission receipt shell value");
     parse_job_admission_receipt_value(&receipt).expect("admission receipt")
 }
 
@@ -81,18 +81,19 @@ fn worker_request_value() -> IoValue {
 fn worker_envelope_matches_base_capture() {
     let payload = worker_request_value();
     let request = parse_job_worker_request_value(&payload).expect("worker request");
-    let envelope = crate::meshspace::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
-        from_peer: "peer:parity-source".to_owned(),
-        from_actor: "parity-worker".to_owned(),
-        to_peer: "peer:parity".to_owned(),
-        topic: "molten.job.worker".to_owned(),
-        operation: crate::meshspace::Operation::Message,
-        payload,
-        content_refs: Vec::new(),
-        capability_refs: request.authority_refs,
-        evidence_refs: request.evidence_refs,
-    })
-    .expect("worker envelope");
+    let envelope =
+        crate::meshspace::dataspace::wire::build::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
+            from_peer: "peer:parity-source".to_owned(),
+            from_actor: "parity-worker".to_owned(),
+            to_peer: "peer:parity".to_owned(),
+            topic: "molten.job.worker".to_owned(),
+            operation: crate::meshspace::Operation::Message,
+            payload,
+            content_refs: Vec::new(),
+            capability_refs: request.authority_refs,
+            evidence_refs: request.evidence_refs,
+        })
+        .expect("worker envelope");
     let rows = [
         row("worker_delivery.envelope_ref", envelope.envelope_ref),
         row("worker_delivery.operation_ref", envelope.operation_ref),

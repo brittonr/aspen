@@ -39,7 +39,7 @@ fn bounds() -> ContentResourceBounds {
     }
 }
 
-pub(super) fn profile(class: ContentAdapterClass) -> ContentAdapterProfile {
+pub(super) fn test_profile(class: ContentAdapterClass) -> ContentAdapterProfile {
     crate::content_store_adapter::profile(
         &format!("{}-v1", class.as_str()),
         test_ref(&format!("{}-profile", class.as_str())),
@@ -50,7 +50,7 @@ pub(super) fn profile(class: ContentAdapterClass) -> ContentAdapterProfile {
     .expect("content profile")
 }
 
-pub(super) fn command(
+pub(super) fn test_command(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     operation: ContentOperation,
@@ -95,7 +95,7 @@ pub(super) fn fixture_chunks(manifest: &ContentManifestDescriptor) -> std::colle
 // r[verify molten.content_store_adapter.port_contract]
 #[test]
 fn and_exchange_ports_are_exact_versioned_and_backend_neutral() {
-    let profile = profile(ContentAdapterClass::CapabilityLocal);
+    let profile = test_profile(ContentAdapterClass::CapabilityLocal);
     let descriptors = port_descriptors(&profile.profile_ref);
     let registry = crate::fabric::build_fabric_port_registry(&descriptors).expect("content port registry");
     assert_eq!(registry.descriptors().len(), CONTENT_PORT_COUNT);
@@ -110,8 +110,8 @@ fn and_exchange_ports_are_exact_versioned_and_backend_neutral() {
 #[test]
 fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
     let (workspace, root, manifest) = fixture("content-adapter-local");
-    let profile = profile(ContentAdapterClass::CapabilityLocal);
-    let get = command(&profile, &manifest, ContentOperation::Get, None);
+    let profile = test_profile(ContentAdapterClass::CapabilityLocal);
+    let get = test_command(&profile, &manifest, ContentOperation::Get, None);
     let execution = execute_stream_get(&profile, &root, &get, GENERATION_ONE, None).expect("local stream get");
     assert_eq!(execution.state.artifact.terminal, ContentTerminal::Durable);
     assert_eq!(
@@ -124,7 +124,7 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
         offset: FIXTURE_CHUNK_BYTES,
         length: FIXTURE_CHUNK_BYTES,
     };
-    let range_command = command(&profile, &manifest, ContentOperation::RangeRead, Some(range));
+    let range_command = test_command(&profile, &manifest, ContentOperation::RangeRead, Some(range));
     assert_eq!(execute_verified_range(&profile, &root, &range_command).expect("range"), b"bbbb");
 
     let repeated_workspace = temp_dir("content-adapter-repeated-chunk");
@@ -135,7 +135,7 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
         &crate::blocks::read_manifest_with_root(&repeated_root, &repeated_put.manifest_ref).expect("repeated manifest"),
     );
     assert_eq!(repeated_manifest.chunks[0].chunk_ref, repeated_manifest.chunks[1].chunk_ref);
-    let repeated_command = command(&profile, &repeated_manifest, ContentOperation::Get, None);
+    let repeated_command = test_command(&profile, &repeated_manifest, ContentOperation::Get, None);
     let repeated =
         execute_stream_get(&profile, &repeated_root, &repeated_command, GENERATION_ONE, None).expect("repeated stream");
     assert_eq!(
@@ -146,7 +146,7 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
 
     let destination = temp_dir("content-adapter-local-put");
     let destination_root = crate::blocks::open_capability_chunk_root(&destination).expect("destination root");
-    let put_command = command(&profile, &manifest, ContentOperation::Put, None);
+    let put_command = test_command(&profile, &manifest, ContentOperation::Put, None);
     let put = execute_stream_put(StreamPutInput {
         profile: &profile,
         root: &destination_root,
@@ -178,12 +178,12 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
 #[test]
 fn deterministic_simulation_matches_verified_trace_and_models_failure_without_exposure() {
     let (workspace, root, manifest) = fixture("content-adapter-simulation");
-    let local_profile = profile(ContentAdapterClass::CapabilityLocal);
-    let local_command = command(&local_profile, &manifest, ContentOperation::Get, None);
+    let local_profile = test_profile(ContentAdapterClass::CapabilityLocal);
+    let local_command = test_command(&local_profile, &manifest, ContentOperation::Get, None);
     let local = execute_stream_get(&local_profile, &root, &local_command, GENERATION_ONE, None).expect("local");
 
-    let simulation_profile = profile(ContentAdapterClass::DeterministicSimulation);
-    let simulation_command = command(&simulation_profile, &manifest, ContentOperation::Get, None);
+    let simulation_profile = test_profile(ContentAdapterClass::DeterministicSimulation);
+    let simulation_command = test_command(&simulation_profile, &manifest, ContentOperation::Get, None);
     let chunks = fixture_chunks(&manifest);
     let stream_input = SimulatedStreamInput {
         profile: &simulation_profile,

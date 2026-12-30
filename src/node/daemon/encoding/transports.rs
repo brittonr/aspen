@@ -22,7 +22,7 @@ pub(in super::super) struct LiveTransportReceiptValueInput<'a> {
     pub(in super::super) decision: &'a str,
     pub(in super::super) node_id: &'a str,
     pub(in super::super) delivered_from: Option<&'a str>,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
     pub(in super::super) ingress_receipt_ref: Option<&'a str>,
     pub(in super::super) topology_profile_ref: Option<&'a str>,
     pub(in super::super) transport_profile_ref: Option<&'a str>,
@@ -34,7 +34,7 @@ pub(in super::super) struct LiveTransportReceiptValueInput<'a> {
 pub(in super::super) fn live_listener_receipt_value(
     input: &ListenerReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-live-listener-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -74,28 +74,32 @@ pub(in super::super) fn live_listener_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::tuning::live_profile_ref_records(None, None),
-        super::super::tuning::live_effective_transport_optional_record(None, None),
+        super::super::preflight::tuning::live_profile_ref_records(None, None),
+        super::super::preflight::tuning::live_effective_transport_optional_record(None, None),
     ]))
 }
 
 pub(in super::super) fn live_transport_receipt_value(
     input: &LiveTransportReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let has_peer_bootstrap = !input.envelope.peer_bootstrap_refs.is_empty();
     Ok(crate::codec::record("node-control-live-transport-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
         crate::codec::record("operation", vec![crate::codec::string(input.operation)]),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("transport", vec![crate::codec::string(
-            super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+            super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
         )]),
         crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
         crate::codec::record("node", vec![crate::codec::string(input.node_id)]),
-        crate::codec::record("delivered-from", vec![super::super::fields::optional_string(input.delivered_from)]),
+        crate::codec::record("delivered-from", vec![super::super::records::fields::optional_string(
+            input.delivered_from,
+        )]),
         crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
-        crate::codec::record("ingress-receipt", vec![super::super::fields::optional_string(input.ingress_receipt_ref)]),
+        crate::codec::record("ingress-receipt", vec![super::super::records::fields::optional_string(
+            input.ingress_receipt_ref,
+        )]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -118,8 +122,11 @@ pub(in super::super) fn live_transport_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
-        super::super::tuning::live_effective_transport_optional_record(
+        super::super::preflight::tuning::live_profile_ref_records(
+            input.topology_profile_ref,
+            input.transport_profile_ref,
+        ),
+        super::super::preflight::tuning::live_effective_transport_optional_record(
             input.effective_max_attempts,
             input.effective_join_timeout_ms,
         ),

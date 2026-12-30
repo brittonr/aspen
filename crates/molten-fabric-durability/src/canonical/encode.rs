@@ -13,7 +13,7 @@ impl ExtensionContext {
         host: &H,
         profile: &DurableProfile,
     ) -> molten_node_host::error::Result<Self> {
-        let mut bound_ports = Vec::with_capacity(DURABILITY_PORT_COUNT);
+        let mut bound_ports = Vec::with_capacity(super::model::DURABILITY_PORT_COUNT);
         for port_id in port_ids() {
             let key = molten_transport_fabric::fabric::FabricPortKey {
                 port_id: port_id.to_string(),
@@ -94,7 +94,7 @@ impl ExtensionContext {
 }
 
 pub(super) fn durable_profile_value(profile: &DurableStateProfile) -> preserves::IOValue {
-    molten_preserves_shell::record(DURABILITY_PROFILE_RECORD, vec![
+    molten_preserves_shell::record(super::model::DURABILITY_PROFILE_RECORD, vec![
         molten_preserves_shell::string(DURABLE_STATE_PROFILE_SCHEMA),
         field("profile-id", molten_preserves_shell::string(&profile.profile_id)),
         field("declared-profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
@@ -118,7 +118,7 @@ pub(super) fn durable_profile_value(profile: &DurableStateProfile) -> preserves:
     ])
 }
 
-pub(super) fn port_ids() -> [&'static str; DURABILITY_PORT_COUNT] {
+pub(super) fn port_ids() -> [&'static str; super::model::DURABILITY_PORT_COUNT] {
     [
         FABRIC_DURABLE_LOG_PORT_ID,
         FABRIC_ORDERED_STORE_PORT_ID,

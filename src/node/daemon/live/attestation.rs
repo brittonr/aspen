@@ -1,10 +1,10 @@
 //! Live workflow flow receipts and the receipt refs they bind.
 
 struct FlowChecks<'a> {
-    ticket: &'a super::super::entitlements::ControlLiveTicket,
-    admission: &'a super::super::entitlements::ControlLivePeerAdmission,
-    authority: &'a super::super::entitlements::ControlAuthorityGrant,
-    send: &'a super::super::transits::ControlLiveSendReceipt,
+    ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    admission: &'a super::super::access::entitlements::ControlLivePeerAdmission,
+    authority: &'a super::super::access::entitlements::ControlAuthorityGrant,
+    send: &'a super::super::vocabulary::transits::ControlLiveSendReceipt,
     service_receipt_ref: &'a str,
 }
 
@@ -44,7 +44,7 @@ impl FlowChecks<'_> {
 
     fn collect_refs(
         &self,
-        input: &super::super::bundling::ControlLiveWorkflowInput<'_>,
+        input: &super::super::vocabulary::bundling::ControlLiveWorkflowInput<'_>,
         diagnostics: &mut impl crate::bounded::VecSink<String>,
     ) -> crate::failures::Result<FlowRefs> {
         let mut receive_receipt_refs = Vec::with_capacity(input.receive_receipt_values.len());
@@ -91,44 +91,44 @@ impl FlowChecks<'_> {
 
 fn import_flow_values(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::bundling::ControlLiveWorkflowInput<'_>,
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowInput<'_>,
     receipt_ref: &str,
     receipt_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    super::super::storage::import_artifact(state_root, input.receiver_ticket_value)?;
-    super::super::storage::import_artifact(state_root, input.peer_admission_value)?;
-    super::super::storage::import_artifact(state_root, input.authority_grant_value)?;
-    super::super::storage::import_artifact(state_root, input.send_receipt_value)?;
+    super::super::state::storage::import_artifact(state_root, input.receiver_ticket_value)?;
+    super::super::state::storage::import_artifact(state_root, input.peer_admission_value)?;
+    super::super::state::storage::import_artifact(state_root, input.authority_grant_value)?;
+    super::super::state::storage::import_artifact(state_root, input.send_receipt_value)?;
     for receive_value in input.receive_receipt_values {
-        super::super::storage::import_artifact(state_root, receive_value)?;
+        super::super::state::storage::import_artifact(state_root, receive_value)?;
     }
     if let Some(listener_value) = input.listener_receipt_value {
-        super::super::storage::import_artifact(state_root, listener_value)?;
+        super::super::state::storage::import_artifact(state_root, listener_value)?;
     }
-    super::super::storage::import_artifact(state_root, input.service_receipt_value)?;
-    super::super::storage::write_preserves(
+    super::super::state::storage::import_artifact(state_root, input.service_receipt_value)?;
+    super::super::state::storage::write_preserves(
         state_root,
-        &super::super::paths::control_live_workflow_receipt_path(receipt_ref)?,
+        &super::super::state::paths::control_live_workflow_receipt_path(receipt_ref)?,
         receipt_value,
     )?;
-    super::super::storage::import_artifact(state_root, receipt_value)?;
+    super::super::state::storage::import_artifact(state_root, receipt_value)?;
     Ok(())
 }
 
 pub fn control_live_workflow_receipt(
-    input: &super::super::bundling::ControlLiveWorkflowInput<'_>,
-) -> crate::failures::Result<super::super::transits::ControlLiveWorkflowReceipt> {
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveWorkflowReceipt> {
     let state_root = input.state_root.map(crate::node_state::DirectoryRoot::open).transpose()?;
     if let Some(path) = input.state_root {
-        super::super::storage::validate_state_root(path)?;
+        super::super::state::storage::validate_state_root(path)?;
     }
     if let Some(state_root) = state_root.as_ref() {
-        super::super::storage::ensure_state_layout(state_root)?;
+        super::super::state::storage::ensure_state_layout(state_root)?;
     }
-    let ticket = super::super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
-    let admission = super::super::peering::parse_control_live_peer_admission(input.peer_admission_value)?;
-    let authority = super::super::issuance::parse_control_authority_grant(input.authority_grant_value)?;
-    let send = super::super::receipts::parse_control_live_send_receipt(input.send_receipt_value)?;
+    let ticket = super::super::access::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
+    let admission = super::super::access::peering::parse_control_live_peer_admission(input.peer_admission_value)?;
+    let authority = super::super::access::issuance::parse_control_authority_grant(input.authority_grant_value)?;
+    let send = super::super::records::receipts::parse_control_live_send_receipt(input.send_receipt_value)?;
     let service_receipt_ref = service_run_receipt_ref(input.service_receipt_value)?;
     let checks = FlowChecks {
         ticket: &ticket,
@@ -141,8 +141,8 @@ pub fn control_live_workflow_receipt(
     checks.note_bindings(&mut diagnostics);
     let refs = checks.collect_refs(input, &mut diagnostics)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value =
-        super::super::stamps::live_workflow_receipt_value(&super::super::stamps::LiveWorkflowReceiptValueInput {
+    let receipt_value = super::super::stamping::stamps::live_workflow_receipt_value(
+        &super::super::stamping::stamps::LiveWorkflowReceiptValueInput {
             decision,
             ticket: &ticket,
             admission: &admission,
@@ -152,12 +152,13 @@ pub fn control_live_workflow_receipt(
             listener_receipt_ref: refs.listener_receipt_ref.as_deref(),
             service_receipt_ref: &service_receipt_ref,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if let Some(state_root) = state_root.as_ref() {
         import_flow_values(state_root, input, &receipt_ref, &receipt_value)?;
     }
-    Ok(super::super::transits::ControlLiveWorkflowReceipt {
+    Ok(super::super::vocabulary::transits::ControlLiveWorkflowReceipt {
         receipt_ref,
         receipt_value,
         decision: decision.to_string(),
@@ -173,7 +174,7 @@ fn service_run_receipt_ref(value: &preserves::IOValue) -> crate::failures::Resul
         .ok_or_else(|| {
             crate::failures::Failure::invalid_harness("expected <node-control-service-run-receipt-v1 ...>")
         })?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
         "node control service run receipt",
@@ -188,15 +189,15 @@ fn live_transport_receipt_ref(value: &preserves::IOValue) -> crate::failures::Re
         .ok_or_else(|| {
             crate::failures::Failure::invalid_harness("expected <node-control-live-transport-receipt-v1 ...>")
         })?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
         "node control live transport receipt",
     )?;
     Ok((
         crate::codec::canonical_hash(value)?,
-        super::super::fields::record_string(&fields[1], "operation")?,
-        super::super::fields::record_ref_string(&fields[7], "envelope")?,
+        super::super::records::fields::record_string(&fields[1], "operation")?,
+        super::super::records::fields::record_ref_string(&fields[7], "envelope")?,
     ))
 }
 
@@ -207,14 +208,14 @@ fn live_listener_receipt_refs(value: &preserves::IOValue) -> crate::failures::Re
         .ok_or_else(|| {
             crate::failures::Failure::invalid_harness("expected <node-control-live-listener-receipt-v1 ...>")
         })?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
         "node control live listener receipt",
     )?;
     Ok((
         crate::codec::canonical_hash(value)?,
-        super::super::fields::record_ref_strings(&fields[9], "transport-receipts")?,
-        super::super::fields::record_ref_string(&fields[11], "service-run")?,
+        super::super::records::fields::record_ref_strings(&fields[9], "transport-receipts")?,
+        super::super::records::fields::record_ref_string(&fields[11], "service-run")?,
     ))
 }

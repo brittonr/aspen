@@ -55,10 +55,10 @@ fn vet_missing(
         build_verification_values: input.build_verification_values,
         prior_diagnostics: &[],
     })?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut selection.provenance_receipt_refs,
         provenance.receipt_ref.clone(),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job sync provenance receipt refs",
     )?;
     if provenance.decision == "pass" {
@@ -67,24 +67,24 @@ fn vet_missing(
             source,
             payload,
         };
-        return super::super::fields::push_bounded(
+        return super::super::bridge::fields::push_bounded(
             &mut selection.install_candidates,
             candidate,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job sync install candidates",
         );
     }
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut selection.diagnostics,
         format!("job sync provenance denied artifact {} with receipt {}", artifact_ref, provenance.receipt_ref),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         DIAGNOSTICS,
     )?;
     for diagnostic in provenance.diagnostics {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut selection.diagnostics,
             diagnostic,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             DIAGNOSTICS,
         )?;
     }
@@ -103,10 +103,10 @@ fn collect_candidates(
             vet_missing(input, artifact_ref, &mut selection)?;
             continue;
         }
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut selection.already_present_refs,
             artifact_ref,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job sync already-present refs",
         )?;
     }
@@ -125,7 +125,7 @@ fn install_candidate(
         payload,
     } = candidate;
     let capability_refs = if request.capability_refs.is_empty() {
-        vec![super::super::fields::local_ref(
+        vec![super::super::bridge::fields::local_ref(
             "job-sync-capability",
             &request.request_ref,
         )]
@@ -140,7 +140,7 @@ fn install_candidate(
         effect_manifest_ref: source.effect_manifest_ref,
         policy_refs: source.policy_refs,
         evidence_refs: source.evidence_refs,
-        installer_ref: super::super::fields::local_ref("job-sync-installer", &request.request_ref),
+        installer_ref: super::super::bridge::fields::local_ref("job-sync-installer", &request.request_ref),
         capability_refs,
     })?;
     if installed.decision != "pass" || installed.artifact_ref != artifact_ref {
@@ -166,10 +166,10 @@ fn apply_candidates(
     let mut installed_refs = Vec::with_capacity(candidates.len());
     for candidate in candidates {
         let artifact_ref = install_candidate(target_registry, request, candidate)?;
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut installed_refs,
             artifact_ref,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job sync installed refs",
         )?;
     }
@@ -178,7 +178,7 @@ fn apply_candidates(
 
 pub fn sync_loopback(input: SyncLoopbackInput<'_>) -> super::super::Result<JobSyncLoopback> {
     let plan = super::super::sync_plan_value(input.source_registry, input.target_registry, input.request_value)?;
-    let ordered_refs = super::super::carriage::sync_install_order(input.source_registry, &plan.root_refs)?;
+    let ordered_refs = super::super::transfer::carriage::sync_install_order(input.source_registry, &plan.root_refs)?;
     let CandidateSelection {
         install_candidates,
         already_present_refs,
@@ -203,8 +203,8 @@ pub fn sync_loopback(input: SyncLoopbackInput<'_>) -> super::super::Result<JobSy
             provenance_receipt_refs: &provenance_receipt_refs,
             diagnostics: &diagnostics,
         })
-        .map_err(super::super::convert::denied)?;
-    let receipt_value = super::super::convert::shell(receipt)?;
+        .map_err(super::super::bridge::convert::denied)?;
+    let receipt_value = super::super::bridge::convert::shell(receipt)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobSyncLoopback {
         receipt_ref,

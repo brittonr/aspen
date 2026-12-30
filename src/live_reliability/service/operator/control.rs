@@ -30,7 +30,7 @@ pub(in super::super) fn instance_ref(
 }
 
 pub(in super::super) fn initialize(
-    authority: &super::super::access::Authorization,
+    authority: &super::super::operator::access::Authorization,
     source: &crate::kernel::ValidatedNodeSourceGate,
     group: &crate::fabric_consistency::Group,
 ) -> crate::failures::Result<serde_json::Value> {
@@ -67,7 +67,7 @@ pub(in super::super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -
 }
 
 pub(in super::super) fn check_bootstrap(
-    authority: &super::super::access::Authorization,
+    authority: &super::super::operator::access::Authorization,
 ) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     let actual = bootstrap_ref(&authority.root)?;
@@ -97,8 +97,8 @@ pub fn bootstrap_reference(
 }
 
 pub(in super::super) fn started(
-    context: &super::super::session::Context,
-    admission: &super::super::runtime::HostAdmission,
+    context: &super::super::host::session::Context,
+    admission: &super::super::host::runtime::HostAdmission,
 ) -> crate::failures::Result<()> {
     context.authorization.require("serve")?;
     publish(context, "running")?;
@@ -112,7 +112,10 @@ pub(in super::super) fn started(
     )
 }
 
-pub(in super::super) fn publish(context: &super::super::session::Context, state: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn publish(
+    context: &super::super::host::session::Context,
+    state: &str,
+) -> crate::failures::Result<()> {
     let active = Active {
         schema: "molten.coordination-active.v1".into(),
         instance_ref: context.instance_ref.clone(),
@@ -140,7 +143,7 @@ impl StopPoll {
     // r[impl molten.consensus.coordination_stop_publication]
     pub(in super::super) fn requested(
         &mut self,
-        authority: &super::super::access::Authorization,
+        authority: &super::super::operator::access::Authorization,
         instance_ref: &str,
     ) -> crate::failures::Result<bool> {
         let Some(request) = self.observe(&authority.root)? else {
@@ -182,7 +185,7 @@ impl StopPoll {
 }
 
 pub(in super::super) fn stop(
-    authority: &super::super::access::Authorization,
+    authority: &super::super::operator::access::Authorization,
 ) -> crate::failures::Result<serde_json::Value> {
     authority.require("stop")?;
     let mut active = active(authority)?;
@@ -211,14 +214,14 @@ pub(in super::super) fn stop(
     Err(crate::failures::Failure::invalid_harness("coordination host stop deadline exceeded"))
 }
 
-fn active(authority: &super::super::access::Authorization) -> crate::failures::Result<Active> {
+fn active(authority: &super::super::operator::access::Authorization) -> crate::failures::Result<Active> {
     let value: Active = serde_json::from_slice(&authority.root.read(&path(ACTIVE)?, MAX_CONTROL_BYTES)?)
         .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
     validate(authority, &value)?;
     Ok(value)
 }
 
-fn validate(authority: &super::super::access::Authorization, value: &Active) -> crate::failures::Result<()> {
+fn validate(authority: &super::super::operator::access::Authorization, value: &Active) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     if value.schema != "molten.coordination-active.v1"
         || value.grant_ref != authority.grant.grant_ref()

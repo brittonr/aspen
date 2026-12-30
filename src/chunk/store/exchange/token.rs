@@ -42,37 +42,37 @@ pub(super) fn iroh_ticket_value(
 }
 
 pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::failures::Result<IrohChunkTicket> {
-    let fields = crate::blocks::wire::fields::simple_record(value, "chunk-store-iroh-ticket-v1", 5)?;
-    crate::blocks::wire::fields::require_schema(&fields[0], CHUNK_IROH_TICKET_SCHEMA, "chunk-store Iroh ticket")?;
-    let adapter = crate::blocks::wire::fields::record_string(&fields[1], "adapter")?;
+    let fields = crate::blocks::tree::wire::fields::simple_record(value, "chunk-store-iroh-ticket-v1", 5)?;
+    crate::blocks::tree::wire::fields::require_schema(&fields[0], CHUNK_IROH_TICKET_SCHEMA, "chunk-store Iroh ticket")?;
+    let adapter = crate::blocks::tree::wire::fields::record_string(&fields[1], "adapter")?;
     if adapter != "iroh-local" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk-store Iroh adapter {adapter}"
         )));
     }
-    let manifest_ref = crate::blocks::wire::fields::record_string(&fields[2], "manifest-ref")?;
-    crate::blocks::layout::filename_for_ref(&manifest_ref)?;
-    let manifest_blob_ref = crate::blocks::wire::fields::record_string(&fields[3], "manifest-blob-ref")?;
-    crate::blocks::layout::filename_for_ref(&manifest_blob_ref)?;
-    let chunk_values = crate::blocks::wire::fields::record_sequence(&fields[4], "chunks")?;
+    let manifest_ref = crate::blocks::tree::wire::fields::record_string(&fields[2], "manifest-ref")?;
+    crate::blocks::tree::layout::filename_for_ref(&manifest_ref)?;
+    let manifest_blob_ref = crate::blocks::tree::wire::fields::record_string(&fields[3], "manifest-blob-ref")?;
+    crate::blocks::tree::layout::filename_for_ref(&manifest_blob_ref)?;
+    let chunk_values = crate::blocks::tree::wire::fields::record_sequence(&fields[4], "chunks")?;
     let mut chunks = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     for chunk_value in &chunk_values {
-        let chunk_blob = crate::blocks::wire::fields::simple_record(chunk_value, "chunk-blob", 3)?;
-        let chunk_ref = crate::blocks::wire::fields::required_string(&chunk_blob[0], "chunk ref")?;
-        let blob_ref = crate::blocks::wire::fields::required_string(&chunk_blob[1], "blob ref")?;
-        let length = crate::blocks::wire::fields::required_u64(&chunk_blob[2], "chunk blob length")?;
-        crate::blocks::layout::filename_for_ref(&chunk_ref)?;
-        crate::blocks::layout::filename_for_ref(&blob_ref)?;
+        let chunk_blob = crate::blocks::tree::wire::fields::simple_record(chunk_value, "chunk-blob", 3)?;
+        let chunk_ref = crate::blocks::tree::wire::fields::required_string(&chunk_blob[0], "chunk ref")?;
+        let blob_ref = crate::blocks::tree::wire::fields::required_string(&chunk_blob[1], "blob ref")?;
+        let length = crate::blocks::tree::wire::fields::required_u64(&chunk_blob[2], "chunk blob length")?;
+        crate::blocks::tree::layout::filename_for_ref(&chunk_ref)?;
+        crate::blocks::tree::layout::filename_for_ref(&blob_ref)?;
         if length == 0 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "Iroh chunk ticket maps {chunk_ref} to zero-length blob"
             )));
         }
-        if !crate::blocks::limits::insert_set_bounded(
+        if !crate::blocks::tree::limits::insert_set_bounded(
             &mut seen,
             chunk_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store Iroh ticket chunk set",
         )? {
             return Err(crate::failures::Failure::invalid_harness(format!(
@@ -86,7 +86,7 @@ pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::fail
                 blob_ref,
                 length,
             },
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store Iroh ticket chunks",
         )?;
     }
@@ -101,7 +101,7 @@ pub(super) fn read_iroh_ticket(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let bytes = root.root().read(&crate::blocks::layout::iroh_ticket_path(manifest_ref)?)?;
+    let bytes = root.root().read(&crate::blocks::tree::layout::iroh_ticket_path(manifest_ref)?)?;
     crate::codec::parse_canonical_bytes(&bytes)
 }
 
@@ -109,8 +109,8 @@ pub(super) fn read_iroh_blob(
     root: &crate::blocks::CapabilityChunkRoot,
     blob_ref: &str,
 ) -> crate::failures::Result<Vec<u8>> {
-    let bytes = root.root().read(&crate::blocks::layout::iroh_blob_path(blob_ref)?)?;
-    let actual_ref = crate::blocks::integrity::hash_blob_bytes(&bytes);
+    let bytes = root.root().read(&crate::blocks::tree::layout::iroh_blob_path(blob_ref)?)?;
+    let actual_ref = crate::blocks::tree::integrity::hash_blob_bytes(&bytes);
     if actual_ref != blob_ref {
         return Err(crate::failures::Failure::invalid_harness(format!("Iroh blob {blob_ref} hashes to {actual_ref}")));
     }

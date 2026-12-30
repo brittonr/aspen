@@ -1,12 +1,12 @@
 pub struct Context {
-    pub authorization: super::super::access::Authorization,
+    pub authorization: super::super::operator::access::Authorization,
     pub source_gate: crate::kernel::ValidatedNodeSourceGate,
     pub health_path: String,
     pub instance_ref: String,
     pub native_run_ref: String,
     pub native_startup_ref: String,
     pub source_trust_ref: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::super::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::host::leader::PeerProbe>,
     pub transport_registration: crate::fabric_transport::IrohAdapter,
     /// Whether this start pinned a production admission for its declared environment.
     pub is_production_pinned: bool,

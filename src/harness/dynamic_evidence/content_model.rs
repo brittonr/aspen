@@ -1,9 +1,5 @@
 //! Retained run artifact schemas for `live-raft-dynamic-v1` dynamic evidence bundles.
 
-use super::classes::DynamicRunKind;
-use crate::live_reliability::authority::SignedInvocation;
-use crate::live_reliability::authority::SignedProbe;
-
 pub const SUMMARY_FILE: &str = "summary.json";
 pub const SELECTION_FILE: &str = "selection.json";
 pub const PLACEMENT_FILE: &str = "placement-readback.json";
@@ -32,7 +28,7 @@ pub struct DynamicRunSummary {
     pub source_binding_ref: String,
     pub classification: String,
     pub selection_ref: String,
-    pub run_kind: DynamicRunKind,
+    pub run_kind: super::classes::DynamicRunKind,
     pub execution_rail: String,
     pub network_backend: String,
     #[serde(default = "absent_u64")]
@@ -63,7 +59,7 @@ pub struct DynamicRunSelection {
     pub profile_version: String,
     pub execution_rail: String,
     pub network_backend: String,
-    pub run_kind: DynamicRunKind,
+    pub run_kind: super::classes::DynamicRunKind,
     pub hosts: Vec<DynamicSelectedHost>,
     pub reconfiguration_sequence: Vec<usize>,
     #[serde(default = "absent_string")]
@@ -78,7 +74,7 @@ pub struct DynamicMemberReadiness {
     pub source_binding_ref: String,
     pub startup_ref: String,
     pub health_ref: String,
-    pub signed_probe: SignedProbe,
+    pub signed_probe: crate::live_reliability::authority::SignedProbe,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -87,12 +83,12 @@ pub struct DynamicControllerActionPayload {
     pub run_id: String,
     pub environment: String,
     pub source_binding_ref: String,
-    pub run_kind: DynamicRunKind,
+    pub run_kind: super::classes::DynamicRunKind,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DynamicControllerAction {
     pub payload: DynamicControllerActionPayload,
-    pub authorization: SignedInvocation,
+    pub authorization: crate::live_reliability::authority::SignedInvocation,
 }

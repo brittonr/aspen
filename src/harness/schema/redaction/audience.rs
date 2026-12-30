@@ -15,8 +15,8 @@ pub(in super::super) fn validate_redaction_transform_manifest(
     report: &super::super::model::Report,
     profile: super::super::model::ReproExportProfile,
 ) -> crate::failures::Result<()> {
-    let manifest = super::super::fields::simple_record(value, "redaction-transform-manifest-v1", 9)?;
-    let schema = super::super::fields::required_string(&manifest[0], "redaction transform manifest schema")?;
+    let manifest = super::super::model::fields::simple_record(value, "redaction-transform-manifest-v1", 9)?;
+    let schema = super::super::model::fields::required_string(&manifest[0], "redaction transform manifest schema")?;
     if schema != crate::codec::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform manifest schema {schema}; expected {}",
@@ -24,14 +24,15 @@ pub(in super::super) fn validate_redaction_transform_manifest(
         )));
     }
     let manifest_source_report =
-        super::super::fields::required_record_hash(&manifest[1], "source-report", "manifest source report")?;
+        super::super::model::fields::required_record_hash(&manifest[1], "source-report", "manifest source report")?;
     let manifest_source_suite =
-        super::super::fields::required_record_hash(&manifest[2], "source-suite", "manifest source suite")?;
+        super::super::model::fields::required_record_hash(&manifest[2], "source-suite", "manifest source suite")?;
     let manifest_output_report =
-        super::super::fields::required_record_hash(&manifest[3], "output-report", "manifest output report")?;
+        super::super::model::fields::required_record_hash(&manifest[3], "output-report", "manifest output report")?;
     let manifest_output_suite =
-        super::super::fields::required_record_hash(&manifest[4], "output-suite", "manifest output suite")?;
-    let manifest_profile = super::super::fields::required_record_string(&manifest[5], "profile", "manifest profile")?;
+        super::super::model::fields::required_record_hash(&manifest[4], "output-suite", "manifest output suite")?;
+    let manifest_profile =
+        super::super::model::fields::required_record_string(&manifest[5], "profile", "manifest profile")?;
     if manifest_source_report != source_report_ref
         || manifest_source_suite != source_suite_ref
         || manifest_output_report != report.report_ref
@@ -40,20 +41,27 @@ pub(in super::super) fn validate_redaction_transform_manifest(
     {
         return Err(crate::failures::Failure::invalid_harness("redaction transform manifest binding mismatch"));
     }
-    super::super::manifest::validate_sequence_record(&manifest[6], "markers", "redaction transform manifest markers")?;
-    let manifest_encrypted_refs =
-        super::super::fields::required_record_hash_sequence(&manifest[7], "encrypted-refs", "manifest encrypted refs")?;
+    super::super::repro::manifest::validate_sequence_record(
+        &manifest[6],
+        "markers",
+        "redaction transform manifest markers",
+    )?;
+    let manifest_encrypted_refs = super::super::model::fields::required_record_hash_sequence(
+        &manifest[7],
+        "encrypted-refs",
+        "manifest encrypted refs",
+    )?;
     if profile == super::super::model::ReproExportProfile::EncryptedPrivate && manifest_encrypted_refs.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(
             "encrypted-private repro bundle transform manifest missing encrypted refs",
         ));
     }
-    let checks = super::super::disclosure::parse_redaction_gate_checks(&manifest[8])?;
-    super::super::disclosure::require_redaction_check(&checks, "source-report-bound")?;
-    super::super::disclosure::require_redaction_check(&checks, "output-report-bound")?;
-    super::super::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
-    super::super::disclosure::require_redaction_check(&checks, "marker-coverage-manifest")?;
-    super::super::disclosure::require_redaction_check(&checks, "encrypted-ref-inventory")?;
+    let checks = super::super::redaction::disclosure::parse_redaction_gate_checks(&manifest[8])?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "source-report-bound")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "output-report-bound")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "marker-coverage-manifest")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "encrypted-ref-inventory")?;
     Ok(())
 }
 
@@ -64,7 +72,7 @@ pub(in super::super) fn collect_redaction_marker_refs(
     let mut stack = vec![value.clone()];
     while let Some(current) = stack.pop() {
         if current.collect_simple_record("redaction-marker-v1", None).is_some() {
-            super::super::scrub::ensure_redaction_bound(
+            super::super::redaction::scrub::ensure_redaction_bound(
                 refs.len() + 1,
                 MAX_REDACTION_MARKER_REFS,
                 "redaction marker refs",
@@ -111,7 +119,7 @@ pub(in super::super) fn repro_export_profile_value(
         crate::codec::record("loss-classification", vec![crate::codec::string(profile.loss_classification())]),
         crate::codec::record("gate-preserving", vec![crate::codec::bool_value(profile.is_gate_preserving())]),
         crate::codec::record("requires-reveal", vec![crate::codec::bool_value(profile.requires_reveal())]),
-        super::super::ledgering::checks_value_for_names(&[
+        super::super::redaction::ledgering::checks_value_for_names(&[
             "explicit-export-profile",
             "loss-classification-bound",
             "gate-preserving-bound",
@@ -123,17 +131,18 @@ pub(in super::super) fn repro_export_profile_value(
 pub(in super::super) fn parse_repro_export_profile(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<ReproExportProfileEvidence> {
-    let profile_value = super::super::fields::simple_record(value, "repro-export-profile-v1", 6)?;
-    let schema = super::super::fields::required_string(&profile_value[0], "repro export profile schema")?;
+    let profile_value = super::super::model::fields::simple_record(value, "repro-export-profile-v1", 6)?;
+    let schema = super::super::model::fields::required_string(&profile_value[0], "repro export profile schema")?;
     if schema != crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported repro export profile schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA
         )));
     }
-    let name = super::super::fields::required_record_string(&profile_value[1], "name", "repro export profile name")?;
+    let name =
+        super::super::model::fields::required_record_string(&profile_value[1], "name", "repro export profile name")?;
     let profile = super::super::model::ReproExportProfile::parse(&name)?;
-    let loss_classification = super::super::fields::required_record_string(
+    let loss_classification = super::super::model::fields::required_record_string(
         &profile_value[2],
         "loss-classification",
         "repro export loss classification",
@@ -143,7 +152,7 @@ pub(in super::super) fn parse_repro_export_profile(
             "repro export profile loss classification is not canonical",
         ));
     }
-    let is_gate_preserving = super::super::fields::required_record_bool(
+    let is_gate_preserving = super::super::model::fields::required_record_bool(
         &profile_value[3],
         "gate-preserving",
         "repro export gate preserving flag",
@@ -151,16 +160,19 @@ pub(in super::super) fn parse_repro_export_profile(
     if is_gate_preserving != profile.is_gate_preserving() {
         return Err(crate::failures::Failure::invalid_harness("repro export gate-preserving flag is not canonical"));
     }
-    let is_requires_reveal =
-        super::super::fields::required_record_bool(&profile_value[4], "requires-reveal", "repro export reveal flag")?;
+    let is_requires_reveal = super::super::model::fields::required_record_bool(
+        &profile_value[4],
+        "requires-reveal",
+        "repro export reveal flag",
+    )?;
     if is_requires_reveal != profile.requires_reveal() {
         return Err(crate::failures::Failure::invalid_harness("repro export reveal flag is not canonical"));
     }
-    let checks = super::super::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
-    super::super::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
-    super::super::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
-    super::super::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;
-    super::super::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
+    let checks = super::super::redaction::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;
+    super::super::redaction::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
     Ok(ReproExportProfileEvidence {
         profile,
         profile_ref: crate::codec::canonical_hash(value)?,
@@ -225,7 +237,7 @@ pub(in super::super) fn validate_profiled_output(
                         ));
                     }
                     let encrypted = crate::vault::parse_encrypted_ref(&current)?;
-                    super::super::scrub::ensure_redaction_bound(
+                    super::super::redaction::scrub::ensure_redaction_bound(
                         encrypted_refs.len() + 1,
                         MAX_REDACTION_ENCRYPTED_REFS,
                         "redaction encrypted refs",

@@ -200,7 +200,7 @@ pub(in super::super) fn optional_action(
     if value.as_boolean() == Some(false) {
         Ok(None)
     } else {
-        super::super::roster::parse_admission_action(&required_string(value, field)?).map(Some)
+        super::super::preflight::roster::parse_admission_action(&required_string(value, field)?).map(Some)
     }
 }
 

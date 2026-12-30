@@ -20,29 +20,31 @@ const REJOINED: std::time::Duration = std::time::Duration::from_secs(5);
 // r[verify molten.consensus.raft_leader_stickiness]
 #[test]
 fn a_follower_restarting_while_the_leader_keeps_its_quorum_raises_no_term() {
-    let [a, b, c] = super::super::cohort::NODES;
-    let slow = super::super::cohort::Tuning {
+    let [a, b, c] = super::super::support::cohort::NODES;
+    let slow = super::super::support::cohort::Tuning {
         tick_ms: FOLLOWER_TICK_MS,
         ..Default::default()
     };
-    let eager = super::super::cohort::Tuning {
+    let eager = super::super::support::cohort::Tuning {
         tick_ms: REJOINER_TICK_MS,
         ..Default::default()
     };
-    let mut cluster = super::super::hosts::Cluster::provisioned("pre-vote-rejoin", [Default::default(), slow, eager])
-        .expect("three roots");
+    let mut cluster =
+        super::super::support::hosts::Cluster::provisioned("pre-vote-rejoin", [Default::default(), slow, eager])
+            .expect("three roots");
     for node in [a, b, c] {
         let launched = cluster.launch(node);
         cluster.expect(launched, "start a host");
     }
-    let settled = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[0]));
+    let settled = cluster.settled(|cluster| cluster.leader_write(super::super::support::cohort::VALUES[0]));
     cluster.expect(settled, "the full cohort elects and commits once");
     for node in [c, b] {
         stop(&mut cluster, node);
     }
     let relaunched = cluster.launch(b);
     cluster.expect(relaunched, "restart node B");
-    let first = cluster.expect(cluster.leader_write(super::super::cohort::VALUES[1]), "node A leads and commits");
+    let first =
+        cluster.expect(cluster.leader_write(super::super::support::cohort::VALUES[1]), "node A leads and commits");
     assert_eq!(first.leader, a, "the faster of the two running voters leads");
 
     for start in ["rejoins", "restarts"] {
@@ -51,10 +53,11 @@ fn a_follower_restarting_while_the_leader_keeps_its_quorum_raises_no_term() {
         }
         let launched = cluster.launch(c);
         cluster.expect(launched, "start node C");
-        let answered =
-            super::super::client::eventually(super::super::hosts::CONVERGENCE, "node C answers a probe", || {
-                cluster.client.term(cluster.endpoint(c))
-            });
+        let answered = super::super::support::client::eventually(
+            super::super::support::hosts::CONVERGENCE,
+            "node C answers a probe",
+            || cluster.client.term(cluster.endpoint(c)),
+        );
         cluster.expect(answered, "node C serves");
         std::thread::sleep(REJOINED);
         for node in [a, b, c] {
@@ -68,9 +71,9 @@ fn a_follower_restarting_while_the_leader_keeps_its_quorum_raises_no_term() {
             );
         }
         let leader = cluster.endpoint(a);
-        let write =
-            cluster.expect(cluster.client.write(leader, super::super::cohort::VALUES[0], first.term), "sign write");
-        let committed = super::super::client::send(&write, leader);
+        let write = cluster
+            .expect(cluster.client.write(leader, super::super::support::cohort::VALUES[0], first.term), "sign write");
+        let committed = super::super::support::client::send(&write, leader);
         assert_eq!(
             committed.outcome,
             crate::live_reliability::protocol::Outcome::Ok,
@@ -79,10 +82,10 @@ fn a_follower_restarting_while_the_leader_keeps_its_quorum_raises_no_term() {
     }
 }
 
-fn stop(cluster: &mut super::super::hosts::Cluster, node_id: &str) {
+fn stop(cluster: &mut super::super::support::hosts::Cluster, node_id: &str) {
     let endpoint = cluster.endpoint(node_id);
     let teardown = cluster.expect(cluster.client.teardown(endpoint), "sign teardown");
-    let stopped = super::super::client::send(&teardown, endpoint);
+    let stopped = super::super::support::client::send(&teardown, endpoint);
     assert_eq!(stopped.outcome, crate::live_reliability::protocol::Outcome::Ok, "{stopped:?}");
     let exit = cluster.exit(node_id);
     assert!(exit.is_stopped(), "{node_id} stops: {exit:?}");

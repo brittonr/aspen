@@ -6,21 +6,6 @@ mod nptb;
 mod sections;
 mod symtab;
 
-use super::types::NPKG_FLAG_HAS_PROOF_TABLE;
-use super::types::NPKG_V3_EXT_HDR_DOMAIN;
-use super::types::NPKG_V3_HEADER_SIZE;
-use super::types::NPKG_V3_MAGIC;
-use super::types::NPKG_V3_VERIFICATION_DEPTH;
-use super::types::NPKG_VERSION_V3;
-use super::types::NPTB_ENTRY_SIZE;
-use super::types::NPTB_HEADER_SIZE;
-use super::types::NPTB_MAX_ENTRIES;
-use super::types::NpkgV3ExtHeader;
-use super::types::NpkgV3Verification;
-use super::validate::read_bytes32;
-use super::validate::read_u32_le;
-use super::validate::read_u64_le;
-
 fn invalid(message: impl Into<String>) -> crate::failures::Failure {
     super::super::invalid(message)
 }
@@ -42,47 +27,51 @@ fn invalid(message: impl Into<String>) -> crate::failures::Failure {
 ///
 /// Honest non-claim: this validates BLAKE3 + `.npkg v3` container/proof-table integrity only; it
 /// does NOT replay Lean CIC proof terms or verify LMS signatures.
-pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Verification> {
-    if bytes.len() < NPKG_V3_HEADER_SIZE {
+pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<super::types::NpkgV3Verification> {
+    if bytes.len() < super::types::NPKG_V3_HEADER_SIZE {
         return Err(invalid(format!(
-            "npkg v3 bundle is truncated: {} bytes is below required {NPKG_V3_HEADER_SIZE}-byte header",
-            bytes.len()
+            "npkg v3 bundle is truncated: {} bytes is below required {}-byte header",
+            bytes.len(),
+            super::types::NPKG_V3_HEADER_SIZE
         )));
     }
     let total_file_len_actual = u64::try_from(bytes.len()).map_err(|_| invalid("npkg v3 bundle size overflow"))?;
-    if bytes.get(0..8) != Some(NPKG_V3_MAGIC.as_slice()) {
+    if bytes.get(0..8) != Some(super::types::NPKG_V3_MAGIC.as_slice()) {
         return Err(invalid("npkg v3 bundle missing NPKG\\x03\\x00\\x00\\x00 header magic"));
     }
-    let version = read_u32_le(bytes, 8, "npkg v3 version")?;
-    if version != NPKG_VERSION_V3 {
-        return Err(invalid(format!("unsupported npkg bundle version {version}: expected {NPKG_VERSION_V3}")));
+    let version = super::validate::read_u32_le(bytes, 8, "npkg v3 version")?;
+    if version != super::types::NPKG_VERSION_V3 {
+        return Err(invalid(format!(
+            "unsupported npkg bundle version {version}: expected {}",
+            super::types::NPKG_VERSION_V3
+        )));
     }
-    let flags = read_u32_le(bytes, 12, "npkg v3 flags")?;
-    if (flags & NPKG_FLAG_HAS_PROOF_TABLE) == 0 {
+    let flags = super::validate::read_u32_le(bytes, 12, "npkg v3 flags")?;
+    if (flags & super::types::NPKG_FLAG_HAS_PROOF_TABLE) == 0 {
         return Err(invalid("npkg v3 flags missing NPKG_FLAG_HAS_PROOF_TABLE (1 << 6)"));
     }
-    let declared_file_len = read_u64_le(bytes, 240, "npkg v3 total_file_len")?;
+    let declared_file_len = super::validate::read_u64_le(bytes, 240, "npkg v3 total_file_len")?;
     if declared_file_len != total_file_len_actual {
         return Err(invalid(format!(
             "npkg v3 total_file_len mismatch: header declares {declared_file_len}, actual {total_file_len_actual}"
         )));
     }
-    let header_reserved = read_u64_le(bytes, 248, "npkg v3 reserved")?;
+    let header_reserved = super::validate::read_u64_le(bytes, 248, "npkg v3 reserved")?;
     if header_reserved != 0 {
         return Err(invalid(format!("npkg v3 reserved field [248..256] must be 0, got {header_reserved}")));
     }
     let ext_hdr_slice = bytes
-        .get(512..NPKG_V3_HEADER_SIZE)
+        .get(512..super::types::NPKG_V3_HEADER_SIZE)
         .ok_or_else(|| invalid("npkg v3 bundle truncated at extended header"))?;
-    let expected_ext_hdr_blake3 = read_bytes32(bytes, 448, "npkg v3 ext_hdr_blake3")?;
+    let expected_ext_hdr_blake3 = super::validate::read_bytes32(bytes, 448, "npkg v3 ext_hdr_blake3")?;
     let mut ext_hasher = blake3::Hasher::new();
-    ext_hasher.update(NPKG_V3_EXT_HDR_DOMAIN);
+    ext_hasher.update(super::types::NPKG_V3_EXT_HDR_DOMAIN);
     ext_hasher.update(ext_hdr_slice);
     if *ext_hasher.finalize().as_bytes() != expected_ext_hdr_blake3 {
         return Err(invalid("npkg v3 ext_hdr_blake3 digest mismatch"));
     }
     let base_hdr_prefix = bytes.get(0..480).ok_or_else(|| invalid("npkg v3 bundle truncated at base header"))?;
-    let expected_header_blake3 = read_bytes32(bytes, 480, "npkg v3 header_blake3")?;
+    let expected_header_blake3 = super::validate::read_bytes32(bytes, 480, "npkg v3 header_blake3")?;
     if *blake3::hash(base_hdr_prefix).as_bytes() != expected_header_blake3 {
         return Err(invalid("npkg v3 header_blake3 digest mismatch"));
     }
@@ -96,25 +85,34 @@ pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Ver
     )?;
     nfat::validate_npkg_v3_payload_and_elf_binding(parsed_sections.payload, parsed_sections.exec_text, &symbols)?;
     let nld1_entry_count = nptb::validate_nptb_and_nld1_entries(bytes, &ext)?;
-    Ok(NpkgV3Verification {
+    Ok(super::types::NpkgV3Verification {
         blake3: blake3::hash(bytes),
         size_bytes: total_file_len_actual,
         nld1_entry_count,
     })
 }
 
-fn parse_npkg_v3_ext_header(bytes: &[u8], total_file_len: u64) -> crate::failures::Result<NpkgV3ExtHeader> {
-    let proof_table_offset = read_u64_le(bytes, 512, "npkg v3 proof_table_offset")?;
-    let header_size_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| invalid("header size overflow"))?;
+fn parse_npkg_v3_ext_header(
+    bytes: &[u8],
+    total_file_len: u64,
+) -> crate::failures::Result<super::types::NpkgV3ExtHeader> {
+    let proof_table_offset = super::validate::read_u64_le(bytes, 512, "npkg v3 proof_table_offset")?;
+    let header_size_u64 =
+        u64::try_from(super::types::NPKG_V3_HEADER_SIZE).map_err(|_| invalid("header size overflow"))?;
     if proof_table_offset < header_size_u64 || !proof_table_offset.is_multiple_of(8) {
         return Err(invalid(format!(
-            "npkg v3 proof_table_offset {proof_table_offset} must be >= {NPKG_V3_HEADER_SIZE} and 8-byte aligned"
+            "npkg v3 proof_table_offset {proof_table_offset} must be >= {} and 8-byte aligned",
+            super::types::NPKG_V3_HEADER_SIZE
         )));
     }
-    let proof_table_len = read_u64_le(bytes, 520, "npkg v3 proof_table_len")?;
-    let nptb_header_u64 = u64::try_from(NPTB_HEADER_SIZE).map_err(|_| invalid("nptb header size overflow"))?;
+    let proof_table_len = super::validate::read_u64_le(bytes, 520, "npkg v3 proof_table_len")?;
+    let nptb_header_u64 =
+        u64::try_from(super::types::NPTB_HEADER_SIZE).map_err(|_| invalid("nptb header size overflow"))?;
     if proof_table_len < nptb_header_u64 {
-        return Err(invalid(format!("npkg v3 proof_table_len {proof_table_len} is below minimum {NPTB_HEADER_SIZE}")));
+        return Err(invalid(format!(
+            "npkg v3 proof_table_len {proof_table_len} is below minimum {}",
+            super::types::NPTB_HEADER_SIZE
+        )));
     }
     let proof_table_end = proof_table_offset
         .checked_add(proof_table_len)
@@ -122,29 +120,35 @@ fn parse_npkg_v3_ext_header(bytes: &[u8], total_file_len: u64) -> crate::failure
     if proof_table_end > total_file_len {
         return Err(invalid("npkg v3 proof_table extends past end of file"));
     }
-    let proof_entry_count = read_u32_le(bytes, 528, "npkg v3 proof_entry_count")?;
-    if !(1..=NPTB_MAX_ENTRIES).contains(&proof_entry_count) {
+    let proof_entry_count = super::validate::read_u32_le(bytes, 528, "npkg v3 proof_entry_count")?;
+    if !(1..=super::types::NPTB_MAX_ENTRIES).contains(&proof_entry_count) {
         return Err(invalid(format!(
-            "npkg v3 proof_entry_count {proof_entry_count} must be in 1..={NPTB_MAX_ENTRIES}"
+            "npkg v3 proof_entry_count {proof_entry_count} must be in 1..={}",
+            super::types::NPTB_MAX_ENTRIES
         )));
     }
-    let proof_entry_size = read_u32_le(bytes, 532, "npkg v3 proof_entry_size")?;
-    let expected_entry_size = u32::try_from(NPTB_ENTRY_SIZE).map_err(|_| invalid("entry size overflow"))?;
+    let proof_entry_size = super::validate::read_u32_le(bytes, 532, "npkg v3 proof_entry_size")?;
+    let expected_entry_size =
+        u32::try_from(super::types::NPTB_ENTRY_SIZE).map_err(|_| invalid("entry size overflow"))?;
     if proof_entry_size != expected_entry_size {
-        return Err(invalid(format!("npkg v3 proof_entry_size {proof_entry_size} must equal {NPTB_ENTRY_SIZE}")));
-    }
-    let verification_depth = read_u32_le(bytes, 536, "npkg v3 verification_depth")?;
-    if verification_depth != NPKG_V3_VERIFICATION_DEPTH {
         return Err(invalid(format!(
-            "npkg v3 verification_depth {verification_depth} must equal {NPKG_V3_VERIFICATION_DEPTH}"
+            "npkg v3 proof_entry_size {proof_entry_size} must equal {}",
+            super::types::NPTB_ENTRY_SIZE
         )));
     }
-    let ext_reserved = read_u32_le(bytes, 540, "npkg v3 ext_reserved")?;
+    let verification_depth = super::validate::read_u32_le(bytes, 536, "npkg v3 verification_depth")?;
+    if verification_depth != super::types::NPKG_V3_VERIFICATION_DEPTH {
+        return Err(invalid(format!(
+            "npkg v3 verification_depth {verification_depth} must equal {}",
+            super::types::NPKG_V3_VERIFICATION_DEPTH
+        )));
+    }
+    let ext_reserved = super::validate::read_u32_le(bytes, 540, "npkg v3 ext_reserved")?;
     if ext_reserved != 0 {
         return Err(invalid(format!("npkg v3 ext_reserved must be 0, got {ext_reserved}")));
     }
-    let proof_table_blake3 = read_bytes32(bytes, 544, "npkg v3 proof_table_blake3")?;
-    Ok(NpkgV3ExtHeader {
+    let proof_table_blake3 = super::validate::read_bytes32(bytes, 544, "npkg v3 proof_table_blake3")?;
+    Ok(super::types::NpkgV3ExtHeader {
         proof_table_offset,
         proof_table_len,
         proof_entry_count,

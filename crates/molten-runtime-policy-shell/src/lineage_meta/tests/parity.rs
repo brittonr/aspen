@@ -94,7 +94,7 @@ fn rail_build_verify_receipt(decision: &str, verification: &BuildVerification, d
 
 #[test]
 fn provenance_build_verify_receipt_bytes_match_the_rail_encoding() {
-    let case = seed();
+    let case = super::evaluation::seed();
     let build_record_ref = canonical_hash(&case.build_record).expect("build record ref");
     let pass = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,
@@ -155,7 +155,12 @@ fn rail_receipt(operation: &str, fields: &ReceiptFields<'_>) -> IoValue {
     ])
 }
 
-fn evaluated(operation: &str, case: &Case, verifications: &[IoValue], prior: &[String]) -> Evaluation {
+fn evaluated(
+    operation: &str,
+    case: &super::evaluation::Case,
+    verifications: &[IoValue],
+    prior: &[String],
+) -> Evaluation {
     evaluate(&EvaluationInput {
         operation,
         profile: "node-control",
@@ -169,7 +174,7 @@ fn evaluated(operation: &str, case: &Case, verifications: &[IoValue], prior: &[S
 
 #[test]
 fn provenance_receipt_bytes_match_the_rail_encoding() {
-    let mut case = seed();
+    let mut case = super::evaluation::seed();
     let verification = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,
         actual_artifact_ref: &case.artifact_ref,

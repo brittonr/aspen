@@ -2,10 +2,6 @@
 //! projections.
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]
 
-use molten_preserves_core::kamacite_v2::DigestPrefixPolicy;
-use molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
-use molten_preserves_core::kamacite_v2::VeinEnvelope;
-
 use super::*;
 use crate::kamacite_v2::*;
 
@@ -17,8 +13,12 @@ fn iovalue_vein_envelope_matches_core_bytes_and_carries_exact_json_projection_di
         .expect("seal IOValue envelope");
 
     let core_payload = packed_from_iovalue(&io_payload).expect("convert to PackedValue");
-    let core_sealed =
-        VeinEnvelope::seal("aspen.rising-tide.receipt.v1", "aspen.world.v2", core_payload).expect("seal core envelope");
+    let core_sealed = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
+        "aspen.rising-tide.receipt.v1",
+        "aspen.world.v2",
+        core_payload,
+    )
+    .expect("seal core envelope");
 
     assert_eq!(sealed.canonical_bytes, core_sealed.canonical_bytes());
     assert_eq!(sealed.payload_digest, *core_sealed.payload_digest());
@@ -33,7 +33,7 @@ fn iovalue_vein_envelope_matches_core_bytes_and_carries_exact_json_projection_di
     assert_eq!(decoded, sealed);
 
     let projection = decoded.to_json_projection().expect("json projection");
-    assert_eq!(projection.format, KAMACITE_PRESERVES_FORMAT_V2);
+    assert_eq!(projection.format, molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2);
     assert_eq!(projection.envelope_digest_blake3, sealed.envelope_digest.as_hex());
     assert_eq!(projection.payload_digest_blake3, sealed.payload_digest.as_hex());
     assert_eq!(projection.envelope_ref, sealed.envelope_digest.to_blake3_prefixed());
@@ -59,7 +59,25 @@ fn shell_vein_envelope_denies_trailing_bytes_double_b3_and_tampered_bytes() {
     assert!(decode_iovalue_vein_envelope(&mutated).is_err());
 
     let hex = sealed.envelope_digest.as_hex();
-    assert!(parse_canonical_blake3_hex(&format!("b3:b3:{hex}"), DigestPrefixPolicy::OptionalSingleB3).is_err());
-    assert!(parse_canonical_blake3_hex(&hex.to_ascii_uppercase(), DigestPrefixPolicy::BareOnly).is_err());
-    assert!(parse_canonical_blake3_hex(&format!("b3:{hex}"), DigestPrefixPolicy::OptionalSingleB3).is_ok());
+    assert!(
+        parse_canonical_blake3_hex(
+            &format!("b3:b3:{hex}"),
+            molten_preserves_core::kamacite_v2::DigestPrefixPolicy::OptionalSingleB3
+        )
+        .is_err()
+    );
+    assert!(
+        parse_canonical_blake3_hex(
+            &hex.to_ascii_uppercase(),
+            molten_preserves_core::kamacite_v2::DigestPrefixPolicy::BareOnly
+        )
+        .is_err()
+    );
+    assert!(
+        parse_canonical_blake3_hex(
+            &format!("b3:{hex}"),
+            molten_preserves_core::kamacite_v2::DigestPrefixPolicy::OptionalSingleB3
+        )
+        .is_ok()
+    );
 }

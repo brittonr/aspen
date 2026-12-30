@@ -2,11 +2,11 @@
 
 #[test]
 fn control_live_workflow_bundle_reconcile_binds_receiver_evidence() {
-    let case = super::super::verdicts::reconcile_case();
-    let reconciled = super::super::verdicts::assert_reconcile_pass(&case);
-    let denials = super::super::rejections::assert_reconcile_denials(&case);
-    let ack = super::super::acceptance::assert_ack_pass(&case, &reconciled, &denials.wrong_envelope);
-    super::super::refusals::assert_ack_denials(&case, &denials, &ack);
+    let case = super::super::reconcile::verdicts::reconcile_case();
+    let reconciled = super::super::reconcile::verdicts::assert_reconcile_pass(&case);
+    let denials = super::super::reconcile::rejections::assert_reconcile_denials(&case);
+    let ack = super::super::reconcile::acceptance::assert_ack_pass(&case, &reconciled, &denials.wrong_envelope);
+    super::super::reconcile::refusals::assert_ack_denials(&case, &denials, &ack);
 }
 
 struct ReconcileSeed {
@@ -20,8 +20,8 @@ struct ReconcileSeed {
 pub(in super::super) struct ReconcileDelivery {
     pub(in super::super) root: std::path::PathBuf,
     pub(in super::super) request: crate::kernel::ControlRequest,
-    pub(in super::super) envelope: super::super::super::transits::ControlIngressEnvelope,
-    pub(in super::super) delivered: super::super::super::transits::ControlIngressDeliver,
+    pub(in super::super) envelope: super::super::super::vocabulary::transits::ControlIngressEnvelope,
+    pub(in super::super) delivered: super::super::super::vocabulary::transits::ControlIngressDeliver,
     pub(in super::super) queue_value: preserves::IOValue,
     pub(in super::super) control_value: preserves::IOValue,
     pub(in super::super) control_receipt_ref: String,
@@ -31,15 +31,17 @@ pub(in super::super) struct ReconcileDelivery {
 
 pub(in super::super) struct ReconcileCase {
     pub(in super::super) delivery: ReconcileDelivery,
-    pub(in super::super) exported: super::super::super::artifacts::ControlLiveWorkflowBundleExport,
-    pub(in super::super) gated: super::super::super::artifacts::ControlLiveWorkflowBundleGate,
+    pub(in super::super) exported: super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport,
+    pub(in super::super) gated: super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate,
     pub(in super::super) apply_receipt_value: preserves::IOValue,
 }
 
 pub(in super::super) struct ReconcileDenials {
-    pub(in super::super) missing_receiver: super::super::super::artifacts::ControlLiveWorkflowBundleReconcile,
+    pub(in super::super) missing_receiver:
+        super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     pub(in super::super) denied_control: preserves::IOValue,
-    pub(in super::super) denied_reconcile: super::super::super::artifacts::ControlLiveWorkflowBundleReconcile,
+    pub(in super::super) denied_reconcile:
+        super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     pub(in super::super) wrong_envelope: String,
 }
 
@@ -49,10 +51,10 @@ pub(in super::super) struct AckPass {
 
 pub(in super::super) fn reconcile_expected<'a>(
     operations: &'a [String],
-) -> super::super::super::intake::LiveWorkflowBundleExpectedInput<'a> {
-    super::super::super::intake::LiveWorkflowBundleExpectedInput {
+) -> super::super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a> {
+    super::super::super::protocol::intake::LiveWorkflowBundleExpectedInput {
         expected_node: Some("node:reconcile"),
-        expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+        expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
         expected_endpoint: None,
         expected_peer: Some("peer:reconcile"),
         expected_operations: operations,
@@ -64,24 +66,25 @@ pub(in super::super) fn reconcile_expected<'a>(
 }
 
 fn reconcile_seed() -> ReconcileSeed {
-    let root = super::super::fixtures::temp_dir("node-control-live-workflow-reconcile");
-    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
+    let root = super::super::services::fixtures::temp_dir("node-control-live-workflow-reconcile");
+    super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
         state_root: &root,
         node_id: "node:reconcile",
     })
     .expect("init node");
-    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
-        state_root: &root,
-    })
+    super::super::super::lifecycle::running::run_local_fixture_for_tests(
+        &super::super::super::vocabulary::requests::RunInput { state_root: &root },
+    )
     .expect("run node");
     let policy_refs =
-        vec![super::super::super::storage::local_ref("node-control-policy", "reconcile").expect("policy ref")];
-    let resource_refs =
-        vec![super::super::super::storage::local_ref("node-control-resource", "reconcile").expect("resource ref")];
+        vec![super::super::super::state::storage::local_ref("node-control-policy", "reconcile").expect("policy ref")];
+    let resource_refs = vec![
+        super::super::super::state::storage::local_ref("node-control-resource", "reconcile").expect("resource ref"),
+    ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
         "peer:reconcile",
-        super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         &policy_refs,
     )
     .expect("peer bootstrap");
@@ -116,15 +119,15 @@ fn deliver_reconcile_envelope(
     seed: &ReconcileSeed,
     request_value: &preserves::IOValue,
 ) -> (
-    super::super::super::transits::ControlIngressEnvelope,
-    super::super::super::transits::ControlIngressDeliver,
+    super::super::super::vocabulary::transits::ControlIngressEnvelope,
+    super::super::super::vocabulary::transits::ControlIngressDeliver,
 ) {
-    let envelope = super::super::super::ingresses::control_live_ingress_envelope(
-        &super::super::super::requests::ControlIngressEnvelopeInput {
+    let envelope = super::super::super::stamping::ingresses::control_live_ingress_envelope(
+        &super::super::super::vocabulary::requests::ControlIngressEnvelopeInput {
             request_value,
             from_peer: "peer:reconcile",
             to_node: "node:reconcile",
-            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence: 1,
             peer_bootstrap_refs: &seed.peer_bootstrap_refs,
             authority_refs: &seed.authority_refs,
@@ -134,17 +137,17 @@ fn deliver_reconcile_envelope(
         },
     )
     .expect("live envelope");
-    super::super::super::delivery::publish_control_ingress(
-        &super::super::super::requests::ControlIngressPublishInput {
+    super::super::super::preflight::delivery::publish_control_ingress(
+        &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: &seed.root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish envelope");
-    let delivered = super::super::super::delivery::deliver_control_ingress(
-        &super::super::super::requests::ControlIngressDeliverInput {
+    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+        &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: &seed.root,
-            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             envelope_ref: &envelope.envelope_ref,
         },
     )
@@ -159,22 +162,25 @@ fn deliver_reconcile_envelope(
 
 fn dispatched_reconcile(
     seed: &ReconcileSeed,
-    delivered: &super::super::super::transits::ControlIngressDeliver,
+    delivered: &super::super::super::vocabulary::transits::ControlIngressDeliver,
 ) -> (preserves::IOValue, preserves::IOValue, String) {
-    super::super::super::submission::run_control_loop(&super::super::super::requests::ControlLoopInput {
-        state_root: &seed.root,
-        max_requests: 1,
-    })
+    super::super::super::lifecycle::submission::run_control_loop(
+        &super::super::super::vocabulary::requests::ControlLoopInput {
+            state_root: &seed.root,
+            max_requests: 1,
+        },
+    )
     .expect("dispatch request");
     let state_root = crate::node_state::DirectoryRoot::open(&seed.root).expect("open node state root");
-    let queue_value = super::super::super::storage::read_preserves(
+    let queue_value = super::super::super::state::storage::read_preserves(
         &state_root,
-        &super::super::super::paths::queue_receipt_path(&delivered.request_ref).expect("queue receipt path"),
+        &super::super::super::state::paths::queue_receipt_path(&delivered.request_ref).expect("queue receipt path"),
     )
     .expect("queue receipt");
-    let control_value = super::super::super::storage::read_preserves(
+    let control_value = super::super::super::state::storage::read_preserves(
         &state_root,
-        &super::super::super::paths::control_outbox_receipt_path(&delivered.request_ref).expect("control receipt path"),
+        &super::super::super::state::paths::control_outbox_receipt_path(&delivered.request_ref)
+            .expect("control receipt path"),
     )
     .expect("control receipt");
     let control = crate::kernel::parse_control_receipt(&control_value).expect("parse control");

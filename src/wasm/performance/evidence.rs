@@ -1,13 +1,6 @@
-use super::comparison;
-use super::model;
-use super::profile;
-
 mod encoding;
 mod receipt;
 
-use self::encoding::optional_ref;
-use self::encoding::optional_run;
-use self::encoding::strings;
 pub use self::receipt::PERFORMANCE_RECEIPT_SCHEMA;
 pub use self::receipt::Receipt;
 pub use self::receipt::ReceiptInput;

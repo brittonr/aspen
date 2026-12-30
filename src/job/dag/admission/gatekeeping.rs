@@ -32,7 +32,7 @@ type ReceiptInput<'a> = molten_job_dag_core::outcomes::JobAdmissionReceiptValueI
 
 struct PlanOutcomeInput {
     request: super::super::JobAdmissionRequest,
-    readiness: super::super::readiness::TargetScan,
+    readiness: super::super::admission::readiness::TargetScan,
     authority_receipt_refs: Vec<String>,
     source_gate_validation_refs: Vec<String>,
     has_explicit_authority: bool,
@@ -58,17 +58,22 @@ fn admission_plan_with_gate(
 ) -> super::super::Result<JobAdmissionPlan> {
     let request = super::super::parse_job_admission_request_value(request_value)?;
     let mut diagnostics = Vec::new();
-    let has_explicit_authority = super::super::vetting::explicit_admission_authority(&request, &mut diagnostics);
+    let has_explicit_authority =
+        super::super::admission::vetting::explicit_admission_authority(&request, &mut diagnostics);
     let (has_capability_authority, authority_receipt_refs) =
-        super::super::vetting::capability_contexts_admit(target_registry, &request, &mut diagnostics)?;
-    let has_sync_evidence = super::super::vetting::sync_evidence_bound(&request, &mut diagnostics);
+        super::super::admission::vetting::capability_contexts_admit(target_registry, &request, &mut diagnostics)?;
+    let has_sync_evidence = super::super::admission::vetting::sync_evidence_bound(&request, &mut diagnostics);
     let (has_source_gate_evidence, source_gate_validation_refs) = match fixture {
-        None => super::super::vetting::source_gate_evidence_bound(target_registry, &request, &mut diagnostics)?,
-        Some(fixture) => super::super::vetting::fixture_gate_evidence_bound(&request, fixture, &mut diagnostics),
+        None => {
+            super::super::admission::vetting::source_gate_evidence_bound(target_registry, &request, &mut diagnostics)?
+        }
+        Some(fixture) => {
+            super::super::admission::vetting::fixture_gate_evidence_bound(&request, fixture, &mut diagnostics)
+        }
     };
-    let readiness = super::super::readiness::scan_target(target_registry, &request, &mut diagnostics)?;
+    let readiness = super::super::admission::readiness::scan_target(target_registry, &request, &mut diagnostics)?;
     let has_resource_profile =
-        super::super::vetting::resource_profile_admits(&request, &readiness.stage_order, &mut diagnostics)?;
+        super::super::admission::vetting::resource_profile_admits(&request, &readiness.stage_order, &mut diagnostics)?;
     finish_plan(PlanOutcomeInput {
         request,
         readiness,
@@ -86,16 +91,16 @@ fn admission_plan_with_gate(
 
 /// The canonical admission receipt as a shell value.
 fn admission_receipt_value(input: ReceiptInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let receipt =
-        molten_job_dag_core::outcomes::job_admission_receipt_value(input).map_err(super::super::convert::denied)?;
-    super::super::convert::shell(receipt)
+    let receipt = molten_job_dag_core::outcomes::job_admission_receipt_value(input)
+        .map_err(super::super::bridge::convert::denied)?;
+    super::super::bridge::convert::shell(receipt)
 }
 
 fn finish_plan(input: PlanOutcomeInput) -> super::super::Result<JobAdmissionPlan> {
     let decision = plan_decision(&input);
     let resource_verdict = if input.has_resource_profile { "pass" } else { "deny" }.to_string();
     let checks = plan_checks(&input);
-    let value = super::super::convert::shell(molten_job_dag_core::outcomes::job_admission_plan_value(
+    let value = super::super::bridge::convert::shell(molten_job_dag_core::outcomes::job_admission_plan_value(
         molten_job_dag_core::outcomes::AdmissionPlanRecordInput {
             request: &input.request,
             closure_refs: &input.readiness.closure_refs,
@@ -161,18 +166,24 @@ fn plan_decision(input: &PlanOutcomeInput) -> &'static str {
 fn plan_checks(input: &PlanOutcomeInput) -> Checks {
     let has_strict_source_gate = input.has_source_gate_evidence && !input.is_unqualified_fixture_gate;
     let mut checks = vec![
-        ("target-closure-present", super::super::fields::status(input.readiness.has_target_closure)),
-        ("trellis-topology", super::super::fields::status(input.readiness.has_valid_topology)),
-        ("executable-artifact-gate", super::super::fields::status(input.readiness.has_executable_artifacts)),
-        ("explicit-authority", super::super::fields::status(input.has_explicit_authority)),
-        ("capability-authority-context", super::super::fields::status(input.has_capability_authority)),
-        ("resource-profile", super::super::fields::status(input.has_resource_profile)),
-        ("sync-evidence-bound", super::super::fields::status(input.has_sync_evidence)),
-        ("strict-octet-source-gate-bound", super::super::fields::status(has_strict_source_gate)),
+        ("target-closure-present", super::super::bridge::fields::status(input.readiness.has_target_closure)),
+        ("trellis-topology", super::super::bridge::fields::status(input.readiness.has_valid_topology)),
+        (
+            "executable-artifact-gate",
+            super::super::bridge::fields::status(input.readiness.has_executable_artifacts),
+        ),
+        ("explicit-authority", super::super::bridge::fields::status(input.has_explicit_authority)),
+        ("capability-authority-context", super::super::bridge::fields::status(input.has_capability_authority)),
+        ("resource-profile", super::super::bridge::fields::status(input.has_resource_profile)),
+        ("sync-evidence-bound", super::super::bridge::fields::status(input.has_sync_evidence)),
+        ("strict-octet-source-gate-bound", super::super::bridge::fields::status(has_strict_source_gate)),
         ("no-execution", "pass"),
     ];
     if input.is_unqualified_fixture_gate {
-        checks.push(("unqualified-fixture-source-gate", super::super::fields::status(input.has_source_gate_evidence)));
+        checks.push((
+            "unqualified-fixture-source-gate",
+            super::super::bridge::fields::status(input.has_source_gate_evidence),
+        ));
     }
     checks
 }
@@ -205,22 +216,25 @@ fn loopback_checks(plan: &JobAdmissionPlan) -> Checks {
     let has_gate_evidence = request.evidence_refs.iter().any(|reference| reference != &request.sync_ref);
     let has_strict_source_gate = !plan.is_unqualified_fixture_gate && has_gate_evidence;
     let mut checks = vec![
-        ("target-closure-present", super::super::fields::status(is_pass || !plan.closure_refs.is_empty())),
-        ("trellis-topology", super::super::fields::status(has_passing_verdicts)),
-        ("executable-artifact-gate", super::super::fields::status(has_passing_verdicts)),
-        ("explicit-authority", super::super::fields::status(has_explicit_authority)),
+        (
+            "target-closure-present",
+            super::super::bridge::fields::status(is_pass || !plan.closure_refs.is_empty()),
+        ),
+        ("trellis-topology", super::super::bridge::fields::status(has_passing_verdicts)),
+        ("executable-artifact-gate", super::super::bridge::fields::status(has_passing_verdicts)),
+        ("explicit-authority", super::super::bridge::fields::status(has_explicit_authority)),
         (
             "capability-authority-context",
-            super::super::fields::status(!plan.authority_receipt_refs.is_empty() && is_pass),
+            super::super::bridge::fields::status(!plan.authority_receipt_refs.is_empty() && is_pass),
         ),
-        ("resource-profile", super::super::fields::status(plan.resource_verdict == "pass")),
-        ("sync-evidence-bound", super::super::fields::status(has_sync_evidence)),
-        ("strict-octet-source-gate-bound", super::super::fields::status(has_strict_source_gate)),
+        ("resource-profile", super::super::bridge::fields::status(plan.resource_verdict == "pass")),
+        ("sync-evidence-bound", super::super::bridge::fields::status(has_sync_evidence)),
+        ("strict-octet-source-gate-bound", super::super::bridge::fields::status(has_strict_source_gate)),
         ("loopback-admission", "pass"),
         ("no-execution", "pass"),
     ];
     if plan.is_unqualified_fixture_gate {
-        checks.push(("unqualified-fixture-source-gate", super::super::fields::status(is_pass)));
+        checks.push(("unqualified-fixture-source-gate", super::super::bridge::fields::status(is_pass)));
     }
     checks
 }

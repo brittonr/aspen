@@ -33,7 +33,7 @@ pub(super) struct JobGraphHandle {
 }
 
 pub(super) fn parse_graph_export(export: &str) -> Result<JobGraphExport> {
-    ensure_count_at_most(export.len(), MAX_JOB_AUTHORING_BYTES, "job graph export bytes")?;
+    ensure_count_at_most(export.len(), super::authoring_inputs::MAX_JOB_AUTHORING_BYTES, "job graph export bytes")?;
     let mut dto: JobGraphExport = serde_json::from_str(export).map_err(|_| {
         MoltenError::invalid_harness("captured graph export violates closed DTO; origin unavailable before decoding")
     })?;

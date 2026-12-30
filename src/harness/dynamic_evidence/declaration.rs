@@ -2,24 +2,6 @@
 //! `config/consensus-production-admission/environments/{onix-home-lan-4vm-dynamic-v1,
 //! onix-local-nixos-vm-dynamic-v1}.ncl`.
 
-use std::collections::BTreeSet;
-use std::net::Ipv4Addr;
-use std::net::SocketAddr;
-
-use super::bundle::DynamicIssue;
-use super::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS;
-use super::classes::CROSS_HOST_FAMILIES;
-use super::classes::DYNAMIC_ALGORITHM_PROFILE;
-use super::classes::DYNAMIC_DECLARATION_SCHEMA;
-use super::classes::DYNAMIC_EVIDENCE_CLASSES;
-use super::classes::DYNAMIC_IMPLEMENTATION_ID;
-use super::classes::DYNAMIC_PROFILE_VERSION;
-use super::classes::NIXOS_VM_FAMILIES;
-use super::classes::PLACEMENT_MODE_HOST_LAYER;
-use super::classes::PLACEMENT_MODE_NIXOS_VM_LOCAL;
-use super::classes::REQUIRED_REJECTED_SIMULATED_BACKENDS;
-use super::classes::is_forbidden_static_profile;
-
 const MAX_DECLARATION_VALUES: usize = 65_536;
 
 /// Execution rail declared by `dynamic-environment-declaration.v1`.
@@ -73,11 +55,11 @@ pub struct DynamicMember {
     pub node_id: String,
     pub initial_role: String,
     pub fault_domain: String,
-    pub address: Ipv4Addr,
+    pub address: std::net::Ipv4Addr,
     pub vm_subnet: String,
     pub hypervisor: String,
     pub physical_host: String,
-    pub physical_address: Ipv4Addr,
+    pub physical_address: std::net::Ipv4Addr,
     pub physical_interface: String,
     pub peer_port: u16,
     pub client_port: u16,
@@ -87,7 +69,7 @@ pub struct DynamicMember {
 
 impl DynamicMember {
     pub fn endpoint(&self) -> String {
-        SocketAddr::from((self.address, self.public_port)).to_string()
+        std::net::SocketAddr::from((self.address, self.public_port)).to_string()
     }
 }
 
@@ -125,36 +107,38 @@ pub struct CapabilityScope {
 /// and enforces all rail, key, membership, placement, and capability-scope invariants fail-closed.
 // r[impl molten.consensus.multihost_dynamic_raft_qualification]
 // r[impl molten.capability_qualification.native_cross_host_producers]
-pub fn parse_dynamic_declaration(document: &serde_json::Value) -> Result<DynamicEnvironmentDeclaration, DynamicIssue> {
+pub fn parse_dynamic_declaration(
+    document: &serde_json::Value,
+) -> Result<DynamicEnvironmentDeclaration, super::bundle::DynamicIssue> {
     if document.get("schema").and_then(serde_json::Value::as_str)
         == Some(crate::fabric_consistency::raft::source::DECLARATION_SCHEMA)
     {
-        return Err(DynamicIssue::StaticDeclarationRejected);
+        return Err(super::bundle::DynamicIssue::StaticDeclarationRejected);
     }
     if document
         .get("profile_version")
         .and_then(serde_json::Value::as_str)
-        .is_some_and(is_forbidden_static_profile)
+        .is_some_and(super::classes::is_forbidden_static_profile)
     {
-        return Err(DynamicIssue::StaticDeclarationRejected);
+        return Err(super::bundle::DynamicIssue::StaticDeclarationRejected);
     }
     let canonical = canonical_json(document)?;
-    let bytes = serde_json::to_vec(&canonical).map_err(|_| DynamicIssue::Declaration)?;
+    let bytes = serde_json::to_vec(&canonical).map_err(|_| super::bundle::DynamicIssue::Declaration)?;
     let mut decl: DynamicEnvironmentDeclaration =
-        serde_json::from_value(canonical).map_err(|_| DynamicIssue::Declaration)?;
+        serde_json::from_value(canonical).map_err(|_| super::bundle::DynamicIssue::Declaration)?;
     decl.declaration_ref = crate::codec::content_ref_from_bytes(&bytes);
     validate_dynamic_declaration(&decl)?;
     Ok(decl)
 }
 
-fn validate_dynamic_declaration(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
-    if decl.schema != DYNAMIC_DECLARATION_SCHEMA
-        || decl.algorithm_profile != DYNAMIC_ALGORITHM_PROFILE
-        || decl.profile_version != DYNAMIC_PROFILE_VERSION
-        || decl.implementation_id != DYNAMIC_IMPLEMENTATION_ID
+fn validate_dynamic_declaration(decl: &DynamicEnvironmentDeclaration) -> Result<(), super::bundle::DynamicIssue> {
+    if decl.schema != super::classes::DYNAMIC_DECLARATION_SCHEMA
+        || decl.algorithm_profile != super::classes::DYNAMIC_ALGORITHM_PROFILE
+        || decl.profile_version != super::classes::DYNAMIC_PROFILE_VERSION
+        || decl.implementation_id != super::classes::DYNAMIC_IMPLEMENTATION_ID
         || decl.environment.is_empty()
     {
-        return Err(DynamicIssue::Declaration);
+        return Err(super::bundle::DynamicIssue::Declaration);
     }
     validate_membership(decl)?;
     validate_keys_and_addresses(decl)?;
@@ -163,7 +147,7 @@ fn validate_dynamic_declaration(decl: &DynamicEnvironmentDeclaration) -> Result<
     Ok(())
 }
 
-fn validate_membership(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
+fn validate_membership(decl: &DynamicEnvironmentDeclaration) -> Result<(), super::bundle::DynamicIssue> {
     let m = &decl.membership;
     let initial_count = decl.hosts.iter().filter(|host| host.initial_role == "voter").count();
     let is_seq_valid = m.reconfiguration_sequence.len() >= 3
@@ -179,32 +163,32 @@ fn validate_membership(decl: &DynamicEnvironmentDeclaration) -> Result<(), Dynam
         || initial_count != m.initial_voters
         || !is_seq_valid
     {
-        return Err(DynamicIssue::Declaration);
+        return Err(super::bundle::DynamicIssue::Declaration);
     }
     Ok(())
 }
 
-fn validate_keys_and_addresses(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
+fn validate_keys_and_addresses(decl: &DynamicEnvironmentDeclaration) -> Result<(), super::bundle::DynamicIssue> {
     let is_key = |key: &str| key.parse::<iroh::PublicKey>().is_ok_and(|parsed| parsed.to_string() == key);
     let client = decl.topology.controller_client_public_key.as_str();
     if !is_key(client) {
-        return Err(DynamicIssue::Declaration);
+        return Err(super::bundle::DynamicIssue::Declaration);
     }
-    let mut members = BTreeSet::new();
-    let mut node_ids = BTreeSet::new();
-    let mut domains = BTreeSet::new();
-    let mut addrs = BTreeSet::new();
-    let mut probes = BTreeSet::new();
+    let mut members = std::collections::BTreeSet::new();
+    let mut node_ids = std::collections::BTreeSet::new();
+    let mut domains = std::collections::BTreeSet::new();
+    let mut addrs = std::collections::BTreeSet::new();
+    let mut probes = std::collections::BTreeSet::new();
     for host in &decl.hosts {
         if host.address.is_loopback()
             || host.address.is_unspecified()
             || host.physical_address.is_loopback()
             || host.physical_address.is_unspecified()
         {
-            return Err(DynamicIssue::LoopbackPathDenied);
+            return Err(super::bundle::DynamicIssue::LoopbackPathDenied);
         }
         if !is_key(&host.probe_public_key) || host.probe_public_key == client {
-            return Err(DynamicIssue::Declaration);
+            return Err(super::bundle::DynamicIssue::Declaration);
         }
         let is_unique = members.insert(host.member.as_str())
             && node_ids.insert(host.node_id.as_str())
@@ -212,18 +196,22 @@ fn validate_keys_and_addresses(decl: &DynamicEnvironmentDeclaration) -> Result<(
             && addrs.insert(host.address)
             && probes.insert(host.probe_public_key.as_str());
         if !is_unique {
-            return Err(DynamicIssue::Declaration);
+            return Err(super::bundle::DynamicIssue::Declaration);
         }
     }
     Ok(())
 }
 
-fn validate_classes_and_kinds(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
-    let has_matching_classes = decl.evidence_classes.len() == DYNAMIC_EVIDENCE_CLASSES.len()
-        && decl.evidence_classes.iter().zip(DYNAMIC_EVIDENCE_CLASSES).all(|(a, b)| a == b);
-    let has_matching_kinds = decl.admissible_run_kinds.len() == ADMISSIBLE_DYNAMIC_RUN_KINDS.len()
-        && decl.admissible_run_kinds.iter().zip(ADMISSIBLE_DYNAMIC_RUN_KINDS).all(|(a, b)| a == b);
-    let is_rejecting_simulated = REQUIRED_REJECTED_SIMULATED_BACKENDS
+fn validate_classes_and_kinds(decl: &DynamicEnvironmentDeclaration) -> Result<(), super::bundle::DynamicIssue> {
+    let has_matching_classes = decl.evidence_classes.len() == super::classes::DYNAMIC_EVIDENCE_CLASSES.len()
+        && decl.evidence_classes.iter().zip(super::classes::DYNAMIC_EVIDENCE_CLASSES).all(|(a, b)| a == b);
+    let has_matching_kinds = decl.admissible_run_kinds.len() == super::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS.len()
+        && decl
+            .admissible_run_kinds
+            .iter()
+            .zip(super::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS)
+            .all(|(a, b)| a == b);
+    let is_rejecting_simulated = super::classes::REQUIRED_REJECTED_SIMULATED_BACKENDS
         .iter()
         .all(|backend| decl.placement_readback.reject_simulated_network_backends.iter().any(|b| b == backend));
     if !has_matching_classes
@@ -232,52 +220,55 @@ fn validate_classes_and_kinds(decl: &DynamicEnvironmentDeclaration) -> Result<()
         || !is_rejecting_simulated
         || decl.capability_scope.unexecuted_row_status != "not-recorded"
     {
-        return Err(DynamicIssue::Declaration);
+        return Err(super::bundle::DynamicIssue::Declaration);
     }
     Ok(())
 }
 
-fn validate_rail_invariants(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
+fn validate_rail_invariants(decl: &DynamicEnvironmentDeclaration) -> Result<(), super::bundle::DynamicIssue> {
     let pr = &decl.placement_readback;
     let scope = &decl.capability_scope;
-    let allowed: BTreeSet<&str> = scope.allowed_families.iter().map(String::as_str).collect();
-    let forbidden: BTreeSet<&str> = scope.forbidden_families.iter().map(String::as_str).collect();
+    let allowed: std::collections::BTreeSet<&str> = scope.allowed_families.iter().map(String::as_str).collect();
+    let forbidden: std::collections::BTreeSet<&str> = scope.forbidden_families.iter().map(String::as_str).collect();
     if allowed.is_empty() || !allowed.is_disjoint(&forbidden) {
-        return Err(DynamicIssue::Declaration);
+        return Err(super::bundle::DynamicIssue::Declaration);
     }
     match decl.execution_rail {
         ExecutionRail::MultiHostLan => {
-            let phys_hosts: BTreeSet<&str> = decl.hosts.iter().map(|h| h.physical_host.as_str()).collect();
-            let phys_addrs: BTreeSet<Ipv4Addr> = decl.hosts.iter().map(|h| h.physical_address).collect();
-            let is_allowed_valid = allowed.iter().all(|family| CROSS_HOST_FAMILIES.contains(family));
-            let is_forbidden_valid = NIXOS_VM_FAMILIES.iter().all(|family| forbidden.contains(family));
+            let phys_hosts: std::collections::BTreeSet<&str> =
+                decl.hosts.iter().map(|h| h.physical_host.as_str()).collect();
+            let phys_addrs: std::collections::BTreeSet<std::net::Ipv4Addr> =
+                decl.hosts.iter().map(|h| h.physical_address).collect();
+            let is_allowed_valid = allowed.iter().all(|family| super::classes::CROSS_HOST_FAMILIES.contains(family));
+            let is_forbidden_valid = super::classes::NIXOS_VM_FAMILIES.iter().all(|family| forbidden.contains(family));
             if phys_hosts.len() != decl.hosts.len()
                 || phys_addrs.len() != decl.hosts.len()
                 || !pr.required
                 || !pr.distinct_physical_hosts_required
                 || !pr.independent_of_guest_endpoint_signature
-                || pr.mode != PLACEMENT_MODE_HOST_LAYER
+                || pr.mode != super::classes::PLACEMENT_MODE_HOST_LAYER
                 || !pr.reject_guest_signature_only
                 || !pr.reject_same_physical_host_endpoints
                 || !scope.cross_host_admissible
                 || !is_allowed_valid
                 || !is_forbidden_valid
             {
-                return Err(DynamicIssue::Declaration);
+                return Err(super::bundle::DynamicIssue::Declaration);
             }
         }
         ExecutionRail::HermeticNixosVm => {
-            let is_allowed_valid = allowed.iter().all(|family| NIXOS_VM_FAMILIES.contains(family));
-            let is_forbidden_valid = CROSS_HOST_FAMILIES.iter().all(|family| forbidden.contains(family));
+            let is_allowed_valid = allowed.iter().all(|family| super::classes::NIXOS_VM_FAMILIES.contains(family));
+            let is_forbidden_valid =
+                super::classes::CROSS_HOST_FAMILIES.iter().all(|family| forbidden.contains(family));
             if pr.required
                 || pr.distinct_physical_hosts_required
                 || pr.independent_of_guest_endpoint_signature
-                || pr.mode != PLACEMENT_MODE_NIXOS_VM_LOCAL
+                || pr.mode != super::classes::PLACEMENT_MODE_NIXOS_VM_LOCAL
                 || scope.cross_host_admissible
                 || !is_allowed_valid
                 || !is_forbidden_valid
             {
-                return Err(DynamicIssue::Declaration);
+                return Err(super::bundle::DynamicIssue::Declaration);
             }
         }
     }
@@ -290,13 +281,13 @@ enum Step<'a> {
     Object(Vec<String>),
 }
 
-fn canonical_json(value: &serde_json::Value) -> Result<serde_json::Value, DynamicIssue> {
+fn canonical_json(value: &serde_json::Value) -> Result<serde_json::Value, super::bundle::DynamicIssue> {
     let mut steps = vec![Step::Visit(value)];
     let mut built: Vec<serde_json::Value> = Vec::new();
     while let Some(step) = steps.pop() {
         let rebuilt = match step {
             Step::Visit(serde_json::Value::Number(number)) if number.is_f64() => {
-                return Err(DynamicIssue::Declaration);
+                return Err(super::bundle::DynamicIssue::Declaration);
             }
             Step::Visit(serde_json::Value::Array(items)) => {
                 steps.push(Step::Array(items.len()));
@@ -317,9 +308,9 @@ fn canonical_json(value: &serde_json::Value) -> Result<serde_json::Value, Dynami
             }
         };
         if built.len() >= MAX_DECLARATION_VALUES {
-            return Err(DynamicIssue::Declaration);
+            return Err(super::bundle::DynamicIssue::Declaration);
         }
         built.push(rebuilt);
     }
-    built.pop().ok_or(DynamicIssue::Declaration)
+    built.pop().ok_or(super::bundle::DynamicIssue::Declaration)
 }

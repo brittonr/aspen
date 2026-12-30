@@ -35,8 +35,8 @@ pub struct LiveProfilePreflight {
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct LiveProfilePreflightInput<'a> {
     pub(in super::super) send: &'a ControlLiveSendInput<'a>,
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
 }
 
 #[derive(Debug, Clone, Copy)]

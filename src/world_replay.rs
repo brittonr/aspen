@@ -32,7 +32,6 @@ pub fn world_replay_sealed_reproduction_member(
 
 #[cfg(test)]
 mod tests {
-    use molten_core::world_replay::WorldReplayMemberCodec;
 
     const CHUNK_BYTES: u64 = 4;
 
@@ -53,7 +52,7 @@ mod tests {
         let (bundle_member, bundle_payload) =
             super::world_replay_sealed_reproduction_member(&bundle).expect("world replay bundle member");
         assert_eq!(bundle_member.object_ref, bundle_payload.object_ref);
-        assert_eq!(bundle_member.codec, WorldReplayMemberCodec::SealedReproductionBundleV1);
+        assert_eq!(bundle_member.codec, molten_core::world_replay::WorldReplayMemberCodec::SealedReproductionBundleV1);
 
         let root = tempfile::tempdir().expect("temp dir");
         let put = crate::blocks::put_bytes(root.path(), "world-replay", b"abcdefgh", CHUNK_BYTES).expect("put");
@@ -64,6 +63,6 @@ mod tests {
         let (manifest_member, manifest_payload) =
             super::world_replay_content_manifest_member(&descriptor, &manifest_bytes).expect("manifest member");
         assert_eq!(manifest_member.object_ref, manifest_payload.object_ref);
-        assert_eq!(manifest_member.codec, WorldReplayMemberCodec::ContentManifestV1);
+        assert_eq!(manifest_member.codec, molten_core::world_replay::WorldReplayMemberCodec::ContentManifestV1);
     }
 }

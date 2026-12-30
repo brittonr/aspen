@@ -101,7 +101,7 @@ fn job_dag_topology_negative_cases_fail_closed() {
     plan.kernel.dependency_indices.insert(node.id.clone(), vec![JOB_OUT_OF_RANGE_DEPENDENCY_INDEX]);
     assert!(
         molten_job_dag_core::ordering::dependency_ids(&plan.kernel, &node.id)
-            .map_err(crate::workload::convert::denied)
+            .map_err(crate::workload::tree::bridge::convert::denied)
             .expect_err("out-of-range dependency denied")
             .to_string()
             .contains("has no node")
@@ -192,7 +192,7 @@ fn capability_node_runner_fails_closed_for_typed_storage_without_losing_chunk_au
         checks: Vec::new(),
     };
     let mut effects = Vec::new();
-    let error = crate::workload::ingest::execute_source_with_capabilities(&node, &options, &mut effects)
+    let error = crate::workload::tree::runner::ingest::execute_source_with_capabilities(&node, &options, &mut effects)
         .expect_err("typed storage must fail closed without a capability adapter");
     assert!(error.to_string().contains("capability-aware typed storage adapter"));
     assert!(effects.is_empty());

@@ -2,12 +2,12 @@
 //! declaration (each member's probe key and the controller's client key) and the admitted
 //! selection each generated run retains, as `molten reliability campaign` writes it.
 
-type Site = super::super::contentfixtures::Site;
+type Site = super::super::content::contentfixtures::Site;
 
 /// The fixture cohort's run id every member grant admits.
 pub(crate) const COHORT_RUN: &str = "molten-raft-cohort-cli-harness-lan";
 /// The committed declaration the CLI harness authenticates fixture bundles against, relative to
-/// [`super::contentfixtures::COMMITTED`].
+/// [`super::content::contentfixtures::COMMITTED`].
 pub(crate) const DECLARATION_FILE: &str = "cli-harness-lan.environment.json";
 
 /// The campaign controller's client key, which signs every fixture request.
@@ -36,7 +36,7 @@ pub(crate) fn declaration(environment: &str) -> super::super::bundle::Declaratio
 
 /// The committed declaration file and its bytes, the fixture environment's declaration.
 pub(crate) fn committed_declaration() -> (&'static str, Vec<u8>) {
-    let document = declaration_document(super::super::contentfixtures::ENVIRONMENT);
+    let document = declaration_document(super::super::content::contentfixtures::ENVIRONMENT);
     (DECLARATION_FILE, serde_json::to_vec_pretty(&document).expect("declaration json"))
 }
 
@@ -55,7 +55,7 @@ pub(crate) fn selection(run_id: &str, site: &Site, scenario: serde_json::Value) 
     });
     let checker = reference("checker image");
     let selection = serde_json::json!({"schema":super::super::config::SCHEMA,"run_id":run_id,"environment":site.environment,
-        "aspen_rev":super::super::contentfixtures::REV,"production_admission":super::super::DENIAL_MODE,
+        "aspen_rev":super::super::content::contentfixtures::REV,"production_admission":super::super::DENIAL_MODE,
         "cohort_run_id":COHORT_RUN,"controller_address":"192.168.1.254","source_binding_ref":site.binding,
         "build_ref":"/nix/store/molten-startup-source-binding","product_executable":reference("molten executable"),
         "molten":"/run/current-system/sw/bin/molten","client_key":"/run/molten-controller/client.key",

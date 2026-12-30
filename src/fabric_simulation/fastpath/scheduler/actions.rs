@@ -3,59 +3,66 @@
 //! A crash loses every volatile field and every unflushed write; a restart rebuilds the Raft
 //! follower and the acceptance log from durable state alone and republishes a pending report.
 
-impl super::super::cluster::FastPathWorld {
-    pub(in super::super) fn apply(&mut self, action: super::super::choices::Action) -> crate::failures::Result<()> {
+impl super::super::model::cluster::FastPathWorld {
+    pub(in super::super) fn apply(
+        &mut self,
+        action: super::super::scheduler::choices::Action,
+    ) -> crate::failures::Result<()> {
         match action {
-            super::super::choices::Action::Deliver(id) => self.deliver(id),
-            super::super::choices::Action::Drop(id) => {
+            super::super::scheduler::choices::Action::Deliver(id) => self.deliver(id),
+            super::super::scheduler::choices::Action::Drop(id) => {
                 self.budget.drops = self.budget.drops.saturating_sub(1);
                 self.frames.remove(&id);
                 Ok(())
             }
-            super::super::choices::Action::Duplicate(id) => {
+            super::super::scheduler::choices::Action::Duplicate(id) => {
                 self.budget.duplicates = self.budget.duplicates.saturating_sub(1);
                 match self.frames.get(&id).cloned() {
                     Some(frame) => self.dispatch(frame),
                     None => Ok(()),
                 }
             }
-            super::super::choices::Action::ElectionTimeout(node) => {
+            super::super::scheduler::choices::Action::ElectionTimeout(node) => {
                 self.spend_election_timeout();
                 self.fire_election_timer(node);
                 Ok(())
             }
-            super::super::choices::Action::Depose(node) => {
+            super::super::scheduler::choices::Action::Depose(node) => {
                 self.spend_election_timeout();
                 self.cut_off_every_leader();
                 self.lapse_every_follower();
                 self.fire_election_timer(node);
                 self.complete_pre_vote_round(node)
             }
-            super::super::choices::Action::LapseLeaderContact(node) => {
+            super::super::scheduler::choices::Action::LapseLeaderContact(node) => {
                 self.raft_event(node, molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
                 Ok(())
             }
-            super::super::choices::Action::Heartbeat(node) => {
+            super::super::scheduler::choices::Action::Heartbeat(node) => {
                 self.budget.heartbeats = self.budget.heartbeats.saturating_sub(1);
                 self.raft_event(node, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout);
                 Ok(())
             }
-            super::super::choices::Action::Submit(operation) => {
+            super::super::scheduler::choices::Action::Submit(operation) => {
                 self.submitted.insert(operation);
                 for to in 0..self.nodes.len() {
-                    self.send(super::super::wire::CLIENT, to, super::super::wire::Payload::Request(operation));
+                    self.send(
+                        super::super::model::wire::CLIENT,
+                        to,
+                        super::super::model::wire::Payload::Request(operation),
+                    );
                 }
                 Ok(())
             }
-            super::super::choices::Action::Persist(node) => {
+            super::super::scheduler::choices::Action::Persist(node) => {
                 self.persist(node);
                 Ok(())
             }
-            super::super::choices::Action::Acknowledge(node) => {
+            super::super::scheduler::choices::Action::Acknowledge(node) => {
                 self.acknowledge(node);
                 Ok(())
             }
-            super::super::choices::Action::Flush(node) => {
+            super::super::scheduler::choices::Action::Flush(node) => {
                 self.flush(node);
                 Ok(())
             }
@@ -63,30 +70,31 @@ impl super::super::cluster::FastPathWorld {
         }
     }
 
-    fn apply_fault(&mut self, action: super::super::choices::Action) -> crate::failures::Result<()> {
+    fn apply_fault(&mut self, action: super::super::scheduler::choices::Action) -> crate::failures::Result<()> {
         match action {
-            super::super::choices::Action::Crash(node) => self.crash(node),
-            super::super::choices::Action::Restart(node) => return self.restart(node),
-            super::super::choices::Action::Isolate(node) => {
+            super::super::scheduler::choices::Action::Crash(node) => self.crash(node),
+            super::super::scheduler::choices::Action::Restart(node) => return self.restart(node),
+            super::super::scheduler::choices::Action::Isolate(node) => {
                 self.budget.partitions = self.budget.partitions.saturating_sub(1);
                 self.isolated = Some(node);
             }
-            super::super::choices::Action::Heal => self.isolated = None,
-            super::super::choices::Action::ExhaustStorage(node) => {
+            super::super::scheduler::choices::Action::Heal => self.isolated = None,
+            super::super::scheduler::choices::Action::ExhaustStorage(node) => {
                 self.budget.storage_exhaustions = self.budget.storage_exhaustions.saturating_sub(1);
                 self.nodes[node].staged = None;
                 self.count("storage-exhausted");
                 self.advance_pipeline(node);
             }
-            super::super::choices::Action::Cancel(operation) => {
+            super::super::scheduler::choices::Action::Cancel(operation) => {
                 self.budget.cancellations = self.budget.cancellations.saturating_sub(1);
                 self.cancelled.insert(operation);
-                self.frames.retain(|_, frame| frame.payload != super::super::wire::Payload::Request(operation));
+                self.frames
+                    .retain(|_, frame| frame.payload != super::super::model::wire::Payload::Request(operation));
                 for node in &mut self.nodes {
                     node.inbox.retain(|queued| *queued != operation);
                 }
             }
-            super::super::choices::Action::Drain(node) => {
+            super::super::scheduler::choices::Action::Drain(node) => {
                 self.budget.drains = self.budget.drains.saturating_sub(1);
                 self.raft_event(node, molten_raft_core::model::ReplicaEvent::BeginDrain);
                 self.retire_coordinator(node);
@@ -94,17 +102,17 @@ impl super::super::cluster::FastPathWorld {
                 self.nodes[node].inbox.clear();
                 self.frames.retain(|_, frame| frame.to != node);
             }
-            super::super::choices::Action::Deliver(_)
-            | super::super::choices::Action::Drop(_)
-            | super::super::choices::Action::Duplicate(_)
-            | super::super::choices::Action::ElectionTimeout(_)
-            | super::super::choices::Action::Depose(_)
-            | super::super::choices::Action::LapseLeaderContact(_)
-            | super::super::choices::Action::Heartbeat(_)
-            | super::super::choices::Action::Submit(_)
-            | super::super::choices::Action::Persist(_)
-            | super::super::choices::Action::Acknowledge(_)
-            | super::super::choices::Action::Flush(_) => {}
+            super::super::scheduler::choices::Action::Deliver(_)
+            | super::super::scheduler::choices::Action::Drop(_)
+            | super::super::scheduler::choices::Action::Duplicate(_)
+            | super::super::scheduler::choices::Action::ElectionTimeout(_)
+            | super::super::scheduler::choices::Action::Depose(_)
+            | super::super::scheduler::choices::Action::LapseLeaderContact(_)
+            | super::super::scheduler::choices::Action::Heartbeat(_)
+            | super::super::scheduler::choices::Action::Submit(_)
+            | super::super::scheduler::choices::Action::Persist(_)
+            | super::super::scheduler::choices::Action::Acknowledge(_)
+            | super::super::scheduler::choices::Action::Flush(_) => {}
         }
         Ok(())
     }
@@ -166,7 +174,10 @@ impl super::super::cluster::FastPathWorld {
     }
 
     /// Deliver every frame in flight that `selects` picks and the partition does not hold back.
-    fn deliver_every(&mut self, selects: impl Fn(&super::super::wire::Frame) -> bool) -> crate::failures::Result<()> {
+    fn deliver_every(
+        &mut self,
+        selects: impl Fn(&super::super::model::wire::Frame) -> bool,
+    ) -> crate::failures::Result<()> {
         let ids: Vec<u64> = self
             .frames
             .iter()
@@ -186,21 +197,23 @@ impl super::super::cluster::FastPathWorld {
         }
     }
 
-    fn dispatch(&mut self, frame: super::super::wire::Frame) -> crate::failures::Result<()> {
-        let super::super::wire::Frame { from, to, payload } = frame;
+    fn dispatch(&mut self, frame: super::super::model::wire::Frame) -> crate::failures::Result<()> {
+        let super::super::model::wire::Frame { from, to, payload } = frame;
         if !self.nodes[to].is_up || self.nodes[to].is_draining {
             return Ok(());
         }
         match payload {
-            super::super::wire::Payload::Raft(envelope) => {
+            super::super::model::wire::Payload::Raft(envelope) => {
                 self.raft_event(to, molten_raft_core::model::ReplicaEvent::Message { envelope: *envelope })
             }
-            super::super::wire::Payload::Request(operation) => self.receive_request(to, operation),
-            super::super::wire::Payload::Acknowledgement(acknowledgement) => {
+            super::super::model::wire::Payload::Request(operation) => self.receive_request(to, operation),
+            super::super::model::wire::Payload::Acknowledgement(acknowledgement) => {
                 self.observe_acknowledgement(to, *acknowledgement)
             }
-            super::super::wire::Payload::Report(report) => self.receive_report(to, *report),
-            super::super::wire::Payload::Install { view, recovered } => self.install_view(to, from, view, &recovered),
+            super::super::model::wire::Payload::Report(report) => self.receive_report(to, *report),
+            super::super::model::wire::Payload::Install { view, recovered } => {
+                self.install_view(to, from, view, &recovered)
+            }
         }
         Ok(())
     }
@@ -213,10 +226,10 @@ impl super::super::cluster::FastPathWorld {
     }
 
     fn restart(&mut self, node: usize) -> crate::failures::Result<()> {
-        let raft = super::super::membership::restarted(&self.nodes[node].raft)?;
+        let raft = super::super::model::membership::restarted(&self.nodes[node].raft)?;
         let replica = &mut self.nodes[node];
         replica.raft = raft;
-        replica.restore_log().map_err(super::super::replica::acceptance_failure)?;
+        replica.restore_log().map_err(super::super::protocol::replica::acceptance_failure)?;
         replica.is_up = true;
         replica.incarnation = replica.incarnation.saturating_add(1);
         if let Some(view) = replica.durable.paused_view {
@@ -232,12 +245,12 @@ impl super::super::cluster::FastPathWorld {
     }
 }
 
-fn is_pre_vote(frame: &super::super::wire::Frame) -> bool {
-    matches!(&frame.payload, super::super::wire::Payload::Raft(envelope)
+fn is_pre_vote(frame: &super::super::model::wire::Frame) -> bool {
+    matches!(&frame.payload, super::super::model::wire::Payload::Raft(envelope)
         if matches!(envelope.message, molten_raft_core::model::Message::PreVote { .. }))
 }
 
-fn is_pre_vote_answer(frame: &super::super::wire::Frame) -> bool {
-    matches!(&frame.payload, super::super::wire::Payload::Raft(envelope)
+fn is_pre_vote_answer(frame: &super::super::model::wire::Frame) -> bool {
+    matches!(&frame.payload, super::super::model::wire::Payload::Raft(envelope)
         if matches!(envelope.message, molten_raft_core::model::Message::PreVoteResponse { .. }))
 }

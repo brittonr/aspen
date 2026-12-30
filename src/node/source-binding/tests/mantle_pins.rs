@@ -1,19 +1,13 @@
-use super::FIXTURE_BUNDLES;
-use super::MantleFixture;
-use super::NIX_BIN_PATH;
-use super::NIX_CA_DIR;
-use super::build_valid_npkg_v3;
-
 #[test]
 fn mantle_v2_rejects_deleted_and_one_byte_tampered_npkg_files() {
     // Case 1: Deleting a pinned .npkg file causes admission to FAIL CLOSED.
-    let deleted = MantleFixture::new("mantle-v2-deleted-npkg", NIX_BIN_PATH, NIX_CA_DIR);
+    let deleted = super::MantleFixture::new("mantle-v2-deleted-npkg", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust_bytes = serde_json::to_vec(&deleted.seal_for_selected()).expect("serialize trust");
     let trusted_keys = deleted.trusted_pubkeys();
-    std::fs::remove_file(deleted.ca_dir.join(FIXTURE_BUNDLES[0])).expect("delete pinned npkg");
+    std::fs::remove_file(deleted.ca_dir.join(super::FIXTURE_BUNDLES[0])).expect("delete pinned npkg");
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -21,20 +15,20 @@ fn mantle_v2_rejects_deleted_and_one_byte_tampered_npkg_files() {
         )
         .expect_err("deleting a pinned .npkg file must fail closed")
     );
-    assert!(err.contains(FIXTURE_BUNDLES[0]), "{err}");
+    assert!(err.contains(super::FIXTURE_BUNDLES[0]), "{err}");
 
     // Case 2: Flipping 1 byte in a pinned .npkg file causes admission to FAIL CLOSED.
-    let tampered = MantleFixture::new("mantle-v2-tampered-npkg", NIX_BIN_PATH, NIX_CA_DIR);
+    let tampered = super::MantleFixture::new("mantle-v2-tampered-npkg", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust_bytes = serde_json::to_vec(&tampered.seal_for_selected()).expect("serialize trust");
     let trusted_keys = tampered.trusted_pubkeys();
-    let target_npkg = tampered.ca_dir.join(FIXTURE_BUNDLES[1]);
+    let target_npkg = tampered.ca_dir.join(super::FIXTURE_BUNDLES[1]);
     let mut npkg_bytes = std::fs::read(&target_npkg).expect("read npkg");
     let last = npkg_bytes.len() - 1;
     npkg_bytes[last] ^= 0x01;
     std::fs::write(&target_npkg, &npkg_bytes).expect("write tampered npkg");
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -68,7 +62,7 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_dev_ci_lms_and_bad_pins_bundle
         "bad..name.npkg",
         "has\0nul.npkg",
     ] {
-        let fixture = MantleFixture::new("mantle-v2-bad-bundle-name", NIX_BIN_PATH, NIX_CA_DIR);
+        let fixture = super::MantleFixture::new("mantle-v2-bad-bundle-name", super::NIX_BIN_PATH, super::NIX_CA_DIR);
         let dummy_hash = blake3::hash(b"dummy").to_hex().to_string();
         let bad_pins = serde_json::json!({
             "schema": super::super::mantle::FLEET_TCB_PINS_SCHEMA,
@@ -80,7 +74,7 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_dev_ci_lms_and_bad_pins_bundle
         std::fs::write(&fixture.pins_file, serde_json::to_vec(&bad_pins).expect("serialize")).expect("write pins");
         let trust_bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
         let trusted_keys = fixture.trusted_pubkeys();
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -90,14 +84,14 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_dev_ci_lms_and_bad_pins_bundle
     }
 
     // Symlinked .npkg file inside CA dir fails closed (O_NOFOLLOW).
-    let symlink_fixture = MantleFixture::new("mantle-v2-symlink-npkg", NIX_BIN_PATH, NIX_CA_DIR);
+    let symlink_fixture = super::MantleFixture::new("mantle-v2-symlink-npkg", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust_bytes = serde_json::to_vec(&symlink_fixture.seal_for_selected()).expect("serialize trust");
     let trusted_keys = symlink_fixture.trusted_pubkeys();
-    let pinned_path = symlink_fixture.ca_dir.join(FIXTURE_BUNDLES[0]);
+    let pinned_path = symlink_fixture.ca_dir.join(super::FIXTURE_BUNDLES[0]);
     let relocated = symlink_fixture.ca_dir.join("real-target.npkg");
     std::fs::rename(&pinned_path, &relocated).expect("move npkg");
     std::os::unix::fs::symlink(&relocated, &pinned_path).expect("symlink npkg");
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &trust_bytes,
         super::super::Measurement::SelectedOutput,
         &trusted_keys,
@@ -170,19 +164,19 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_dev_ci_lms_and_bad_pins_bundle
 #[test]
 fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     // Low kernel count (< 32) rejected even when signed cleanly.
-    let low_kernels = MantleFixture::new("mantle-v2-low-kernels", NIX_BIN_PATH, NIX_CA_DIR);
-    let sample_hash = blake3::hash(&build_valid_npkg_v3(b"low", 2)).to_hex().to_string();
+    let low_kernels = super::MantleFixture::new("mantle-v2-low-kernels", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let sample_hash = blake3::hash(&super::build_valid_npkg_v3(b"low", 2)).to_hex().to_string();
     let bad_pins = serde_json::json!({
         "schema": super::super::mantle::FLEET_TCB_PINS_SCHEMA,
         "total_dual_isa_kernels": 31,
-        "bundles": [{ "filename": FIXTURE_BUNDLES[0], "blake3": sample_hash }],
+        "bundles": [{ "filename": super::FIXTURE_BUNDLES[0], "blake3": sample_hash }],
     });
     std::fs::write(&low_kernels.pins_file, serde_json::to_vec(&bad_pins).expect("serialize")).expect("write");
     let trust_bytes = serde_json::to_vec(&low_kernels.seal_for_selected()).expect("serialize");
     let low_keys = low_kernels.trusted_pubkeys();
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &low_keys,
@@ -193,18 +187,18 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     assert!(err.contains("below minimum"), "{err}");
 
     // Wrong schema rejected even when signed cleanly.
-    let bad_schema = MantleFixture::new("mantle-v2-bad-pins-schema", NIX_BIN_PATH, NIX_CA_DIR);
+    let bad_schema = super::MantleFixture::new("mantle-v2-bad-pins-schema", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let wrong_pins = serde_json::json!({
         "schema": "noble-fleet-tcb-wrong/v0",
         "total_dual_isa_kernels": 64,
-        "bundles": [{ "filename": FIXTURE_BUNDLES[0], "blake3": sample_hash }],
+        "bundles": [{ "filename": super::FIXTURE_BUNDLES[0], "blake3": sample_hash }],
     });
     std::fs::write(&bad_schema.pins_file, serde_json::to_vec(&wrong_pins).expect("serialize")).expect("write");
     let trust_bytes = serde_json::to_vec(&bad_schema.seal_for_selected()).expect("serialize");
     let bad_schema_keys = bad_schema.trusted_pubkeys();
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &bad_schema_keys,
@@ -215,13 +209,13 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     assert!(err.contains("unsupported fleet-tcb-pins.json schema"), "{err}");
 
     // Symlink fleet-tcb-pins.json rejected (O_NOFOLLOW).
-    let symlink_fixture = MantleFixture::new("mantle-v2-symlink-pins", NIX_BIN_PATH, NIX_CA_DIR);
+    let symlink_fixture = super::MantleFixture::new("mantle-v2-symlink-pins", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust_bytes = serde_json::to_vec(&symlink_fixture.seal_for_selected()).expect("serialize");
     let symlink_keys = symlink_fixture.trusted_pubkeys();
     let target = symlink_fixture.ca_dir.join("real-pins.json");
     std::fs::rename(&symlink_fixture.pins_file, &target).expect("move pins");
     std::os::unix::fs::symlink(&target, &symlink_fixture.pins_file).expect("symlink pins");
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &trust_bytes,
         super::super::Measurement::SelectedOutput,
         &symlink_keys,
@@ -230,7 +224,8 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     .expect_err("symlinked fleet-tcb-pins.json must fail closed");
 
     // Oversized fleet-tcb-pins.json (> 1 MiB) rejected.
-    let oversized_fixture = MantleFixture::new("mantle-v2-oversized-pins", NIX_BIN_PATH, NIX_CA_DIR);
+    let oversized_fixture =
+        super::MantleFixture::new("mantle-v2-oversized-pins", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let oversized_pad = "x".repeat(1_048_576);
     let oversized_json = format!(
         r#"{{"schema":"{}","total_dual_isa_kernels":36,"bundles":[],"pad":"{oversized_pad}"}}"#,
@@ -239,7 +234,7 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     std::fs::write(&oversized_fixture.pins_file, oversized_json.as_bytes()).expect("write oversized pins");
     let oversized_trust = serde_json::to_vec(&oversized_fixture.seal_for_selected()).expect("serialize");
     let oversized_keys = oversized_fixture.trusted_pubkeys();
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &oversized_trust,
         super::super::Measurement::SelectedOutput,
         &oversized_keys,
@@ -247,7 +242,7 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     )
     .expect_err("oversized fleet-tcb-pins.json (> 1 MiB) must fail closed");
 
-    let upper_fixture = MantleFixture::new("mantle-v2-upper-hex", NIX_BIN_PATH, NIX_CA_DIR);
+    let upper_fixture = super::MantleFixture::new("mantle-v2-upper-hex", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let upper_keys = upper_fixture.trusted_pubkeys();
 
     // Empty host and NUL-byte host rejected.
@@ -255,7 +250,7 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
         let mut bad_host_trust = upper_fixture.seal_for_selected();
         bad_host_trust.host = bad_host.to_owned();
         let bad_host_bytes = serde_json::to_vec(&bad_host_trust).expect("serialize");
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bad_host_bytes,
             super::super::Measurement::SelectedOutput,
             &upper_keys,
@@ -268,7 +263,7 @@ fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     let mut upper_trust = upper_fixture.seal_for_selected();
     upper_trust.molten_bin_blake3 = upper_trust.molten_bin_blake3.to_ascii_uppercase();
     let upper_bytes = serde_json::to_vec(&upper_trust).expect("serialize");
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &upper_bytes,
         super::super::Measurement::SelectedOutput,
         &upper_keys,

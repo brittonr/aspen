@@ -18,17 +18,17 @@ struct StageMemo<'a> {
 }
 
 pub(in super::super) fn refs_for_values(values: &[super::super::IoValue]) -> super::super::Result<Vec<String>> {
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         values.len(),
-        super::super::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
         "job values to hash",
     )?;
     let mut refs = Vec::with_capacity(values.len());
     for value in values {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut refs,
             crate::codec::canonical_hash(value)?,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job value refs",
         )?;
     }
@@ -40,13 +40,17 @@ fn parse_cached_stage_output(value: &super::super::IoValue) -> super::super::Res
         return Err(super::super::MoltenError::invalid_harness("cached job stage output must be a sequence"));
     };
     let label = "cached job stage output";
-    super::super::fields::ensure_count_at_most(items.len(), super::super::fields::MAX_JOB_STAGE_VALUES, label)?;
+    super::super::bridge::fields::ensure_count_at_most(
+        items.len(),
+        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        label,
+    )?;
     let mut values = Vec::with_capacity(items.len());
     for item in items.iter() {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut values,
             crate::codec::value_to_iovalue(item),
-            super::super::fields::MAX_JOB_STAGE_VALUES,
+            super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
             label,
         )?;
     }
@@ -66,10 +70,10 @@ fn stage_artifact_or_builtin_ref(node: &super::super::JobNode) -> super::super::
         return Ok(stage_artifact_ref.clone());
     }
     match node.kind.as_str() {
-        "source" => super::super::topology::builtin_stage_operation_ref("source"),
-        "materialize" => super::super::topology::builtin_stage_operation_ref("materialize"),
-        "map" | "filter" | "reduce" => super::super::topology::builtin_stage_operation_ref(
-            &super::super::operators::stage_operation(&node.config)?.name,
+        "source" => super::super::facade::topology::builtin_stage_operation_ref("source"),
+        "materialize" => super::super::facade::topology::builtin_stage_operation_ref("materialize"),
+        "map" | "filter" | "reduce" => super::super::facade::topology::builtin_stage_operation_ref(
+            &super::super::runner::operators::stage_operation(&node.config)?.name,
         ),
         other => Err(super::super::MoltenError::invalid_harness(format!("unsupported stage kind {other}"))),
     }
@@ -79,7 +83,7 @@ fn stage_artifact_or_builtin_ref(node: &super::super::JobNode) -> super::super::
 /// artifact or built-in operation ref.
 fn stage_signature_ref(dag: &super::super::JobDag, node: &super::super::JobNode) -> super::super::Result<String> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::selected_stage_signature(&super::super::selected_operation(node)?.0);
+        return super::super::selected_stage_signature(&super::super::selected_registry::selected_operation(node)?.0);
     }
     stage_artifact_or_builtin_ref(node)
 }
@@ -96,9 +100,9 @@ fn dependency_refs(
         .saturating_add(node.stage_artifact_ref.iter().count())
         .saturating_add(node.effect_manifest_refs.len())
         .saturating_add(node.evidence_refs.len());
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         dependency_capacity,
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job stage dependency refs",
     )?;
     let mut refs = Vec::with_capacity(dependency_capacity);
@@ -109,7 +113,7 @@ fn dependency_refs(
     refs.extend(node.stage_artifact_ref.iter().cloned());
     refs.extend(node.effect_manifest_refs.iter().cloned());
     refs.extend(node.evidence_refs.iter().cloned());
-    Ok(super::super::fields::sorted_unique(&refs))
+    Ok(super::super::bridge::fields::sorted_unique(&refs))
 }
 
 fn stage_input_ref(
@@ -140,9 +144,9 @@ fn assumption_refs(
         .saturating_add(node.effect_manifest_refs.len())
         .saturating_add(request.seed_config_ref.iter().count())
         .saturating_add(1);
-    super::super::fields::ensure_count_at_most(
+    super::super::bridge::fields::ensure_count_at_most(
         assumption_capacity,
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job stage assumption refs",
     )?;
     let mut assumptions = Vec::with_capacity(assumption_capacity);
@@ -150,7 +154,7 @@ fn assumption_refs(
     assumptions.extend(node.effect_manifest_refs.iter().cloned());
     assumptions.extend(request.seed_config_ref.iter().cloned());
     assumptions.push(crate::codec::canonical_hash(&node.config)?);
-    Ok(super::super::fields::sorted_unique(&assumptions))
+    Ok(super::super::bridge::fields::sorted_unique(&assumptions))
 }
 
 pub(in super::super) fn stage_cache_key_input(
@@ -164,7 +168,7 @@ pub(in super::super) fn stage_cache_key_input(
     let dependency_refs = dependency_refs(dag, request, node, &stage_artifact_ref, input_refs)?;
     let dependency_closure_hash =
         crate::codec::canonical_hash(&crate::codec::record("job-stage-dependency-closure", vec![
-            super::super::fields::refs_sequence(&dependency_refs),
+            super::super::bridge::fields::refs_sequence(&dependency_refs),
         ]))?;
     let input_ref = stage_input_ref(dag, request, node, &stage_artifact_ref, inputs)?;
     let assumption_refs = assumption_refs(dag, request, node)?;
@@ -177,7 +181,7 @@ pub(in super::super) fn stage_cache_key_input(
         artifact_refs: node.stage_artifact_ref.iter().cloned().collect(),
         schema_refs: dag.schema_refs.clone(),
         handler_profile_ref: request.handler_profile_ref.clone(),
-        policy_refs: super::super::topology::combined_policy_refs(dag, request, Some(node)),
+        policy_refs: super::super::facade::topology::combined_policy_refs(dag, request, Some(node)),
         capability_refs: Vec::new(),
         revocation_refs: Vec::new(),
         resource_refs: Vec::new(),
@@ -190,7 +194,7 @@ pub(in super::super) fn stage_cache_key_input(
 }
 
 fn stage_memo_hit(input: &StageMemo<'_>) -> super::super::Result<Option<super::super::JobStageRun>> {
-    let policy_refs = super::super::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
+    let policy_refs = super::super::facade::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
     let lookup = crate::memo::GetInput {
         current_policy_refs: policy_refs.clone(),
         current_handler_profile_ref: input.request.handler_profile_ref.clone(),
@@ -207,29 +211,30 @@ fn stage_memo_hit(input: &StageMemo<'_>) -> super::super::Result<Option<super::s
     };
     let output_values = parse_cached_stage_output(&output)?;
     if input.dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        super::super::validate_selected_outputs(input.node, &output_values)?;
+        super::super::selected_routing::validate_selected_outputs(input.node, &output_values)?;
     }
     let output_refs = refs_for_values(&output_values)?;
     let cache_ref = crate::codec::canonical_hash(&hit.receipt_value)?;
-    let receipt_value = super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
-        operation: "memo-hit",
-        decision: "pass",
-        job_ref: Some(&input.dag.job_ref),
-        request_ref: Some(&input.request.request_ref),
-        stage_id: Some(&input.node.id),
-        input_refs: &refs_for_values(input.inputs)?,
-        output_refs: &output_refs,
-        cache_ref: Some(&cache_ref),
-        effect_refs: &[],
-        policy_refs: &policy_refs,
-        evidence_refs: std::slice::from_ref(&cache_ref),
-        diagnostics: &[],
-        checks: &[
-            ("eval-cache-hit", "pass"),
-            ("memo-key-bound", "pass"),
-            ("policy-current-revalidation", "pass"),
-        ],
-    })?;
+    let receipt_value =
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+            operation: "memo-hit",
+            decision: "pass",
+            job_ref: Some(&input.dag.job_ref),
+            request_ref: Some(&input.request.request_ref),
+            stage_id: Some(&input.node.id),
+            input_refs: &refs_for_values(input.inputs)?,
+            output_refs: &output_refs,
+            cache_ref: Some(&cache_ref),
+            effect_refs: &[],
+            policy_refs: &policy_refs,
+            evidence_refs: std::slice::from_ref(&cache_ref),
+            diagnostics: &[],
+            checks: &[
+                ("eval-cache-hit", "pass"),
+                ("memo-key-bound", "pass"),
+                ("policy-current-revalidation", "pass"),
+            ],
+        })?;
     let node_id = input.node.id.clone();
     Ok(Some(super::super::JobStageRun {
         node_id,
@@ -244,7 +249,7 @@ fn stage_memo_store(
     stage: super::super::JobStageRun,
 ) -> super::super::Result<super::super::JobStageRun> {
     let stage_output = crate::codec::sequence(stage.output_values.clone());
-    let policy_refs = super::super::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
+    let policy_refs = super::super::facade::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
     let tier = if policy_refs.is_empty() {
         crate::memo::TIER_PURE
     } else {
@@ -262,25 +267,26 @@ fn stage_memo_store(
     })?;
     let cache_ref = crate::codec::canonical_hash(&cache_put.receipt_value)?;
     let evidence_refs = vec![stage_receipt_ref, cache_ref.clone()];
-    let receipt_value = super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
-        operation: "stage",
-        decision: "pass",
-        job_ref: Some(&input.dag.job_ref),
-        request_ref: Some(&input.request.request_ref),
-        stage_id: Some(&input.node.id),
-        input_refs: &refs_for_values(input.inputs)?,
-        output_refs: &stage.output_refs,
-        cache_ref: Some(&cache_ref),
-        effect_refs: &[],
-        policy_refs: &policy_refs,
-        evidence_refs: &evidence_refs,
-        diagnostics: &[],
-        checks: &[
-            ("eval-cache-miss", "pass"),
-            ("stage-executed", "pass"),
-            ("memo-key-bound", "pass"),
-        ],
-    })?;
+    let receipt_value =
+        super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+            operation: "stage",
+            decision: "pass",
+            job_ref: Some(&input.dag.job_ref),
+            request_ref: Some(&input.request.request_ref),
+            stage_id: Some(&input.node.id),
+            input_refs: &refs_for_values(input.inputs)?,
+            output_refs: &stage.output_refs,
+            cache_ref: Some(&cache_ref),
+            effect_refs: &[],
+            policy_refs: &policy_refs,
+            evidence_refs: &evidence_refs,
+            diagnostics: &[],
+            checks: &[
+                ("eval-cache-miss", "pass"),
+                ("stage-executed", "pass"),
+                ("memo-key-bound", "pass"),
+            ],
+        })?;
     Ok(super::super::JobStageRun { receipt_value, ..stage })
 }
 
@@ -307,7 +313,7 @@ pub(in super::super) fn run_stage_with_cache(
     if is_cacheable && let Some(hit) = stage_memo_hit(&memo)? {
         return Ok(hit);
     }
-    let stage = super::super::operators::execute_stage(dag, request, node, inputs, options)?;
+    let stage = super::super::runner::operators::execute_stage(dag, request, node, inputs, options)?;
     if is_cacheable {
         return stage_memo_store(&memo, stage);
     }

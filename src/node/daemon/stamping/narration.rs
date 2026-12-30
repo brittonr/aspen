@@ -239,7 +239,7 @@ pub(in super::super) fn send_summary(value: &preserves::IOValue) -> crate::failu
 }
 
 pub(in super::super) fn state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
-    if let Some(summary) = super::super::phrasing::run_state_summary(value)? {
+    if let Some(summary) = super::super::stamping::phrasing::run_state_summary(value)? {
         return Ok(Some(summary));
     }
     if let Ok(health) = crate::kernel::parse_node_health_receipt(value) {
@@ -266,7 +266,7 @@ fn summarize_specs(value: &preserves::IOValue, specs: &[SummarySpec]) -> crate::
             continue;
         };
         if let Some((schema, schema_label)) = spec.schema {
-            super::super::guards::require_schema(&fields[0], schema, schema_label)?;
+            super::super::records::guards::require_schema(&fields[0], schema, schema_label)?;
         }
         let pairs = spec
             .fields
@@ -283,18 +283,18 @@ fn extract_field(
     spec: &FieldSpec,
 ) -> crate::failures::Result<String> {
     match *spec {
-        FieldSpec::Str(index, label) => super::super::fields::record_string(&fields[index], label),
+        FieldSpec::Str(index, label) => super::super::records::fields::record_string(&fields[index], label),
         FieldSpec::OptStr(index, label) => {
-            Ok(super::super::fields::record_optional_string(&fields[index], label)?
+            Ok(super::super::records::fields::record_optional_string(&fields[index], label)?
                 .unwrap_or_else(|| "none".to_string()))
         }
         FieldSpec::SeqLen(index, label) => {
-            Ok(super::super::fields::record_sequence_len(&fields[index], label)?.to_string())
+            Ok(super::super::records::fields::record_sequence_len(&fields[index], label)?.to_string())
         }
         FieldSpec::Ratio(num_idx, num_label, den_idx, den_label) => Ok(format!(
             "{}/{}",
-            super::super::fields::record_string(&fields[num_idx], num_label)?,
-            super::super::fields::record_string(&fields[den_idx], den_label)?
+            super::super::records::fields::record_string(&fields[num_idx], num_label)?,
+            super::super::records::fields::record_string(&fields[den_idx], den_label)?
         )),
     }
 }

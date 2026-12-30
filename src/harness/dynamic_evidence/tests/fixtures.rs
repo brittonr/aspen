@@ -1,22 +1,4 @@
-use std::collections::BTreeMap;
-use std::net::Ipv4Addr;
-
-use crate::testbed::dynamic_evidence::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS;
-use crate::testbed::dynamic_evidence::classes::CROSS_HOST_FAMILIES;
-use crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA;
-use crate::testbed::dynamic_evidence::classes::DYNAMIC_EVIDENCE_CLASSES;
-use crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION;
-use crate::testbed::dynamic_evidence::classes::NIXOS_VM_FAMILIES;
-use crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_HOST_LAYER;
-use crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_NIXOS_VM_LOCAL;
-use crate::testbed::dynamic_evidence::classes::PLACEMENT_READBACK_SCHEMA;
-use crate::testbed::dynamic_evidence::content::HostPlacementRecord;
-use crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback;
-use crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration;
-use crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration;
-use crate::testbed::dynamic_evidence::issue::DynamicIssue;
-
-pub type Files = BTreeMap<String, Vec<u8>>;
+pub type Files = std::collections::BTreeMap<String, Vec<u8>>;
 
 pub const REV: &str = "a45d4958a1111111111111111111111111111111";
 
@@ -40,11 +22,13 @@ pub fn member_key(index: u8) -> iroh::SecretKey {
     iroh::SecretKey::from_bytes(&[10 + index; 32])
 }
 
-pub fn reader_for(files: &Files) -> impl FnMut(&str) -> Result<Vec<u8>, DynamicIssue> + '_ {
-    move |path: &str| files.get(path).cloned().ok_or(DynamicIssue::Read)
+pub fn reader_for(
+    files: &Files,
+) -> impl FnMut(&str) -> Result<Vec<u8>, crate::testbed::dynamic_evidence::issue::DynamicIssue> + '_ {
+    move |path: &str| files.get(path).cloned().ok_or(crate::testbed::dynamic_evidence::issue::DynamicIssue::Read)
 }
 
-pub fn multi_host_declaration() -> DynamicEnvironmentDeclaration {
+pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
     let hosts = [
         (
             "molten-vm-bd1",
@@ -105,11 +89,11 @@ pub fn multi_host_declaration() -> DynamicEnvironmentDeclaration {
     })
     .collect::<Vec<_>>();
     let doc = serde_json::json!({
-        "schema": DYNAMIC_DECLARATION_SCHEMA,
+        "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-home-lan-4vm-dynamic-v1",
         "algorithm_profile": "raft",
-        "profile_version": DYNAMIC_PROFILE_VERSION,
-        "implementation_id": DYNAMIC_PROFILE_VERSION,
+        "profile_version": crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION,
+        "implementation_id": crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION,
         "execution_rail": "multi-host-lan",
         "membership": {
             "mode": "dynamic-single-server-v1",
@@ -130,7 +114,7 @@ pub fn multi_host_declaration() -> DynamicEnvironmentDeclaration {
             "distinct_physical_hosts_required": true,
             "required": true,
             "independent_of_guest_endpoint_signature": true,
-            "mode": PLACEMENT_MODE_HOST_LAYER,
+            "mode": crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_HOST_LAYER,
             "verifier_sources": [
                 "host-layer-cloud-hypervisor-unit-inventory",
                 "host-machine-id-and-lan-interface-digest",
@@ -143,17 +127,18 @@ pub fn multi_host_declaration() -> DynamicEnvironmentDeclaration {
         },
         "capability_scope": {
             "cross_host_admissible": true,
-            "allowed_families": CROSS_HOST_FAMILIES,
-            "forbidden_families": NIXOS_VM_FAMILIES,
+            "allowed_families": crate::testbed::dynamic_evidence::classes::CROSS_HOST_FAMILIES,
+            "forbidden_families": crate::testbed::dynamic_evidence::classes::NIXOS_VM_FAMILIES,
             "unexecuted_row_status": "not-recorded",
         },
-        "evidence_classes": DYNAMIC_EVIDENCE_CLASSES,
-        "admissible_run_kinds": ADMISSIBLE_DYNAMIC_RUN_KINDS,
+        "evidence_classes": crate::testbed::dynamic_evidence::classes::DYNAMIC_EVIDENCE_CLASSES,
+        "admissible_run_kinds": crate::testbed::dynamic_evidence::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS,
     });
-    parse_dynamic_declaration(&doc).expect("valid multi-host dynamic declaration")
+    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&doc)
+        .expect("valid multi-host dynamic declaration")
 }
 
-pub fn nixos_vm_declaration() -> DynamicEnvironmentDeclaration {
+pub fn nixos_vm_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
     let hosts = [
         ("vm-node-1", "voter", "nixos-vm-domain-1", "192.168.100.11"),
         ("vm-node-2", "voter", "nixos-vm-domain-2", "192.168.100.12"),
@@ -182,11 +167,11 @@ pub fn nixos_vm_declaration() -> DynamicEnvironmentDeclaration {
     })
     .collect::<Vec<_>>();
     let doc = serde_json::json!({
-        "schema": DYNAMIC_DECLARATION_SCHEMA,
+        "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-local-nixos-vm-dynamic-v1",
         "algorithm_profile": "raft",
-        "profile_version": DYNAMIC_PROFILE_VERSION,
-        "implementation_id": DYNAMIC_PROFILE_VERSION,
+        "profile_version": crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION,
+        "implementation_id": crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION,
         "execution_rail": "hermetic-nixos-vm",
         "membership": {
             "mode": "dynamic-single-server-v1",
@@ -207,7 +192,7 @@ pub fn nixos_vm_declaration() -> DynamicEnvironmentDeclaration {
             "distinct_physical_hosts_required": false,
             "required": false,
             "independent_of_guest_endpoint_signature": false,
-            "mode": PLACEMENT_MODE_NIXOS_VM_LOCAL,
+            "mode": crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_NIXOS_VM_LOCAL,
             "verifier_sources": ["nixos-vm-test-driver-guest-manifest", "nixos-vm-vlan-address-binding"],
             "reject_guest_signature_only": true,
             "reject_same_physical_host_endpoints": false,
@@ -216,21 +201,24 @@ pub fn nixos_vm_declaration() -> DynamicEnvironmentDeclaration {
         },
         "capability_scope": {
             "cross_host_admissible": false,
-            "allowed_families": NIXOS_VM_FAMILIES,
-            "forbidden_families": CROSS_HOST_FAMILIES,
+            "allowed_families": crate::testbed::dynamic_evidence::classes::NIXOS_VM_FAMILIES,
+            "forbidden_families": crate::testbed::dynamic_evidence::classes::CROSS_HOST_FAMILIES,
             "unexecuted_row_status": "not-recorded",
         },
-        "evidence_classes": DYNAMIC_EVIDENCE_CLASSES,
-        "admissible_run_kinds": ADMISSIBLE_DYNAMIC_RUN_KINDS,
+        "evidence_classes": crate::testbed::dynamic_evidence::classes::DYNAMIC_EVIDENCE_CLASSES,
+        "admissible_run_kinds": crate::testbed::dynamic_evidence::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS,
     });
-    parse_dynamic_declaration(&doc).expect("valid nixos-vm dynamic declaration")
+    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&doc)
+        .expect("valid nixos-vm dynamic declaration")
 }
 
-pub fn valid_placement(decl: &DynamicEnvironmentDeclaration) -> PhysicalPlacementReadback {
+pub fn valid_placement(
+    decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
+) -> crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback {
     let placements = decl
         .hosts
         .iter()
-        .map(|h| HostPlacementRecord {
+        .map(|h| crate::testbed::dynamic_evidence::content::HostPlacementRecord {
             node_id: h.node_id.clone(),
             endpoint: h.endpoint(),
             physical_host: h.physical_host.clone(),
@@ -240,9 +228,9 @@ pub fn valid_placement(decl: &DynamicEnvironmentDeclaration) -> PhysicalPlacemen
             route_next_hop: h.physical_address,
         })
         .collect();
-    PhysicalPlacementReadback {
-        schema: PLACEMENT_READBACK_SCHEMA.into(),
-        mode: PLACEMENT_MODE_HOST_LAYER.into(),
+    crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback {
+        schema: crate::testbed::dynamic_evidence::classes::PLACEMENT_READBACK_SCHEMA.into(),
+        mode: crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_HOST_LAYER.into(),
         verifier_sources: vec![
             "host-layer-cloud-hypervisor-unit-inventory".into(),
             "host-machine-id-and-lan-interface-digest".into(),
@@ -251,10 +239,12 @@ pub fn valid_placement(decl: &DynamicEnvironmentDeclaration) -> PhysicalPlacemen
     }
 }
 
-pub fn same_host_placement(decl: &DynamicEnvironmentDeclaration) -> PhysicalPlacementReadback {
+pub fn same_host_placement(
+    decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
+) -> crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback {
     let mut readback = valid_placement(decl);
     readback.placements[1].physical_host = readback.placements[0].physical_host.clone();
-    readback.placements[1].physical_address = Ipv4Addr::new(192, 168, 1, 252);
+    readback.placements[1].physical_address = std::net::Ipv4Addr::new(192, 168, 1, 252);
     readback.placements[1].host_machine_id_digest = readback.placements[0].host_machine_id_digest.clone();
     readback
 }

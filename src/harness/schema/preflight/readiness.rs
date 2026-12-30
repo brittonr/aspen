@@ -23,25 +23,25 @@ pub fn validate_executor_preflight_inputs(suite: &super::super::model::Suite) ->
                 )));
             }
             (super::super::model::ActorKind::Steel, Some(super::super::model::ActorExecutorConfig::Steel(config))) => {
-                super::super::sources::validate_steel_executor_config(&actor.id, config)?;
+                super::super::executors::sources::validate_steel_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "Steel")?;
             }
             (super::super::model::ActorKind::Wasm, Some(super::super::model::ActorExecutorConfig::Wasm(config))) => {
-                super::super::introspect::validate_wasm_executor_config(&actor.id, config)?;
+                super::super::executors::introspect::validate_wasm_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "Wasm")?;
             }
             (
                 super::super::model::ActorKind::Adapter,
                 Some(super::super::model::ActorExecutorConfig::Adapter(config)),
             ) => {
-                super::super::sources::validate_adapter_executor_config(&actor.id, config)?;
+                super::super::executors::sources::validate_adapter_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "adapter")?;
             }
             (
                 super::super::model::ActorKind::RemoteProxy,
                 Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)),
             ) => {
-                super::super::sources::validate_remote_proxy_executor_config(&actor.id, config)?;
+                super::super::executors::sources::validate_remote_proxy_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "remote-proxy")?;
             }
             (super::super::model::ActorKind::Steel, None) => {
@@ -107,26 +107,26 @@ pub(in super::super) fn executor_preflight_value(
             (None, Vec::new(), executor_preflight_checks(&actor.kind).to_vec())
         }
         (super::super::model::ActorKind::Steel, Some(super::super::model::ActorExecutorConfig::Steel(config))) => {
-            let source_ref = super::super::sources::steel_source_ref(config)?;
-            let receipt = super::super::sources::steel_review_receipt_value(config)?;
+            let source_ref = super::super::executors::sources::steel_source_ref(config)?;
+            let receipt = super::super::executors::sources::steel_review_receipt_value(config)?;
             (Some(source_ref), vec![receipt], steel_executor_preflight_checks().to_vec())
         }
         (super::super::model::ActorKind::Wasm, Some(super::super::model::ActorExecutorConfig::Wasm(config))) => {
-            let module_ref = super::super::introspect::wasm_module_ref(config)?;
-            let receipt = super::super::introspect::wasm_inspection_receipt_value(config)?;
+            let module_ref = super::super::executors::introspect::wasm_module_ref(config)?;
+            let receipt = super::super::executors::introspect::wasm_inspection_receipt_value(config)?;
             (Some(module_ref), vec![receipt], wasm_executor_preflight_checks().to_vec())
         }
         (super::super::model::ActorKind::Adapter, Some(super::super::model::ActorExecutorConfig::Adapter(config))) => {
-            let manifest_ref = super::super::sources::adapter_manifest_ref(config)?;
-            let receipt = super::super::sources::adapter_preflight_receipt_value(config)?;
+            let manifest_ref = super::super::executors::sources::adapter_manifest_ref(config)?;
+            let receipt = super::super::executors::sources::adapter_preflight_receipt_value(config)?;
             (Some(manifest_ref), vec![receipt], adapter_executor_preflight_checks().to_vec())
         }
         (
             super::super::model::ActorKind::RemoteProxy,
             Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)),
         ) => {
-            let endpoint_ref = super::super::sources::remote_proxy_endpoint_ref(config)?;
-            let receipt = super::super::sources::remote_proxy_preflight_receipt_value(config)?;
+            let endpoint_ref = super::super::executors::sources::remote_proxy_endpoint_ref(config)?;
+            let receipt = super::super::executors::sources::remote_proxy_preflight_receipt_value(config)?;
             (Some(endpoint_ref), vec![receipt], remote_proxy_executor_preflight_checks().to_vec())
         }
         _ => {
@@ -141,7 +141,7 @@ pub(in super::super) fn executor_preflight_value(
         crate::codec::string(crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA),
         crate::codec::record("actor", vec![crate::codec::string(&actor.id)]),
         crate::codec::record("kind", vec![crate::codec::string(actor.kind.as_str())]),
-        crate::codec::record("artifact-ref", vec![super::super::events::optional_string_value(
+        crate::codec::record("artifact-ref", vec![super::super::trace::events::optional_string_value(
             artifact_ref.as_deref(),
         )]),
         crate::codec::record("sandbox-ref", vec![crate::codec::string(sandbox_ref)]),
@@ -155,7 +155,7 @@ pub(in super::super) fn executor_preflight_value(
             &conformance_refs[0],
         )])]),
         crate::codec::record("executor-receipts", vec![crate::codec::sequence(receipts)]),
-        super::super::calls::hostcall_checks_value(&checks),
+        super::super::trace::calls::hostcall_checks_value(&checks),
     ]))
 }
 
@@ -182,7 +182,7 @@ fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::
             crate::codec::RUNTIME_HOSTCALL_DECISION_SCHEMA,
         )]),
         crate::codec::record("actor-output", vec![crate::codec::string(crate::codec::RUNTIME_ACTOR_OUTPUT_SCHEMA)]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "canonical-preserves",
             "hostcall-admission-binding",
             "deterministic-replay",

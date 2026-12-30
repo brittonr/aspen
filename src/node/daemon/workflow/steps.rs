@@ -1,12 +1,12 @@
 //! The gate, import, transfer, and finish steps of a bundle apply.
 
 pub(in super::super) fn apply_gate_check(
-    input: &super::super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-    verified: &super::super::artifacts::ControlLiveWorkflowBundleVerify,
-) -> crate::failures::Result<super::super::applying::Check> {
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
+    verified: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify,
+) -> crate::failures::Result<super::super::workflow::applying::Check> {
     let mut diagnostics = Vec::new();
     let receipt_ref = match input.receipt_value {
-        Some(value) => match super::super::manifests::parse_control_live_workflow_bundle_gate_receipt(value) {
+        Some(value) => match super::super::records::manifests::parse_control_live_workflow_bundle_gate_receipt(value) {
             Ok(receipt) => {
                 if receipt.decision != "pass" {
                     diagnostics.push(format!(
@@ -41,7 +41,7 @@ pub(in super::super) fn apply_gate_check(
             None
         }
     };
-    Ok(super::super::applying::Check {
+    Ok(super::super::workflow::applying::Check {
         receipt_ref,
         diagnostics,
     })
@@ -49,18 +49,19 @@ pub(in super::super) fn apply_gate_check(
 
 pub(in super::super) fn apply_import_step(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::failures::Result<super::super::applying::ImportStep> {
-    let import_input = super::super::applying::live_workflow_bundle_import_input_from_apply(input);
-    let imported = super::super::intake::import_control_live_workflow_bundle_with_root(state_root, &import_input)?;
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
+) -> crate::failures::Result<super::super::workflow::applying::ImportStep> {
+    let import_input = super::super::workflow::applying::live_workflow_bundle_import_input_from_apply(input);
+    let imported =
+        super::super::protocol::intake::import_control_live_workflow_bundle_with_root(state_root, &import_input)?;
     if imported.decision == "pass" {
-        Ok(super::super::applying::ImportStep {
+        Ok(super::super::workflow::applying::ImportStep {
             receipt_ref: Some(imported.receipt_ref),
             imported_refs: imported.imported_refs,
             diagnostics: Vec::new(),
         })
     } else {
-        Ok(super::super::applying::ImportStep {
+        Ok(super::super::workflow::applying::ImportStep {
             receipt_ref: Some(imported.receipt_ref),
             imported_refs: Vec::new(),
             diagnostics: imported.diagnostics,
@@ -70,13 +71,13 @@ pub(in super::super) fn apply_import_step(
 
 pub(in super::super) async fn apply_transfer_step(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::failures::Result<super::super::applying::TransferStep> {
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
+) -> crate::failures::Result<super::super::workflow::applying::TransferStep> {
     let Some(request_value) = input.request_value else {
-        return Ok(super::super::applying::TransferStep::default());
+        return Ok(super::super::workflow::applying::TransferStep::default());
     };
-    let bundle = super::super::manifests::parse_control_live_workflow_bundle(input.bundle_value)?;
-    let authority = super::super::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
+    let bundle = super::super::records::manifests::parse_control_live_workflow_bundle(input.bundle_value)?;
+    let authority = super::super::access::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
     let from_peer = input.from_peer.unwrap_or(&authority.peer_id);
     let peer_bootstrap_refs = if input.peer_bootstrap_refs.is_empty() {
         vec![bundle.peer_admission_ref.clone()]
@@ -88,7 +89,7 @@ pub(in super::super) async fn apply_transfer_step(
     } else {
         input.authority_refs.to_vec()
     };
-    let send_input = super::super::offers::ControlLiveSendInput {
+    let send_input = super::super::vocabulary::offers::ControlLiveSendInput {
         state_root: Some(input.state_root),
         request_value,
         receiver_ticket_value: &bundle.ticket_value,
@@ -110,14 +111,15 @@ pub(in super::super) async fn apply_transfer_step(
         bind_addr: input.live_bind_addr,
     };
     if input.should_send {
-        let sent = super::super::sending::send_control_live_ingress_with_root(&send_input, Some(state_root)).await?;
-        let send_receipt = super::super::receipts::parse_control_live_send_receipt(&sent.send_receipt_value)?;
+        let sent =
+            super::super::live::sending::send_control_live_ingress_with_root(&send_input, Some(state_root)).await?;
+        let send_receipt = super::super::records::receipts::parse_control_live_send_receipt(&sent.send_receipt_value)?;
         let diagnostics = if send_receipt.decision == "pass" {
             Vec::new()
         } else {
             send_receipt.diagnostics
         };
-        Ok(super::super::applying::TransferStep {
+        Ok(super::super::workflow::applying::TransferStep {
             envelope_ref: Some(sent.envelope_ref),
             operation_ref: Some(sent.operation_ref),
             send_receipt_ref: Some(sent.send_receipt_ref),
@@ -125,25 +127,26 @@ pub(in super::super) async fn apply_transfer_step(
             diagnostics,
         })
     } else {
-        let preflight = super::super::vetting::preflight_control_live_send_with_root(&send_input, Some(state_root))?;
+        let preflight =
+            super::super::preflight::vetting::preflight_control_live_send_with_root(&send_input, Some(state_root))?;
         let diagnostics = if preflight.decision == "pass" {
             Vec::new()
         } else {
             preflight.diagnostics
         };
-        Ok(super::super::applying::TransferStep {
+        Ok(super::super::workflow::applying::TransferStep {
             envelope_ref: Some(preflight.envelope_ref),
             operation_ref: Some(preflight.operation_ref),
             diagnostics,
-            ..super::super::applying::TransferStep::default()
+            ..super::super::workflow::applying::TransferStep::default()
         })
     }
 }
 
 pub(in super::super) fn finish_apply(
     state_root: &crate::node_state::DirectoryRoot,
-    input: super::super::applying::FinishInput<'_>,
-) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleApply> {
+    input: super::super::workflow::applying::FinishInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply> {
     let decision = if input.diagnostics.is_empty() { "pass" } else { "deny" };
     let mode = if input.input.should_send {
         "send"
@@ -152,8 +155,8 @@ pub(in super::super) fn finish_apply(
     } else {
         "import"
     };
-    let receipt_value = super::super::gates::live_workflow_bundle_apply_receipt_value(
-        &super::super::gates::LiveWorkflowBundleApplyReceiptValueInput {
+    let receipt_value = super::super::encoding::gates::live_workflow_bundle_apply_receipt_value(
+        &super::super::encoding::gates::LiveWorkflowBundleApplyReceiptValueInput {
             decision,
             bundle_ref: &input.verified.bundle_ref,
             gate_receipt_ref: input.gate_receipt_ref.as_deref(),
@@ -164,17 +167,19 @@ pub(in super::super) fn finish_apply(
             envelope_ref: input.envelope_ref.as_deref(),
             operation_ref: input.operation_ref.as_deref(),
             send_receipt_ref: input.send_receipt_ref.as_deref(),
-            topology_profile_ref: super::super::tuning::selected_apply_topology_profile_ref(input.input),
-            transport_profile_ref: super::super::tuning::selected_apply_transport_profile_ref(input.input),
-            effective_max_attempts: super::super::tuning::effective_live_apply_max_attempts(input.input),
-            effective_join_timeout_ms: super::super::tuning::effective_live_apply_join_timeout_ms(input.input),
+            topology_profile_ref: super::super::preflight::tuning::selected_apply_topology_profile_ref(input.input),
+            transport_profile_ref: super::super::preflight::tuning::selected_apply_transport_profile_ref(input.input),
+            effective_max_attempts: super::super::preflight::tuning::effective_live_apply_max_attempts(input.input),
+            effective_join_timeout_ms: super::super::preflight::tuning::effective_live_apply_join_timeout_ms(
+                input.input,
+            ),
             expected: &input.expected,
             diagnostics: &input.diagnostics,
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::super::artifacts::ControlLiveWorkflowBundleApply {
+    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply {
         bundle_ref: input.verified.bundle_ref,
         gate_receipt_ref: input.gate_receipt_ref,
         recomputed_verify_receipt_ref: input.verified.receipt_ref,

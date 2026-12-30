@@ -20,11 +20,11 @@ pub fn staged_command_value(command: &crate::fabric_consistency::raft::Command) 
 pub fn parse_staged_command(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
-    let f = decode::fields(value, "collaboration-staged-command-v1", 3)?;
+    let f = super::super::codec::decode::fields(value, "collaboration-staged-command-v1", 3)?;
     let command = crate::fabric_consistency::raft::Command {
-        request_ref: decode::string(&f[0])?,
-        command_ref: decode::string(&f[1])?,
-        command_schema_ref: decode::string(&f[2])?,
+        request_ref: super::super::codec::decode::string(&f[0])?,
+        command_ref: super::super::codec::decode::string(&f[1])?,
+        command_schema_ref: super::super::codec::decode::string(&f[2])?,
     };
     for reference in [&command.request_ref, &command.command_ref, &command.command_schema_ref] {
         crate::codec::validate_content_ref(reference)?;

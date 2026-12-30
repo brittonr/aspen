@@ -52,7 +52,7 @@ impl ManualWait {
     }
 }
 
-impl super::super::super::pacing::ServiceWaitPort for ManualWait {
+impl super::super::super::service::pacing::ServiceWaitPort for ManualWait {
     fn now_ms(&self) -> u64 {
         self.now_ms.get()
     }
@@ -73,10 +73,10 @@ impl super::super::super::pacing::ServiceWaitPort for ManualWait {
 /// Serves through the injected clock instead of the live monotonic clock, by the entry
 /// `serve_control` calls with the live clock.
 pub(in super::super) fn serve_paced(
-    input: &super::super::super::requests::ControlServeInput<'_>,
+    input: &super::super::super::vocabulary::requests::ControlServeInput<'_>,
     clock: &ManualWait,
-) -> crate::failures::Result<super::super::super::outcomes::ControlServe> {
-    super::super::super::serving::serve_control_with_wait(input, clock)
+) -> crate::failures::Result<super::super::super::vocabulary::outcomes::ControlServe> {
+    super::super::super::service::serving::serve_control_with_wait(input, clock)
 }
 
 /// An idle-service input with no supervisor policy.
@@ -84,10 +84,10 @@ pub(in super::super) fn serve_input(
     state_root: &std::path::Path,
     max_ticks: u64,
     tick_interval_ms: u64,
-) -> super::super::super::requests::ControlServeInput<'_> {
-    super::super::super::requests::ControlServeInput {
+) -> super::super::super::vocabulary::requests::ControlServeInput<'_> {
+    super::super::super::vocabulary::requests::ControlServeInput {
         state_root,
-        topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks,
         tick_interval_ms,
         max_requests_per_tick: 1,

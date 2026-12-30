@@ -19,12 +19,12 @@ pub(super) fn phase(intent: &crate::dedupe::PublicationIntent) -> crate::failure
         .metadata
         .collect_simple_record("node-ingress-publication-v1", Some(2))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected node ingress publication state"))?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         "molten.node.ingress-publication.v1",
         "node ingress publication state",
     )?;
-    match super::super::fields::record_string(&fields[1], "phase")?.as_str() {
+    match super::super::records::fields::record_string(&fields[1], "phase")?.as_str() {
         "reserved" => Ok(PublicationPhase::Reserved),
         "publishing" => Ok(PublicationPhase::Publishing),
         "published" => Ok(PublicationPhase::Published),
@@ -81,14 +81,14 @@ pub(super) fn decide(
 pub(super) fn denied(
     decision: PublicationDecision,
     diagnostic: impl Into<String>,
-) -> super::super::delivery::EnqueueOutcome {
-    super::super::delivery::EnqueueOutcome {
+) -> super::super::preflight::delivery::EnqueueOutcome {
+    super::super::preflight::delivery::EnqueueOutcome {
         phase: match decision {
             PublicationDecision::Conflict => "publication-conflict",
             PublicationDecision::OutcomeUnknown => "outcome-unknown",
             _ => "duplicate-or-deny",
         },
         diagnostics: vec![diagnostic.into()],
-        ..super::super::delivery::EnqueueOutcome::default()
+        ..super::super::preflight::delivery::EnqueueOutcome::default()
     }
 }

@@ -1,7 +1,3 @@
-use crate::blocks::blob_store::PersistentBlobStore;
-use crate::blocks::blob_store::iroh_hash_from_ref;
-use crate::blocks::blob_store::ref_from_iroh_hash;
-
 #[test]
 fn persistent_blob_store_round_trips_deduplicates_and_survives_reopen() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -9,20 +5,20 @@ fn persistent_blob_store_round_trips_deduplicates_and_survives_reopen() {
     let expected_ref = crate::codec::content_ref_from_bytes(&payload);
 
     {
-        let store = PersistentBlobStore::open(dir.path()).expect("open store");
+        let store = crate::blocks::blob_store::PersistentBlobStore::open(dir.path()).expect("open store");
         let first = store.put_verified(Some(&expected_ref), &payload).expect("put verified");
         assert_eq!(first.blob_ref, expected_ref);
         assert_eq!(first.byte_len, payload.len() as u64);
         assert!(!first.deduplicated);
-        assert_eq!(ref_from_iroh_hash(first.iroh_hash), expected_ref);
-        assert_eq!(iroh_hash_from_ref(&expected_ref).expect("iroh hash"), first.iroh_hash);
+        assert_eq!(crate::blocks::blob_store::ref_from_iroh_hash(first.iroh_hash), expected_ref);
+        assert_eq!(crate::blocks::blob_store::iroh_hash_from_ref(&expected_ref).expect("iroh hash"), first.iroh_hash);
 
         let dup = store.put_verified(Some(&expected_ref), &payload).expect("dedup put");
         assert!(dup.deduplicated, "identical verified blob must deduplicate");
     }
 
     // Reopen from disk and verify readback + listing.
-    let reopened = PersistentBlobStore::open(dir.path()).expect("reopen store");
+    let reopened = crate::blocks::blob_store::PersistentBlobStore::open(dir.path()).expect("reopen store");
     assert!(reopened.contains_verified(&expected_ref).expect("contains verified"));
     let read_back = reopened.get_verified(&expected_ref, Some(payload.len() as u64)).expect("get verified");
     assert_eq!(read_back, payload);
@@ -32,7 +28,8 @@ fn persistent_blob_store_round_trips_deduplicates_and_survives_reopen() {
 #[test]
 fn persistent_blob_store_rejects_corruption_truncation_oversize_traversal_and_symlinks() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let store = PersistentBlobStore::open_with_max_bytes(dir.path(), 64).expect("open bounded store");
+    let store = crate::blocks::blob_store::PersistentBlobStore::open_with_max_bytes(dir.path(), 64)
+        .expect("open bounded store");
 
     // 1. Reject empty & oversized payloads on write.
     assert!(store.put_verified(None, b"").is_err(), "empty blob must fail closed");

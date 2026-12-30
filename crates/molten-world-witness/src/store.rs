@@ -2,7 +2,6 @@ mod complete;
 mod finalize;
 mod read;
 
-pub(crate) use molten_world_head::store::WITNESS_HIGHEST;
 const STAGES: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_stages_v1");
 const CLAIMS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_claims_v1");
 const RESERVATIONS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_reservations_v1");
@@ -12,7 +11,6 @@ const RECONCILIATION: redb::TableDefinition<&str, &[u8]> =
 const TRANSITIONS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_head_transitions_v1");
 const WORLD_WITNESS_RECEIPTS: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_witness_receipts_v1");
-pub(crate) use molten_world_head::store::WITNESS_REQUIRED;
 
 pub struct Database<'a> {
     heads: &'a mut molten_world_head::LocalWorldHeadStore,
@@ -22,12 +20,12 @@ impl<'a> Database<'a> {
     pub fn new(heads: &'a mut molten_world_head::LocalWorldHeadStore) -> molten_node_host::error::Result<Self> {
         let write = heads.database().begin_write().map_err(failure)?;
         for definition in [
-            WITNESS_HIGHEST,
+            molten_world_head::store::WITNESS_HIGHEST,
             STAGES,
             CLAIMS,
             RESERVATIONS,
             RECONCILIATION,
-            WITNESS_REQUIRED,
+            molten_world_head::store::WITNESS_REQUIRED,
             WORLD_WITNESS_RECEIPTS,
         ] {
             write.open_table(definition).map_err(failure)?;
@@ -65,7 +63,7 @@ impl<'a> Database<'a> {
                 .map_err(failure)?;
             if stage.staged.selected_profile == molten_core::world_witness::AssuranceProfile::IndependentWitnessV1 {
                 write
-                    .open_table(WITNESS_REQUIRED)
+                    .open_table(molten_world_head::store::WITNESS_REQUIRED)
                     .map_err(failure)?
                     .insert(stage.staged.transition.after.branch_id.as_str(), stage.operation_ref.as_bytes())
                     .map_err(failure)?;

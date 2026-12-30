@@ -1,17 +1,6 @@
 //! Signed Derive-the-World replication evidence proof envelopes anchored to Raft linearizable
 //! world heads (`r[aspen.w9.dag_sync_raft_mesh]`).
 
-use std::fmt;
-
-use preserves::IOValue;
-
-use crate::proofs::PASS_EVIDENCE_PURPOSE;
-use crate::proofs::SignReceiptInput;
-use crate::proofs::SignedReceipt;
-use crate::proofs::VerifySignedReceiptPolicy;
-use crate::proofs::sign_receipt;
-use crate::proofs::verify_signed_receipt_with_policy;
-
 /// Canonical schema identifier for Wave 9 world-mesh evidence proofs.
 pub const WORLD_MESH_PROOF_SCHEMA_V1: &str = "aspen.derive-world-mesh-proof.v1";
 
@@ -35,8 +24,8 @@ pub enum WorldMeshProofError {
     VerificationFailed { reason: String },
 }
 
-impl fmt::Display for WorldMeshProofError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for WorldMeshProofError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
             Self::InvalidContentRef { field, value } => write!(f, "invalid content ref for {field}: '{value}'"),
@@ -73,8 +62,8 @@ pub struct WorldMeshProofPayload {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SignedWorldMeshProof {
     pub subject_ref: String,
-    pub payload_value: IOValue,
-    pub signed_envelope: IOValue,
+    pub payload_value: preserves::IOValue,
+    pub signed_envelope: preserves::IOValue,
 }
 
 /// Seal a [`WorldMeshProofPayload`] into a signed canonical Preserves evidence proof using
@@ -98,10 +87,10 @@ pub fn seal_world_mesh_proof(
         molten_preserves_shell::canonical_hash(&payload_value).map_err(|err| WorldMeshProofError::SigningFailed {
             reason: err.to_string(),
         })?;
-    let signed_envelope = sign_receipt(&SignReceiptInput {
+    let signed_envelope = crate::proofs::sign_receipt(&crate::proofs::SignReceiptInput {
         receipt: &payload_value,
         signer,
-        purpose: PASS_EVIDENCE_PURPOSE,
+        purpose: crate::proofs::PASS_EVIDENCE_PURPOSE,
         trust_root,
         key,
         parents,
@@ -125,12 +114,12 @@ pub fn seal_world_mesh_proof(
 /// / trust-root / signer verification fails.
 // r[impl aspen.w9.dag_sync_raft_mesh]
 pub fn verify_world_mesh_proof(
-    signed_envelope: &IOValue,
+    signed_envelope: &preserves::IOValue,
     expected_payload: &WorldMeshProofPayload,
     expected_signer: &str,
     trust_root: &str,
     key: &str,
-) -> Result<SignedReceipt, WorldMeshProofError> {
+) -> Result<crate::proofs::SignedReceipt, WorldMeshProofError> {
     let expected_value = encode_payload_value(expected_payload)?;
     let expected_subject_ref = molten_preserves_shell::canonical_hash(&expected_value).map_err(|err| {
         WorldMeshProofError::VerificationFailed {
@@ -138,8 +127,8 @@ pub fn verify_world_mesh_proof(
         }
     })?;
 
-    verify_signed_receipt_with_policy(signed_envelope, &VerifySignedReceiptPolicy {
-        required_purpose: PASS_EVIDENCE_PURPOSE,
+    crate::proofs::verify_signed_receipt_with_policy(signed_envelope, &crate::proofs::VerifySignedReceiptPolicy {
+        required_purpose: crate::proofs::PASS_EVIDENCE_PURPOSE,
         trust_root,
         key,
         expected_signer: Some(expected_signer),
@@ -150,7 +139,7 @@ pub fn verify_world_mesh_proof(
     })
 }
 
-fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<IOValue, WorldMeshProofError> {
+fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<preserves::IOValue, WorldMeshProofError> {
     validate_id("world_id", &payload.world_id)?;
     validate_id("branch_id", &payload.branch_id)?;
     if payload.raft_term == 0 || payload.raft_commit_index == 0 {
@@ -184,13 +173,13 @@ fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<IOValue, Worl
     canonical_refs.sort();
     canonical_refs.dedup();
 
-    let ref_values: Vec<IOValue> = canonical_refs.iter().map(molten_preserves_shell::string).collect();
+    let ref_values: Vec<preserves::IOValue> = canonical_refs.iter().map(molten_preserves_shell::string).collect();
     Ok(molten_preserves_shell::record(WORLD_MESH_PROOF_RECORD, vec![
         molten_preserves_shell::record("schema", vec![molten_preserves_shell::string(WORLD_MESH_PROOF_SCHEMA_V1)]),
         molten_preserves_shell::record("world-id", vec![molten_preserves_shell::string(&payload.world_id)]),
         molten_preserves_shell::record("branch-id", vec![molten_preserves_shell::string(&payload.branch_id)]),
-        molten_preserves_shell::record("raft-term", vec![IOValue::new(payload.raft_term)]),
-        molten_preserves_shell::record("raft-commit-index", vec![IOValue::new(payload.raft_commit_index)]),
+        molten_preserves_shell::record("raft-term", vec![preserves::IOValue::new(payload.raft_term)]),
+        molten_preserves_shell::record("raft-commit-index", vec![preserves::IOValue::new(payload.raft_commit_index)]),
         molten_preserves_shell::record("head-claim-ref", vec![molten_preserves_shell::string(&payload.head_claim_ref)]),
         molten_preserves_shell::record("world-commit-ref", vec![molten_preserves_shell::string(
             &payload.world_commit_ref,
@@ -198,15 +187,15 @@ fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<IOValue, Worl
         molten_preserves_shell::record("prolly-root-ref", vec![molten_preserves_shell::string(
             &payload.prolly_root_ref,
         )]),
-        molten_preserves_shell::record("replicated-artifact-refs", vec![IOValue::new(ref_values)]),
+        molten_preserves_shell::record("replicated-artifact-refs", vec![preserves::IOValue::new(ref_values)]),
     ]))
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), WorldMeshProofError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(WorldMeshProofError::InvalidIdentifier {
             field,
             value: value.to_string(),

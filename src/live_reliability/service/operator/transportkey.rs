@@ -7,8 +7,8 @@ const OWNER_ONLY: u32 = 0o600;
 /// Installs `secret` as the node-owned transport key. Never replaces an installed key, and refuses
 /// a key whose public half is the operator, probe or client signing key.
 pub fn install_transport_key(root: &crate::node_state::DirectoryRoot, secret: [u8; 32]) -> crate::failures::Result<()> {
-    let authorization = super::super::access::Authorization::load(root)?;
-    let configuration: super::super::decoder::Configuration =
+    let authorization = super::super::operator::access::Authorization::load(root)?;
+    let configuration: super::super::setup::decoder::Configuration =
         serde_json::from_value(authorization.grant().configuration().clone())
             .map_err(|error| denied(error.to_string()))?;
     let public = iroh::SecretKey::from_bytes(&secret).public().to_string();

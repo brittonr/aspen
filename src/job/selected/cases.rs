@@ -10,7 +10,12 @@ fn outputs_execute_and_cache_without_cross_port_leakage() {
     assert_eq!(first.output_value, second.output_value);
     let outputs = second.output_value.collect_sequence().expect("outputs");
     assert_eq!(
-        selected_output_values(&crate::codec::value_to_iovalue(&outputs[0]), "consumer", "out").expect("left"),
+        super::super::selected_routing::selected_output_values(
+            &crate::codec::value_to_iovalue(&outputs[0]),
+            "consumer",
+            "out"
+        )
+        .expect("left"),
         vec![crate::codec::u64_value(2), crate::codec::u64_value(4)]
     );
     let right = partition_graph("right");
@@ -64,12 +69,16 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
                 ])
             }
         }
-        assert!(validate_selected_graph(&nodes, &edges, &base.output_roots).is_err(), "mutation {mutate}");
+        assert!(
+            super::super::selected_registry::admission::validate_selected_graph(&nodes, &edges, &base.output_roots)
+                .is_err(),
+            "mutation {mutate}"
+        );
     }
     assert!(selected_node_value("bad", "unsupported-profile", values(&[])).is_err());
     let mut dag = base;
     dag.nodes[0].id = "tampered".into();
-    assert!(validate_selected_current(&dag).is_err());
+    assert!(super::super::selected_routing::validate_selected_current(&dag).is_err());
 }
 
 #[test]
@@ -95,7 +104,12 @@ fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
     assert_eq!(result.stage_receipt_refs.len(), 4);
     let outputs = result.output_value.collect_sequence().expect("outputs");
     assert_eq!(
-        selected_output_values(&crate::codec::value_to_iovalue(&outputs[0]), "join", "out").expect("values"),
+        super::super::selected_routing::selected_output_values(
+            &crate::codec::value_to_iovalue(&outputs[0]),
+            "join",
+            "out"
+        )
+        .expect("values"),
         vec![
             crate::codec::u64_value(9),
             crate::codec::u64_value(2),
@@ -150,7 +164,11 @@ fn bounds_cover_expansion_source_and_routed_fan_in() {
     let plan = trellis_execution_plan(&dag.nodes, &dag.edges).expect("plan");
     let mut outputs = vec![None; 3];
     for node in &dag.nodes[..2] {
-        outputs[plan.node_index[&node.id]] = Some(execute_selected_stage(node, &[]).expect("source"));
+        outputs[plan.node_index[&node.id]] =
+            Some(super::super::selected_routing::execute_selected_stage(node, &[]).expect("source"));
     }
-    assert!(gather_selected_inputs(&dag.nodes[2], &dag.edges, &outputs, &plan.node_index).is_err());
+    assert!(
+        super::super::selected_routing::gather_selected_inputs(&dag.nodes[2], &dag.edges, &outputs, &plan.node_index)
+            .is_err()
+    );
 }

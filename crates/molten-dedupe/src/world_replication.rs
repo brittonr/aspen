@@ -1,16 +1,6 @@
 //! Durable `redb`-backed deduplication adapter for Wave 9 linearizable world-mesh replication
 //! deliveries (`r[aspen.w9.dag_sync_raft_mesh]`).
 
-use std::fmt;
-
-use crate::CheckInput;
-use crate::Decision;
-use crate::GapPolicy;
-use crate::IdempotencyDecisionKind;
-use crate::SCOPE_REMOTE_TOPIC;
-use crate::check;
-use crate::remote_topic_scope_ref;
-
 const MAX_REPLICATION_ID_LEN: usize = 128;
 const MAX_POLICY_REFS: usize = 64;
 
@@ -42,15 +32,15 @@ pub enum WorldReplicationDedupError {
     },
     SequenceGap {
         sequence: u64,
-        decision: IdempotencyDecisionKind,
+        decision: crate::IdempotencyDecisionKind,
     },
     StoreFailure {
         reason: String,
     },
 }
 
-impl fmt::Display for WorldReplicationDedupError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for WorldReplicationDedupError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
             Self::InvalidContentRef { field, value } => write!(f, "invalid content ref for {field}: '{value}'"),
@@ -94,17 +84,17 @@ pub struct WorldReplicationDedupRequest<'a> {
     pub head_claim_ref: &'a str,
     pub evidence_proof_ref: &'a str,
     pub policy_refs: &'a [String],
-    pub gap_policy: GapPolicy,
+    pub gap_policy: crate::GapPolicy,
 }
 
 /// Admitted outcome for a deduplicated world-mesh replication delivery.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorldReplicationDedupOutcome {
-    pub decision_kind: IdempotencyDecisionKind,
+    pub decision_kind: crate::IdempotencyDecisionKind,
     pub should_apply_replication: bool,
     pub receipt_ref: String,
     pub prior_receipt_ref: Option<String>,
-    pub decision: Decision,
+    pub decision: crate::Decision,
 }
 
 /// Record and classify a Raft-anchored world-mesh replication delivery in the durable `redb`
@@ -146,7 +136,7 @@ pub fn deduplicate_world_mesh_delivery(
     }
 
     let topic = format!("world-mesh:{}:{}:term-{}", request.world_id, request.branch_id, request.raft_term);
-    let scope_ref = remote_topic_scope_ref(&topic, request.consumer_node).map_err(|err| {
+    let scope_ref = crate::remote_topic_scope_ref(&topic, request.consumer_node).map_err(|err| {
         WorldReplicationDedupError::StoreFailure {
             reason: err.to_string(),
         }
@@ -156,9 +146,9 @@ pub fn deduplicate_world_mesh_delivery(
         request.evidence_proof_ref.to_string(),
     ];
 
-    let decision = check(CheckInput {
+    let decision = crate::check(crate::CheckInput {
         root: request.store_root,
-        scope_profile: SCOPE_REMOTE_TOPIC,
+        scope_profile: crate::SCOPE_REMOTE_TOPIC,
         scope_ref: &scope_ref,
         producer: request.producer_node,
         consumer: request.consumer_node,
@@ -176,14 +166,14 @@ pub fn deduplicate_world_mesh_delivery(
 
     match decision.receipt.decision.as_str() {
         "first" => Ok(WorldReplicationDedupOutcome {
-            decision_kind: IdempotencyDecisionKind::First,
+            decision_kind: crate::IdempotencyDecisionKind::First,
             should_apply_replication: decision.should_commit_side_effect,
             receipt_ref: decision.receipt.receipt_ref.clone(),
             prior_receipt_ref: decision.receipt.prior_receipt_ref.clone(),
             decision,
         }),
         "duplicate" => Ok(WorldReplicationDedupOutcome {
-            decision_kind: IdempotencyDecisionKind::Duplicate,
+            decision_kind: crate::IdempotencyDecisionKind::Duplicate,
             should_apply_replication: false,
             receipt_ref: decision.receipt.receipt_ref.clone(),
             prior_receipt_ref: decision.receipt.prior_receipt_ref.clone(),
@@ -198,11 +188,11 @@ pub fn deduplicate_world_mesh_delivery(
         }),
         "gap" => Err(WorldReplicationDedupError::SequenceGap {
             sequence: request.raft_commit_index,
-            decision: IdempotencyDecisionKind::Gap,
+            decision: crate::IdempotencyDecisionKind::Gap,
         }),
         "retry" => Err(WorldReplicationDedupError::SequenceGap {
             sequence: request.raft_commit_index,
-            decision: IdempotencyDecisionKind::Retry,
+            decision: crate::IdempotencyDecisionKind::Retry,
         }),
         other => Err(WorldReplicationDedupError::StoreFailure {
             reason: format!("unexpected dedupe decision '{other}'"),
@@ -211,10 +201,10 @@ pub fn deduplicate_world_mesh_delivery(
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), WorldReplicationDedupError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_REPLICATION_ID_LEN
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(WorldReplicationDedupError::InvalidIdentifier {
             field,
             value: value.to_string(),
@@ -233,7 +223,6 @@ fn validate_ref(field: &'static str, value: &str) -> Result<(), WorldReplication
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::process_workspace;
 
     fn ref_of(label: &str) -> String {
         molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
@@ -243,7 +232,7 @@ mod tests {
     // r[verify aspen.w9.dag_sync_raft_mesh]
     fn world_mesh_dedupe_suppresses_duplicates_and_rejects_conflicts_and_gaps()
     -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let workspace = process_workspace("w9-world-mesh-dedupe")?;
+        let workspace = crate::test_support::process_workspace("w9-world-mesh-dedupe")?;
         let policy_refs = vec![ref_of("policy-v1")];
         let artifact_1 = ref_of("world-commit-1");
         let head_1 = ref_of("head-claim-1");
@@ -261,17 +250,17 @@ mod tests {
             head_claim_ref: &head_1,
             evidence_proof_ref: &proof_1,
             policy_refs: &policy_refs,
-            gap_policy: GapPolicy::Deny,
+            gap_policy: crate::GapPolicy::Deny,
         };
 
         // First delivery commits side effect.
         let first = deduplicate_world_mesh_delivery(&req)?;
-        assert_eq!(first.decision_kind, IdempotencyDecisionKind::First);
+        assert_eq!(first.decision_kind, crate::IdempotencyDecisionKind::First);
         assert!(first.should_apply_replication);
 
         // Exact retry is deduplicated with zero side effects.
         let dup = deduplicate_world_mesh_delivery(&req)?;
-        assert_eq!(dup.decision_kind, IdempotencyDecisionKind::Duplicate);
+        assert_eq!(dup.decision_kind, crate::IdempotencyDecisionKind::Duplicate);
         assert!(!dup.should_apply_replication);
         assert_eq!(dup.prior_receipt_ref.as_deref(), Some(first.receipt_ref.as_str()));
 
@@ -298,7 +287,7 @@ mod tests {
             deduplicate_world_mesh_delivery(&gap_req),
             Err(WorldReplicationDedupError::SequenceGap {
                 sequence: 3,
-                decision: IdempotencyDecisionKind::Gap,
+                decision: crate::IdempotencyDecisionKind::Gap,
             })
         );
 

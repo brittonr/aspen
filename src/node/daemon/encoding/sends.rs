@@ -4,8 +4,8 @@
 pub(in super::super) struct LiveSendReceiptValueInput<'a> {
     pub(in super::super) decision: &'a str,
     pub(in super::super) from_peer: &'a str,
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
     pub(in super::super) transport_receipt_ref: Option<&'a str>,
     pub(in super::super) topology_profile_ref: Option<&'a str>,
     pub(in super::super) transport_profile_ref: Option<&'a str>,
@@ -20,16 +20,16 @@ pub(in super::super) struct LiveSendRetryReceiptValueInput<'a> {
     pub(in super::super) attempt: u64,
     pub(in super::super) max_attempts: u64,
     pub(in super::super) from_peer: &'a str,
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
     pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct LiveSendDuplicateReceiptValueInput<'a> {
     pub(in super::super) from_peer: &'a str,
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
     pub(in super::super) prior_send_receipt_ref: &'a str,
     pub(in super::super) diagnostics: &'a [String],
 }
@@ -47,67 +47,84 @@ fn live_send_receipt_checks(input: &LiveSendReceiptValueInput<'_>) -> LiveSendRe
     let has_addresses = !input.ticket.address_refs.is_empty();
     LiveSendReceiptChecks {
         has_addresses,
-        has_operation_mismatch: super::super::fields::diagnostics_include(input.diagnostics, "operation-id"),
+        has_operation_mismatch: super::super::records::fields::diagnostics_include(input.diagnostics, "operation-id"),
         has_supported_addresses: has_addresses
-            && !super::super::fields::diagnostics_include(input.diagnostics, "unsupported transport address")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "address unsupported or malformed")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "address parse failed")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "endpoint parse failed"),
-        has_expected_ticket_binding: !super::super::fields::diagnostics_include(input.diagnostics, "ticket node")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "ticket topic")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "ticket endpoint"),
-        has_state_root_evidence: !super::super::fields::diagnostics_include(input.diagnostics, "sender state root")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "peer admission refs missing")
-            && !super::super::fields::diagnostics_include(input.diagnostics, "authority grant refs missing"),
+            && !super::super::records::fields::diagnostics_include(input.diagnostics, "unsupported transport address")
+            && !super::super::records::fields::diagnostics_include(
+                input.diagnostics,
+                "address unsupported or malformed",
+            )
+            && !super::super::records::fields::diagnostics_include(input.diagnostics, "address parse failed")
+            && !super::super::records::fields::diagnostics_include(input.diagnostics, "endpoint parse failed"),
+        has_expected_ticket_binding: !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "ticket node",
+        ) && !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "ticket topic",
+        ) && !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "ticket endpoint",
+        ),
+        has_state_root_evidence: !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "sender state root",
+        ) && !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "peer admission refs missing",
+        ) && !super::super::records::fields::diagnostics_include(
+            input.diagnostics,
+            "authority grant refs missing",
+        ),
         has_transport_success: input.transport_receipt_ref.is_some(),
     }
 }
 
 fn live_send_check_sequence(checks: &LiveSendReceiptChecks) -> preserves::IOValue {
     crate::codec::sequence(vec![
-        super::super::stamps::receipt_check_value("receiver-ticket-bound", "pass"),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value("receiver-ticket-bound", "pass"),
+        super::super::stamping::stamps::receipt_check_value(
             "receiver-address-bound",
-            super::super::stamps::pass_if(checks.has_addresses),
+            super::super::stamping::stamps::pass_if(checks.has_addresses),
         ),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value(
             "receiver-address-supported",
-            super::super::stamps::pass_if(checks.has_supported_addresses),
+            super::super::stamping::stamps::pass_if(checks.has_supported_addresses),
         ),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value(
             "receiver-ticket-expected",
-            super::super::stamps::pass_if(checks.has_expected_ticket_binding),
+            super::super::stamping::stamps::pass_if(checks.has_expected_ticket_binding),
         ),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value(
             "operation-id-bound",
-            super::super::stamps::fail_if(checks.has_operation_mismatch),
+            super::super::stamping::stamps::fail_if(checks.has_operation_mismatch),
         ),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value(
             "sender-state-root-evidence",
-            super::super::stamps::pass_if(checks.has_state_root_evidence),
+            super::super::stamping::stamps::pass_if(checks.has_state_root_evidence),
         ),
-        super::super::stamps::receipt_check_value(
+        super::super::stamping::stamps::receipt_check_value(
             "join-or-publish-succeeded",
-            super::super::stamps::pass_if(checks.has_transport_success),
+            super::super::stamping::stamps::pass_if(checks.has_transport_success),
         ),
-        super::super::stamps::receipt_check_value("canonical-envelope-ref", "pass"),
-        super::super::stamps::receipt_check_value("live-iroh-gossip", "pass"),
-        super::super::stamps::receipt_check_value("live-profile-is-not-authority", "pass"),
-        super::super::stamps::receipt_check_value("transport-is-not-authority", "pass"),
-        super::super::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
+        super::super::stamping::stamps::receipt_check_value("canonical-envelope-ref", "pass"),
+        super::super::stamping::stamps::receipt_check_value("live-iroh-gossip", "pass"),
+        super::super::stamping::stamps::receipt_check_value("live-profile-is-not-authority", "pass"),
+        super::super::stamping::stamps::receipt_check_value("transport-is-not-authority", "pass"),
+        super::super::stamping::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
     ])
 }
 
 pub(in super::super) fn live_send_receipt_value(
     input: &LiveSendReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let checks = live_send_receipt_checks(input);
     Ok(crate::codec::record("node-control-live-send-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("transport", vec![crate::codec::string(
-            super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+            super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
         )]),
         crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
         crate::codec::record("from-peer", vec![crate::codec::string(input.from_peer)]),
@@ -118,15 +135,18 @@ pub(in super::super) fn live_send_receipt_value(
             input.ticket.address_refs.iter().map(crate::codec::string).collect(),
         )]),
         crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
-        crate::codec::record("transport-receipt", vec![super::super::fields::optional_string(
+        crate::codec::record("transport-receipt", vec![super::super::records::fields::optional_string(
             input.transport_receipt_ref,
         )]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
         crate::codec::record("checks", vec![live_send_check_sequence(&checks)]),
-        super::super::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
-        super::super::tuning::live_effective_transport_record(
+        super::super::preflight::tuning::live_profile_ref_records(
+            input.topology_profile_ref,
+            input.transport_profile_ref,
+        ),
+        super::super::preflight::tuning::live_effective_transport_record(
             input.effective_max_attempts,
             input.effective_join_timeout_ms,
         ),
@@ -136,14 +156,14 @@ pub(in super::super) fn live_send_receipt_value(
 pub(in super::super) fn live_send_retry_receipt_value(
     input: &LiveSendRetryReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-live-send-retry-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("attempt", vec![crate::codec::string(input.attempt.to_string())]),
         crate::codec::record("max-attempts", vec![crate::codec::string(input.max_attempts.to_string())]),
         crate::codec::record("transport", vec![crate::codec::string(
-            super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+            super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
         )]),
         crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
         crate::codec::record("from-peer", vec![crate::codec::string(input.from_peer)]),
@@ -176,7 +196,7 @@ pub(in super::super) fn live_send_duplicate_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
         crate::codec::record("transport", vec![crate::codec::string(
-            super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+            super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
         )]),
         crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
         crate::codec::record("from-peer", vec![crate::codec::string(input.from_peer)]),

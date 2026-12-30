@@ -1,12 +1,12 @@
 //! Expected-binding diagnostics and live ticket scope evaluation.
 
 pub(in super::super) fn live_ticket_expected_diagnostics(
-    input: &super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
-    ticket: &super::super::entitlements::ControlLiveTicket,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
+    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
 ) -> Vec<String> {
-    super::super::importing::live_ticket_import_diagnostics(
-        &super::super::offers::ControlLiveTicketImportInput {
+    super::super::access::importing::live_ticket_import_diagnostics(
+        &super::super::vocabulary::offers::ControlLiveTicketImportInput {
             state_root: std::path::Path::new("."),
             ticket_value: &ticket.value,
             peer_admission_value: Some(&admission.value),
@@ -24,11 +24,11 @@ pub(in super::super) fn live_ticket_expected_diagnostics(
 const LIVE_TICKET_SCOPE_DIAGNOSTIC_CAPACITY: usize = 8;
 
 pub(in super::super) fn authority_grant_expected_diagnostics(
-    input: &super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
-    authority: &super::super::entitlements::ControlAuthorityGrant,
+    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
-    super::super::importing::authority_grant_import_diagnostics(
-        &super::super::offers::ControlAuthorityGrantImportInput {
+    super::super::access::importing::authority_grant_import_diagnostics(
+        &super::super::vocabulary::offers::ControlAuthorityGrantImportInput {
             state_root: std::path::Path::new("."),
             grant_value: &authority.value,
             expected_peer: input.expected_peer,
@@ -43,8 +43,8 @@ pub(in super::super) fn authority_grant_expected_diagnostics(
 }
 
 pub fn evaluate_live_ticket_scope(
-    input: super::super::entitlements::LiveTicketScopeInput<'_>,
-) -> super::super::entitlements::LiveTicketScopeDecision {
+    input: super::super::access::entitlements::LiveTicketScopeInput<'_>,
+) -> super::super::access::entitlements::LiveTicketScopeDecision {
     let mut diagnostics = Vec::with_capacity(LIVE_TICKET_SCOPE_DIAGNOSTIC_CAPACITY);
     if let Some(expected) = input.expected_node
         && input.ticket.node_id != expected
@@ -82,15 +82,15 @@ pub fn evaluate_live_ticket_scope(
             .push(format!("node control live ticket import missing peer admission for expected peer {expected}"));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    super::super::entitlements::LiveTicketScopeDecision {
+    super::super::access::entitlements::LiveTicketScopeDecision {
         decision: decision.to_string(),
         diagnostics,
     }
 }
 
 fn live_ticket_admission_scope_diagnostics(
-    input: super::super::entitlements::LiveTicketScopeInput<'_>,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
+    input: super::super::access::entitlements::LiveTicketScopeInput<'_>,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(LIVE_TICKET_SCOPE_DIAGNOSTIC_CAPACITY);
     if admission.decision != "pass" {

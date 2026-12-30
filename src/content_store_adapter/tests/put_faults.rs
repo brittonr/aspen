@@ -5,8 +5,8 @@ use super::*;
 #[test]
 fn simulated_put_classifies_throttle_torn_put_and_multipart_abort() {
     let (workspace, _root, manifest) = fixture("content-adapter-simulation-put");
-    let simulation_profile = profile(ContentAdapterClass::DeterministicSimulation);
-    let command = command(&simulation_profile, &manifest, ContentOperation::Put, None);
+    let simulation_profile = super::core::test_profile(ContentAdapterClass::DeterministicSimulation);
+    let command = super::core::test_command(&simulation_profile, &manifest, ContentOperation::Put, None);
     let chunks = fixture_chunks(&manifest);
     let input = SimulatedStreamInput {
         profile: &simulation_profile,

@@ -2,20 +2,6 @@
 //! `/iroh-gossip/1`, Ed25519 signed digest anti-entropy, and C1 `EncryptedSignedHintLookup`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use std::collections::BTreeMap;
-use std::time::Instant;
-
-use molten_dataspace_core::federated::AntiEntropyApplyReport;
-use molten_dataspace_core::federated::FacetCleanupInput;
-use molten_dataspace_core::federated::FacetCleanupReport;
-use molten_dataspace_core::federated::FacetHandoffReport;
-use molten_dataspace_core::federated::FederatedAssertion;
-use molten_dataspace_core::federated::FederatedDataspaceState;
-use molten_dataspace_core::federated::FederatedInterestPolicy;
-use molten_dataspace_core::federated::FederatedNamespaceGrant;
-use molten_dataspace_core::federated::FederatedNotification;
-use molten_dataspace_core::federated::FederatedObserver;
-
 use super::frame::*;
 use super::gossip::*;
 use super::hints::*;
@@ -23,12 +9,12 @@ use super::hints::*;
 /// High-level output emitted when [`FederatedDataspaceShell`] processes a frame or lifecycle event.
 #[derive(Debug, Clone)]
 pub enum FederatedShellAction {
-    Notifications(Vec<FederatedNotification>),
+    Notifications(Vec<molten_dataspace_core::federated::FederatedNotification>),
     AntiEntropyReply {
         to_node: String,
         frame: Box<FederatedGossipFrame>,
     },
-    AntiEntropyApplied(AntiEntropyApplyReport),
+    AntiEntropyApplied(molten_dataspace_core::federated::AntiEntropyApplyReport),
 }
 
 /// Live federated dataspace shell combining pure `molten-dataspace-core` state, Aspen-scoped
@@ -37,10 +23,10 @@ pub enum FederatedShellAction {
 pub struct FederatedDataspaceShell {
     pub(super) local_node_id: String,
     pub(super) signing_key: iroh::SecretKey,
-    pub(super) state: FederatedDataspaceState,
+    pub(super) state: molten_dataspace_core::federated::FederatedDataspaceState,
     pub(super) gossip: AspenGossipDriver,
-    pub(super) grants: BTreeMap<String, FederatedNamespaceGrant>,
-    pub(super) peer_keys: BTreeMap<String, iroh::PublicKey>,
+    pub(super) grants: std::collections::BTreeMap<String, molten_dataspace_core::federated::FederatedNamespaceGrant>,
+    pub(super) peer_keys: std::collections::BTreeMap<String, iroh::PublicKey>,
     pub(super) hint_vault: Option<ScopedHintVault>,
 }
 
@@ -57,18 +43,18 @@ impl FederatedDataspaceShell {
     pub fn new(
         local_node_id: impl Into<String>,
         signing_key: iroh::SecretKey,
-        interest_policy: FederatedInterestPolicy,
+        interest_policy: molten_dataspace_core::federated::FederatedInterestPolicy,
     ) -> Self {
         let local_node_id = local_node_id.into();
         let peer_key = peer_key_for_node(&local_node_id);
-        let mut peer_keys = BTreeMap::new();
+        let mut peer_keys = std::collections::BTreeMap::new();
         peer_keys.insert(local_node_id.clone(), signing_key.public());
         Self {
             local_node_id,
             signing_key,
-            state: FederatedDataspaceState::with_interest_policy(interest_policy),
+            state: molten_dataspace_core::federated::FederatedDataspaceState::with_interest_policy(interest_policy),
             gossip: AspenGossipDriver::new(peer_key),
-            grants: BTreeMap::new(),
+            grants: std::collections::BTreeMap::new(),
             peer_keys,
             hint_vault: None,
         }
@@ -82,7 +68,7 @@ impl FederatedDataspaceShell {
         self.signing_key.public()
     }
 
-    pub fn state(&self) -> &FederatedDataspaceState {
+    pub fn state(&self) -> &molten_dataspace_core::federated::FederatedDataspaceState {
         &self.state
     }
 
@@ -106,7 +92,7 @@ impl FederatedDataspaceShell {
         self.peer_keys.insert(peer_node.into(), public_key);
     }
 
-    pub fn admit_peer_grant(&mut self, grant: FederatedNamespaceGrant) {
+    pub fn admit_peer_grant(&mut self, grant: molten_dataspace_core::federated::FederatedNamespaceGrant) {
         self.grants.insert(grant.peer_node.clone(), grant);
     }
 
@@ -114,8 +100,8 @@ impl FederatedDataspaceShell {
     /// if the peer lacks a grant, is outside namespace scope, or exceeds pattern/quota bounds.
     pub fn subscribe_authorized(
         &mut self,
-        observer: FederatedObserver,
-    ) -> Result<Vec<FederatedNotification>, FederatedShellError> {
+        observer: molten_dataspace_core::federated::FederatedObserver,
+    ) -> Result<Vec<molten_dataspace_core::federated::FederatedNotification>, FederatedShellError> {
         let grant = self
             .grants
             .get(&observer.observer_node)
@@ -130,9 +116,12 @@ impl FederatedDataspaceShell {
     /// `/iroh-gossip/1`.
     pub fn assert_and_broadcast(
         &mut self,
-        assertion: FederatedAssertion,
-        now: Instant,
-    ) -> Result<(Vec<FederatedNotification>, Vec<GossipOutboundAction>), FederatedShellError> {
+        assertion: molten_dataspace_core::federated::FederatedAssertion,
+        now: std::time::Instant,
+    ) -> Result<
+        (Vec<molten_dataspace_core::federated::FederatedNotification>, Vec<GossipOutboundAction>),
+        FederatedShellError,
+    > {
         let grant = self
             .grants
             .get(&assertion.origin_node)
@@ -148,7 +137,10 @@ impl FederatedDataspaceShell {
 
     /// Atomically retracts every assertion owned by `(origin_node, facet_id)` in one deterministic
     /// `RuntimeTurnCause::Cleanup` turn, leaving sibling facets intact.
-    pub fn cleanup_facet(&mut self, input: FacetCleanupInput) -> Result<FacetCleanupReport, FederatedShellError> {
+    pub fn cleanup_facet(
+        &mut self,
+        input: molten_dataspace_core::federated::FacetCleanupInput,
+    ) -> Result<molten_dataspace_core::federated::FacetCleanupReport, FederatedShellError> {
         Ok(self.state.apply_facet_cleanup(input)?)
     }
 
@@ -157,8 +149,9 @@ impl FederatedDataspaceShell {
     pub fn revoke_peer_facet_and_broadcast(
         &mut self,
         revocation: PeerFacetRevocation<'_>,
-        now: Instant,
-    ) -> Result<(FacetCleanupReport, Vec<GossipOutboundAction>), FederatedShellError> {
+        now: std::time::Instant,
+    ) -> Result<(molten_dataspace_core::federated::FacetCleanupReport, Vec<GossipOutboundAction>), FederatedShellError>
+    {
         let PeerFacetRevocation {
             origin_node,
             facet_id,
@@ -168,15 +161,17 @@ impl FederatedDataspaceShell {
         } = revocation;
         self.grants.remove(origin_node);
         let tick = self.state.logical_tick();
-        let report = self.state.apply_facet_cleanup(FacetCleanupInput::AuthorityRevoked {
-            origin_node: origin_node.to_owned(),
-            facet_id: facet_id.to_owned(),
-            revocation_epoch,
-            capability_id: capability_id.clone(),
-            revoked_by_node: self.local_node_id.clone(),
-            revoked_at_tick: tick,
-            reason: reason.to_owned(),
-        })?;
+        let report =
+            self.state
+                .apply_facet_cleanup(molten_dataspace_core::federated::FacetCleanupInput::AuthorityRevoked {
+                    origin_node: origin_node.to_owned(),
+                    facet_id: facet_id.to_owned(),
+                    revocation_epoch,
+                    capability_id: capability_id.clone(),
+                    revoked_by_node: self.local_node_id.clone(),
+                    revoked_at_tick: tick,
+                    reason: reason.to_owned(),
+                })?;
         const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
         let mut gossip_actions = Vec::with_capacity(self.state.tombstones().len());
         for tombstone in self.state.tombstones().values() {
@@ -210,9 +205,10 @@ impl FederatedDataspaceShell {
         origin_node: &str,
         facet_id: &str,
         new_generation: u64,
-        replacements: Vec<FederatedAssertion>,
-        now: Instant,
-    ) -> Result<(FacetHandoffReport, Vec<GossipOutboundAction>), FederatedShellError> {
+        replacements: Vec<molten_dataspace_core::federated::FederatedAssertion>,
+        now: std::time::Instant,
+    ) -> Result<(molten_dataspace_core::federated::FacetHandoffReport, Vec<GossipOutboundAction>), FederatedShellError>
+    {
         let grant = self
             .grants
             .get(origin_node)

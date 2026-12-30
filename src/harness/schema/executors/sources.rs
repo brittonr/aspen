@@ -13,7 +13,7 @@ pub(in super::super) fn steel_review_receipt_value(
                 .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
                 .collect::<Vec<_>>(),
         )]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "source-ref-binding",
             "reviewed-callable",
             "allowed-hostcall-contract",
@@ -40,7 +40,7 @@ pub(in super::super) fn adapter_preflight_receipt_value(
                 .collect::<Vec<_>>(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "manifest-ref-binding",
             "permission-binding",
             "deterministic-transcript",
@@ -70,7 +70,7 @@ pub(in super::super) fn remote_proxy_preflight_receipt_value(
                 .collect::<Vec<_>>(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "peer-identity-binding",
             "endpoint-contract-binding",
             "verified-transcript",

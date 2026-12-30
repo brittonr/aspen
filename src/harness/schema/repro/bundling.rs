@@ -6,7 +6,7 @@ pub fn repro_bundle_value_with_command(
     report_value: &preserves::IOValue,
     command: &[String],
 ) -> crate::failures::Result<preserves::IOValue> {
-    let report = super::super::reading::parse_report(report_value)?;
+    let report = super::super::trace::reading::parse_report(report_value)?;
     Ok(crate::codec::record("harness-repro-bundle-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("report")]),
@@ -18,15 +18,15 @@ pub fn repro_bundle_value_with_command(
             &["molten", "test", "report", "show", "report.preserves"][..],
             &["molten", "test", "gate", "check", "refs.preserves"][..],
         ]),
-        super::super::manifest::report_artifact_refs_value(&report, None, None)?,
+        super::super::repro::manifest::report_artifact_refs_value(&report, None, None)?,
         crate::codec::string(&report.report_ref),
         crate::codec::string(&report.suite_ref),
         crate::codec::string(&report.initial_state_hash),
         crate::codec::string(&report.final_state_hash),
         crate::codec::string(&report.replay_status),
         crate::codec::string(&report.profile),
-        super::super::roster::actor_registry_value(&report.actors),
-        super::super::tape::effect_log_value(&report.effect_log),
+        super::super::preflight::roster::actor_registry_value(&report.actors),
+        super::super::trace::tape::effect_log_value(&report.effect_log),
         report.suite_value,
         report_value.clone(),
     ]))
@@ -37,14 +37,14 @@ pub fn sealed_repro_bundle_value_with_command_and_receipt(
     command: &[String],
     receipt_value: &preserves::IOValue,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let report = super::super::reading::parse_report(report_value)?;
+    let report = super::super::trace::reading::parse_report(report_value)?;
     let gate_receipt_ref = crate::codec::canonical_hash(receipt_value)?;
-    let redaction_policy = super::super::disclosure::redaction_policy_value();
+    let redaction_policy = super::super::redaction::disclosure::redaction_policy_value();
     let redaction_policy_ref = crate::codec::canonical_hash(&redaction_policy)?;
-    let redaction_gate = super::super::disclosure::redaction_gate_value(report_value, &report)?;
+    let redaction_gate = super::super::redaction::disclosure::redaction_gate_value(report_value, &report)?;
     let redaction_gate_ref = crate::codec::canonical_hash(&redaction_gate)?;
-    let seal = super::super::sealing::repro_seal_value(&report, &gate_receipt_ref);
-    let sealed_checks = super::super::sealing::sealed_repro_checks_value();
+    let seal = super::super::repro::sealing::repro_seal_value(&report, &gate_receipt_ref);
+    let sealed_checks = super::super::repro::sealing::sealed_repro_checks_value();
     Ok(crate::codec::record("harness-repro-bundle-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("report")]),
@@ -56,7 +56,7 @@ pub fn sealed_repro_bundle_value_with_command_and_receipt(
             &["molten", "test", "report", "show", "report.preserves"][..],
             &["molten", "test", "gate", "check", "refs.preserves"][..],
         ]),
-        super::super::manifest::report_artifact_refs_value(
+        super::super::repro::manifest::report_artifact_refs_value(
             &report,
             Some(&gate_receipt_ref),
             Some((&redaction_policy_ref, &redaction_gate_ref)),
@@ -67,8 +67,8 @@ pub fn sealed_repro_bundle_value_with_command_and_receipt(
         crate::codec::string(&report.final_state_hash),
         crate::codec::string(&report.replay_status),
         crate::codec::string(&report.profile),
-        super::super::roster::actor_registry_value(&report.actors),
-        super::super::tape::effect_log_value(&report.effect_log),
+        super::super::preflight::roster::actor_registry_value(&report.actors),
+        super::super::trace::tape::effect_log_value(&report.effect_log),
         report.suite_value,
         report_value.clone(),
         redaction_policy,
@@ -89,34 +89,33 @@ pub fn profiled_repro_bundle_value_with_command(
             "deny-sensitive repro export must use sealed pass bundle construction",
         ));
     }
-    let source_report = super::super::reading::parse_report(report_value)?;
-    let policy_value = super::super::disclosure::redaction_policy_value();
+    let source_report = super::super::trace::reading::parse_report(report_value)?;
+    let policy_value = super::super::redaction::disclosure::redaction_policy_value();
     let policy_ref = crate::codec::canonical_hash(&policy_value)?;
-    let transform =
-        super::super::masking::redacted_report_for_profile(report_value, &source_report, profile, &policy_ref)?;
-    let output_report = super::super::reading::parse_report(&transform.report_value)?;
-    let export_profile_value = super::super::audience::repro_export_profile_value(profile);
+    let transform = super::super::redaction::masking::redacted_report_for_profile(
+        report_value,
+        &source_report,
+        profile,
+        &policy_ref,
+    )?;
+    let output_report = super::super::trace::reading::parse_report(&transform.report_value)?;
+    let export_profile_value = super::super::redaction::audience::repro_export_profile_value(profile);
     let export_profile_ref = crate::codec::canonical_hash(&export_profile_value)?;
-    let mut artifact_refs = super::super::manifest::report_artifact_refs(&output_report, None, None)?;
-    artifact_refs.push(("source-report".to_string(), source_report.report_ref.clone()));
-    artifact_refs.push(("source-suite".to_string(), source_report.suite_ref.clone()));
-    artifact_refs.push(("redaction-policy".to_string(), policy_ref.clone()));
-    artifact_refs.push(("export-profile".to_string(), export_profile_ref));
-    artifact_refs.push(("redaction-transform-manifest".to_string(), transform.manifest_ref.clone()));
-    artifact_refs.push(("redaction-transform".to_string(), transform.receipt_ref.clone()));
-    let private_profile_value = if profile == super::super::model::ReproExportProfile::EncryptedPrivate {
-        let value = crate::vault::private_bundle_profile_value(&crate::vault::PrivateBundleProfileInput {
-            profile_ref: crate::codec::canonical_hash(&export_profile_value)?,
-            encrypted_refs: transform.encrypted_refs.clone(),
-            reveal_receipt_refs: Vec::new(),
-            transform_receipt_ref: transform.receipt_ref.clone(),
-            is_gate_preserving: false,
-        })?;
-        artifact_refs.push(("private-bundle-profile".to_string(), crate::codec::canonical_hash(&value)?));
-        Some(value)
-    } else {
-        None
-    };
+    let mut artifact_refs = super::super::repro::manifest::report_artifact_refs(&output_report, None, None)?;
+    artifact_refs.extend([
+        ("source-report".to_string(), source_report.report_ref.clone()),
+        ("source-suite".to_string(), source_report.suite_ref.clone()),
+        ("redaction-policy".to_string(), policy_ref.clone()),
+        ("export-profile".to_string(), export_profile_ref),
+        ("redaction-transform-manifest".to_string(), transform.manifest_ref.clone()),
+        ("redaction-transform".to_string(), transform.receipt_ref.clone()),
+    ]);
+    let private_profile_value = private_bundle_profile_if_encrypted(profile, &export_profile_value, &transform)?.map(
+        |(value, profile_hash)| {
+            artifact_refs.push(("private-bundle-profile".to_string(), profile_hash));
+            value
+        },
+    );
     let mut fields = vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("report")]),
@@ -137,8 +136,8 @@ pub fn profiled_repro_bundle_value_with_command(
         crate::codec::string(&output_report.replay_status),
         crate::codec::string(&output_report.profile),
         export_profile_value,
-        super::super::roster::actor_registry_value(&output_report.actors),
-        super::super::tape::effect_log_value(&output_report.effect_log),
+        super::super::preflight::roster::actor_registry_value(&output_report.actors),
+        super::super::trace::tape::effect_log_value(&output_report.effect_log),
         output_report.suite_value,
         transform.report_value,
         policy_value,
@@ -148,8 +147,27 @@ pub fn profiled_repro_bundle_value_with_command(
     if let Some(private_profile_value) = private_profile_value {
         fields.push(private_profile_value);
     }
-    fields.push(super::super::audience::profiled_repro_checks_value(profile));
+    fields.push(super::super::redaction::audience::profiled_repro_checks_value(profile));
     Ok(crate::codec::record("harness-repro-bundle-v1", fields))
+}
+
+fn private_bundle_profile_if_encrypted(
+    profile: super::super::model::ReproExportProfile,
+    export_profile_value: &preserves::IOValue,
+    transform: &super::super::redaction::masking::ProfiledTransformOutput,
+) -> crate::failures::Result<Option<(preserves::IOValue, String)>> {
+    if profile != super::super::model::ReproExportProfile::EncryptedPrivate {
+        return Ok(None);
+    }
+    let value = crate::vault::private_bundle_profile_value(&crate::vault::PrivateBundleProfileInput {
+        profile_ref: crate::codec::canonical_hash(export_profile_value)?,
+        encrypted_refs: transform.encrypted_refs.clone(),
+        reveal_receipt_refs: Vec::new(),
+        transform_receipt_ref: transform.receipt_ref.clone(),
+        is_gate_preserving: false,
+    })?;
+    let profile_hash = crate::codec::canonical_hash(&value)?;
+    Ok(Some((value, profile_hash)))
 }
 
 pub fn failure_repro_bundle_value(failure_value: &preserves::IOValue) -> crate::failures::Result<preserves::IOValue> {
@@ -160,7 +178,7 @@ pub fn failure_repro_bundle_value_with_command(
     failure_value: &preserves::IOValue,
     command: &[String],
 ) -> crate::failures::Result<preserves::IOValue> {
-    let failure = super::super::outcome::parse_failure(failure_value)?;
+    let failure = super::super::trace::outcome::parse_failure(failure_value)?;
     Ok(crate::codec::record("harness-repro-bundle-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("failure")]),

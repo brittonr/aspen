@@ -215,7 +215,7 @@ fn construction_modules<'a>(
         author_bytes = checked_count_sum(
             author_bytes,
             module.source.len(),
-            MAX_JOB_AUTHORING_BYTES,
+            super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
             "construction source closure",
         )?;
         modules.push(nickel_eval::captured::Module {
@@ -249,7 +249,7 @@ fn construction_evaluation_limits() -> nickel_eval::captured::Limits {
         module_count: JOB_CONSTRUCTION_MAX_AUTHOR_MODULES + JOB_CONSTRUCTION_SHIPPED_MODULES,
         name_depth: JOB_CONSTRUCTION_NAME_DEPTH,
         resolution_edges: JOB_CONSTRUCTION_RESOLUTION_EDGES,
-        output_bytes: MAX_JOB_AUTHORING_BYTES,
+        output_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
         response_bytes: JOB_CONSTRUCTION_RESPONSE_BYTES,
         memory_bytes: JOB_CONSTRUCTION_MEMORY_BYTES,
         execution_millis: JOB_CONSTRUCTION_EXECUTION_MILLIS,
@@ -259,7 +259,7 @@ fn construction_evaluation_limits() -> nickel_eval::captured::Limits {
 /// Choregraph's native ceilings, narrowed to the selected-sequence runtime bounds.
 fn construction_graph_limits() -> choregraph_nickel::construction::model::profile::Limits {
     choregraph_nickel::construction::model::profile::Limits {
-        max_candidate_bytes: MAX_JOB_AUTHORING_BYTES,
+        max_candidate_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
         max_nodes: MAX_JOB_NODES,
         max_ports: JOB_CONSTRUCTION_MAX_PORTS,
         max_edges: MAX_JOB_EDGES,
@@ -268,8 +268,8 @@ fn construction_graph_limits() -> choregraph_nickel::construction::model::profil
         max_depth: JOB_CONSTRUCTION_MAX_DEPTH,
         max_boundaries: JOB_CONSTRUCTION_MAX_BOUNDARIES,
         max_identifier_bytes: JOB_CONSTRUCTION_MAX_IDENTIFIER_BYTES,
-        max_origin_bytes: MAX_JOB_AUTHORING_BYTES,
-        max_parameter_bytes: MAX_JOB_AUTHORING_BYTES,
+        max_origin_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+        max_parameter_bytes: super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
         max_output_bytes: JOB_CONSTRUCTION_MAX_OUTPUT_BYTES,
     }
 }

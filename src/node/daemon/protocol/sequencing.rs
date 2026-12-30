@@ -1,9 +1,10 @@
 //! Pure live workflow lifecycle ordering evaluation.
 
 pub fn evaluate_live_workflow_lifecycle(
-    input: super::super::entitlements::LiveWorkflowLifecycleInput<'_>,
-) -> super::super::entitlements::LiveWorkflowLifecycleDecision {
-    let mut diagnostics = Vec::with_capacity(super::super::settings::LIVE_WORKFLOW_LIFECYCLE_DIAGNOSTIC_CAPACITY);
+    input: super::super::access::entitlements::LiveWorkflowLifecycleInput<'_>,
+) -> super::super::access::entitlements::LiveWorkflowLifecycleDecision {
+    let mut diagnostics =
+        Vec::with_capacity(super::super::vocabulary::settings::LIVE_WORKFLOW_LIFECYCLE_DIAGNOSTIC_CAPACITY);
     live_workflow_required_steps(&input, &mut diagnostics);
     live_workflow_step_decisions(&input, &mut diagnostics);
     live_workflow_ordered_links(&input, &mut diagnostics);
@@ -11,14 +12,14 @@ pub fn evaluate_live_workflow_lifecycle(
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    super::super::entitlements::LiveWorkflowLifecycleDecision {
+    super::super::access::entitlements::LiveWorkflowLifecycleDecision {
         decision: decision.to_string(),
         diagnostics,
     }
 }
 
 fn live_workflow_required_steps(
-    input: &super::super::entitlements::LiveWorkflowLifecycleInput<'_>,
+    input: &super::super::access::entitlements::LiveWorkflowLifecycleInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) {
     if input.bundle.is_none() {
@@ -42,7 +43,7 @@ fn live_workflow_required_steps(
 }
 
 fn live_workflow_step_decisions(
-    input: &super::super::entitlements::LiveWorkflowLifecycleInput<'_>,
+    input: &super::super::access::entitlements::LiveWorkflowLifecycleInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) {
     if let Some(gate) = input.gate
@@ -86,7 +87,7 @@ fn live_workflow_step_decisions(
 }
 
 fn live_workflow_ordered_links(
-    input: &super::super::entitlements::LiveWorkflowLifecycleInput<'_>,
+    input: &super::super::access::entitlements::LiveWorkflowLifecycleInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) {
     if let (Some(bundle), Some(gate)) = (input.bundle, input.gate)
@@ -157,7 +158,7 @@ fn live_workflow_ordered_links(
 }
 
 fn live_workflow_expected_refs(
-    input: &super::super::entitlements::LiveWorkflowLifecycleInput<'_>,
+    input: &super::super::access::entitlements::LiveWorkflowLifecycleInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) {
     live_workflow_note_expected(

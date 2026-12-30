@@ -7,15 +7,15 @@ type Mechanism = crate::live_reliability::fault::Mechanism;
 type View = Option<(u64, Option<String>)>;
 
 fn restart_of_leader() -> super::super::config::Admitted {
-    let fault = super::super::testsupport::fault(
+    let fault = super::super::admission::testsupport::fault(
         Mechanism::ProcessRestart {
-            endpoint: super::super::testsupport::endpoints()[0].clone(),
+            endpoint: super::super::admission::testsupport::endpoints()[0].clone(),
             down_ms: 500,
             snapshot_catch_up: false,
         },
         10_000,
     );
-    super::super::testsupport::admitted(super::super::drivertests::workload(fault))
+    super::super::admission::testsupport::admitted(super::super::execution::drivertests::workload(fault))
 }
 
 /// Every endpoint's probe view and the driver's agreement over `cohort`.
@@ -23,7 +23,7 @@ fn views(
     admitted: &super::super::config::Admitted,
     cohort: &super::super::simulated::Cohort,
 ) -> (Vec<View>, Option<super::super::verify::Agreed>) {
-    let checker = super::super::testsupport::ValidChecker;
+    let checker = super::super::admission::testsupport::ValidChecker;
     let ports = super::super::ports::Bindings {
         remote: cohort,
         client: cohort,
@@ -49,13 +49,15 @@ fn lifecycle_times(history: &serde_json::Value, phase: &str) -> Vec<u64> {
 #[test]
 fn an_agreed_term_without_a_known_leader_never_becomes_ready() {
     let admitted = restart_of_leader();
-    let leader = super::super::testsupport::node("172.16.0.10");
-    let cohort =
-        super::super::simulated::Cohort::new(&admitted.config, Some(super::super::testsupport::readiness_hook()))
-            .with_election_ms(3_600_000);
+    let leader = super::super::admission::testsupport::node("172.16.0.10");
+    let cohort = super::super::simulated::Cohort::new(
+        &admitted.config,
+        Some(super::super::admission::testsupport::readiness_hook()),
+    )
+    .with_election_ms(3_600_000);
     let (before, agreed) = views(&admitted, &cohort);
     assert_eq!(agreed.map(|agreed| agreed.leader), Some(leader), "{before:?}");
-    let (outcome, _) = super::super::drivertests::drive_with(&admitted, &cohort, &cohort);
+    let (outcome, _) = super::super::execution::drivertests::drive_with(&admitted, &cohort, &cohort);
     let outcome = outcome.expect("driver completes");
     assert!(outcome.issues.contains(&"recovery-not-ready".to_owned()), "{:?}", outcome.issues);
     let (after, agreed) = views(&admitted, &cohort);
@@ -69,7 +71,7 @@ fn an_agreed_term_without_a_known_leader_never_becomes_ready() {
     let history: serde_json::Value = serde_json::from_slice(&outcome.campaign.history).expect("history");
     assert!(lifecycle_times(&history, "ready").is_empty());
     assert!(lifecycle_times(&history, "stable-membership").is_empty());
-    assert!(super::super::drivertests::import(&admitted, &outcome).is_err());
+    assert!(super::super::execution::drivertests::import(&admitted, &outcome).is_err());
 }
 
 fn agreed(term: u64, leader: &str) -> super::super::verify::Agreed {
@@ -106,13 +108,16 @@ fn an_agreed_leader_held_for_the_whole_window_becomes_ready() {
     assert!(streak.is_ready(3, window_ms * ns_per_ms, window_ms * ns_per_ms));
     let fault = |stable_membership_ms| crate::live_reliability::fault::Profile {
         stable_membership_ms,
-        ..super::super::testsupport::fault(Mechanism::NoFault, 10_000)
+        ..super::super::admission::testsupport::fault(Mechanism::NoFault, 10_000)
     };
     assert_eq!(super::super::verify::stable_window_ms(&fault(100)), window_ms);
     assert_eq!(super::super::verify::stable_window_ms(&fault(9_000)), 9_000);
     // A leader killed by the fault: ready waits for the election and then one whole window.
     let admitted = restart_of_leader();
-    let (outcome, _) = super::super::drivertests::drive(&admitted, Some(super::super::testsupport::readiness_hook()));
+    let (outcome, _) = super::super::execution::drivertests::drive(
+        &admitted,
+        Some(super::super::admission::testsupport::readiness_hook()),
+    );
     let outcome = outcome.expect("driver completes");
     assert_eq!(outcome.issues, Vec::<String>::new());
     let history: serde_json::Value = serde_json::from_slice(&outcome.campaign.history).expect("history");

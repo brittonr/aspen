@@ -4,7 +4,7 @@ impl super::Database<'_> {
         branch: &molten_core::world_head::WorldBranchId,
     ) -> molten_node_host::error::Result<molten_core::world_witness::RetainedWitnessState> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
-        let highest = read.open_table(super::WITNESS_HIGHEST).map_err(super::failure)?;
+        let highest = read.open_table(molten_world_head::store::WITNESS_HIGHEST).map_err(super::failure)?;
         if let Some(value) = redb::ReadableTable::get(&highest, branch.as_str()).map_err(super::failure)? {
             return Ok(molten_core::world_witness::RetainedWitnessState::Present(
                 super::super::records::parse_highest(value.value())?,
@@ -27,7 +27,7 @@ impl super::Database<'_> {
             return Ok(retained);
         }
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
-        let required = read.open_table(super::WITNESS_REQUIRED).map_err(super::failure)?;
+        let required = read.open_table(molten_world_head::store::WITNESS_REQUIRED).map_err(super::failure)?;
         Ok(if redb::ReadableTable::get(&required, branch.as_str()).map_err(super::failure)?.is_some() {
             molten_core::world_witness::RetainedWitnessState::Missing
         } else {
@@ -119,7 +119,7 @@ pub(super) fn retained_in_transaction(
     branch: &str,
     has_head: bool,
 ) -> molten_node_host::error::Result<molten_core::world_witness::RetainedWitnessState> {
-    let table = write.open_table(super::WITNESS_HIGHEST).map_err(super::failure)?;
+    let table = write.open_table(molten_world_head::store::WITNESS_HIGHEST).map_err(super::failure)?;
     Ok(match redb::ReadableTable::get(&table, branch).map_err(super::failure)? {
         Some(value) => molten_core::world_witness::RetainedWitnessState::Present(super::super::records::parse_highest(
             value.value(),

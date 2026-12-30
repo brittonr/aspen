@@ -8,7 +8,9 @@ fn redb_retirement_deduplicates_payloads_and_preserves_shared_kept_content() {
         let root = crate::test_support::process_workspace("fabric-durability-shared-retirement").expect("workspace");
         let live = profile(DurableAdapterKind::LiveRedb);
         let mut adapter = RedbDurableStateAdapter::open(&root, live.clone(), descriptor()).expect("open adapter");
-        adapter.append(&append_request(DurabilityLevel::MachineLoss)).expect("covered log record");
+        adapter
+            .append(&super::live::append_request(DurabilityLevel::MachineLoss))
+            .expect("covered log record");
         let snapshot_refs = ["first", "second", "other", "keep"]
             .map(|label| format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex()));
         let kept_bytes: &[u8] = if is_shared_kept {
@@ -23,11 +25,11 @@ fn redb_retirement_deduplicates_payloads_and_preserves_shared_kept_content() {
                 .create_snapshot(
                     &SnapshotRequest {
                         kind: SnapshotKind::Snapshot,
-                        generation: GENERATION,
+                        generation: super::live::GENERATION,
                         snapshot_ref: snapshot_ref.clone(),
                         content_ref: content_ref.clone(),
-                        ordered_state_ref: ORDERED_REF.to_string(),
-                        covered_log_sequence: Some(FIRST_SEQUENCE),
+                        ordered_state_ref: super::live::ORDERED_REF.to_string(),
+                        covered_log_sequence: Some(super::live::FIRST_SEQUENCE),
                         durability: DurabilityLevel::MachineLoss,
                     },
                     bytes,
@@ -36,14 +38,14 @@ fn redb_retirement_deduplicates_payloads_and_preserves_shared_kept_content() {
         }
         let kept_ref = snapshot_refs.last().expect("kept snapshot");
         let retired = adapter
-            .retire_superseded_snapshots(GENERATION, kept_ref, Some(AUTHORITY_REF))
+            .retire_superseded_snapshots(super::live::GENERATION, kept_ref, Some(super::live::AUTHORITY_REF))
             .expect("retire each unreferenced payload once");
         assert_eq!(retired.outcome, MutationOutcome::Durable);
         drop(adapter);
 
         let reopened = RedbDurableStateAdapter::open(&root, live, descriptor()).expect("reopen adapter");
         assert_eq!(reopened.state().snapshots.keys().collect::<Vec<_>>(), vec![kept_ref]);
-        let restored = reopened.restore_snapshot(kept_ref, GENERATION).expect("restore kept payload");
+        let restored = reopened.restore_snapshot(kept_ref, super::live::GENERATION).expect("restore kept payload");
         let kept_content_ref = content_refs.last().expect("kept content");
         assert_eq!(&restored.snapshot.content_ref, kept_content_ref);
         for content_ref in content_refs.iter().collect::<std::collections::BTreeSet<_>>() {

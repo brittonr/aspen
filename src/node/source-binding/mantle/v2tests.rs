@@ -3,39 +3,15 @@
 // r[verify molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]
 
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::OnceLock;
-
-use molten_authority_shell::noble_admit::CompiledTrustAnchor;
-use molten_authority_shell::noble_admit::PinnedTrustRootSet;
-use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA;
-use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
-use molten_authority_shell::noble_admit::SourceGateTrustClaims;
-use molten_authority_shell::noble_admit::SourceGateTrustSignInput;
-use molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set;
-use molten_authority_shell::noble_admit::build_pinned_trust_root_set_with_attested_stores;
-use molten_authority_shell::noble_admit::seal_source_gate_trust_envelope;
-use molten_authority_shell::noble_admit::sign_and_seal_source_gate_trust_envelope;
-use molten_authority_shell::noble_admit::sign_and_seal_store_anchor_attestation_envelope;
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
-
-use super::super::super::Measurement;
 use super::super::types::*;
-use super::admit_root_v2_with_generation_fallback;
-use super::admit_v2_envelope_with_fs;
-use super::generation_keyed_trust_filename;
-use super::generation_keyed_trust_v2_filename;
-use super::load_compiled_pinned_trust_root_set;
-use super::seal_mantle_trust_from_digests;
 
 const TEST_NIX_BIN_PATH: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-molten-v2-0.1.0/bin/molten";
 const TEST_NIX_CA_DIR: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-noble-fleet-tcb-v2-0.1.0";
 const TEST_BUNDLES: [&str; 2] = ["noble-core-v2.npkg", "noble-crypto-v2.npkg"];
 
 struct MappedV2Fs {
-    dirs: BTreeMap<PathBuf, PathBuf>,
-    bins: BTreeMap<PathBuf, PathBuf>,
+    dirs: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
+    bins: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
 }
 
 impl MantleFs for MappedV2Fs {
@@ -53,10 +29,10 @@ impl MantleFs for MappedV2Fs {
 
 struct V2Fixture {
     _workspace: crate::test_support::ProcessWorkspace,
-    root_path: PathBuf,
-    bin_file: PathBuf,
-    ca_dir: PathBuf,
-    pins_file: PathBuf,
+    root_path: std::path::PathBuf,
+    bin_file: std::path::PathBuf,
+    ca_dir: std::path::PathBuf,
+    pins_file: std::path::PathBuf,
     legacy_signing_key: ed25519_dalek::SigningKey,
     store_bin_path: String,
     store_ca_dir: String,
@@ -111,8 +87,14 @@ impl V2Fixture {
 
     fn fs(&self) -> MappedV2Fs {
         MappedV2Fs {
-            dirs: BTreeMap::from([(PathBuf::from(&self.store_ca_dir), self.ca_dir.clone())]),
-            bins: BTreeMap::from([(PathBuf::from(&self.store_bin_path), self.bin_file.clone())]),
+            dirs: std::collections::BTreeMap::from([(
+                std::path::PathBuf::from(&self.store_ca_dir),
+                self.ca_dir.clone(),
+            )]),
+            bins: std::collections::BTreeMap::from([(
+                std::path::PathBuf::from(&self.store_bin_path),
+                self.bin_file.clone(),
+            )]),
         }
     }
 
@@ -312,12 +294,13 @@ fn compiled_operator_key() -> ed25519_dalek::SigningKey {
     ed25519_dalek::SigningKey::from_bytes(&[0x51; 32])
 }
 
-fn compiled_operator_anchors() -> &'static [CompiledTrustAnchor] {
-    static PUBKEY: OnceLock<[u8; 32]> = OnceLock::new();
-    static ANCHORS: OnceLock<[CompiledTrustAnchor; 1]> = OnceLock::new();
+fn compiled_operator_anchors() -> &'static [molten_authority_shell::noble_admit::CompiledTrustAnchor] {
+    static PUBKEY: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+    static ANCHORS: std::sync::OnceLock<[molten_authority_shell::noble_admit::CompiledTrustAnchor; 1]> =
+        std::sync::OnceLock::new();
     ANCHORS.get_or_init(|| {
         let pk = PUBKEY.get_or_init(|| compiled_operator_key().verifying_key().to_bytes());
-        [CompiledTrustAnchor {
+        [molten_authority_shell::noble_admit::CompiledTrustAnchor {
             label: "daemon-test-compiled-tcb-root",
             ed25519_public_key: pk,
         }]
@@ -332,10 +315,12 @@ fn seal_v2_for_fixture(
 ) -> Result<Vec<u8>, String> {
     let pins_bytes = std::fs::read(&fixture.pins_file).map_err(|e| format!("{e}"))?;
     let pins_hash = blake3::hash(&pins_bytes);
-    let bin_hex = CanonicalBlake3Hex::parse_bare(bin_hash.to_hex().as_str()).map_err(|e| format!("{e}"))?;
-    let pins_hex = CanonicalBlake3Hex::parse_bare(pins_hash.to_hex().as_str()).map_err(|e| format!("{e}"))?;
-    let envelope = sign_and_seal_source_gate_trust_envelope(
-        SourceGateTrustSignInput {
+    let bin_hex = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(bin_hash.to_hex().as_str())
+        .map_err(|e| format!("{e}"))?;
+    let pins_hex = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(pins_hash.to_hex().as_str())
+        .map_err(|e| format!("{e}"))?;
+    let envelope = molten_authority_shell::noble_admit::sign_and_seal_source_gate_trust_envelope(
+        molten_authority_shell::noble_admit::SourceGateTrustSignInput {
             host: "aspen-daemon-v2",
             molten_bin_path: bin_path,
             molten_bin_blake3: bin_hex,
@@ -354,8 +339,9 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
     let operator_key = compiled_operator_key();
     let attacker_key = ed25519_dalek::SigningKey::from_bytes(&[0x9a; 32]);
     let child_store_key = ed25519_dalek::SigningKey::from_bytes(&[0x63; 32]);
-    let pinned_set: PinnedTrustRootSet =
-        build_compiled_pinned_trust_root_set(compiled_operator_anchors()).expect("compiled operator root set");
+    let pinned_set: molten_authority_shell::noble_admit::PinnedTrustRootSet =
+        molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set(compiled_operator_anchors())
+            .expect("compiled operator root set");
 
     let bin_bytes = std::fs::read(&fixture.bin_file).expect("read bin");
     let bin_hash = blake3::hash(&bin_bytes);
@@ -363,11 +349,19 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
     // 1. Positive: valid canonical Preserves v2 envelope signed by compiled operator root ADMITS.
     let valid_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &operator_key).expect("seal valid");
-    let accepted = admit_v2_envelope_with_fs(&valid_wire, Measurement::SelectedOutput, &pinned_set, &fixture.fs())
-        .expect("pinned compiled root must admit valid v2 envelope");
+    let accepted = super::admit_v2_envelope_with_fs(
+        &valid_wire,
+        super::super::super::Measurement::SelectedOutput,
+        &pinned_set,
+        &fixture.fs(),
+    )
+    .expect("pinned compiled root must admit valid v2 envelope");
     assert_eq!(accepted.binding_ref, crate::codec::content_ref_from_bytes(&valid_wire));
     let gate_text = crate::codec::to_text(&accepted.gate_value).expect("render gate");
-    assert!(gate_text.contains(SOURCE_GATE_TRUST_ENVELOPE_SCHEMA), "{gate_text}");
+    assert!(
+        gate_text.contains(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
+        "{gate_text}"
+    );
     assert!(gate_text.contains("<asymmetric_signature_verified #t>"), "{gate_text}");
     assert!(gate_text.contains("<legacy_json_fallback_used #f>"), "{gate_text}");
     assert!(gate_text.contains("<nld1_cic_replayed #f>"), "{gate_text}");
@@ -377,31 +371,48 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
     let proc_hash = super::super::super::measure::executing_hash().expect("executing hash");
     let proc_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, proc_hash, &operator_key).expect("seal proc");
-    admit_v2_envelope_with_fs(&proc_wire, Measurement::CurrentProcess, &pinned_set, &fixture.fs())
-        .expect("CurrentProcess measurement must admit valid v2 envelope");
+    super::admit_v2_envelope_with_fs(
+        &proc_wire,
+        super::super::super::Measurement::CurrentProcess,
+        &pinned_set,
+        &fixture.fs(),
+    )
+    .expect("CurrentProcess measurement must admit valid v2 envelope");
 
     // 3. Positive: attested-store child key delegated by compiled parent anchor ADMITS.
-    let delegation = sign_and_seal_store_anchor_attestation_envelope(
+    let delegation = molten_authority_shell::noble_admit::sign_and_seal_store_anchor_attestation_envelope(
         "daemon-attested-store-root",
         child_store_key.verifying_key().to_bytes(),
         &operator_key,
     )
     .expect("seal delegation");
-    let delegated_set =
-        build_pinned_trust_root_set_with_attested_stores(compiled_operator_anchors(), &[delegation.canonical_bytes()])
-            .expect("build delegated pinned set");
+    let delegated_set = molten_authority_shell::noble_admit::build_pinned_trust_root_set_with_attested_stores(
+        compiled_operator_anchors(),
+        &[delegation.canonical_bytes()],
+    )
+    .expect("build delegated pinned set");
     let child_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &child_store_key).expect("seal child");
-    admit_v2_envelope_with_fs(&child_wire, Measurement::SelectedOutput, &delegated_set, &fixture.fs())
-        .expect("attested-store delegated root must admit valid v2 envelope");
+    super::admit_v2_envelope_with_fs(
+        &child_wire,
+        super::super::super::Measurement::SelectedOutput,
+        &delegated_set,
+        &fixture.fs(),
+    )
+    .expect("attested-store delegated root must admit valid v2 envelope");
 
     // 4. Negative: self-signed attacker envelope carrying attacker's own valid pubkey + sig DENIES.
     let self_signed_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &attacker_key).expect("seal attacker");
     let self_signed_err = format!(
         "{:?}",
-        admit_v2_envelope_with_fs(&self_signed_wire, Measurement::SelectedOutput, &pinned_set, &fixture.fs())
-            .expect_err("self-signed attacker v2 envelope must deny fail-closed")
+        super::admit_v2_envelope_with_fs(
+            &self_signed_wire,
+            super::super::super::Measurement::SelectedOutput,
+            &pinned_set,
+            &fixture.fs()
+        )
+        .expect_err("self-signed attacker v2 envelope must deny fail-closed")
     );
     assert!(
         self_signed_err.contains("noble-admit-core admission denied"),
@@ -410,32 +421,48 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
 
     // 5. Negative: forged signature claiming operator pubkey but signed by attacker DENIES.
     let pins_bytes = std::fs::read(&fixture.pins_file).expect("read pins");
-    let mut forged_claims = SourceGateTrustClaims {
+    let mut forged_claims = molten_authority_shell::noble_admit::SourceGateTrustClaims {
         host: String::from("aspen-daemon-v2"),
         molten_bin_path: fixture.store_bin_path.clone(),
-        molten_bin_blake3: CanonicalBlake3Hex::parse_bare(bin_hash.to_hex().as_str()).expect("bin hex"),
+        molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(
+            bin_hash.to_hex().as_str(),
+        )
+        .expect("bin hex"),
         fleet_tcb_ca_dir: fixture.store_ca_dir.clone(),
-        fleet_tcb_pins_blake3: CanonicalBlake3Hex::parse_bare(blake3::hash(&pins_bytes).to_hex().as_str())
-            .expect("pins hex"),
+        fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(
+            blake3::hash(&pins_bytes).to_hex().as_str(),
+        )
+        .expect("pins hex"),
         claimed_signer_pubkey: operator_key.verifying_key().to_bytes(),
         signature: vec![0_u8; 64],
     };
     let forged_sig = ed25519_dalek::Signer::sign(&attacker_key, &forged_claims.canonical_signing_bytes());
     forged_claims.signature = forged_sig.to_bytes().to_vec();
-    let forged_env = seal_source_gate_trust_envelope(&forged_claims).expect("seal forged claims");
-    admit_v2_envelope_with_fs(forged_env.canonical_bytes(), Measurement::SelectedOutput, &pinned_set, &fixture.fs())
-        .expect_err("forged signature under pinned pubkey must deny fail-closed");
+    let forged_env = molten_authority_shell::noble_admit::seal_source_gate_trust_envelope(&forged_claims)
+        .expect("seal forged claims");
+    super::admit_v2_envelope_with_fs(
+        forged_env.canonical_bytes(),
+        super::super::super::Measurement::SelectedOutput,
+        &pinned_set,
+        &fixture.fs(),
+    )
+    .expect_err("forged signature under pinned pubkey must deny fail-closed");
 
     // 6. Negative: 1-bit wire tamper DENIES.
     let mut tampered_wire = valid_wire.clone();
     let tail = tampered_wire.len().saturating_sub(2);
     tampered_wire[tail] ^= 0x01;
-    admit_v2_envelope_with_fs(&tampered_wire, Measurement::SelectedOutput, &pinned_set, &fixture.fs())
-        .expect_err("1-bit wire tamper must deny fail-closed");
+    super::admit_v2_envelope_with_fs(
+        &tampered_wire,
+        super::super::super::Measurement::SelectedOutput,
+        &pinned_set,
+        &fixture.fs(),
+    )
+    .expect_err("1-bit wire tamper must deny fail-closed");
 
     // 7. Negative: raw legacy JSON fed into v2 admission DENIES fail-closed.
     let pins_hash = blake3::hash(&pins_bytes);
-    let legacy_trust = seal_mantle_trust_from_digests(
+    let legacy_trust = super::seal_mantle_trust_from_digests(
         &super::TrustDigestInputs {
             host: "aspen-daemon-v2",
             molten_bin_path: &fixture.store_bin_path,
@@ -447,11 +474,16 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
     )
     .expect("seal legacy");
     let legacy_json = serde_json::to_vec(&legacy_trust).expect("serialize legacy json");
-    admit_v2_envelope_with_fs(&legacy_json, Measurement::SelectedOutput, &pinned_set, &fixture.fs())
-        .expect_err("legacy JSON must deny in v2 admission");
+    super::admit_v2_envelope_with_fs(
+        &legacy_json,
+        super::super::super::Measurement::SelectedOutput,
+        &pinned_set,
+        &fixture.fs(),
+    )
+    .expect_err("legacy JSON must deny in v2 admission");
 
     // 8. Negative: empty production compiled anchor table fails closed honestly.
-    load_compiled_pinned_trust_root_set().expect_err("empty COMPILED_TCB_TRUST_ANCHORS must fail closed");
+    super::load_compiled_pinned_trust_root_set().expect_err("empty COMPILED_TCB_TRUST_ANCHORS must fail closed");
 }
 
 #[test]
@@ -459,7 +491,8 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     let fixture = V2Fixture::new("daemon-v2-rollback").expect("create fixture");
     let operator_key = compiled_operator_key();
     let pinned_set =
-        build_compiled_pinned_trust_root_set(compiled_operator_anchors()).expect("compiled operator root set");
+        molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set(compiled_operator_anchors())
+            .expect("compiled operator root set");
 
     let bin_gen_a = fixture.bin_file.with_file_name("molten-v2-gen-a");
     let bin_gen_b = fixture.bin_file.with_file_name("molten-v2-gen-b");
@@ -480,26 +513,28 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     let wire_a = seal_v2_for_fixture(&fixture, gen_a_path, hash_a, &operator_key).expect("seal A");
     let wire_b = seal_v2_for_fixture(&fixture, gen_b_path, hash_b, &operator_key).expect("seal B");
 
-    let gen_a_v2_file = generation_keyed_trust_v2_filename(hash_a);
-    let gen_b_v2_file = generation_keyed_trust_v2_filename(hash_b);
+    let gen_a_v2_file = super::generation_keyed_trust_v2_filename(hash_a);
+    let gen_b_v2_file = super::generation_keyed_trust_v2_filename(hash_b);
     assert_ne!(gen_a_v2_file, gen_b_v2_file);
-    std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE), &wire_b).expect("write primary v2");
+    std::fs::write(fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE), &wire_b)
+        .expect("write primary v2");
     std::fs::write(fixture.root_path.join(&gen_a_v2_file), &wire_a).expect("write companion A v2");
     std::fs::write(fixture.root_path.join(&gen_b_v2_file), &wire_b).expect("write companion B v2");
 
     let root = crate::node_state::DirectoryRoot::open(&fixture.root_path).expect("open root");
-    let dirs = BTreeMap::from([(PathBuf::from(&fixture.store_ca_dir), fixture.ca_dir.clone())]);
+    let dirs =
+        std::collections::BTreeMap::from([(std::path::PathBuf::from(&fixture.store_ca_dir), fixture.ca_dir.clone())]);
 
     // 1. Gen B admits directly via `source-gate-trust.v2.preserves`.
     let fs_b = MappedV2Fs {
         dirs: dirs.clone(),
-        bins: BTreeMap::from([(PathBuf::from(gen_b_path), bin_gen_b)]),
+        bins: std::collections::BTreeMap::from([(std::path::PathBuf::from(gen_b_path), bin_gen_b)]),
     };
-    let admitted_b = admit_root_v2_with_generation_fallback(
+    let admitted_b = super::admit_root_v2_with_generation_fallback(
         &root,
         &super::V2FallbackContext {
             current_bin_hash: Some(hash_b),
-            measurement: Measurement::SelectedOutput,
+            measurement: super::super::super::Measurement::SelectedOutput,
             pinned_roots: &pinned_set,
             legacy_rollback_keys: None,
         },
@@ -510,16 +545,16 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     // 2. Rolled back to Gen A: primary v2 fails binary mismatch, generation-keyed v2 admits.
     let fs_a = MappedV2Fs {
         dirs: dirs.clone(),
-        bins: BTreeMap::from([
-            (PathBuf::from(gen_b_path), bin_gen_a.clone()),
-            (PathBuf::from(gen_a_path), bin_gen_a),
+        bins: std::collections::BTreeMap::from([
+            (std::path::PathBuf::from(gen_b_path), bin_gen_a.clone()),
+            (std::path::PathBuf::from(gen_a_path), bin_gen_a),
         ]),
     };
-    let admitted_a = admit_root_v2_with_generation_fallback(
+    let admitted_a = super::admit_root_v2_with_generation_fallback(
         &root,
         &super::V2FallbackContext {
             current_bin_hash: Some(hash_a),
-            measurement: Measurement::SelectedOutput,
+            measurement: super::super::super::Measurement::SelectedOutput,
             pinned_roots: &pinned_set,
             legacy_rollback_keys: None,
         },
@@ -531,13 +566,13 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     // 3. Unsealed Gen C fails closed.
     let fs_c = MappedV2Fs {
         dirs,
-        bins: BTreeMap::from([(PathBuf::from(gen_b_path), bin_gen_c)]),
+        bins: std::collections::BTreeMap::from([(std::path::PathBuf::from(gen_b_path), bin_gen_c)]),
     };
-    admit_root_v2_with_generation_fallback(
+    super::admit_root_v2_with_generation_fallback(
         &root,
         &super::V2FallbackContext {
             current_bin_hash: Some(hash_c),
-            measurement: Measurement::SelectedOutput,
+            measurement: super::super::super::Measurement::SelectedOutput,
             pinned_roots: &pinned_set,
             legacy_rollback_keys: None,
         },
@@ -546,10 +581,11 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     .expect_err("unsealed Gen C must fail closed");
 
     // 4. Explicit legacy JSON rollback gating: `None` fails closed, `Some(&keys)` admits rollback.
-    std::fs::remove_file(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE)).expect("remove primary v2");
+    std::fs::remove_file(fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE))
+        .expect("remove primary v2");
     std::fs::remove_file(fixture.root_path.join(&gen_a_v2_file)).expect("remove gen A v2");
     let pins_hash = blake3::hash(&std::fs::read(&fixture.pins_file).expect("read pins"));
-    let legacy_trust_a = seal_mantle_trust_from_digests(
+    let legacy_trust_a = super::seal_mantle_trust_from_digests(
         &super::TrustDigestInputs {
             host: "aspen-daemon-v2",
             molten_bin_path: gen_a_path,
@@ -562,14 +598,14 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     .expect("seal legacy A");
     let legacy_bytes = serde_json::to_vec_pretty(&legacy_trust_a).expect("serialize legacy A");
     std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_FILE), &legacy_bytes).expect("write legacy primary");
-    std::fs::write(fixture.root_path.join(generation_keyed_trust_filename(hash_a)), &legacy_bytes)
+    std::fs::write(fixture.root_path.join(super::generation_keyed_trust_filename(hash_a)), &legacy_bytes)
         .expect("write legacy companion");
 
-    admit_root_v2_with_generation_fallback(
+    super::admit_root_v2_with_generation_fallback(
         &root,
         &super::V2FallbackContext {
             current_bin_hash: Some(hash_a),
-            measurement: Measurement::SelectedOutput,
+            measurement: super::super::super::Measurement::SelectedOutput,
             pinned_roots: &pinned_set,
             legacy_rollback_keys: None,
         },
@@ -577,11 +613,11 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     )
     .expect_err("legacy JSON must fail closed when legacy rollback is disabled");
     let legacy_keys = fixture.legacy_trusted_pubkeys();
-    admit_root_v2_with_generation_fallback(
+    super::admit_root_v2_with_generation_fallback(
         &root,
         &super::V2FallbackContext {
             current_bin_hash: Some(hash_a),
-            measurement: Measurement::SelectedOutput,
+            measurement: super::super::super::Measurement::SelectedOutput,
             pinned_roots: &pinned_set,
             legacy_rollback_keys: Some(&legacy_keys),
         },
@@ -596,7 +632,8 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
     let operator_key = compiled_operator_key();
     let attacker_key = ed25519_dalek::SigningKey::from_bytes(&[0x9d; 32]);
     let pinned_set =
-        build_compiled_pinned_trust_root_set(compiled_operator_anchors()).expect("compiled operator root set");
+        molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set(compiled_operator_anchors())
+            .expect("compiled operator root set");
 
     let bin_bytes = std::fs::read(&fixture.bin_file).expect("read bin");
     let bin_hash = blake3::hash(&bin_bytes);
@@ -604,7 +641,8 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &operator_key).expect("seal valid");
 
     // Write ONLY `source-gate-trust.v2.preserves` (no legacy `source-gate-trust.json`).
-    std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE), &valid_wire).expect("write v2 only");
+    std::fs::write(fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE), &valid_wire)
+        .expect("write v2 only");
     assert!(!fixture.root_path.join(SOURCE_GATE_TRUST_FILE).exists());
 
     let root = crate::node_state::DirectoryRoot::open_existing(&fixture.root_path).expect("open root");
@@ -613,7 +651,7 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
     //    (NOT "missing source-gate-trust.json").
     let live_err = format!(
         "{:?}",
-        super::super::super::admission::load_measured(&root, Measurement::SelectedOutput)
+        super::super::super::admission::load_measured(&root, super::super::super::Measurement::SelectedOutput)
             .expect_err("empty COMPILED_TCB_TRUST_ANCHORS must fail closed")
     );
     assert!(
@@ -625,7 +663,7 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
     //    any legacy JSON or legacy pubkey env/files!
     let accepted = super::super::super::admission::load_measured_with_v2_roots(
         &root,
-        Measurement::SelectedOutput,
+        super::super::super::Measurement::SelectedOutput,
         Some(&pinned_set),
         &fixture.fs(),
     )
@@ -634,15 +672,16 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
 
     // 3. Generation-keyed `.v2.preserves` ONLY on CurrentProcess admits through
     //    `load_measured_with_v2_roots`.
-    std::fs::remove_file(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE)).expect("remove primary v2");
+    std::fs::remove_file(fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE))
+        .expect("remove primary v2");
     let proc_hash = super::super::super::measure::executing_hash().expect("executing hash");
     let proc_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, proc_hash, &operator_key).expect("seal proc");
-    let gen_v2_file = generation_keyed_trust_v2_filename(proc_hash);
+    let gen_v2_file = super::generation_keyed_trust_v2_filename(proc_hash);
     std::fs::write(fixture.root_path.join(&gen_v2_file), &proc_wire).expect("write gen v2");
     super::super::super::admission::load_measured_with_v2_roots(
         &root,
-        Measurement::CurrentProcess,
+        super::super::super::Measurement::CurrentProcess,
         Some(&pinned_set),
         &fixture.fs(),
     )
@@ -652,10 +691,14 @@ fn load_measured_discovers_v2_only_state_root_without_legacy_json() {
     //    `load_measured_with_v2_roots`.
     let attacker_wire =
         seal_v2_for_fixture(&fixture, &fixture.store_bin_path, bin_hash, &attacker_key).expect("seal attacker");
-    std::fs::write(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE), &attacker_wire).expect("write attacker v2");
+    std::fs::write(
+        fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE),
+        &attacker_wire,
+    )
+    .expect("write attacker v2");
     super::super::super::admission::load_measured_with_v2_roots(
         &root,
-        Measurement::SelectedOutput,
+        super::super::super::Measurement::SelectedOutput,
         Some(&pinned_set),
         &fixture.fs(),
     )

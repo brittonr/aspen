@@ -10,17 +10,17 @@ pub(super) fn parse_transforms_field(
     let transform_record = fields[0]
         .collect_simple_record("transforms-v1", Some(6))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <transforms-v1 ...> value"))?;
-    crate::blocks::wire::fields::require_schema(
+    crate::blocks::tree::wire::fields::require_schema(
         &transform_record[0],
-        crate::blocks::wire::CHUNK_TRANSFORMS_SCHEMA,
+        crate::blocks::tree::wire::CHUNK_TRANSFORMS_SCHEMA,
         "chunk transforms",
     )?;
-    let compression = crate::blocks::wire::fields::record_string(&transform_record[1], "compression")?;
-    let encryption = crate::blocks::wire::fields::record_string(&transform_record[2], "encryption")?;
-    let ordering = crate::blocks::wire::fields::record_string(&transform_record[3], "ordering")?;
-    let confidentiality = crate::blocks::wire::fields::record_string(&transform_record[4], "confidentiality")?;
+    let compression = crate::blocks::tree::wire::fields::record_string(&transform_record[1], "compression")?;
+    let encryption = crate::blocks::tree::wire::fields::record_string(&transform_record[2], "encryption")?;
+    let ordering = crate::blocks::tree::wire::fields::record_string(&transform_record[3], "ordering")?;
+    let confidentiality = crate::blocks::tree::wire::fields::record_string(&transform_record[4], "confidentiality")?;
     let protected_commitment_ref =
-        crate::blocks::wire::fields::record_optional_string(&transform_record[5], "protected-commitment")?;
+        crate::blocks::tree::wire::fields::record_optional_string(&transform_record[5], "protected-commitment")?;
     Ok(crate::blocks::ChunkTransforms {
         compression,
         encryption,
@@ -73,7 +73,7 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
                 "confidential chunk transforms require a protected commitment ref",
             ));
         };
-        crate::blocks::wire::decode::validate_content_ref_field(
+        crate::blocks::tree::wire::decode::validate_content_ref_field(
             commitment_ref,
             "confidential chunk protected commitment ref",
         )?;

@@ -3,10 +3,6 @@
 //! retained content ([`super::content`]) and authenticated against the environment declaration's
 //! keys. Evidence, never admission.
 
-use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL;
-use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION;
-use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
-
 /// The environment declaration whose member probe keys and controller client key a bundle's
 /// signed content is authenticated against; never a key the bundle carries.
 pub type Declaration = crate::fabric_consistency::raft::source::EnvironmentDeclaration;
@@ -233,7 +229,10 @@ pub fn path_admitted(path: &str) -> bool {
 fn validate_header(input: &Input) -> Result<(), Issue> {
     let checks = [
         (input.schema == INPUT_SCHEMA, Issue::Schema),
-        (PRODUCTION_EVIDENCE_CLASSES.contains(&input.class.as_str()), Issue::Class),
+        (
+            molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES.contains(&input.class.as_str()),
+            Issue::Class,
+        ),
         (environment_admitted(&input.environment), Issue::Environment),
         (revision_admitted(&input.aspen_rev), Issue::AspenRev),
         (crate::live_reliability::profile::is_ref(&input.binding_ref), Issue::BindingRef),
@@ -246,7 +245,11 @@ pub(in super::super) fn first_failed<const N: usize>(checks: [(bool, Issue); N])
 }
 
 fn environment_admitted(environment: &str) -> bool {
-    let is_reserved = [CONSENSUS_ENVIRONMENT_PRODUCTION, CONSENSUS_ENVIRONMENT_MODEL].contains(&environment);
+    let is_reserved = [
+        molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION,
+        molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL,
+    ]
+    .contains(&environment);
     let is_charset = environment.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
     (1..=MAX_NAME_BYTES).contains(&environment.len()) && is_charset && !is_reserved
 }

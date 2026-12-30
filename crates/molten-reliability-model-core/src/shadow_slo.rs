@@ -1,8 +1,6 @@
 //! Pure `#![no_std]` reliability SLO regression & auto-rollback gate for Wave 9 shadow-rebased
 //! live upgrades (`r[aspen.w9.shadow_live_upgrade]`).
 
-use core::fmt;
-
 /// Maximum parts-per-million value (100%).
 pub const PPM_SCALE: u64 = 1_000_000;
 
@@ -91,8 +89,8 @@ pub enum ShadowSloError {
     },
 }
 
-impl fmt::Display for ShadowSloError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for ShadowSloError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidPolicy { field } => write!(f, "invalid shadow SLO policy field '{field}'"),
             Self::InsufficientSamples { observed, required } => {

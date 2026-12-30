@@ -1,16 +1,12 @@
-use molten_preserves_core::identity::ContentRef;
-
 use super::*;
-use crate::failure::KernelError;
-use crate::vocab::CLASS_REPLAY_SNAPSHOT;
 
-fn cref(ch: char) -> ContentRef {
+fn cref(ch: char) -> molten_preserves_core::identity::ContentRef {
     let hex: String = core::iter::repeat_n(ch, 64).collect();
-    ContentRef::from_hex(&hex).expect("valid hex ref")
+    molten_preserves_core::identity::ContentRef::from_hex(&hex).expect("valid hex ref")
 }
 
 struct TestRetentionAuthorityVerifier {
-    allowed_grant: ContentRef,
+    allowed_grant: molten_preserves_core::identity::ContentRef,
 }
 
 impl RetentionAuthorityVerifierPort for TestRetentionAuthorityVerifier {
@@ -37,7 +33,11 @@ fn test_verifier() -> TestRetentionAuthorityVerifier {
     }
 }
 
-fn mint_register_witness(hold_name: &str, owner: ContentRef, now_tick: u64) -> VerifiedRetentionAuthorityWitness {
+fn mint_register_witness(
+    hold_name: &str,
+    owner: molten_preserves_core::identity::ContentRef,
+    now_tick: u64,
+) -> VerifiedRetentionAuthorityWitness {
     let claim = RetentionAuthorityClaim {
         action: RetentionAuthorityAction::RegisterHold,
         actor_ref: owner,
@@ -54,8 +54,8 @@ fn mint_register_witness(hold_name: &str, owner: ContentRef, now_tick: u64) -> V
 
 fn mint_release_witness(
     hold_name: &str,
-    hold_ref: ContentRef,
-    requester: ContentRef,
+    hold_ref: molten_preserves_core::identity::ContentRef,
+    requester: molten_preserves_core::identity::ContentRef,
     granted_at_tick: u64,
     expires_at_tick: u64,
     now_tick: u64,
@@ -86,7 +86,7 @@ fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64
             bao_outboard_ref: Some(cref('b')),
             byte_len: 4_096,
         }],
-        retention_class: CLASS_REPLAY_SNAPSHOT.to_string(),
+        retention_class: crate::vocab::CLASS_REPLAY_SNAPSHOT.to_string(),
         owner_ref: owner.clone(),
         policy_refs: vec![cref('c')],
         evidence_refs: vec![cref('d')],
@@ -246,18 +246,18 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
 fn bounded_ttl_prevents_unbounded_gc_root_leakage_and_rejects_raw_paths() {
     assert!(matches!(
         MantleCasBlobRef::parse("/var/lib/aspen/blob.bin", None, 64),
-        Err(KernelError::InvalidHarness(ref msg)) if msg.contains("invalid Mantle CAS blob ref")
+        Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("invalid Mantle CAS blob ref")
     ));
     assert!(matches!(
         MantleCasBlobRef::parse("blake3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", None, 64),
-        Err(KernelError::InvalidHarness(ref msg)) if msg.contains("invalid Mantle CAS blob ref")
+        Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("invalid Mantle CAS blob ref")
     ));
 
     let mut ledger = ContinuityRetentionLedger::new();
     let over_ttl = hold_request("too.long", '5', 100 + MAX_CONTINUITY_HOLD_TTL_TICKS + 1, 100);
     assert!(matches!(
         ledger.register_hold(&over_ttl, 100),
-        Err(KernelError::InvalidHarness(ref msg)) if msg.contains("exceeds maximum bounded hold horizon")
+        Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("exceeds maximum bounded hold horizon")
     ));
 
     // Registering with a witness minted for a different hold name MUST fail closed.
@@ -265,7 +265,7 @@ fn bounded_ttl_prevents_unbounded_gc_root_leakage_and_rejects_raw_paths() {
     mismatched.authority_witness = mint_register_witness("other.hold", cref('a'), 100);
     assert!(matches!(
         ledger.register_hold(&mismatched, 100),
-        Err(KernelError::InvalidHarness(ref msg)) if msg.contains("does not match hold_name or owner_ref")
+        Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("does not match hold_name or owner_ref")
     ));
 
     ledger

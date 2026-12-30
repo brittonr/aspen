@@ -1,9 +1,6 @@
 //! Redb persistence of a control-registry runtime: its log entries, snapshots, client sessions and
 //! receipts, each stored as canonical packed bytes under its content ref.
 
-use molten_coordination_core::roster::ControlRegistryRuntime;
-use molten_coordination_core::roster::RaftSnapshot;
-use molten_coordination_core::roster::session_record_value;
 use redb::ReadableDatabase;
 use redb::ReadableTableMetadata;
 
@@ -28,8 +25,8 @@ pub struct ControlRegistryStoreStatus {
 
 pub fn persist_control_registry_runtime(
     root: &Path,
-    runtime: &ControlRegistryRuntime,
-    snapshot: &RaftSnapshot,
+    runtime: &molten_coordination_core::roster::ControlRegistryRuntime,
+    snapshot: &molten_coordination_core::roster::RaftSnapshot,
 ) -> molten_node_host::error::Result<()> {
     let db = ensure_store_tables(root)?;
     let write_txn = db.begin_write().map_err(store_error)?;
@@ -53,7 +50,9 @@ pub fn persist_control_registry_runtime(
             insert(
                 &mut sessions,
                 &session.result_command_ref,
-                &molten_preserves_core::writer::encode_canonical(&session_record_value(session)),
+                &molten_preserves_core::writer::encode_canonical(
+                    &molten_coordination_core::roster::session_record_value(session),
+                ),
             )?;
         }
     }
@@ -64,7 +63,10 @@ pub fn persist_control_registry_runtime(
     write_txn.commit().map_err(store_error)
 }
 
-fn persist_receipts(receipts: &mut Table<'_>, runtime: &ControlRegistryRuntime) -> molten_node_host::error::Result<()> {
+fn persist_receipts(
+    receipts: &mut Table<'_>,
+    runtime: &molten_coordination_core::roster::ControlRegistryRuntime,
+) -> molten_node_host::error::Result<()> {
     for receipt in &runtime.registry_receipts {
         insert(receipts, &receipt.receipt_ref, &molten_preserves_core::writer::encode_canonical(&receipt.value))?;
     }

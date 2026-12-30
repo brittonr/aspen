@@ -44,7 +44,7 @@ pub struct OracleViolation {
     pub detail: String,
 }
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// Every oracle failing now, with its detail.
     pub(in super::super) fn judge(&self) -> Vec<(FastPathOracle, String)> {
         [
@@ -71,14 +71,14 @@ impl super::super::cluster::FastPathWorld {
             if let Some(other) = by_position.insert(position, operation).filter(|other| *other != operation) {
                 return Some(format!(
                     "position {position} holds {} and {}",
-                    super::super::names::operation_id(other),
-                    super::super::names::operation_id(operation)
+                    super::super::model::names::operation_id(other),
+                    super::super::model::names::operation_id(operation)
                 ));
             }
             if let Some(other) = by_operation.insert(operation, position).filter(|other| *other != position) {
                 return Some(format!(
                     "{} holds positions {other} and {position}",
-                    super::super::names::operation_id(operation)
+                    super::super::model::names::operation_id(operation)
                 ));
             }
         }
@@ -91,8 +91,8 @@ impl super::super::cluster::FastPathWorld {
             let mut projection = Vec::with_capacity(node.raft.log.len());
             for (_, role) in self.catalog.committed(&node.raft) {
                 match role {
-                    super::super::membership::EntryRole::Command(operation) => projection.push(operation),
-                    super::super::membership::EntryRole::Marker { view } => {
+                    super::super::model::membership::EntryRole::Command(operation) => projection.push(operation),
+                    super::super::model::membership::EntryRole::Marker { view } => {
                         let lost = self.evidence.fast_decisions.iter().find(|decision| {
                             decision.view < view
                                 && projection.get(decision.position.saturating_sub(1)) != Some(&decision.operation)
@@ -101,13 +101,13 @@ impl super::super::cluster::FastPathWorld {
                             return Some(format!(
                                 "{}: marker of view {view} seals no {} at position {} (fast in view {})",
                                 node.id,
-                                super::super::names::operation_id(decision.operation),
+                                super::super::model::names::operation_id(decision.operation),
                                 decision.position,
                                 decision.view
                             ));
                         }
                     }
-                    super::super::membership::EntryRole::Other => {}
+                    super::super::model::membership::EntryRole::Other => {}
                 }
             }
         }
@@ -141,14 +141,14 @@ impl super::super::cluster::FastPathWorld {
             let mut commands = 0_usize;
             for (entry, role) in self.catalog.committed(&node.raft) {
                 match role {
-                    super::super::membership::EntryRole::Marker { view } => {
+                    super::super::model::membership::EntryRole::Marker { view } => {
                         marked.insert(view);
                         let sealed = self.evidence.sealed.get(&view).copied();
                         if sealed != Some(commands) {
                             return Some(format!("{}: marker of view {view} seals {sealed:?} of {commands}", node.id));
                         }
                     }
-                    super::super::membership::EntryRole::Command(operation) => {
+                    super::super::model::membership::EntryRole::Command(operation) => {
                         commands = commands.saturating_add(1);
                         let is_recovered =
                             self.evidence.agreed.get(&entry.term).is_some_and(|agreed| agreed.contains(&operation));
@@ -156,12 +156,12 @@ impl super::super::cluster::FastPathWorld {
                             return Some(format!(
                                 "{}: {} of view {} commits before the view's marker",
                                 node.id,
-                                super::super::names::operation_id(operation),
+                                super::super::model::names::operation_id(operation),
                                 entry.term
                             ));
                         }
                     }
-                    super::super::membership::EntryRole::Other => {}
+                    super::super::model::membership::EntryRole::Other => {}
                 }
             }
         }

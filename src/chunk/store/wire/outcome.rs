@@ -55,18 +55,18 @@ pub fn parse_receipt_value(
     value: &preserves::IOValue,
     expected_receipt_ref: Option<&str>,
 ) -> crate::failures::Result<crate::blocks::ChunkReceipt> {
-    let fields = crate::blocks::wire::fields::simple_record(value, "chunk-store-receipt-v1", 7)?;
-    crate::blocks::wire::fields::require_schema(
+    let fields = crate::blocks::tree::wire::fields::simple_record(value, "chunk-store-receipt-v1", 7)?;
+    crate::blocks::tree::wire::fields::require_schema(
         &fields[0],
         crate::codec::CHUNK_STORE_RECEIPT_SCHEMA,
         "chunk store receipt",
     )?;
-    let operation = crate::blocks::wire::fields::record_string(&fields[1], "operation")?;
-    let decision = crate::blocks::wire::fields::record_string(&fields[2], "decision")?;
-    let manifest_ref = crate::blocks::wire::fields::record_optional_string(&fields[3], "manifest")?;
-    let chunk_refs = crate::blocks::wire::fields::record_string_sequence(&fields[4], "chunks")?;
-    let check_values = crate::blocks::wire::fields::record_sequence(&fields[5], "checks")?;
-    let details = crate::blocks::wire::fields::record_sequence(&fields[6], "details")?;
+    let operation = crate::blocks::tree::wire::fields::record_string(&fields[1], "operation")?;
+    let decision = crate::blocks::tree::wire::fields::record_string(&fields[2], "decision")?;
+    let manifest_ref = crate::blocks::tree::wire::fields::record_optional_string(&fields[3], "manifest")?;
+    let chunk_refs = crate::blocks::tree::wire::fields::record_string_sequence(&fields[4], "chunks")?;
+    let check_values = crate::blocks::tree::wire::fields::record_sequence(&fields[5], "checks")?;
+    let details = crate::blocks::tree::wire::fields::record_sequence(&fields[6], "details")?;
     if operation.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("chunk store receipt operation must not be empty"));
     }
@@ -76,16 +76,16 @@ pub fn parse_receipt_value(
         )));
     }
     if let Some(manifest_ref) = &manifest_ref {
-        crate::blocks::layout::filename_for_ref(manifest_ref)?;
+        crate::blocks::tree::layout::filename_for_ref(manifest_ref)?;
     }
     for chunk_ref in &chunk_refs {
-        crate::blocks::layout::filename_for_ref(chunk_ref)?;
+        crate::blocks::tree::layout::filename_for_ref(chunk_ref)?;
     }
     let mut checks = Vec::new();
     for check_value in &check_values {
-        let check = crate::blocks::wire::fields::simple_record(check_value, "check", 2)?;
-        let name = crate::blocks::wire::fields::required_string(&check[0], "check name")?;
-        let status = crate::blocks::wire::fields::required_string(&check[1], "check status")?;
+        let check = crate::blocks::tree::wire::fields::simple_record(check_value, "check", 2)?;
+        let name = crate::blocks::tree::wire::fields::required_string(&check[0], "check name")?;
+        let status = crate::blocks::tree::wire::fields::required_string(&check[1], "check status")?;
         if name.is_empty() {
             return Err(crate::failures::Failure::invalid_harness("chunk store receipt check name must not be empty"));
         }
@@ -97,7 +97,7 @@ pub fn parse_receipt_value(
         crate::bounded::push(
             &mut checks,
             crate::blocks::ChunkReceiptCheck { name, status },
-            crate::blocks::limits::MAX_CHUNK_STORE_CHECKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHECKS,
             "chunk store receipt checks",
         )?;
     }

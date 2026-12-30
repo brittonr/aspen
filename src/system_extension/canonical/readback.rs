@@ -1,11 +1,11 @@
 use super::*;
 
 pub(crate) fn operator_status(status: OperatorStatus) -> crate::failures::Result<OperatorStatusRecord> {
-    if status.port_binding_refs.len() > MAX_CANONICAL_EXTENSION_ITEMS {
+    if status.port_binding_refs.len() > super::manifest::MAX_CANONICAL_EXTENSION_ITEMS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "system-extension status port binding count {} exceeds {}",
             status.port_binding_refs.len(),
-            MAX_CANONICAL_EXTENSION_ITEMS
+            super::manifest::MAX_CANONICAL_EXTENSION_ITEMS
         )));
     }
     let value = crate::codec::record("system-extension-status-v1", vec![
@@ -133,9 +133,10 @@ pub fn parse_operator_status_readback(value: &preserves::IOValue) -> crate::fail
 }
 
 fn validate_readback_identifier(value: &str, label: &str) -> crate::failures::Result<()> {
-    if value.len() > MAX_READBACK_IDENTIFIER_BYTES {
+    if value.len() > super::manifest::MAX_READBACK_IDENTIFIER_BYTES {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "system-extension {label} exceeds {MAX_READBACK_IDENTIFIER_BYTES} bytes"
+            "system-extension {label} exceeds {} bytes",
+            super::manifest::MAX_READBACK_IDENTIFIER_BYTES
         )));
     }
     crate::codec::validate_stable_id(value, label)

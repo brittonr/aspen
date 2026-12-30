@@ -47,17 +47,19 @@ where
         next.profile_ref = replacement.admission.profile.profile.profile_ref.clone();
         next.state_schema_ref = replacement.admission.executable.executable.state_schema_ref.clone();
         next.is_accepting_ingress = false;
-        let migration = canonical_state_migration_receipt(StateMigrationReceiptInput {
-            operation: MigrationOperation::Upgrade,
-            extension_id: &replacement.admission.admitted.manifest().extension_id,
-            service_id: &replacement.admission.admitted.manifest().service_id,
-            previous_manifest_ref: self.host.manifest().manifest_ref(),
-            next_manifest_ref: replacement.admission.admitted.manifest_ref(),
-            source_schema: &self.host.manifest().manifest().state_schema,
-            target_schema: &replacement.admission.admitted.manifest().state_schema,
-            checkpoint_ref: &checkpoint,
-            generation: generation.get(),
-        })?;
+        let migration = crate::system_extension::canonical::receipts::canonical_state_migration_receipt(
+            crate::system_extension::canonical::receipts::StateMigrationReceiptInput {
+                operation: MigrationOperation::Upgrade,
+                extension_id: &replacement.admission.admitted.manifest().extension_id,
+                service_id: &replacement.admission.admitted.manifest().service_id,
+                previous_manifest_ref: self.host.manifest().manifest_ref(),
+                next_manifest_ref: replacement.admission.admitted.manifest_ref(),
+                source_schema: &self.host.manifest().manifest().state_schema,
+                target_schema: &replacement.admission.admitted.manifest().state_schema,
+                checkpoint_ref: &checkpoint,
+                generation: generation.get(),
+            },
+        )?;
         let mut executor = Process::new(
             replacement.port,
             self.journal.clone(),

@@ -93,15 +93,15 @@ fn remote_proxy_executor_config_value(config: &super::super::model::RemoteProxyE
 pub fn parse_actor_registry(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<Vec<super::super::model::ActorDecl>> {
-    let registry = super::super::fields::simple_record(value, "actor-registry-v1", 2)?;
-    let schema = super::super::fields::required_string(&registry[0], "actor registry schema")?;
+    let registry = super::super::model::fields::simple_record(value, "actor-registry-v1", 2)?;
+    let schema = super::super::model::fields::required_string(&registry[0], "actor registry schema")?;
     if schema != crate::codec::HARNESS_ACTOR_REGISTRY_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported actor registry schema {schema}; expected {}",
             crate::codec::HARNESS_ACTOR_REGISTRY_SCHEMA
         )));
     }
-    let actor_values = super::super::fields::required_sequence(&registry[1], "actor registry entries")?;
+    let actor_values = super::super::model::fields::required_sequence(&registry[1], "actor registry entries")?;
     let mut seen = std::collections::BTreeSet::new();
     let mut actors = Vec::with_capacity(actor_values.len());
     for actor in actor_values.iter() {
@@ -115,13 +115,13 @@ pub fn parse_actor_registry(
                 "actor registry entry arity must be 2 or 3, got {arity}"
             )));
         }
-        let id = super::super::fields::required_string(&actor[0], "actor id")?;
+        let id = super::super::model::fields::required_string(&actor[0], "actor id")?;
         if !seen.insert(id.clone()) {
             return Err(crate::failures::Failure::invalid_harness(format!("duplicate actor id {id}")));
         }
-        let kind = parse_actor_kind(&super::super::fields::required_string(&actor[1], "actor kind")?)?;
+        let kind = parse_actor_kind(&super::super::model::fields::required_string(&actor[1], "actor kind")?)?;
         let executor = if arity == 3 {
-            Some(super::super::setup::parse_actor_executor_config(
+            Some(super::super::preflight::setup::parse_actor_executor_config(
                 &crate::codec::value_to_iovalue(&actor[2]),
                 &kind,
                 &id,

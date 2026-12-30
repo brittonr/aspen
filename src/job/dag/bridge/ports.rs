@@ -61,19 +61,19 @@ impl molten_job_dag_core::ordering::DependencyOracle for Trellis {
 pub(in super::super) struct SelectedRegistry;
 
 fn shell_node(node: &molten_job_dag_core::graph::JobNode) -> super::super::Result<super::super::JobNode> {
-    node.clone().map_values(&mut |config| super::super::convert::shell(config))
+    node.clone().map_values(&mut |config| super::super::bridge::convert::shell(config))
 }
 
 fn admit_selected(input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> super::super::Result<()> {
     let nodes = input.nodes.iter().map(shell_node).collect::<super::super::Result<Vec<_>>>()?;
-    super::super::validate_selected_graph(&nodes, input.edges, input.output_roots)?;
-    let nodes_field = super::super::convert::shell(input.nodes_field.clone())?;
-    super::super::validate_selected_port_metadata(&nodes_field)
+    super::super::selected_registry::admission::validate_selected_graph(&nodes, input.edges, input.output_roots)?;
+    let nodes_field = super::super::bridge::convert::shell(input.nodes_field.clone())?;
+    super::super::selected_registry::admission::validate_selected_port_metadata(&nodes_field)
 }
 
 impl molten_job_dag_core::graph::SequenceAdmission for SelectedRegistry {
     fn admit(&self, input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> KernelResult<()> {
-        admit_selected(input).map_err(super::super::convert::refusal)
+        admit_selected(input).map_err(super::super::bridge::convert::refusal)
     }
 }
 
@@ -81,12 +81,12 @@ impl molten_job_dag_core::graph::SequenceAdmission for SelectedRegistry {
 pub(in super::super) struct ValueOrder;
 
 fn first_ambient_token(value: &molten_preserves_core::model::PackedValue) -> super::super::Result<Option<String>> {
-    let value = super::super::convert::shell(value.clone())?;
+    let value = super::super::bridge::convert::shell(value.clone())?;
     Ok(crate::codec::find_ambient_job_token(&value)?.map(|marker| marker.token))
 }
 
 impl molten_job_dag_core::graph::AmbientTokenOrder for ValueOrder {
     fn first_ambient_token(&self, value: &molten_preserves_core::model::PackedValue) -> KernelResult<Option<String>> {
-        first_ambient_token(value).map_err(super::super::convert::refusal)
+        first_ambient_token(value).map_err(super::super::bridge::convert::refusal)
     }
 }

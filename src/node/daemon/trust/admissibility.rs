@@ -1,8 +1,8 @@
 //! Live send ticket, state-root evidence, and grant diagnostics.
 
 pub(in super::super) fn live_send_ticket_diagnostics(
-    input: &super::super::offers::ControlLiveSendInput<'_>,
-    ticket: &super::super::entitlements::ControlLiveTicket,
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(3);
     if let Some(expected) = input.expected_receiver_node
@@ -30,8 +30,8 @@ pub(in super::super) fn live_send_ticket_diagnostics(
 
 pub(in super::super) fn live_send_state_root_evidence_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::offers::ControlLiveSendInput<'_>,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(
         input.peer_bootstrap_refs.len().saturating_add(input.authority_refs.len()).saturating_add(4),
@@ -42,7 +42,8 @@ pub(in super::super) fn live_send_state_root_evidence_diagnostics(
                 .to_string(),
         );
     } else {
-        let peer_diagnostics = super::super::newcomers::evaluate_live_peer_bootstrap(state_root, envelope, None)?;
+        let peer_diagnostics =
+            super::super::trust::newcomers::evaluate_live_peer_bootstrap(state_root, envelope, None)?;
         if !peer_diagnostics.is_empty() {
             diagnostics.extend(peer_diagnostics);
             diagnostics.push(
@@ -71,7 +72,7 @@ pub(in super::super) fn live_send_state_root_evidence_diagnostics(
 
 pub(in super::super) fn live_send_authority_grant_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.authority_refs.len().saturating_add(2));
     let mut has_candidate_authority = false;
@@ -82,10 +83,11 @@ pub(in super::super) fn live_send_authority_grant_diagnostics(
         .filter(|authority_ref| envelope.request.authority_refs.contains(*authority_ref))
     {
         has_candidate_authority = true;
-        match super::super::storage::read_ledger_artifact(state_root, authority_ref) {
-            Ok(value) => match super::super::issuance::parse_control_authority_grant(&value) {
+        match super::super::state::storage::read_ledger_artifact(state_root, authority_ref) {
+            Ok(value) => match super::super::access::issuance::parse_control_authority_grant(&value) {
                 Ok(grant) => {
-                    let grant_diagnostics = super::super::mandates::authority_grant_diagnostics(envelope, &grant);
+                    let grant_diagnostics =
+                        super::super::trust::mandates::authority_grant_diagnostics(envelope, &grant);
                     if grant_diagnostics.is_empty() {
                         has_admitted_grant = true;
                         break;
@@ -93,12 +95,14 @@ pub(in super::super) fn live_send_authority_grant_diagnostics(
                     diagnostics.extend(grant_diagnostics);
                 }
                 Err(error) => {
-                    if let Some(diagnostic) = super::super::newcomers::transport_evidence_not_authority_diagnostic(
-                        &value,
-                        authority_ref,
-                        "node control live send authority ref",
-                        "authority",
-                    ) {
+                    if let Some(diagnostic) =
+                        super::super::trust::newcomers::transport_evidence_not_authority_diagnostic(
+                            &value,
+                            authority_ref,
+                            "node control live send authority ref",
+                            "authority",
+                        )
+                    {
                         diagnostics.push(diagnostic);
                     } else {
                         diagnostics.push(format!(
@@ -122,7 +126,7 @@ pub(in super::super) fn live_send_authority_grant_diagnostics(
 }
 
 pub(in super::super) fn live_ticket_endpoint_addr(
-    ticket: &super::super::entitlements::ControlLiveTicket,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
 ) -> crate::failures::Result<iroh::EndpointAddr> {
     let endpoint_id = ticket
         .live_endpoint_id

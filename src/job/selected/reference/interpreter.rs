@@ -4,7 +4,8 @@ use super::*;
 pub(super) fn interpret(
     export: &serde_json::Value,
 ) -> std::result::Result<OrderedMap<(String, String), Vec<u64>>, &'static str> {
-    let dto: JobGraphExport = serde_json::from_value(export.clone()).map_err(|_| "dto")?;
+    let dto: super::super::super::authoring_model::JobGraphExport =
+        serde_json::from_value(export.clone()).map_err(|_| "dto")?;
     if dto.profile != SELECTED_SEQUENCE_PROFILE
         || dto.instances.is_empty()
         || dto.instances.len() > 256

@@ -1,6 +1,3 @@
-use super::decode_hard_state;
-use super::encode_hard_state;
-use super::validate_hard_state_monotonicity;
 use crate::adapters::*;
 
 impl RedbDurableStateAdapter {
@@ -87,7 +84,7 @@ impl RedbDurableStateAdapter {
         let committed_log_records = new_records.len();
 
         let encoded_hard_state = match batch.hard_state {
-            Some(hs) => Some(encode_hard_state(hs)?),
+            Some(hs) => Some(super::encode_hard_state(hs)?),
             None => None,
         };
 
@@ -96,10 +93,10 @@ impl RedbDurableStateAdapter {
             let mut hs_table = write.open_table(HARD_STATE_TABLE).map_err(adapter_error)?;
             if let Some(next_hs) = batch.hard_state {
                 let existing = match hs_table.get(HARD_STATE_KEY).map_err(adapter_error)? {
-                    Some(guard) => Some(decode_hard_state(guard.value())?),
+                    Some(guard) => Some(super::decode_hard_state(guard.value())?),
                     None => None,
                 };
-                validate_hard_state_monotonicity(existing.as_ref(), next_hs)?;
+                super::validate_hard_state_monotonicity(existing.as_ref(), next_hs)?;
             }
 
             // 1. Log appends

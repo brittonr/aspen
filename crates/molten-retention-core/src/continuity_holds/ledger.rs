@@ -1,13 +1,6 @@
 //! Pure `#![no_std]` Continuity snapshot retention hold ledger and Mantle CAS GC-root coordinator.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use molten_preserves_core::identity::ContentRef;
-
-use super::authority::RetentionAuthorityAction;
 use super::model::*;
-use crate::failure::KernelError;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -24,7 +17,7 @@ pub const MAX_SWEEP_CANDIDATES: usize = 65_536;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContinuityRetentionLedger {
     logical_tick: u64,
-    holds: BTreeMap<String, ContinuitySnapshotHold>,
+    holds: alloc::collections::BTreeMap<String, ContinuitySnapshotHold>,
 }
 
 impl ContinuityRetentionLedger {
@@ -50,13 +43,15 @@ impl ContinuityRetentionLedger {
         self.advance_tick(now_tick)?;
         validate_hold_request(request, now_tick)?;
         if self.holds.contains_key(&request.hold_name) {
-            return Err(KernelError::invalid_harness(format!(
+            return Err(crate::failure::KernelError::invalid_harness(format!(
                 "continuity retention hold `{}` already exists",
                 request.hold_name
             )));
         }
         if self.holds.len() >= MAX_CONTINUITY_HOLDS {
-            return Err(KernelError::invalid_harness("continuity retention hold table capacity exceeded"));
+            return Err(crate::failure::KernelError::invalid_harness(
+                "continuity retention hold table capacity exceeded",
+            ));
         }
 
         let mut prolly_subtree_refs = request.prolly_subtree_refs.clone();
@@ -95,10 +90,10 @@ impl ContinuityRetentionLedger {
     /// Computes the canonical sorted Mantle CAS GC-root manifest covering every active hold's
     /// commit, Prolly state root, Prolly subtree nodes, Mantle CAS blobs, and Bao outboards.
     pub fn gc_root_manifest(&self) -> GcRootManifest {
-        let mut hold_refs = BTreeSet::new();
-        let mut commits = BTreeSet::new();
-        let mut prolly = BTreeSet::new();
-        let mut blobs = BTreeSet::new();
+        let mut hold_refs = alloc::collections::BTreeSet::new();
+        let mut commits = alloc::collections::BTreeSet::new();
+        let mut prolly = alloc::collections::BTreeSet::new();
+        let mut blobs = alloc::collections::BTreeSet::new();
         for hold in self.holds.values() {
             hold_refs.insert(hold.hold_ref.clone());
             commits.insert(hold.commit_ref.clone());
@@ -113,10 +108,10 @@ impl ContinuityRetentionLedger {
                 }
             }
         }
-        let active_hold_refs: Vec<ContentRef> = hold_refs.into_iter().collect();
-        let protected_commit_refs: Vec<ContentRef> = commits.into_iter().collect();
-        let protected_prolly_refs: Vec<ContentRef> = prolly.into_iter().collect();
-        let protected_mantle_blob_refs: Vec<ContentRef> = blobs.into_iter().collect();
+        let active_hold_refs: Vec<molten_preserves_core::identity::ContentRef> = hold_refs.into_iter().collect();
+        let protected_commit_refs: Vec<molten_preserves_core::identity::ContentRef> = commits.into_iter().collect();
+        let protected_prolly_refs: Vec<molten_preserves_core::identity::ContentRef> = prolly.into_iter().collect();
+        let protected_mantle_blob_refs: Vec<molten_preserves_core::identity::ContentRef> = blobs.into_iter().collect();
         let value = build_manifest_value(
             &active_hold_refs,
             &protected_commit_refs,
@@ -124,7 +119,7 @@ impl ContinuityRetentionLedger {
             &protected_mantle_blob_refs,
         );
         GcRootManifest {
-            manifest_ref: ContentRef::of_value(&value),
+            manifest_ref: molten_preserves_core::identity::ContentRef::of_value(&value),
             active_hold_refs,
             protected_commit_refs,
             protected_prolly_refs,
@@ -135,9 +130,13 @@ impl ContinuityRetentionLedger {
 
     /// Evaluates host garbage-collection candidates against all active retention holds so host GC
     /// sweeps ZERO commits, Prolly pages, or Mantle CAS blobs covered by any active hold.
-    pub fn evaluate_sweep_candidates(&self, candidates: &[ContentRef]) -> SweepProtectionReport {
+    pub fn evaluate_sweep_candidates(
+        &self,
+        candidates: &[molten_preserves_core::identity::ContentRef],
+    ) -> SweepProtectionReport {
         let manifest = self.gc_root_manifest();
-        let mut protected_set: BTreeSet<&ContentRef> = BTreeSet::new();
+        let mut protected_set: alloc::collections::BTreeSet<&molten_preserves_core::identity::ContentRef> =
+            alloc::collections::BTreeSet::new();
         for r in manifest
             .protected_commit_refs
             .iter()
@@ -231,7 +230,7 @@ impl ContinuityRetentionLedger {
     /// time so abandoned device holds cannot leak Mantle CAS GC roots indefinitely.
     pub fn expire_holds(&mut self, now_tick: u64) -> crate::failure::Result<Vec<GcRootReleaseReceipt>> {
         self.advance_tick(now_tick)?;
-        let expired: Vec<(String, ContentRef)> = self
+        let expired: Vec<(String, molten_preserves_core::identity::ContentRef)> = self
             .holds
             .iter()
             .filter(|(_, hold)| hold.expires_at_tick <= now_tick)
@@ -252,7 +251,9 @@ impl ContinuityRetentionLedger {
 
     fn advance_tick(&mut self, now_tick: u64) -> crate::failure::Result<()> {
         if now_tick < self.logical_tick {
-            return Err(KernelError::invalid_harness("logical tick regressed in continuity retention ledger"));
+            return Err(crate::failure::KernelError::invalid_harness(
+                "logical tick regressed in continuity retention ledger",
+            ));
         }
         self.logical_tick = now_tick;
         Ok(())
@@ -266,7 +267,7 @@ fn validate_release_authority_witness(request: &ContinuityHoldReleaseRequest, no
     if request.authority_evidence_refs.is_empty() || witness.evidence_refs().is_empty() {
         return Some("missing-retention-authority");
     }
-    if witness.action() != RetentionAuthorityAction::ReleaseHold {
+    if witness.action() != super::authority::RetentionAuthorityAction::ReleaseHold {
         return Some("invalid-retention-authority-action");
     }
     if !witness.is_valid_at(now_tick) {

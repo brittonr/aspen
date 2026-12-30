@@ -81,9 +81,13 @@ fn put_bytes_with_transforms_root(
     input: &CapabilityPutBytesWithTransformsInput<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let ready = prepare_put(input)?;
-    let written =
-        crate::blocks::local::writer::write_put_parts(input.root, input.bytes, ready.chunk_size, input.transforms)?;
-    crate::blocks::local::writer::finish_put(crate::blocks::local::writer::FinalizeInput {
+    let written = crate::blocks::tree::local::writer::write_put_parts(
+        input.root,
+        input.bytes,
+        ready.chunk_size,
+        input.transforms,
+    )?;
+    crate::blocks::tree::local::writer::finish_put(crate::blocks::tree::local::writer::FinalizeInput {
         root: input.root,
         object_kind: input.object_kind,
         total_len: input.bytes.len() as u64,
@@ -97,7 +101,7 @@ fn put_bytes_with_transforms_root(
 }
 
 fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::failures::Result<Ready> {
-    crate::blocks::layout::ensure_dirs(input.root)?;
+    crate::blocks::tree::layout::ensure_dirs(input.root)?;
     if input.object_kind.is_empty() {
         record_put_denial(input.root, "chunk store object kind must not be empty", vec![
             ("object-kind", "fail"),
@@ -112,14 +116,14 @@ fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::fail
         ])?;
         return Err(crate::failures::Failure::invalid_harness("fixed_v1 chunk size must be non-zero"));
     }
-    let chunk_size = match crate::blocks::limits::chunk_size_to_usize(input.chunk_size, "fixed_v1 chunk size") {
+    let chunk_size = match crate::blocks::tree::limits::chunk_size_to_usize(input.chunk_size, "fixed_v1 chunk size") {
         Ok(chunk_size) => chunk_size,
         Err(error) => {
             record_put_denial(input.root, error.to_string(), vec![("chunk-size", "fail"), ("denial-receipt", "pass")])?;
             return Err(error);
         }
     };
-    if let Err(error) = crate::blocks::wire::policy::validate_put_transforms(input.transforms) {
+    if let Err(error) = crate::blocks::tree::wire::policy::validate_put_transforms(input.transforms) {
         record_put_denial(input.root, error.to_string(), vec![
             ("confidentiality-policy", "fail"),
             ("transform-ordering", "fail"),
@@ -128,7 +132,7 @@ fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::fail
         return Err(error);
     }
     if let Err(error) =
-        crate::blocks::limits::validate_put_bounds(input.bytes.len(), chunk_size, input.policy_refs.len())
+        crate::blocks::tree::limits::validate_put_bounds(input.bytes.len(), chunk_size, input.policy_refs.len())
     {
         record_put_denial(input.root, error.to_string(), vec![
             ("resource-bounds", "fail"),
@@ -150,8 +154,8 @@ fn record_put_denial(
     checks: Vec<(&str, &str)>,
 ) -> crate::failures::Result<()> {
     let receipt_value =
-        crate::blocks::wire::outcome::denial_receipt_value("manifest-create", None, &[], reason, checks);
-    crate::blocks::registry::receipt(root, &receipt_value)
+        crate::blocks::tree::wire::outcome::denial_receipt_value("manifest-create", None, &[], reason, checks);
+    crate::blocks::tree::registry::receipt(root, &receipt_value)
 }
 
 /// Writes the canonical metadata record once and returns its content ref.
@@ -160,11 +164,11 @@ fn store_metadata(
     metadata: &preserves::IOValue,
 ) -> crate::failures::Result<String> {
     let metadata_ref = crate::codec::canonical_hash(metadata)?;
-    crate::blocks::layout::write_immutable_bytes(
-        &crate::blocks::layout::ImmutableWrite {
+    crate::blocks::tree::layout::write_immutable_bytes(
+        &crate::blocks::tree::layout::ImmutableWrite {
             root,
             receipt_root: root,
-            path: &crate::blocks::layout::metadata_path(&metadata_ref)?,
+            path: &crate::blocks::tree::layout::metadata_path(&metadata_ref)?,
             bytes: &crate::codec::canonical_bytes(metadata)?,
             expected_ref: &metadata_ref,
         },

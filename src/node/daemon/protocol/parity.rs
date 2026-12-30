@@ -29,8 +29,8 @@ fn test_ref(label: &str) -> String {
 fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
     let (bundle, gate, apply, reconcile, ack) =
         (archived!("bundle"), archived!("gate"), archived!("apply"), archived!("reconcile"), archived!("ack"));
-    let replayed =
-        super::handshake::gate_control_live_workflow_protocol(&super::bundling::ControlLiveWorkflowProtocolGateInput {
+    let replayed = super::protocol::handshake::gate_control_live_workflow_protocol(
+        &super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &bundle,
             receipt_value: &gate,
             apply_receipt_value: &apply,
@@ -39,8 +39,9 @@ fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
             expected_envelope_ref: None,
             expected_operation_ref: None,
             expected_request_ref: None,
-        })
-        .expect("archived gate replay");
+        },
+    )
+    .expect("archived gate replay");
     assert_eq!(replayed.diagnostics, Vec::<String>::new());
     assert_eq!(replayed.decision, "pass");
     assert_eq!(replayed.receipt_ref, "blake3:54c316c077a41e74bcc9fc7e5113103398cdb30798b917485a681d21fa40039b");
@@ -50,7 +51,7 @@ fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]
 #[test]
 fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
-    let manifest = super::transcript::live_workflow_protocol_manifest_value().expect("live manifest");
+    let manifest = super::protocol::transcript::live_workflow_protocol_manifest_value().expect("live manifest");
     assert_eq!(
         molten_preserves_core::build::canonical_hash(&manifest),
         "blake3:f1fdb95640734c8c0c8b8bb72031a52ff530838831f759a7e668db5b773fe992"

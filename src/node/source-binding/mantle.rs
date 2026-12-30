@@ -15,23 +15,15 @@
 //!   performs operator-pinned Ed25519 + BLAKE3 + structural `.npkg v3` admission, not Lean CIC
 //!   proof replay or LMS signature verification).
 
-mod admission;
-mod keys;
+pub(super) mod admission;
+pub(super) mod keys;
 mod npkg;
 mod pins;
-mod types;
+pub(super) mod types;
 mod validate;
 
 pub use admission::TrustDigestInputs;
-pub(super) use admission::V2FallbackContext;
-pub(super) use admission::admit_measured;
-#[cfg(test)]
-pub(super) use admission::admit_measured_with_fs;
-pub(super) use admission::admit_root_v2_with_generation_fallback;
-pub(super) use admission::admit_root_with_generation_fallback;
 pub use admission::generation_keyed_trust_filename;
-pub(super) use admission::generation_keyed_trust_v2_filename;
-pub(super) use admission::load_compiled_pinned_trust_root_set;
 pub use admission::seal_mantle_trust_from_digests;
 pub use admission::seal_mantle_trust_paths;
 pub use keys::canonical_signing_message;
@@ -39,8 +31,6 @@ pub use keys::generate_ed25519_seed;
 pub use keys::generate_ed25519_seed_with;
 pub use keys::install_captured_trusted_pubkeys_env;
 pub use keys::load_operator_trusted_ed25519_public_keys;
-#[cfg(test)]
-pub(super) use keys::load_operator_trusted_ed25519_public_keys_from;
 pub use keys::load_operator_trusted_ed25519_public_keys_from_env_value;
 pub use keys::load_trusted_ed25519_public_keys_from_file;
 pub use keys::parse_ed25519_seed;
@@ -58,7 +48,6 @@ pub use types::FLEET_TCB_PINS_FILE;
 pub use types::FLEET_TCB_PINS_SCHEMA;
 pub use types::FleetTcbBundlePin;
 pub use types::FleetTcbPinsManifest;
-pub(super) use types::LiveMantleFs;
 pub use types::MANTLE_PRODUCER_PROFILE;
 pub use types::MANTLE_TRUST_SCHEMA;
 pub use types::MantleAdmissionNonClaims;

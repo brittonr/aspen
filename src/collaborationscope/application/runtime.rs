@@ -48,7 +48,7 @@ impl Application {
             return Err(denied(Denial::Domain));
         }
         let value = self.store.command(&command.command_ref)?;
-        let (request, decisions) = command::parse_proposal(&value)?;
+        let (request, decisions) = super::super::codec::command::parse_proposal(&value)?;
         if request.reference.as_str() != command.request_ref {
             return Err(denied(Denial::Domain));
         }
@@ -69,7 +69,7 @@ impl Application {
             return Err(denied(Denial::Domain));
         }
         let value = crate::codec::parse_canonical_bytes(&materialized.bytes)?;
-        command::parse_proposal(&value)?;
+        super::super::codec::command::parse_proposal(&value)?;
         self.store.stage(&value)?;
         Ok(value)
     }
@@ -122,7 +122,7 @@ impl Application {
         };
         let decisions = verify_decisions(&input, credential, services)?;
         preview_mutation(&self.state, &self.reference, request, &decisions).map_err(denied)?;
-        let value = command::proposal_value(request, &decisions);
+        let value = super::super::codec::command::proposal_value(request, &decisions);
         let command_ref = self.store.stage(&value)?;
         let bytes = crate::codec::canonical_bytes(&value)?;
         self.values

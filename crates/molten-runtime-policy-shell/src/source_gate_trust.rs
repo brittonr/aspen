@@ -23,7 +23,6 @@ pub use molten_authority_shell::noble_admit::TrustAnchorOrigin;
 pub use molten_authority_shell::noble_admit::build_compiled_pinned_trust_root_set;
 pub use molten_authority_shell::noble_admit::build_pinned_trust_root_set_with_attested_stores;
 pub use molten_authority_shell::noble_admit::generation_keyed_source_gate_trust_v2_filename;
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
 
 type Failure = molten_node_host::error::Failure;
 type Result<T> = molten_node_host::error::Result<T>;
@@ -57,8 +56,9 @@ pub fn admit_source_gate_trust_for_host_and_binary(
     expected_molten_bin_blake3: &str,
     pinned_roots: &PinnedTrustRootSet,
 ) -> Result<AdmittedSourceGateTrust> {
-    let expected_bin = CanonicalBlake3Hex::parse_bare(expected_molten_bin_blake3)
-        .map_err(|error| Failure::invalid_harness(format!("invalid expected molten_bin_blake3: {error}")))?;
+    let expected_bin =
+        molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(expected_molten_bin_blake3)
+            .map_err(|error| Failure::invalid_harness(format!("invalid expected molten_bin_blake3: {error}")))?;
     let admitted = admit_source_gate_trust_v2_with_set(envelope_bytes, pinned_roots)?;
     if admitted.claims.host != expected_host {
         return Err(Failure::invalid_harness(format!(
@@ -83,7 +83,6 @@ pub fn inspect_legacy_source_gate_trust_audit_only(raw_bytes: &[u8]) -> LegacyAu
 
 #[cfg(test)]
 mod tests {
-    use std::sync::OnceLock;
 
     use super::*;
 
@@ -92,7 +91,7 @@ mod tests {
     }
 
     fn pinned_root_set() -> PinnedTrustRootSet {
-        static POLICY_ROOT_PK: OnceLock<[u8; 32]> = OnceLock::new();
+        static POLICY_ROOT_PK: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let pk = POLICY_ROOT_PK.get_or_init(|| test_signing_key(0x41).verifying_key().to_bytes());
         let root = PinnedTrustRoot::from_compiled_anchor("policy-shell-compiled-root", pk).expect("compiled root");
         PinnedTrustRootSet::from_pinned_roots(vec![root]).expect("pinned root set")
@@ -104,7 +103,7 @@ mod tests {
         let operator_key = test_signing_key(0x41);
         let attacker_key = test_signing_key(0x99);
         let roots = pinned_root_set();
-        let bin_digest = CanonicalBlake3Hex::of_bytes(b"runtime-policy-molten-bin");
+        let bin_digest = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"runtime-policy-molten-bin");
 
         let valid = molten_authority_shell::noble_admit::sign_and_seal_source_gate_trust_envelope(
             molten_authority_shell::noble_admit::SourceGateTrustSignInput {
@@ -112,7 +111,7 @@ mod tests {
                 molten_bin_path: "/run/current-system/sw/bin/molten",
                 molten_bin_blake3: bin_digest.clone(),
                 fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
-                fleet_tcb_pins_blake3: CanonicalBlake3Hex::of_bytes(b"pins"),
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
             },
             &operator_key,
         )
@@ -132,7 +131,7 @@ mod tests {
         assert!(host_err.to_string().contains("host mismatch"));
 
         // Binary digest mismatch fails closed.
-        let other_bin = CanonicalBlake3Hex::of_bytes(b"other-bin");
+        let other_bin = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"other-bin");
         let bin_err =
             admit_source_gate_trust_for_host_and_binary(valid.canonical_bytes(), "aspen2", other_bin.as_hex(), &roots)
                 .expect_err("binary digest mismatch denies");
@@ -145,7 +144,7 @@ mod tests {
                 molten_bin_path: "/run/current-system/sw/bin/molten",
                 molten_bin_blake3: bin_digest.clone(),
                 fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
-                fleet_tcb_pins_blake3: CanonicalBlake3Hex::of_bytes(b"pins"),
+                fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"pins"),
             },
             &attacker_key,
         )

@@ -16,12 +16,14 @@ pub(super) fn read_receipt(value: &crate::system_extension::NativeCallbackValue)
         || crate::codec::record_string_field(&fields[9], "decision", "callback decision")? != "succeeded"
         || !crate::codec::record_content_ref_strings(&fields[11], "effect-refs", "callback effects", 0)?.is_empty()
     {
-        return Err(super::invalid("native actor requires original successful effect-free request callback receipt"));
+        return Err(super::super::invalid(
+            "native actor requires original successful effect-free request callback receipt",
+        ));
     }
     let state_field = crate::codec::value_to_iovalue(&fields[12]);
     let state_record = crate::codec::simple_record_fields(&state_field, "state-ref", 1)?;
     let state_ref = crate::codec::optional_content_ref_string(&state_record[0], "callback state")?
-        .ok_or_else(|| super::invalid("native actor callback has no semantic state result"))?;
+        .ok_or_else(|| super::super::invalid("native actor callback has no semantic state result"))?;
     Ok(Receipt {
         manifest_ref: crate::codec::record_content_ref_string(&fields[1], "manifest-ref", "callback manifest")?,
         generation: number_field(&fields[5], "generation")?,
@@ -36,8 +38,8 @@ pub(super) fn number_field(value: &preserves::Value<preserves::IOValue>, label: 
     let fields = crate::codec::simple_record_fields(&value, label, 1)?;
     fields[0]
         .as_u64()
-        .ok_or_else(|| super::invalid(format!("native actor callback {label} is not u64")))?
-        .map_err(super::problem)
+        .ok_or_else(|| super::super::invalid(format!("native actor callback {label} is not u64")))?
+        .map_err(super::super::problem)
 }
 
 pub(super) fn publication_ref(parent_ref: &str, role: &str, value_ref: &str, generation: u64) -> String {

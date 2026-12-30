@@ -1,7 +1,7 @@
 //! Reconcile diagnostics for send, ingress, queue, and control receipts.
 
 pub(in super::super) fn live_workflow_bundle_reconcile_send_diagnostics(
-    artifacts: &super::super::reconciling::ReconcileArtifacts<'_>,
+    artifacts: &super::super::workflow::reconciling::ReconcileArtifacts<'_>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(4);
     match (&artifacts.apply.send_receipt_ref, artifacts.send) {
@@ -51,8 +51,8 @@ fn receiver_ref_note(kind: &str, actual: &str, expected: Option<&str>, source: &
 }
 
 pub(in super::super) fn live_workflow_bundle_reconcile_ingress_diagnostics(
-    input: &super::super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
-    artifacts: &super::super::reconciling::ReconcileArtifacts<'_>,
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
+    artifacts: &super::super::workflow::reconciling::ReconcileArtifacts<'_>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(8);
     let Some(ingress) = artifacts.ingress else {
@@ -105,7 +105,7 @@ pub(in super::super) fn live_workflow_bundle_reconcile_ingress_diagnostics(
 }
 
 pub(in super::super) fn live_workflow_bundle_reconcile_queue_diagnostics(
-    artifacts: &super::super::reconciling::ReconcileArtifacts<'_>,
+    artifacts: &super::super::workflow::reconciling::ReconcileArtifacts<'_>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(4);
     if let Some(queue) = artifacts.queue {
@@ -137,7 +137,7 @@ pub(in super::super) fn live_workflow_bundle_reconcile_queue_diagnostics(
 }
 
 pub(in super::super) fn live_workflow_bundle_reconcile_control_diagnostics(
-    artifacts: &super::super::reconciling::ReconcileArtifacts<'_>,
+    artifacts: &super::super::workflow::reconciling::ReconcileArtifacts<'_>,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(4);
     if let Some(control) = artifacts.control {

@@ -1,63 +1,62 @@
 //! Planted cross-family, placement, rail/patchbay, loopback/binding, Lattice promotion-barrier,
 //! and actor-failover negative controls (Controls 3, 4, 8, 9, 10, 11).
 
-use super::fixtures::binding_ref;
-use super::fixtures::multi_host_declaration;
-use super::fixtures::nixos_vm_declaration;
-use super::fixtures::reader_for;
-use super::fixtures::ref_of;
-use super::fixtures::same_host_placement;
-use super::run_fixtures::build_dynamic_run;
-use super::run_fixtures::build_family_artifact;
-use crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle;
-use crate::testbed::dynamic_evidence::bundle::verify_dynamic_evidence_bundle;
-use crate::testbed::dynamic_evidence::classes::DynamicRunKind;
-use crate::testbed::dynamic_evidence::content::PLACEMENT_FILE;
-use crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId;
-use crate::testbed::dynamic_evidence::family_model::FamilyEvidencePayload;
-use crate::testbed::dynamic_evidence::issue::DynamicIssue;
-use crate::testbed::dynamic_evidence::preflight::ActorFailoverRun;
-use crate::testbed::dynamic_evidence::preflight::LatticePromotionGateInput;
-use crate::testbed::dynamic_evidence::preflight::LatticeStageOutcome;
-use crate::testbed::dynamic_evidence::preflight::evaluate_lattice_promotion_gate;
-use crate::testbed::dynamic_evidence::preflight::judge_actor_failover;
-use crate::testbed::dynamic_evidence::producers::verify_family_evidence;
-use crate::testbed::dynamic_evidence::producers::verify_family_evidence_json;
+type RowId = crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId;
+type RowPayload = crate::testbed::dynamic_evidence::family_model::FamilyEvidencePayload;
+type RowArtifact = crate::testbed::dynamic_evidence::family_model::FamilyEvidenceArtifact;
+type Issue = crate::testbed::dynamic_evidence::issue::DynamicIssue;
+type Decl = crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration;
+type Files = std::collections::BTreeMap<String, Vec<u8>>;
+type LatticeInput = crate::testbed::dynamic_evidence::preflight::LatticePromotionGateInput;
+type LatticeStage = crate::testbed::dynamic_evidence::preflight::LatticeStageOutcome;
+
+fn build_artifact(family: RowId, decl: &Decl, binding: &str) -> (RowArtifact, Files) {
+    super::run_fixtures::build_family_artifact(family, decl, binding)
+}
+
+fn verify_row(
+    family: RowId,
+    artifact: &RowArtifact,
+    ctx: (&Decl, &str),
+    files: &Files,
+) -> Result<crate::testbed::dynamic_evidence::producers::VerifiedFamilyRow, Issue> {
+    let mut rdr = super::fixtures::reader_for(files);
+    crate::testbed::dynamic_evidence::producers::verify_family_evidence(family, artifact, ctx.0, ctx.1, &mut rdr)
+}
 
 // Control (3): Valid Raft bundle offered for unrelated capability rows -> DENIED.
 // r[verify molten.capability_qualification.native_cross_host_producers]
 #[test]
 fn control_03_valid_raft_bundle_offered_for_unrelated_capability_row_is_denied() {
-    let decl = multi_host_declaration();
-    let binding = binding_ref();
-    let (raft_artifact, raft_files) =
-        build_family_artifact(CapabilityFamilyId::QuorumLossAndRecoveryCrossHost, &decl, &binding);
+    let decl = super::fixtures::multi_host_declaration();
+    let binding = super::fixtures::binding_ref();
+    let (raft_artifact, raft_files) = build_artifact(RowId::QuorumLossAndRecoveryCrossHost, &decl, &binding);
     let raft_json = serde_json::to_value(&raft_artifact).expect("raft json");
     let raw_bundle_json = match &raft_artifact.payload {
-        FamilyEvidencePayload::ControlPlaneRaftDynamic { dynamic_bundle } => {
+        RowPayload::ControlPlaneRaftDynamic { dynamic_bundle } => {
             serde_json::to_value(dynamic_bundle).expect("raw bundle json")
         }
         _ => panic!("expected raft payload"),
     };
+    let verify_json = crate::testbed::dynamic_evidence::producers::verify_family_evidence_json;
     for unrelated in [
-        CapabilityFamilyId::DurableRestartCrossHost,
-        CapabilityFamilyId::RemoteFrameCrossHost,
-        CapabilityFamilyId::PostEffectUncertaintyCrossHost,
+        RowId::DurableRestartCrossHost,
+        RowId::RemoteFrameCrossHost,
+        RowId::PostEffectUncertaintyCrossHost,
     ] {
-        let mut rdr1 = reader_for(&raft_files);
         assert_eq!(
-            verify_family_evidence(unrelated, &raft_artifact, &decl, &binding, &mut rdr1),
-            Err(DynamicIssue::CrossFamilySubstitutionDenied)
+            verify_row(unrelated, &raft_artifact, (&decl, &binding), &raft_files),
+            Err(Issue::CrossFamilySubstitutionDenied)
         );
-        let mut rdr2 = reader_for(&raft_files);
+        let mut rdr2 = super::fixtures::reader_for(&raft_files);
         assert_eq!(
-            verify_family_evidence_json(unrelated, &raw_bundle_json, &decl, &binding, &mut rdr2),
-            Err(DynamicIssue::CrossFamilySubstitutionDenied)
+            verify_json(unrelated, &raw_bundle_json, &decl, &binding, &mut rdr2),
+            Err(Issue::CrossFamilySubstitutionDenied)
         );
-        let mut rdr3 = reader_for(&raft_files);
+        let mut rdr3 = super::fixtures::reader_for(&raft_files);
         assert_eq!(
-            verify_family_evidence_json(unrelated, &raft_json, &decl, &binding, &mut rdr3),
-            Err(DynamicIssue::CrossFamilySubstitutionDenied)
+            verify_json(unrelated, &raft_json, &decl, &binding, &mut rdr3),
+            Err(Issue::CrossFamilySubstitutionDenied)
         );
     }
 }
@@ -66,84 +65,82 @@ fn control_03_valid_raft_bundle_offered_for_unrelated_capability_row_is_denied()
 // *-cross-host. r[verify molten.capability_qualification.native_cross_host_producers]
 #[test]
 fn control_04_same_physical_host_or_guest_sig_only_denied_for_cross_host() {
-    let decl = multi_host_declaration();
-    let binding = binding_ref();
-    let (mut artifact, files) = build_family_artifact(CapabilityFamilyId::RemoteFrameCrossHost, &decl, &binding);
+    let decl = super::fixtures::multi_host_declaration();
+    let binding = super::fixtures::binding_ref();
+    let (mut artifact, files) = build_artifact(RowId::RemoteFrameCrossHost, &decl, &binding);
 
     artifact.placement_readback = None;
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &artifact, &decl, &binding, &mut rdr),
-        Err(DynamicIssue::PlacementReadbackMissing)
+        verify_row(RowId::RemoteFrameCrossHost, &artifact, (&decl, &binding), &files),
+        Err(Issue::PlacementReadbackMissing)
     );
 
-    let mut guest_only = same_host_placement(&decl);
+    let mut guest_only = super::fixtures::same_host_placement(&decl);
     guest_only.mode = "guest-endpoint-signature-only".into();
     artifact.placement_readback = Some(guest_only);
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &artifact, &decl, &binding, &mut rdr),
-        Err(DynamicIssue::PlacementGuestSigOnly)
+        verify_row(RowId::RemoteFrameCrossHost, &artifact, (&decl, &binding), &files),
+        Err(Issue::PlacementGuestSigOnly)
     );
 
-    artifact.placement_readback = Some(same_host_placement(&decl));
-    let mut rdr = reader_for(&files);
+    artifact.placement_readback = Some(super::fixtures::same_host_placement(&decl));
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &artifact, &decl, &binding, &mut rdr),
-        Err(DynamicIssue::PlacementSamePhysicalHost)
+        verify_row(RowId::RemoteFrameCrossHost, &artifact, (&decl, &binding), &files),
+        Err(Issue::PlacementSamePhysicalHost)
     );
 
-    let (input, mut run_files) =
-        build_dynamic_run(&decl, "dynamic-partition-recovery", "run-same-host", DynamicRunKind::Partition, &binding);
+    let (input, mut run_files) = super::run_fixtures::build_dynamic_run(
+        &decl,
+        "dynamic-partition-recovery",
+        "run-same-host",
+        crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
+        &binding,
+    );
     run_files.insert(
-        format!("run-same-host/{PLACEMENT_FILE}"),
-        serde_json::to_vec(&same_host_placement(&decl)).expect("placement json"),
+        format!("run-same-host/{}", crate::testbed::dynamic_evidence::content::PLACEMENT_FILE),
+        serde_json::to_vec(&super::fixtures::same_host_placement(&decl)).expect("placement json"),
     );
-    let mut rdr = reader_for(&run_files);
-    assert_eq!(assemble_dynamic_bundle(&input, &decl, &mut rdr), Err(DynamicIssue::PlacementSamePhysicalHost));
+    let mut rdr = super::fixtures::reader_for(&run_files);
+    assert_eq!(
+        crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr),
+        Err(Issue::PlacementSamePhysicalHost)
+    );
 }
 
 // Control (8): Bare-metal, patchbay, or nixos-vm-for-cross-host -> DENIED.
 // r[verify molten.capability_qualification.native_cross_host_producers]
 #[test]
 fn control_08_bare_metal_patchbay_and_vm_for_cross_host_are_denied() {
-    let vm_decl = nixos_vm_declaration();
-    let lan_decl = multi_host_declaration();
-    let binding = binding_ref();
+    let vm_decl = super::fixtures::nixos_vm_declaration();
+    let lan_decl = super::fixtures::multi_host_declaration();
+    let binding = super::fixtures::binding_ref();
 
-    let (mut bare_metal, files) = build_family_artifact(CapabilityFamilyId::DurableRestartNixosVm, &vm_decl, &binding);
+    let (mut bare_metal, files) = build_artifact(RowId::DurableRestartNixosVm, &vm_decl, &binding);
     bare_metal.header.execution_rail = "bare-metal".into();
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::DurableRestartNixosVm, &bare_metal, &vm_decl, &binding, &mut rdr),
-        Err(DynamicIssue::BareMetalForVmDenied)
+        verify_row(RowId::DurableRestartNixosVm, &bare_metal, (&vm_decl, &binding), &files),
+        Err(Issue::BareMetalForVmDenied)
     );
 
-    let (mut patchbay_vm, files) =
-        build_family_artifact(CapabilityFamilyId::FrameAndFencingNixosVm, &vm_decl, &binding);
+    let (mut patchbay_vm, files) = build_artifact(RowId::FrameAndFencingNixosVm, &vm_decl, &binding);
     patchbay_vm.header.network_backend = "patchbay".into();
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::FrameAndFencingNixosVm, &patchbay_vm, &vm_decl, &binding, &mut rdr),
-        Err(DynamicIssue::SimulatedBackendDenied)
+        verify_row(RowId::FrameAndFencingNixosVm, &patchbay_vm, (&vm_decl, &binding), &files),
+        Err(Issue::SimulatedBackendDenied)
     );
 
-    let (mut patchbay_lan, files) =
-        build_family_artifact(CapabilityFamilyId::RemoteFrameCrossHost, &lan_decl, &binding);
+    let (mut patchbay_lan, files) = build_artifact(RowId::RemoteFrameCrossHost, &lan_decl, &binding);
     patchbay_lan.header.network_backend = "patchbay-0.7.0".into();
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &patchbay_lan, &lan_decl, &binding, &mut rdr),
-        Err(DynamicIssue::SimulatedBackendDenied)
+        verify_row(RowId::RemoteFrameCrossHost, &patchbay_lan, (&lan_decl, &binding), &files),
+        Err(Issue::SimulatedBackendDenied)
     );
 
-    let (mut vm_for_cross, files) =
-        build_family_artifact(CapabilityFamilyId::RemoteFrameCrossHost, &lan_decl, &binding);
+    let (mut vm_for_cross, files) = build_artifact(RowId::RemoteFrameCrossHost, &lan_decl, &binding);
     vm_for_cross.header.declaration_ref = vm_decl.declaration_ref.clone();
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &vm_for_cross, &vm_decl, &binding, &mut rdr),
-        Err(DynamicIssue::VmForCrossHostDenied)
+        verify_row(RowId::RemoteFrameCrossHost, &vm_for_cross, (&vm_decl, &binding), &files),
+        Err(Issue::VmForCrossHostDenied)
     );
 }
 
@@ -151,110 +148,105 @@ fn control_08_bare_metal_patchbay_and_vm_for_cross_host_are_denied() {
 // r[verify molten.capability_qualification.native_cross_host_producers]
 #[test]
 fn control_09_loopback_path_or_mismatched_binding_ref_is_denied() {
-    let decl = multi_host_declaration();
-    let binding = binding_ref();
-    let other_binding = ref_of("mismatched-startup-binding");
+    let decl = super::fixtures::multi_host_declaration();
+    let binding = super::fixtures::binding_ref();
+    let other_binding = super::fixtures::ref_of("mismatched-startup-binding");
 
-    let (mut loopback_art, files) = build_family_artifact(CapabilityFamilyId::RemoteFrameCrossHost, &decl, &binding);
+    let (mut loopback_art, files) = build_artifact(RowId::RemoteFrameCrossHost, &decl, &binding);
     loopback_art.header.network_backend = "loopback".into();
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &loopback_art, &decl, &binding, &mut rdr),
-        Err(DynamicIssue::LoopbackPathDenied)
+        verify_row(RowId::RemoteFrameCrossHost, &loopback_art, (&decl, &binding), &files),
+        Err(Issue::LoopbackPathDenied)
     );
 
-    let (mut loopback_ep, files) = build_family_artifact(CapabilityFamilyId::RemoteFrameCrossHost, &decl, &binding);
-    if let FamilyEvidencePayload::TransportFrameAndFencing {
+    let (mut loopback_ep, files) = build_artifact(RowId::RemoteFrameCrossHost, &decl, &binding);
+    if let RowPayload::TransportFrameAndFencing {
         ref mut sender_endpoint,
         ..
     } = loopback_ep.payload
     {
         *sender_endpoint = "127.0.0.1:7500".into();
     }
-    let mut rdr = reader_for(&files);
     assert_eq!(
-        verify_family_evidence(CapabilityFamilyId::RemoteFrameCrossHost, &loopback_ep, &decl, &binding, &mut rdr),
-        Err(DynamicIssue::LoopbackPathDenied)
+        verify_row(RowId::RemoteFrameCrossHost, &loopback_ep, (&decl, &binding), &files),
+        Err(Issue::LoopbackPathDenied)
     );
 
-    let (valid_art, files) = build_family_artifact(CapabilityFamilyId::DurableRestartCrossHost, &decl, &binding);
-    let mut rdr = reader_for(&files);
+    let (valid_art, files) = build_artifact(RowId::DurableRestartCrossHost, &decl, &binding);
     assert_eq!(
-        verify_family_evidence(
-            CapabilityFamilyId::DurableRestartCrossHost,
-            &valid_art,
-            &decl,
-            &other_binding,
-            &mut rdr
-        ),
-        Err(DynamicIssue::BindingRef)
+        verify_row(RowId::DurableRestartCrossHost, &valid_art, (&decl, &other_binding), &files),
+        Err(Issue::BindingRef)
     );
-    let (input, run_files) =
-        build_dynamic_run(&decl, "dynamic-partition-recovery", "run-bind", DynamicRunKind::Partition, &binding);
-    let mut rdr = reader_for(&run_files);
-    let mut bundle = assemble_dynamic_bundle(&input, &decl, &mut rdr).expect("assemble").bundle;
+    let (input, run_files) = super::run_fixtures::build_dynamic_run(
+        &decl,
+        "dynamic-partition-recovery",
+        "run-bind",
+        crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
+        &binding,
+    );
+    let mut rdr = super::fixtures::reader_for(&run_files);
+    let mut bundle = crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr)
+        .expect("assemble")
+        .bundle;
     bundle.binding_ref = other_binding;
-    let mut rdr = reader_for(&run_files);
-    assert_eq!(verify_dynamic_evidence_bundle(&bundle, &decl, &mut rdr), Err(DynamicIssue::SummaryBinding));
+    let mut rdr = super::fixtures::reader_for(&run_files);
+    assert_eq!(
+        crate::testbed::dynamic_evidence::bundle::verify_dynamic_evidence_bundle(&bundle, &decl, &mut rdr),
+        Err(Issue::SummaryBinding)
+    );
 }
 
 // Control (10): Lattice failed stage, soak gap, or cassette replay halts promotion & retains
 // diagnostics. r[verify molten.testing_harness.lattice_golden_multihost_workflow]
 #[test]
 fn control_10_lattice_failed_stage_soak_gap_and_cassette_replay_halt_promotion() {
-    let raw_diag = vec![ref_of("raw-stage-stderr"), ref_of("raw-raft-wal-trace")];
-    let failed_stage = LatticePromotionGateInput {
-        stages: vec![
-            LatticeStageOutcome {
-                stage_id: "raft-dynamic".into(),
-                passed: true,
-                diagnostic_ref: ref_of("ok"),
-            },
-            LatticeStageOutcome {
-                stage_id: "disk-loss".into(),
-                passed: false,
-                diagnostic_ref: ref_of("fail"),
-            },
-        ],
+    let eval_gate = crate::testbed::dynamic_evidence::preflight::evaluate_lattice_promotion_gate;
+    let raw_diag = vec![
+        super::fixtures::ref_of("raw-stage-stderr"),
+        super::fixtures::ref_of("raw-raft-wal-trace"),
+    ];
+    let ok_stage = LatticeStage {
+        stage_id: "raft-dynamic".into(),
+        passed: true,
+        diagnostic_ref: super::fixtures::ref_of("ok"),
+    };
+    let failed_stage = LatticeInput {
+        stages: vec![ok_stage.clone(), LatticeStage {
+            stage_id: "disk-loss".into(),
+            passed: false,
+            diagnostic_ref: super::fixtures::ref_of("fail"),
+        }],
         observed_soak_gap_ms: 100,
         max_soak_gap_ms: 1_000,
         provenance_mode: "fresh-execution".into(),
         retained_raw_diagnostics: raw_diag.clone(),
     };
-    let (issue, verdict) = evaluate_lattice_promotion_gate(&failed_stage).expect_err("must halt promotion");
-    assert_eq!(issue, DynamicIssue::SoakGapOrFailure);
+    let (issue, verdict) = eval_gate(&failed_stage).expect_err("must halt promotion");
+    assert_eq!(issue, Issue::SoakGapOrFailure);
     assert!(!verdict.promoted);
     assert_eq!(verdict.retained_raw_diagnostics, raw_diag);
 
-    let soak_gap = LatticePromotionGateInput {
-        stages: vec![LatticeStageOutcome {
-            stage_id: "raft-dynamic".into(),
-            passed: true,
-            diagnostic_ref: ref_of("ok"),
-        }],
+    let soak_gap = LatticeInput {
+        stages: vec![ok_stage.clone()],
         observed_soak_gap_ms: 2_500,
         max_soak_gap_ms: 1_000,
         provenance_mode: "fresh-execution".into(),
         retained_raw_diagnostics: raw_diag.clone(),
     };
-    let (issue, verdict) = evaluate_lattice_promotion_gate(&soak_gap).expect_err("soak gap halts promotion");
-    assert_eq!(issue, DynamicIssue::SoakGapOrFailure);
+    let (issue, verdict) = eval_gate(&soak_gap).expect_err("soak gap halts promotion");
+    assert_eq!(issue, Issue::SoakGapOrFailure);
     assert!(!verdict.promoted);
     assert_eq!(verdict.retained_raw_diagnostics, raw_diag);
 
-    let cassette = LatticePromotionGateInput {
-        stages: vec![LatticeStageOutcome {
-            stage_id: "raft-dynamic".into(),
-            passed: true,
-            diagnostic_ref: ref_of("ok"),
-        }],
+    let cassette = LatticeInput {
+        stages: vec![ok_stage],
         observed_soak_gap_ms: 50,
         max_soak_gap_ms: 1_000,
         provenance_mode: "cassette-replay".into(),
         retained_raw_diagnostics: raw_diag,
     };
-    let (issue, verdict) = evaluate_lattice_promotion_gate(&cassette).expect_err("cassette cannot promote");
-    assert_eq!(issue, DynamicIssue::CassetteReplayDenied);
+    let (issue, verdict) = eval_gate(&cassette).expect_err("cassette cannot promote");
+    assert_eq!(issue, Issue::CassetteReplayDenied);
     assert!(!verdict.promoted);
 }
 
@@ -262,7 +254,8 @@ fn control_10_lattice_failed_stage_soak_gap_and_cassette_replay_halt_promotion()
 // r[verify molten.addressable_actor.cross_host_wasm_failover_proof]
 #[test]
 fn control_11_zero_progress_stale_incarnation_and_unauthorized_dial_are_denied() {
-    let base = ActorFailoverRun {
+    let judge = crate::testbed::dynamic_evidence::preflight::judge_actor_failover;
+    let base = crate::testbed::dynamic_evidence::preflight::ActorFailoverRun {
         caller_host: "britton-desktop".into(),
         initial_owner: "aspen1".into(),
         failover_owner: "aspen3".into(),
@@ -278,13 +271,13 @@ fn control_11_zero_progress_stale_incarnation_and_unauthorized_dial_are_denied()
     };
     let mut zero_progress = base.clone();
     zero_progress.committed_during_failover = 0;
-    assert_eq!(judge_actor_failover(&zero_progress), Err(DynamicIssue::ZeroProgressActorDenied));
+    assert_eq!(judge(&zero_progress), Err(Issue::ZeroProgressActorDenied));
 
     let mut stale_write = base.clone();
     stale_write.stale_incarnation_commits_accepted = 1;
-    assert_eq!(judge_actor_failover(&stale_write), Err(DynamicIssue::StaleIncarnationDenied));
+    assert_eq!(judge(&stale_write), Err(Issue::StaleIncarnationDenied));
 
     let mut unauthorized_dial = base;
     unauthorized_dial.unauthorized_dials_accepted = 1;
-    assert_eq!(judge_actor_failover(&unauthorized_dial), Err(DynamicIssue::UnauthorizedDialDenied));
+    assert_eq!(judge(&unauthorized_dial), Err(Issue::UnauthorizedDialDenied));
 }

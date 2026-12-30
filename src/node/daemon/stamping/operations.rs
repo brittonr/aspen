@@ -41,7 +41,7 @@ pub(in super::super) struct LoopReceiptValueInput<'a> {
 pub(in super::super) fn queue_receipt_value(
     input: &QueueReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-queue-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -73,16 +73,16 @@ pub(in super::super) fn queue_receipt_value(
 pub(in super::super) fn operation_receipt_value(
     input: &OperationReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-operation-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_OPERATION_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("operation", vec![crate::codec::string(&input.request.operation)]),
         crate::codec::record("request", vec![crate::codec::string(&input.request.request_ref)]),
-        crate::codec::record("target", vec![super::super::fields::optional_string(
+        crate::codec::record("target", vec![super::super::records::fields::optional_string(
             input.request.target_ref.as_deref(),
         )]),
-        crate::codec::record("payload", vec![super::super::fields::optional_string(
+        crate::codec::record("payload", vec![super::super::records::fields::optional_string(
             input.request.payload_ref.as_deref(),
         )]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
@@ -143,7 +143,7 @@ pub(in super::super) fn heartbeat_receipt_value(
 pub(in super::super) fn loop_receipt_value(
     input: &LoopReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-loop-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LOOP_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

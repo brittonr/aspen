@@ -13,21 +13,22 @@ struct MaterializeConfig {
 }
 
 fn materialize_kind(value: &super::super::Value<super::super::IoValue>) -> super::super::Result<String> {
-    let kind = super::super::fields::required_string(value, "materialize kind")?;
-    molten_job_dag_core::intake::validate_request_materialization(&kind).map_err(super::super::convert::denied)?;
+    let kind = super::super::bridge::fields::required_string(value, "materialize kind")?;
+    molten_job_dag_core::intake::validate_request_materialization(&kind)
+        .map_err(super::super::bridge::convert::denied)?;
     Ok(kind)
 }
 
 fn materialize_config(config: &super::super::IoValue) -> super::super::Result<MaterializeConfig> {
-    if let Ok(fields) = super::super::fields::simple_record(config, "materialize", MATERIALIZE_TARGET_ARITY) {
+    if let Ok(fields) = super::super::bridge::fields::simple_record(config, "materialize", MATERIALIZE_TARGET_ARITY) {
         let kind = materialize_kind(&fields[0])?;
         return Ok(MaterializeConfig {
             kind,
-            namespace: Some(super::super::fields::required_string(&fields[1], "materialize namespace")?),
-            key: Some(super::super::fields::required_string(&fields[2], "materialize key")?),
+            namespace: Some(super::super::bridge::fields::required_string(&fields[1], "materialize namespace")?),
+            key: Some(super::super::bridge::fields::required_string(&fields[2], "materialize key")?),
         });
     }
-    let fields = super::super::fields::simple_record(config, "materialize", 1)?;
+    let fields = super::super::bridge::fields::simple_record(config, "materialize", 1)?;
     let kind = materialize_kind(&fields[0])?;
     Ok(MaterializeConfig {
         kind,
@@ -70,7 +71,7 @@ fn typed_storage_output(
         key,
         schema_ref: None,
         value,
-        producer_ref: super::super::fields::local_ref("job-materialize-producer", &node.id),
+        producer_ref: super::super::bridge::fields::local_ref("job-materialize-producer", &node.id),
         policy_refs: node.policy_refs.clone(),
         evidence_refs: node.evidence_refs.clone(),
         admission,
@@ -107,7 +108,7 @@ pub(in super::super) fn execute_materialize(
 pub(in super::super) fn execute_materialize_with_capabilities(
     node: &super::super::JobNode,
     inputs: &[super::super::IoValue],
-    options: &super::super::pipeline::CapabilityJobRunOptions<'_>,
+    options: &super::super::runner::pipeline::CapabilityJobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let config = materialize_config(&node.config)?;

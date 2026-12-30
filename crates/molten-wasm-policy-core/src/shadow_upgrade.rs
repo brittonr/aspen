@@ -4,11 +4,7 @@
 //! bounds and seals a deterministic BLAKE3 admission receipt. Fails closed on any denied
 //! capability, memory overflow, zero fuel budget, profile drift, or malformed digest.
 
-use alloc::collections::BTreeSet;
-use alloc::string::String;
 use alloc::string::ToString;
-use alloc::vec::Vec;
-use core::fmt;
 
 /// Canonical schema identifier for shadow Wasm upgrade admission receipts.
 pub const SHADOW_WASM_ADMISSION_SCHEMA_V1: &str = "aspen.shadow-wasm-upgrade-admission.v1";
@@ -28,19 +24,19 @@ const BLAKE3_HEX_LEN: usize = 64;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShadowWasmPolicyError {
     UnsupportedSchema {
-        schema: String,
+        schema: alloc::string::String,
     },
     InvalidIdentifier {
         field: &'static str,
-        value: String,
+        value: alloc::string::String,
     },
     InvalidDigest {
         field: &'static str,
-        value: String,
+        value: alloc::string::String,
     },
     ProfileMismatch {
-        expected: String,
-        declared: String,
+        expected: alloc::string::String,
+        declared: alloc::string::String,
     },
     MemoryPagesExceeded {
         requested: u32,
@@ -53,16 +49,16 @@ pub enum ShadowWasmPolicyError {
         max: usize,
     },
     CapabilityNotGranted {
-        capability: String,
+        capability: alloc::string::String,
     },
     ReceiptDigestMismatch {
-        expected: String,
-        actual: String,
+        expected: alloc::string::String,
+        actual: alloc::string::String,
     },
 }
 
-impl fmt::Display for ShadowWasmPolicyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for ShadowWasmPolicyError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::UnsupportedSchema { schema } => write!(f, "unsupported shadow Wasm admission schema '{schema}'"),
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
@@ -94,30 +90,30 @@ impl core::error::Error for ShadowWasmPolicyError {}
 /// Candidate Wasm module and capability surface proposed for a shadow live upgrade.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ShadowWasmUpgradeCandidate {
-    pub declared_world: String,
-    pub declared_profile_id: String,
-    pub target_extent_digest: String,
-    pub spacewasm_module_digest: String,
+    pub declared_world: alloc::string::String,
+    pub declared_profile_id: alloc::string::String,
+    pub target_extent_digest: alloc::string::String,
+    pub spacewasm_module_digest: alloc::string::String,
     pub memory_pages: u32,
     pub max_memory_pages: u32,
     pub fuel_budget: u64,
-    pub required_capabilities: Vec<String>,
-    pub granted_capabilities: Vec<String>,
+    pub required_capabilities: alloc::vec::Vec<alloc::string::String>,
+    pub granted_capabilities: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// Deterministic, `#![no_std]`-verifiable policy admission receipt for a shadow Wasm upgrade.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ShadowWasmAdmissionReceipt {
-    pub schema: String,
-    pub declared_world: String,
-    pub declared_profile_id: String,
-    pub target_extent_digest: String,
-    pub spacewasm_module_digest: String,
+    pub schema: alloc::string::String,
+    pub declared_world: alloc::string::String,
+    pub declared_profile_id: alloc::string::String,
+    pub target_extent_digest: alloc::string::String,
+    pub spacewasm_module_digest: alloc::string::String,
     pub memory_pages: u32,
     pub max_memory_pages: u32,
     pub fuel_budget: u64,
-    pub admitted_capabilities: Vec<String>,
-    pub receipt_digest: String,
+    pub admitted_capabilities: alloc::vec::Vec<alloc::string::String>,
+    pub receipt_digest: alloc::string::String,
 }
 
 /// Evaluate a [`ShadowWasmUpgradeCandidate`] against `expected_profile_id` and explicit bounds.
@@ -167,13 +163,13 @@ pub fn admit_shadow_wasm_upgrade(
         });
     }
 
-    let mut granted = BTreeSet::new();
+    let mut granted = alloc::collections::BTreeSet::new();
     for cap in &candidate.granted_capabilities {
         validate_identifier("granted_capability", cap)?;
         granted.insert(cap.as_str());
     }
 
-    let mut required = BTreeSet::new();
+    let mut required = alloc::collections::BTreeSet::new();
     for cap in &candidate.required_capabilities {
         validate_identifier("required_capability", cap)?;
         if !granted.contains(cap.as_str()) {
@@ -184,7 +180,7 @@ pub fn admit_shadow_wasm_upgrade(
         required.insert(cap.clone());
     }
 
-    let admitted_capabilities: Vec<String> = required.into_iter().collect();
+    let admitted_capabilities: alloc::vec::Vec<alloc::string::String> = required.into_iter().collect();
     let mut receipt = ShadowWasmAdmissionReceipt {
         schema: SHADOW_WASM_ADMISSION_SCHEMA_V1.to_string(),
         declared_world: candidate.declared_world.clone(),
@@ -195,7 +191,7 @@ pub fn admit_shadow_wasm_upgrade(
         max_memory_pages: candidate.max_memory_pages,
         fuel_budget: candidate.fuel_budget,
         admitted_capabilities,
-        receipt_digest: String::new(),
+        receipt_digest: alloc::string::String::new(),
     };
     receipt.receipt_digest = compute_receipt_digest(&receipt);
     Ok(receipt)
@@ -242,7 +238,7 @@ pub fn verify_shadow_wasm_admission(receipt: &ShadowWasmAdmissionReceipt) -> Res
     Ok(())
 }
 
-fn compute_receipt_digest(receipt: &ShadowWasmAdmissionReceipt) -> String {
+fn compute_receipt_digest(receipt: &ShadowWasmAdmissionReceipt) -> alloc::string::String {
     let mut hasher = blake3::Hasher::new_derive_key(SHADOW_WASM_ADMISSION_DOMAIN_V1);
     update_field(&mut hasher, receipt.schema.as_bytes());
     update_field(&mut hasher, receipt.declared_world.as_bytes());
@@ -293,7 +289,7 @@ fn validate_identifier(field: &'static str, value: &str) -> Result<(), ShadowWas
 mod tests {
     use super::*;
 
-    fn hex(label: &str) -> String {
+    fn hex(label: &str) -> alloc::string::String {
         blake3::hash(label.as_bytes()).to_hex().to_string()
     }
 

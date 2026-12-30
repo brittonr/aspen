@@ -128,7 +128,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .require_executed("start")?;
         self.apply_simple_transition(super::LifecycleEventKind::StartSucceeded)?;
 
-        let (lifecycle_receipts, callback_receipts) = collect_artifacts(&self.evidence[evidence_start..]);
+        let (lifecycle_receipts, callback_receipts) =
+            super::recovery::collect_artifacts(&self.evidence[evidence_start..]);
         Ok(ActivationArtifacts {
             lifecycle_receipts,
             callback_receipts,
@@ -168,7 +169,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             &event,
             self.invocation_sequence,
         )
-        .map_err(|issues| validation_error("callback dispatch", &issues))?;
+        .map_err(|issues| super::recovery::validation_error("callback dispatch", &issues))?;
         self.usage = plan.next_usage;
         let Some(invocation) = plan.invocation else {
             return Ok(DispatchResult::Deferred {
@@ -209,7 +210,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                         failure_class: super::FailureClass::PolicyViolation,
                     });
                 }
-                let reserved = effect_request_count(outcome.effects.len()).and_then(|effect_count| {
+                let reserved = super::effects::effect_request_count(outcome.effects.len()).and_then(|effect_count| {
                     super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
                 });
                 let reserved = match reserved {
@@ -235,25 +236,26 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                         failure_class: self.executor.failure_class(),
                     });
                 }
-                self.usage = effect_request_count(outcome.effects.len())
+                self.usage = super::effects::effect_request_count(outcome.effects.len())
                     .and_then(|effect_count| {
                         super::release_callback_resources(reserved, event.accounted_bytes, effect_count)
                     })
-                    .map_err(|issues| validation_error("callback resource release", &issues))?;
+                    .map_err(|issues| super::recovery::validation_error("callback resource release", &issues))?;
                 if let Some(state_ref) = &outcome.state_ref {
                     self.semantic_state_ref = Some(state_ref.clone());
                 }
                 self.state.health = outcome.health;
-                let receipt = super::callback_receipt(super::CallbackReceiptInput {
-                    manifest_ref: self.admitted.manifest_ref(),
-                    extension_id: &self.admitted.manifest().extension_id,
-                    service_id: &self.admitted.manifest().service_id,
-                    execution_profile: self.admitted.manifest().execution_profile,
-                    invocation: &invocation,
-                    decision: super::CallbackExecutionDecision::Succeeded,
-                    outcome: Some(&outcome),
-                    diagnostic: None,
-                })?;
+                let receipt =
+                    super::canonical::receipts::callback_receipt(super::canonical::manifest::CallbackReceiptInput {
+                        manifest_ref: self.admitted.manifest_ref(),
+                        extension_id: &self.admitted.manifest().extension_id,
+                        service_id: &self.admitted.manifest().service_id,
+                        execution_profile: self.admitted.manifest().execution_profile,
+                        invocation: &invocation,
+                        decision: super::CallbackExecutionDecision::Succeeded,
+                        outcome: Some(&outcome),
+                        diagnostic: None,
+                    })?;
                 self.record_callback_receipt(receipt.clone())?;
                 self.record_current_readiness(&receipt.receipt_ref)?;
                 Ok(DispatchResult::Executed {

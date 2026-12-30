@@ -2,12 +2,12 @@ use preserves::ValueImpl;
 
 pub fn validate_executor_preflight_evidence(
     suite: &super::super::model::Suite,
-    observations: &[super::super::observed::Observation],
-    preflights: Option<&super::super::observed::ExecutorPreflightsEvidence>,
+    observations: &[super::super::model::observed::Observation],
+    preflights: Option<&super::super::model::observed::ExecutorPreflightsEvidence>,
 ) -> crate::failures::Result<()> {
     let preflights =
         preflights.ok_or_else(|| crate::failures::Failure::invalid_harness("missing executor preflight evidence"))?;
-    let expected = super::super::readiness::executor_preflights_value(suite)?;
+    let expected = super::super::preflight::readiness::executor_preflights_value(suite)?;
     if preflights.value != expected {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor preflight evidence mismatch: got {}, expected {}",
@@ -20,10 +20,11 @@ pub fn validate_executor_preflight_evidence(
     validate_hostcall_preflight_bindings(observations, &by_actor)
 }
 
-type PreflightMap<'a> = std::collections::BTreeMap<&'a str, &'a super::super::observed::ExecutorPreflightEvidence>;
+type PreflightMap<'a> =
+    std::collections::BTreeMap<&'a str, &'a super::super::model::observed::ExecutorPreflightEvidence>;
 
 fn preflights_by_actor(
-    preflights: &[super::super::observed::ExecutorPreflightEvidence],
+    preflights: &[super::super::model::observed::ExecutorPreflightEvidence],
 ) -> crate::failures::Result<PreflightMap<'_>> {
     let mut by_actor = std::collections::BTreeMap::new();
     for preflight in preflights {
@@ -60,7 +61,7 @@ fn validate_actor_preflights(
 }
 
 fn validate_hostcall_preflight_bindings(
-    observations: &[super::super::observed::Observation],
+    observations: &[super::super::model::observed::Observation],
     by_actor: &PreflightMap<'_>,
 ) -> crate::failures::Result<()> {
     for (position, observation) in observations.iter().enumerate() {
@@ -85,7 +86,7 @@ fn validate_hostcall_preflight_event(
             "hostcall request at observation {position} must have arity 9, 11, or 15, got {arity}"
         )));
     }
-    let admission_request = super::super::vetting::parse_admission_request(&request[4])?;
+    let admission_request = super::super::checks::vetting::parse_admission_request(&request[4])?;
     let Some(preflight) = by_actor.get(admission_request.actor.as_str()) else {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "hostcall request at observation {position} has no executor preflight for actor {}",
@@ -105,9 +106,10 @@ fn validate_hostcall_preflight_event(
 
 fn validate_actor_executor_preflight(
     actor: &super::super::model::ActorDecl,
-    preflight: &super::super::observed::ExecutorPreflightEvidence,
+    preflight: &super::super::model::observed::ExecutorPreflightEvidence,
 ) -> crate::failures::Result<()> {
-    let expected_conformance_refs = super::super::readiness::executor_conformance_refs(&preflight.allowed_hostcalls)?;
+    let expected_conformance_refs =
+        super::super::preflight::readiness::executor_conformance_refs(&preflight.allowed_hostcalls)?;
     if preflight.conformance_refs != expected_conformance_refs {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor conformance suite refs mismatch for actor {}",
@@ -116,21 +118,21 @@ fn validate_actor_executor_preflight(
     }
     match (&actor.kind, &actor.executor) {
         (super::super::model::ActorKind::Native, None) => {
-            super::super::variants::validate_native_preflight(actor, preflight)
+            super::super::executors::variants::validate_native_preflight(actor, preflight)
         }
         (super::super::model::ActorKind::Steel, Some(super::super::model::ActorExecutorConfig::Steel(config))) => {
-            super::super::variants::validate_steel_preflight(actor, preflight, config)
+            super::super::executors::variants::validate_steel_preflight(actor, preflight, config)
         }
         (super::super::model::ActorKind::Wasm, Some(super::super::model::ActorExecutorConfig::Wasm(config))) => {
-            super::super::variants::validate_wasm_preflight(actor, preflight, config)
+            super::super::executors::variants::validate_wasm_preflight(actor, preflight, config)
         }
         (super::super::model::ActorKind::Adapter, Some(super::super::model::ActorExecutorConfig::Adapter(config))) => {
-            super::super::variants::validate_adapter_preflight(actor, preflight, config)
+            super::super::executors::variants::validate_adapter_preflight(actor, preflight, config)
         }
         (
             super::super::model::ActorKind::RemoteProxy,
             Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)),
-        ) => super::super::variants::validate_remote_preflight(actor, preflight, config),
+        ) => super::super::executors::variants::validate_remote_preflight(actor, preflight, config),
         (super::super::model::ActorKind::Steel, None) => Err(crate::failures::Failure::invalid_harness(format!(
             "steel actor {} missing reviewed Steel executor preflight fixture",
             actor.id

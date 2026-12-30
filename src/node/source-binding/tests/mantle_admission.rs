@@ -1,22 +1,14 @@
-use super::FIXTURE_BUNDLES;
-use super::MANTLE_BIN_PATH;
-use super::MANTLE_CA_DIR;
-use super::MantleFixture;
-use super::NIX_BIN_PATH;
-use super::NIX_CA_DIR;
-use super::build_valid_npkg_v3;
-
 #[test]
 fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_records_honest_non_claims() {
     for (label, bin_path, ca_dir) in [
-        ("mantle-v2-nix-store", NIX_BIN_PATH, NIX_CA_DIR),
-        ("mantle-v2-mantle-store", MANTLE_BIN_PATH, MANTLE_CA_DIR),
+        ("mantle-v2-nix-store", super::NIX_BIN_PATH, super::NIX_CA_DIR),
+        ("mantle-v2-mantle-store", super::MANTLE_BIN_PATH, super::MANTLE_CA_DIR),
     ] {
-        let fixture = MantleFixture::new(label, bin_path, ca_dir);
+        let fixture = super::MantleFixture::new(label, bin_path, ca_dir);
         let trust = fixture.seal_for_selected();
         let trust_bytes = serde_json::to_vec_pretty(&trust).expect("serialize trust");
         let trusted_keys = fixture.trusted_pubkeys();
-        let accepted = super::super::mantle::admit_measured_with_fs(
+        let accepted = super::super::mantle::admission::admit_measured_with_fs(
             &trust_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -37,19 +29,19 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
 
         let gate_text = crate::codec::to_text(&accepted.gate_value).expect("render gate value");
         assert!(gate_text.contains("fleet-tcb-npkg-v3-bundle"), "{gate_text}");
-        assert!(gate_text.contains(FIXTURE_BUNDLES[0]), "{gate_text}");
-        assert!(gate_text.contains(FIXTURE_BUNDLES[1]), "{gate_text}");
+        assert!(gate_text.contains(super::FIXTURE_BUNDLES[0]), "{gate_text}");
+        assert!(gate_text.contains(super::FIXTURE_BUNDLES[1]), "{gate_text}");
         assert!(gate_text.contains("mantle-source-gate-non-claims-v1"), "{gate_text}");
         assert!(gate_text.contains("<nld1_cic_replayed #f>"), "{gate_text}");
         assert!(gate_text.contains("<lms_signature_verified #f>"), "{gate_text}");
     }
 
     // CurrentProcess measurement hashes `/proc/self/exe` directly.
-    let fixture = MantleFixture::new("mantle-v2-current-proc", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-current-proc", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust = fixture.seal_for_current_process();
     let trust_bytes = serde_json::to_vec_pretty(&trust).expect("serialize current-process trust");
     let trusted_keys = fixture.trusted_pubkeys();
-    let accepted = super::super::mantle::admit_measured_with_fs(
+    let accepted = super::super::mantle::admission::admit_measured_with_fs(
         &trust_bytes,
         super::super::Measurement::CurrentProcess,
         &trusted_keys,
@@ -63,9 +55,9 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
 
 #[test]
 fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels_fallback() {
-    let fixture = MantleFixture::new("mantle-v2-manifest-aliases", NIX_BIN_PATH, NIX_CA_DIR);
-    let b1 = build_valid_npkg_v3(b"alias-bundle-1", 32);
-    let b2 = build_valid_npkg_v3(b"alias-bundle-2", 32);
+    let fixture = super::MantleFixture::new("mantle-v2-manifest-aliases", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let b1 = super::build_valid_npkg_v3(b"alias-bundle-1", 32);
+    let b2 = super::build_valid_npkg_v3(b"alias-bundle-2", 32);
     std::fs::write(fixture.ca_dir.join("bundle-a.npkg"), &b1).expect("write bundle-a");
     std::fs::write(fixture.ca_dir.join("bundle-b.npkg"), &b2).expect("write bundle-b");
 
@@ -81,7 +73,7 @@ fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels
     std::fs::write(&fixture.pins_file, serde_json::to_vec(&aliased_pins).expect("serialize")).expect("write pins");
     let trust_bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
     let trusted_keys = fixture.trusted_pubkeys();
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &trust_bytes,
         super::super::Measurement::SelectedOutput,
         &trusted_keys,
@@ -91,7 +83,7 @@ fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels
 
     // Case 2: `bundle` alias with omitted total_dual_isa_kernels and only 2 entries (2/2 = 1 < 32)
     // -> FAILS CLOSED.
-    let small = build_valid_npkg_v3(b"too-few-kernels", 2);
+    let small = super::build_valid_npkg_v3(b"too-few-kernels", 2);
     std::fs::write(fixture.ca_dir.join("small.npkg"), &small).expect("write small");
     let too_few_pins = serde_json::json!({
         "schema": super::super::mantle::FLEET_TCB_PINS_SCHEMA,
@@ -103,7 +95,7 @@ fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels
     let small_trust_bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &small_trust_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -116,7 +108,7 @@ fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels
 
 #[test]
 fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
-    let fixture = MantleFixture::new("mantle-v2-self-signed", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-self-signed", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let pinned_keys = fixture.trusted_pubkeys();
 
     // Freshly generated attacker keypair signs its own trust JSON cleanly: MUST FAIL CLOSED.
@@ -132,7 +124,7 @@ fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
 
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &self_signed_bytes,
             super::super::Measurement::SelectedOutput,
             &pinned_keys,
@@ -147,7 +139,7 @@ fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
     let legitimate_bytes = serde_json::to_vec_pretty(&legitimate_trust).expect("serialize legitimate trust");
     let empty_err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &legitimate_bytes,
             super::super::Measurement::SelectedOutput,
             &[],
@@ -166,7 +158,7 @@ fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
         .expect_err("live admission::load_measured must reject self-signed unpinned keypair");
 
     // Pinned operator keypair IS ACCEPTED.
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &legitimate_bytes,
         super::super::Measurement::SelectedOutput,
         &pinned_keys,
@@ -182,7 +174,7 @@ fn mantle_v2_operator_trust_roots_env_file_symlink_and_traversal_fail_closed() {
     let key_b = hex::encode(ed25519_dalek::SigningKey::from_bytes(&[0x22; 32]).verifying_key().to_bytes());
 
     // Valid env list parses multiple keys.
-    let parsed_env = super::super::mantle::load_operator_trusted_ed25519_public_keys_from(
+    let parsed_env = super::super::mantle::keys::load_operator_trusted_ed25519_public_keys_from(
         Some(std::ffi::OsString::from(format!("{key_a}, {key_b}"))),
         &workspace.join("nonexistent.json"),
     )
@@ -196,14 +188,14 @@ fn mantle_v2_operator_trust_roots_env_file_symlink_and_traversal_fail_closed() {
         "ed25519_public_keys": [key_a],
     });
     std::fs::write(&roots_file, serde_json::to_vec_pretty(&valid_file).expect("serialize roots")).expect("write roots");
-    super::super::mantle::load_operator_trusted_ed25519_public_keys_from(
+    super::super::mantle::keys::load_operator_trusted_ed25519_public_keys_from(
         Some(std::ffi::OsString::from("   ")),
         &roots_file,
     )
     .expect_err("empty env var must fail closed without falling back");
 
     // Absent env var loads pinned trust-roots regular file.
-    let loaded_file = super::super::mantle::load_operator_trusted_ed25519_public_keys_from(None, &roots_file)
+    let loaded_file = super::super::mantle::keys::load_operator_trusted_ed25519_public_keys_from(None, &roots_file)
         .expect("valid trust-roots file loads");
     assert_eq!(loaded_file, vec![key_a.clone()]);
 
@@ -256,8 +248,11 @@ fn mantle_v2_operator_trust_roots_env_file_symlink_and_traversal_fail_closed() {
     }
 
     // Missing trust-roots file fails closed.
-    super::super::mantle::load_operator_trusted_ed25519_public_keys_from(None, &workspace.join("missing-roots.json"))
-        .expect_err("missing trust-roots file must fail closed");
+    super::super::mantle::keys::load_operator_trusted_ed25519_public_keys_from(
+        None,
+        &workspace.join("missing-roots.json"),
+    )
+    .expect_err("missing trust-roots file must fail closed");
 
     // Empty ed25519_public_keys in file fails closed.
     let empty_file = serde_json::json!({
@@ -291,7 +286,7 @@ fn mantle_v2_operator_trust_roots_env_file_symlink_and_traversal_fail_closed() {
 
 #[test]
 fn mantle_v2_passes_node_init_run_and_live_serve_startup_with_zero_nix() {
-    let fixture = MantleFixture::new("mantle-v2-node-serve", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-node-serve", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     super::super::super::init_local(&super::super::super::InitInput {
         state_root: &fixture.root_path,
         node_id: "node:mantle-zero-nix",
@@ -304,14 +299,14 @@ fn mantle_v2_passes_node_init_run_and_live_serve_startup_with_zero_nix() {
 
     let root = crate::node_state::DirectoryRoot::open_existing(&fixture.root_path).expect("open state root");
     let trusted_keys = fixture.trusted_pubkeys();
-    let accepted = super::super::mantle::admit_measured_with_fs(
+    let accepted = super::super::mantle::admission::admit_measured_with_fs(
         &trust_bytes,
         super::super::Measurement::CurrentProcess,
         &trusted_keys,
         &fixture.fs(),
     )
     .expect("v2-mantle admission succeeds");
-    let run = super::super::super::running::run_local_with_accepted_for_tests(&root, accepted)
+    let run = super::super::super::lifecycle::running::run_local_with_accepted_for_tests(&root, accepted)
         .expect("node startup with v2-mantle accepted source succeeds");
     assert!(run.startup_ref.starts_with("blake3:"));
 

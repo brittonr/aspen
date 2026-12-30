@@ -46,13 +46,18 @@ pub(super) fn parse_lineage_checks(
     let mut parsed = Vec::new();
     for check_value in check_values.iter() {
         let check_value = crate::codec::value_to_iovalue(check_value);
-        let check = crate::blocks::wire::fields::simple_record(&check_value, "check", 2)?;
-        let name = crate::blocks::wire::fields::required_string(&check[0], "lineage check name")?;
-        let status = crate::blocks::wire::fields::required_string(&check[1], "lineage check status")?;
+        let check = crate::blocks::tree::wire::fields::simple_record(&check_value, "check", 2)?;
+        let name = crate::blocks::tree::wire::fields::required_string(&check[0], "lineage check name")?;
+        let status = crate::blocks::tree::wire::fields::required_string(&check[1], "lineage check status")?;
         if status != "pass" {
             return Err(crate::failures::Failure::invalid_harness(format!("lineage check {name} status is {status}")));
         }
-        crate::bounded::push(&mut parsed, name, crate::blocks::limits::MAX_CHUNK_STORE_CHECKS, "chunk lineage checks")?;
+        crate::bounded::push(
+            &mut parsed,
+            name,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHECKS,
+            "chunk lineage checks",
+        )?;
     }
     Ok(parsed)
 }
@@ -113,13 +118,13 @@ pub(super) fn validate_chunk_lineage_verify_receipt(
     let receipt = value
         .collect_simple_record("chain-verify-receipt-v1", Some(11))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("chunk lineage missing chain verify receipt"))?;
-    let schema = crate::blocks::wire::fields::required_string(&receipt[0], "chunk lineage verify schema")?;
+    let schema = crate::blocks::tree::wire::fields::required_string(&receipt[0], "chunk lineage verify schema")?;
     if schema != crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk lineage verify schema {schema}"
         )));
     }
-    let decision = crate::blocks::wire::fields::record_string(&receipt[1], "decision")?;
+    let decision = crate::blocks::tree::wire::fields::record_string(&receipt[1], "decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk lineage verify receipt decision must be pass, got {decision}"
@@ -129,10 +134,10 @@ pub(super) fn validate_chunk_lineage_verify_receipt(
     if &receipt_chain != chain {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt chain scope mismatch"));
     }
-    let anchor_ref = crate::blocks::wire::fields::record_optional_ref(&receipt[3], "anchor")?
+    let anchor_ref = crate::blocks::tree::wire::fields::record_optional_ref(&receipt[3], "anchor")?
         .ok_or_else(|| crate::failures::Failure::invalid_harness("chunk lineage verify receipt missing anchor"))?;
-    let expected_head =
-        crate::blocks::wire::fields::record_optional_ref(&receipt[4], "expected-head")?.ok_or_else(|| {
+    let expected_head = crate::blocks::tree::wire::fields::record_optional_ref(&receipt[4], "expected-head")?
+        .ok_or_else(|| {
             crate::failures::Failure::invalid_harness("chunk lineage verify receipt missing expected head")
         })?;
     if Some(&anchor_ref) != link_refs.first() || Some(&expected_head) != link_refs.last() {
@@ -140,16 +145,18 @@ pub(super) fn validate_chunk_lineage_verify_receipt(
             "chunk lineage verify receipt does not bind lineage anchor/head",
         ));
     }
-    if crate::blocks::wire::fields::record_string_sequence(&receipt[5], "discovered-heads")? != vec![expected_head] {
+    if crate::blocks::tree::wire::fields::record_string_sequence(&receipt[5], "discovered-heads")?
+        != vec![expected_head]
+    {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt discovered head mismatch"));
     }
-    if crate::blocks::wire::fields::record_string_sequence(&receipt[6], "verified-links")? != link_refs {
+    if crate::blocks::tree::wire::fields::record_string_sequence(&receipt[6], "verified-links")? != link_refs {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt links mismatch"));
     }
-    if crate::blocks::wire::fields::record_string_sequence(&receipt[7], "payloads")? != receipt_refs {
+    if crate::blocks::tree::wire::fields::record_string_sequence(&receipt[7], "payloads")? != receipt_refs {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt payload refs mismatch"));
     }
-    if crate::blocks::wire::fields::record_string_sequence(&receipt[8], "predicates")? != predicate_receipt_refs {
+    if crate::blocks::tree::wire::fields::record_string_sequence(&receipt[8], "predicates")? != predicate_receipt_refs {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt predicate refs mismatch"));
     }
     Ok(())
@@ -162,8 +169,8 @@ fn parse_lineage_chain_scope(
         .collect_simple_record("chain", Some(3))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected chain scope field"))?;
     Ok(crate::lineage::ChainScope::new(
-        crate::blocks::wire::fields::record_string(&chain[0], "scope")?,
-        crate::blocks::wire::fields::record_string(&chain[1], "id")?,
-        crate::blocks::wire::fields::record_string(&chain[2], "epoch")?,
+        crate::blocks::tree::wire::fields::record_string(&chain[0], "scope")?,
+        crate::blocks::tree::wire::fields::record_string(&chain[1], "id")?,
+        crate::blocks::tree::wire::fields::record_string(&chain[2], "epoch")?,
     ))
 }

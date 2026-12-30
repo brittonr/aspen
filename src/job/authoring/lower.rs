@@ -7,7 +7,7 @@ pub(super) fn lower_job_graph_export(
     limiter_ref: &str,
     modules: &OrderedMap<String, String>,
 ) -> Result<LoweredNickelJob> {
-    let dto = parse_graph_export(export)?;
+    let dto = super::authoring_model::parse_graph_export(export)?;
     let nodes = lower_graph_instances(&dto)?;
     let edges = lower_graph_connections(&dto)?;
     validate_graph_origins(&dto, modules)?;
@@ -38,7 +38,7 @@ pub(super) fn lower_job_graph_export(
     })
 }
 
-fn lower_graph_instances(dto: &JobGraphExport) -> Result<Vec<IoValue>> {
+fn lower_graph_instances(dto: &super::authoring_model::JobGraphExport) -> Result<Vec<IoValue>> {
     let mut nodes = Vec::with_capacity(dto.instances.len());
     let mut instance_ids = OrderedSet::new();
     for instance in &dto.instances {
@@ -59,7 +59,7 @@ fn lower_graph_instances(dto: &JobGraphExport) -> Result<Vec<IoValue>> {
     Ok(nodes)
 }
 
-fn lower_graph_connections(dto: &JobGraphExport) -> Result<Vec<IoValue>> {
+fn lower_graph_connections(dto: &super::authoring_model::JobGraphExport) -> Result<Vec<IoValue>> {
     let mut edges = Vec::with_capacity(dto.connections.len());
     for connection in &dto.connections {
         for item in [
@@ -88,7 +88,10 @@ fn lower_graph_connections(dto: &JobGraphExport) -> Result<Vec<IoValue>> {
     Ok(edges)
 }
 
-fn validate_graph_origins(dto: &JobGraphExport, modules: &OrderedMap<String, String>) -> Result<()> {
+fn validate_graph_origins(
+    dto: &super::authoring_model::JobGraphExport,
+    modules: &OrderedMap<String, String>,
+) -> Result<()> {
     let instances: OrderedMap<_, _> = dto.instances.iter().map(|instance| (instance.id.as_str(), instance)).collect();
     let mut origin_ids = OrderedSet::new();
     for origin in &dto.origins {
@@ -106,7 +109,7 @@ fn validate_graph_origins(dto: &JobGraphExport, modules: &OrderedMap<String, Str
             return Err(MoltenError::invalid_harness("captured origin module was not captured"));
         }
         if let Some(port) = &origin.port {
-            let (inputs, outputs) = selected_ports(&instance.operation);
+            let (inputs, outputs) = super::selected_registry::selected_ports(&instance.operation);
             if !inputs.contains(port) && !outputs.contains(port) {
                 return Err(MoltenError::invalid_harness("captured origin port is not declared"));
             }

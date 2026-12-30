@@ -3,7 +3,7 @@ pub(in super::super) fn report_artifact_refs_value(
     gate_receipt_ref: Option<&str>,
     redaction_refs: Option<(&str, &str)>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    Ok(super::super::bundling::artifact_refs_owned_value(&report_artifact_refs(
+    Ok(super::super::repro::bundling::artifact_refs_owned_value(&report_artifact_refs(
         report,
         gate_receipt_ref,
         redaction_refs,
@@ -37,12 +37,12 @@ pub(in super::super) fn report_artifact_refs(
         ("final-state".to_string(), report.final_state_hash.clone()),
         (
             "actor-registry".to_string(),
-            crate::codec::canonical_hash(&super::super::roster::actor_registry_value(&report.actors))?,
+            crate::codec::canonical_hash(&super::super::preflight::roster::actor_registry_value(&report.actors))?,
         ),
         ("executor-preflights".to_string(), crate::codec::canonical_hash(&executor_preflights.value)?),
         (
             "effect-log".to_string(),
-            crate::codec::canonical_hash(&super::super::tape::effect_log_value(&report.effect_log))?,
+            crate::codec::canonical_hash(&super::super::trace::tape::effect_log_value(&report.effect_log))?,
         ),
         ("policy".to_string(), policy_gate.policy_ref.clone()),
         ("policy-gate".to_string(), crate::codec::canonical_hash(&policy_gate.value)?),
@@ -88,10 +88,11 @@ fn report_authority_aggregate_refs(
         .iter()
         .flat_map(|observation| &observation.events)
         .filter(|event| {
-            super::super::tape::event_boundary(event) == super::super::observed::EventBoundary::PolicyDecision
+            super::super::trace::tape::event_boundary(event)
+                == super::super::model::observed::EventBoundary::PolicyDecision
         })
         .filter_map(|event| {
-            super::super::vetting::parse_admission_decision_event(event)
+            super::super::checks::vetting::parse_admission_decision_event(event)
                 .map(|admission| admission.authority)
                 .transpose()
         })
@@ -137,12 +138,12 @@ pub(in super::super) fn validate_tool_record(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<()> {
     let value = crate::codec::value_to_iovalue(value);
-    let tool = super::super::fields::simple_record(&value, "tool", 2)?;
-    let name = super::super::fields::required_string(&tool[0], "repro bundle tool name")?;
+    let tool = super::super::model::fields::simple_record(&value, "tool", 2)?;
+    let name = super::super::model::fields::required_string(&tool[0], "repro bundle tool name")?;
     if name != "molten" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported repro bundle tool {name}")));
     }
-    let version = super::super::fields::required_string(&tool[1], "repro bundle tool version")?;
+    let version = super::super::model::fields::required_string(&tool[1], "repro bundle tool version")?;
     if version.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("repro bundle tool version must not be empty"));
     }
@@ -155,8 +156,8 @@ pub(in super::super) fn validate_sequence_record(
     field: &str,
 ) -> crate::failures::Result<()> {
     let value = crate::codec::value_to_iovalue(value);
-    let record = super::super::fields::simple_record(&value, label, 1)?;
-    super::super::fields::required_sequence(&record[0], field)?;
+    let record = super::super::model::fields::simple_record(&value, label, 1)?;
+    super::super::model::fields::required_sequence(&record[0], field)?;
     Ok(())
 }
 
@@ -164,15 +165,15 @@ pub(in super::super) fn parse_artifact_refs(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<(String, String)>> {
     let value = crate::codec::value_to_iovalue(value);
-    let artifact_refs = super::super::fields::simple_record(&value, "artifact-refs", 1)?;
-    let ref_values = super::super::fields::required_sequence(&artifact_refs[0], "repro bundle artifact refs")?;
+    let artifact_refs = super::super::model::fields::simple_record(&value, "artifact-refs", 1)?;
+    let ref_values = super::super::model::fields::required_sequence(&artifact_refs[0], "repro bundle artifact refs")?;
     let mut refs = Vec::with_capacity(ref_values.len());
     for ref_value in ref_values.iter() {
         let ref_value = crate::codec::value_to_iovalue(ref_value);
-        let artifact_ref = super::super::fields::simple_record(&ref_value, "artifact-ref", 2)?;
+        let artifact_ref = super::super::model::fields::simple_record(&ref_value, "artifact-ref", 2)?;
         refs.push((
-            super::super::fields::required_string(&artifact_ref[0], "artifact ref kind")?,
-            super::super::fields::required_string(&artifact_ref[1], "artifact ref value")?,
+            super::super::model::fields::required_string(&artifact_ref[0], "artifact ref kind")?,
+            super::super::model::fields::required_string(&artifact_ref[1], "artifact ref value")?,
         ));
     }
     Ok(refs)

@@ -1,8 +1,8 @@
 use preserves::ValueImpl;
 
 pub fn boundary_coverage_value(report_value: &preserves::IOValue) -> crate::failures::Result<preserves::IOValue> {
-    let report = super::super::reading::parse_report(report_value)?;
-    let suite = super::super::intake::parse_suite(&report.suite_value)?;
+    let report = super::super::trace::reading::parse_report(report_value)?;
+    let suite = super::super::model::intake::parse_suite(&report.suite_value)?;
     let mut coverage = Vec::new();
     push_boundary_coverage(
         &mut coverage,
@@ -56,8 +56,8 @@ pub fn boundary_coverage_value(report_value: &preserves::IOValue) -> crate::fail
         .iter()
         .filter_map(|value| {
             let fields = value.collect_simple_record("boundary", Some(2))?;
-            let name = super::super::fields::required_string(&fields[0], "coverage boundary name").ok()?;
-            let status = super::super::fields::required_string(&fields[1], "coverage boundary status").ok()?;
+            let name = super::super::model::fields::required_string(&fields[0], "coverage boundary name").ok()?;
+            let status = super::super::model::fields::required_string(&fields[1], "coverage boundary status").ok()?;
             (status == "unexercised").then_some(crate::codec::string(name))
         })
         .collect::<Vec<_>>();
@@ -82,7 +82,7 @@ fn report_has_denied_admission(report: &super::super::model::Report) -> crate::f
     for observation in &report.observations {
         for event in &observation.events {
             if event.collect_simple_record("admission-decision-v1", None).is_some()
-                && !super::super::vetting::parse_admission_decision_event(event)?.decision.is_allowed()
+                && !super::super::checks::vetting::parse_admission_decision_event(event)?.decision.is_allowed()
             {
                 return Ok(true);
             }

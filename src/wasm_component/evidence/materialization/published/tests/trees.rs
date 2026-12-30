@@ -14,7 +14,7 @@ fn bundle() -> mantle_wasm_consumer_verifier::MaterializationBundle {
 }
 
 fn install(root: &cap_std::fs::Dir) {
-    for (path, bytes) in super::PRODUCER_FILES {
+    for (path, bytes) in super::producerfiles::PRODUCER_FILES {
         let relative = format!("{PUBLICATION}/{path}");
         staging::create_member(root, &relative)
             .expect("fresh fixture member")

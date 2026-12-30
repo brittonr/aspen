@@ -41,20 +41,28 @@ pub(in super::super) struct LiveWorkflowBundleAckValueInput<'a> {
 pub(in super::super) fn live_workflow_bundle_reconcile_receipt_value(
     input: &LiveWorkflowBundleReconcileReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let reconcile_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(crate::codec::record("node-control-live-workflow-bundle-reconcile-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("apply-receipt", vec![crate::codec::string(input.apply_receipt_ref)]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
-        crate::codec::record("send-receipt", vec![super::super::fields::optional_string(input.send_receipt_ref)]),
-        crate::codec::record("ingress-receipt", vec![super::super::fields::optional_string(input.ingress_receipt_ref)]),
-        crate::codec::record("queue-receipt", vec![super::super::fields::optional_string(input.queue_receipt_ref)]),
-        crate::codec::record("control-receipt", vec![super::super::fields::optional_string(input.control_receipt_ref)]),
-        crate::codec::record("envelope", vec![super::super::fields::optional_string(input.envelope_ref)]),
-        crate::codec::record("operation", vec![super::super::fields::optional_string(input.operation_ref)]),
-        crate::codec::record("request", vec![super::super::fields::optional_string(input.request_ref)]),
+        crate::codec::record("send-receipt", vec![super::super::records::fields::optional_string(
+            input.send_receipt_ref,
+        )]),
+        crate::codec::record("ingress-receipt", vec![super::super::records::fields::optional_string(
+            input.ingress_receipt_ref,
+        )]),
+        crate::codec::record("queue-receipt", vec![super::super::records::fields::optional_string(
+            input.queue_receipt_ref,
+        )]),
+        crate::codec::record("control-receipt", vec![super::super::records::fields::optional_string(
+            input.control_receipt_ref,
+        )]),
+        crate::codec::record("envelope", vec![super::super::records::fields::optional_string(input.envelope_ref)]),
+        crate::codec::record("operation", vec![super::super::records::fields::optional_string(input.operation_ref)]),
+        crate::codec::record("request", vec![super::super::records::fields::optional_string(input.request_ref)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -94,29 +102,27 @@ pub(in super::super) fn live_workflow_bundle_reconcile_receipt_value(
 pub(in super::super) fn live_workflow_bundle_ack_value(
     input: &LiveWorkflowBundleAckValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.receiver_decision)?;
+    super::super::records::guards::validate_decision(input.receiver_decision)?;
+    let opt_val = super::super::records::fields::optional_value;
+    let opt_str = super::super::records::fields::optional_string;
     Ok(crate::codec::record("node-control-live-workflow-bundle-ack-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA),
         crate::codec::record("apply-receipt", vec![input.apply_receipt_value.clone()]),
-        crate::codec::record("send-receipt", vec![super::super::fields::optional_value(input.send_receipt_value)]),
-        crate::codec::record("ingress-receipt", vec![super::super::fields::optional_value(
-            input.ingress_receipt_value,
-        )]),
-        crate::codec::record("queue-receipt", vec![super::super::fields::optional_value(input.queue_receipt_value)]),
-        crate::codec::record("control-receipt", vec![super::super::fields::optional_value(
-            input.control_receipt_value,
-        )]),
+        crate::codec::record("send-receipt", vec![opt_val(input.send_receipt_value)]),
+        crate::codec::record("ingress-receipt", vec![opt_val(input.ingress_receipt_value)]),
+        crate::codec::record("queue-receipt", vec![opt_val(input.queue_receipt_value)]),
+        crate::codec::record("control-receipt", vec![opt_val(input.control_receipt_value)]),
         crate::codec::record("reconcile-receipt", vec![input.reconcile_receipt_value.clone()]),
         crate::codec::record("apply-ref", vec![crate::codec::string(input.apply_receipt_ref)]),
-        crate::codec::record("send-ref", vec![super::super::fields::optional_string(input.send_receipt_ref)]),
-        crate::codec::record("ingress-ref", vec![super::super::fields::optional_string(input.ingress_receipt_ref)]),
-        crate::codec::record("queue-ref", vec![super::super::fields::optional_string(input.queue_receipt_ref)]),
-        crate::codec::record("control-ref", vec![super::super::fields::optional_string(input.control_receipt_ref)]),
+        crate::codec::record("send-ref", vec![opt_str(input.send_receipt_ref)]),
+        crate::codec::record("ingress-ref", vec![opt_str(input.ingress_receipt_ref)]),
+        crate::codec::record("queue-ref", vec![opt_str(input.queue_receipt_ref)]),
+        crate::codec::record("control-ref", vec![opt_str(input.control_receipt_ref)]),
         crate::codec::record("reconcile-ref", vec![crate::codec::string(input.reconcile_receipt_ref)]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
-        crate::codec::record("envelope", vec![super::super::fields::optional_string(input.envelope_ref)]),
-        crate::codec::record("operation", vec![super::super::fields::optional_string(input.operation_ref)]),
-        crate::codec::record("request", vec![super::super::fields::optional_string(input.request_ref)]),
+        crate::codec::record("envelope", vec![opt_str(input.envelope_ref)]),
+        crate::codec::record("operation", vec![opt_str(input.operation_ref)]),
+        crate::codec::record("request", vec![opt_str(input.request_ref)]),
         crate::codec::record("receiver-decision", vec![crate::codec::string(input.receiver_decision)]),
         crate::codec::record("receiver-diagnostics", vec![crate::codec::sequence(
             input.receiver_diagnostics.iter().map(crate::codec::string).collect(),

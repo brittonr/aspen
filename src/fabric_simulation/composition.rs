@@ -1,24 +1,15 @@
 mod protocol;
 mod world;
 
-use self::compare::*;
-use self::execution::*;
-use self::helpers::*;
-use self::journal::*;
-pub use self::outcome::*;
-use self::protocol::compare;
-use self::protocol::helpers;
-use self::protocol::journal;
-use self::protocol::outcome;
-use self::protocol::spec;
-pub use self::runner::*;
-pub use self::spec::*;
-pub use self::topology::*;
-pub use self::types::*;
-use self::world::execution;
-use self::world::runner;
-use self::world::topology;
-use self::world::types;
+use self::protocol::compare::*;
+use self::protocol::helpers::*;
+use self::protocol::journal::*;
+pub use self::protocol::outcome::*;
+pub use self::protocol::spec::*;
+use self::world::execution::*;
+pub use self::world::runner::*;
+pub use self::world::topology::*;
+pub use self::world::types::*;
 use super::*;
 #[cfg_attr(
     molten_nightly,

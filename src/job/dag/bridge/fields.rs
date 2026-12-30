@@ -135,11 +135,11 @@ pub(in super::super) fn refs_sequence(refs: &[String]) -> super::super::IoValue 
 }
 
 pub(in super::super) fn validate_node_id(id: &str) -> super::super::Result<()> {
-    molten_job_dag_core::graph::validate_node_id(id).map_err(super::super::convert::denied)
+    molten_job_dag_core::graph::validate_node_id(id).map_err(super::super::bridge::convert::denied)
 }
 
 pub(in super::super) fn validate_ref(value_ref: &str, field: &str) -> super::super::Result<()> {
-    molten_job_dag_core::intake::validate_ref(value_ref, field).map_err(super::super::convert::denied)
+    molten_job_dag_core::intake::validate_ref(value_ref, field).map_err(super::super::bridge::convert::denied)
 }
 
 /// The node with id `node_id`.
@@ -147,7 +147,7 @@ pub(in super::super) fn find_job_node<'a>(
     nodes: &'a [super::super::JobNode],
     node_id: &str,
 ) -> super::super::Result<&'a super::super::JobNode> {
-    molten_job_dag_core::ordering::find_job_node(nodes, node_id).map_err(super::super::convert::denied)
+    molten_job_dag_core::ordering::find_job_node(nodes, node_id).map_err(super::super::bridge::convert::denied)
 }
 
 /// The outputs a completed stage published, by its node index.

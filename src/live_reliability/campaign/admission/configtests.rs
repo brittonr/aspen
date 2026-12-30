@@ -2,12 +2,12 @@
 
 fn no_fault() -> super::super::config::Scenario {
     super::super::config::Scenario::Workload {
-        fault: super::super::testsupport::fault(crate::live_reliability::fault::Mechanism::NoFault, 10_000),
+        fault: super::super::admission::testsupport::fault(crate::live_reliability::fault::Mechanism::NoFault, 10_000),
     }
 }
 
 fn denial(mutate: impl FnOnce(&mut super::super::config::Selection)) -> Option<String> {
-    let mut config = super::super::testsupport::config(no_fault());
+    let mut config = super::super::admission::testsupport::config(no_fault());
     mutate(&mut config);
     super::super::config::admit(config).err().map(|denial| denial.0)
 }
@@ -15,7 +15,7 @@ fn denial(mutate: impl FnOnce(&mut super::super::config::Selection)) -> Option<S
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn a_selection_is_admitted_only_in_denial_mode_for_a_declared_environment_and_revision() {
-    assert!(super::super::config::admit(super::super::testsupport::config(no_fault())).is_ok());
+    assert!(super::super::config::admit(super::super::admission::testsupport::config(no_fault())).is_ok());
     assert_eq!(denial(|c| c.production_admission = "admitted".into()).as_deref(), Some("denial-mode-required"));
     assert_eq!(denial(|c| c.environment = "production".into()).as_deref(), Some("environment"));
     assert_eq!(denial(|c| c.aspen_rev = "7d1cbbb9f".into()).as_deref(), Some("aspen-rev"));
@@ -49,12 +49,13 @@ fn guests_vms_and_endpoints_must_be_distinct_routed_and_shell_safe() {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn five_guest_cohorts_are_admitted_and_their_endpoints_must_be_the_profile_endpoints() {
-    let mut config = super::super::testsupport::config(no_fault());
+    let mut config = super::super::admission::testsupport::config(no_fault());
     for (index, physical) in [(3, "aspen1"), (4, "aspen3")] {
         let mut host = config.hosts[1].clone();
         let address = format!("172.16.{index}.10");
-        host.node = super::super::testsupport::node(&address);
-        (host.ssh, host.endpoint) = (format!("root@{address}"), super::super::testsupport::endpoint(&address));
+        host.node = super::super::admission::testsupport::node(&address);
+        (host.ssh, host.endpoint) =
+            (format!("root@{address}"), super::super::admission::testsupport::endpoint(&address));
         host.peer_address = address;
         host.authority_root = format!("/run/molten-controller/authority/{physical}-{index}");
         host.vm.unit = format!("cloud-hypervisor-molten-{physical}-{index}.service");
@@ -77,21 +78,21 @@ fn scenario_inputs_are_admitted_against_the_cohort() {
         down_ms: 5,
     };
     let scenario = super::super::config::Scenario::Workload {
-        fault: super::super::testsupport::fault(unknown, 10_000),
+        fault: super::super::admission::testsupport::fault(unknown, 10_000),
     };
     assert!(
-        super::super::config::admit(super::super::testsupport::config(scenario))
+        super::super::config::admit(super::super::admission::testsupport::config(scenario))
             .is_err_and(|d| d.0.starts_with("fault:"))
     );
     let replay = |member: &str| super::super::config::Scenario::StaleEpochReplay { member: member.into() };
     assert!(
-        super::super::config::admit(super::super::testsupport::config(replay(&super::super::testsupport::node(
-            "172.16.0.10"
-        ))))
+        super::super::config::admit(super::super::admission::testsupport::config(replay(
+            &super::super::admission::testsupport::node("172.16.0.10")
+        )))
         .is_ok()
     );
     assert_eq!(
-        super::super::config::admit(super::super::testsupport::config(replay("node-x")))
+        super::super::config::admit(super::super::admission::testsupport::config(replay("node-x")))
             .err()
             .map(|d| d.0)
             .as_deref(),
@@ -101,7 +102,7 @@ fn scenario_inputs_are_admitted_against_the_cohort() {
 
 fn restart(snapshot_catch_up: bool) -> crate::live_reliability::fault::Mechanism {
     crate::live_reliability::fault::Mechanism::ProcessRestart {
-        endpoint: super::super::testsupport::endpoints()[0].clone(),
+        endpoint: super::super::admission::testsupport::endpoints()[0].clone(),
         down_ms: 5_000,
         snapshot_catch_up,
     }
@@ -109,8 +110,8 @@ fn restart(snapshot_catch_up: bool) -> crate::live_reliability::fault::Mechanism
 
 /// A one-hour heal deadline over the given workload, as a catch-up or a plain restart.
 fn whole_fault_phase(register: crate::live_reliability::profile::Register, snapshot_catch_up: bool) -> Option<String> {
-    let mut config = super::super::testsupport::config(super::super::config::Scenario::Workload {
-        fault: super::super::testsupport::fault(restart(snapshot_catch_up), 3_600_000),
+    let mut config = super::super::admission::testsupport::config(super::super::config::Scenario::Workload {
+        fault: super::super::admission::testsupport::fault(restart(snapshot_catch_up), 3_600_000),
     });
     config.profile = register;
     super::super::config::admit(config).err().map(|denial| denial.0)
@@ -119,11 +120,11 @@ fn whole_fault_phase(register: crate::live_reliability::profile::Register, snaps
 // r[verify molten.consensus.live_catch_up_heal_deadline]
 #[test]
 fn a_whole_fault_phase_heal_deadline_is_admitted_for_the_catch_up_restart_only() {
-    assert_eq!(whole_fault_phase(super::super::testsupport::long_register(15), true), None);
+    assert_eq!(whole_fault_phase(super::super::admission::testsupport::long_register(15), true), None);
     let unbounded = Some("fault:invalid-fault-bound".to_owned());
-    assert_eq!(whole_fault_phase(super::super::testsupport::long_register(15), false), unbounded);
+    assert_eq!(whole_fault_phase(super::super::admission::testsupport::long_register(15), false), unbounded);
     let legacy = serde_json::json!({"kind":"workload","snapshot_catch_up":true,
-        "fault":super::super::testsupport::fault(restart(false), 10_000)});
+        "fault":super::super::admission::testsupport::fault(restart(false), 10_000)});
     assert!(serde_json::from_value::<super::super::config::Scenario>(legacy).is_err());
 }
 
@@ -134,16 +135,17 @@ fn a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold(
         let admitted = crate::live_reliability::profile::admit(&register).expect("admitted register");
         crate::live_reliability::generator::generate(&admitted).expect("plan")
     };
-    let writes = crate::live_reliability::fault::catch_up_writes(&plan(super::super::testsupport::long_register(15)));
+    let writes =
+        crate::live_reliability::fault::catch_up_writes(&plan(super::super::admission::testsupport::long_register(15)));
     assert!(writes > crate::live_reliability::fault::SNAPSHOT_THRESHOLD_ENTRIES, "{writes}");
     let short = Some("fault:catch-up-below-snapshot-threshold".to_owned());
     for register in [
-        super::super::testsupport::register(),
-        super::super::testsupport::long_register(1),
+        super::super::admission::testsupport::register(),
+        super::super::admission::testsupport::long_register(1),
     ] {
         assert_eq!(whole_fault_phase(register.clone(), true), short);
-        let mut plain = super::super::testsupport::config(super::super::config::Scenario::Workload {
-            fault: super::super::testsupport::fault(restart(false), 10_000),
+        let mut plain = super::super::admission::testsupport::config(super::super::config::Scenario::Workload {
+            fault: super::super::admission::testsupport::fault(restart(false), 10_000),
         });
         plain.profile = register;
         assert!(super::super::config::admit(plain).is_ok());
@@ -151,7 +153,7 @@ fn a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold(
 }
 
 fn guest() -> (super::super::config::Selection, super::super::config::Host) {
-    let config = super::super::testsupport::config(no_fault());
+    let config = super::super::admission::testsupport::config(no_fault());
     let host = config.hosts[1].clone();
     (config, host)
 }

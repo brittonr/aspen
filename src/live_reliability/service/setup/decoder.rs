@@ -3,22 +3,22 @@
 pub struct Configuration {
     pub schema: String,
     pub node_id: String,
-    pub group: super::super::consensus::Group,
-    pub membership: super::super::consensus::Membership,
-    pub replica: super::super::consensus::Replica,
-    pub bindings: Vec<super::super::launch::PortBinding>,
+    pub group: super::super::setup::consensus::Group,
+    pub membership: super::super::setup::consensus::Membership,
+    pub replica: super::super::setup::consensus::Replica,
+    pub bindings: Vec<super::super::setup::launch::PortBinding>,
     pub durability: Durability,
-    pub transport: super::super::network::Transport,
+    pub transport: super::super::setup::network::Transport,
     pub time: Time,
-    pub registry: super::super::registry::RegistryAdmission,
-    pub admission: super::super::runtime::HostAdmission,
+    pub registry: super::super::setup::registry::RegistryAdmission,
+    pub admission: super::super::host::runtime::HostAdmission,
     pub handler_ref: String,
     pub ingress_capacity: usize,
     /// Deliveries admitted per `ingress_delivery_window_ms`; a rate, not a lifetime total.
     pub ingress_delivery_limit: u64,
     pub ingress_delivery_window_ms: u64,
     pub health_path: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::super::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::host::leader::PeerProbe>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -39,7 +39,7 @@ pub struct Time {
 
 impl Configuration {
     pub fn load(
-        authority: &super::super::access::Authorization,
+        authority: &super::super::operator::access::Authorization,
         source: &crate::kernel::ValidatedNodeSourceGate,
     ) -> crate::failures::Result<(Self, crate::fabric_consistency::Group)> {
         authority.grant.verify_current(&authority.root)?;
@@ -58,7 +58,7 @@ impl Configuration {
         }
         configuration.admission.validate()?;
         admit_failover(&configuration)?;
-        super::super::snapshot::admit_configuration(&configuration)?;
+        super::super::setup::snapshot::admit_configuration(&configuration)?;
         crate::node_state::RelativePath::parse(&configuration.health_path)?;
         let group = configuration.group.open(authority.grant.grant_ref())?;
         let grant = authority.grant.grant();
@@ -83,12 +83,12 @@ impl Configuration {
 
     pub async fn assemble(
         self,
-        authority: super::super::access::Authorization,
+        authority: super::super::operator::access::Authorization,
         source_gate: crate::kernel::ValidatedNodeSourceGate,
         group: crate::fabric_consistency::Group,
-    ) -> crate::failures::Result<super::super::runtime::Host> {
+    ) -> crate::failures::Result<super::super::host::runtime::Host> {
         authority.require("serve")?;
-        super::super::snapshot::admit_configuration(&self)?;
+        super::super::setup::snapshot::admit_configuration(&self)?;
         let production = self.pin_production(&authority.root, &source_gate)?;
         let profile = self.durability.profile.into_profile()?;
         let namespace = self.durability.namespace.into_descriptor(&profile)?;
@@ -111,7 +111,7 @@ impl Configuration {
         };
         let transport = self.transport.open(&authority, &self.replica.protocol_ref).await?;
         let timer = self.time.profile.into_descriptor()?;
-        super::super::launch::start(super::super::launch::Startup {
+        super::super::setup::launch::start(super::super::setup::launch::Startup {
             group,
             node_id: self.node_id,
             membership: self.membership.decode(),
@@ -138,7 +138,7 @@ impl Configuration {
                 election_min_ticks: self.replica.election_min_ticks,
                 election_max_ticks: self.replica.election_max_ticks,
             },
-            registry: super::super::registry::Registry::new(self.registry)?,
+            registry: super::super::setup::registry::Registry::new(self.registry)?,
             handler_ref: self.handler_ref,
             host: self.admission,
             is_recovery,

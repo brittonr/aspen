@@ -183,7 +183,7 @@ fn evidence_matrix_rows_bind_every_scenario_plan() {
 // r[verify molten.testing.evidence_matrix_native_producers]
 #[test]
 fn checked_in_evidence_matrix_has_no_placeholder_refs_or_aliased_commands() {
-    let entries = matrix::entries();
+    let entries = molten_service_hardening_shell::evidence_matrix::entries();
     assert!(!entries.is_empty());
     let mut commands = std::collections::BTreeSet::new();
     for entry in &entries {

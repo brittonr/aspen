@@ -1,14 +1,5 @@
 //! `.npkg v3` ISA profile definitions, symbol table decoding, and inert gap-padding checks.
 
-use super::super::types::NPKG_SYM_ISA_MAX;
-use super::super::types::NPKG_SYM_NAME_MAX;
-use super::super::types::NPKG_SYMTAB_ENTRY_SIZE;
-use super::super::validate::read_u32_le;
-use super::elf::EM_AARCH64;
-use super::elf::EM_RISCV;
-use super::elf::EM_X86_64;
-use super::invalid;
-
 const AARCH64_NOP_LE: [u8; 4] = [0x1f, 0x20, 0x03, 0xd5];
 const RISCV64_NOP_LE: [u8; 4] = [0x13, 0x00, 0x00, 0x00];
 
@@ -49,9 +40,9 @@ impl NpkgIsaProfile {
 
     pub(super) const fn expected_e_machine(self) -> Option<u16> {
         match self {
-            Self::X86_64Avx512Vl | Self::X86_64Avx2 | Self::X86_64Baseline => Some(EM_X86_64),
-            Self::Aarch64Neon => Some(EM_AARCH64),
-            Self::Riscv64 => Some(EM_RISCV),
+            Self::X86_64Avx512Vl | Self::X86_64Avx2 | Self::X86_64Baseline => Some(super::elf::EM_X86_64),
+            Self::Aarch64Neon => Some(super::elf::EM_AARCH64),
+            Self::Riscv64 => Some(super::elf::EM_RISCV),
             Self::Wasm32 => None,
         }
     }
@@ -67,18 +58,18 @@ fn decode_npkg_nul_padded_ascii<'a>(slice: &'a [u8], field: &str) -> crate::fail
     let first_nul = slice
         .iter()
         .position(|&byte| byte == 0)
-        .ok_or_else(|| invalid(format!("npkg v3 {field} missing NUL terminator")))?;
+        .ok_or_else(|| super::invalid(format!("npkg v3 {field} missing NUL terminator")))?;
     if first_nul == 0 {
-        return Err(invalid(format!("npkg v3 {field} must not be empty")));
+        return Err(super::invalid(format!("npkg v3 {field} must not be empty")));
     }
     if slice[first_nul..].iter().any(|&byte| byte != 0) {
-        return Err(invalid(format!("npkg v3 {field} has non-zero trailing padding")));
+        return Err(super::invalid(format!("npkg v3 {field} has non-zero trailing padding")));
     }
     let raw = &slice[..first_nul];
     if raw.iter().any(|&byte| byte < 0x20 || byte == 0x7f) {
-        return Err(invalid(format!("npkg v3 {field} contains control bytes")));
+        return Err(super::invalid(format!("npkg v3 {field} contains control bytes")));
     }
-    std::str::from_utf8(raw).map_err(|_| invalid(format!("npkg v3 {field} is not valid UTF-8")))
+    std::str::from_utf8(raw).map_err(|_| super::invalid(format!("npkg v3 {field} is not valid UTF-8")))
 }
 
 pub(super) fn verify_npkg_exec_gap_padding(
@@ -92,7 +83,7 @@ pub(super) fn verify_npkg_exec_gap_padding(
     match isa {
         NpkgIsaProfile::X86_64Baseline | NpkgIsaProfile::X86_64Avx2 | NpkgIsaProfile::X86_64Avx512Vl => {
             if gap.iter().any(|&byte| byte != 0x00 && byte != 0x90 && byte != 0xcc) {
-                return Err(invalid("npkg v3 exec_text x86_64 gap contains non-inert bytes"));
+                return Err(super::invalid("npkg v3 exec_text x86_64 gap contains non-inert bytes"));
             }
             Ok(())
         }
@@ -101,10 +92,10 @@ pub(super) fn verify_npkg_exec_gap_padding(
                 return Ok(());
             }
             if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
-                return Err(invalid("npkg v3 exec_text aarch64 gap is not 4-byte aligned"));
+                return Err(super::invalid("npkg v3 exec_text aarch64 gap is not 4-byte aligned"));
             }
             if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != AARCH64_NOP_LE) {
-                return Err(invalid("npkg v3 exec_text aarch64 gap contains non-inert words"));
+                return Err(super::invalid("npkg v3 exec_text aarch64 gap contains non-inert words"));
             }
             Ok(())
         }
@@ -113,16 +104,16 @@ pub(super) fn verify_npkg_exec_gap_padding(
                 return Ok(());
             }
             if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
-                return Err(invalid("npkg v3 exec_text riscv64 gap is not 4-byte aligned"));
+                return Err(super::invalid("npkg v3 exec_text riscv64 gap is not 4-byte aligned"));
             }
             if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != RISCV64_NOP_LE) {
-                return Err(invalid("npkg v3 exec_text riscv64 gap contains non-inert words"));
+                return Err(super::invalid("npkg v3 exec_text riscv64 gap contains non-inert words"));
             }
             Ok(())
         }
         NpkgIsaProfile::Wasm32 => {
             if gap.iter().any(|&byte| byte != 0x00) {
-                return Err(invalid("npkg v3 exec_text wasm32 gap contains non-zero bytes"));
+                return Err(super::invalid("npkg v3 exec_text wasm32 gap contains non-zero bytes"));
             }
             Ok(())
         }
@@ -134,38 +125,41 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
     exec_text: &[u8],
     symtab_count: u32,
 ) -> crate::failures::Result<Vec<NpkgParsedSymbol>> {
-    let count = usize::try_from(symtab_count).map_err(|_| invalid("symtab_count cast"))?;
-    let entry_size = usize::try_from(NPKG_SYMTAB_ENTRY_SIZE).map_err(|_| invalid("symtab_entry_size cast"))?;
+    let count = usize::try_from(symtab_count).map_err(|_| super::invalid("symtab_count cast"))?;
+    let entry_size = usize::try_from(super::super::types::NPKG_SYMTAB_ENTRY_SIZE)
+        .map_err(|_| super::invalid("symtab_entry_size cast"))?;
     let mut symbols = Vec::with_capacity(count);
     let mut intervals: Vec<(usize, usize, NpkgIsaProfile)> = Vec::with_capacity(count);
     let mut seen: std::collections::BTreeSet<(String, NpkgIsaProfile)> = std::collections::BTreeSet::new();
 
     for idx in 0..count {
-        let base = idx.checked_mul(entry_size).ok_or_else(|| invalid("symtab entry offset overflow"))?;
-        let entry = symtab.get(base..base + entry_size).ok_or_else(|| invalid("symtab entry truncated"))?;
-        let name = decode_npkg_nul_padded_ascii(&entry[0..NPKG_SYM_NAME_MAX], "symtab symbol name")?;
-        let offset = read_u32_le(entry, 64, "symtab exec_offset")?;
-        let size = read_u32_le(entry, 68, "symtab size")?;
-        let sym_reserved = read_u32_le(entry, 76, "symtab reserved")?;
+        let base = idx.checked_mul(entry_size).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
+        let entry = symtab.get(base..base + entry_size).ok_or_else(|| super::invalid("symtab entry truncated"))?;
+        let name =
+            decode_npkg_nul_padded_ascii(&entry[0..super::super::types::NPKG_SYM_NAME_MAX], "symtab symbol name")?;
+        let offset = super::super::validate::read_u32_le(entry, 64, "symtab exec_offset")?;
+        let size = super::super::validate::read_u32_le(entry, 68, "symtab size")?;
+        let sym_reserved = super::super::validate::read_u32_le(entry, 76, "symtab reserved")?;
         if sym_reserved != 0 || size == 0 {
-            return Err(invalid("npkg v3 symtab entry has non-zero reserved field or zero size"));
+            return Err(super::invalid("npkg v3 symtab entry has non-zero reserved field or zero size"));
         }
-        let start = usize::try_from(offset).map_err(|_| invalid("symtab offset cast"))?;
-        let sz = usize::try_from(size).map_err(|_| invalid("symtab size cast"))?;
-        let end = start.checked_add(sz).ok_or_else(|| invalid("symtab span overflow"))?;
+        let start = usize::try_from(offset).map_err(|_| super::invalid("symtab offset cast"))?;
+        let sz = usize::try_from(size).map_err(|_| super::invalid("symtab size cast"))?;
+        let end = start.checked_add(sz).ok_or_else(|| super::invalid("symtab span overflow"))?;
         if end > exec_text.len() {
-            return Err(invalid("npkg v3 symtab symbol extends past exec_text"));
+            return Err(super::invalid("npkg v3 symtab symbol extends past exec_text"));
         }
-        let isa_raw = decode_npkg_nul_padded_ascii(&entry[80..80 + NPKG_SYM_ISA_MAX], "symtab isa")?;
+        let isa_raw =
+            decode_npkg_nul_padded_ascii(&entry[80..80 + super::super::types::NPKG_SYM_ISA_MAX], "symtab isa")?;
         let isa = NpkgIsaProfile::parse_strict(isa_raw)
-            .ok_or_else(|| invalid(format!("npkg v3 unsupported symtab ISA `{isa_raw}`")))?;
+            .ok_or_else(|| super::invalid(format!("npkg v3 unsupported symtab ISA `{isa_raw}`")))?;
         if matches!(isa, NpkgIsaProfile::Aarch64Neon | NpkgIsaProfile::Riscv64)
             && (!start.is_multiple_of(4) || !sz.is_multiple_of(4))
         {
-            return Err(invalid("npkg v3 aarch64/riscv64 symbol span is not 4-byte aligned"));
+            return Err(super::invalid("npkg v3 aarch64/riscv64 symbol span is not 4-byte aligned"));
         }
         if !seen.insert((name.to_owned(), isa)) {
-            return Err(invalid(format!("npkg v3 duplicate symtab entry `{name}` for ISA `{isa_raw}`")));
+            return Err(super::invalid(format!("npkg v3 duplicate symtab entry `{name}` for ISA `{isa_raw}`")));
         }
         intervals.push((start, end, isa));
         symbols.push(NpkgParsedSymbol {
@@ -180,7 +174,7 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
     let mut prev_isa: Option<NpkgIsaProfile> = None;
     for &(start, end, isa) in &intervals {
         if start < cursor {
-            return Err(invalid("npkg v3 symtab contains overlapping exec_text intervals"));
+            return Err(super::invalid("npkg v3 symtab contains overlapping exec_text intervals"));
         }
         let gap_isa = prev_isa.unwrap_or(isa);
         verify_npkg_exec_gap_padding(&exec_text[cursor..start], cursor, gap_isa)?;

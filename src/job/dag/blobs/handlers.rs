@@ -8,8 +8,9 @@ type Preflight = molten_job_dag_core::outcomes::Preflight;
 const STATUS_VALUES_LABEL: &str = "job ref status values";
 const DIAGNOSTICS_LABEL: &str = "job ref diagnostics";
 const LOCAL_ECHO_PROFILE: &str = "local-echo-v1";
-const MAX_OUTPUT_BYTES: usize = super::super::fields::MAX_JOB_STAGE_VALUES * super::super::fields::MAX_JOB_STAGE_VALUES;
-const MAX_REFS: usize = super::super::fields::MAX_JOB_REFS;
+const MAX_OUTPUT_BYTES: usize =
+    super::super::bridge::fields::MAX_JOB_STAGE_VALUES * super::super::bridge::fields::MAX_JOB_STAGE_VALUES;
+const MAX_REFS: usize = super::super::bridge::fields::MAX_JOB_REFS;
 const RESULT_KIND: &str = "job-ref-result";
 const CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
 
@@ -51,8 +52,8 @@ impl Progress {
     fn record(&mut self, state: &str, output_refs: &[String], checks: &[(&str, &str)]) -> super::super::Result<()> {
         let value =
             molten_job_dag_core::outcomes::blob_ref_job_status_value(&self.submission, state, output_refs, checks)
-                .map_err(super::super::convert::denied)?;
-        push_ref(&mut self.status_values, super::super::convert::shell(value)?, STATUS_VALUES_LABEL)
+                .map_err(super::super::bridge::convert::denied)?;
+        push_ref(&mut self.status_values, super::super::bridge::convert::shell(value)?, STATUS_VALUES_LABEL)
     }
 }
 
@@ -83,8 +84,8 @@ struct FinishInput<'a> {
 // r[impl molten.blob_ref_jobs.property_tests]
 pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::Result<BlobRefJobExecution> {
     let submission = super::super::parse_job_ref_submission_value(input.submission_value)?;
-    let (preflight, diagnostics) =
-        molten_job_dag_core::outcomes::blob_ref_job_preflight(&submission).map_err(super::super::convert::denied)?;
+    let (preflight, diagnostics) = molten_job_dag_core::outcomes::blob_ref_job_preflight(&submission)
+        .map_err(super::super::bridge::convert::denied)?;
     let mut progress = Progress {
         submission,
         status_values: Vec::new(),
@@ -115,7 +116,7 @@ pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::
 }
 
 fn push_ref<T>(values: &mut impl crate::bounded::VecSink<T>, value: T, label: &str) -> super::super::Result<()> {
-    super::super::fields::push_bounded(values, value, MAX_REFS, label)
+    super::super::bridge::fields::push_bounded(values, value, MAX_REFS, label)
 }
 
 /// Whether the preflight admits policy, provenance, effect manifest, output mode and profile.
@@ -130,7 +131,7 @@ fn fetch_content(
     receipts: &mut ContentReceipts,
 ) -> super::super::Result<FetchOutcome> {
     let mut content_refs = vec![submission.executable.clone()];
-    super::super::fields::extend_cloned_bounded(
+    super::super::bridge::fields::extend_cloned_bounded(
         &mut content_refs,
         &submission.inputs,
         MAX_REFS,
@@ -215,7 +216,7 @@ fn run_profile(
         )));
     }
     let total_len = input_bytes.iter().try_fold(0usize, |sum, bytes| {
-        super::super::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")
+        super::super::bridge::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")
     })?;
     let mut output = Vec::with_capacity(total_len);
     for bytes in input_bytes {
@@ -276,8 +277,8 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::super::R
             checks: &checks,
         },
     )
-    .map_err(super::super::convert::denied)?;
-    let receipt_value = super::super::convert::shell(receipt)?;
+    .map_err(super::super::bridge::convert::denied)?;
+    let receipt_value = super::super::bridge::convert::shell(receipt)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if let Some(ledger_root) = input.ledger_root {
         import_artifacts(ledger_root, &progress.status_values, &receipt_value)?;

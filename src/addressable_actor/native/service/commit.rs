@@ -1,5 +1,5 @@
 use super::*;
-impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
+impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C> {
     pub(super) fn validate_operation(
         &mut self,
         operation: &ActorOperation,
@@ -34,7 +34,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             | ActorOperation::RecoveryFailed { .. }
             | ActorOperation::RecordUnknownEffect { .. }
             | ActorOperation::ResolveUnknownEffect { .. } => {
-                Err(super::invalid("operation is outside the bounded native counter profile"))
+                Err(super::super::invalid("operation is outside the bounded native counter profile"))
             }
         }
     }
@@ -47,10 +47,11 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
     ) -> crate::failures::Result<()> {
         let key = identify_actor_key(&self.configuration.actor_key);
-        let work = work.ok_or_else(|| super::invalid("counter wake requires exact native retained work"))?;
-        let ack = acknowledgement.ok_or_else(|| super::invalid("counter wake requires its coordination claim"))?;
+        let work = work.ok_or_else(|| super::super::invalid("counter wake requires exact native retained work"))?;
+        let ack =
+            acknowledgement.ok_or_else(|| super::super::invalid("counter wake requires its coordination claim"))?;
         let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &ack.operation else {
-            return Err(super::invalid("counter wake claim has no exact token"));
+            return Err(super::super::invalid("counter wake claim has no exact token"));
         };
         if work.member != key
             || work.presentation.work_ref != delivery_item_ref
@@ -59,11 +60,11 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             || token.token_ref != delivery_token_ref
             || self.delivery.active_token(&ack.queue_id, delivery_item_ref)?.as_ref() != Some(token)
         {
-            return Err(super::invalid("counter wake differs from actual current delivery/native claim"));
+            return Err(super::super::invalid("counter wake differs from actual current delivery/native claim"));
         }
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
         if input.actor_key_ref != key {
-            return Err(super::invalid("counter payload targets wrong key"));
+            return Err(super::super::invalid("counter payload targets wrong key"));
         }
         Ok(())
     }
@@ -81,13 +82,14 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
             semantic_commit_ref,
         } = operation
         else {
-            return Err(super::invalid("operation is not a native delivery completion"));
+            return Err(super::super::invalid("operation is not a native delivery completion"));
         };
         let key = identify_actor_key(&self.configuration.actor_key);
-        let work = work.ok_or_else(|| super::invalid("counter completion requires original native ingress"))?;
-        let ack = acknowledgement.ok_or_else(|| super::invalid("counter completion requires exact ack request"))?;
+        let work = work.ok_or_else(|| super::super::invalid("counter completion requires original native ingress"))?;
+        let ack =
+            acknowledgement.ok_or_else(|| super::super::invalid("counter completion requires exact ack request"))?;
         let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &ack.operation else {
-            return Err(super::invalid("counter completion has no acknowledgement token"));
+            return Err(super::super::invalid("counter completion has no acknowledgement token"));
         };
         self.signing.prepare(&self.owner.delivery_native_commit_preview(
             &key,
@@ -114,7 +116,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
                 .iter()
                 .any(|done| done.request_id == input.request_id && done.increment == input.increment)
         {
-            return Err(super::invalid("counter semantic completion lacks exact durable native proof"));
+            return Err(super::super::invalid("counter semantic completion lacks exact durable native proof"));
         }
         Ok(proof)
     }

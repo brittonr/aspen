@@ -68,6 +68,3 @@ mod binding;
 mod evaluation;
 mod parity;
 mod profiles;
-
-use self::evaluation::Case;
-use self::evaluation::seed;

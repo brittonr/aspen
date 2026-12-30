@@ -223,10 +223,10 @@ fn lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe() {
     let (_workspace, root) = provisioned("cohort-lifecycle", &lowered, "node-a");
     let authorization = super::super::Authorization::load(&root).unwrap();
     for operation in ["init", "serve", "status", "stop"] {
-        authorization.require(super::super::lifecycle::grant_operation(operation)).unwrap();
+        authorization.require(super::super::operator::lifecycle::grant_operation(operation)).unwrap();
     }
     assert!(authorization.require("status").is_err(), "a cohort grant names the status probe `probe`");
-    assert!(authorization.require(super::super::lifecycle::grant_operation("delete")).is_err());
+    assert!(authorization.require(super::super::operator::lifecycle::grant_operation("delete")).is_err());
 }
 
 #[test]

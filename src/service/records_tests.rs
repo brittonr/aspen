@@ -2,8 +2,6 @@
 //! records (`molten_service_hardening_shell::registry`). The pure facade and parity tests live in
 //! `crates/molten-service-hardening-shell/src/registry/tests/`.
 
-use crate::inventory::ListInput;
-use crate::inventory::VisibilityInput;
 use crate::registry::ServiceManifestInput;
 use crate::registry::service_manifest_value;
 
@@ -33,9 +31,9 @@ fn ledger_and_catalog_classify_service_records() {
     let manifest = service_manifest_value(&manifest_input()).expect("manifest");
     let imported = crate::journal::import_artifact(&ledger_root, &manifest).expect("ledger import");
     assert_eq!(imported.artifact_kind, "service-manifest");
-    let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &ListInput {
+    let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &crate::inventory::ListInput {
         kind: Some("service-manifest".to_string()),
-        visibility: VisibilityInput::default(),
+        visibility: crate::inventory::VisibilityInput::default(),
     })
     .expect("catalog list service manifest");
     assert_eq!(listed.items.len(), 1);

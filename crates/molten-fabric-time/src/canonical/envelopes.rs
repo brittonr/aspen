@@ -3,12 +3,6 @@
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 // r[impl molten.preserves.mantle_coord_and_rising_tide_envelopes]
 
-use std::collections::BTreeSet;
-
-use molten_preserves_shell::kamacite_v2::IoVeinEnvelope;
-use molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema;
-use molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope;
-
 use super::*;
 
 pub const FABRIC_TIME_ENVELOPE_DOMAIN: &str = "aspen.fabric-time.envelope.v2";
@@ -22,13 +16,21 @@ pub const FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA: &str = "aspen.fabric-time.co
 
 /// Encodes an admitted [`Profile`] into a canonical `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope`.
-pub fn encode_profile_envelope(profile: &Profile) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    seal_iovalue_vein_envelope(FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &profile.value)
+pub fn encode_profile_envelope(
+    profile: &Profile,
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &profile.value,
+    )
 }
 
 /// Strictly decodes a canonical [`Profile`] `vein_envelope`.
-pub fn decode_profile_envelope(bytes: &[u8]) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    let envelope = decode_iovalue_vein_envelope_for_schema(
+pub fn decode_profile_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
         FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
         FABRIC_TIME_ENVELOPE_DOMAIN,
@@ -42,14 +44,25 @@ pub fn decode_profile_envelope(bytes: &[u8]) -> molten_node_host::error::Result<
 }
 
 /// Encodes a canonical [`Value`] into a `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
-pub fn encode_time_value_envelope(value: &Value) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    seal_iovalue_vein_envelope(FABRIC_TIME_VALUE_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &value.value)
+pub fn encode_time_value_envelope(
+    value: &Value,
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &value.value,
+    )
 }
 
 /// Strictly decodes a canonical [`Value`] `vein_envelope`.
-pub fn decode_time_value_envelope(bytes: &[u8]) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    let envelope =
-        decode_iovalue_vein_envelope_for_schema(bytes, FABRIC_TIME_VALUE_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN)?;
+pub fn decode_time_value_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
+        bytes,
+        FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+    )?;
     if envelope.payload.collect_simple_record("fabric-time-value-v1", None).is_none() {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "expected canonical fabric-time value record inside vein_envelope",
@@ -60,13 +73,21 @@ pub fn decode_time_value_envelope(bytes: &[u8]) -> molten_node_host::error::Resu
 
 /// Encodes a canonical [`Duration`] into a `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope`.
-pub fn encode_duration_envelope(duration: &Duration) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    seal_iovalue_vein_envelope(FABRIC_TIME_DURATION_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &duration.value)
+pub fn encode_duration_envelope(
+    duration: &Duration,
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &duration.value,
+    )
 }
 
 /// Strictly decodes a canonical [`Duration`] `vein_envelope`.
-pub fn decode_duration_envelope(bytes: &[u8]) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    let envelope = decode_iovalue_vein_envelope_for_schema(
+pub fn decode_duration_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
         FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
         FABRIC_TIME_ENVELOPE_DOMAIN,
@@ -80,14 +101,25 @@ pub fn decode_duration_envelope(bytes: &[u8]) -> molten_node_host::error::Result
 }
 
 /// Encodes a canonical [`Event`] into a `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
-pub fn encode_event_envelope(event: &Event) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    seal_iovalue_vein_envelope(FABRIC_TIME_EVENT_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &event.value)
+pub fn encode_event_envelope(
+    event: &Event,
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &event.value,
+    )
 }
 
 /// Strictly decodes and structurally validates a canonical [`Event`] `vein_envelope`.
-pub fn decode_event_envelope(bytes: &[u8]) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    let envelope =
-        decode_iovalue_vein_envelope_for_schema(bytes, FABRIC_TIME_EVENT_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN)?;
+pub fn decode_event_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
+        bytes,
+        FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+    )?;
     let is_known_event_record = envelope.payload.collect_simple_record(FABRIC_TIME_EVENT_RECORD, None).is_some()
         || envelope.payload.collect_simple_record(FABRIC_SCHEDULER_EVENT_RECORD, None).is_some();
     if !is_known_event_record {
@@ -100,14 +132,25 @@ pub fn decode_event_envelope(bytes: &[u8]) -> molten_node_host::error::Result<Io
 
 /// Encodes a canonical [`Run`] report into a `kamacite-preserves-packed-canonical-v2`
 /// `vein_envelope`.
-pub fn encode_run_envelope(run: &Run) -> molten_node_host::error::Result<IoVeinEnvelope> {
-    seal_iovalue_vein_envelope(FABRIC_TIME_RUN_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &run.value)
+pub fn encode_run_envelope(
+    run: &Run,
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &run.value,
+    )
 }
 
 /// Strictly decodes a canonical [`Run`] `vein_envelope` and parses its [`RunReadback`] fail-closed.
-pub fn decode_run_envelope(bytes: &[u8]) -> molten_node_host::error::Result<(RunReadback, IoVeinEnvelope)> {
-    let envelope =
-        decode_iovalue_vein_envelope_for_schema(bytes, FABRIC_TIME_RUN_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN)?;
+pub fn decode_run_envelope(
+    bytes: &[u8],
+) -> molten_node_host::error::Result<(RunReadback, molten_preserves_shell::kamacite_v2::IoVeinEnvelope)> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
+        bytes,
+        FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+    )?;
     let readback = parse_run_readback(&envelope.payload)?;
     Ok((readback, envelope))
 }
@@ -116,20 +159,27 @@ pub fn decode_run_envelope(bytes: &[u8]) -> molten_node_host::error::Result<(Run
 /// `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
 pub fn encode_durable_schedule_envelope(
     schedule: &crate::durable_schedule::DurableScheduleV1,
-) -> molten_node_host::error::Result<IoVeinEnvelope> {
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     schedule.validate().map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("invalid durable schedule: {error}"))
     })?;
     let payload = durable_schedule_to_iovalue(schedule);
-    seal_iovalue_vein_envelope(FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &payload)
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &payload,
+    )
 }
 
 /// Strictly decodes and validates a [`crate::durable_schedule::DurableScheduleV1`] from a
 /// canonical `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
 pub fn decode_durable_schedule_envelope(
     bytes: &[u8],
-) -> molten_node_host::error::Result<(crate::durable_schedule::DurableScheduleV1, IoVeinEnvelope)> {
-    let envelope = decode_iovalue_vein_envelope_for_schema(
+) -> molten_node_host::error::Result<(
+    crate::durable_schedule::DurableScheduleV1,
+    molten_preserves_shell::kamacite_v2::IoVeinEnvelope,
+)> {
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
         FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
         FABRIC_TIME_ENVELOPE_DOMAIN,
@@ -147,7 +197,7 @@ pub fn decode_durable_schedule_envelope(
 /// `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
 pub fn encode_completed_slot_receipt_envelope(
     receipt: &crate::durable_schedule::CompletedSlotReceipt,
-) -> molten_node_host::error::Result<IoVeinEnvelope> {
+) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     if let Some(reference) = receipt.receipt_ref.as_deref() {
         molten_preserves_shell::validate_content_ref(reference)?;
     }
@@ -160,16 +210,23 @@ pub fn encode_completed_slot_receipt_envelope(
         field("completed-at-tick", molten_preserves_shell::u64_value(receipt.completed_at_tick)),
         field("receipt-ref", optional_string(receipt.receipt_ref.as_deref())),
     ]);
-    seal_iovalue_vein_envelope(FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA, FABRIC_TIME_ENVELOPE_DOMAIN, &payload)
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+        FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
+        FABRIC_TIME_ENVELOPE_DOMAIN,
+        &payload,
+    )
 }
 
 /// Strictly decodes a [`crate::durable_schedule::CompletedSlotReceipt`] from a canonical
 /// `kamacite-preserves-packed-canonical-v2` `vein_envelope`.
 pub fn decode_completed_slot_receipt_envelope(
     bytes: &[u8],
-) -> molten_node_host::error::Result<(crate::durable_schedule::CompletedSlotReceipt, IoVeinEnvelope)> {
+) -> molten_node_host::error::Result<(
+    crate::durable_schedule::CompletedSlotReceipt,
+    molten_preserves_shell::kamacite_v2::IoVeinEnvelope,
+)> {
     const RECEIPT_FIELD_COUNT: usize = 7;
-    let envelope = decode_iovalue_vein_envelope_for_schema(
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
         FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
         FABRIC_TIME_ENVELOPE_DOMAIN,
@@ -304,7 +361,7 @@ fn decode_cadence(
         let items = fields[2]
             .as_sequence()
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected active-slots sequence"))?;
-        let mut active_slots = BTreeSet::new();
+        let mut active_slots = std::collections::BTreeSet::new();
         for item in items {
             active_slots.insert(decode_u64(&item, "active-slot")?);
         }
@@ -367,11 +424,11 @@ fn decode_optional_string(
 
 fn decode_string_set(
     value: &preserves::Value<preserves::IOValue>,
-) -> molten_node_host::error::Result<BTreeSet<String>> {
+) -> molten_node_host::error::Result<std::collections::BTreeSet<String>> {
     let items = value
         .as_sequence()
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected string sequence"))?;
-    let mut out = BTreeSet::new();
+    let mut out = std::collections::BTreeSet::new();
     for item in items {
         out.insert(required_string(&item, "required-capability")?);
     }

@@ -1,4 +1,4 @@
-impl super::super::runtime::Host {
+impl super::super::host::runtime::Host {
     pub(in super::super) async fn probe(
         &mut self,
         request: &super::super::super::protocol::Request,
@@ -77,8 +77,8 @@ impl super::super::runtime::Host {
             return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
         }
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
-        super::super::control::check_bootstrap(&self.context.authorization)?;
-        let bootstrap_ref = super::super::control::bootstrap_ref(&self.context.authorization.root)?;
+        super::super::operator::control::check_bootstrap(&self.context.authorization)?;
+        let bootstrap_ref = super::super::operator::control::bootstrap_ref(&self.context.authorization.root)?;
         let state = self.replica.state();
         let signed = super::super::super::authority::sign_probe(
             &super::super::super::authority::load_probe_key(
@@ -129,7 +129,7 @@ const REBUILDING: &str = "rebuilding";
 
 /// Whether `replica` is rebuilding lost Raft state now; `None` when its health cannot be read.
 pub(in super::super) fn is_rebuilding(
-    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::super::launch::Ports>,
+    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::super::setup::launch::Ports>,
 ) -> Option<bool> {
     replica.aggregate_health_evidence().ok().map(|health| health.status == REBUILDING)
 }

@@ -7,7 +7,7 @@ fn session_run<T>(
     phase: impl FnOnce(&super::super::effects::Session<'_>) -> T,
 ) -> T {
     let cohort = super::super::simulated::Cohort::new(&admitted.config, hook);
-    let checker = super::super::testsupport::ValidChecker;
+    let checker = super::super::admission::testsupport::ValidChecker;
     let ports = super::super::ports::Bindings {
         remote: &cohort,
         client: &cohort,
@@ -18,7 +18,7 @@ fn session_run<T>(
 }
 
 fn endpoints() -> std::collections::BTreeSet<String> {
-    super::super::testsupport::endpoints().into_iter().collect()
+    super::super::admission::testsupport::endpoints().into_iter().collect()
 }
 
 /// Operator scripts exit with `exit` and print `text`; the model answers everything else.
@@ -32,8 +32,9 @@ fn scripts(exit: i32, text: &'static str) -> super::super::simulated::Hook {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn captured_write_replays_are_denied_after_failover_and_restart_while_resigned_retries_commit() {
-    let member = super::super::testsupport::node("172.16.0.10");
-    let admitted = super::super::testsupport::admitted(super::super::config::Scenario::StaleEpochReplay { member });
+    let member = super::super::admission::testsupport::node("172.16.0.10");
+    let admitted =
+        super::super::admission::testsupport::admitted(super::super::config::Scenario::StaleEpochReplay { member });
     let transcript = session_run(&admitted, None, super::super::replay::run).expect("replay phase");
     assert_eq!(super::super::replay::validate(&transcript, &endpoints()), Ok(()));
     let tampered = |kind: super::super::replay::Kind, change: &dyn Fn(&mut super::super::replay::Step)| {
@@ -72,7 +73,7 @@ fn captured_write_replays_are_denied_after_failover_and_restart_while_resigned_r
 }
 
 fn probes() -> Vec<super::super::membership::Probe> {
-    let [a, b] = ["172.16.0.10", "172.16.1.10"].map(super::super::testsupport::node);
+    let [a, b] = ["172.16.0.10", "172.16.1.10"].map(super::super::admission::testsupport::node);
     let probe = |id: &str, kind, host: &str, target: Option<&str>, script: Option<&str>, expect: &str| {
         super::super::membership::Probe {
             id: id.into(),
@@ -114,8 +115,9 @@ fn probes() -> Vec<super::super::membership::Probe> {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn membership_probes_must_all_be_denied_and_leave_the_cohort_serving() {
-    let admitted =
-        super::super::testsupport::admitted(super::super::config::Scenario::MembershipProbes { probes: probes() });
+    let admitted = super::super::admission::testsupport::admitted(super::super::config::Scenario::MembershipProbes {
+        probes: probes(),
+    });
     let denied =
         session_run(&admitted, Some(scripts(1, "error: cohort has no such member")), super::super::membership::run);
     let transcript = denied.expect("membership phase");
@@ -128,11 +130,11 @@ fn membership_probes_must_all_be_denied_and_leave_the_cohort_serving() {
     let mut incomplete = probes();
     incomplete.pop();
     let scenario = super::super::config::Scenario::MembershipProbes { probes: incomplete };
-    assert!(super::super::config::admit(super::super::testsupport::config(scenario)).is_err());
+    assert!(super::super::config::admit(super::super::admission::testsupport::config(scenario)).is_err());
     let mut self_teardown = probes();
     self_teardown[2].target = Some(self_teardown[2].host.clone());
     let scenario = super::super::config::Scenario::MembershipProbes { probes: self_teardown };
-    assert!(super::super::config::admit(super::super::testsupport::config(scenario)).is_err());
+    assert!(super::super::config::admit(super::super::admission::testsupport::config(scenario)).is_err());
 }
 
 fn steps() -> Vec<super::super::runbook::Step> {
@@ -167,8 +169,9 @@ fn steps() -> Vec<super::super::runbook::Step> {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn runbook_steps_must_all_succeed_and_be_followed_by_a_serving_cohort() {
-    let admitted =
-        super::super::testsupport::admitted(super::super::config::Scenario::OperatorRecovery { steps: steps() });
+    let admitted = super::super::admission::testsupport::admitted(super::super::config::Scenario::OperatorRecovery {
+        steps: steps(),
+    });
     let recorded = session_run(&admitted, Some(scripts(0, "")), super::super::runbook::run).expect("runbook phase");
     assert_eq!(super::super::runbook::validate(&recorded, &endpoints()), Ok(()));
     let failed = session_run(&admitted, Some(scripts(1, "activation failed")), super::super::runbook::run)
@@ -177,13 +180,13 @@ fn runbook_steps_must_all_succeed_and_be_followed_by_a_serving_cohort() {
     let mut missing = steps();
     missing.retain(|step| step.kind != super::super::runbook::Kind::RollForward);
     let scenario = super::super::config::Scenario::OperatorRecovery { steps: missing };
-    assert!(super::super::config::admit(super::super::testsupport::config(scenario)).is_err());
+    assert!(super::super::config::admit(super::super::admission::testsupport::config(scenario)).is_err());
 }
 
 fn soak() -> super::super::config::Scenario {
-    let hosts = super::super::testsupport::GUESTS
+    let hosts = super::super::admission::testsupport::GUESTS
         .iter()
-        .map(|(address, ..)| super::super::testsupport::node(address))
+        .map(|(address, ..)| super::super::admission::testsupport::node(address))
         .collect();
     let declared = super::super::soak::Declared {
         hosts,
@@ -201,7 +204,7 @@ fn soak() -> super::super::config::Scenario {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn resource_soak_samples_every_guest_and_refuses_an_unbounded_unit() {
-    let admitted = super::super::testsupport::admitted(soak());
+    let admitted = super::super::admission::testsupport::admitted(soak());
     let sampled = session_run(&admitted, None, super::super::sampler::run).expect("soak phase");
     assert_eq!(sampled.issue, None);
     assert!(sampled.report.is_some());

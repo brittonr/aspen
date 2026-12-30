@@ -24,16 +24,18 @@ fn receipt(
         checkpoint_ref: None,
         health: crate::system_extension::HealthState::Healthy,
     };
-    let receipt = crate::system_extension::callback_receipt(crate::system_extension::CallbackReceiptInput {
-        manifest_ref: &reference("manifest"),
-        extension_id: "counter",
-        service_id: "counter-service",
-        execution_profile: crate::system_extension::ExecutionProfile::NativeProcess,
-        invocation: &invocation,
-        decision,
-        outcome: Some(&outcome),
-        diagnostic: None,
-    })
+    let receipt = crate::system_extension::canonical::receipts::callback_receipt(
+        crate::system_extension::canonical::manifest::CallbackReceiptInput {
+            manifest_ref: &reference("manifest"),
+            extension_id: "counter",
+            service_id: "counter-service",
+            execution_profile: crate::system_extension::ExecutionProfile::NativeProcess,
+            invocation: &invocation,
+            decision,
+            outcome: Some(&outcome),
+            diagnostic: None,
+        },
+    )
     .expect("original canonical callback receipt");
     crate::system_extension::NativeCallbackValue {
         value_ref: receipt.receipt_ref,

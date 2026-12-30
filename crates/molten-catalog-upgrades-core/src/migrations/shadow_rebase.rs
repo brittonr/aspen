@@ -1,15 +1,7 @@
 //! Pure `#![no_std]` shadow-rebased catalog live-upgrade state machine with zero active-world
 //! mutation on denial and atomic auto-rollback (`r[aspen.w9.shadow_live_upgrade]`).
 
-use alloc::string::String;
 use alloc::string::ToString;
-use alloc::vec::Vec;
-use core::fmt;
-
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
 
 /// Canonical schema identifier for shadow-rebased catalog upgrade receipts.
 pub const SHADOW_REBASE_UPGRADE_SCHEMA_V1: &str = "aspen.shadow-rebase-upgrade.v1";
@@ -25,11 +17,11 @@ const BLAKE3_HEX_LEN: usize = 64;
 pub enum ShadowUpgradeError {
     InvalidIdentifier {
         field: &'static str,
-        value: String,
+        value: alloc::string::String,
     },
     InvalidDigest {
         field: &'static str,
-        value: String,
+        value: alloc::string::String,
     },
     MissingRollbackRecipe,
     MissingTestEvidence,
@@ -38,8 +30,8 @@ pub enum ShadowUpgradeError {
         proposed_base_generation: u64,
     },
     BaseProllyRootMismatch {
-        active_prolly_root: String,
-        proposed_base_prolly_root: String,
+        active_prolly_root: alloc::string::String,
+        proposed_base_prolly_root: alloc::string::String,
     },
     PolicyDenied,
     VerificationDenied,
@@ -51,8 +43,8 @@ pub enum ShadowUpgradeError {
     NoPriorWorldForRollback,
 }
 
-impl fmt::Display for ShadowUpgradeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for ShadowUpgradeError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
             Self::InvalidDigest { field, value } => {
@@ -91,12 +83,12 @@ impl core::error::Error for ShadowUpgradeError {}
 /// Immutable snapshot of the active running world head.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ActiveWorldHead {
-    pub world_id: String,
+    pub world_id: alloc::string::String,
     pub generation: u64,
-    pub active_prolly_root_digest: String,
-    pub active_extent_digest: String,
-    pub active_wasm_module_digest: String,
-    pub active_catalog_ref: String,
+    pub active_prolly_root_digest: alloc::string::String,
+    pub active_extent_digest: alloc::string::String,
+    pub active_wasm_module_digest: alloc::string::String,
+    pub active_catalog_ref: alloc::string::String,
 }
 
 impl ActiveWorldHead {
@@ -118,24 +110,24 @@ impl ActiveWorldHead {
 /// gates via [`ShadowUpgradeGatesPort`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ShadowRebaseProposal {
-    pub service_id: String,
+    pub service_id: alloc::string::String,
     pub base_world_generation: u64,
-    pub base_prolly_root_digest: String,
-    pub rebased_prolly_root_digest: String,
-    pub candidate_extent_digest: String,
-    pub candidate_wasm_module_digest: String,
-    pub candidate_catalog_ref: String,
-    pub migration_recipe_ref: String,
-    pub rollback_recipe_ref: String,
-    pub test_evidence_ref: String,
+    pub base_prolly_root_digest: alloc::string::String,
+    pub rebased_prolly_root_digest: alloc::string::String,
+    pub candidate_extent_digest: alloc::string::String,
+    pub candidate_wasm_module_digest: alloc::string::String,
+    pub candidate_catalog_ref: alloc::string::String,
+    pub migration_recipe_ref: alloc::string::String,
+    pub rollback_recipe_ref: alloc::string::String,
+    pub test_evidence_ref: alloc::string::String,
 }
 
 /// Verified gate digests returned by [`ShadowUpgradeGatesPort`] after independent checks pass.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VerifiedShadowGateDigests {
-    pub policy_admission_digest: String,
-    pub world_verification_digest: String,
-    pub reliability_slo_digest: String,
+    pub policy_admission_digest: alloc::string::String,
+    pub world_verification_digest: alloc::string::String,
+    pub reliability_slo_digest: alloc::string::String,
 }
 
 /// Explicit independent verification port for shadow live-upgrade promotion gates.
@@ -149,7 +141,10 @@ pub trait ShadowUpgradeGatesPort {
     ///
     /// # Errors
     /// Fails closed with [`ShadowUpgradeError::PolicyDenied`].
-    fn verify_wasm_policy(&mut self, proposal: &ShadowRebaseProposal) -> Result<String, ShadowUpgradeError>;
+    fn verify_wasm_policy(
+        &mut self,
+        proposal: &ShadowRebaseProposal,
+    ) -> Result<alloc::string::String, ShadowUpgradeError>;
 
     /// Verify `molten-world-verification` parity for `proposal` and return its BLAKE3 receipt
     /// digest.
@@ -160,7 +155,7 @@ pub trait ShadowUpgradeGatesPort {
         &mut self,
         active: &ActiveWorldHead,
         proposal: &ShadowRebaseProposal,
-    ) -> Result<String, ShadowUpgradeError>;
+    ) -> Result<alloc::string::String, ShadowUpgradeError>;
 
     /// Verify `molten-reliability-model-core` SLO + rollback drill and return its BLAKE3 receipt
     /// digest.
@@ -171,21 +166,21 @@ pub trait ShadowUpgradeGatesPort {
     fn verify_reliability_and_rollback(
         &mut self,
         proposal: &ShadowRebaseProposal,
-    ) -> Result<String, ShadowUpgradeError>;
+    ) -> Result<alloc::string::String, ShadowUpgradeError>;
 }
 
 /// Canonical receipt recording either an atomic promotion or an automatic SLO rollback.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ShadowUpgradeReceipt {
-    pub schema: String,
-    pub action: String,
-    pub world_id: String,
-    pub service_id: String,
+    pub schema: alloc::string::String,
+    pub action: alloc::string::String,
+    pub world_id: alloc::string::String,
+    pub service_id: alloc::string::String,
     pub from_generation: u64,
     pub to_generation: u64,
-    pub from_prolly_root_digest: String,
-    pub to_prolly_root_digest: String,
-    pub receipt_ref: String,
+    pub from_prolly_root_digest: alloc::string::String,
+    pub to_prolly_root_digest: alloc::string::String,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Bounded state machine holding the active running world head and rollback snapshot.
@@ -193,7 +188,7 @@ pub struct ShadowUpgradeReceipt {
 pub struct ShadowUpgradeState {
     pub active_world: ActiveWorldHead,
     pub rollback_target: Option<ActiveWorldHead>,
-    pub audit_trail: Vec<ShadowUpgradeReceipt>,
+    pub audit_trail: alloc::vec::Vec<ShadowUpgradeReceipt>,
 }
 
 impl ShadowUpgradeState {
@@ -206,7 +201,7 @@ impl ShadowUpgradeState {
         Ok(Self {
             active_world,
             rollback_target: None,
-            audit_trail: Vec::new(),
+            audit_trail: alloc::vec::Vec::new(),
         })
     }
 }
@@ -366,19 +361,19 @@ struct ReceiptInput<'a> {
 }
 
 fn build_receipt(input: ReceiptInput<'_>) -> ShadowUpgradeReceipt {
-    let value = record(SHADOW_REBASE_UPGRADE_SCHEMA_V1, alloc::vec![
-        string(input.action),
-        string(input.world_id),
-        string(input.service_id),
-        PackedValue::SignedInteger(i128::from(input.from_generation).into()),
-        PackedValue::SignedInteger(i128::from(input.to_generation).into()),
-        string(input.from_prolly_root_digest),
-        string(input.to_prolly_root_digest),
-        string(input.policy_digest),
-        string(input.verification_digest),
-        string(input.slo_digest),
+    let value = molten_preserves_core::build::record(SHADOW_REBASE_UPGRADE_SCHEMA_V1, alloc::vec![
+        molten_preserves_core::build::string(input.action),
+        molten_preserves_core::build::string(input.world_id),
+        molten_preserves_core::build::string(input.service_id),
+        molten_preserves_core::model::PackedValue::SignedInteger(i128::from(input.from_generation).into()),
+        molten_preserves_core::model::PackedValue::SignedInteger(i128::from(input.to_generation).into()),
+        molten_preserves_core::build::string(input.from_prolly_root_digest),
+        molten_preserves_core::build::string(input.to_prolly_root_digest),
+        molten_preserves_core::build::string(input.policy_digest),
+        molten_preserves_core::build::string(input.verification_digest),
+        molten_preserves_core::build::string(input.slo_digest),
     ]);
-    let receipt_ref = canonical_hash(&value);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
     ShadowUpgradeReceipt {
         schema: SHADOW_REBASE_UPGRADE_SCHEMA_V1.to_string(),
         action: input.action.to_string(),
@@ -393,9 +388,9 @@ fn build_receipt(input: ReceiptInput<'_>) -> ShadowUpgradeReceipt {
 }
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowUpgradeError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(ShadowUpgradeError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -405,10 +400,10 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowUpgrade
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowUpgradeError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(ShadowUpgradeError::InvalidIdentifier {
             field,
             value: value.to_string(),
@@ -421,7 +416,7 @@ fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowUpgradeErro
 mod tests {
     use super::*;
 
-    fn hex_fill(ch: char) -> String {
+    fn hex_fill(ch: char) -> alloc::string::String {
         core::iter::repeat_n(ch, 64).collect()
     }
 
@@ -437,7 +432,10 @@ mod tests {
     struct StubGates(StubGateOutcome);
 
     impl ShadowUpgradeGatesPort for StubGates {
-        fn verify_wasm_policy(&mut self, _proposal: &ShadowRebaseProposal) -> Result<String, ShadowUpgradeError> {
+        fn verify_wasm_policy(
+            &mut self,
+            _proposal: &ShadowRebaseProposal,
+        ) -> Result<alloc::string::String, ShadowUpgradeError> {
             match self.0 {
                 StubGateOutcome::DenyPolicy => Err(ShadowUpgradeError::PolicyDenied),
                 _ => Ok(hex_fill('1')),
@@ -448,7 +446,7 @@ mod tests {
             &mut self,
             _active: &ActiveWorldHead,
             _proposal: &ShadowRebaseProposal,
-        ) -> Result<String, ShadowUpgradeError> {
+        ) -> Result<alloc::string::String, ShadowUpgradeError> {
             match self.0 {
                 StubGateOutcome::DenyVerification => Err(ShadowUpgradeError::VerificationDenied),
                 _ => Ok(hex_fill('2')),
@@ -458,7 +456,7 @@ mod tests {
         fn verify_reliability_and_rollback(
             &mut self,
             _proposal: &ShadowRebaseProposal,
-        ) -> Result<String, ShadowUpgradeError> {
+        ) -> Result<alloc::string::String, ShadowUpgradeError> {
             match self.0 {
                 StubGateOutcome::DenyReliability => Err(ShadowUpgradeError::ReliabilitySloRegressed),
                 StubGateOutcome::DenyRollback => Err(ShadowUpgradeError::RollbackUnverified),

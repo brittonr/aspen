@@ -85,10 +85,10 @@ const SNAPSHOT_BYTES: &[u8] = b"published snapshot payload";
 fn snapshot_request(bytes: &[u8]) -> SnapshotRequest {
     SnapshotRequest {
         kind: SnapshotKind::Snapshot,
-        generation: GENERATION,
-        snapshot_ref: SNAPSHOT_REF.to_string(),
+        generation: super::live::GENERATION,
+        snapshot_ref: super::live::SNAPSHOT_REF.to_string(),
         content_ref: format!("blake3:{}", blake3::hash(bytes).to_hex()),
-        ordered_state_ref: ORDERED_REF.to_string(),
+        ordered_state_ref: super::live::ORDERED_REF.to_string(),
         covered_log_sequence: None,
         durability: DurabilityLevel::MachineLoss,
     }
@@ -131,10 +131,15 @@ fn a_snapshot_becomes_visible_only_after_its_payload_and_parent_synchronize() {
         .create_snapshot(&snapshot_request(SNAPSHOT_BYTES), SNAPSHOT_BYTES)
         .expect("published snapshot");
     assert!(payload_path(&root, SNAPSHOT_BYTES).exists());
-    let (_plan, bytes) = adapter.load_snapshot_bytes(SNAPSHOT_REF, GENERATION).expect("load the snapshot");
+    let (_plan, bytes) = adapter
+        .load_snapshot_bytes(super::live::SNAPSHOT_REF, super::live::GENERATION)
+        .expect("load the snapshot");
     assert_eq!(bytes, SNAPSHOT_BYTES);
-    let recovered = fault_adapter(&root, &disk.power_loss_image());
-    assert!(recovered.state().snapshots.contains_key(SNAPSHOT_REF), "the metadata survived power loss");
+    let recovered = super::faults::fault_adapter(&root, &disk.power_loss_image());
+    assert!(
+        recovered.state().snapshots.contains_key(super::live::SNAPSHOT_REF),
+        "the metadata survived power loss"
+    );
 }
 
 // r[verify molten.fabric_durability.snapshot_publication]
@@ -174,7 +179,7 @@ fn a_failed_parent_synchronization_withholds_metadata_until_reconciliation() {
     reconciled
         .create_snapshot(&snapshot_request(SNAPSHOT_BYTES), SNAPSHOT_BYTES)
         .expect("the existing destination is verified, then metadata commits");
-    assert!(reconciled.state().snapshots.contains_key(SNAPSHOT_REF));
+    assert!(reconciled.state().snapshots.contains_key(super::live::SNAPSHOT_REF));
 }
 
 // r[verify molten.fabric_durability.snapshot_publication]
@@ -199,7 +204,7 @@ fn a_payload_that_does_not_match_its_identity_quarantines() {
         .expect("published snapshot");
     drop(published);
     std::fs::write(payload_path(&other_root, SNAPSHOT_BYTES), b"tampered").expect("tamper the payload");
-    let reopened = fault_adapter(&other_root, &other_disk);
+    let reopened = super::faults::fault_adapter(&other_root, &other_disk);
     assert_eq!(
         reopened.health(),
         AdapterHealth::Quarantined(QuarantineReason::CorruptOrInconsistent),

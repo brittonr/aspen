@@ -7,24 +7,9 @@
 //! [`molten_service_fsm_core::auto_containment`] returns
 //! [`ContainmentDecision::QuarantineAndRevoke`] under an active [`ContainmentAuthorityGrant`].
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
-
-fn field_string(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+fn field_string(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(value)])
 }
-use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
-use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
-use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
-use molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant;
-use molten_service_fsm_core::auto_containment::ContainmentDecision;
-use molten_service_fsm_core::auto_containment::EbpfContainmentObservation;
-use molten_service_fsm_core::auto_containment::EbpfContainmentTriggerKind;
-use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS;
-use molten_service_fsm_core::auto_containment::evaluate_ebpf_containment;
-use molten_service_fsm_core::auto_containment::match_verified_protected_rescue;
 
 /// Canonical schema tag for redacted `ReplayComplete` forensic capsules.
 pub const REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA: &str = "molten.forensic.replay-complete-capsule.v1";
@@ -97,7 +82,10 @@ pub trait UnitQuarantinePort {
 
 /// Priority revocation fan-out port broadcasting over `molten/observe/1` (`<100 ms` SLO).
 pub trait RevocationBroadcastPort {
-    fn broadcast_revocation(&mut self, plan: &ContainmentActionPlan) -> Result<RevocationBroadcastReceipt, String>;
+    fn broadcast_revocation(
+        &mut self,
+        plan: &molten_service_fsm_core::auto_containment::ContainmentActionPlan,
+    ) -> Result<RevocationBroadcastReceipt, String>;
 }
 
 /// Forensic capsule persistence & retention-hold pinning port (`molten-world-replay` +
@@ -112,7 +100,7 @@ pub trait ForensicCapsuleStorePort {
 /// Bundled execution receipts for a quarantined offending unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuarantinedAndCapturedReport {
-    pub plan: ContainmentActionPlan,
+    pub plan: molten_service_fsm_core::auto_containment::ContainmentActionPlan,
     pub quarantine_receipt: UnitQuarantineReceipt,
     pub revocation_receipt: RevocationBroadcastReceipt,
     pub capsule: ReplayCompleteForensicCapsule,
@@ -130,8 +118,8 @@ pub enum ContainmentExecutionReport {
         quarantine_executed: bool,
     },
     AuditOnly {
-        reason: ContainmentAuditReason,
-        trigger_kind: Option<EbpfContainmentTriggerKind>,
+        reason: molten_service_fsm_core::auto_containment::ContainmentAuditReason,
+        trigger_kind: Option<molten_service_fsm_core::auto_containment::EbpfContainmentTriggerKind>,
         quarantine_executed: bool,
     },
     QuarantinedAndCaptured(Box<QuarantinedAndCapturedReport>),
@@ -186,17 +174,24 @@ where
     // r[impl linux_ebpf_observability.protected_rescue_allowlist]
     pub fn process_observation(
         &mut self,
-        policy: &AdmittedAutoContainmentPolicy,
-        authority: Option<&ContainmentAuthorityGrant>,
-        observation: &EbpfContainmentObservation,
+        policy: &molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
+        authority: Option<&molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant>,
+        observation: &molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
         now_tick: u64,
     ) -> Result<ContainmentExecutionReport, String> {
-        let decision = evaluate_ebpf_containment(policy, authority, observation, now_tick)
-            .map_err(|err| format!("eBPF auto-containment policy evaluation failed: {}", err.code()))?;
+        let decision = molten_service_fsm_core::auto_containment::evaluate_ebpf_containment(
+            policy,
+            authority,
+            observation,
+            now_tick,
+        )
+        .map_err(|err| format!("eBPF auto-containment policy evaluation failed: {}", err.code()))?;
 
         match decision {
-            ContainmentDecision::NoActionBenign => Ok(ContainmentExecutionReport::BenignNoAction),
-            ContainmentDecision::ProtectedRescueExempt {
+            molten_service_fsm_core::auto_containment::ContainmentDecision::NoActionBenign => {
+                Ok(ContainmentExecutionReport::BenignNoAction)
+            }
+            molten_service_fsm_core::auto_containment::ContainmentDecision::ProtectedRescueExempt {
                 rescue_id,
                 critical_alert_code,
                 allow_readonly_forensic_capture,
@@ -213,14 +208,15 @@ where
                     quarantine_executed: false,
                 })
             }
-            ContainmentDecision::AuditOnlyDenial { reason, trigger_kind } => {
-                Ok(ContainmentExecutionReport::AuditOnly {
-                    reason,
-                    trigger_kind,
-                    quarantine_executed: false,
-                })
-            }
-            ContainmentDecision::QuarantineAndRevoke(plan) => {
+            molten_service_fsm_core::auto_containment::ContainmentDecision::AuditOnlyDenial {
+                reason,
+                trigger_kind,
+            } => Ok(ContainmentExecutionReport::AuditOnly {
+                reason,
+                trigger_kind,
+                quarantine_executed: false,
+            }),
+            molten_service_fsm_core::auto_containment::ContainmentDecision::QuarantineAndRevoke(plan) => {
                 self.execute_quarantine_and_capture(policy, observation, plan)
             }
         }
@@ -228,12 +224,14 @@ where
 
     fn execute_quarantine_and_capture(
         &mut self,
-        policy: &AdmittedAutoContainmentPolicy,
-        observation: &EbpfContainmentObservation,
-        plan: Box<ContainmentActionPlan>,
+        policy: &molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy,
+        observation: &molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
+        plan: Box<molten_service_fsm_core::auto_containment::ContainmentActionPlan>,
     ) -> Result<ContainmentExecutionReport, String> {
         // Defense-in-depth: re-verify protected rescue invariant before touching quarantine port.
-        if let Some(protected) = match_verified_protected_rescue(policy, observation) {
+        if let Some(protected) =
+            molten_service_fsm_core::auto_containment::match_verified_protected_rescue(policy, observation)
+        {
             return Ok(ContainmentExecutionReport::ProtectedRescueExempt {
                 rescue_id: protected.rescue_id,
                 critical_alert_code: protected.critical_alert_code,
@@ -253,10 +251,13 @@ where
         }
 
         let revocation_receipt = self.revocation_port.broadcast_revocation(&plan)?;
-        if revocation_receipt.observed_propagation_ms > MAX_CONTAINMENT_REVOCATION_SLO_MS {
+        if revocation_receipt.observed_propagation_ms
+            > molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS
+        {
             return Err(format!(
                 "revocation broadcast latency {}ms exceeded hard <= {}ms SLO",
-                revocation_receipt.observed_propagation_ms, MAX_CONTAINMENT_REVOCATION_SLO_MS
+                revocation_receipt.observed_propagation_ms,
+                molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS
             ));
         }
 
@@ -281,21 +282,21 @@ where
 /// unapproved payload bytes).
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 pub fn build_redacted_forensic_capsule(
-    plan: &ContainmentActionPlan,
-    observation: &EbpfContainmentObservation,
+    plan: &molten_service_fsm_core::auto_containment::ContainmentActionPlan,
+    observation: &molten_service_fsm_core::auto_containment::EbpfContainmentObservation,
     revocation_receipt: &RevocationBroadcastReceipt,
 ) -> Result<ReplayCompleteForensicCapsule, String> {
     let redacted_unit_name = sanitize_identifier(&plan.target_unit)?;
     let redacted_cgroup_class = sanitize_identifier(&plan.target_cgroup)?;
-    let replay_boundary_val = record("forensic-replay-boundary-v1", vec![
-        string(REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA),
+    let replay_boundary_val = molten_preserves_core::build::record("forensic-replay-boundary-v1", vec![
+        molten_preserves_core::build::string(REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA),
         field_string("window", &observation.window_ref),
         field_string("plan", &plan.plan_ref),
         field_string("revocation", &revocation_receipt.revocation_receipt_ref),
     ]);
-    let replay_boundary_ref = canonical_hash(&replay_boundary_val);
-    let capsule_val = record("replay-complete-forensic-capsule-v1", vec![
-        string(REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA),
+    let replay_boundary_ref = molten_preserves_core::build::canonical_hash(&replay_boundary_val);
+    let capsule_val = molten_preserves_core::build::record("replay-complete-forensic-capsule-v1", vec![
+        molten_preserves_core::build::string(REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA),
         field_string("window", &observation.window_ref),
         field_string("plan", &plan.plan_ref),
         field_string("unit", &redacted_unit_name),
@@ -304,7 +305,7 @@ pub fn build_redacted_forensic_capsule(
         field_string("revocation", &revocation_receipt.revocation_receipt_ref),
         field_string("replay-boundary", &replay_boundary_ref),
     ]);
-    let capsule_ref = canonical_hash(&capsule_val);
+    let capsule_ref = molten_preserves_core::build::canonical_hash(&capsule_val);
 
     Ok(ReplayCompleteForensicCapsule {
         schema: REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA.to_owned(),
@@ -345,22 +346,16 @@ fn sanitize_identifier(raw: &str) -> Result<String, String> {
 }
 
 fn compute_readonly_alert_ref(rescue_id: &str, alert_code: &str, window_ref: &str) -> String {
-    let value = record("protected-rescue-readonly-alert-v1", vec![
+    let value = molten_preserves_core::build::record("protected-rescue-readonly-alert-v1", vec![
         field_string("rescue-id", rescue_id),
         field_string("alert-code", alert_code),
         field_string("window", window_ref),
     ]);
-    canonical_hash(&value)
+    molten_preserves_core::build::canonical_hash(&value)
 }
 
 #[cfg(test)]
 mod tests {
-    use molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate;
-    use molten_service_fsm_core::auto_containment::ContainmentPolicyError;
-    use molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus;
-    use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
-    use molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest;
-    use molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update;
 
     use super::*;
 
@@ -402,7 +397,10 @@ mod tests {
     }
 
     impl RevocationBroadcastPort for SpyRevocationPort {
-        fn broadcast_revocation(&mut self, plan: &ContainmentActionPlan) -> Result<RevocationBroadcastReceipt, String> {
+        fn broadcast_revocation(
+            &mut self,
+            plan: &molten_service_fsm_core::auto_containment::ContainmentActionPlan,
+        ) -> Result<RevocationBroadcastReceipt, String> {
             self.broadcasts = self.broadcasts.saturating_add(1);
             Ok(RevocationBroadcastReceipt {
                 plan_ref: plan.plan_ref.clone(),
@@ -435,10 +433,10 @@ mod tests {
         }
     }
 
-    fn sample_policy() -> AdmittedAutoContainmentPolicy {
-        let pins = PROTECTED_RESCUE_ALLOWLIST
+    fn sample_policy() -> molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy {
+        let pins = molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST
             .iter()
-            .map(|entry| PinnedRescueBinaryDigest {
+            .map(|entry| molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest {
                 rescue_id: entry.rescue_id.to_owned(),
                 immutable_store_path: format!(
                     "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
@@ -447,21 +445,23 @@ mod tests {
                 binary_digest_ref: RESCUE_DIGEST.to_owned(),
             })
             .collect();
-        validate_auto_containment_policy_update(&AutoContainmentPolicyUpdate {
-            policy_ref: POLICY_REF.to_owned(),
-            policy_authority_ref: AUTH_REF.to_owned(),
-            is_enabled: true,
-            is_override_builtin_rescue_requested: false,
-            requested_allowlist_removals: Vec::new(),
-            pinned_rescue_digests: pins,
-            allow_mantle_store_prefix: true,
-            revocation_slo_ms: 100,
-        })
+        molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(
+            &molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate {
+                policy_ref: POLICY_REF.to_owned(),
+                policy_authority_ref: AUTH_REF.to_owned(),
+                is_enabled: true,
+                is_override_builtin_rescue_requested: false,
+                requested_allowlist_removals: Vec::new(),
+                pinned_rescue_digests: pins,
+                allow_mantle_store_prefix: true,
+                revocation_slo_ms: 100,
+            },
+        )
         .expect("policy admits")
     }
 
-    fn valid_authority() -> ContainmentAuthorityGrant {
-        ContainmentAuthorityGrant {
+    fn valid_authority() -> molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant {
+        molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant {
             authority_ref: AUTH_REF.to_owned(),
             is_explicit_containment_authority: true,
             forbids_bpf_loader_mutation: true,
@@ -484,9 +484,9 @@ mod tests {
             SpyForensicStore::default(),
         );
 
-        let obs = EbpfContainmentObservation {
+        let obs = molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
             window_ref: WINDOW_REF.to_owned(),
-            window_status: EbpfObservationWindowStatus::Complete,
+            window_status: molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete,
             observed_at_tick: 100,
             unit_name: "compromised-worker.service".to_owned(),
             cgroup_path: "system.slice/compromised-worker.service".to_owned(),
@@ -567,9 +567,9 @@ mod tests {
         ];
 
         for (unit, cgroup, path) in protected_cases {
-            let obs = EbpfContainmentObservation {
+            let obs = molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
                 window_ref: WINDOW_REF.to_owned(),
-                window_status: EbpfObservationWindowStatus::Complete,
+                window_status: molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete,
                 observed_at_tick: 120,
                 unit_name: unit.to_owned(),
                 cgroup_path: cgroup.to_owned(),
@@ -604,9 +604,9 @@ mod tests {
         let policy = sample_policy();
         let auth = valid_authority();
 
-        let obs = EbpfContainmentObservation {
+        let obs = molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
             window_ref: WINDOW_REF.to_owned(),
-            window_status: EbpfObservationWindowStatus::Complete,
+            window_status: molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete,
             observed_at_tick: 150,
             unit_name: "app-worker.service".to_owned(),
             cgroup_path: "system.slice/app-worker.service".to_owned(),
@@ -632,7 +632,7 @@ mod tests {
         );
         let unauth_report = unauth_shell.process_observation(&policy, None, &obs, 150).expect("audit only succeeds");
         assert!(matches!(unauth_report, ContainmentExecutionReport::AuditOnly {
-            reason: ContainmentAuditReason::MissingContainmentAuthority,
+            reason: molten_service_fsm_core::auto_containment::ContainmentAuditReason::MissingContainmentAuthority,
             quarantine_executed: false,
             ..
         }));
@@ -656,7 +656,7 @@ mod tests {
         assert!(bpf_err.contains("read-only eBPF boundary"), "unexpected error: {bpf_err}");
 
         // 3. Adversarial policy reload trying to remove serial-getty@ or wildcard `*` MUST deny!
-        let adversarial = AutoContainmentPolicyUpdate {
+        let adversarial = molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_owned(),
             policy_authority_ref: AUTH_REF.to_owned(),
             is_enabled: true,
@@ -667,8 +667,8 @@ mod tests {
             revocation_slo_ms: 100,
         };
         assert_eq!(
-            validate_auto_containment_policy_update(&adversarial),
-            Err(ContainmentPolicyError::ProtectedRescueInvariantViolation)
+            molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(&adversarial),
+            Err(molten_service_fsm_core::auto_containment::ContainmentPolicyError::ProtectedRescueInvariantViolation)
         );
     }
 }

@@ -29,7 +29,7 @@ pub(super) fn lineage_context_refs(
         crate::bounded::push(
             &mut refs,
             crate::lineage::ChainContextRef::new("chunk", chunk.chunk_ref.clone()),
-            crate::blocks::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
             "chunk lineage context refs",
         )?;
     }
@@ -52,7 +52,7 @@ fn collect_detail_context_refs(input: DetailContextRefsInput<'_>) -> crate::fail
     crate::bounded::push(
         &mut pending,
         input.value.clone(),
-        crate::blocks::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
         "chunk lineage detail scan values",
     )?;
     let refs = input.refs;
@@ -82,7 +82,7 @@ fn collect_detail_context_refs_push_text(input: DetailTextInput<'_>) -> crate::f
         crate::bounded::push(
             input.refs,
             crate::lineage::ChainContextRef::new("detail-ref", input.text),
-            crate::blocks::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
             "chunk lineage detail refs",
         )?;
     } else if input.text.starts_with("iroh-local-chunk:") {
@@ -94,7 +94,7 @@ fn collect_detail_context_refs_push_text(input: DetailTextInput<'_>) -> crate::f
                     input.text,
                 )]))?,
             ),
-            crate::blocks::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
             "chunk lineage detail refs",
         )?;
     }
@@ -167,7 +167,7 @@ fn collect_detail_context_refs_push_child(input: DetailPushInput<'_>) -> crate::
     crate::bounded::push(
         input.values,
         input.value,
-        crate::blocks::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS,
         "chunk lineage detail scan values",
     )
 }

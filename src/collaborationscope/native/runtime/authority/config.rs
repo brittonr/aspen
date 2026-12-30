@@ -8,8 +8,8 @@ pub(crate) struct Bound {
 }
 
 pub(crate) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Unbound> {
-    let f = crate::collaboration_scope::decode::fields(value, "collaboration-native-authority-v1", 1)?;
-    if crate::collaboration_scope::decode::string(&f[0])? != "operator-scope-authority" {
+    let f = crate::collaboration_scope::codec::decode::fields(value, "collaboration-native-authority-v1", 1)?;
+    if crate::collaboration_scope::codec::decode::string(&f[0])? != "operator-scope-authority" {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
     Ok(Unbound)
@@ -92,21 +92,21 @@ pub(super) struct Credential {
     pub signature: basalt::ucan::SignerSignature,
 }
 fn decode_trust(value: &preserves::IOValue) -> crate::failures::Result<Trust> {
-    let f = crate::collaboration_scope::decode::fields(value, "collaboration-operator-trust-v1", 8)?;
-    let issuer = crate::collaboration_scope::decode::string(&f[0])?;
-    let holder = crate::collaboration_scope::decode::string(&f[2])?;
+    let f = crate::collaboration_scope::codec::decode::fields(value, "collaboration-operator-trust-v1", 8)?;
+    let issuer = crate::collaboration_scope::codec::decode::string(&f[0])?;
+    let holder = crate::collaboration_scope::codec::decode::string(&f[2])?;
     let keys = vec![key(&issuer, &f[1])?, key(&holder, &f[3])?];
-    let policies = crate::collaboration_scope::decode::items(&f[4], 6)?
+    let policies = crate::collaboration_scope::codec::decode::items(&f[4], 6)?
         .iter()
-        .map(crate::collaboration_scope::decode::string)
+        .map(crate::collaboration_scope::codec::decode::string)
         .collect::<crate::failures::Result<Vec<_>>>()?;
     if policies.is_empty() {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
-    let revoked = crate::collaboration_scope::decode::items(&f[5], crate::collaboration_scope::MAX_OPERATIONS)?
+    let revoked = crate::collaboration_scope::codec::decode::items(&f[5], crate::collaboration_scope::MAX_OPERATIONS)?
         .iter()
         .map(|v| {
-            let token = basalt::ucan::CompactToken::new(&crate::collaboration_scope::decode::string(v)?)
+            let token = basalt::ucan::CompactToken::new(&crate::collaboration_scope::codec::decode::string(v)?)
                 .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))?;
             Ok(basalt::ucan::proof_reference(&token))
         })
@@ -119,23 +119,25 @@ fn decode_trust(value: &preserves::IOValue) -> crate::failures::Result<Trust> {
         keys: basalt::ucan::KeyResolutionContext::new(keys),
         policies,
         revocations: basalt::ucan::RevocationList::from_references(revoked),
-        position: crate::collaboration_scope::decode::integer(&f[6])?,
-        unix_seconds: crate::collaboration_scope::decode::integer(&f[7])?,
+        position: crate::collaboration_scope::codec::decode::integer(&f[6])?,
+        unix_seconds: crate::collaboration_scope::codec::decode::integer(&f[7])?,
     })
 }
 fn decode_credential(value: &preserves::IOValue, effect: &str) -> crate::failures::Result<Credential> {
-    let f = crate::collaboration_scope::decode::fields(value, "collaboration-operator-credential-v1", 5)?;
-    if crate::collaboration_scope::decode::string(&f[0])? != effect {
+    let f = crate::collaboration_scope::codec::decode::fields(value, "collaboration-operator-credential-v1", 5)?;
+    if crate::collaboration_scope::codec::decode::string(&f[0])? != effect {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
     Ok(Credential {
-        read: crate::collaboration_scope::RequestRef::new(crate::collaboration_scope::decode::string(&f[1])?)
+        read: crate::collaboration_scope::RequestRef::new(crate::collaboration_scope::codec::decode::string(&f[1])?)
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?,
-        token: crate::collaboration_scope::decode::string(&f[2])?,
-        nonce: basalt::ucan::HolderInvocationNonce::from_bytes(hex(&crate::collaboration_scope::decode::string(
-            &f[3],
+        token: crate::collaboration_scope::codec::decode::string(&f[2])?,
+        nonce: basalt::ucan::HolderInvocationNonce::from_bytes(hex(
+            &crate::collaboration_scope::codec::decode::string(&f[3])?,
+        )?),
+        signature: basalt::ucan::SignerSignature::from_bytes(hex(&crate::collaboration_scope::codec::decode::string(
+            &f[4],
         )?)?),
-        signature: basalt::ucan::SignerSignature::from_bytes(hex(&crate::collaboration_scope::decode::string(&f[4])?)?),
     })
 }
 fn classify<T>(result: crate::failures::Result<T>) -> crate::failures::Result<T> {
@@ -167,7 +169,7 @@ fn key(did: &str, value: &preserves::IOValue) -> crate::failures::Result<basalt:
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))?;
     basalt::ucan::Ed25519VerificationKey::new(
         did,
-        basalt::ucan::Ed25519PublicKey::from_bytes(hex(&crate::collaboration_scope::decode::string(value)?)?),
+        basalt::ucan::Ed25519PublicKey::from_bytes(hex(&crate::collaboration_scope::codec::decode::string(value)?)?),
     )
     .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))
 }

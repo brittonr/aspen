@@ -85,16 +85,16 @@ fn position_value(
     ]))
 }
 fn validate_request(receipt: &preserves::IOValue, request: &str) -> crate::failures::Result<()> {
-    let fields = super::super::super::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
-    let requests = super::super::super::decode::items(&fields[4], super::super::super::MAX_OPERATIONS)?;
+    let fields = super::super::super::codec::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
+    let requests = super::super::super::codec::decode::items(&fields[4], super::super::super::MAX_OPERATIONS)?;
     if !requests.iter().any(|value| value.as_string().is_some_and(|value| value == request)) {
         return Err(super::super::super::denied(super::super::super::Denial::Domain));
     }
-    let outcomes = super::super::super::decode::items(&fields[6], super::super::super::MAX_OPERATIONS)?;
+    let outcomes = super::super::super::codec::decode::items(&fields[6], super::super::super::MAX_OPERATIONS)?;
     let mut matches = 0;
     for outcome in outcomes {
-        let fields = super::super::super::decode::fields(&outcome, "collaboration-command-outcome-v1", 2)?;
-        if super::super::super::decode::string(&fields[0])? == request {
+        let fields = super::super::super::codec::decode::fields(&outcome, "collaboration-command-outcome-v1", 2)?;
+        if super::super::super::codec::decode::string(&fields[0])? == request {
             matches += 1;
         }
     }

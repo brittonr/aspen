@@ -3,7 +3,7 @@
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct AuthorityReceiptValueInput<'a> {
     pub(in super::super) decision: &'a str,
-    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) envelope: &'a super::super::vocabulary::transits::ControlIngressEnvelope,
     pub(in super::super) grant_ref: Option<&'a str>,
     pub(in super::super) diagnostics: &'a [String],
 }
@@ -11,10 +11,10 @@ pub(in super::super) struct AuthorityReceiptValueInput<'a> {
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct LiveWorkflowReceiptValueInput<'a> {
     pub(in super::super) decision: &'a str,
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) admission: &'a super::super::entitlements::ControlLivePeerAdmission,
-    pub(in super::super) authority: &'a super::super::entitlements::ControlAuthorityGrant,
-    pub(in super::super) send: &'a super::super::transits::ControlLiveSendReceipt,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) admission: &'a super::super::access::entitlements::ControlLivePeerAdmission,
+    pub(in super::super) authority: &'a super::super::access::entitlements::ControlAuthorityGrant,
+    pub(in super::super) send: &'a super::super::vocabulary::transits::ControlLiveSendReceipt,
     pub(in super::super) receive_receipt_refs: &'a [String],
     pub(in super::super) listener_receipt_ref: Option<&'a str>,
     pub(in super::super) service_receipt_ref: &'a str,
@@ -24,7 +24,7 @@ pub(in super::super) struct LiveWorkflowReceiptValueInput<'a> {
 pub(in super::super) fn receipt_value(
     input: &AuthorityReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-authority-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -33,7 +33,7 @@ pub(in super::super) fn receipt_value(
         crate::codec::record("from-peer", vec![crate::codec::string(&input.envelope.from_peer)]),
         crate::codec::record("to-node", vec![crate::codec::string(&input.envelope.to_node)]),
         crate::codec::record("operation", vec![crate::codec::string(&input.envelope.request.operation)]),
-        crate::codec::record("grant", vec![super::super::fields::optional_string(input.grant_ref)]),
+        crate::codec::record("grant", vec![super::super::records::fields::optional_string(input.grant_ref)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -61,7 +61,7 @@ pub(in super::super) fn receipt_value(
 pub(in super::super) fn live_workflow_receipt_value(
     input: &LiveWorkflowReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-live-workflow-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -75,7 +75,7 @@ pub(in super::super) fn live_workflow_receipt_value(
         crate::codec::record("receive-receipts", vec![crate::codec::sequence(
             input.receive_receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::codec::record("listener-receipt", vec![super::super::fields::optional_string(
+        crate::codec::record("listener-receipt", vec![super::super::records::fields::optional_string(
             input.listener_receipt_ref,
         )]),
         crate::codec::record("service-run", vec![crate::codec::string(input.service_receipt_ref)]),

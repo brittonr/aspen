@@ -40,14 +40,14 @@ pub struct RemoteRangeReadbackReceipt {
 pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::failures::Result<RemoteByteSourceHint> {
     crate::codec::validate_content_ref(input.manifest_ref)?;
     crate::codec::validate_content_ref(input.outboard_ref)?;
-    crate::blocks::planner::validate_chunk_refs(input.evidence_refs, "remote byte source evidence ref")?;
+    crate::blocks::tree::planner::validate_chunk_refs(input.evidence_refs, "remote byte source evidence ref")?;
     validate_remote_location(input.location)?;
     let value = crate::codec::record("remote-byte-source-hint-v1", vec![
         crate::codec::string(REMOTE_BYTE_SOURCE_HINT_SCHEMA),
         crate::codec::record("manifest", vec![crate::codec::string(input.manifest_ref)]),
         crate::codec::record("location", vec![crate::codec::string(input.location)]),
         crate::codec::record("outboard", vec![crate::codec::string(input.outboard_ref)]),
-        crate::codec::record("evidence", vec![crate::blocks::wire::encode::string_sequence(input.evidence_refs)]),
+        crate::codec::record("evidence", vec![crate::blocks::tree::wire::encode::string_sequence(input.evidence_refs)]),
         crate::codec::record("caveat", vec![crate::codec::string(
             "remote byte-source hints are locations, not object identity or mutation authority",
         )]),
@@ -65,13 +65,13 @@ pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::
 pub fn verify_remote_range_readback(
     input: &RemoteRangeReadbackInput<'_>,
 ) -> crate::failures::Result<RemoteRangeReadbackReceipt> {
-    crate::blocks::planner::validate_chunk_manifest_identity(input.manifest)?;
+    crate::blocks::tree::planner::validate_chunk_manifest_identity(input.manifest)?;
     crate::bounded::ensure_count_at_most(
         input.chunk_bytes.len(),
-        crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
         "remote byte-source supplied chunks",
     )?;
-    let mut diagnostics = Vec::with_capacity(crate::blocks::planner::CHUNK_SYNC_DIAGNOSTIC_CAPACITY);
+    let mut diagnostics = Vec::with_capacity(crate::blocks::tree::planner::CHUNK_SYNC_DIAGNOSTIC_CAPACITY);
     if input.hint.manifest_ref != input.manifest.manifest_ref {
         diagnostics.push("remote byte-source hint manifest does not match requested manifest".to_string());
     }
@@ -109,7 +109,7 @@ fn verified_range_bytes(
             Some(chunk_bytes) => {
                 crate::bounded::ensure_count_at_most(
                     chunk_bytes.len(),
-                    crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+                    crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
                     "remote byte-source chunk bytes",
                 )?;
                 let chunk_size = usize::try_from(input.manifest.chunk_size).map_err(|error| {
@@ -121,10 +121,10 @@ fn verified_range_bytes(
                 if actual_ref != *chunk_ref {
                     diagnostics.push_item(format!("remote byte-source chunk {chunk_ref} verified as {actual_ref}"));
                 } else {
-                    crate::blocks::limits::extend_bytes_bounded(
+                    crate::blocks::tree::limits::extend_bytes_bounded(
                         &mut bytes,
                         chunk_bytes,
-                        crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+                        crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
                         "remote byte-source readback bytes",
                     )?;
                 }
@@ -148,11 +148,13 @@ fn readback_receipt(
         crate::codec::record("manifest", vec![crate::codec::string(&input.manifest.manifest_ref)]),
         crate::codec::record("offset", vec![crate::codec::string(input.offset.to_string())]),
         crate::codec::record("length", vec![crate::codec::string(input.length.to_string())]),
-        crate::codec::record("required-chunks", vec![crate::blocks::wire::encode::string_sequence(required_chunks)]),
-        crate::codec::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(diagnostics)]),
+        crate::codec::record("required-chunks", vec![crate::blocks::tree::wire::encode::string_sequence(
+            required_chunks,
+        )]),
+        crate::codec::record("diagnostics", vec![crate::blocks::tree::wire::encode::string_sequence(diagnostics)]),
         crate::codec::record("checks", vec![crate::codec::sequence(vec![
-            crate::blocks::wire::encode::check_record("source-hint-not-identity", "pass"),
-            crate::blocks::wire::encode::check_record(
+            crate::blocks::tree::wire::encode::check_record("source-hint-not-identity", "pass"),
+            crate::blocks::tree::wire::encode::check_record(
                 "range-verified-before-exposure",
                 if diagnostics.is_empty() { "pass" } else { "fail" },
             ),

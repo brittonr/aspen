@@ -2,7 +2,7 @@ pub fn run_receipt_value(
     report_value: &preserves::IOValue,
     export_refs: &[&str],
 ) -> crate::failures::Result<preserves::IOValue> {
-    let report = super::super::reading::parse_report(report_value)?;
+    let report = super::super::trace::reading::parse_report(report_value)?;
     for export_ref in export_refs {
         crate::codec::validate_content_ref(export_ref)?;
     }
@@ -36,7 +36,7 @@ pub fn run_receipt_value(
         crate::codec::record("known-bug-refs", vec![crate::codec::sequence(Vec::new())]),
         crate::codec::record("final-status", vec![crate::codec::string(&report.status)]),
         crate::codec::record("report-export-refs", vec![refs_sequence_from_strs(export_refs)]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "suite-start-bound",
             "step-results-bound",
             "adapter-fixture-decision-bound",
@@ -59,23 +59,25 @@ pub fn validate_harness_run_receipt(
             "harness run receipt does not match report and export refs",
         ));
     }
-    let receipt = super::super::fields::simple_record(value, "harness-run-receipt-v1", 11)?;
-    let schema = super::super::fields::required_string(&receipt[0], "harness run receipt schema")?;
+    let receipt = super::super::model::fields::simple_record(value, "harness-run-receipt-v1", 11)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "harness run receipt schema")?;
     if schema != crate::codec::HARNESS_RUN_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported harness run receipt schema {schema}; expected {}",
             crate::codec::HARNESS_RUN_RECEIPT_SCHEMA
         )));
     }
-    if super::super::fields::required_record_string(&receipt[1], "decision", "harness run receipt decision")? != "pass"
+    if super::super::model::fields::required_record_string(&receipt[1], "decision", "harness run receipt decision")?
+        != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("harness run receipt decision must be pass"));
     }
-    if super::super::fields::required_record_string(&receipt[8], "final-status", "harness run final status")? != "pass"
+    if super::super::model::fields::required_record_string(&receipt[8], "final-status", "harness run final status")?
+        != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("harness run final status must be pass"));
     }
-    let checks = super::super::clearance::parse_executor_preflight_checks(&receipt[10])?;
+    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[10])?;
     for expected in [
         "suite-start-bound",
         "step-results-bound",
@@ -85,7 +87,7 @@ pub fn validate_harness_run_receipt(
         "final-status-bound",
         "report-export-bound",
     ] {
-        super::super::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }
@@ -109,7 +111,7 @@ pub fn deterministic_multipeer_receipt_value(
     for event in peer_events {
         validate_multipeer_event(event)?;
     }
-    let report = super::super::reading::parse_report(report_value)?;
+    let report = super::super::trace::reading::parse_report(report_value)?;
     let event_values = peer_events.iter().map(|event| crate::codec::string(*event)).collect::<Vec<_>>();
     let schedule_value = crate::codec::record("multipeer-schedule-v1", vec![
         crate::codec::record("seed", vec![crate::codec::u64_value(seed)]),
@@ -135,13 +137,13 @@ pub fn deterministic_multipeer_receipt_value(
         crate::codec::record("schedule-ref", vec![crate::codec::string(&schedule_ref)]),
         schedule_value,
         crate::codec::record("peer-count", vec![crate::codec::u64_value(peer_count)]),
-        crate::codec::record("trace-ref", vec![crate::codec::string(super::super::migration::report_trace_ref(
-            &report,
-        )?)]),
+        crate::codec::record("trace-ref", vec![crate::codec::string(
+            super::super::receipts::migration::report_trace_ref(&report)?,
+        )]),
         crate::codec::record("resource-budget-ref", vec![crate::codec::string(crate::codec::canonical_hash(
-            &super::super::allowance::budget_value(&report.budget.limits, &report.budget.usage),
+            &super::super::gates::allowance::budget_value(&report.budget.limits, &report.budget.usage),
         )?)]),
-        super::super::calls::hostcall_checks_value(&[
+        super::super::trace::calls::hostcall_checks_value(&[
             "seeded-peer-delivery",
             "partition-replay-stable",
             "drop-reorder-reconnect-profile",
@@ -165,25 +167,28 @@ pub fn validate_deterministic_multipeer_receipt(
             "deterministic multi-peer receipt does not match replayed schedule",
         ));
     }
-    let receipt = super::super::fields::simple_record(value, "deterministic-multipeer-receipt-v1", 13)?;
-    let schema = super::super::fields::required_string(&receipt[0], "deterministic multi-peer receipt schema")?;
+    let receipt = super::super::model::fields::simple_record(value, "deterministic-multipeer-receipt-v1", 13)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "deterministic multi-peer receipt schema")?;
     if schema != crate::codec::HARNESS_DETERMINISTIC_MULTIPEER_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported deterministic multi-peer receipt schema {schema}; expected {}",
             crate::codec::HARNESS_DETERMINISTIC_MULTIPEER_RECEIPT_SCHEMA
         )));
     }
-    if super::super::fields::required_record_string(&receipt[1], "decision", "deterministic multi-peer decision")?
-        != "pass"
+    if super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        "deterministic multi-peer decision",
+    )? != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("deterministic multi-peer decision must be pass"));
     }
-    if super::super::fields::required_record_string(&receipt[2], "replay", "deterministic multi-peer replay")?
+    if super::super::model::fields::required_record_string(&receipt[2], "replay", "deterministic multi-peer replay")?
         != "stable"
     {
         return Err(crate::failures::Failure::invalid_harness("deterministic multi-peer replay must be stable"));
     }
-    let checks = super::super::clearance::parse_executor_preflight_checks(&receipt[12])?;
+    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[12])?;
     for expected in [
         "seeded-peer-delivery",
         "partition-replay-stable",
@@ -192,7 +197,7 @@ pub fn validate_deterministic_multipeer_receipt(
         "resource-limit-binding",
         "no-live-unrecorded-peer-io",
     ] {
-        super::super::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }

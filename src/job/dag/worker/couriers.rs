@@ -2,8 +2,8 @@
 //! through loopback execution on its own state, and records the assignment, statuses, result and
 //! receipt of that run, importing them into its ledger when one is given.
 
-type DeliveryChecks = super::super::inspection::DeliveryChecks;
-type WorkerOutputs = super::super::inspection::WorkerOutputs;
+type DeliveryChecks = super::super::worker::inspection::DeliveryChecks;
+type WorkerOutputs = super::super::worker::inspection::WorkerOutputs;
 type DeliveryBinding<'a> = molten_job_dag_core::delegation::DeliveryBinding<'a>;
 type WorkerStatusInput<'a> = molten_job_dag_core::delegation::WorkerStatusValueInput<'a, super::super::IoValue>;
 
@@ -57,12 +57,11 @@ struct Verdict<'a> {
 
 pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let request = super::super::parse_job_worker_request_value(&input.delivery.envelope.payload)?;
-    let assignment_value = super::super::convert::shell(molten_job_dag_core::delegation::job_worker_assignment_value(
-        &request,
-        binding(input.delivery),
-    ))?;
+    let assignment_value = super::super::bridge::convert::shell(
+        molten_job_dag_core::delegation::job_worker_assignment_value(&request, binding(input.delivery)),
+    )?;
     let assignment_ref = crate::codec::canonical_hash(&assignment_value)?;
-    let delivery = super::super::inspection::collect_delivery_checks(&input, &request)?;
+    let delivery = super::super::worker::inspection::collect_delivery_checks(&input, &request)?;
     let run = run_delivery(&input, &request, &delivery)?;
     finish_delivery(FinishDeliveryInput {
         input,
@@ -91,9 +90,9 @@ fn binding(delivery: &crate::meshspace::Delivery) -> DeliveryBinding<'_> {
 }
 
 fn status_value(input: WorkerStatusInput<'_>) -> super::super::Result<super::super::IoValue> {
-    let value =
-        molten_job_dag_core::delegation::job_worker_status_value(input).map_err(super::super::convert::denied)?;
-    super::super::convert::shell(value)
+    let value = molten_job_dag_core::delegation::job_worker_status_value(input)
+        .map_err(super::super::bridge::convert::denied)?;
+    super::super::bridge::convert::shell(value)
 }
 
 fn run_delivery(
@@ -107,7 +106,7 @@ fn run_delivery(
         state: "received",
         execution_receipt_ref: None,
         diagnostics: &delivery.diagnostics,
-        checks: &[("request-envelope-bound", super::super::fields::status(delivery.is_preliminary_pass))],
+        checks: &[("request-envelope-bound", super::super::bridge::fields::status(delivery.is_preliminary_pass))],
     })?];
     if !delivery.is_preliminary_pass {
         return Ok(WorkerRun {
@@ -123,10 +122,10 @@ fn run_delivery(
         diagnostics: &[],
         checks: &[("target-side-admission-verified", "pass")],
     })?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut status_values,
         running_status,
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         STATUSES_LABEL,
     )?;
     let execution = super::super::execution_loopback(super::super::ExecutionLoopbackInput {
@@ -145,25 +144,28 @@ fn run_delivery(
 
 fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let mut diagnostics = input.delivery.diagnostics.clone();
-    let outputs =
-        super::super::inspection::worker_outputs(&input.request, input.run.execution.as_ref(), &mut diagnostics)?;
+    let outputs = super::super::worker::inspection::worker_outputs(
+        &input.request,
+        input.run.execution.as_ref(),
+        &mut diagnostics,
+    )?;
     let decision = input.delivery.final_decision(outputs.is_execution_pass);
     let final_status = final_status(&input, &outputs, &diagnostics, decision)?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut input.run.status_values,
         final_status,
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         STATUSES_LABEL,
     )?;
-    let result_checks = super::super::fields::checks_with_extra(&input.delivery.checks, &[
-        ("loopback-execution-verifier", super::super::fields::status(input.run.execution.is_some())),
-        ("executed-on-target-state", super::super::fields::status(outputs.is_execution_pass)),
+    let result_checks = super::super::bridge::fields::checks_with_extra(&input.delivery.checks, &[
+        ("loopback-execution-verifier", super::super::bridge::fields::status(input.run.execution.is_some())),
+        ("executed-on-target-state", super::super::bridge::fields::status(outputs.is_execution_pass)),
         (
             "result-output-binding",
-            super::super::fields::status(decision != "pass" || !outputs.output_refs.is_empty()),
+            super::super::bridge::fields::status(decision != "pass" || !outputs.output_refs.is_empty()),
         ),
-        ("resource-accounting", super::super::fields::status(!input.request.resource_refs.is_empty())),
-        ("live-unrecorded-diagnostic", super::super::fields::status(decision != "non-replayable")),
+        ("resource-accounting", super::super::bridge::fields::status(!input.request.resource_refs.is_empty())),
+        ("live-unrecorded-diagnostic", super::super::bridge::fields::status(decision != "non-replayable")),
     ]);
     let verdict = Verdict {
         decision,
@@ -208,7 +210,7 @@ fn final_status(
         diagnostics,
         checks: &[(
             "no-stage-execution-on-deny",
-            super::super::fields::status(!input.delivery.is_preliminary_pass || outputs.is_execution_pass),
+            super::super::bridge::fields::status(!input.delivery.is_preliminary_pass || outputs.is_execution_pass),
         )],
     })
 }
@@ -230,8 +232,8 @@ fn worker_result(
             checks: verdict.checks,
         },
     )
-    .map_err(super::super::convert::denied)?;
-    super::super::parse_job_worker_result_value(&super::super::convert::shell(value)?)
+    .map_err(super::super::bridge::convert::denied)?;
+    super::super::parse_job_worker_result_value(&super::super::bridge::convert::shell(value)?)
 }
 
 fn worker_receipt(
@@ -245,7 +247,7 @@ fn worker_receipt(
         .iter()
         .map(crate::codec::canonical_hash)
         .collect::<super::super::Result<Vec<_>>>()?;
-    let receipt_checks = super::super::fields::checks_with_extra(verdict.checks, &[
+    let receipt_checks = super::super::bridge::fields::checks_with_extra(verdict.checks, &[
         ("assignment-bound", "pass"),
         ("status-log-bound", "pass"),
         ("worker-result-bound", "pass"),
@@ -264,8 +266,8 @@ fn worker_receipt(
             checks: &receipt_checks,
         },
     )
-    .map_err(super::super::convert::denied)?;
-    super::super::convert::shell(value)
+    .map_err(super::super::bridge::convert::denied)?;
+    super::super::bridge::convert::shell(value)
 }
 
 /// Imports the assignment, every status, the result and the receipt, in that order.

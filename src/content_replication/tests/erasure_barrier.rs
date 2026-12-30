@@ -1,7 +1,4 @@
 use super::*;
-use crate::custody::erasure_barrier::EncryptedScopeEnvelope;
-use crate::custody::erasure_barrier::ErasureBarrierCoordinator;
-use crate::custody::erasure_barrier::ProtectedForm;
 
 #[test]
 fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection() {
@@ -10,7 +7,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
     let content_ref = manifest.contents[0].content_ref.clone();
     let scope_id = "project:mneme-vault";
 
-    let envelope = EncryptedScopeEnvelope {
+    let envelope = crate::custody::erasure_barrier::EncryptedScopeEnvelope {
         scope_id: scope_id.to_string(),
         ciphertext_digest: content_ref.clone(),
         eligibility_generation: 1,
@@ -20,7 +17,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
 
     // 1. Before erasure, reconcile succeeds with ErasureGuardedRetentionPort and records the canonical
     //    EncryptedScopeEnvelope ref in evidence_refs.
-    let mut coordinator = ErasureBarrierCoordinator::new();
+    let mut coordinator = crate::custody::erasure_barrier::ErasureBarrierCoordinator::new();
     let (expected_env_ref, _) = envelope.canonical_preserves().expect("canonical envelope");
     {
         let mut facts = FactPorts::admitted(&events);
@@ -119,7 +116,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
     };
 
     // (a) Scope-relabeling resurrection attack refused.
-    let relabeled = EncryptedScopeEnvelope {
+    let relabeled = crate::custody::erasure_barrier::EncryptedScopeEnvelope {
         scope_id: "project:other-scope".to_string(),
         ..envelope.clone()
     };
@@ -127,7 +124,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         verify_protected_form_with_barrier(
             action,
             &transfer_env,
-            &ProtectedForm::EncryptedScopeEnvelope(relabeled),
+            &crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(relabeled),
             &coordinator,
         )
         .is_err()
@@ -138,7 +135,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
     new_digest_action.content_ref = digest('f');
     let mut new_digest_transfer = transfer_env.clone();
     new_digest_transfer.content_ref = digest('f');
-    let punctured_slot_env = EncryptedScopeEnvelope {
+    let punctured_slot_env = crate::custody::erasure_barrier::EncryptedScopeEnvelope {
         scope_id: scope_id.to_string(),
         ciphertext_digest: digest('f'),
         eligibility_generation: 2,
@@ -149,14 +146,14 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         verify_protected_form_with_barrier(
             &new_digest_action,
             &new_digest_transfer,
-            &ProtectedForm::EncryptedScopeEnvelope(punctured_slot_env),
+            &crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(punctured_slot_env),
             &coordinator,
         )
         .is_err()
     );
 
     // (c) Stale generation < barrier generation refused.
-    let stale_gen_env = EncryptedScopeEnvelope {
+    let stale_gen_env = crate::custody::erasure_barrier::EncryptedScopeEnvelope {
         scope_id: scope_id.to_string(),
         ciphertext_digest: digest('f'),
         eligibility_generation: 1,
@@ -167,7 +164,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         verify_protected_form_with_barrier(
             &new_digest_action,
             &new_digest_transfer,
-            &ProtectedForm::EncryptedScopeEnvelope(stale_gen_env),
+            &crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(stale_gen_env),
             &coordinator,
         )
         .is_err()
@@ -175,7 +172,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
 
     // (d) Fresh generation + unpunctured slot + protected=true is admitted,
     //     while protected=false is refused.
-    let valid_new_env = EncryptedScopeEnvelope {
+    let valid_new_env = crate::custody::erasure_barrier::EncryptedScopeEnvelope {
         scope_id: scope_id.to_string(),
         ciphertext_digest: digest('f'),
         eligibility_generation: 2,
@@ -186,7 +183,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         verify_protected_form_with_barrier(
             &new_digest_action,
             &new_digest_transfer,
-            &ProtectedForm::EncryptedScopeEnvelope(valid_new_env.clone()),
+            &crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(valid_new_env.clone()),
             &coordinator,
         )
         .is_ok()
@@ -197,7 +194,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         verify_protected_form_with_barrier(
             &new_digest_action,
             &stripped_transfer,
-            &ProtectedForm::EncryptedScopeEnvelope(valid_new_env),
+            &crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(valid_new_env),
             &coordinator,
         )
         .is_err()

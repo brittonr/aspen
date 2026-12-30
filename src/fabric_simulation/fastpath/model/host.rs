@@ -50,7 +50,7 @@ pub(in super::super) struct Node {
     /// Recovery reports for `reports_view`, by reporting replica.
     pub reports: std::collections::BTreeMap<String, molten_fastpath_core::acceleration::recover::RecoveryReport>,
     pub reports_view: u64,
-    pub coordinator: Option<super::super::leader::Coordinator>,
+    pub coordinator: Option<super::super::protocol::leader::Coordinator>,
 }
 
 impl Node {
@@ -130,7 +130,7 @@ pub(in super::super) fn scope(
         replica_id: replica_id.to_owned(),
         acceleration_view: view,
         base_view: view,
-        contract: super::super::names::classifier_contract(),
+        contract: super::super::model::names::classifier_contract(),
         inflight_bound,
     }
 }

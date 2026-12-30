@@ -3,46 +3,37 @@
 //! during an IP rebind while live `/iroh-gossip/1` is active.
 // r[verify molten.remote_dataspace.live_federated_mesh_sync]
 
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-use std::net::SocketAddr;
-
-use molten_core::fabric_transport::mesh_relay::HINT_NONCE_BYTES;
-use molten_core::fabric_transport::mesh_relay::KeyProvisioningSource;
-use molten_core::fabric_transport::mesh_relay::MemberId;
-use molten_core::fabric_transport::mesh_relay::MembershipEpoch;
-use molten_core::fabric_transport::mesh_relay::RecipientScopeId;
-use molten_core::fabric_transport::mesh_relay::ScopeKeyDescriptor;
-use molten_core::fabric_transport::mesh_relay::ScopeKeyGeneration;
-use molten_core::fabric_transport::mesh_relay::ScopeKeyId;
-use molten_core::fabric_transport::mesh_relay::ScopeKeyRegistry;
-use molten_core::fabric_transport::mesh_relay::provision_scope_key;
-use molten_dataspace_core::federated::FacetCleanupInput;
-use molten_dataspace_core::federated::FederatedInterestPolicy;
-use molten_dataspace_core::journal::causality::RuntimeTurnCause;
-
 use super::super::*;
 use super::harness::*;
 
-fn setup_c1_hint_vault(authorized_members: &[&str]) -> (ScopedHintVault, ScopeKeyId) {
+fn setup_c1_hint_vault(
+    authorized_members: &[&str],
+) -> (ScopedHintVault, molten_core::fabric_transport::mesh_relay::ScopeKeyId) {
     let cid = cluster_id("aspen-c3-mesh").expect("cluster id");
-    let scope = RecipientScopeId::new("scope-db-readers").expect("scope id");
+    let scope = molten_core::fabric_transport::mesh_relay::RecipientScopeId::new("scope-db-readers").expect("scope id");
     let key_ref = format!("blake3:{}", blake3::hash(b"scope-db-readers-key-v1").to_hex());
-    let key_id = ScopeKeyId::new(&key_ref).expect("key id");
+    let key_id = molten_core::fabric_transport::mesh_relay::ScopeKeyId::new(&key_ref).expect("key id");
     let auth_ref = format!("blake3:{}", blake3::hash(b"operator-bootstrap-v1").to_hex());
-    let recipients: BTreeSet<MemberId> =
-        authorized_members.iter().map(|m| MemberId::new(m).expect("member id")).collect();
-    let registry = provision_scope_key(&ScopeKeyRegistry::new(cid.clone()), ScopeKeyDescriptor {
-        key_id: key_id.clone(),
-        cluster_id: cid,
-        scope_id: scope,
-        membership_epoch: MembershipEpoch::new(1).expect("epoch 1"),
-        key_generation: ScopeKeyGeneration::new(1).expect("gen 1"),
-        provisioning_source: KeyProvisioningSource::OutOfBandOperatorBootstrap {
-            authority_ref: auth_ref,
+    let recipients: std::collections::BTreeSet<molten_core::fabric_transport::mesh_relay::MemberId> =
+        authorized_members
+            .iter()
+            .map(|m| molten_core::fabric_transport::mesh_relay::MemberId::new(m).expect("member id"))
+            .collect();
+    let registry = molten_core::fabric_transport::mesh_relay::provision_scope_key(
+        &molten_core::fabric_transport::mesh_relay::ScopeKeyRegistry::new(cid.clone()),
+        molten_core::fabric_transport::mesh_relay::ScopeKeyDescriptor {
+            key_id: key_id.clone(),
+            cluster_id: cid,
+            scope_id: scope,
+            membership_epoch: molten_core::fabric_transport::mesh_relay::MembershipEpoch::new(1).expect("epoch 1"),
+            key_generation: molten_core::fabric_transport::mesh_relay::ScopeKeyGeneration::new(1).expect("gen 1"),
+            provisioning_source:
+                molten_core::fabric_transport::mesh_relay::KeyProvisioningSource::OutOfBandOperatorBootstrap {
+                    authority_ref: auth_ref,
+                },
+            authorized_recipients: recipients,
         },
-        authorized_recipients: recipients,
-    })
+    )
     .expect("provision scope key");
     let mut vault = ScopedHintVault::new(registry);
     vault.install_scope_secret(key_id.clone(), [0x5A; 32]);
@@ -55,7 +46,7 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
     // while participating in live `/iroh-gossip/1`.
     let mut mesh = FederatedMeshHarness::new(
         &[("node-a", 61), ("node-b", 62), ("node-c", 63), ("node-d", 64)],
-        FederatedInterestPolicy::default(),
+        molten_dataspace_core::federated::FederatedInterestPolicy::default(),
     );
     let (vault, _key_id) = setup_c1_hint_vault(&["node-a", "node-b", "node-c"]);
     mesh.nodes.get_mut("node-b").expect("node-b").attach_hint_vault(vault);
@@ -63,7 +54,7 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
 
     let now = mesh.now;
     // Seed 12 shared service assertions so range reconciliation exercises bisection (> 8 items).
-    let mut seed_q = VecDeque::new();
+    let mut seed_q = std::collections::VecDeque::new();
     for idx in 0..12u32 {
         let (_, actions) = mesh
             .nodes
@@ -82,7 +73,7 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
 
     // Node B rebinds to a fresh IP address and operator relay URL while live gossip is running.
     let fresh_ip_str = "203.0.113.42";
-    let fresh_addr: SocketAddr = "203.0.113.42:4433".parse().expect("socket addr");
+    let fresh_addr: std::net::SocketAddr = "203.0.113.42:4433".parse().expect("socket addr");
     let fresh_relay = "https://relay-eu.aspen.internal/v1";
     let sealed_hint = mesh
         .nodes
@@ -96,7 +87,7 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
             generation: 2,
             issued_at_ms: 10_000,
             expires_at_ms: 60_000,
-            nonce: [0x24; HINT_NONCE_BYTES],
+            nonce: [0x24; molten_core::fabric_transport::mesh_relay::HINT_NONCE_BYTES],
         })
         .expect("seal scoped rebind hint");
 
@@ -124,7 +115,7 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
         .expect("node-b")
         .assert_and_broadcast(make_assertion("node-b", "ephemeral", 1, 500, service_value("temp-job", "running")), now)
         .expect("b asserts temp-job");
-    let mut q = VecDeque::new();
+    let mut q = std::collections::VecDeque::new();
     for act in b_actions.into_iter().chain(temp_actions) {
         q.push_back(("node-b".to_owned(), act));
     }
@@ -147,8 +138,8 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
             now,
         )
         .expect("revoke ephemeral facet");
-    assert_eq!(revoke_report.turn_cause, RuntimeTurnCause::Cleanup);
-    let mut rq = VecDeque::new();
+    assert_eq!(revoke_report.turn_cause, molten_dataspace_core::journal::causality::RuntimeTurnCause::Cleanup);
+    let mut rq = std::collections::VecDeque::new();
     for act in revoke_actions {
         rq.push_back(("node-c".to_owned(), act));
     }
@@ -213,12 +204,12 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
         .nodes
         .get_mut("node-a")
         .expect("node-a")
-        .cleanup_facet(FacetCleanupInput::LeaseExpired {
+        .cleanup_facet(molten_dataspace_core::federated::FacetCleanupInput::LeaseExpired {
             origin_node: "node-b".into(),
             facet_id: "db-live".into(),
             now_tick: 500,
         })
         .expect("lease expired cleanup");
-    assert_eq!(expire_report.turn_cause, RuntimeTurnCause::Cleanup);
+    assert_eq!(expire_report.turn_cause, molten_dataspace_core::journal::causality::RuntimeTurnCause::Cleanup);
     assert_eq!(expire_report.retracted_keys.len(), 1);
 }

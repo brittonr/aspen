@@ -2,20 +2,20 @@
 
 pub(in super::super) fn evaluate_live_peer_bootstrap(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::super::transits::ControlIngressEnvelope,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
     delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.peer_bootstrap_refs.len().saturating_add(2));
     if let Some(transport_peer) = delivered_from
-        && let Err(error) = super::super::endpoints::validate_iroh_endpoint_id(transport_peer)
+        && let Err(error) = super::super::listen::endpoints::validate_iroh_endpoint_id(transport_peer)
     {
         diagnostics.push(format!("node control live peer transport identity invalid: {error}"));
         return Ok(diagnostics);
     }
     let mut admitted_peer_ref = None;
     for peer_ref in envelope.peer_bootstrap_refs.iter() {
-        match super::super::storage::read_ledger_artifact(state_root, peer_ref) {
-            Ok(value) => match super::super::peering::parse_control_live_peer_admission(&value) {
+        match super::super::state::storage::read_ledger_artifact(state_root, peer_ref) {
+            Ok(value) => match super::super::access::peering::parse_control_live_peer_admission(&value) {
                 Ok(admission) => {
                     let admission_diagnostics =
                         live_peer_admission_diagnostics(state_root, envelope, &admission, delivered_from)?;
@@ -51,8 +51,8 @@ pub(in super::super) fn evaluate_live_peer_bootstrap(
 
 fn live_peer_admission_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::super::transits::ControlIngressEnvelope,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
     delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(10);
@@ -97,8 +97,8 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref, admission.topic, envelope.topic
         ));
     }
-    match super::super::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
-        Ok(value) => match super::super::issuance::parse_control_live_ticket(&value) {
+    match super::super::state::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
+        Ok(value) => match super::super::access::issuance::parse_control_live_ticket(&value) {
             Ok(ticket) => {
                 if ticket.node_id != admission.node_id || ticket.topic != admission.topic {
                     diagnostics.push(format!(

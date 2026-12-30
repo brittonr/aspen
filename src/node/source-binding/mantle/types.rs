@@ -1,8 +1,5 @@
 //! Shared constants, public schema structs, and filesystem abstraction for Mantle admission.
 
-use super::validate::measure_regular_binary_path;
-use super::validate::open_regular_directory;
-
 pub const MANTLE_TRUST_SCHEMA: &str = "molten-node-source-trust-v2-mantle";
 pub const MANTLE_PRODUCER_PROFILE: &str = "mantle-zero-nix-fleet-tcb-v2";
 pub const FLEET_TCB_PINS_SCHEMA: &str = "noble-fleet-tcb-npkg-v3-manifest/v1";
@@ -162,10 +159,10 @@ pub(in super::super) struct LiveMantleFs;
 
 impl MantleFs for LiveMantleFs {
     fn open_ca_dir(&self, path: &std::path::Path) -> crate::failures::Result<cap_std::fs::Dir> {
-        open_regular_directory(path, "fleet_tcb_ca_dir")
+        super::validate::open_regular_directory(path, "fleet_tcb_ca_dir")
     }
 
     fn measure_selected_binary(&self, path: &std::path::Path) -> crate::failures::Result<blake3::Hash> {
-        measure_regular_binary_path(path)
+        super::validate::measure_regular_binary_path(path)
     }
 }

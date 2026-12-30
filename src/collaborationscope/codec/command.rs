@@ -2,13 +2,15 @@ use super::super::*;
 
 pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mutation> {
     if value.collect_simple_record("scope-create-v1", Some(1)).is_some() {
-        return Ok(Mutation::Create(parse_space(&decode::fields(value, "scope-create-v1", 1)?[0])?));
+        return Ok(Mutation::Create(parse_space(
+            &super::super::codec::decode::fields(value, "scope-create-v1", 1)?[0],
+        )?));
     }
     if value.collect_simple_record("scope-bind-v1", Some(1)).is_some() {
-        return Ok(Mutation::Bind(parse_binding(&decode::fields(value, "scope-bind-v1", 1)?[0])?));
+        return Ok(Mutation::Bind(parse_binding(&super::super::codec::decode::fields(value, "scope-bind-v1", 1)?[0])?));
     }
     if value.collect_simple_record("scope-put-member-v1", Some(2)).is_some() {
-        let f = decode::fields(value, "scope-put-member-v1", 2)?;
+        let f = super::super::codec::decode::fields(value, "scope-put-member-v1", 2)?;
         return Ok(Mutation::PutMember {
             scope: parse_ref(&f[0])?,
             member: parse_membership(&f[1])?,
@@ -16,9 +18,10 @@ pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mut
     }
     for (label, is_expiry) in [("scope-remove-member-v1", false), ("scope-expire-member-v1", true)] {
         if value.collect_simple_record(label, Some(2)).is_some() {
-            let f = decode::fields(value, label, 2)?;
+            let f = super::super::codec::decode::fields(value, label, 2)?;
             let scope = parse_ref(&f[0])?;
-            let subject = SubjectRef::new(decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?;
+            let subject =
+                SubjectRef::new(super::super::codec::decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?;
             return Ok(if is_expiry {
                 Mutation::ExpireMember { scope, subject }
             } else {
@@ -26,46 +29,52 @@ pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mut
             });
         }
     }
-    let f = decode::fields(value, "scope-move-v1", 3)?;
+    let f = super::super::codec::decode::fields(value, "scope-move-v1", 3)?;
     Ok(Mutation::Move {
-        resource: molten_core::nominal::ResourceRef::new(decode::string(&f[0])?).map_err(|_| denied(Denial::Domain))?,
+        resource: molten_core::nominal::ResourceRef::new(super::super::codec::decode::string(&f[0])?)
+            .map_err(|_| denied(Denial::Domain))?,
         target: parse_ref(&f[1])?,
-        replacement: BindingRef::new(decode::string(&f[2])?).map_err(|_| denied(Denial::Domain))?,
+        replacement: BindingRef::new(super::super::codec::decode::string(&f[2])?)
+            .map_err(|_| denied(Denial::Domain))?,
     })
 }
 fn parse_ref(value: &preserves::IOValue) -> crate::failures::Result<ScopeRef> {
-    ScopeRef::new(decode::string(value)?).map_err(|_| denied(Denial::Domain))
+    ScopeRef::new(super::super::codec::decode::string(value)?).map_err(|_| denied(Denial::Domain))
 }
 
 pub fn parse_mutation_request(value: &preserves::IOValue) -> crate::failures::Result<MutationRequest> {
-    let f = decode::fields(value, "scope-mutation-request-v1", 5)?;
+    let f = super::super::codec::decode::fields(value, "scope-mutation-request-v1", 5)?;
     let reference = RequestRef::new(crate::codec::canonical_hash(value)?).map_err(|_| denied(Denial::Domain))?;
     Ok(MutationRequest {
         reference,
-        operation: molten_core::nominal::OperationRef::new(decode::string(&f[0])?)
+        operation: molten_core::nominal::OperationRef::new(super::super::codec::decode::string(&f[0])?)
             .map_err(|_| denied(Denial::Domain))?,
-        before: StateRef::new(decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?,
-        actor: SubjectRef::new(decode::string(&f[2])?).map_err(|_| denied(Denial::Domain))?,
+        before: StateRef::new(super::super::codec::decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?,
+        actor: SubjectRef::new(super::super::codec::decode::string(&f[2])?).map_err(|_| denied(Denial::Domain))?,
         currentness: parse_currentness(&f[3])?,
         mutation: parse_mutation(&f[4])?,
     })
 }
 
 pub fn parse_decision(value: &preserves::IOValue) -> crate::failures::Result<AuthorityDecision> {
-    let f = decode::fields(value, "scope-authority-decision-v1", 9)?;
-    let is_allowed = match decode::string(&f[8])?.as_str() {
+    let f = super::super::codec::decode::fields(value, "scope-authority-decision-v1", 9)?;
+    let is_allowed = match super::super::codec::decode::string(&f[8])?.as_str() {
         "allowed" => true,
         "denied" => false,
         _ => return Err(denied(Denial::Domain)),
     };
     Ok(AuthorityDecision {
-        request: RequestRef::new(decode::string(&f[0])?).map_err(|_| denied(Denial::Domain))?,
-        subject: SubjectRef::new(decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?,
-        policy: molten_core::nominal::PolicyRef::new(decode::string(&f[2])?).map_err(|_| denied(Denial::Domain))?,
+        request: RequestRef::new(super::super::codec::decode::string(&f[0])?).map_err(|_| denied(Denial::Domain))?,
+        subject: SubjectRef::new(super::super::codec::decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?,
+        policy: molten_core::nominal::PolicyRef::new(super::super::codec::decode::string(&f[2])?)
+            .map_err(|_| denied(Denial::Domain))?,
         ability: parse_ability(&f[3])?,
-        basalt: DecisionRef::new(decode::string(&f[4])?).map_err(|_| denied(Denial::Domain))?,
-        ucan: DecisionRef::new(decode::string(&f[5])?).map_err(|_| denied(Denial::Domain))?,
-        consent: decode::option(&f[6])?.map(DecisionRef::new).transpose().map_err(|_| denied(Denial::Domain))?,
+        basalt: DecisionRef::new(super::super::codec::decode::string(&f[4])?).map_err(|_| denied(Denial::Domain))?,
+        ucan: DecisionRef::new(super::super::codec::decode::string(&f[5])?).map_err(|_| denied(Denial::Domain))?,
+        consent: super::super::codec::decode::option(&f[6])?
+            .map(DecisionRef::new)
+            .transpose()
+            .map_err(|_| denied(Denial::Domain))?,
         currentness: parse_currentness(&f[7])?,
         is_allowed,
     })
@@ -86,7 +95,10 @@ pub fn intent_value(request: &MutationRequest) -> preserves::IOValue {
 pub(crate) fn parse_proposal(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<(MutationRequest, Vec<AuthorityDecision>)> {
-    let f = decode::fields(value, "collaboration-command-v1", 2)?;
-    let decisions = decode::items(&f[1], 6)?.iter().map(parse_decision).collect::<crate::failures::Result<Vec<_>>>()?;
+    let f = super::super::codec::decode::fields(value, "collaboration-command-v1", 2)?;
+    let decisions = super::super::codec::decode::items(&f[1], 6)?
+        .iter()
+        .map(parse_decision)
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok((parse_mutation_request(&f[0])?, decisions))
 }

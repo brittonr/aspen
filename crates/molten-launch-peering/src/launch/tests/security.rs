@@ -2,11 +2,11 @@ use super::*;
 
 #[test]
 fn release_candidate_denies_broad_caveat_missing_matrix_or_candidate_mismatch() {
-    let base_refs = refs(&["base"]);
-    let diagnostics = texts(&["candidate reviewed"]);
-    let source_ref = reference("source");
-    let other_source_ref = reference("other-source");
-    let artifact_ref = reference("validation-artifact");
+    let base_refs = super::drills::refs(&["base"]);
+    let diagnostics = super::drills::texts(&["candidate reviewed"]);
+    let source_ref = super::drills::reference("source");
+    let other_source_ref = super::drills::reference("other-source");
+    let artifact_ref = super::drills::reference("validation-artifact");
     let evidence = [CandidateEvidenceBinding {
         artifact_ref: &artifact_ref,
         source_ref: &source_ref,
@@ -15,14 +15,14 @@ fn release_candidate_denies_broad_caveat_missing_matrix_or_candidate_mismatch() 
         artifact_ref: &artifact_ref,
         source_ref: &other_source_ref,
     }];
-    let caveats = texts(&["source caveat"]);
+    let caveats = super::drills::texts(&["source caveat"]);
     let broad = pilot_decision_value(&PilotDecisionInput {
         decision: "pass",
         scope: BROAD_PRODUCTION_SCOPE,
-        allowed_workloads: &texts(&["all workloads"]),
-        denied_workloads: &texts(&["none"]),
-        rollback_triggers: &texts(&["none"]),
-        stop_conditions: &texts(&["none"]),
+        allowed_workloads: &super::drills::texts(&["all workloads"]),
+        denied_workloads: &super::drills::texts(&["none"]),
+        rollback_triggers: &super::drills::texts(&["none"]),
+        stop_conditions: &super::drills::texts(&["none"]),
         operator_review_refs: &base_refs,
         caveats: &caveats,
         diagnostics: &diagnostics,

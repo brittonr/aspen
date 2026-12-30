@@ -71,15 +71,15 @@ impl HostState {
     }
 }
 fn parse(value: &preserves::IOValue) -> crate::failures::Result<HostState> {
-    let fields = decode::fields(value, "collaboration-native-bridge-v1", 5)?;
-    if decode::string(&fields[0])? != SCHEMA {
+    let fields = super::super::super::codec::decode::fields(value, "collaboration-native-bridge-v1", 5)?;
+    if super::super::super::codec::decode::string(&fields[0])? != SCHEMA {
         return Err(denied(Denial::Domain));
     }
     let state = HostState {
-        generation: decode::integer(&fields[1])?,
-        incarnation: decode::integer(&fields[2])?,
-        sequence: decode::integer(&fields[3])?,
-        last_intent: decode::option(&fields[4])?
+        generation: super::super::super::codec::decode::integer(&fields[1])?,
+        incarnation: super::super::super::codec::decode::integer(&fields[2])?,
+        sequence: super::super::super::codec::decode::integer(&fields[3])?,
+        last_intent: super::super::super::codec::decode::option(&fields[4])?
             .map(RequestRef::new)
             .transpose()
             .map_err(|_| denied(Denial::Domain))?,

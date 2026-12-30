@@ -2,9 +2,9 @@
 
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct LiveWorkflowBundleValueInput<'a> {
-    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
-    pub(in super::super) admission: &'a super::super::entitlements::ControlLivePeerAdmission,
-    pub(in super::super) authority: &'a super::super::entitlements::ControlAuthorityGrant,
+    pub(in super::super) ticket: &'a super::super::access::entitlements::ControlLiveTicket,
+    pub(in super::super) admission: &'a super::super::access::entitlements::ControlLivePeerAdmission,
+    pub(in super::super) authority: &'a super::super::access::entitlements::ControlAuthorityGrant,
     pub(in super::super) ticket_value: &'a preserves::IOValue,
     pub(in super::super) admission_value: &'a preserves::IOValue,
     pub(in super::super) authority_value: &'a preserves::IOValue,
@@ -15,7 +15,7 @@ pub(in super::super) struct LiveWorkflowBundleValueInput<'a> {
 #[derive(Debug, Clone, Copy)]
 pub(in super::super) struct LiveWorkflowBundleExportReceiptValueInput<'a> {
     pub(in super::super) decision: &'a str,
-    pub(in super::super) bundle: &'a super::super::artifacts::ControlLiveWorkflowBundle,
+    pub(in super::super) bundle: &'a super::super::vocabulary::artifacts::ControlLiveWorkflowBundle,
     pub(in super::super) diagnostics: &'a [String],
 }
 
@@ -27,7 +27,7 @@ pub(in super::super) struct LiveWorkflowBundleVerifyReceiptValueInput<'a> {
     pub(in super::super) peer_admission_ref: Option<&'a str>,
     pub(in super::super) authority_grant_ref: Option<&'a str>,
     pub(in super::super) receipt_refs: &'a [String],
-    pub(in super::super) expected: &'a super::super::intake::LiveWorkflowBundleExpectedInput<'a>,
+    pub(in super::super) expected: &'a super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a>,
     pub(in super::super) diagnostics: &'a [String],
 }
 
@@ -35,7 +35,7 @@ pub(in super::super) fn live_workflow_bundle_value(
     input: &LiveWorkflowBundleValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     let binding_status = if input.diagnostics.is_empty() { "pass" } else { "fail" };
-    let receipt_refs = super::super::exporting::live_workflow_bundle_receipt_refs(input.receipt_values)?;
+    let receipt_refs = super::super::workflow::exporting::live_workflow_bundle_receipt_refs(input.receipt_values)?;
     Ok(crate::codec::record("node-control-live-workflow-bundle-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
         crate::codec::record("ticket", vec![(*input.ticket_value).clone()]),
@@ -86,7 +86,7 @@ pub(in super::super) fn live_workflow_bundle_value(
 pub(in super::super) fn live_workflow_bundle_export_receipt_value(
     input: &LiveWorkflowBundleExportReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(crate::codec::record("node-control-live-workflow-bundle-export-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA),
@@ -129,19 +129,23 @@ pub(in super::super) fn live_workflow_bundle_export_receipt_value(
 pub(in super::super) fn live_workflow_bundle_verify_receipt_value(
     input: &LiveWorkflowBundleVerifyReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::guards::validate_decision(input.decision)?;
+    super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(crate::codec::record("node-control-live-workflow-bundle-verify-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
-        crate::codec::record("ticket", vec![super::super::fields::optional_string(input.ticket_ref)]),
-        crate::codec::record("peer-admission", vec![super::super::fields::optional_string(input.peer_admission_ref)]),
-        crate::codec::record("authority-grant", vec![super::super::fields::optional_string(input.authority_grant_ref)]),
+        crate::codec::record("ticket", vec![super::super::records::fields::optional_string(input.ticket_ref)]),
+        crate::codec::record("peer-admission", vec![super::super::records::fields::optional_string(
+            input.peer_admission_ref,
+        )]),
+        crate::codec::record("authority-grant", vec![super::super::records::fields::optional_string(
+            input.authority_grant_ref,
+        )]),
         crate::codec::record("receipts", vec![crate::codec::sequence(
             input.receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::codec::record("expected", vec![super::super::gates::live_workflow_bundle_expected_value(
+        crate::codec::record("expected", vec![super::super::encoding::gates::live_workflow_bundle_expected_value(
             input.expected,
         )]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(

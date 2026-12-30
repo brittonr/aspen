@@ -6,8 +6,6 @@
 //! shadow staging slot before any live world promotion. Failures abort staging without touching
 //! active executable mappings.
 
-use std::fmt;
-
 /// Canonical schema identifier for shadow executable-extent staging receipts.
 pub const SHADOW_EXTENT_STAGE_SCHEMA_V1: &str = "aspen.shadow-executable-extent-stage.v1";
 
@@ -34,8 +32,8 @@ pub enum ShadowExtentError {
     ReceiptDigestMismatch { expected: String, actual: String },
 }
 
-impl fmt::Display for ShadowExtentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ShadowExtentError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedSchema { schema } => write!(f, "unsupported shadow extent schema '{schema}'"),
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
@@ -189,9 +187,9 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
 }
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowExtentError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(ShadowExtentError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -201,10 +199,10 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowExtentE
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowExtentError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(ShadowExtentError::InvalidIdentifier {
             field,
             value: value.to_string(),

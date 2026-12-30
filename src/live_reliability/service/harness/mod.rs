@@ -11,11 +11,3 @@
 
 mod scenarios;
 mod support;
-
-use self::support::client;
-use self::support::cohort;
-use self::support::hosts;
-use self::support::ports;
-use self::support::process;
-use self::support::provision;
-use self::support::register;

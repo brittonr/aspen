@@ -1,7 +1,7 @@
 use super::*;
 
 pub(in crate::addressable_actor::command) fn execute(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     action: &str,
     input: Option<&serde_json::Value>,
 ) -> crate::failures::Result<serde_json::Value> {
@@ -23,9 +23,10 @@ pub(in crate::addressable_actor::command) fn execute(
         },
         "native" => native(session, required(input)?),
         "delivery" => {
-            let request: DeliveryRequest = serde_json::from_value(required(input)?.clone()).map_err(super::problem)?;
+            let request: DeliveryRequest =
+                serde_json::from_value(required(input)?.clone()).map_err(super::super::problem)?;
             if request.logical_tick != session.tick || request.engine_epoch != session.engine_epoch {
-                return Err(super::invalid("delivery request tick/engine differs from command"));
+                return Err(super::super::invalid("delivery request tick/engine differs from command"));
             }
             let preview = session.owner.delivery_preview(
                 &session.configuration.delivery_member,
@@ -52,11 +53,14 @@ pub(in crate::addressable_actor::command) fn execute(
                 _ => apply_input(session, input),
             }
         }
-        _ => Err(super::invalid("unknown public actor action")),
+        _ => Err(super::super::invalid("unknown public actor action")),
     }
 }
 
-fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::failures::Result<serde_json::Value> {
+fn native(
+    session: &mut super::super::Session,
+    input: &serde_json::Value,
+) -> crate::failures::Result<serde_json::Value> {
     let member = session.member();
     let kind = text(input, "kind")?;
     if kind == "install" {
@@ -76,7 +80,7 @@ fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::fai
         "rewake" => crate::node_service_hosting::native::actor::Input::Rewake(&member),
         "state" => return state(session, false),
         "checkpoint-value" => return state(session, true),
-        _ => return Err(super::invalid("unsupported native actor operation")),
+        _ => return Err(super::super::invalid("unsupported native actor operation")),
     };
     session.signing.prepare(&session.owner.actor_preview(selection, session.tick)?)?;
     let record = match kind {
@@ -95,7 +99,10 @@ fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::fai
         "state_ref":record.state_ref, "checkpoint_ref":record.checkpoint_ref, "unresolved":record.unresolved.len(), "semantic_outcome":"progress"}))
 }
 
-fn completed_result(session: &mut super::Session, payload_path: &str) -> crate::failures::Result<serde_json::Value> {
+fn completed_result(
+    session: &mut super::super::Session,
+    payload_path: &str,
+) -> crate::failures::Result<serde_json::Value> {
     let bytes = session.root.read(&crate::node_state::RelativePath::parse(payload_path)?, 65_536)?;
     let input = crate::addressable_actor::counter::Add::decode(&bytes)?;
     let payload = input.materialize()?;
@@ -112,7 +119,10 @@ fn completed_result(session: &mut super::Session, payload_path: &str) -> crate::
     }
 }
 
-pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::failures::Result<serde_json::Value> {
+pub(super) fn state(
+    session: &mut super::super::Session,
+    checkpoint: bool,
+) -> crate::failures::Result<serde_json::Value> {
     let member = session.member();
     let input = if checkpoint {
         crate::node_service_hosting::native::actor::Input::CheckpointValue(&member)
@@ -127,7 +137,7 @@ pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::fa
     };
     let decoded = crate::addressable_actor::counter::State::decode(&value.bytes)?;
     if decoded.actor_key_ref != member {
-        return Err(super::invalid("counter result belongs to another actor"));
+        return Err(super::super::invalid("counter result belongs to another actor"));
     }
     Ok(
         serde_json::json!({"state_ref": value.value_ref, "value": decoded.value, "actor_key_ref":decoded.actor_key_ref,
@@ -136,11 +146,17 @@ pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::fa
     )
 }
 
-fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate::failures::Result<serde_json::Value> {
+fn apply_input(
+    session: &mut super::super::Session,
+    input: &serde_json::Value,
+) -> crate::failures::Result<serde_json::Value> {
     let operation: ActorOperation = serde_json::from_value(
-        input.get("operation").cloned().ok_or_else(|| super::invalid("apply requires exact operation"))?,
+        input
+            .get("operation")
+            .cloned()
+            .ok_or_else(|| super::super::invalid("apply requires exact operation"))?,
     )
-    .map_err(super::problem)?;
+    .map_err(super::super::problem)?;
     let is_completion = matches!(&operation, ActorOperation::CompleteDelivery { .. });
     let operation_id = text(input, "operation_id")?;
     let work = input
@@ -158,14 +174,14 @@ fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate
                 | crate::node_service_host::operation::Invocation::Migrate { .. }
                 | crate::node_service_host::operation::Invocation::Upgrade { .. }
                 | crate::node_service_host::operation::Invocation::Reconcile(_) => {
-                    Err(super::invalid("apply work must be an exact retained native delivery fixture"))
+                    Err(super::super::invalid("apply work must be an exact retained native delivery fixture"))
                 }
             }
         })
         .transpose()?;
     let acknowledgement = input
         .get("acknowledgement")
-        .map(|value| serde_json::from_value::<DeliveryRequest>(value.clone()).map_err(super::problem))
+        .map(|value| serde_json::from_value::<DeliveryRequest>(value.clone()).map_err(super::super::problem))
         .transpose()?;
     let tick = session.tick;
     let mut consumer = session.consumer()?;
@@ -179,7 +195,8 @@ fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate
         acknowledgement: acknowledgement.as_ref(),
     })?;
     if is_completion && outcome.transition.decision == ActorDecision::DuplicateReplay {
-        let work = work.as_ref().ok_or_else(|| super::invalid("completion replay lacks original native work"))?;
+        let work =
+            work.as_ref().ok_or_else(|| super::super::invalid("completion replay lacks original native work"))?;
         let logical_request = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
         if let Some(result) =
             consumer.result(&logical_request, &work.ingress.request_ref, tick, acknowledgement.as_ref())?
@@ -192,7 +209,7 @@ fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate
     outcome_value(session, &outcome)
 }
 
-fn sleep(session: &mut super::Session, operation_id: &str) -> crate::failures::Result<serde_json::Value> {
+fn sleep(session: &mut super::super::Session, operation_id: &str) -> crate::failures::Result<serde_json::Value> {
     // The exact current semantic bytes are checkpoint intent; the actual checkpoint callback must
     // return them.
     let observation = state(session, false)?;

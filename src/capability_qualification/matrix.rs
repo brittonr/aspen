@@ -3,13 +3,9 @@
 //! producer actually computes. The pure parser lives in
 //! `molten_service_hardening_shell::evidence_matrix`.
 
-pub(crate) use molten_service_hardening_shell::evidence_matrix::Entry;
-pub(crate) use molten_service_hardening_shell::evidence_matrix::entries;
-pub(crate) use molten_service_hardening_shell::evidence_matrix::entry;
-
 /// The checked-in row of one native producer scenario.
-pub(crate) fn scenario_entry(scenario: super::Scenario) -> Entry {
-    entry(&format!("--scenario {} ", scenario.id()))
+pub(crate) fn scenario_entry(scenario: super::Scenario) -> molten_service_hardening_shell::evidence_matrix::Entry {
+    molten_service_hardening_shell::evidence_matrix::entry(&format!("--scenario {} ", scenario.id()))
 }
 
 /// Run one fixed scenario once through the actual runtime path and require

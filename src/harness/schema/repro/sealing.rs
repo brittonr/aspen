@@ -2,24 +2,24 @@ pub(in super::super) fn parse_failure_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<super::super::model::ReproBundle> {
-    let kind = super::super::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
+    let kind = super::super::model::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
     if kind != "failure" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected failure repro bundle kind, got {kind}"
         )));
     }
-    super::super::manifest::validate_tool_record(&bundle[2])?;
-    super::super::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
-    super::super::manifest::validate_sequence_record(
+    super::super::repro::manifest::validate_tool_record(&bundle[2])?;
+    super::super::repro::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
+    super::super::repro::manifest::validate_sequence_record(
         &bundle[4],
         "replay-instructions",
         "repro bundle replay instructions",
     )?;
-    let artifact_refs = super::super::manifest::parse_artifact_refs(&bundle[5])?;
-    let failure_ref = super::super::fields::required_string(&bundle[6], "repro bundle failure ref")?;
-    super::super::manifest::require_artifact_ref(&artifact_refs, "failure", &failure_ref)?;
+    let artifact_refs = super::super::repro::manifest::parse_artifact_refs(&bundle[5])?;
+    let failure_ref = super::super::model::fields::required_string(&bundle[6], "repro bundle failure ref")?;
+    super::super::repro::manifest::require_artifact_ref(&artifact_refs, "failure", &failure_ref)?;
     let failure_value = crate::codec::value_to_iovalue(&bundle[7]);
-    let failure = super::super::outcome::parse_failure(&failure_value)?;
+    let failure = super::super::trace::outcome::parse_failure(&failure_value)?;
     if failure.failure_ref != failure_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "failure repro bundle ref mismatch: bundle has {failure_ref}, embedded failure hashes to {}",
@@ -65,37 +65,39 @@ pub(in super::super) fn parse_repro_seal(
     replay_status: &str,
 ) -> crate::failures::Result<ReproSeal> {
     let value = crate::codec::value_to_iovalue(value);
-    let seal = super::super::fields::simple_record(&value, "repro-seal", 7)?;
-    let schema = super::super::fields::required_string(&seal[0], "repro seal schema")?;
+    let seal = super::super::model::fields::simple_record(&value, "repro-seal", 7)?;
+    let schema = super::super::model::fields::required_string(&seal[0], "repro seal schema")?;
     if schema != crate::codec::HARNESS_REPRO_SEAL_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported repro seal schema {schema}; expected {}",
             crate::codec::HARNESS_REPRO_SEAL_SCHEMA
         )));
     }
-    let decision = super::super::fields::required_record_string(&seal[1], "decision", "repro seal decision")?;
+    let decision = super::super::model::fields::required_record_string(&seal[1], "decision", "repro seal decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported repro seal decision {decision}")));
     }
     let gate_receipt_ref =
-        super::super::fields::required_record_hash(&seal[2], "gate-receipt-ref", "repro seal gate receipt ref")?;
+        super::super::model::fields::required_record_hash(&seal[2], "gate-receipt-ref", "repro seal gate receipt ref")?;
     let sealed_report_ref =
-        super::super::fields::required_record_hash(&seal[3], "report-ref", "repro seal report ref")?;
+        super::super::model::fields::required_record_hash(&seal[3], "report-ref", "repro seal report ref")?;
     if sealed_report_ref != report_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "repro seal report ref does not match bundle report ref",
         ));
     }
-    let sealed_suite_ref = super::super::fields::required_record_hash(&seal[4], "suite-ref", "repro seal suite ref")?;
+    let sealed_suite_ref =
+        super::super::model::fields::required_record_hash(&seal[4], "suite-ref", "repro seal suite ref")?;
     if sealed_suite_ref != suite_ref {
         return Err(crate::failures::Failure::invalid_harness("repro seal suite ref does not match bundle suite ref"));
     }
-    let sealed_profile = super::super::fields::required_record_string(&seal[5], "profile", "repro seal profile")?;
+    let sealed_profile =
+        super::super::model::fields::required_record_string(&seal[5], "profile", "repro seal profile")?;
     if sealed_profile != profile {
         return Err(crate::failures::Failure::invalid_harness("repro seal profile does not match bundle profile"));
     }
     let sealed_replay_status =
-        super::super::fields::required_record_string(&seal[6], "replay-status", "repro seal replay status")?;
+        super::super::model::fields::required_record_string(&seal[6], "replay-status", "repro seal replay status")?;
     if sealed_replay_status != replay_status {
         return Err(crate::failures::Failure::invalid_harness(
             "repro seal replay status does not match bundle replay status",
@@ -123,7 +125,7 @@ pub(in super::super) struct ReproReportMatchInput<'a> {
     pub(in super::super) replay_status: &'a str,
     pub(in super::super) profile: &'a str,
     pub(in super::super) actors: &'a [super::super::model::ActorDecl],
-    pub(in super::super) effect_log: &'a [super::super::observed::EffectLogEntry],
+    pub(in super::super) effect_log: &'a [super::super::model::observed::EffectLogEntry],
     pub(in super::super) suite_value: &'a preserves::IOValue,
 }
 
@@ -131,8 +133,8 @@ pub(in super::super) fn require_report_artifact_refs(
     refs: &[(String, String)],
     report: &super::super::model::Report,
 ) -> crate::failures::Result<()> {
-    for (kind, artifact_ref) in super::super::manifest::report_artifact_refs(report, None, None)? {
-        super::super::manifest::require_artifact_ref(refs, &kind, &artifact_ref)?;
+    for (kind, artifact_ref) in super::super::repro::manifest::report_artifact_refs(report, None, None)? {
+        super::super::repro::manifest::require_artifact_ref(refs, &kind, &artifact_ref)?;
     }
     Ok(())
 }

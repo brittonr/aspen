@@ -184,7 +184,7 @@ fn node_input(
         bindings: crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS
             .iter()
             .map(|(port, version)| {
-                Ok(super::super::launch::PortBinding {
+                Ok(super::super::setup::launch::PortBinding {
                     port_id: (*port).into(),
                     version: (*version).into(),
                     implementation_profile: "experimental".into(),
@@ -195,9 +195,9 @@ fn node_input(
     })
 }
 
-fn group(cohort: &Description) -> crate::failures::Result<super::super::consensus::Group> {
+fn group(cohort: &Description) -> crate::failures::Result<super::super::setup::consensus::Group> {
     let label = |name: &str| reference(cohort, name);
-    Ok(super::super::consensus::Group {
+    Ok(super::super::setup::consensus::Group {
         group_id: cohort.workload.group.clone(),
         extension_id: cohort.extension_id.clone(),
         service_id: cohort.workload.service.clone(),
@@ -225,11 +225,11 @@ fn implementation_profile(cohort: &Description) -> crate::failures::Result<&'sta
         .ok_or_else(|| super::invalid("a live cohort has exactly three or five members"))
 }
 
-fn registry(cohort: &Description) -> crate::failures::Result<super::super::registry::RegistryAdmission> {
+fn registry(cohort: &Description) -> crate::failures::Result<super::super::setup::registry::RegistryAdmission> {
     let [object_key] = cohort.workload.keys.as_slice() else {
         return Err(super::invalid("a live cohort workload names exactly one register key"));
     };
-    Ok(super::super::registry::RegistryAdmission {
+    Ok(super::super::setup::registry::RegistryAdmission {
         object_key: object_key.clone(),
         command_schema_ref: reference(cohort, "command-schema")?,
         endpoints: cohort

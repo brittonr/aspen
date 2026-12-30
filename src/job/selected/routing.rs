@@ -38,7 +38,7 @@ pub(super) fn validate_selected_outputs(node: &JobNode, values: &[IoValue]) -> R
 }
 
 pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Result<Vec<IoValue>> {
-    let (operation, payload) = selected_operation(node)?;
+    let (operation, payload) = super::selected_registry::selected_operation(node)?;
     ensure_count_at_most(inputs.len(), MAX_JOB_STAGE_VALUES, "selected stage inputs")?;
     let mut integers = Vec::with_capacity(inputs.len());
     for input in inputs {

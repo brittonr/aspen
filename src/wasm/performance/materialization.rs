@@ -1,6 +1,3 @@
-use super::model;
-use super::profile;
-
 mod bundle;
 mod wizer;
 
@@ -17,9 +14,6 @@ pub use self::bundle::bundle_ref;
 pub use self::bundle::verify;
 pub use self::wizer::WizerTransformManifest;
 pub use self::wizer::admit_wizer_artifact;
-use self::wizer::validate_artifact_kind;
-use self::wizer::validate_bundle_identity_fields;
-use self::wizer::validate_ref_set;
 
 const MAX_PERFORMANCE_EVIDENCE_REFS: usize = 128;
 const MINIMUM_REPEATED_WIZER_OUTPUTS: usize = 2;

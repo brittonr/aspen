@@ -11,7 +11,7 @@ mod state;
 pub(super) fn enqueue(
     root: &crate::node_state::DirectoryRoot,
     envelope: &ControlIngressEnvelope,
-) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
+) -> crate::failures::Result<super::preflight::delivery::EnqueueOutcome> {
     let delivery_root = root.delivery_store()?;
     let mut store = match crate::dedupe::PublicationStore::open(&delivery_root) {
         Ok(store) => store,
@@ -30,7 +30,7 @@ fn enqueue_locked(
     root: &crate::node_state::DirectoryRoot,
     envelope: &ControlIngressEnvelope,
     store: &mut crate::dedupe::PublicationStore<'_>,
-) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
+) -> crate::failures::Result<super::preflight::delivery::EnqueueOutcome> {
     let evidence = observations::Evidence::read(root, &envelope.request)?;
     let intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
     let preflight =
@@ -62,8 +62,8 @@ fn complete_enqueue(
     store: &mut crate::dedupe::PublicationStore<'_>,
     delivery: crate::dedupe::Decision,
     evidence: &observations::Evidence,
-) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
-    super::storage::import_artifact(root, &delivery.receipt.value)?;
+) -> crate::failures::Result<super::preflight::delivery::EnqueueOutcome> {
+    super::state::storage::import_artifact(root, &delivery.receipt.value)?;
     let mut intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
     let dedup = match delivery.receipt.decision.as_str() {
         "first" => DedupObservation::First,
@@ -95,7 +95,7 @@ pub(super) fn reserve(
     store: &mut crate::dedupe::PublicationStore<'_>,
     envelope: &ControlIngressEnvelope,
 ) -> crate::failures::Result<crate::dedupe::Decision> {
-    let evidence = super::mandates::ingress_idempotency_evidence_refs(envelope);
+    let evidence = super::trust::mandates::ingress_idempotency_evidence_refs(envelope);
     let scope_ref = crate::dedupe::remote_topic_scope_ref(&envelope.topic, &envelope.to_node)?;
     store.reserve(
         crate::dedupe::CheckRequest {
@@ -126,14 +126,14 @@ fn execute(
     input: ExecuteInput<'_>,
     store: &mut crate::dedupe::PublicationStore<'_>,
     intent: &mut Option<crate::dedupe::PublicationIntent>,
-) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
+) -> crate::failures::Result<super::preflight::delivery::EnqueueOutcome> {
     let ExecuteInput {
         root,
         envelope,
         evidence,
         decision,
     } = input;
-    let mut outcome = super::delivery::EnqueueOutcome::default();
+    let mut outcome = super::preflight::delivery::EnqueueOutcome::default();
     match decision {
         PublicationDecision::PublishFresh | PublicationDecision::RecoverPublication => {
             state::transition(store, intent, PublicationPhase::Publishing)?;

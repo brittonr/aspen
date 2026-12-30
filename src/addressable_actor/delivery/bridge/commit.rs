@@ -128,7 +128,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         );
         let preview = self.preview(native, request, commit)?;
         let admission = authority.admit(&preview)?;
-        if !super::ports::valid_reference(&admission) {
+        if !super::super::super::ports::valid_reference(&admission) {
             return Err(invalid("actor delivery current authority returned an invalid admission reference"));
         }
         self.timers.bind(native, request.logical_tick)?;

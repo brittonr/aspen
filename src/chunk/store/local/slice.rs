@@ -43,7 +43,7 @@ fn span_window(
     })?;
     crate::bounded::ensure_count_at_most(
         length_usize,
-        crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
         "chunk store range bytes",
     )?;
     let end = offset
@@ -79,7 +79,7 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
             let chunk_bytes = match crate::blocks::read_verified_chunk(input.root, chunk, window.chunk_size) {
                 Ok(bytes) => bytes,
                 Err(error) => {
-                    let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+                    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
                         "range-read",
                         Some(&input.manifest.manifest_ref),
                         input.refs,
@@ -89,30 +89,30 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
                             ("deny-corrupt-or-missing-chunk", "pass"),
                         ],
                     );
-                    crate::blocks::registry::receipt(input.root, &receipt_value)?;
+                    crate::blocks::tree::registry::receipt(input.root, &receipt_value)?;
                     return Err(error);
                 }
             };
             let chunk_start = index * window.chunk_size;
             let wanted_start = window.offset.saturating_sub(chunk_start);
             let wanted_end = window.end.saturating_sub(chunk_start).min(chunk_bytes.len());
-            crate::blocks::limits::extend_bytes_bounded(
+            crate::blocks::tree::limits::extend_bytes_bounded(
                 &mut bytes,
                 &chunk_bytes[wanted_start..wanted_end],
-                crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
                 "chunk store range bytes",
             )?;
             crate::bounded::push(
                 &mut refs,
                 chunk.chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store range touched chunks",
             )?;
         }
     }
     if bytes.len() != expected_len {
         let message = format!("range reconstruction length mismatch: got {}, expected {}", bytes.len(), input.length);
-        let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+        let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
             "range-read",
             Some(&input.manifest.manifest_ref),
             input.refs,
@@ -122,7 +122,7 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
                 ("deny-range-reconstruction-mismatch", "pass"),
             ],
         );
-        crate::blocks::registry::receipt(input.root, &receipt_value)?;
+        crate::blocks::tree::registry::receipt(input.root, &receipt_value)?;
         return Err(crate::failures::Failure::invalid_harness(message));
     }
     Ok(SpanData { bytes, refs })
@@ -144,22 +144,22 @@ pub fn range_read_with_root(
     offset: u64,
     length: u64,
 ) -> crate::failures::Result<crate::blocks::ChunkRangeRead> {
-    let manifest = crate::blocks::local::readout::read_admitted_manifest(root, "range-read", manifest_ref)?;
+    let manifest = crate::blocks::tree::local::readout::read_admitted_manifest(root, "range-read", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     if offset > manifest.total_len || offset.saturating_add(length) > manifest.total_len {
         let message =
             format!("range {offset}..{} outside object length {}", offset.saturating_add(length), manifest.total_len);
-        let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+        let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
             "range-read",
             Some(&manifest.manifest_ref),
             &chunk_refs,
             &message,
             vec![("range-bounds", "fail"), ("deny-out-of-bounds-range", "pass")],
         );
-        crate::blocks::registry::receipt(root, &receipt_value)?;
+        crate::blocks::tree::registry::receipt(root, &receipt_value)?;
         return Err(crate::failures::Failure::invalid_harness(message));
     }
-    crate::blocks::registry::deny_unsupported_transform(root, "range-read", &manifest, &chunk_refs)?;
+    crate::blocks::tree::registry::deny_unsupported_transform(root, "range-read", &manifest, &chunk_refs)?;
     let span = read_span(SpanInput {
         root,
         manifest: &manifest,
@@ -168,7 +168,7 @@ pub fn range_read_with_root(
         length,
     })?;
     let receipt_value =
-        crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "range-read",
             decision: "pass",
             manifest_ref: Some(&manifest.manifest_ref),
@@ -184,7 +184,7 @@ pub fn range_read_with_root(
                 crate::codec::record("length", vec![crate::codec::u64_value(length)]),
             ],
         });
-    crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkRangeRead {
         manifest_ref: manifest.manifest_ref,
         offset,

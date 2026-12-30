@@ -8,17 +8,28 @@ fn exported_fixture() -> serde_json::Value {
 // r[verify molten.job_dag.captured_authoring]
 fn captured_dto_lowering_is_normal_admission_and_preserves_sharing() {
     let fixture = exported_fixture();
-    let lowered = lower_job_graph_export(&fixture.to_string(), "captured", "evaluator", "limiter", &OrderedMap::new())
-        .expect("lower");
+    let lowered = super::super::authoring_lower::lower_job_graph_export(
+        &fixture.to_string(),
+        "captured",
+        "evaluator",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("lower");
     assert_eq!(lowered.dag.nodes.len(), 5);
     assert_eq!(lowered.dag.edges.len(), 5);
     assert_eq!(lowered.dag, parse_job_dag_value(&lowered.dag.value).expect("normal admission"));
     let mut reordered = fixture.clone();
     reordered["instances"].as_array_mut().expect("instances").reverse();
     reordered["connections"].as_array_mut().expect("connections").reverse();
-    let reordered =
-        lower_job_graph_export(&reordered.to_string(), "captured", "evaluator", "limiter", &OrderedMap::new())
-            .expect("reordered");
+    let reordered = super::super::authoring_lower::lower_job_graph_export(
+        &reordered.to_string(),
+        "captured",
+        "evaluator",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("reordered");
     assert_eq!(lowered.dag.value, reordered.dag.value);
     assert_ne!(lowered.provenance, reordered.provenance, "raw exported representation remains provenance-bound");
 }
@@ -51,16 +62,29 @@ fn captured_rejects_unsupported_values_origins_cycles_and_expansion() {
             }
         }
         assert!(
-            lower_job_graph_export(&fixture.to_string(), "captured", "evaluator", "limiter", &OrderedMap::new())
-                .is_err(),
+            super::super::authoring_lower::lower_job_graph_export(
+                &fixture.to_string(),
+                "captured",
+                "evaluator",
+                "limiter",
+                &OrderedMap::new()
+            )
+            .is_err(),
             "mutation {change}"
         );
     }
-    assert!(captured_source_check("import \"ambient.ncl\"").is_err());
-    assert!(captured_source_check("\"%{effect}\"").is_err());
-    assert!(job_nickel_literal(&serde_json::json!(0.5), 0).is_err());
-    assert!(job_nickel_literal(&serde_json::json!(-1), 0).is_err());
-    assert!(bound_job_parameters(&serde_json::json!("x".repeat(MAX_JOB_AUTHORING_BYTES)), 0, &mut 0).is_err());
+    assert!(super::super::authoring_inputs::captured_source_check("import \"ambient.ncl\"").is_err());
+    assert!(super::super::authoring_inputs::captured_source_check("\"%{effect}\"").is_err());
+    assert!(super::super::authoring_inputs::literal::job_nickel_literal(&serde_json::json!(0.5), 0).is_err());
+    assert!(super::super::authoring_inputs::literal::job_nickel_literal(&serde_json::json!(-1), 0).is_err());
+    assert!(
+        super::super::authoring_inputs::parameters::bound_job_parameters(
+            &serde_json::json!("x".repeat(super::super::authoring_inputs::MAX_JOB_AUTHORING_BYTES)),
+            0,
+            &mut 0
+        )
+        .is_err()
+    );
 }
 
 #[path = "live/tests.rs"]
@@ -71,12 +95,30 @@ fn captured_origins_and_provenance_bind_exact_inputs_without_granting_authority(
     let mut fixture = exported_fixture();
     fixture["origins"] =
         serde_json::json!([{ "instance":"source", "template":"inline", "module":"main", "port":"out" }]);
-    let first = lower_job_graph_export(&fixture.to_string(), "source-a", "evaluator-a", "limiter", &OrderedMap::new())
-        .expect("origin");
-    let second = lower_job_graph_export(&fixture.to_string(), "source-b", "evaluator-a", "limiter", &OrderedMap::new())
-        .expect("source changed");
-    let third = lower_job_graph_export(&fixture.to_string(), "source-a", "evaluator-b", "limiter", &OrderedMap::new())
-        .expect("evaluator changed");
+    let first = super::super::authoring_lower::lower_job_graph_export(
+        &fixture.to_string(),
+        "source-a",
+        "evaluator-a",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("origin");
+    let second = super::super::authoring_lower::lower_job_graph_export(
+        &fixture.to_string(),
+        "source-b",
+        "evaluator-a",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("source changed");
+    let third = super::super::authoring_lower::lower_job_graph_export(
+        &fixture.to_string(),
+        "source-a",
+        "evaluator-b",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("evaluator changed");
     assert_eq!(first.origins[0].port.as_deref(), Some("out"));
     assert_eq!(first.dag.value, second.dag.value);
     assert_eq!(first.dag.value, third.dag.value);
@@ -88,11 +130,11 @@ fn captured_origins_and_provenance_bind_exact_inputs_without_granting_authority(
 fn captured_parameter_literals_retain_exact_order_escaping_and_scalar_rules() {
     let value = serde_json::json!({"array":[null,true,false,0,u64::MAX,"quoted\"\n"], "empty":{}});
     assert_eq!(
-        job_nickel_literal(&value, 0).expect("literal"),
+        super::super::authoring_inputs::literal::job_nickel_literal(&value, 0).expect("literal"),
         "{\"array\" = [null,true,false,0,18446744073709551615,\"quoted\\\"\\n\"],\"empty\" = {}}"
     );
-    assert!(job_nickel_literal(&serde_json::json!({"%{key}":0}), 0).is_err());
-    assert!(job_nickel_literal(&serde_json::json!(["%{value}"]), 0).is_err());
+    assert!(super::super::authoring_inputs::literal::job_nickel_literal(&serde_json::json!({"%{key}":0}), 0).is_err());
+    assert!(super::super::authoring_inputs::literal::job_nickel_literal(&serde_json::json!(["%{value}"]), 0).is_err());
 }
 
 #[test]
@@ -100,17 +142,25 @@ fn captured_parameter_worklists_keep_depth_and_work_admission() {
     let mut value = serde_json::json!(1);
     for depth in 0..=33 {
         if depth <= 32 {
-            let literal = job_nickel_literal(&value, 0).expect("admitted depth");
+            let literal =
+                super::super::authoring_inputs::literal::job_nickel_literal(&value, 0).expect("admitted depth");
             assert_eq!(literal, format!("{}1{}", "[".repeat(depth), "]".repeat(depth)));
         } else {
-            assert!(bound_job_parameters(&value, 0, &mut 0).is_err());
-            assert!(job_nickel_literal(&value, 0).is_err());
+            assert!(super::super::authoring_inputs::parameters::bound_job_parameters(&value, 0, &mut 0).is_err());
+            assert!(super::super::authoring_inputs::literal::job_nickel_literal(&value, 0).is_err());
         }
         value = serde_json::json!([value]);
     }
     let wide = serde_json::json!(vec![0; MAX_JOB_STAGE_VALUES + 1]);
-    assert!(job_nickel_literal(&wide, 0).is_err());
-    assert!(bound_job_parameters(&serde_json::json!([0]), 0, &mut (MAX_JOB_AUTHORING_BYTES - 1)).is_err());
+    assert!(super::super::authoring_inputs::literal::job_nickel_literal(&wide, 0).is_err());
+    assert!(
+        super::super::authoring_inputs::parameters::bound_job_parameters(
+            &serde_json::json!([0]),
+            0,
+            &mut (super::super::authoring_inputs::MAX_JOB_AUTHORING_BYTES - 1)
+        )
+        .is_err()
+    );
 }
 
 #[test]

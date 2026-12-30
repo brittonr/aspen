@@ -68,7 +68,7 @@ pub fn list_manifest_refs(root: &std::path::Path) -> crate::failures::Result<Vec
 }
 
 pub fn list_manifest_refs_with_root(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<Vec<String>> {
-    crate::blocks::layout::refs_from_dir(root, &crate::blocks::layout::path("manifests")?)
+    crate::blocks::tree::layout::refs_from_dir(root, &crate::blocks::tree::layout::path("manifests")?)
 }
 
 pub fn list_chunk_refs(root: &std::path::Path) -> crate::failures::Result<Vec<String>> {
@@ -77,7 +77,7 @@ pub fn list_chunk_refs(root: &std::path::Path) -> crate::failures::Result<Vec<St
 }
 
 pub fn list_chunk_refs_with_root(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<Vec<String>> {
-    crate::blocks::layout::refs_from_dir(root, &crate::blocks::layout::path("chunks")?)
+    crate::blocks::tree::layout::refs_from_dir(root, &crate::blocks::tree::layout::path("chunks")?)
 }
 
 pub fn list_receipt_refs(root: &std::path::Path) -> crate::failures::Result<Vec<String>> {
@@ -86,19 +86,19 @@ pub fn list_receipt_refs(root: &std::path::Path) -> crate::failures::Result<Vec<
 }
 
 pub fn list_receipt_refs_with_root(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<Vec<String>> {
-    crate::blocks::layout::ensure_dirs(root)?;
-    let db = crate::blocks::registry::ensure_index_tables(root)?;
-    let read_txn = db.begin_read().map_err(crate::blocks::registry::index_error)?;
+    crate::blocks::tree::layout::ensure_dirs(root)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(root)?;
+    let read_txn = db.begin_read().map_err(crate::blocks::tree::registry::index_error)?;
     let table = read_txn
-        .open_table(crate::blocks::registry::INDEX_RECEIPTS)
-        .map_err(crate::blocks::registry::index_error)?;
+        .open_table(crate::blocks::tree::registry::INDEX_RECEIPTS)
+        .map_err(crate::blocks::tree::registry::index_error)?;
     let mut refs = Vec::new();
-    for item in table.iter().map_err(crate::blocks::registry::index_error)? {
-        let (key, _value) = item.map_err(crate::blocks::registry::index_error)?;
+    for item in table.iter().map_err(crate::blocks::tree::registry::index_error)? {
+        let (key, _value) = item.map_err(crate::blocks::tree::registry::index_error)?;
         crate::bounded::push(
             &mut refs,
             key.value().to_string(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
             "chunk store receipt refs",
         )?;
     }
@@ -115,13 +115,13 @@ pub fn read_receipt_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     receipt_ref: &str,
 ) -> crate::failures::Result<crate::blocks::ChunkReceipt> {
-    crate::blocks::layout::ensure_dirs(root)?;
-    let db = crate::blocks::registry::ensure_index_tables(root)?;
-    let read_txn = db.begin_read().map_err(crate::blocks::registry::index_error)?;
+    crate::blocks::tree::layout::ensure_dirs(root)?;
+    let db = crate::blocks::tree::registry::ensure_index_tables(root)?;
+    let read_txn = db.begin_read().map_err(crate::blocks::tree::registry::index_error)?;
     let table = read_txn
-        .open_table(crate::blocks::registry::INDEX_RECEIPTS)
-        .map_err(crate::blocks::registry::index_error)?;
-    let Some(bytes) = table.get(receipt_ref).map_err(crate::blocks::registry::index_error)? else {
+        .open_table(crate::blocks::tree::registry::INDEX_RECEIPTS)
+        .map_err(crate::blocks::tree::registry::index_error)?;
+    let Some(bytes) = table.get(receipt_ref).map_err(crate::blocks::tree::registry::index_error)? else {
         return Err(crate::failures::Failure::invalid_harness(format!("unknown chunk store receipt {receipt_ref}")));
     };
     let value = crate::codec::parse_canonical_bytes(bytes.value())?;

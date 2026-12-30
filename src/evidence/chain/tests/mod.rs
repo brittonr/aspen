@@ -136,17 +136,12 @@ fn chain_verify_receipt_value_with_policy(input: &ChainVerifyReceiptPolicyValueI
 }
 
 mod ledger;
-
-use self::ledger::checkpoints;
-use self::ledger::delete;
-use self::ledger::diagnostics;
-use self::ledger::fixtures;
 mod support;
 
-use self::checkpoints::*;
-use self::delete::*;
-use self::diagnostics::*;
-use self::fixtures::*;
+use self::ledger::checkpoints::*;
+use self::ledger::delete::*;
+use self::ledger::diagnostics::*;
+use self::ledger::fixtures::*;
 use self::support::*;
 
 mod parity;

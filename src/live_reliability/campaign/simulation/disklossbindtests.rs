@@ -2,7 +2,7 @@
 //! the dry-run cohort counts no rebuilding member as a voter.
 
 fn second() -> String {
-    super::super::testsupport::endpoints()[1].clone()
+    super::super::admission::testsupport::endpoints()[1].clone()
 }
 
 fn disk_loss() -> super::super::config::Scenario {
@@ -10,7 +10,7 @@ fn disk_loss() -> super::super::config::Scenario {
         endpoint: second(),
         down_ms: 500,
     };
-    super::super::drivertests::workload(super::super::testsupport::fault(mechanism, 10_000))
+    super::super::execution::drivertests::workload(super::super::admission::testsupport::fault(mechanism, 10_000))
 }
 
 /// Runs the disk loss over `admitted` and returns the outcome, the effect log and the record's
@@ -19,7 +19,7 @@ fn refused_run(
     admitted: &super::super::config::Admitted,
     hook: super::super::simulated::Hook,
 ) -> (super::super::driver::Outcome, String, serde_json::Value) {
-    let (outcome, effects) = super::super::drivertests::drive(admitted, Some(hook));
+    let (outcome, effects) = super::super::execution::drivertests::drive(admitted, Some(hook));
     let outcome = outcome.expect("driver completes");
     let record: serde_json::Value = serde_json::from_slice(&outcome.campaign.effects["disk-loss"]).expect("record");
     (outcome, effects, record["nodes"][0].clone())
@@ -35,25 +35,31 @@ fn assert_nothing_stopped(
     assert!(!effects.contains("rm -rf --"), "nothing deleted: {effects}");
     assert_eq!(node["wipe"]["refusal"], refusal);
     assert!(outcome.issues.contains(&"fault-not-applied".to_owned()), "{:?}", outcome.issues);
-    assert!(super::super::drivertests::import(&super::super::testsupport::admitted(disk_loss()), outcome).is_err());
+    assert!(
+        super::super::execution::drivertests::import(
+            &super::super::admission::testsupport::admitted(disk_loss()),
+            outcome
+        )
+        .is_err()
+    );
 }
 
 // r[verify molten.testing.live_cohort_disk_loss]
 #[test]
 fn a_disk_loss_whose_ssh_destination_is_another_member_stops_and_deletes_nothing() {
-    let mut swapped = super::super::testsupport::config(disk_loss());
+    let mut swapped = super::super::admission::testsupport::config(disk_loss());
     let first = swapped.hosts[0].ssh.clone();
     swapped.hosts[0].ssh = std::mem::replace(&mut swapped.hosts[1].ssh, first);
     let admitted = super::super::config::admit(swapped).expect("swapped ssh targets pass admission");
-    let (outcome, effects, node) = refused_run(&admitted, super::super::testsupport::readiness_hook());
+    let (outcome, effects, node) = refused_run(&admitted, super::super::admission::testsupport::readiness_hook());
     assert_nothing_stopped(&outcome, &effects, &node, "ssh-destination-is-not-the-member");
 }
 
 // r[verify molten.testing.live_cohort_disk_loss]
 #[test]
 fn a_disk_loss_whose_unit_serves_another_state_root_stops_and_deletes_nothing() {
-    let admitted = super::super::testsupport::admitted(disk_loss());
-    let readiness = super::super::testsupport::readiness_hook();
+    let admitted = super::super::admission::testsupport::admitted(disk_loss());
+    let readiness = super::super::admission::testsupport::readiness_hook();
     let elsewhere: super::super::simulated::Hook = Box::new(move |host, action| match action {
         super::super::actions::Action::Identify => Some(super::super::simulated::output(
             0,
@@ -72,9 +78,9 @@ fn a_disk_loss_whose_unit_serves_another_state_root_stops_and_deletes_nothing() 
 // r[verify molten.testing.live_cohort_disk_loss]
 #[test]
 fn a_rebuilding_member_is_no_voter_in_the_dry_run_quorum() {
-    let admitted = super::super::testsupport::admitted(disk_loss());
+    let admitted = super::super::admission::testsupport::admitted(disk_loss());
     let cohort = super::super::simulated::Cohort::new(&admitted.config, None).with_election_ms(1_000);
-    let checker = super::super::testsupport::ValidChecker;
+    let checker = super::super::admission::testsupport::ValidChecker;
     let ports = super::super::ports::Bindings {
         remote: &cohort,
         client: &cohort,

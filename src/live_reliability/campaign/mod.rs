@@ -16,10 +16,10 @@
 
 // Source files are grouped by responsibility under `admission/`, `execution/`, `faulting/`,
 // `probes/`, `soaking/`, `evidence/`, `content/` and `simulation/`; the module paths stay flat.
-mod admission;
+pub(crate) mod admission;
 pub mod content;
 mod evidence;
-mod execution;
+pub(crate) mod execution;
 mod faulting;
 mod probes;
 mod simulation;
@@ -27,19 +27,11 @@ mod soaking;
 
 pub use self::admission::actions;
 pub use self::admission::config;
-#[cfg(test)]
-pub(crate) use self::admission::contentselections;
-#[cfg(test)]
-use self::admission::testsupport;
 pub use self::admission::tokens;
-#[cfg(test)]
-pub(crate) use self::content::contentfixtures;
 pub use self::evidence::bundle;
 pub use self::evidence::classes;
 pub use self::evidence::coverage;
 pub use self::execution::driver;
-#[cfg(test)]
-use self::execution::drivertests;
 pub use self::execution::effects;
 pub use self::execution::ports;
 pub use self::execution::recorder;

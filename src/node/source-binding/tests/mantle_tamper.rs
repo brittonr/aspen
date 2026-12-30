@@ -1,19 +1,13 @@
-use super::MantleFixture;
-use super::MappedMantleFs;
-use super::NIX_BIN_PATH;
-use super::NIX_CA_DIR;
-use super::flip_first_bit_hex;
-
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_signature_hex() {
-    let fixture = MantleFixture::new("mantle-v2-bad-sig", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-bad-sig", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let mut trust = fixture.seal_for_selected();
-    trust.signature_hex = flip_first_bit_hex(&trust.signature_hex);
+    trust.signature_hex = super::flip_first_bit_hex(&trust.signature_hex);
     let bytes = serde_json::to_vec(&trust).expect("serialize tampered trust");
     let trusted_keys = fixture.trusted_pubkeys();
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -26,7 +20,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_signature_hex() {
 
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
-    let fixture = MantleFixture::new("mantle-v2-tampered-pins", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-tampered-pins", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust = fixture.seal_for_selected();
     let bytes = serde_json::to_vec(&trust).expect("serialize trust");
     let trusted_keys = fixture.trusted_pubkeys();
@@ -44,7 +38,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
 
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -57,14 +51,14 @@ fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
 
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
-    let fixture = MantleFixture::new("mantle-v2-tampered-bin", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-tampered-bin", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trusted_keys = fixture.trusted_pubkeys();
 
     // Case 1: 1-bit tamper in molten_bin_blake3 in JSON without re-signing.
     let mut tampered_json = fixture.seal_for_selected();
-    tampered_json.molten_bin_blake3 = flip_first_bit_hex(&tampered_json.molten_bin_blake3);
+    tampered_json.molten_bin_blake3 = super::flip_first_bit_hex(&tampered_json.molten_bin_blake3);
     let bytes = serde_json::to_vec(&tampered_json).expect("serialize");
-    super::super::mantle::admit_measured_with_fs(
+    super::super::mantle::admission::admit_measured_with_fs(
         &bytes,
         super::super::Measurement::SelectedOutput,
         &trusted_keys,
@@ -80,7 +74,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
     std::fs::write(&fixture.bin_file, &bin_bytes).expect("write tampered binary");
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &valid_bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -93,7 +87,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
     // Case 3: CurrentProcess mismatch against fixture binary hash.
     let err = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &valid_bytes,
             super::super::Measurement::CurrentProcess,
             &trusted_keys,
@@ -106,7 +100,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
 
 #[test]
 fn mantle_v2_rejects_unknown_field_in_trust_json() {
-    let fixture = MantleFixture::new("mantle-v2-unknown-field", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-unknown-field", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trust = fixture.seal_for_selected();
     let mut value = serde_json::to_value(&trust).expect("to_value");
     value
@@ -127,7 +121,7 @@ fn mantle_v2_rejects_unknown_field_in_trust_json() {
 
 #[test]
 fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
-    let fixture = MantleFixture::new("mantle-v2-wrong-pubkey", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-wrong-pubkey", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let mut trust = fixture.seal_for_selected();
     let other_key = ed25519_dalek::SigningKey::from_bytes(&[0x99; 32]);
     let other_pubkey = hex::encode(other_key.verifying_key().to_bytes());
@@ -137,7 +131,7 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
     // Case 1: other_pubkey is NOT in pinned allowlist -> rejected by allowlist.
     let err_unpinned = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bytes,
             super::super::Measurement::SelectedOutput,
             &fixture.trusted_pubkeys(),
@@ -153,7 +147,7 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
     both_pinned.push(other_pubkey);
     let err_sig = format!(
         "{:?}",
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bytes,
             super::super::Measurement::SelectedOutput,
             &both_pinned,
@@ -166,7 +160,7 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
 
 #[test]
 fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
-    let fixture = MantleFixture::new("mantle-v2-traversal", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-traversal", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let base = fixture.seal_for_selected();
     let trusted_keys = fixture.trusted_pubkeys();
 
@@ -191,7 +185,7 @@ fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
         let mut trust = base.clone();
         trust.molten_bin_path = bad_bin.to_owned();
         let bytes = serde_json::to_vec(&trust).expect("serialize");
-        super::super::mantle::admit_measured_with_fs(
+        super::super::mantle::admission::admit_measured_with_fs(
             &bytes,
             super::super::Measurement::SelectedOutput,
             &trusted_keys,
@@ -203,7 +197,7 @@ fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
 
 #[test]
 fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
-    let fixture = MantleFixture::new("mantle-v2-dual-gen-rollback", NIX_BIN_PATH, NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-dual-gen-rollback", super::NIX_BIN_PATH, super::NIX_CA_DIR);
     let trusted_keys = fixture.trusted_pubkeys();
 
     // Generation A (previous generation) vs Generation B (newly deployed generation).
@@ -268,11 +262,11 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
     // 1. Running Gen B admits directly via `source-gate-trust.json`.
     let mut bins_b = std::collections::BTreeMap::new();
     bins_b.insert(std::path::PathBuf::from(gen_b_store_path), bin_gen_b.clone());
-    let fs_b = MappedMantleFs {
+    let fs_b = super::MappedMantleFs {
         dirs: dirs.clone(),
         bins: bins_b,
     };
-    let admitted_b = super::super::mantle::admit_root_with_generation_fallback(
+    let admitted_b = super::super::mantle::admission::admit_root_with_generation_fallback(
         &root,
         Some(hash_b),
         super::super::Measurement::SelectedOutput,
@@ -289,11 +283,11 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
     // and map Gen A path to Gen A bytes so companion seal verifies exact Gen A digest.
     bins_a.insert(std::path::PathBuf::from(gen_b_store_path), bin_gen_a.clone());
     bins_a.insert(std::path::PathBuf::from(gen_a_store_path), bin_gen_a);
-    let fs_a = MappedMantleFs {
+    let fs_a = super::MappedMantleFs {
         dirs: dirs.clone(),
         bins: bins_a,
     };
-    let admitted_a = super::super::mantle::admit_root_with_generation_fallback(
+    let admitted_a = super::super::mantle::admission::admit_root_with_generation_fallback(
         &root,
         Some(hash_a),
         super::super::Measurement::SelectedOutput,
@@ -306,8 +300,8 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
     // 3. Unsealed Gen C still fails closed!
     let mut bins_c = std::collections::BTreeMap::new();
     bins_c.insert(std::path::PathBuf::from(gen_b_store_path), bin_gen_c);
-    let fs_c = MappedMantleFs { dirs, bins: bins_c };
-    super::super::mantle::admit_root_with_generation_fallback(
+    let fs_c = super::MappedMantleFs { dirs, bins: bins_c };
+    super::super::mantle::admission::admit_root_with_generation_fallback(
         &root,
         Some(hash_c),
         super::super::Measurement::SelectedOutput,

@@ -13,7 +13,7 @@ pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
     }
     super::super::super::profile::admit(&input.workload)
         .map_err(|issue| super::invalid(format!("workload admission: {issue:?}")))?;
-    super::super::registry::Registry::new(input.registry.clone())?;
+    super::super::setup::registry::Registry::new(input.registry.clone())?;
     if input.workload.group != input.group.group_id
         || input.workload.service != input.group.service_id
         || input.workload.keys != [input.registry.object_key.clone()]
@@ -131,12 +131,12 @@ fn unicast_admission(node: &super::NodeInput) -> crate::failures::Result<()> {
 }
 
 pub(super) fn configuration(
-    config: &super::super::decoder::Configuration,
+    config: &super::super::setup::decoder::Configuration,
     group: &crate::fabric_consistency::Group,
 ) -> crate::failures::Result<()> {
     config.admission.validate()?;
-    super::super::decoder::admit_failover(config)?;
-    super::super::snapshot::admit_configuration(config)?;
+    super::super::setup::decoder::admit_failover(config)?;
+    super::super::setup::snapshot::admit_configuration(config)?;
     let bindings = config
         .bindings
         .iter()

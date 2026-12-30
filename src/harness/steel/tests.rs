@@ -256,10 +256,6 @@ fn deeply_nested_source_is_rejected_without_using_the_callers_stack() {
 // r[verify molten.preserves.steel_rust_nickel_blake3_parity]
 #[test]
 fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_and_blake3_digests() {
-    use molten_preserves_core::kamacite_v2::VeinEnvelope;
-    use molten_preserves_core::model::PackedValue;
-    use molten_preserves_core::model::collections::PackedDictionary;
-
     // Cross-language golden corpus representing Kamacite Nickel-authored contract fixtures
     // (note unsorted dictionary keys in the Preserves/Nickel text form to prove canonical sorting!).
     struct GoldenFixture {
@@ -267,42 +263,59 @@ fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_
         schema_id: &'static str,
         domain_tag: &'static str,
         kamacite_preserves_text: &'static str,
-        rust_payload: fn() -> PackedValue,
+        rust_payload: fn() -> molten_preserves_core::model::PackedValue,
     }
 
-    fn world_receipt_payload() -> PackedValue {
-        let mut dict = PackedDictionary::new();
-        dict.insert(PackedValue::symbol("zeta"), PackedValue::from(2_u64));
-        dict.insert(PackedValue::symbol("alpha"), PackedValue::string("canonical"));
-        PackedValue::symbol_record("world-receipt", vec![
-            PackedValue::string("aspen.world.receipt.v2"),
-            PackedValue::Dictionary(dict),
-            PackedValue::Boolean(true),
+    fn world_receipt_payload() -> molten_preserves_core::model::PackedValue {
+        let mut dict = molten_preserves_core::model::collections::PackedDictionary::new();
+        dict.insert(
+            molten_preserves_core::model::PackedValue::symbol("zeta"),
+            molten_preserves_core::model::PackedValue::from(2_u64),
+        );
+        dict.insert(
+            molten_preserves_core::model::PackedValue::symbol("alpha"),
+            molten_preserves_core::model::PackedValue::string("canonical"),
+        );
+        molten_preserves_core::model::PackedValue::symbol_record("world-receipt", vec![
+            molten_preserves_core::model::PackedValue::string("aspen.world.receipt.v2"),
+            molten_preserves_core::model::PackedValue::Dictionary(dict),
+            molten_preserves_core::model::PackedValue::Boolean(true),
         ])
     }
 
-    fn rising_tide_fixture_payload() -> PackedValue {
-        let mut meta = PackedDictionary::new();
-        meta.insert(PackedValue::symbol("repo"), PackedValue::string("Aspen"));
-        meta.insert(PackedValue::symbol("host"), PackedValue::string("aspen1"));
-        meta.insert(PackedValue::symbol("arch"), PackedValue::string("x86_64-linux"));
-        PackedValue::symbol_record("kamacite-rising-tide-fixture", vec![
-            PackedValue::Dictionary(meta),
-            PackedValue::from(1_700_000_000_u64),
-            PackedValue::Sequence(vec![PackedValue::string("no-ambient-clock")]),
-        ])
-    }
-
-    fn mantle_lease_fixture_payload() -> PackedValue {
-        PackedValue::symbol_record("kamacite-mantle-lease-fixture", vec![
-            PackedValue::string("lease-golden-1"),
-            PackedValue::string("britton-desktop"),
-            PackedValue::Sequence(vec![
-                PackedValue::string("/nix/store/aaa-toolchain"),
-                PackedValue::string("/nix/store/bbb-world"),
+    fn rising_tide_fixture_payload() -> molten_preserves_core::model::PackedValue {
+        let mut meta = molten_preserves_core::model::collections::PackedDictionary::new();
+        meta.insert(
+            molten_preserves_core::model::PackedValue::symbol("repo"),
+            molten_preserves_core::model::PackedValue::string("Aspen"),
+        );
+        meta.insert(
+            molten_preserves_core::model::PackedValue::symbol("host"),
+            molten_preserves_core::model::PackedValue::string("aspen1"),
+        );
+        meta.insert(
+            molten_preserves_core::model::PackedValue::symbol("arch"),
+            molten_preserves_core::model::PackedValue::string("x86_64-linux"),
+        );
+        molten_preserves_core::model::PackedValue::symbol_record("kamacite-rising-tide-fixture", vec![
+            molten_preserves_core::model::PackedValue::Dictionary(meta),
+            molten_preserves_core::model::PackedValue::from(1_700_000_000_u64),
+            molten_preserves_core::model::PackedValue::Sequence(vec![
+                molten_preserves_core::model::PackedValue::string("no-ambient-clock"),
             ]),
-            PackedValue::from(1_000_u64),
-            PackedValue::from(6_000_u64),
+        ])
+    }
+
+    fn mantle_lease_fixture_payload() -> molten_preserves_core::model::PackedValue {
+        molten_preserves_core::model::PackedValue::symbol_record("kamacite-mantle-lease-fixture", vec![
+            molten_preserves_core::model::PackedValue::string("lease-golden-1"),
+            molten_preserves_core::model::PackedValue::string("britton-desktop"),
+            molten_preserves_core::model::PackedValue::Sequence(vec![
+                molten_preserves_core::model::PackedValue::string("/nix/store/aaa-toolchain"),
+                molten_preserves_core::model::PackedValue::string("/nix/store/bbb-world"),
+            ]),
+            molten_preserves_core::model::PackedValue::from(1_000_u64),
+            molten_preserves_core::model::PackedValue::from(6_000_u64),
         ])
     }
 
@@ -332,8 +345,12 @@ fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_
 
     for fixture in corpus {
         // 1. Rust `#![no_std]` kernel (`molten-preserves-core`).
-        let rust_env = VeinEnvelope::seal(fixture.schema_id, fixture.domain_tag, (fixture.rust_payload)())
-            .expect("rust core seal");
+        let rust_env = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
+            fixture.schema_id,
+            fixture.domain_tag,
+            (fixture.rust_payload)(),
+        )
+        .expect("rust core seal");
         let expected_wire_hex: String = rust_env.canonical_bytes().iter().map(|b| format!("{b:02x}")).collect();
         let expected_env_digest = rust_env.envelope_digest().as_hex();
         let expected_payload_digest = rust_env.payload_digest().as_hex();

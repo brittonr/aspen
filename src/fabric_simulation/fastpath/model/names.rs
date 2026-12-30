@@ -52,7 +52,7 @@ pub fn workload_operation(index: u32) -> WorkloadOperation {
         application_schema_ref: APPLICATION_SCHEMA.to_owned(),
         command_schema_ref: COMMAND_SCHEMA.to_owned(),
         shape: molten_fastpath_core::commute::CommandShape::Put {
-            key: format!("key-{}", index % super::super::config::WORKLOAD_KEY_COUNT),
+            key: format!("key-{}", index % super::super::model::config::WORKLOAD_KEY_COUNT),
             value_ref: format!("value-{index}"),
         },
     };

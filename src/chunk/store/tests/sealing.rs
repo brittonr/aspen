@@ -70,7 +70,7 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
     let transformed_chunk_values = transformed_chunks
         .iter()
         .map(|chunk| {
-            crate::blocks::wire::encode::chunk_ref_value(
+            crate::blocks::tree::wire::encode::chunk_ref_value(
                 &chunk.chunk_ref,
                 chunk.length,
                 usize::try_from(public_manifest.chunk_size).expect("test chunk size fits usize"),
@@ -78,9 +78,10 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
             )
         })
         .collect::<Vec<_>>();
-    let transformed_root_ref = crate::blocks::wire::encode::chunk_root_ref(&transformed_chunks).expect("chunk root");
-    let transformed_manifest_value =
-        crate::blocks::wire::encode::manifest_value(&crate::blocks::wire::encode::ChunkManifestValueInput {
+    let transformed_root_ref =
+        crate::blocks::tree::wire::encode::chunk_root_ref(&transformed_chunks).expect("chunk root");
+    let transformed_manifest_value = crate::blocks::tree::wire::encode::manifest_value(
+        &crate::blocks::tree::wire::encode::ChunkManifestValueInput {
             object_kind: &public_manifest.object_kind,
             total_len: public_manifest.total_len,
             chunk_size: public_manifest.chunk_size,
@@ -90,7 +91,8 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
             chunks: &transformed_chunk_values,
             root_ref: &transformed_root_ref,
             evidence_refs: &public_manifest.evidence_refs,
-        });
+        },
+    );
     let transformed_manifest_ref = crate::codec::canonical_hash(&transformed_manifest_value).expect("manifest ref");
     std::fs::write(
         super::test_manifest_path(&root, &transformed_manifest_ref).expect("manifest path"),

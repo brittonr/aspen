@@ -3,8 +3,6 @@
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]
 // r[verify molten.preserves.mantle_coord_and_rising_tide_envelopes]
 
-use molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2;
-
 use super::*;
 
 #[test]
@@ -13,7 +11,10 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
     let profile_env = canonical::encode_profile_envelope(&profile).expect("encode profile envelope");
     let decoded_profile = canonical::decode_profile_envelope(&profile_env.canonical_bytes).expect("decode profile");
     assert_eq!(decoded_profile, profile_env);
-    assert_eq!(decoded_profile.to_json_projection().expect("json").format, KAMACITE_PRESERVES_FORMAT_V2);
+    assert_eq!(
+        decoded_profile.to_json_projection().expect("json").format,
+        molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2
+    );
 
     let event = canonical::named_event(canonical::EventHeader {
         profile_ref: &profile.profile_ref,

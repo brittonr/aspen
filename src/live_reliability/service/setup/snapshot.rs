@@ -1,7 +1,7 @@
 //! Admit the complete deduplication window before opening service storage or transport.
 
 pub(in super::super) fn admit_configuration(
-    config: &super::super::decoder::Configuration,
+    config: &super::super::setup::decoder::Configuration,
 ) -> crate::failures::Result<()> {
     let transport = config.transport.profile.clone().into_profile()?;
     let protocol = config.transport.protocol.clone().into_descriptor(&transport)?;

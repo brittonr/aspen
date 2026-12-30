@@ -16,14 +16,4 @@
 #[path = "store/mod.rs"]
 mod tree;
 
-use self::tree::exchange;
-use self::tree::history;
-use self::tree::integrity;
-use self::tree::layout;
-use self::tree::limits;
-use self::tree::local;
-use self::tree::planner;
-use self::tree::registry;
-use self::tree::retire;
-use self::tree::wire;
 pub use self::tree::*;

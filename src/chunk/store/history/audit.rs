@@ -2,22 +2,23 @@
 //! lineage.
 
 pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::failures::Result<crate::blocks::ChunkLineage> {
-    let fields = crate::blocks::wire::fields::simple_record(value, "chunk-lineage-v1", 8)?;
-    crate::blocks::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_LINEAGE_SCHEMA, "chunk lineage")?;
-    let manifest_ref = crate::blocks::wire::fields::record_string(&fields[1], "manifest")?;
-    let root_ref = crate::blocks::wire::fields::record_string(&fields[2], "root")?;
-    crate::blocks::layout::filename_for_ref(&manifest_ref)?;
-    crate::blocks::layout::filename_for_ref(&root_ref)?;
-    let link_values = crate::blocks::wire::fields::record_sequence(&fields[3], "links")?;
-    let receipt_values = crate::blocks::wire::fields::record_sequence(&fields[4], "receipts")?;
-    let verify_receipt_value = crate::blocks::history::binding::lineage_record_value(&fields[5], "verify-receipt")?;
-    let predicate_values = crate::blocks::wire::fields::record_sequence(&fields[6], "predicates")?;
-    let checks = crate::blocks::history::binding::parse_lineage_checks(&fields[7])?;
-    crate::blocks::history::binding::require_lineage_check(&checks, "manifest-root-binding")?;
-    crate::blocks::history::binding::require_lineage_check(&checks, "receipt-payload-binding")?;
-    crate::blocks::history::binding::require_lineage_check(&checks, "lineage-no-global-head")?;
-    crate::blocks::history::binding::require_lineage_check(&checks, "lineage-continuity")?;
-    crate::blocks::history::binding::require_lineage_check(&checks, "lineage-predicate-receipts")?;
+    let fields = crate::blocks::tree::wire::fields::simple_record(value, "chunk-lineage-v1", 8)?;
+    crate::blocks::tree::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_LINEAGE_SCHEMA, "chunk lineage")?;
+    let manifest_ref = crate::blocks::tree::wire::fields::record_string(&fields[1], "manifest")?;
+    let root_ref = crate::blocks::tree::wire::fields::record_string(&fields[2], "root")?;
+    crate::blocks::tree::layout::filename_for_ref(&manifest_ref)?;
+    crate::blocks::tree::layout::filename_for_ref(&root_ref)?;
+    let link_values = crate::blocks::tree::wire::fields::record_sequence(&fields[3], "links")?;
+    let receipt_values = crate::blocks::tree::wire::fields::record_sequence(&fields[4], "receipts")?;
+    let verify_receipt_value =
+        crate::blocks::tree::history::binding::lineage_record_value(&fields[5], "verify-receipt")?;
+    let predicate_values = crate::blocks::tree::wire::fields::record_sequence(&fields[6], "predicates")?;
+    let checks = crate::blocks::tree::history::binding::parse_lineage_checks(&fields[7])?;
+    crate::blocks::tree::history::binding::require_lineage_check(&checks, "manifest-root-binding")?;
+    crate::blocks::tree::history::binding::require_lineage_check(&checks, "receipt-payload-binding")?;
+    crate::blocks::tree::history::binding::require_lineage_check(&checks, "lineage-no-global-head")?;
+    crate::blocks::tree::history::binding::require_lineage_check(&checks, "lineage-continuity")?;
+    crate::blocks::tree::history::binding::require_lineage_check(&checks, "lineage-predicate-receipts")?;
     if link_values.is_empty() || link_values.len() != receipt_values.len() {
         return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage must contain matching non-empty link and receipt sequences",
@@ -36,7 +37,7 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::failures:
     })?;
 
     let predicate_receipt_refs = bound_predicate_refs(&predicate_values, &entries)?;
-    crate::blocks::history::binding::validate_chunk_lineage_verify_receipt(
+    crate::blocks::tree::history::binding::validate_chunk_lineage_verify_receipt(
         &verify_receipt_value,
         &entries.first_chain,
         &entries.link_refs,
@@ -68,19 +69,19 @@ fn bound_predicate_refs(
         .map(crate::lineage::parse_chain_predicate_receipt)
         .collect::<crate::failures::Result<Vec<_>>>()?;
     let predicate_receipt_refs = predicates.iter().map(|predicate| predicate.receipt_ref.clone()).collect::<Vec<_>>();
-    crate::blocks::history::binding::require_chunk_lineage_predicate(
+    crate::blocks::tree::history::binding::require_chunk_lineage_predicate(
         &predicates,
         crate::lineage::SEGMENT_NO_GAP_PREDICATE,
     )?;
-    crate::blocks::history::binding::require_chunk_lineage_predicate(
+    crate::blocks::tree::history::binding::require_chunk_lineage_predicate(
         &predicates,
         crate::lineage::SEGMENT_NO_FORK_PREDICATE,
     )?;
-    crate::blocks::history::binding::require_chunk_lineage_predicate(
+    crate::blocks::tree::history::binding::require_chunk_lineage_predicate(
         &predicates,
         crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE,
     )?;
-    let range_predicate = crate::blocks::history::binding::require_chunk_lineage_predicate(
+    let range_predicate = crate::blocks::tree::history::binding::require_chunk_lineage_predicate(
         &predicates,
         crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE,
     )?;
@@ -131,13 +132,13 @@ fn parsed_entries(input: EntryInput<'_>) -> crate::failures::Result<ParsedEntrie
         crate::bounded::push(
             &mut receipt_refs,
             receipt.receipt_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
             "chunk lineage receipt refs",
         )?;
         crate::bounded::push(
             &mut link_refs,
             entry.link_ref,
-            crate::blocks::limits::MAX_CHUNK_STORE_RECEIPTS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
             "chunk lineage link refs",
         )?;
     }
@@ -198,10 +199,10 @@ fn checked_entry(input: LinkInput<'_>) -> crate::failures::Result<CheckedEntry> 
             "chunk lineage link payload does not bind embedded chunk-store receipt",
         ));
     }
-    crate::blocks::history::binding::require_lineage_context(&link.context_refs, "manifest", input.manifest_ref)?;
-    crate::blocks::history::binding::require_lineage_context(&link.context_refs, "chunk-root", input.root_ref)?;
+    crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "manifest", input.manifest_ref)?;
+    crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "chunk-root", input.root_ref)?;
     for chunk_ref in &input.receipt.chunk_refs {
-        crate::blocks::history::binding::require_lineage_context(&link.context_refs, "chunk", chunk_ref)?;
+        crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "chunk", chunk_ref)?;
     }
     Ok(CheckedEntry {
         chain: link.chain,

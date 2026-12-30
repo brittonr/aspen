@@ -16,12 +16,12 @@ pub(in super::super) fn transport_receipt_ref(
         evidence_refs: &[],
     })
     .expect("transport seed request");
-    let envelope = super::super::super::ingresses::control_live_ingress_envelope(
-        &super::super::super::requests::ControlIngressEnvelopeInput {
+    let envelope = super::super::super::stamping::ingresses::control_live_ingress_envelope(
+        &super::super::super::vocabulary::requests::ControlIngressEnvelopeInput {
             request_value: &request_value,
             from_peer: "peer:transport",
             to_node: "node:transport-proof",
-            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence: 1,
             peer_bootstrap_refs: &[],
             authority_refs,
@@ -31,8 +31,8 @@ pub(in super::super) fn transport_receipt_ref(
         },
     )
     .expect("transport seed envelope");
-    let transport_value = super::super::super::transports::live_transport_receipt_value(
-        &super::super::super::transports::LiveTransportReceiptValueInput {
+    let transport_value = super::super::super::encoding::transports::live_transport_receipt_value(
+        &super::super::super::encoding::transports::LiveTransportReceiptValueInput {
             operation: "receive",
             decision: "pass",
             node_id: "node:transport-proof",
@@ -47,7 +47,7 @@ pub(in super::super) fn transport_receipt_ref(
         },
     )
     .expect("transport receipt");
-    super::super::super::storage::import_artifact(root, &transport_value).expect("import transport receipt")
+    super::super::super::state::storage::import_artifact(root, &transport_value).expect("import transport receipt")
 }
 
 pub(in super::super) fn assert_transport_ref_does_not_bootstrap(
@@ -84,7 +84,7 @@ pub(in super::super) fn assert_transport_ref_does_not_authorize(
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         root,
         "peer:transport",
-        super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         policy_refs,
     )
     .expect("peer admission ref");
@@ -114,13 +114,13 @@ fn deliver_live_probe(
     policy_refs: &[String],
     resource_refs: &[String],
     sequence: u64,
-) -> super::super::super::transits::ControlIngressDeliver {
-    let envelope = super::super::super::ingresses::control_live_ingress_envelope(
-        &super::super::super::requests::ControlIngressEnvelopeInput {
+) -> super::super::super::vocabulary::transits::ControlIngressDeliver {
+    let envelope = super::super::super::stamping::ingresses::control_live_ingress_envelope(
+        &super::super::super::vocabulary::requests::ControlIngressEnvelopeInput {
             request_value,
             from_peer: "peer:transport",
             to_node: "node:transport-proof",
-            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence,
             peer_bootstrap_refs,
             authority_refs,
@@ -130,44 +130,48 @@ fn deliver_live_probe(
         },
     )
     .expect("live probe envelope");
-    super::super::super::delivery::publish_control_ingress(
-        &super::super::super::requests::ControlIngressPublishInput {
+    super::super::super::preflight::delivery::publish_control_ingress(
+        &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish live probe");
-    super::super::super::delivery::deliver_control_ingress(&super::super::super::requests::ControlIngressDeliverInput {
-        state_root: root,
-        topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        envelope_ref: &envelope.envelope_ref,
-    })
+    super::super::super::preflight::delivery::deliver_control_ingress(
+        &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
+            state_root: root,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            envelope_ref: &envelope.envelope_ref,
+        },
+    )
     .expect("deliver live probe")
 }
 
 #[tokio::test]
 async fn control_live_serve_listener_loopback_dispatches_through_service() {
-    let root = super::super::fixtures::temp_dir("node-control-live-listener");
-    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
+    let root = super::super::services::fixtures::temp_dir("node-control-live-listener");
+    super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
         state_root: &root,
         node_id: "node:live-listener",
     })
     .expect("init node");
-    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
-        state_root: &root,
-    })
+    super::super::super::lifecycle::running::run_local_fixture_for_tests(
+        &super::super::super::vocabulary::requests::RunInput { state_root: &root },
+    )
     .expect("run node");
-    let policy_refs =
-        vec![super::super::super::storage::local_ref("node-control-policy", "live-listener").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::state::storage::local_ref("node-control-policy", "live-listener").expect("policy ref"),
+    ];
     let authority_refs =
         super::super::test_live_authority_refs(&root, "peer:listener", "node:live-listener", "status", &policy_refs)
             .expect("authority grant ref");
-    let resource_refs =
-        vec![super::super::super::storage::local_ref("node-control-resource", "live-listener").expect("resource ref")];
+    let resource_refs = vec![
+        super::super::super::state::storage::local_ref("node-control-resource", "live-listener").expect("resource ref"),
+    ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
         "peer:listener",
-        super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         &policy_refs,
     )
     .expect("peer admission ref");
@@ -182,13 +186,13 @@ async fn control_live_serve_listener_loopback_dispatches_through_service() {
     })
     .expect("status request");
 
-    let loopback = super::super::super::listening::control_live_serve_listener_loopback(
-        &super::super::super::requests::ControlLiveServeLoopbackInput {
+    let loopback = super::super::super::listen::listening::control_live_serve_listener_loopback(
+        &super::super::super::vocabulary::requests::ControlLiveServeLoopbackInput {
             state_root: &root,
             request_value: &request_value,
             from_peer: "peer:listener",
             to_node: "node:live-listener",
-            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence: 1,
             peer_bootstrap_refs: &peer_bootstrap_refs,
             authority_refs: &authority_refs,

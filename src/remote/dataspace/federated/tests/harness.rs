@@ -1,39 +1,30 @@
 //! Deterministic multi-node `/iroh-gossip/1` mesh harness driving real `FederatedDataspaceShell`
 //! instances with asymmetric partition matrices and wire-byte leak inspection.
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-use std::time::Instant;
-
-use molten_dataspace_core::datum::RuntimeValue;
-use molten_dataspace_core::federated::FederatedAssertion;
-use molten_dataspace_core::federated::FederatedInterestPolicy;
-use molten_dataspace_core::federated::FederatedNamespaceGrant;
-use molten_dataspace_core::predicates::RecordPatternEntry;
-use molten_dataspace_core::predicates::RuntimePattern;
-
 use super::super::*;
 
 pub(super) struct FederatedMeshHarness {
-    pub(super) nodes: BTreeMap<String, FederatedDataspaceShell>,
-    pub(super) key_to_node: BTreeMap<GossipPeerKey, String>,
-    pub(super) blocked_links: BTreeSet<(String, String)>,
-    pub(super) observed_wire_packets_for_peer: BTreeMap<String, Vec<Vec<u8>>>,
-    pub(super) now: Instant,
+    pub(super) nodes: std::collections::BTreeMap<String, FederatedDataspaceShell>,
+    pub(super) key_to_node: std::collections::BTreeMap<GossipPeerKey, String>,
+    pub(super) blocked_links: std::collections::BTreeSet<(String, String)>,
+    pub(super) observed_wire_packets_for_peer: std::collections::BTreeMap<String, Vec<Vec<u8>>>,
+    pub(super) now: std::time::Instant,
 }
 
 impl FederatedMeshHarness {
-    pub(super) fn new(node_specs: &[(&str, u8)], policy: FederatedInterestPolicy) -> Self {
+    pub(super) fn new(
+        node_specs: &[(&str, u8)],
+        policy: molten_dataspace_core::federated::FederatedInterestPolicy,
+    ) -> Self {
         let mut built = Vec::with_capacity(node_specs.len());
         for &(name, seed) in node_specs {
             let secret = iroh::SecretKey::from_bytes(&[seed; 32]);
             let shell = FederatedDataspaceShell::new(name, secret, policy);
             built.push((shell.gossip().me(), name.to_owned(), shell));
         }
-        let key_to_node: BTreeMap<GossipPeerKey, String> =
+        let key_to_node: std::collections::BTreeMap<GossipPeerKey, String> =
             built.iter().map(|(key, name, _)| (*key, name.clone())).collect();
-        let mut nodes: BTreeMap<String, FederatedDataspaceShell> =
+        let mut nodes: std::collections::BTreeMap<String, FederatedDataspaceShell> =
             built.into_iter().map(|(_, name, shell)| (name, shell)).collect();
         // Register every node's public signing key and default `service` namespace grant on every node.
         let public_keys: Vec<(String, iroh::PublicKey)> =
@@ -41,7 +32,7 @@ impl FederatedMeshHarness {
         for shell in nodes.values_mut() {
             for (peer_id, pk) in &public_keys {
                 shell.register_peer_key(peer_id.clone(), *pk);
-                shell.admit_peer_grant(FederatedNamespaceGrant::scoped(
+                shell.admit_peer_grant(molten_dataspace_core::federated::FederatedNamespaceGrant::scoped(
                     peer_id.clone(),
                     format!("cap:{peer_id}:service"),
                     1,
@@ -53,16 +44,16 @@ impl FederatedMeshHarness {
         Self {
             nodes,
             key_to_node,
-            blocked_links: BTreeSet::new(),
-            observed_wire_packets_for_peer: BTreeMap::new(),
-            now: Instant::now(),
+            blocked_links: std::collections::BTreeSet::new(),
+            observed_wire_packets_for_peer: std::collections::BTreeMap::new(),
+            now: std::time::Instant::now(),
         }
     }
 
     pub(super) fn connect_all(&mut self) {
         let keys: Vec<(String, GossipPeerKey)> =
             self.nodes.iter().map(|(id, s)| (id.clone(), s.gossip().me())).collect();
-        let mut pending = VecDeque::new();
+        let mut pending = std::collections::VecDeque::new();
         for (id, _) in &keys {
             let bootstrap: Vec<GossipPeerKey> = keys.iter().filter(|(other, _)| other != id).map(|(_, k)| *k).collect();
             let actions = self.nodes.get_mut(id).expect("node exists").gossip_mut().join(bootstrap, self.now);
@@ -83,7 +74,7 @@ impl FederatedMeshHarness {
         self.blocked_links.remove(&(b.to_owned(), a.to_owned()));
     }
 
-    pub(super) fn pump_gossip(&mut self, mut queue: VecDeque<(String, GossipOutboundAction)>) {
+    pub(super) fn pump_gossip(&mut self, mut queue: std::collections::VecDeque<(String, GossipOutboundAction)>) {
         let mut budget = 2_048usize;
         while let Some((sender_id, action)) = queue.pop_front() {
             if budget == 0 {
@@ -133,7 +124,7 @@ impl FederatedMeshHarness {
     /// Runs signed-digest + range-bisection anti-entropy frames directly between two reachable
     /// peers.
     pub(super) fn run_anti_entropy_pair(&mut self, initiator: &str, responder: &str) {
-        let mut queue: VecDeque<(String, FederatedGossipFrame)> = VecDeque::new();
+        let mut queue: std::collections::VecDeque<(String, FederatedGossipFrame)> = std::collections::VecDeque::new();
         let digest_a = self.nodes.get(initiator).expect("initiator").signed_digest_frame();
         let digest_b = self.nodes.get(responder).expect("responder").signed_digest_frame();
         queue.push_back((responder.to_owned(), digest_a));
@@ -159,25 +150,27 @@ impl FederatedMeshHarness {
     }
 }
 
-pub(super) fn service_value(name: &str, state: &str) -> RuntimeValue {
-    RuntimeValue::new(molten_preserves_core::build::record("service", vec![
+pub(super) fn service_value(name: &str, state: &str) -> molten_dataspace_core::datum::RuntimeValue {
+    molten_dataspace_core::datum::RuntimeValue::new(molten_preserves_core::build::record("service", vec![
         molten_preserves_core::build::string(name),
         molten_preserves_core::build::string(state),
     ]))
 }
 
-pub(super) fn service_pattern(name: &str) -> RuntimeValue {
-    let pattern = RuntimePattern::record("service", vec![
-        RecordPatternEntry {
+pub(super) fn service_pattern(name: &str) -> molten_dataspace_core::datum::RuntimeValue {
+    let pattern = molten_dataspace_core::predicates::RuntimePattern::record("service", vec![
+        molten_dataspace_core::predicates::RecordPatternEntry {
             position: 0,
-            pattern: Box::new(RuntimePattern::exact(RuntimeValue::string(name))),
+            pattern: Box::new(molten_dataspace_core::predicates::RuntimePattern::exact(
+                molten_dataspace_core::datum::RuntimeValue::string(name),
+            )),
         },
-        RecordPatternEntry {
+        molten_dataspace_core::predicates::RecordPatternEntry {
             position: 1,
-            pattern: Box::new(RuntimePattern::wildcard("state")),
+            pattern: Box::new(molten_dataspace_core::predicates::RuntimePattern::wildcard("state")),
         },
     ]);
-    RuntimeValue::new(pattern.to_value())
+    molten_dataspace_core::datum::RuntimeValue::new(pattern.to_value())
 }
 
 pub(super) fn make_assertion(
@@ -185,9 +178,9 @@ pub(super) fn make_assertion(
     facet: &str,
     generation: u64,
     expires_tick: u64,
-    value: RuntimeValue,
-) -> FederatedAssertion {
-    FederatedAssertion {
+    value: molten_dataspace_core::datum::RuntimeValue,
+) -> molten_dataspace_core::federated::FederatedAssertion {
+    molten_dataspace_core::federated::FederatedAssertion {
         origin_node: node.to_owned(),
         facet_id: facet.to_owned(),
         lease_epoch: generation,

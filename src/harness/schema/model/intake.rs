@@ -22,19 +22,19 @@ impl SuiteFixtures {
         &mut self,
         field: &preserves::Value<preserves::IOValue>,
     ) -> crate::failures::Result<SuiteFieldStatus> {
-        if super::super::fields::value_has_record_label(field, "budget-v1") {
+        if super::super::model::fields::value_has_record_label(field, "budget-v1") {
             self.apply_budget(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::super::fields::value_has_record_label(field, "actor-registry-v1") {
+        if super::super::model::fields::value_has_record_label(field, "actor-registry-v1") {
             self.apply_actors(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::super::fields::value_has_record_label(field, "capabilities-v1") {
+        if super::super::model::fields::value_has_record_label(field, "capabilities-v1") {
             self.apply_capabilities(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::super::fields::value_has_record_label(field, "policy-v1") {
+        if super::super::model::fields::value_has_record_label(field, "policy-v1") {
             self.apply_policy(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
@@ -45,7 +45,7 @@ impl SuiteFixtures {
         if self.has_budget_fixture {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite budget fixture"));
         }
-        self.budget = super::super::allowance::parse_budget_limits(&crate::codec::value_to_iovalue(field))?;
+        self.budget = super::super::gates::allowance::parse_budget_limits(&crate::codec::value_to_iovalue(field))?;
         self.has_budget_fixture = true;
         Ok(())
     }
@@ -54,7 +54,8 @@ impl SuiteFixtures {
         if self.actors.is_some() {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite actor registry fixture"));
         }
-        self.actors = Some(super::super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
+        self.actors =
+            Some(super::super::preflight::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
         self.has_actor_fixture = true;
         Ok(())
     }
@@ -72,7 +73,7 @@ impl SuiteFixtures {
         if self.has_policy_fixture {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite policy fixture"));
         }
-        self.policy = super::super::rules::parse_policy(&crate::codec::value_to_iovalue(field))?;
+        self.policy = super::super::gates::rules::parse_policy(&crate::codec::value_to_iovalue(field))?;
         self.has_policy_fixture = true;
         Ok(())
     }
@@ -88,22 +89,22 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super:
             "expected <harness-suite-v1 ...> with arity 4 through 8, got {arity}"
         )));
     }
-    let schema = super::super::fields::required_string(&suite[0], "suite schema")?;
+    let schema = super::super::model::fields::required_string(&suite[0], "suite schema")?;
     if schema != crate::codec::HARNESS_SUITE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported suite schema {schema}; expected {}",
             crate::codec::HARNESS_SUITE_SCHEMA
         )));
     }
-    let name = super::super::fields::required_string(&suite[1], "suite name")?;
-    let seed = super::super::fields::required_u64(&suite[2], "suite seed")?;
+    let name = super::super::model::fields::required_string(&suite[1], "suite name")?;
+    let seed = super::super::model::fields::required_u64(&suite[2], "suite seed")?;
     let (cursor, fixtures) = suite_fixtures(&suite, arity)?;
-    let step_values = super::super::fields::required_sequence(&suite[cursor], "suite steps")?;
+    let step_values = super::super::model::fields::required_sequence(&suite[cursor], "suite steps")?;
     let mut steps = Vec::with_capacity(step_values.len());
     for step in step_values.iter() {
-        steps.push(super::super::decode::parse_step(step)?);
+        steps.push(super::super::model::decode::parse_step(step)?);
     }
-    let actors = fixtures.actors.unwrap_or_else(|| super::super::cast::infer_actor_registry(&steps));
+    let actors = fixtures.actors.unwrap_or_else(|| super::super::checks::cast::infer_actor_registry(&steps));
     Ok(super::super::model::Suite {
         name,
         seed,

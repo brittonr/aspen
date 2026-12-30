@@ -32,11 +32,11 @@ const POLICY_INPUT_ID: &str = "molten.runtime.admission-request.v1";
 pub(in super::super) fn policy_preflight_material(
     policy: &crate::engine::AdmissionPolicy,
 ) -> crate::failures::Result<PolicyPreflightMaterial> {
-    let policy_snapshot = super::super::rules::policy_value(policy)?;
+    let policy_snapshot = super::super::gates::rules::policy_value(policy)?;
     let policy_ref = crate::codec::canonical_hash(&policy_snapshot)?;
-    let source = super::super::evaluator::nickel_policy_source(policy, &policy_ref)?;
+    let source = super::super::gates::evaluator::nickel_policy_source(policy, &policy_ref)?;
     let source_ref = crate::codec::canonical_hash(&crate::codec::string(&source))?;
-    let export_json = super::super::evaluator::nickel_export_json(&source)?;
+    let export_json = super::super::gates::evaluator::nickel_export_json(&source)?;
     let export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
     let nickel_source_value = nickel_source_value(&source, &source_ref, &export_json, &export_ref, &policy_ref);
 
@@ -114,16 +114,18 @@ pub(in super::super) fn parse_nickel_source_evidence(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<NickelSourceEvidence> {
     let value = crate::codec::value_to_iovalue(value);
-    let source = super::super::fields::simple_record(&value, "nickel-source", 6)?;
-    let schema = super::super::fields::required_string(&source[0], "Nickel source schema")?;
+    let source = super::super::model::fields::simple_record(&value, "nickel-source", 6)?;
+    let schema = super::super::model::fields::required_string(&source[0], "Nickel source schema")?;
     if schema != crate::codec::HARNESS_POLICY_NICKEL_STATIC_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Nickel source schema {schema}; expected {}",
             crate::codec::HARNESS_POLICY_NICKEL_STATIC_SCHEMA
         )));
     }
-    let source_text = super::super::fields::required_record_string(&source[1], "source", "Nickel policy source")?;
-    let source_ref = super::super::fields::required_record_hash(&source[2], "source-ref", "Nickel policy source ref")?;
+    let source_text =
+        super::super::model::fields::required_record_string(&source[1], "source", "Nickel policy source")?;
+    let source_ref =
+        super::super::model::fields::required_record_hash(&source[2], "source-ref", "Nickel policy source ref")?;
     let actual_source_ref = crate::codec::canonical_hash(&crate::codec::string(&source_text))?;
     if source_ref != actual_source_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -131,22 +133,23 @@ pub(in super::super) fn parse_nickel_source_evidence(
         )));
     }
     let export_json =
-        super::super::fields::required_record_string(&source[3], "export-json", "Nickel policy export JSON")?;
-    let export_ref = super::super::fields::required_record_hash(&source[4], "export-ref", "Nickel policy export ref")?;
+        super::super::model::fields::required_record_string(&source[3], "export-json", "Nickel policy export JSON")?;
+    let export_ref =
+        super::super::model::fields::required_record_hash(&source[4], "export-ref", "Nickel policy export ref")?;
     let actual_export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
     if export_ref != actual_export_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Nickel policy export ref mismatch: evidence has {export_ref}, export hashes to {actual_export_ref}"
         )));
     }
-    let actual_export = super::super::evaluator::nickel_export_json(&source_text)?;
+    let actual_export = super::super::gates::evaluator::nickel_export_json(&source_text)?;
     if actual_export != export_json {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel policy export JSON does not match source normalization",
         ));
     }
     let policy_ref =
-        super::super::fields::required_record_hash(&source[5], "policy-ref", "Nickel policy source policy ref")?;
+        super::super::model::fields::required_record_hash(&source[5], "policy-ref", "Nickel policy source policy ref")?;
     Ok(NickelSourceEvidence {
         source_ref,
         export_ref,
@@ -158,8 +161,8 @@ pub(in super::super) fn parse_nickel_contract_evidence(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<NickelContractEvidence> {
     let value = crate::codec::value_to_iovalue(value);
-    let contract = super::super::fields::simple_record(&value, "nickel-contract", 3)?;
-    let schema = super::super::fields::required_string(&contract[0], "Nickel contract schema")?;
+    let contract = super::super::model::fields::simple_record(&value, "nickel-contract", 3)?;
+    let schema = super::super::model::fields::required_string(&contract[0], "Nickel contract schema")?;
     if schema != crate::codec::HARNESS_POLICY_CONTRACT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Nickel contract schema {schema}; expected {}",
@@ -168,8 +171,11 @@ pub(in super::super) fn parse_nickel_contract_evidence(
     }
     let envelope_value = crate::codec::value_to_iovalue(&contract[1]);
     let envelope = parse_contract_envelope(&envelope_value)?;
-    let envelope_ref =
-        super::super::fields::required_record_hash(&contract[2], "envelope-ref", "Nickel contract envelope ref")?;
+    let envelope_ref = super::super::model::fields::required_record_hash(
+        &contract[2],
+        "envelope-ref",
+        "Nickel contract envelope ref",
+    )?;
     let actual_envelope_ref = crate::codec::canonical_hash(&envelope_value)?;
     if envelope_ref != actual_envelope_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -215,9 +221,9 @@ pub(in super::super) fn parse_expected_contract_envelope(
     value: &preserves::IOValue,
     expected: &ContractEnvelopeExpectation<'_>,
 ) -> crate::failures::Result<basalt::ContractEnvelope> {
-    let envelope = super::super::fields::simple_record(value, "contract-envelope", 7)?;
+    let envelope = super::super::model::fields::simple_record(value, "contract-envelope", 7)?;
     let label = expected.label;
-    let backend = super::super::fields::required_string(&envelope[0], &format!("{label} backend"))?;
+    let backend = super::super::model::fields::required_string(&envelope[0], &format!("{label} backend"))?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "{} requires Nickel backend, got {backend}",
@@ -226,7 +232,8 @@ pub(in super::super) fn parse_expected_contract_envelope(
     }
     let contract_id = expect_envelope_field(&envelope[1], label, "id", expected.contract_id)?;
     let contract_version = expect_envelope_field(&envelope[2], label, "version", expected.contract_version)?;
-    let normalized_source_hash = super::super::fields::required_hash(&envelope[3], expected.normalized_ref_label)?;
+    let normalized_source_hash =
+        super::super::model::fields::required_hash(&envelope[3], expected.normalized_ref_label)?;
     let input_schema = expect_envelope_field(&envelope[4], label, "input schema", expected.input_schema)?;
     let output_schema = expect_envelope_field(&envelope[5], label, "output schema", expected.output_schema)?;
     let receipt_schema_version =
@@ -248,7 +255,7 @@ fn expect_envelope_field(
     field: &str,
     expected: &str,
 ) -> crate::failures::Result<String> {
-    let actual = super::super::fields::required_string(value, &format!("{label} {field}"))?;
+    let actual = super::super::model::fields::required_string(value, &format!("{label} {field}"))?;
     if actual != expected {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported {label} {field} {actual}; expected {expected}"
@@ -265,29 +272,32 @@ pub(in super::super) fn parse_basalt_policy_preflight_evidence(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<BasaltPolicyPreflightEvidence> {
     let value = crate::codec::value_to_iovalue(value);
-    let receipt = super::super::fields::simple_record(&value, "basalt-preflight", 8)?;
-    let schema = super::super::fields::required_string(&receipt[0], "Basalt policy preflight schema")?;
+    let receipt = super::super::model::fields::simple_record(&value, "basalt-preflight", 8)?;
+    let schema = super::super::model::fields::required_string(&receipt[0], "Basalt policy preflight schema")?;
     if schema != crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt policy preflight schema {schema}; expected {}",
             crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA
         )));
     }
-    let decision =
-        super::super::fields::required_record_string(&receipt[1], "decision", "Basalt policy preflight decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        "Basalt policy preflight decision",
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt policy preflight decision {decision}"
         )));
     }
     let backend =
-        super::super::fields::required_record_string(&receipt[2], "backend", "Basalt policy preflight backend")?;
+        super::super::model::fields::required_record_string(&receipt[2], "backend", "Basalt policy preflight backend")?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Basalt policy preflight requires Nickel backend, got {backend}"
         )));
     }
-    let contract_id = super::super::fields::required_record_string(
+    let contract_id = super::super::model::fields::required_record_string(
         &receipt[3],
         "contract-id",
         "Basalt policy preflight contract id",
@@ -297,19 +307,23 @@ pub(in super::super) fn parse_basalt_policy_preflight_evidence(
             "unsupported Basalt policy preflight contract id {contract_id}; expected {POLICY_CONTRACT_ID}"
         )));
     }
-    let envelope_ref = super::super::fields::required_record_hash(
+    let envelope_ref = super::super::model::fields::required_record_hash(
         &receipt[4],
         "envelope-ref",
         "Basalt policy preflight envelope ref",
     )?;
-    let policy_ref =
-        super::super::fields::required_record_hash(&receipt[5], "policy-ref", "Basalt policy preflight policy ref")?;
-    let normalized_source_ref = super::super::fields::required_record_hash(
+    let policy_ref = super::super::model::fields::required_record_hash(
+        &receipt[5],
+        "policy-ref",
+        "Basalt policy preflight policy ref",
+    )?;
+    let normalized_source_ref = super::super::model::fields::required_record_hash(
         &receipt[6],
         "normalized-source-ref",
         "Basalt policy preflight source ref",
     )?;
-    let reason = super::super::fields::required_record_string(&receipt[7], "reason", "Basalt policy preflight reason")?;
+    let reason =
+        super::super::model::fields::required_record_string(&receipt[7], "reason", "Basalt policy preflight reason")?;
     if reason != "accepted" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt policy preflight reason {reason}"

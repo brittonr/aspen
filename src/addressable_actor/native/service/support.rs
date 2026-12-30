@@ -8,7 +8,7 @@ impl crate::addressable_actor::ActorStatusPort for Status {
         Ok(crate::addressable_actor::StatusObservation {
             status_ref: Some(
                 crate::addressable_actor::identify_canonical_status(status)
-                    .map_err(|error| super::port_error(error, false))?,
+                    .map_err(|error| super::super::port_error(error, false))?,
             ),
             outcome_unknown: false,
         })
@@ -16,11 +16,11 @@ impl crate::addressable_actor::ActorStatusPort for Status {
 }
 
 pub(super) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
-    super::invalid(format!("native actor consumer: {error:?}"))
+    super::super::invalid(format!("native actor consumer: {error:?}"))
 }
 
 pub(super) fn operation_input(
-    fence: &super::Fence,
+    fence: &super::super::Fence,
     operation_id: &str,
     operation: &ActorOperation,
 ) -> crate::failures::Result<String> {
@@ -37,10 +37,10 @@ pub(super) fn operation_input(
 }
 
 pub(super) fn admission(
-    configuration: &super::Configuration,
+    configuration: &super::super::Configuration,
     host: &crate::addressable_actor::HostBindingFacts,
-    fence: &super::Fence,
-    observed: super::binding::Observation,
+    fence: &super::super::Fence,
+    observed: super::super::binding::Observation,
 ) -> ActorAdmissionFacts {
     ActorAdmissionFacts {
         profile_ref: host.profile_ref.clone(),

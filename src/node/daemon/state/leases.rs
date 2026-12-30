@@ -1,12 +1,12 @@
 //! Active node locks, artifact import, and pending control requests.
 
-pub(in super::super) fn current_startup_receipt<Root: super::super::storage::NodeStateAuthority + ?Sized>(
+pub(in super::super) fn current_startup_receipt<Root: super::super::state::storage::NodeStateAuthority + ?Sized>(
     source: &Root,
 ) -> crate::failures::Result<crate::kernel::NodeStartupReceipt> {
     let root = source.acquire_node_state_root()?;
-    let startup_value = super::super::storage::read_preserves(
+    let startup_value = super::super::state::storage::read_preserves(
         &root,
-        &super::super::storage::fixed_node_path(super::super::settings::STARTUP_FILE)?,
+        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::STARTUP_FILE)?,
     )?;
     crate::kernel::parse_node_startup_receipt(&startup_value)
 }
@@ -15,39 +15,40 @@ pub(in super::super) fn write_active_lock(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<()> {
-    let binding = super::super::tracking::begin_node_run_binding(root, startup_receipt_ref)?;
+    let binding = super::super::state::tracking::begin_node_run_binding(root, startup_receipt_ref)?;
     let lock_value = active_lock_value(root, startup_receipt_ref, &binding.run_ref)?;
-    super::super::storage::publish_preserves(
+    super::super::state::storage::publish_preserves(
         root,
-        &super::super::storage::fixed_node_path(super::super::settings::CONTROL_LOCK_FILE)?,
+        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
         &lock_value,
     )?;
-    super::super::storage::import_artifact(root, &lock_value)?;
+    super::super::state::storage::import_artifact(root, &lock_value)?;
     Ok(())
 }
 
 pub(in super::super) fn require_active_lock(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<crate::kernel::NodeRunBinding> {
-    let lock_path = super::super::storage::fixed_node_path(super::super::settings::CONTROL_LOCK_FILE)?;
+    let lock_path =
+        super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?;
     if !root.try_exists(&lock_path)? {
         return Err(crate::failures::Failure::invalid_harness("node control dispatch requires active node lock"));
     }
-    let lock_value = super::super::storage::read_preserves(root, &lock_path)?;
-    let binding = super::super::tracking::current_node_run_binding(root)?;
+    let lock_value = super::super::state::storage::read_preserves(root, &lock_path)?;
+    let binding = super::super::state::tracking::current_node_run_binding(root)?;
     let startup = current_startup_receipt(root)?;
-    super::super::guards::validate_member_ref(
+    super::super::records::guards::validate_member_ref(
         &binding.startup_receipt_ref,
         &startup.receipt_ref,
         "current node run startup",
     )?;
-    let run_ref = super::super::tracking::active_lock_run_ref(&lock_value, &binding)?;
-    super::super::guards::validate_member_ref(&run_ref, &binding.run_ref, "node lock current run")?;
+    let run_ref = super::super::state::tracking::active_lock_run_ref(&lock_value, &binding)?;
+    super::super::records::guards::validate_member_ref(&run_ref, &binding.run_ref, "node lock current run")?;
     Ok(binding)
 }
 
 pub(in super::super) fn remove_active_lock(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<()> {
-    let path = super::super::storage::fixed_node_path(super::super::settings::CONTROL_LOCK_FILE)?;
+    let path = super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?;
     if root.try_exists(&path)? {
         root.remove_regular_file(&path)?;
     }
@@ -61,11 +62,11 @@ pub(in super::super) fn active_lock_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-lock-v2", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2),
-        crate::codec::record("state-root", vec![crate::codec::string(&super::super::storage::state_root_profile_ref(
-            root,
-        )?)]),
+        crate::codec::record("state-root", vec![crate::codec::string(
+            &super::super::state::storage::state_root_profile_ref(root)?,
+        )]),
         crate::codec::record("startup", vec![crate::codec::string(startup_receipt_ref)]),
-        crate::codec::record("owner", vec![crate::codec::string(&super::super::storage::local_ref(
+        crate::codec::record("owner", vec![crate::codec::string(&super::super::state::storage::local_ref(
             "node-control-owner",
             run_ref,
         )?)]),
@@ -97,7 +98,9 @@ pub(in super::super) fn first_pending_control_request(
         .ok_or_else(|| crate::failures::Failure::invalid_harness("node control inbox has no pending requests"))
 }
 
-pub(in super::super) fn next_pending_control_request<Root: super::super::storage::NodeStateAuthority + ?Sized>(
+pub(in super::super) fn next_pending_control_request<
+    Root: super::super::state::storage::NodeStateAuthority + ?Sized,
+>(
     source: &Root,
 ) -> crate::failures::Result<Option<PendingControlRequest>> {
     let root = source.acquire_node_state_root()?;
@@ -121,7 +124,7 @@ pub(in super::super) fn pending_control_requests(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<Vec<PendingControlRequest>> {
     let inbox = root.control_inbox()?;
-    let mut requests = Vec::with_capacity(super::super::settings::MAX_PENDING_CONTROL_REQUESTS);
+    let mut requests = Vec::with_capacity(super::super::vocabulary::settings::MAX_PENDING_CONTROL_REQUESTS);
     for entry in inbox.list_entries()? {
         if entry.kind != crate::node_state::EntryKind::RegularFile
             || !entry.name.ends_with(".preserves")
@@ -129,7 +132,7 @@ pub(in super::super) fn pending_control_requests(
         {
             continue;
         }
-        if requests.len() >= super::super::settings::MAX_PENDING_CONTROL_REQUESTS {
+        if requests.len() >= super::super::vocabulary::settings::MAX_PENDING_CONTROL_REQUESTS {
             return Err(crate::failures::Failure::invalid_harness("too many pending node control requests"));
         }
         let bytes = inbox.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
@@ -147,7 +150,7 @@ pub(in super::super) fn archive_dispatched_request(
     request_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
     let request_ref = crate::codec::canonical_hash(request_value)?;
-    let archived = super::super::paths::control_outbox_request_path(&request_ref)?;
-    super::super::storage::write_preserves(root, &archived, request_value)?;
+    let archived = super::super::state::paths::control_outbox_request_path(&request_ref)?;
+    super::super::state::storage::write_preserves(root, &archived, request_value)?;
     root.control_inbox()?.remove_entry(request_entry)
 }

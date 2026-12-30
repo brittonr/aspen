@@ -37,15 +37,15 @@ fn recovers_reopened_atomic_dedup_intent_before_inbox() {
     assert!(delivered.has_enqueued);
     assert_eq!(case.queue().request_ref, case.envelope.request.request_ref);
     let root = case.reopen();
-    let inbox = super::super::super::storage::read_preserves(
+    let inbox = super::super::super::state::storage::read_preserves(
         &root,
-        &super::super::super::paths::control_inbox_path(&case.envelope.request.request_ref).expect("path"),
+        &super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref).expect("path"),
     )
     .expect("recovered inbox");
     assert_eq!(inbox, case.envelope.request.value);
     assert!(
         case.read(
-            &super::super::super::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
+            &super::super::super::state::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
                 .expect("result path")
         )
         .is_none()
@@ -61,7 +61,8 @@ fn repairs_receipt_after_reopened_inbox_without_reenqueue_or_dispatch() {
     let reservation = case.reserve();
     case.set_phase(crate::core_api::node_ingress::PublicationPhase::Publishing);
     case.write_inbox();
-    let path = super::super::super::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path");
+    let path =
+        super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path");
     let before = case.read(&path);
     let delivered = case.deliver();
     let receipt = parse_control_ingress_receipt(&delivered.ingress_receipt_value).expect("observed receipt");
@@ -73,7 +74,7 @@ fn repairs_receipt_after_reopened_inbox_without_reenqueue_or_dispatch() {
     assert_eq!(case.queue().request_ref, case.envelope.request.request_ref);
     assert!(
         case.read(
-            &super::super::super::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
+            &super::super::super::state::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
                 .expect("result path")
         )
         .is_none()
@@ -92,7 +93,7 @@ fn repeated_completed_dispatch_observation_preserves_immutable_result() {
     assert_eq!(dispatched.request_ref, case.envelope.request.request_ref);
     let root = case.reopen();
     root.remove_regular_file(
-        &super::super::super::paths::queue_receipt_path(&case.envelope.request.request_ref).expect("queue path"),
+        &super::super::super::state::paths::queue_receipt_path(&case.envelope.request.request_ref).expect("queue path"),
     )
     .expect("controlled missing original queue receipt");
     let before = case.facts();
@@ -103,7 +104,7 @@ fn repeated_completed_dispatch_observation_preserves_immutable_result() {
         assert_eq!(receipt.decision, "pass");
         assert_eq!(receipt.phase, "completed-dispatch");
         assert!(!delivered.has_enqueued);
-        let value = super::super::super::storage::read_ledger_artifact(
+        let value = super::super::super::state::storage::read_ledger_artifact(
             &case.reopen(),
             delivered.queue_receipt_ref.as_deref().expect("observation ref"),
         )
@@ -149,9 +150,10 @@ fn concurrent_submissions_serialize_without_losing_publication() {
         queue_ref.expect("canonical publication reference")
     });
     assert_eq!(case.queue().receipt_ref, queue_ref);
-    let path = super::super::super::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path");
+    let path =
+        super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path");
     assert_eq!(
-        super::super::super::storage::read_preserves(&root, &path).expect("published request"),
+        super::super::super::state::storage::read_preserves(&root, &path).expect("published request"),
         case.envelope.request.value
     );
 }

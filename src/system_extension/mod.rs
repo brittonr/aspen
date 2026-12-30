@@ -5,7 +5,7 @@
 //! identity and a thin imperative executor shell. It is intentionally separate
 //! from the ordinary receipt-first plugin host.
 
-mod canonical;
+pub(crate) mod canonical;
 pub mod component;
 mod executionfabric;
 mod fixture;

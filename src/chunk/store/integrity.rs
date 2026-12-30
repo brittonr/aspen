@@ -29,16 +29,16 @@ fn verify_manifest_chunks_into(
     })?;
     crate::bounded::ensure_count_at_most(
         total_len,
-        crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
         "chunk store object bytes",
     )?;
-    let chunk_size = crate::blocks::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
+    let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
     for chunk in &manifest.chunks {
         let chunk_bytes = crate::blocks::read_verified_chunk(root, chunk, chunk_size)?;
-        crate::blocks::limits::extend_bytes_bounded(
+        crate::blocks::tree::limits::extend_bytes_bounded(
             &mut *bytes,
             &chunk_bytes,
-            crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
             "chunk store object bytes",
         )?;
     }

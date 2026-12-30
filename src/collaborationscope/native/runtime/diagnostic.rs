@@ -20,14 +20,16 @@ impl Observation {
 
     /// Parsing diagnostic data never constructs a `CurrentState` authority marker.
     pub fn parse(value: &preserves::IOValue) -> crate::failures::Result<Self> {
-        let f = crate::collaboration_scope::decode::fields(value, "collaboration-scope-observation-v1", 4)?;
+        let f = crate::collaboration_scope::codec::decode::fields(value, "collaboration-scope-observation-v1", 4)?;
         Ok(Self {
-            read: crate::collaboration_scope::RequestRef::new(crate::collaboration_scope::decode::string(&f[0])?)
-                .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?,
-            state: crate::collaboration_scope::StateRef::new(crate::collaboration_scope::decode::string(&f[1])?)
+            read: crate::collaboration_scope::RequestRef::new(crate::collaboration_scope::codec::decode::string(
+                &f[0],
+            )?)
+            .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?,
+            state: crate::collaboration_scope::StateRef::new(crate::collaboration_scope::codec::decode::string(&f[1])?)
                 .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?,
             currentness: crate::collaboration_scope::parse_currentness(&f[2])?,
-            unix_seconds: crate::collaboration_scope::decode::integer(&f[3])?,
+            unix_seconds: crate::collaboration_scope::codec::decode::integer(&f[3])?,
         })
     }
 }
@@ -84,7 +86,7 @@ mod tests {
         let encoded = crate::codec::canonical_bytes(&observation.value()).expect("encode");
         let value = crate::codec::parse_canonical_bytes(&encoded).expect("canonical data");
         assert_eq!(super::Observation::parse(&value).expect("decode"), observation);
-        let fields = crate::collaboration_scope::decode::fields(&value, "collaboration-scope-observation-v1", 4)
+        let fields = crate::collaboration_scope::codec::decode::fields(&value, "collaboration-scope-observation-v1", 4)
             .expect("fields");
         for (index, replacement) in [
             (0, crate::codec::string("not-a-reference")),

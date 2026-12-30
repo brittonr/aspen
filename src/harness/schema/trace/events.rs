@@ -129,7 +129,7 @@ fn admission_decision_event_value(
 
 pub fn admission_decision_event_value_with_authority(
     request: &crate::testbed::nucleus::AdmissionRequest,
-    authority: &super::super::observed::AdmissionAuthorityEvidence,
+    authority: &super::super::model::observed::AdmissionAuthorityEvidence,
     decision: &crate::engine::AdmissionDecision,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("admission-decision-v1", vec![
@@ -144,7 +144,7 @@ pub fn admission_decision_event_value_with_authority(
 }
 
 pub(in super::super) fn admission_authority_value(
-    authority: &super::super::observed::AdmissionAuthorityEvidence,
+    authority: &super::super::model::observed::AdmissionAuthorityEvidence,
 ) -> preserves::IOValue {
     crate::codec::record("authority", vec![
         crate::codec::record("source", vec![crate::codec::string(&authority.source)]),

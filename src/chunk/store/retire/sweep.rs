@@ -23,7 +23,7 @@ fn gc_targets(
                     crate::bounded::push(
                         &mut reachable_chunks,
                         chunk.chunk_ref,
-                        crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                        crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                         "chunk store reachable chunks",
                     )?;
                 }
@@ -32,7 +32,7 @@ fn gc_targets(
             crate::bounded::push(
                 &mut manifests,
                 manifest_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_MANIFESTS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_MANIFESTS,
                 "chunk store removed manifests",
             )?;
         }
@@ -45,7 +45,7 @@ fn gc_targets(
         crate::bounded::push(
             &mut chunks,
             chunk_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store removed chunks",
         )?;
     }
@@ -58,12 +58,12 @@ struct GcReceiptInput<'a> {
     decision: &'a str,
     removed_manifests: &'a [String],
     removed_chunks: &'a [String],
-    notes: &'a crate::blocks::retire::admission::GcNotes,
+    notes: &'a crate::blocks::tree::retire::admission::GcNotes,
     evidence_summary: &'a preserves::IOValue,
 }
 
 fn gc_receipt_value(input: GcReceiptInput<'_>) -> preserves::IOValue {
-    crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+    crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
         operation: "gc",
         decision: input.decision,
         manifest_ref: None,
@@ -119,43 +119,45 @@ fn gc_tombstone_value(input: GcReceiptInput<'_>) -> Option<preserves::IOValue> {
     {
         return None;
     }
-    Some(crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
-        operation: "tombstone",
-        decision: "pass",
-        manifest_ref: None,
-        chunk_refs: input.removed_chunks,
-        checks: vec![
-            ("pin-reachability", "pass"),
-            ("tombstone-eligibility", "pass"),
-            ("gc-mode-binding", "pass"),
-            ("retention-receipt-bound", "pass"),
-            ("retention-execution-gate", "pass"),
-            ("retention-authority-evidence", "pass"),
-        ],
-        details: vec![
-            crate::codec::record("mode", vec![crate::codec::string("apply")]),
-            crate::codec::record("removed-manifests", vec![crate::codec::sequence(
-                input.removed_manifests.iter().map(crate::codec::string).collect(),
-            )]),
-            crate::codec::record("retention", vec![crate::codec::sequence(
-                input.notes.receipts.iter().map(crate::codec::string).collect(),
-            )]),
-            crate::codec::record("retention-execution", vec![crate::codec::sequence(
-                input.notes.execution_gates.iter().map(crate::codec::string).collect(),
-            )]),
-            crate::codec::record("retention-evidence", vec![input.evidence_summary.clone()]),
-            crate::codec::record("retention-admission", vec![crate::codec::sequence(
-                input.notes.admission_refs.iter().map(crate::codec::string).collect(),
-            )]),
-        ],
-    }))
+    Some(crate::blocks::tree::wire::outcome::receipt_value(
+        crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
+            operation: "tombstone",
+            decision: "pass",
+            manifest_ref: None,
+            chunk_refs: input.removed_chunks,
+            checks: vec![
+                ("pin-reachability", "pass"),
+                ("tombstone-eligibility", "pass"),
+                ("gc-mode-binding", "pass"),
+                ("retention-receipt-bound", "pass"),
+                ("retention-execution-gate", "pass"),
+                ("retention-authority-evidence", "pass"),
+            ],
+            details: vec![
+                crate::codec::record("mode", vec![crate::codec::string("apply")]),
+                crate::codec::record("removed-manifests", vec![crate::codec::sequence(
+                    input.removed_manifests.iter().map(crate::codec::string).collect(),
+                )]),
+                crate::codec::record("retention", vec![crate::codec::sequence(
+                    input.notes.receipts.iter().map(crate::codec::string).collect(),
+                )]),
+                crate::codec::record("retention-execution", vec![crate::codec::sequence(
+                    input.notes.execution_gates.iter().map(crate::codec::string).collect(),
+                )]),
+                crate::codec::record("retention-evidence", vec![input.evidence_summary.clone()]),
+                crate::codec::record("retention-admission", vec![crate::codec::sequence(
+                    input.notes.admission_refs.iter().map(crate::codec::string).collect(),
+                )]),
+            ],
+        },
+    ))
 }
 
 struct GcFinishInput<'a> {
     root: &'a crate::blocks::CapabilityChunkRoot,
     is_dry_run: bool,
     targets: GcTargets,
-    notes: crate::blocks::retire::admission::GcNotes,
+    notes: crate::blocks::tree::retire::admission::GcNotes,
     evidence_summary: preserves::IOValue,
 }
 
@@ -168,10 +170,10 @@ fn finish_gc(input: GcFinishInput<'_>) -> crate::failures::Result<crate::blocks:
         removed_chunks = input.targets.chunks;
         if !input.is_dry_run {
             for manifest_ref in &removed_manifests {
-                input.root.root().remove_file(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
+                input.root.root().remove_file(&crate::blocks::tree::layout::manifest_path(manifest_ref)?)?;
             }
             for chunk_ref in &removed_chunks {
-                input.root.root().remove_file(&crate::blocks::layout::chunk_path(chunk_ref)?)?;
+                input.root.root().remove_file(&crate::blocks::tree::layout::chunk_path(chunk_ref)?)?;
             }
         }
     }
@@ -185,7 +187,7 @@ fn finish_gc(input: GcFinishInput<'_>) -> crate::failures::Result<crate::blocks:
     };
     let receipt_value = gc_receipt_value(receipt_input);
     let tombstone_receipt = gc_tombstone_value(receipt_input);
-    crate::blocks::registry::update::index_apply_gc(&crate::blocks::registry::update::IndexApplyGcInput {
+    crate::blocks::tree::registry::update::index_apply_gc(&crate::blocks::tree::registry::update::IndexApplyGcInput {
         root: input.root,
         dry_run: input.is_dry_run,
         removed_manifests: &removed_manifests,
@@ -216,11 +218,11 @@ pub fn gc_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     input: crate::blocks::ChunkGcInput<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkGc> {
-    crate::blocks::layout::ensure_dirs(root)?;
+    crate::blocks::tree::layout::ensure_dirs(root)?;
     let targets = gc_targets(
         root,
-        crate::blocks::layout::pinned_refs(root, &crate::blocks::layout::path("pins/manifests")?)?,
-        crate::blocks::layout::pinned_refs(root, &crate::blocks::layout::path("pins/chunks")?)?,
+        crate::blocks::tree::layout::pinned_refs(root, &crate::blocks::tree::layout::path("pins/manifests")?)?,
+        crate::blocks::tree::layout::pinned_refs(root, &crate::blocks::tree::layout::path("pins/chunks")?)?,
     )?;
     let action = if input.dry_run {
         crate::custody::ACTION_ELIGIBILITY
@@ -231,7 +233,7 @@ pub fn gc_with_root(
         crate::custody::destructive_requester_ref(input.retention_evidence, "chunk-store-gc-missing-requester")?;
     let evidence_summary = crate::custody::destructive_evidence_value(input.retention_evidence)?;
     let retention_root = crate::local_store::RetentionStoreRoot::share_chunk_state(root)?;
-    let env = crate::blocks::retire::admission::GcEnv {
+    let env = crate::blocks::tree::retire::admission::GcEnv {
         retention_root: &retention_root,
         is_dry_run: input.dry_run,
         evidence: input.retention_evidence,
@@ -239,16 +241,16 @@ pub fn gc_with_root(
         action,
         requester_ref: &requester_ref,
     };
-    let mut notes = crate::blocks::retire::admission::GcNotes::default();
+    let mut notes = crate::blocks::tree::retire::admission::GcNotes::default();
     for manifest_ref in &targets.manifests {
-        notes.consider(&env, crate::blocks::retire::admission::GcObject {
+        notes.consider(&env, crate::blocks::tree::retire::admission::GcObject {
             object_ref: manifest_ref,
             object_kind: "chunk-manifest",
             retention_class: crate::custody::CLASS_PUBLIC_ARTIFACT,
         })?;
     }
     for chunk_ref in &targets.chunks {
-        notes.consider(&env, crate::blocks::retire::admission::GcObject {
+        notes.consider(&env, crate::blocks::tree::retire::admission::GcObject {
             object_ref: chunk_ref,
             object_kind: "chunk",
             retention_class: crate::custody::CLASS_DURABLE_VALUE,

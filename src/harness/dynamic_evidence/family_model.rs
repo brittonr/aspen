@@ -1,13 +1,6 @@
 //! Domain types for all 9 `nixos-vm` and `cross-host` capability families mapped to
 //! `config/capability-report/capabilities.json`.
 
-use super::bundle::DynamicDigested;
-use super::declaration::ExecutionRail;
-use super::issue::DynamicIssue;
-use super::placement::PhysicalPlacementReadback;
-use crate::capability_qualification::Environment;
-use crate::live_reliability::authority::SignedInvocation;
-
 /// Every `nixos-vm` and `cross-host` family in `config/capability-report/capabilities.json`.
 // r[impl molten.capability_qualification.native_cross_host_producers]
 #[derive(
@@ -72,25 +65,25 @@ impl CapabilityFamilyId {
         }
     }
 
-    pub const fn environment(self) -> Environment {
+    pub const fn environment(self) -> crate::capability_qualification::Environment {
         match self {
             Self::DurableRestartNixosVm
             | Self::PostEffectUncertaintyNixosVm
             | Self::FrameAndFencingNixosVm
             | Self::RestoreCurrentAdmissionNixosVm
-            | Self::QuorumLossAndRecoveryNixosVm => Environment::NixosVm,
+            | Self::QuorumLossAndRecoveryNixosVm => crate::capability_qualification::Environment::NixosVm,
             Self::DurableRestartCrossHost
             | Self::PostEffectUncertaintyCrossHost
             | Self::RemoteFrameCrossHost
-            | Self::QuorumLossAndRecoveryCrossHost => Environment::CrossHost,
+            | Self::QuorumLossAndRecoveryCrossHost => crate::capability_qualification::Environment::CrossHost,
         }
     }
 
-    pub const fn expected_rail(self) -> ExecutionRail {
+    pub const fn expected_rail(self) -> super::declaration::ExecutionRail {
         match self.environment() {
-            Environment::NixosVm => ExecutionRail::HermeticNixosVm,
-            Environment::CrossHost => ExecutionRail::MultiHostLan,
-            _ => ExecutionRail::HermeticNixosVm,
+            crate::capability_qualification::Environment::NixosVm => super::declaration::ExecutionRail::HermeticNixosVm,
+            crate::capability_qualification::Environment::CrossHost => super::declaration::ExecutionRail::MultiHostLan,
+            _ => super::declaration::ExecutionRail::HermeticNixosVm,
         }
     }
 
@@ -155,7 +148,7 @@ pub enum FamilyEvidencePayload {
         deterministic_continuation_verified: bool,
     },
     ControlPlaneRaftDynamic {
-        dynamic_bundle: DynamicDigested,
+        dynamic_bundle: super::bundle::DynamicDigested,
     },
 }
 
@@ -177,7 +170,7 @@ pub struct FamilyEvidenceHeader {
     pub schema: String,
     pub capability_id: String,
     pub family_id: String,
-    pub environment: Environment,
+    pub environment: crate::capability_qualification::Environment,
     pub execution_rail: String,
     pub network_backend: String,
     pub provenance_mode: String,
@@ -192,16 +185,16 @@ pub struct FamilyEvidenceHeader {
 #[serde(deny_unknown_fields)]
 pub struct FamilyEvidenceArtifact {
     pub header: FamilyEvidenceHeader,
-    pub placement_readback: Option<PhysicalPlacementReadback>,
+    pub placement_readback: Option<super::placement::PhysicalPlacementReadback>,
     pub payload: FamilyEvidencePayload,
-    pub controller_signature: SignedInvocation,
+    pub controller_signature: crate::live_reliability::authority::SignedInvocation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct VerifiedFamilyRow {
     pub capability_id: &'static str,
     pub family_id: &'static str,
-    pub environment: Environment,
+    pub environment: crate::capability_qualification::Environment,
     pub evidence_ref: String,
     pub binding_ref: String,
 }
@@ -210,7 +203,7 @@ pub struct VerifiedFamilyRow {
 pub enum FamilyRowStatus {
     NotRecorded,
     BoundedObserved(VerifiedFamilyRow),
-    Denied(DynamicIssue),
+    Denied(super::issue::DynamicIssue),
 }
 
 impl FamilyRowStatus {

@@ -11,28 +11,9 @@
 //! explicitly admitted [`HybridPqCryptoPort`] backed by a verified fat `x86_64`+`aarch64`
 //! `.npkg v3` bundle.
 
-use std::collections::BTreeMap;
-
-use molten_core::fabric_transport::BundleArtifactKind;
-use molten_core::fabric_transport::HYBRID_PQ_NON_CLAIMS;
-use molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN;
-use molten_core::fabric_transport::HybridPqHandshakeOffer;
-use molten_core::fabric_transport::HybridPqHandshakeReceipt;
-use molten_core::fabric_transport::HybridPqIssue;
-use molten_core::fabric_transport::HybridPqNonClaim;
-use molten_core::fabric_transport::HybridPqSessionKeyInput;
-use molten_core::fabric_transport::HybridPqTranscriptInput;
 use molten_core::fabric_transport::Nld1BundleReplayVerifierPort;
-use molten_core::fabric_transport::NpkgV3BundleDescriptor;
 pub use molten_core::fabric_transport::VerifiedHybridPqSignatures;
 pub use molten_core::fabric_transport::VerifiedNpkgV3Bundle;
-use molten_core::fabric_transport::compute_hybrid_pq_transcript_ref;
-use molten_core::fabric_transport::compute_npkg_v3_blake3_ref;
-use molten_core::fabric_transport::derive_directional_hybrid_pq_keys;
-use molten_core::fabric_transport::derive_hybrid_pq_session_key;
-use molten_core::fabric_transport::validate_hybrid_pq_handshake;
-use molten_core::fabric_transport::validate_hybrid_pq_suite_id;
-use molten_core::fabric_transport::validate_npkg_v3_crypto_bundle;
 
 const NLD1_MAGIC_BYTES: &[u8; 4] = b"NLD1";
 const MAX_LMS_TRACKED_ANCHORS: usize = 4_096;
@@ -71,7 +52,7 @@ impl core::fmt::Debug for RedactedSessionKey32 {
 /// Raw fat `x86_64`+`aarch64` `.npkg v3` crypto bundle artifact presented for admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NpkgV3BundleEnvelope {
-    pub descriptor: NpkgV3BundleDescriptor,
+    pub descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor,
     pub bundle_bytes: Vec<u8>,
     pub nld1_proof_bytes: Vec<u8>,
 }
@@ -87,7 +68,7 @@ pub trait NoStdLeanKernelPort {
         bundle_bytes: &[u8],
         nld1_proof_bytes: &[u8],
         expected_lean_kernel_digest_ref: &str,
-    ) -> Result<u64, HybridPqIssue>;
+    ) -> Result<u64, molten_core::fabric_transport::HybridPqIssue>;
 }
 
 /// Non-constructible proof-verified `.npkg v3` crypto bundle admitted for `IrohPeerMesh` hybrid
@@ -118,7 +99,7 @@ impl AdmittedNpkgV3CryptoBundle {
     }
 
     #[must_use]
-    pub const fn descriptor(&self) -> &NpkgV3BundleDescriptor {
+    pub const fn descriptor(&self) -> &molten_core::fabric_transport::NpkgV3BundleDescriptor {
         self.verified_bundle.descriptor()
     }
 
@@ -142,9 +123,9 @@ struct EnvelopeReplayAdapter<'a> {
 impl Nld1BundleReplayVerifierPort for EnvelopeReplayAdapter<'_> {
     fn verify_nld1_replay(
         &self,
-        _bundle: &NpkgV3BundleDescriptor,
+        _bundle: &molten_core::fabric_transport::NpkgV3BundleDescriptor,
         expected_lean_kernel_digest_ref: &str,
-    ) -> Result<u64, HybridPqIssue> {
+    ) -> Result<u64, molten_core::fabric_transport::HybridPqIssue> {
         self.verifier
             .replay_nld1_proof(self.bundle_bytes, self.nld1_proof_bytes, expected_lean_kernel_digest_ref)
     }
@@ -159,24 +140,26 @@ pub fn admit_npkg_v3_crypto_bundle(
     envelope: &NpkgV3BundleEnvelope,
     verifier: &dyn NoStdLeanKernelPort,
     expected_lean_kernel_digest_ref: &str,
-) -> Result<AdmittedNpkgV3CryptoBundle, HybridPqIssue> {
+) -> Result<AdmittedNpkgV3CryptoBundle, molten_core::fabric_transport::HybridPqIssue> {
     match envelope.descriptor.artifact_kind {
-        BundleArtifactKind::UnpkgUnproved => return Err(HybridPqIssue::UnprovedUnpkgRejected),
-        BundleArtifactKind::NpkgV3 => {}
+        molten_core::fabric_transport::BundleArtifactKind::UnpkgUnproved => {
+            return Err(molten_core::fabric_transport::HybridPqIssue::UnprovedUnpkgRejected);
+        }
+        molten_core::fabric_transport::BundleArtifactKind::NpkgV3 => {}
     }
     if envelope.bundle_bytes.is_empty() {
-        return Err(HybridPqIssue::InvalidBundleDigest);
+        return Err(molten_core::fabric_transport::HybridPqIssue::InvalidBundleDigest);
     }
     if !envelope.nld1_proof_bytes.starts_with(NLD1_MAGIC_BYTES) {
-        return Err(HybridPqIssue::InvalidProofMagic);
+        return Err(molten_core::fabric_transport::HybridPqIssue::InvalidProofMagic);
     }
-    let observed_bundle_digest = compute_npkg_v3_blake3_ref(&envelope.bundle_bytes);
+    let observed_bundle_digest = molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&envelope.bundle_bytes);
     if observed_bundle_digest != envelope.descriptor.bundle_digest_ref {
-        return Err(HybridPqIssue::InvalidBundleDigest);
+        return Err(molten_core::fabric_transport::HybridPqIssue::InvalidBundleDigest);
     }
-    let observed_proof_digest = compute_npkg_v3_blake3_ref(&envelope.nld1_proof_bytes);
+    let observed_proof_digest = molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&envelope.nld1_proof_bytes);
     if observed_proof_digest != envelope.descriptor.proof_digest_ref {
-        return Err(HybridPqIssue::InvalidProofDigest);
+        return Err(molten_core::fabric_transport::HybridPqIssue::InvalidProofDigest);
     }
 
     let adapter = EnvelopeReplayAdapter {
@@ -184,8 +167,11 @@ pub fn admit_npkg_v3_crypto_bundle(
         bundle_bytes: &envelope.bundle_bytes,
         nld1_proof_bytes: &envelope.nld1_proof_bytes,
     };
-    let verified_bundle =
-        validate_npkg_v3_crypto_bundle(&envelope.descriptor, expected_lean_kernel_digest_ref, &adapter)?;
+    let verified_bundle = molten_core::fabric_transport::validate_npkg_v3_crypto_bundle(
+        &envelope.descriptor,
+        expected_lean_kernel_digest_ref,
+        &adapter,
+    )?;
 
     Ok(AdmittedNpkgV3CryptoBundle {
         verified_bundle,
@@ -254,16 +240,16 @@ pub trait HybridPqCryptoPort {
         bundle: &AdmittedNpkgV3CryptoBundle,
         exchange: &HybridPqPeerWireExchange,
         computed_transcript_ref: &str,
-    ) -> Result<VerifiedHybridPqSecrets, HybridPqIssue>;
+    ) -> Result<VerifiedHybridPqSecrets, molten_core::fabric_transport::HybridPqIssue>;
 }
 
 /// Established hybrid PQ session with redacted traffic keys and canonical handshake receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HybridPqEstablishedSession {
-    pub receipt: HybridPqHandshakeReceipt,
+    pub receipt: molten_core::fabric_transport::HybridPqHandshakeReceipt,
     pub tx_key: RedactedSessionKey32,
     pub rx_key: RedactedSessionKey32,
-    pub non_claims: Vec<HybridPqNonClaim>,
+    pub non_claims: Vec<molten_core::fabric_transport::HybridPqNonClaim>,
 }
 
 struct OfferBuildContext<'a> {
@@ -280,8 +266,12 @@ struct OfferBuildContext<'a> {
 /// resets across process restarts (declared in
 /// [`HybridPqNonClaim::InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore`]).
 pub trait LmsLeafStateStorePort {
-    fn load_high_water(&self, anchor_id: &str) -> Result<Option<u64>, HybridPqIssue>;
-    fn persist_high_water(&mut self, anchor_id: &str, leaf_index: u64) -> Result<(), HybridPqIssue>;
+    fn load_high_water(&self, anchor_id: &str) -> Result<Option<u64>, molten_core::fabric_transport::HybridPqIssue>;
+    fn persist_high_water(
+        &mut self,
+        anchor_id: &str,
+        leaf_index: u64,
+    ) -> Result<(), molten_core::fabric_transport::HybridPqIssue>;
 }
 
 /// Negotiates `molten.transport.hybrid-pq.x25519-mlkem1024-mldsa87-lmshss.v1` sessions and
@@ -290,7 +280,7 @@ pub trait LmsLeafStateStorePort {
 #[derive(Debug, Clone)]
 pub struct HybridPqSessionNegotiator {
     admitted_bundle: AdmittedNpkgV3CryptoBundle,
-    lms_leaf_high_water: BTreeMap<String, u64>,
+    lms_leaf_high_water: std::collections::BTreeMap<String, u64>,
 }
 
 impl HybridPqSessionNegotiator {
@@ -298,7 +288,7 @@ impl HybridPqSessionNegotiator {
     pub const fn new(admitted_bundle: AdmittedNpkgV3CryptoBundle) -> Self {
         Self {
             admitted_bundle,
-            lms_leaf_high_water: BTreeMap::new(),
+            lms_leaf_high_water: std::collections::BTreeMap::new(),
         }
     }
 
@@ -316,7 +306,7 @@ impl HybridPqSessionNegotiator {
         crypto_port: &dyn HybridPqCryptoPort,
         exchange: &HybridPqPeerWireExchange,
         is_initiator: bool,
-    ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
+    ) -> Result<HybridPqEstablishedSession, molten_core::fabric_transport::HybridPqIssue> {
         self.establish_session_inner(crypto_port, None, exchange, is_initiator)
     }
 
@@ -329,7 +319,7 @@ impl HybridPqSessionNegotiator {
         lms_store: &mut dyn LmsLeafStateStorePort,
         exchange: &HybridPqPeerWireExchange,
         is_initiator: bool,
-    ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
+    ) -> Result<HybridPqEstablishedSession, molten_core::fabric_transport::HybridPqIssue> {
         self.establish_session_inner(crypto_port, Some(lms_store), exchange, is_initiator)
     }
 
@@ -339,28 +329,32 @@ impl HybridPqSessionNegotiator {
         lms_store: Option<&mut dyn LmsLeafStateStorePort>,
         exchange: &HybridPqPeerWireExchange,
         is_initiator: bool,
-    ) -> Result<HybridPqEstablishedSession, HybridPqIssue> {
-        validate_hybrid_pq_suite_id(&exchange.offered_suite_id)?;
-        let transcript_ref = compute_hybrid_pq_transcript_ref(&HybridPqTranscriptInput {
-            suite_id: &exchange.offered_suite_id,
-            protocol_alpn: &exchange.protocol_alpn,
-            protocol_version: exchange.protocol_version,
-            initiator_endpoint_id: &exchange.initiator_endpoint_id,
-            responder_endpoint_id: &exchange.responder_endpoint_id,
-            initiator_x25519_public_key: &exchange.initiator_x25519_public_key,
-            responder_x25519_public_key: &exchange.responder_x25519_public_key,
-            ml_kem_1024_ciphertext: &exchange.ml_kem_1024_ciphertext,
-            bundle_proof_ref: &self.admitted_bundle.descriptor().proof_digest_ref,
-        })?;
+    ) -> Result<HybridPqEstablishedSession, molten_core::fabric_transport::HybridPqIssue> {
+        molten_core::fabric_transport::validate_hybrid_pq_suite_id(&exchange.offered_suite_id)?;
+        let transcript_ref = molten_core::fabric_transport::compute_hybrid_pq_transcript_ref(
+            &molten_core::fabric_transport::HybridPqTranscriptInput {
+                suite_id: &exchange.offered_suite_id,
+                protocol_alpn: &exchange.protocol_alpn,
+                protocol_version: exchange.protocol_version,
+                initiator_endpoint_id: &exchange.initiator_endpoint_id,
+                responder_endpoint_id: &exchange.responder_endpoint_id,
+                initiator_x25519_public_key: &exchange.initiator_x25519_public_key,
+                responder_x25519_public_key: &exchange.responder_x25519_public_key,
+                ml_kem_1024_ciphertext: &exchange.ml_kem_1024_ciphertext,
+                bundle_proof_ref: &self.admitted_bundle.descriptor().proof_digest_ref,
+            },
+        )?;
 
         let secrets = crypto_port.decapsulate_and_verify(&self.admitted_bundle, exchange, &transcript_ref)?;
-        let expected_mldsa_digest = compute_npkg_v3_blake3_ref(&exchange.ml_dsa_87_peer_signature);
+        let expected_mldsa_digest =
+            molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.ml_dsa_87_peer_signature);
         if secrets.verified_signatures.ml_dsa_87_sig_digest_ref() != expected_mldsa_digest {
-            return Err(HybridPqIssue::MlDsa87VerificationFailed);
+            return Err(molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed);
         }
-        let expected_lms_digest = compute_npkg_v3_blake3_ref(&exchange.lms_hss_root_signature);
+        let expected_lms_digest =
+            molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&exchange.lms_hss_root_signature);
         if secrets.verified_signatures.lms_hss_sig_digest_ref() != expected_lms_digest {
-            return Err(HybridPqIssue::LmsHssVerificationFailed);
+            return Err(molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed);
         }
 
         let persisted_prev = match lms_store.as_deref() {
@@ -374,19 +368,25 @@ impl HybridPqSessionNegotiator {
             is_initiator,
             persisted_prev,
         });
-        let receipt = validate_hybrid_pq_handshake(&offer, self.admitted_bundle.verified_bundle())?;
+        let receipt = molten_core::fabric_transport::validate_hybrid_pq_handshake(
+            &offer,
+            self.admitted_bundle.verified_bundle(),
+        )?;
 
-        let master = RedactedSessionKey32::from_bytes(derive_hybrid_pq_session_key(&HybridPqSessionKeyInput {
-            x25519_shared_secret: secrets.x25519_shared_secret.as_bytes(),
-            ml_kem_1024_shared_secret: secrets.ml_kem_1024_shared_secret.as_bytes(),
-            local_endpoint_id: &exchange.initiator_endpoint_id,
-            remote_endpoint_id: &exchange.responder_endpoint_id,
-            protocol_alpn: HYBRID_PQ_REQUIRED_ALPN,
-            protocol_version: exchange.protocol_version,
-            transcript_ref: &transcript_ref,
-            bundle_proof_ref: &self.admitted_bundle.descriptor().proof_digest_ref,
-        })?);
-        let (tx_bytes, rx_bytes) = derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
+        let master = RedactedSessionKey32::from_bytes(molten_core::fabric_transport::derive_hybrid_pq_session_key(
+            &molten_core::fabric_transport::HybridPqSessionKeyInput {
+                x25519_shared_secret: secrets.x25519_shared_secret.as_bytes(),
+                ml_kem_1024_shared_secret: secrets.ml_kem_1024_shared_secret.as_bytes(),
+                local_endpoint_id: &exchange.initiator_endpoint_id,
+                remote_endpoint_id: &exchange.responder_endpoint_id,
+                protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
+                protocol_version: exchange.protocol_version,
+                transcript_ref: &transcript_ref,
+                bundle_proof_ref: &self.admitted_bundle.descriptor().proof_digest_ref,
+            },
+        )?);
+        let (tx_bytes, rx_bytes) =
+            molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), is_initiator);
         if let Some(store) = lms_store {
             store.persist_high_water(&exchange.lms_hss_root_anchor_id, exchange.lms_hss_leaf_index)?;
         }
@@ -396,11 +396,14 @@ impl HybridPqSessionNegotiator {
             receipt,
             tx_key: RedactedSessionKey32::from_bytes(tx_bytes),
             rx_key: RedactedSessionKey32::from_bytes(rx_bytes),
-            non_claims: HYBRID_PQ_NON_CLAIMS.to_vec(),
+            non_claims: molten_core::fabric_transport::HYBRID_PQ_NON_CLAIMS.to_vec(),
         })
     }
 
-    fn build_handshake_offer(&self, ctx: OfferBuildContext<'_>) -> HybridPqHandshakeOffer {
+    fn build_handshake_offer(
+        &self,
+        ctx: OfferBuildContext<'_>,
+    ) -> molten_core::fabric_transport::HybridPqHandshakeOffer {
         let exchange = ctx.exchange;
         let mem_prev = self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id).copied();
         let previous_leaf = match (mem_prev, ctx.persisted_prev) {
@@ -414,7 +417,7 @@ impl HybridPqSessionNegotiator {
         } else {
             (&exchange.responder_endpoint_id, &exchange.initiator_endpoint_id)
         };
-        HybridPqHandshakeOffer {
+        molten_core::fabric_transport::HybridPqHandshakeOffer {
             suite_id: exchange.offered_suite_id.clone(),
             protocol_alpn: exchange.protocol_alpn.clone(),
             protocol_version: exchange.protocol_version,
@@ -432,14 +435,18 @@ impl HybridPqSessionNegotiator {
         }
     }
 
-    fn record_lms_leaf_high_water(&mut self, anchor_id: &str, leaf_index: u64) -> Result<(), HybridPqIssue> {
+    fn record_lms_leaf_high_water(
+        &mut self,
+        anchor_id: &str,
+        leaf_index: u64,
+    ) -> Result<(), molten_core::fabric_transport::HybridPqIssue> {
         if anchor_id.is_empty() {
-            return Err(HybridPqIssue::InvalidEndpointIdentity);
+            return Err(molten_core::fabric_transport::HybridPqIssue::InvalidEndpointIdentity);
         }
         if !self.lms_leaf_high_water.contains_key(anchor_id)
             && self.lms_leaf_high_water.len() >= MAX_LMS_TRACKED_ANCHORS
         {
-            return Err(HybridPqIssue::LmsHssStateExhausted);
+            return Err(molten_core::fabric_transport::HybridPqIssue::LmsHssStateExhausted);
         }
         self.lms_leaf_high_water.insert(anchor_id.to_owned(), leaf_index);
         Ok(())
@@ -448,14 +455,7 @@ impl HybridPqSessionNegotiator {
 
 #[cfg(test)]
 mod tests {
-    use molten_core::fabric_transport::HYBRID_PQ_SUITE_ID;
     use molten_core::fabric_transport::HybridPqSignatureVerifierPort;
-    use molten_core::fabric_transport::HybridPqSignatureVerifyInput;
-    use molten_core::fabric_transport::NO_STD_LEAN_KERNEL_VERSION;
-    use molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA;
-    use molten_core::fabric_transport::NPKG_V3_PROOF_MAGIC;
-    use molten_core::fabric_transport::TargetArchSlice;
-    use molten_core::fabric_transport::verify_hybrid_pq_signatures;
 
     use super::*;
 
@@ -477,11 +477,11 @@ mod tests {
             _bundle_bytes: &[u8],
             nld1_proof_bytes: &[u8],
             _expected_lean_kernel_digest_ref: &str,
-        ) -> Result<u64, HybridPqIssue> {
+        ) -> Result<u64, molten_core::fabric_transport::HybridPqIssue> {
             match self.0 {
                 TestReplayBehavior::Verified { elapsed_us } if nld1_proof_bytes.starts_with(b"NLD1") => Ok(elapsed_us),
                 TestReplayBehavior::Verified { .. } | TestReplayBehavior::Reject => {
-                    Err(HybridPqIssue::Nld1ReplayFailed)
+                    Err(molten_core::fabric_transport::HybridPqIssue::Nld1ReplayFailed)
                 }
             }
         }
@@ -507,12 +507,16 @@ mod tests {
         fn verify_hybrid_pq_signatures(
             &self,
             _admitted_bundle: &VerifiedNpkgV3Bundle,
-            _input: &HybridPqSignatureVerifyInput<'_>,
-        ) -> Result<(), HybridPqIssue> {
+            _input: &molten_core::fabric_transport::HybridPqSignatureVerifyInput<'_>,
+        ) -> Result<(), molten_core::fabric_transport::HybridPqIssue> {
             match self.signature_behavior {
                 TestSignatureBehavior::AcceptBoth | TestSignatureBehavior::MismatchMlDsa87Bytes => Ok(()),
-                TestSignatureBehavior::RejectMlDsa87 => Err(HybridPqIssue::MlDsa87VerificationFailed),
-                TestSignatureBehavior::RejectLmsHss => Err(HybridPqIssue::LmsHssVerificationFailed),
+                TestSignatureBehavior::RejectMlDsa87 => {
+                    Err(molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed)
+                }
+                TestSignatureBehavior::RejectLmsHss => {
+                    Err(molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed)
+                }
             }
         }
     }
@@ -523,7 +527,7 @@ mod tests {
             bundle: &AdmittedNpkgV3CryptoBundle,
             exchange: &HybridPqPeerWireExchange,
             computed_transcript_ref: &str,
-        ) -> Result<VerifiedHybridPqSecrets, HybridPqIssue> {
+        ) -> Result<VerifiedHybridPqSecrets, molten_core::fabric_transport::HybridPqIssue> {
             let mismatched_sig = vec![0x99; ML_DSA_87_SIG_LEN];
             let ml_dsa_87_signature = match self.signature_behavior {
                 TestSignatureBehavior::MismatchMlDsa87Bytes => mismatched_sig.as_slice(),
@@ -531,9 +535,9 @@ mod tests {
                 | TestSignatureBehavior::RejectMlDsa87
                 | TestSignatureBehavior::RejectLmsHss => exchange.ml_dsa_87_peer_signature.as_slice(),
             };
-            let verified_signatures = verify_hybrid_pq_signatures(
+            let verified_signatures = molten_core::fabric_transport::verify_hybrid_pq_signatures(
                 bundle.verified_bundle(),
-                &HybridPqSignatureVerifyInput {
+                &molten_core::fabric_transport::HybridPqSignatureVerifyInput {
                     ml_dsa_87_signature,
                     lms_hss_signature: &exchange.lms_hss_root_signature,
                     transcript_ref: computed_transcript_ref,
@@ -549,19 +553,22 @@ mod tests {
         }
     }
 
-    fn sample_envelope(kind: BundleArtifactKind) -> NpkgV3BundleEnvelope {
+    fn sample_envelope(kind: molten_core::fabric_transport::BundleArtifactKind) -> NpkgV3BundleEnvelope {
         let bundle_bytes = b"fat-x86_64-aarch64-npkg-v3-crypto-payload".to_vec();
         let nld1_proof_bytes = b"NLD1-lean-4.35-deterministic-proof-stream".to_vec();
         NpkgV3BundleEnvelope {
-            descriptor: NpkgV3BundleDescriptor {
-                schema: NPKG_V3_BUNDLE_SCHEMA.to_owned(),
+            descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor {
+                schema: molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA.to_owned(),
                 artifact_kind: kind,
-                bundle_digest_ref: compute_npkg_v3_blake3_ref(&bundle_bytes),
-                proof_format_magic: NPKG_V3_PROOF_MAGIC.to_owned(),
-                proof_digest_ref: compute_npkg_v3_blake3_ref(&nld1_proof_bytes),
-                lean_kernel_version: NO_STD_LEAN_KERNEL_VERSION.to_owned(),
+                bundle_digest_ref: molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&bundle_bytes),
+                proof_format_magic: molten_core::fabric_transport::NPKG_V3_PROOF_MAGIC.to_owned(),
+                proof_digest_ref: molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&nld1_proof_bytes),
+                lean_kernel_version: molten_core::fabric_transport::NO_STD_LEAN_KERNEL_VERSION.to_owned(),
                 lean_kernel_digest_ref: LEAN_DIGEST.to_owned(),
-                arch_slices: vec![TargetArchSlice::X86_64, TargetArchSlice::Aarch64],
+                arch_slices: vec![
+                    molten_core::fabric_transport::TargetArchSlice::X86_64,
+                    molten_core::fabric_transport::TargetArchSlice::Aarch64,
+                ],
                 proved_algorithms: vec!["ml-kem-1024".to_owned(), "ml-dsa-87".to_owned(), "lms-hss".to_owned()],
             },
             bundle_bytes,
@@ -572,25 +579,27 @@ mod tests {
     fn sample_exchange(
         bundle: &AdmittedNpkgV3CryptoBundle,
         leaf_index: u64,
-    ) -> Result<HybridPqPeerWireExchange, HybridPqIssue> {
+    ) -> Result<HybridPqPeerWireExchange, molten_core::fabric_transport::HybridPqIssue> {
         let init_x25519 = vec![0xA1; 32];
         let resp_x25519 = vec![0xB2; 32];
         let ct = vec![0xC3; ML_KEM_1024_CT_LEN];
-        let transcript = compute_hybrid_pq_transcript_ref(&HybridPqTranscriptInput {
-            suite_id: HYBRID_PQ_SUITE_ID,
-            protocol_alpn: HYBRID_PQ_REQUIRED_ALPN,
-            protocol_version: 2,
-            initiator_endpoint_id: "node-alpha",
-            responder_endpoint_id: "node-beta",
-            initiator_x25519_public_key: &init_x25519,
-            responder_x25519_public_key: &resp_x25519,
-            ml_kem_1024_ciphertext: &ct,
-            bundle_proof_ref: &bundle.descriptor().proof_digest_ref,
-        })?;
+        let transcript = molten_core::fabric_transport::compute_hybrid_pq_transcript_ref(
+            &molten_core::fabric_transport::HybridPqTranscriptInput {
+                suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID,
+                protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
+                protocol_version: 2,
+                initiator_endpoint_id: "node-alpha",
+                responder_endpoint_id: "node-beta",
+                initiator_x25519_public_key: &init_x25519,
+                responder_x25519_public_key: &resp_x25519,
+                ml_kem_1024_ciphertext: &ct,
+                bundle_proof_ref: &bundle.descriptor().proof_digest_ref,
+            },
+        )?;
 
         Ok(HybridPqPeerWireExchange {
-            offered_suite_id: HYBRID_PQ_SUITE_ID.to_owned(),
-            protocol_alpn: HYBRID_PQ_REQUIRED_ALPN.to_owned(),
+            offered_suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID.to_owned(),
+            protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN.to_owned(),
             protocol_version: 2,
             initiator_endpoint_id: "node-alpha".to_owned(),
             responder_endpoint_id: "node-beta".to_owned(),
@@ -610,24 +619,24 @@ mod tests {
     #[test]
     fn npkg_v3_admission_rejects_unpkg_and_corrupted_nld1_and_admits_valid_fat_bundle() {
         let verifier = TestLeanVerifier(TestReplayBehavior::Verified { elapsed_us: 1_450 });
-        let unpkg = sample_envelope(BundleArtifactKind::UnpkgUnproved);
+        let unpkg = sample_envelope(molten_core::fabric_transport::BundleArtifactKind::UnpkgUnproved);
         assert_eq!(
             admit_npkg_v3_crypto_bundle(&unpkg, &verifier, LEAN_DIGEST),
-            Err(HybridPqIssue::UnprovedUnpkgRejected)
+            Err(molten_core::fabric_transport::HybridPqIssue::UnprovedUnpkgRejected)
         );
 
-        let mut bad_magic = sample_envelope(BundleArtifactKind::NpkgV3);
+        let mut bad_magic = sample_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3);
         bad_magic.nld1_proof_bytes = b"BAD0-corrupted".to_vec();
         assert_eq!(
             admit_npkg_v3_crypto_bundle(&bad_magic, &verifier, LEAN_DIGEST),
-            Err(HybridPqIssue::InvalidProofMagic)
+            Err(molten_core::fabric_transport::HybridPqIssue::InvalidProofMagic)
         );
 
         let reject_verifier = TestLeanVerifier(TestReplayBehavior::Reject);
-        let valid = sample_envelope(BundleArtifactKind::NpkgV3);
+        let valid = sample_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3);
         assert_eq!(
             admit_npkg_v3_crypto_bundle(&valid, &reject_verifier, LEAN_DIGEST),
-            Err(HybridPqIssue::Nld1ReplayFailed)
+            Err(molten_core::fabric_transport::HybridPqIssue::Nld1ReplayFailed)
         );
 
         let admitted =
@@ -639,9 +648,12 @@ mod tests {
     #[test]
     fn hybrid_pq_negotiator_derives_matching_directional_keys_and_blocks_downgrade_and_lms_rollback() {
         let verifier = TestLeanVerifier(TestReplayBehavior::Verified { elapsed_us: 1_200 });
-        let admitted =
-            admit_npkg_v3_crypto_bundle(&sample_envelope(BundleArtifactKind::NpkgV3), &verifier, LEAN_DIGEST)
-                .expect("bundle admits");
+        let admitted = admit_npkg_v3_crypto_bundle(
+            &sample_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3),
+            &verifier,
+            LEAN_DIGEST,
+        )
+        .expect("bundle admits");
         let port = TestOnlyStubHybridPqPort {
             x25519_secret: [0x33; 32],
             ml_kem_secret: [0x77; 32],
@@ -664,7 +676,7 @@ mod tests {
         // Replaying same LMS/HSS leaf index MUST fail closed (rollback protection).
         assert_eq!(
             initiator.establish_session(&port, &exchange_1, true),
-            Err(HybridPqIssue::LmsHssLeafRollbackDetected)
+            Err(molten_core::fabric_transport::HybridPqIssue::LmsHssLeafRollbackDetected)
         );
 
         // Downgrade offer MUST fail closed.
@@ -672,7 +684,7 @@ mod tests {
         downgrade.offered_suite_id = "molten.transport.classical.x25519-only.v1".to_owned();
         assert_eq!(
             initiator.establish_session(&port, &downgrade, true),
-            Err(HybridPqIssue::ClassicalOrDowngradeSuiteRejected)
+            Err(molten_core::fabric_transport::HybridPqIssue::ClassicalOrDowngradeSuiteRejected)
         );
 
         // Failed ML-DSA-87 signature MUST fail closed.
@@ -684,7 +696,7 @@ mod tests {
         let exchange_2 = sample_exchange(&admitted, 12).expect("sample exchange 2");
         assert_eq!(
             initiator.establish_session(&bad_sig_port, &exchange_2, true),
-            Err(HybridPqIssue::MlDsa87VerificationFailed)
+            Err(molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed)
         );
 
         // Failed LMS/HSS signature MUST fail closed.
@@ -695,7 +707,7 @@ mod tests {
         };
         assert_eq!(
             initiator.establish_session(&bad_lms_port, &exchange_2, true),
-            Err(HybridPqIssue::LmsHssVerificationFailed)
+            Err(molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed)
         );
 
         // Substituted signature witness for different wire bytes MUST fail closed.
@@ -706,19 +718,26 @@ mod tests {
         };
         assert_eq!(
             initiator.establish_session(&mismatched_port, &exchange_2, true),
-            Err(HybridPqIssue::MlDsa87VerificationFailed)
+            Err(molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed)
         );
     }
 
     #[derive(Default)]
-    struct TestPersistentLmsStore(BTreeMap<String, u64>);
+    struct TestPersistentLmsStore(std::collections::BTreeMap<String, u64>);
 
     impl LmsLeafStateStorePort for TestPersistentLmsStore {
-        fn load_high_water(&self, anchor_id: &str) -> Result<Option<u64>, HybridPqIssue> {
+        fn load_high_water(
+            &self,
+            anchor_id: &str,
+        ) -> Result<Option<u64>, molten_core::fabric_transport::HybridPqIssue> {
             Ok(self.0.get(anchor_id).copied())
         }
 
-        fn persist_high_water(&mut self, anchor_id: &str, leaf_index: u64) -> Result<(), HybridPqIssue> {
+        fn persist_high_water(
+            &mut self,
+            anchor_id: &str,
+            leaf_index: u64,
+        ) -> Result<(), molten_core::fabric_transport::HybridPqIssue> {
             self.0.insert(anchor_id.to_owned(), leaf_index);
             Ok(())
         }
@@ -728,9 +747,12 @@ mod tests {
     #[test]
     fn persistent_lms_store_blocks_leaf_rollback_across_negotiator_restart() {
         let verifier = TestLeanVerifier(TestReplayBehavior::Verified { elapsed_us: 1_100 });
-        let admitted =
-            admit_npkg_v3_crypto_bundle(&sample_envelope(BundleArtifactKind::NpkgV3), &verifier, LEAN_DIGEST)
-                .expect("bundle admits");
+        let admitted = admit_npkg_v3_crypto_bundle(
+            &sample_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3),
+            &verifier,
+            LEAN_DIGEST,
+        )
+        .expect("bundle admits");
         let port = TestOnlyStubHybridPqPort {
             x25519_secret: [0x33; 32],
             ml_kem_secret: [0x77; 32],
@@ -748,7 +770,7 @@ mod tests {
         let mut after_restart = HybridPqSessionNegotiator::new(admitted);
         assert_eq!(
             after_restart.establish_session_with_lms_store(&port, &mut store, &exchange_10, true),
-            Err(HybridPqIssue::LmsHssLeafRollbackDetected)
+            Err(molten_core::fabric_transport::HybridPqIssue::LmsHssLeafRollbackDetected)
         );
     }
 }

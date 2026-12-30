@@ -37,7 +37,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         let source_schema = self.admitted.manifest().state_schema.clone();
         let target_schema = next.manifest().state_schema.clone();
         super::plan_state_migration(next.manifest(), &source_schema, &target_schema)
-            .map_err(|issues| validation_error("state migration", &issues))?;
+            .map_err(|issues| super::recovery::validation_error("state migration", &issues))?;
         let previous_manifest_ref = self.admitted.manifest_ref().to_string();
         let next_manifest_ref = next.manifest_ref().to_string();
         let next_generation = self
@@ -61,17 +61,19 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             checkpoint_ref: None,
             failure_class: None,
         })?;
-        let migration = super::canonical_state_migration_receipt(super::StateMigrationReceiptInput {
-            operation,
-            extension_id: &next.manifest().extension_id,
-            service_id: &next.manifest().service_id,
-            previous_manifest_ref: &previous_manifest_ref,
-            next_manifest_ref: &next_manifest_ref,
-            source_schema: &source_schema,
-            target_schema: &target_schema,
-            checkpoint_ref,
-            generation: next_generation.get(),
-        })?;
+        let migration = super::canonical::receipts::canonical_state_migration_receipt(
+            super::canonical::receipts::StateMigrationReceiptInput {
+                operation,
+                extension_id: &next.manifest().extension_id,
+                service_id: &next.manifest().service_id,
+                previous_manifest_ref: &previous_manifest_ref,
+                next_manifest_ref: &next_manifest_ref,
+                source_schema: &source_schema,
+                target_schema: &target_schema,
+                checkpoint_ref,
+                generation: next_generation.get(),
+            },
+        )?;
         self.record_evidence(Evidence::Migration(migration.clone()))?;
         self.admitted = next;
         self.executor = next_executor;
@@ -112,7 +114,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         let deadline_tick = logical_tick
             .checked_add(self.admitted.manifest().resources.callback_deadline_ticks)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension callback deadline overflow"))?;
-        let value = super::callback_event_value(super::CallbackEventInput {
+        let value = super::canonical::events::callback_event_value(super::canonical::events::CallbackEventInput {
             callback,
             generation: self.state.generation.get(),
             sequence: event_sequence,
@@ -148,8 +150,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             failure_class,
         } = input;
         self.usage = super::release_callback_resources(self.usage, accounted_bytes, 0)
-            .map_err(|issues| validation_error("failed callback resource release", &issues))?;
-        let receipt = super::callback_receipt(super::CallbackReceiptInput {
+            .map_err(|issues| super::recovery::validation_error("failed callback resource release", &issues))?;
+        let receipt = super::canonical::receipts::callback_receipt(super::canonical::manifest::CallbackReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),
             extension_id: &self.admitted.manifest().extension_id,
             service_id: &self.admitted.manifest().service_id,
@@ -195,16 +197,17 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             self.usage,
             self.admitted.manifest().resources.max_restart_attempts,
         )
-        .map_err(|issues| validation_error("lifecycle transition", &issues))?;
-        let receipt = super::lifecycle_receipt(super::LifecycleReceiptInput {
-            manifest_ref: self.admitted.manifest_ref(),
-            extension_id: &self.admitted.manifest().extension_id,
-            service_id: &self.admitted.manifest().service_id,
-            previous: &previous,
-            next: &next,
-            event: &event,
-            usage: self.usage,
-        })?;
+        .map_err(|issues| super::recovery::validation_error("lifecycle transition", &issues))?;
+        let receipt =
+            super::canonical::manifest::lifecycle_receipt(super::canonical::manifest::LifecycleReceiptInput {
+                manifest_ref: self.admitted.manifest_ref(),
+                extension_id: &self.admitted.manifest().extension_id,
+                service_id: &self.admitted.manifest().service_id,
+                previous: &previous,
+                next: &next,
+                event: &event,
+                usage: self.usage,
+            })?;
         self.state = next;
         self.last_lifecycle_ref = Some(receipt.receipt_ref.clone());
         self.record_evidence(Evidence::Lifecycle(receipt.clone()))?;

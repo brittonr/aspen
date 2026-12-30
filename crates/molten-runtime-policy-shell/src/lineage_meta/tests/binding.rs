@@ -1,7 +1,7 @@
 use super::evaluation::*;
 use super::*;
 
-fn assert_stale_verification(case: &Case) {
+fn assert_stale_verification(case: &super::evaluation::Case) {
     // r[verify molten.provenance_state_proof.build_verification_binding]
     let stale_diagnostic = "stale build verification receipt".to_string();
     let stale = verify_build(&BuildVerificationInput {
@@ -23,7 +23,7 @@ fn assert_stale_verification(case: &Case) {
     assert!(eval.diagnostics.iter().any(|diagnostic| diagnostic.contains("decision is deny")));
 }
 
-fn assert_wrong(case: &Case, verification: &BuildVerification) {
+fn assert_wrong(case: &super::evaluation::Case, verification: &BuildVerification) {
     let wrong_binding = wrong_value(case);
     let eval = evaluate(&EvaluationInput {
         operation: "install",
@@ -40,7 +40,7 @@ fn assert_wrong(case: &Case, verification: &BuildVerification) {
 
 #[test]
 fn reproducible_verified_requires_matching_build_verification_evidence() {
-    let case = seed();
+    let case = super::evaluation::seed();
     assert_missing(&case);
     let verification = assert_match(&case);
     assert_wrong_artifact(&case);
@@ -68,7 +68,7 @@ fn wrong_profile_is_rejected_before_admission() {
 // r[verify molten.provenance_state_proof.direct_binding_ref_envelope]
 #[test]
 fn direct_build_binding_preflights_existing_ref_envelope() {
-    let case = seed();
+    let case = super::evaluation::seed();
     let verification = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,
         actual_artifact_ref: &case.artifact_ref,

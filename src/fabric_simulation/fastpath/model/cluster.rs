@@ -23,25 +23,25 @@ pub(in super::super) struct Evidence {
 }
 
 pub struct FastPathWorld {
-    pub(in super::super) input: super::super::config::FastPathWorldInput,
+    pub(in super::super) input: super::super::model::config::FastPathWorldInput,
     pub(in super::super) quorums: molten_fastpath_core::envelope::DerivedQuorums,
     pub(in super::super) recovery_quorums: molten_fastpath_core::acceleration::recover::RecoveryQuorums,
-    pub(in super::super) workload: Vec<super::super::names::WorkloadOperation>,
-    pub(in super::super) catalog: super::super::membership::EntryCatalog,
-    pub(in super::super) nodes: Vec<super::super::host::Node>,
-    pub(in super::super) frames: std::collections::BTreeMap<u64, super::super::wire::Frame>,
+    pub(in super::super) workload: Vec<super::super::model::names::WorkloadOperation>,
+    pub(in super::super) catalog: super::super::model::membership::EntryCatalog,
+    pub(in super::super) nodes: Vec<super::super::model::host::Node>,
+    pub(in super::super) frames: std::collections::BTreeMap<u64, super::super::model::wire::Frame>,
     pub(in super::super) next_frame: u64,
     pub(in super::super) isolated: Option<usize>,
     pub(in super::super) submitted: std::collections::BTreeSet<usize>,
     pub(in super::super) cancelled: std::collections::BTreeSet<usize>,
-    pub(in super::super) budget: super::super::config::FaultBudget,
+    pub(in super::super) budget: super::super::model::config::FaultBudget,
     pub(in super::super) evidence: Evidence,
 }
 
 impl FastPathWorld {
     /// Admit the input, start the Raft group, and open every replica's acceptance log in view 0.
-    pub fn new(input: super::super::config::FastPathWorldInput) -> crate::failures::Result<Self> {
-        let issues = super::super::config::validate_world_input(&input);
+    pub fn new(input: super::super::model::config::FastPathWorldInput) -> crate::failures::Result<Self> {
+        let issues = super::super::model::config::validate_world_input(&input);
         if !issues.is_empty() {
             return Err(crate::failures::Failure::invalid_harness(format!("fast-path world denied: {issues:?}")));
         }
@@ -49,11 +49,11 @@ impl FastPathWorld {
             .map_err(|_| crate::failures::Failure::invalid_harness("voter count exceeds usize"))?;
         let quorums = molten_fastpath_core::envelope::derive_quorums(input.voters.voters())
             .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path quorums are not derivable"))?;
-        let ids: Vec<String> = (0..voters).map(super::super::names::node_id).collect();
-        let states = super::super::membership::start_group(input.voters, &ids)?;
-        let workload: Vec<super::super::names::WorkloadOperation> =
-            (0..input.operations).map(super::super::names::workload_operation).collect();
-        let catalog = super::super::membership::EntryCatalog::new(
+        let ids: Vec<String> = (0..voters).map(super::super::model::names::node_id).collect();
+        let states = super::super::model::membership::start_group(input.voters, &ids)?;
+        let workload: Vec<super::super::model::names::WorkloadOperation> =
+            (0..input.operations).map(super::super::model::names::workload_operation).collect();
+        let catalog = super::super::model::membership::EntryCatalog::new(
             workload.iter().map(|operation| operation.command_content_ref.clone()),
         );
         Ok(Self {
@@ -61,7 +61,10 @@ impl FastPathWorld {
                 replicas: ids.into_iter().collect(),
                 quorums,
             },
-            nodes: states.into_iter().map(|state| super::super::host::Node::new(state, input.inflight_bound)).collect(),
+            nodes: states
+                .into_iter()
+                .map(|state| super::super::model::host::Node::new(state, input.inflight_bound))
+                .collect(),
             budget: input.budget,
             input,
             quorums,
@@ -76,7 +79,7 @@ impl FastPathWorld {
         })
     }
 
-    pub(in super::super) fn has_defect(&self, defect: super::super::config::FastPathDefect) -> bool {
+    pub(in super::super) fn has_defect(&self, defect: super::super::model::config::FastPathDefect) -> bool {
         self.input.defect == Some(defect)
     }
 
@@ -101,22 +104,22 @@ impl FastPathWorld {
     }
 
     /// Queue a frame unless its receiver is down or draining; the oldest frame is lost on overflow.
-    pub(in super::super) fn send(&mut self, from: usize, to: usize, payload: super::super::wire::Payload) {
+    pub(in super::super) fn send(&mut self, from: usize, to: usize, payload: super::super::model::wire::Payload) {
         let is_receiving = self.nodes.get(to).is_some_and(|node| node.is_up && !node.is_draining);
         if !is_receiving {
             self.count("frame-to-unavailable-replica");
             return;
         }
-        if self.frames.len() >= super::super::config::MAX_FRAMES_IN_FLIGHT {
+        if self.frames.len() >= super::super::model::config::MAX_FRAMES_IN_FLIGHT {
             self.frames.pop_first();
             self.count("frame-overflow");
         }
-        self.frames.insert(self.next_frame, super::super::wire::Frame { from, to, payload });
+        self.frames.insert(self.next_frame, super::super::model::wire::Frame { from, to, payload });
         self.next_frame = self.next_frame.saturating_add(1);
     }
 
     /// Send to every other replica.
-    pub(in super::super) fn broadcast(&mut self, from: usize, payload: &super::super::wire::Payload) {
+    pub(in super::super) fn broadcast(&mut self, from: usize, payload: &super::super::model::wire::Payload) {
         for to in (0..self.nodes.len()).filter(|to| *to != from) {
             self.send(from, to, payload.clone());
         }
@@ -138,7 +141,7 @@ impl FastPathWorld {
     }
 
     /// Whether the partition holds `frame` back.
-    pub(in super::super) fn is_partitioned(&self, frame: &super::super::wire::Frame) -> bool {
+    pub(in super::super) fn is_partitioned(&self, frame: &super::super::model::wire::Frame) -> bool {
         self.isolated.is_some_and(|isolated| (frame.from == isolated) != (frame.to == isolated))
     }
 

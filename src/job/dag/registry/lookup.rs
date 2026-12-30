@@ -44,7 +44,7 @@ fn find_listed(
 }
 
 fn artifact_ref_in(registry: &(impl ArtifactSource + ?Sized), job_ref: &str) -> super::super::Result<String> {
-    super::super::fields::validate_ref(job_ref, "job artifact lookup ref")?;
+    super::super::bridge::fields::validate_ref(job_ref, "job artifact lookup ref")?;
     find_listed(registry, job_ref)?.map(|(artifact_ref, _)| artifact_ref).ok_or_else(|| {
         super::super::MoltenError::invalid_harness(format!("job artifact {job_ref} not found in registry"))
     })
@@ -58,7 +58,7 @@ fn direct_dag(registry: &(impl ArtifactSource + ?Sized), reference: &str) -> Opt
 
 fn dag_in(registry: &(impl ArtifactSource + ?Sized), reference: &str) -> super::super::Result<super::super::JobDag> {
     let missing = || super::super::MoltenError::invalid_harness(format!("job dag {reference} not found in registry"));
-    if super::super::fields::validate_ref(reference, "job ref").is_err() {
+    if super::super::bridge::fields::validate_ref(reference, "job ref").is_err() {
         return Err(missing());
     }
     if let Some(dag) = direct_dag(registry, reference) {

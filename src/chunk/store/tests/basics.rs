@@ -161,7 +161,7 @@ fn manifest_parser_rejects_invalid_content_refs() {
         .chunks
         .iter()
         .map(|chunk| {
-            crate::blocks::wire::encode::chunk_ref_value(
+            crate::blocks::tree::wire::encode::chunk_ref_value(
                 &chunk.chunk_ref,
                 chunk.length,
                 chunk_size,
@@ -190,7 +190,7 @@ fn manifest_parser_rejects_invalid_content_refs() {
     );
 
     let mut invalid_chunk_values = chunk_values.clone();
-    invalid_chunk_values[0] = crate::blocks::wire::encode::chunk_ref_value(
+    invalid_chunk_values[0] = crate::blocks::tree::wire::encode::chunk_ref_value(
         "blake3:not-hex",
         manifest.chunks[0].length,
         chunk_size,
@@ -213,7 +213,7 @@ fn manifest_value_with(
     policy_refs: &[String],
     chunks: &[preserves::IOValue],
 ) -> preserves::IOValue {
-    crate::blocks::wire::encode::manifest_value(&crate::blocks::wire::encode::ChunkManifestValueInput {
+    crate::blocks::tree::wire::encode::manifest_value(&crate::blocks::tree::wire::encode::ChunkManifestValueInput {
         object_kind: &manifest.object_kind,
         total_len: manifest.total_len,
         chunk_size: manifest.chunk_size,

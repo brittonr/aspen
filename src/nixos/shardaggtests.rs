@@ -1,6 +1,3 @@
-use super::shardtests::record;
-use super::shardtests::sequence;
-use super::shardtests::string;
 use super::shardtests::*;
 use super::*;
 
@@ -117,22 +114,32 @@ fn legacy_claimed_pass_shard(case: &ShardCase, with_obsolete_fields: bool) -> Io
     } else {
         ("validation", "test-run")
     };
-    record("nixos-vm-shard-run-v1", vec![
-        string("molten.testing.nixos-vm.shard-run.v1"),
-        record("decision", vec![string("pass")]),
-        record(claimed, vec![string("pass")]),
-        record("shard", vec![string("nixos-vm-multinode")]),
-        record(fixture, vec![string(local_ref("scenario-nixos-vm-smoke"))]),
-        record("topology", vec![string(canonical_hash(&case.topology).expect("topology ref"))]),
-        record("package", vec![string(local_ref("package"))]),
-        record("evidence-scope", vec![string(NIXOS_VM_SCOPE_EXECUTABLE_VM)]),
-        record("node-evidence", vec![sequence(vec![string(local_ref("node"))])]),
-        record("children", vec![sequence(vec![string(local_ref("child"))])]),
-        record("diagnostic-logs", vec![sequence(vec![string(local_ref("log"))])]),
-        record("unavailable", vec![bool_value(false)]),
-        record("diagnostics", vec![sequence(Vec::new())]),
-        record("caveats", vec![sequence(vec![string("fixture")])]),
-        record("checks", vec![sequence(Vec::new())]),
+    super::shardtests::record("nixos-vm-shard-run-v1", vec![
+        super::shardtests::string("molten.testing.nixos-vm.shard-run.v1"),
+        super::shardtests::record("decision", vec![super::shardtests::string("pass")]),
+        super::shardtests::record(claimed, vec![super::shardtests::string("pass")]),
+        super::shardtests::record("shard", vec![super::shardtests::string("nixos-vm-multinode")]),
+        super::shardtests::record(fixture, vec![super::shardtests::string(local_ref("scenario-nixos-vm-smoke"))]),
+        super::shardtests::record("topology", vec![super::shardtests::string(
+            canonical_hash(&case.topology).expect("topology ref"),
+        )]),
+        super::shardtests::record("package", vec![super::shardtests::string(local_ref("package"))]),
+        super::shardtests::record("evidence-scope", vec![super::shardtests::string(NIXOS_VM_SCOPE_EXECUTABLE_VM)]),
+        super::shardtests::record("node-evidence", vec![super::shardtests::sequence(vec![super::shardtests::string(
+            local_ref("node"),
+        )])]),
+        super::shardtests::record("children", vec![super::shardtests::sequence(vec![super::shardtests::string(
+            local_ref("child"),
+        )])]),
+        super::shardtests::record("diagnostic-logs", vec![super::shardtests::sequence(vec![
+            super::shardtests::string(local_ref("log")),
+        ])]),
+        super::shardtests::record("unavailable", vec![bool_value(false)]),
+        super::shardtests::record("diagnostics", vec![super::shardtests::sequence(Vec::new())]),
+        super::shardtests::record("caveats", vec![super::shardtests::sequence(vec![super::shardtests::string(
+            "fixture",
+        )])]),
+        super::shardtests::record("checks", vec![super::shardtests::sequence(Vec::new())]),
     ])
 }
 
@@ -142,10 +149,14 @@ fn forged_shard(shard: &IoValue, index: usize, replacement: IoValue, rederive: b
     let mut fields = fields.fields_iter().map(value_to_iovalue).collect::<Vec<_>>();
     fields[index] = replacement;
     if rederive {
-        let derivation = record("nixos-vm-shard-derivation-v1", vec![sequence(fields[..17].to_vec())]);
-        fields[17] = record("derivation", vec![string(canonical_hash(&derivation).expect("derivation"))]);
+        let derivation = super::shardtests::record("nixos-vm-shard-derivation-v1", vec![super::shardtests::sequence(
+            fields[..17].to_vec(),
+        )]);
+        fields[17] = super::shardtests::record("derivation", vec![super::shardtests::string(
+            canonical_hash(&derivation).expect("derivation"),
+        )]);
     }
-    record("nixos-vm-shard-run-v1", fields)
+    super::shardtests::record("nixos-vm-shard-run-v1", fields)
 }
 
 #[test]
@@ -181,19 +192,39 @@ fn vm_aggregate_admits_only_derived_shards() {
         (legacy_claimed_pass_shard(&case, false), "vm-aggregate-legacy-shard-layout:"),
         (parse_text("<vm-aggregate-fixture \"shard\">").expect("fixture"), "vm-aggregate-not-a-shard-run:"),
         (
-            forged_shard(&unavailable.value, 1, record("decision", vec![string("pass")]), false),
+            forged_shard(
+                &unavailable.value,
+                1,
+                super::shardtests::record("decision", vec![super::shardtests::string("pass")]),
+                false,
+            ),
             "vm-aggregate-shard-derivation-mismatch:",
         ),
         (
-            forged_shard(&unavailable.value, 1, record("decision", vec![string("pass")]), true),
+            forged_shard(
+                &unavailable.value,
+                1,
+                super::shardtests::record("decision", vec![super::shardtests::string("pass")]),
+                true,
+            ),
             "vm-aggregate-shard-inconsistent:",
         ),
         (
-            forged_shard(&passing.value, 10, record("transport", vec![sequence(Vec::new())]), true),
+            forged_shard(
+                &passing.value,
+                10,
+                super::shardtests::record("transport", vec![super::shardtests::sequence(Vec::new())]),
+                true,
+            ),
             "vm-aggregate-shard-inconsistent:",
         ),
         (
-            forged_shard(&passing.value, 9, record("claimed-decision", vec![string("pass")]), true),
+            forged_shard(
+                &passing.value,
+                9,
+                super::shardtests::record("claimed-decision", vec![super::shardtests::string("pass")]),
+                true,
+            ),
             "vm-aggregate-obsolete-shard-field:claimed-decision:",
         ),
     ];

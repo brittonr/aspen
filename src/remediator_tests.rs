@@ -2,9 +2,6 @@
 //! Pure remediation planning and source-scope classification tests live in
 //! `molten-runtime-policy-shell`.
 
-use crate::remediator::PlanInput;
-use crate::remediator::build_plan;
-
 type IoValue = preserves::IOValue;
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;
@@ -29,7 +26,7 @@ fn remediation_plan_captures_workspace_and_lib_metrics() {
     write_artifacts(&workspace, status_json(2), summary_text(), object_corpus_json()).expect("write workspace");
     write_artifacts(&lib, status_json(2), summary_text(), object_corpus_json()).expect("write lib");
 
-    let plan = build_plan(&PlanInput {
+    let plan = crate::remediator::build_plan(&crate::remediator::PlanInput {
         artifacts_dir: workspace,
         lib_artifacts_dir: Some(lib),
         focused_object_corpus: None,

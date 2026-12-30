@@ -8,8 +8,8 @@ fn live_lower(
 ) -> Result<LoweredNickelJob> {
     let nickel = std::env::var_os("MOLTEN_GRAPH_NICKEL").expect("select absolute pinned Nickel 1.17.0 executable");
     let limiter = std::env::var_os("MOLTEN_GRAPH_PRLIMIT").expect("select absolute Linux prlimit executable");
-    let evaluator_ref = job_evaluator_identity(FilePath::new(&nickel))?;
-    let limiter_ref = job_evaluator_identity(FilePath::new(&limiter))?;
+    let evaluator_ref = super::super::super::authoring_evaluate::job_evaluator_identity(FilePath::new(&nickel))?;
+    let limiter_ref = super::super::super::authoring_evaluate::job_evaluator_identity(FilePath::new(&limiter))?;
     lower_captured_nickel_job(CapturedNickelJobInput {
         source_name: "main",
         source,
@@ -30,9 +30,14 @@ fn captured_nickel_live_examples_execute_like_direct_graphs() {
     let source = include_str!("../../../../config/job-graphs/diamond.ncl");
     let lowered =
         live_lower(source, &[], &serde_json::json!({"values":[1,2,3,4]}), &workspace).expect("evaluate actual Nickel");
-    let direct =
-        lower_job_graph_export(&exported_fixture().to_string(), "direct", "evaluator", "limiter", &OrderedMap::new())
-            .expect("direct");
+    let direct = super::super::super::authoring_lower::lower_job_graph_export(
+        &exported_fixture().to_string(),
+        "direct",
+        "evaluator",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("direct");
     assert_eq!(lowered.dag.value, direct.dag.value);
     assert_eq!(run(&lowered.dag.value, &workspace).output_value, run(&direct.dag.value, &workspace).output_value);
     let modules = [CapturedJobModule {
@@ -50,7 +55,12 @@ fn captured_nickel_live_examples_execute_like_direct_graphs() {
     let result = run(&parameterized.dag.value, &workspace);
     let values = result.output_value.collect_sequence().expect("output");
     assert_eq!(
-        selected_output_values(&crate::codec::value_to_iovalue(&values[0]), "join", "out").expect("values"),
+        super::super::super::selected_routing::selected_output_values(
+            &crate::codec::value_to_iovalue(&values[0]),
+            "join",
+            "out"
+        )
+        .expect("values"),
         vec![
             crate::codec::u64_value(1),
             crate::codec::u64_value(2),
@@ -95,8 +105,14 @@ fn captured_nickel_live_negative_controls_fail_without_stage_effects() {
 fn captured_graph_matches_independently_authored_preserves_fixture() {
     let dto = serde_json::json!({"profile":"selected-sequence-v2", "instances":[{"id":"source","operation":"source-u64","values":[1,2]}],
         "connections":[],"outputs":["source"],"origins":[]});
-    let lowered =
-        lower_job_graph_export(&dto.to_string(), "source", "evaluator", "limiter", &OrderedMap::new()).expect("lower");
+    let lowered = super::super::super::authoring_lower::lower_job_graph_export(
+        &dto.to_string(),
+        "source",
+        "evaluator",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("lower");
     let fixture = include_str!("../../../../config/job-graphs/source.preserves.in")
         .replace("@SOURCE_SIGNATURE@", &selected_stage_signature("source-u64").expect("selected implementation"));
     let expected = crate::codec::parse_text(&fixture).expect("independent Preserves fixture");

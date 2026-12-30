@@ -5,29 +5,24 @@
 //! `RetentionPort` pin/cleanup lifecycle so forgotten ciphertext digests are
 //! refused fail-closed on sync and unpinned cluster-wide.
 
-use std::collections::BTreeMap;
-
 use molten_core::content_replication::*;
 
 use super::*;
-use crate::custody::erasure_barrier::EncryptedScopeEnvelope;
-use crate::custody::erasure_barrier::ErasureBarrierCoordinator;
-use crate::custody::erasure_barrier::ProtectedForm;
 
 /// Verify `protected_form` and enforce the active cryptographic-erasure barrier
 /// against both the transfer envelope and optional `EncryptedScopeEnvelope` metadata.
 pub fn verify_protected_form_with_barrier(
     action: &Action,
     envelope: &TransferEnvelope,
-    protected_form: &ProtectedForm,
-    coordinator: &ErasureBarrierCoordinator,
+    protected_form: &crate::custody::erasure_barrier::ProtectedForm,
+    coordinator: &crate::custody::erasure_barrier::ErasureBarrierCoordinator,
 ) -> crate::failures::Result<Option<String>> {
     // Always refuse erased ciphertext digests even when protected_form is opaque.
     coordinator.verify_digest_not_erased(&action.content_ref)?;
     coordinator.verify_digest_not_erased(&envelope.content_ref)?;
 
     match protected_form {
-        ProtectedForm::OpaqueProtected => {
+        crate::custody::erasure_barrier::ProtectedForm::OpaqueProtected => {
             if action.preserve_protected_form && !envelope.protected {
                 return Err(crate::failures::Failure::invalid_harness(
                     "content-replication protected_form stripped on transfer",
@@ -35,7 +30,7 @@ pub fn verify_protected_form_with_barrier(
             }
             Ok(None)
         }
-        ProtectedForm::EncryptedScopeEnvelope(scope_env) => {
+        crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(scope_env) => {
             if !action.preserve_protected_form || !envelope.protected {
                 return Err(crate::failures::Failure::invalid_harness(
                     "EncryptedScopeEnvelope requires preserve_protected_form=true and envelope.protected=true",
@@ -59,24 +54,25 @@ pub fn verify_protected_form_with_barrier(
 /// forgotten ciphertext digest, punctured key slot, or stale generation.
 pub struct ErasureGuardedRetentionPort<'a, P: RetentionPort> {
     inner: &'a mut P,
-    coordinator: &'a ErasureBarrierCoordinator,
-    envelopes: BTreeMap<String, ProtectedForm>,
+    coordinator: &'a crate::custody::erasure_barrier::ErasureBarrierCoordinator,
+    envelopes: std::collections::BTreeMap<String, crate::custody::erasure_barrier::ProtectedForm>,
 }
 
 impl<'a, P: RetentionPort> ErasureGuardedRetentionPort<'a, P> {
     /// Wrap `inner` with fail-closed erasure barrier enforcement.
-    pub fn new(inner: &'a mut P, coordinator: &'a ErasureBarrierCoordinator) -> Self {
+    pub fn new(inner: &'a mut P, coordinator: &'a crate::custody::erasure_barrier::ErasureBarrierCoordinator) -> Self {
         Self {
             inner,
             coordinator,
-            envelopes: BTreeMap::new(),
+            envelopes: std::collections::BTreeMap::new(),
         }
     }
 
     /// Register `EncryptedScopeEnvelope` metadata for a ciphertext `content_ref`.
-    pub fn register_envelope(&mut self, envelope: EncryptedScopeEnvelope) {
+    pub fn register_envelope(&mut self, envelope: crate::custody::erasure_barrier::EncryptedScopeEnvelope) {
         let digest = envelope.ciphertext_digest.clone();
-        self.envelopes.insert(digest, ProtectedForm::EncryptedScopeEnvelope(envelope));
+        self.envelopes
+            .insert(digest, crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(envelope));
     }
 }
 
@@ -84,7 +80,9 @@ impl<P: RetentionPort> RetentionPort for ErasureGuardedRetentionPort<'_, P> {
     fn acquire_pin(&mut self, action: &Action) -> crate::failures::Result<PinObservation> {
         // Refuse pinning any forgotten ciphertext digest before transfer even begins.
         self.coordinator.verify_digest_not_erased(&action.content_ref)?;
-        if let Some(ProtectedForm::EncryptedScopeEnvelope(env)) = self.envelopes.get(&action.content_ref) {
+        if let Some(crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(env)) =
+            self.envelopes.get(&action.content_ref)
+        {
             self.coordinator.verify_envelope(env)?;
         }
         self.inner.acquire_pin(action)
@@ -95,7 +93,11 @@ impl<P: RetentionPort> RetentionPort for ErasureGuardedRetentionPort<'_, P> {
         action: &Action,
         envelope: &TransferEnvelope,
     ) -> crate::failures::Result<Option<String>> {
-        let form = self.envelopes.get(&envelope.content_ref).cloned().unwrap_or(ProtectedForm::OpaqueProtected);
+        let form = self
+            .envelopes
+            .get(&envelope.content_ref)
+            .cloned()
+            .unwrap_or(crate::custody::erasure_barrier::ProtectedForm::OpaqueProtected);
         verify_protected_form_with_barrier(action, envelope, &form, self.coordinator)
     }
 

@@ -43,7 +43,7 @@ pub struct ControlHistory {
 /// Read the node's control history without writing to the state root.
 // r[impl molten.outside_in.observation]
 pub fn control_history_local(input: &ControlHistoryInput<'_>) -> crate::failures::Result<ControlHistory> {
-    super::super::storage::validate_state_root(input.state_root)?;
+    super::super::state::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     control_history_with_root(&root)
 }
@@ -51,7 +51,7 @@ pub fn control_history_local(input: &ControlHistoryInput<'_>) -> crate::failures
 pub fn control_history_with_root(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<ControlHistory> {
     let mut deliveries = history_deliveries(root)?;
     deliveries.sort();
-    let mut pending_request_refs = super::super::leases::pending_control_requests(root)?
+    let mut pending_request_refs = super::super::state::leases::pending_control_requests(root)?
         .into_iter()
         .map(|pending| pending_request_ref(root, &pending))
         .collect::<crate::failures::Result<Vec<_>>>()?;
@@ -67,7 +67,7 @@ pub fn control_history_with_root(root: &crate::node_state::DirectoryRoot) -> cra
 
 fn pending_request_ref(
     root: &crate::node_state::DirectoryRoot,
-    pending: &super::super::leases::PendingControlRequest,
+    pending: &super::super::state::leases::PendingControlRequest,
 ) -> crate::failures::Result<String> {
     let bytes = root.control_inbox()?.read_entry(&pending.entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
     crate::codec::canonical_hash(&history_value(bytes, "node control inbox request")?)
@@ -75,7 +75,8 @@ fn pending_request_ref(
 
 fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Vec<ControlHistoryDelivery>> {
     let receipts_path =
-        super::super::storage::fixed_node_path(super::super::settings::CONTROL_INGRESS_DIR)?.join("receipts")?;
+        super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
+            .join("receipts")?;
     if !root.try_exists(&receipts_path)? {
         return Ok(Vec::new());
     }
@@ -84,7 +85,7 @@ fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::failure
         .iter()
         .map(|entry| {
             let bytes = receipts.read_entry(entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-            let receipt = super::super::receipts::parse_control_ingress_receipt(&history_value(
+            let receipt = super::super::records::receipts::parse_control_ingress_receipt(&history_value(
                 bytes,
                 "node control ingress receipt",
             )?)?;

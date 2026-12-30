@@ -1,7 +1,6 @@
 use super::*;
 #[path = "reference/interpreter.rs"]
 mod interpreter;
-use self::interpreter::interpret;
 
 #[test]
 fn reference_interpreter_agrees_with_real_execution_and_rejections() {
@@ -10,14 +9,23 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
     let workspace = crate::test_support::ProcessWorkspace::new("selected_oracle").expect("workspace");
     for source in [vec![], vec![0], vec![1, 2, 3, 4], vec![7, 8, 9]] {
         export["instances"][0]["values"] = serde_json::json!(source);
-        let expected = interpret(&export).expect("oracle");
-        let actual =
-            lower_job_graph_export(&export.to_string(), "captured", "evaluator", "limiter", &OrderedMap::new())
-                .expect("lower");
+        let expected = self::interpreter::interpret(&export).expect("oracle");
+        let actual = super::super::authoring_lower::lower_job_graph_export(
+            &export.to_string(),
+            "captured",
+            "evaluator",
+            "limiter",
+            &OrderedMap::new(),
+        )
+        .expect("lower");
         let result = run(&actual.dag.value, &workspace);
         let result_values = result.output_value.collect_sequence().expect("result");
-        let observed =
-            selected_output_values(&crate::codec::value_to_iovalue(&result_values[0]), "join", "out").expect("routed");
+        let observed = super::super::selected_routing::selected_output_values(
+            &crate::codec::value_to_iovalue(&result_values[0]),
+            "join",
+            "out",
+        )
+        .expect("routed");
         let expected: Vec<_> =
             expected[&("join".into(), "out".into())].iter().copied().map(crate::codec::u64_value).collect();
         assert_eq!(observed, expected);
@@ -37,9 +45,16 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
                 bad["connections"].as_array_mut().expect("edges").push(duplicate);
             }
         }
-        assert!(interpret(&bad).is_err(), "oracle {change}");
+        assert!(self::interpreter::interpret(&bad).is_err(), "oracle {change}");
         assert!(
-            lower_job_graph_export(&bad.to_string(), "captured", "evaluator", "limiter", &OrderedMap::new()).is_err(),
+            super::super::authoring_lower::lower_job_graph_export(
+                &bad.to_string(),
+                "captured",
+                "evaluator",
+                "limiter",
+                &OrderedMap::new()
+            )
+            .is_err(),
             "native {change}"
         );
     }
@@ -52,9 +67,15 @@ fn reference_and_runtime_agree_on_overflow_failure() {
         {"id":"sum","operation":"sum-u64","values":[]}],
         "connections":[{"from":{"instance":"source","port":"out"},"to":{"instance":"sum","port":"in"}}],
         "outputs":["sum"],"origins":[]});
-    assert_eq!(interpret(&dto).expect_err("oracle overflow"), "overflow");
-    let graph = lower_job_graph_export(&dto.to_string(), "source", "evaluator", "limiter", &OrderedMap::new())
-        .expect("admitted");
+    assert_eq!(self::interpreter::interpret(&dto).expect_err("oracle overflow"), "overflow");
+    let graph = super::super::authoring_lower::lower_job_graph_export(
+        &dto.to_string(),
+        "source",
+        "evaluator",
+        "limiter",
+        &OrderedMap::new(),
+    )
+    .expect("admitted");
     let workspace = crate::test_support::ProcessWorkspace::new("selected_overflow").expect("workspace");
     let result = run_job_dag(&graph.dag, &JobRunOptions {
         registry_root: &workspace.join("registry"),

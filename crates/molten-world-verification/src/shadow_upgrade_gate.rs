@@ -12,11 +12,6 @@
 //! [`ShadowUpgradeGateError`] and ZERO mutation to [`ActiveWorldSnapshot`]. Post-promotion SLO
 //! regression triggers deterministic atomic rollback to the retained pre-upgrade snapshot.
 
-use std::fmt;
-
-use molten_preserves_shell::CanonicalPreservesRecord;
-use preserves::IOValue;
-
 /// Canonical schema identifier for Wave 9 shadow live-upgrade verification receipts.
 pub const SHADOW_UPGRADE_GATE_SCHEMA_V1: &str = "aspen.shadow-live-upgrade-gate.v1";
 
@@ -86,8 +81,8 @@ pub enum ShadowUpgradeGateError {
     NoRollbackSnapshotAvailable,
 }
 
-impl fmt::Display for ShadowUpgradeGateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ShadowUpgradeGateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedSchema { schema } => write!(f, "unsupported shadow upgrade gate schema '{schema}'"),
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
@@ -251,7 +246,7 @@ pub struct ShadowUpgradeGateReceipt {
     pub world_verification_digest: String,
     pub reliability_slo_digest: String,
     pub receipt_digest: String,
-    pub canonical_record: CanonicalPreservesRecord,
+    pub canonical_record: molten_preserves_shell::CanonicalPreservesRecord,
 }
 
 /// Coordinator owning the active world head, rollback snapshot, and bounded canonical receipt log.
@@ -542,9 +537,9 @@ fn seal_gate_receipt(input: GateReceiptInput<'_>) -> Result<ShadowUpgradeGateRec
         world_verification_digest: input.world_verification_digest.to_string(),
         reliability_slo_digest: input.reliability_slo_digest.to_string(),
         receipt_digest: String::new(),
-        canonical_record: CanonicalPreservesRecord {
+        canonical_record: molten_preserves_shell::CanonicalPreservesRecord {
             record_ref: String::new(),
-            value: IOValue::symbol("pending"),
+            value: preserves::IOValue::symbol("pending"),
             bytes: Vec::new(),
         },
     };
@@ -573,14 +568,14 @@ fn compute_receipt_digest(receipt: &ShadowUpgradeGateReceipt) -> String {
 
 fn encode_canonical_record(
     receipt: &ShadowUpgradeGateReceipt,
-) -> Result<CanonicalPreservesRecord, ShadowUpgradeGateError> {
+) -> Result<molten_preserves_shell::CanonicalPreservesRecord, ShadowUpgradeGateError> {
     let value = molten_preserves_shell::record(SHADOW_UPGRADE_GATE_RECORD, vec![
         field("schema", molten_preserves_shell::string(&receipt.schema)),
         field("action", molten_preserves_shell::string(&receipt.action)),
         field("world-id", molten_preserves_shell::string(&receipt.world_id)),
         field("service-id", molten_preserves_shell::string(&receipt.service_id)),
-        field("from-generation", IOValue::new(receipt.from_generation)),
-        field("to-generation", IOValue::new(receipt.to_generation)),
+        field("from-generation", preserves::IOValue::new(receipt.from_generation)),
+        field("to-generation", preserves::IOValue::new(receipt.to_generation)),
         field("from-prolly-root-digest", molten_preserves_shell::string(&receipt.from_prolly_root_digest)),
         field("to-prolly-root-digest", molten_preserves_shell::string(&receipt.to_prolly_root_digest)),
         field("extent-receipt-digest", molten_preserves_shell::string(&receipt.extent_receipt_digest)),
@@ -604,7 +599,7 @@ fn encode_canonical_record(
     })
 }
 
-fn field(name: &'static str, value: IOValue) -> IOValue {
+fn field(name: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(name, vec![value])
 }
 
@@ -614,9 +609,9 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
 }
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowUpgradeGateError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(ShadowUpgradeGateError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -626,10 +621,10 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowUpgrade
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowUpgradeGateError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(ShadowUpgradeGateError::InvalidIdentifier {
             field,
             value: value.to_string(),

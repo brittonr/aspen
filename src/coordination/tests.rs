@@ -157,9 +157,6 @@ fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
 mod clock;
 mod primitives;
 
-use self::basics::*;
-use self::clock::fencing;
-use self::fencing::*;
-use self::primitives::basics;
-use self::primitives::properties;
-use self::properties::*;
+use self::clock::fencing::*;
+use self::primitives::basics::*;
+use self::primitives::properties::*;

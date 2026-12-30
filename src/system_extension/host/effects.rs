@@ -25,14 +25,14 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             &callback_receipt.approved_effects,
         );
         if !effect_issues.is_empty() {
-            return Err(validation_error("effect routing", &effect_issues));
+            return Err(super::recovery::validation_error("effect routing", &effect_issues));
         }
         self.ensure_evidence_capacity(callback_receipt.approved_effects.len())?;
-        self.usage = effect_request_count(callback_receipt.approved_effects.len())
+        self.usage = super::effects::effect_request_count(callback_receipt.approved_effects.len())
             .and_then(|effect_count| {
                 super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
             })
-            .map_err(|issues| validation_error("effect routing resources", &issues))?;
+            .map_err(|issues| super::recovery::validation_error("effect routing resources", &issues))?;
 
         let routing_result = (|| {
             let mut completions = Vec::with_capacity(callback_receipt.approved_effects.len());
@@ -53,15 +53,20 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                     ))
                 })?;
                 let output = port.route(binding, effect).map_err(crate::failures::Failure::from)?;
-                let completion = super::effect_completion(&callback_receipt.receipt_ref, binding, effect, &output)?;
+                let completion = super::canonical::receipts::effect_completion(
+                    &callback_receipt.receipt_ref,
+                    binding,
+                    effect,
+                    &output,
+                )?;
                 self.record_evidence(Evidence::EffectCompletion(completion.clone()))?;
                 completions.push(completion);
             }
             Ok(completions)
         })();
-        self.usage = effect_request_count(callback_receipt.approved_effects.len())
+        self.usage = super::effects::effect_request_count(callback_receipt.approved_effects.len())
             .and_then(|effect_count| super::release_effect_requests(self.usage, effect_count))
-            .map_err(|issues| validation_error("effect routing resource release", &issues))?;
+            .map_err(|issues| super::recovery::validation_error("effect routing resource release", &issues))?;
         routing_result
     }
 
@@ -181,7 +186,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     // r[impl molten.system_extension.operator_readback]
     pub fn operator_status(&self) -> crate::failures::Result<super::OperatorStatusRecord> {
         let port_binding_refs = self.admitted.all_binding_refs().map(str::to_string).collect();
-        super::operator_status(super::OperatorStatus {
+        super::canonical::readback::operator_status(super::OperatorStatus {
             extension_id: self.admitted.manifest().extension_id.clone(),
             service_id: self.admitted.manifest().service_id.clone(),
             manifest_ref: self.admitted.manifest_ref().to_string(),

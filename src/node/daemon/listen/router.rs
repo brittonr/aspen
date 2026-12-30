@@ -172,9 +172,9 @@ impl ContinuousDaemonRouter {
                 "continuous daemon router requires at least one mounted implemented protocol",
             ));
         }
-        let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+        let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
             state_root,
-            &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+            &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
         )?)?;
         let secret_key = super::endpoints::stable_live_endpoint_secret(state_root, &identity)?;
         let bind_addr = match bind_addr {
@@ -257,7 +257,7 @@ pub async fn bind_continuous_daemon_router(
     bind_addr: Option<std::net::SocketAddr>,
     config: ContinuousRouterConfig,
 ) -> crate::failures::Result<ContinuousDaemonRouter> {
-    super::super::storage::validate_state_root(state_root)?;
+    super::super::state::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(state_root)?;
     ContinuousDaemonRouter::bind_with_root(&root, bind_addr, config).await
 }

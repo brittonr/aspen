@@ -1,8 +1,8 @@
 //! Service shutdown drain, finish, and lock removal.
 
 pub(in super::super) fn note_shutdown_drain(
-    input: super::super::serving::ShutdownDrainInput<'_>,
-) -> crate::failures::Result<super::super::serving::ShutdownDrain> {
+    input: super::super::service::serving::ShutdownDrainInput<'_>,
+) -> crate::failures::Result<super::super::service::serving::ShutdownDrain> {
     let mut run = input.run;
     let mut supervisor_receipt_refs = input.supervisor_receipt_refs;
     if let Some(policy) = input.policy
@@ -17,9 +17,9 @@ pub(in super::super) fn note_shutdown_drain(
             run.diagnostics.push(diagnostic.clone());
             shutdown_diagnostics.push(diagnostic);
         }
-        let receipt_ref = super::super::writers::write_supervisor_receipt(
+        let receipt_ref = super::super::state::writers::write_supervisor_receipt(
             input.state_root,
-            &super::super::services::SupervisorReceiptValueInput {
+            &super::super::stamping::services::SupervisorReceiptValueInput {
                 decision: if shutdown_diagnostics.is_empty() {
                     "pass"
                 } else {
@@ -35,24 +35,24 @@ pub(in super::super) fn note_shutdown_drain(
         )?;
         supervisor_receipt_refs.push(receipt_ref);
     }
-    Ok(super::super::serving::ShutdownDrain {
+    Ok(super::super::service::serving::ShutdownDrain {
         run,
         supervisor_receipt_refs,
     })
 }
 
 pub(in super::super) fn finish_service_run(
-    input: super::super::serving::FinishServiceInput<'_>,
-) -> crate::failures::Result<super::super::outcomes::ControlServe> {
+    input: super::super::service::serving::FinishServiceInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
     // An orderly stop at the stop marker is recorded as a diagnostic but is not a denial.
     let is_denied = input
         .run
         .diagnostics
         .iter()
-        .any(|diagnostic| diagnostic != super::super::ticking::STOP_MARKER_OBSERVED);
+        .any(|diagnostic| diagnostic != super::super::service::ticking::STOP_MARKER_OBSERVED);
     let decision = if is_denied { "deny" } else { "pass" };
-    let receipt_value =
-        super::super::services::service_run_receipt_value(&super::super::services::ServiceRunReceiptValueInput {
+    let receipt_value = super::super::stamping::services::service_run_receipt_value(
+        &super::super::stamping::services::ServiceRunReceiptValueInput {
             decision,
             startup_receipt_ref: input.startup_receipt_ref,
             service_lock_ref: Some(input.service_lock_ref),
@@ -69,15 +69,16 @@ pub(in super::super) fn finish_service_run(
             supervisor_policy_ref: input.supervisor_policy_ref,
             supervisor_receipt_refs: &input.supervisor_receipt_refs,
             diagnostics: &input.run.diagnostics,
-        })?;
+        },
+    )?;
     let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::publish_preserves(
+    super::super::state::storage::publish_preserves(
         input.state_root,
-        &super::super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
+        &super::super::state::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,
     )?;
-    super::super::storage::import_artifact(input.state_root, &receipt_value)?;
-    Ok(super::super::outcomes::ControlServe {
+    super::super::state::storage::import_artifact(input.state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,
         service_lock_ref: Some(input.service_lock_ref.to_string()),
@@ -95,22 +96,22 @@ pub(in super::super) fn finish_service_run(
 
 pub(in super::super) fn denied_duplicate_service_run(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::super::requests::ControlServeInput<'_>,
+    input: &super::super::vocabulary::requests::ControlServeInput<'_>,
     startup: &crate::kernel::NodeStartupReceipt,
-    supervisor_policy: Option<&super::super::outcomes::ControlSupervisorPolicy>,
+    supervisor_policy: Option<&super::super::vocabulary::outcomes::ControlSupervisorPolicy>,
     inherited_supervisor_receipt_refs: &[String],
-) -> crate::failures::Result<super::super::outcomes::ControlServe> {
-    let lock_value = super::super::storage::read_preserves(
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
+    let lock_value = super::super::state::storage::read_preserves(
         state_root,
-        &crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)?,
     )?;
     let service_lock_ref = crate::codec::canonical_hash(&lock_value)?;
     let diagnostics = vec!["node control service runner already active".to_string()];
     let mut supervisor_receipt_refs = inherited_supervisor_receipt_refs.to_vec();
     if let Some(policy) = supervisor_policy {
-        let receipt_ref = super::super::writers::write_supervisor_receipt(
+        let receipt_ref = super::super::state::writers::write_supervisor_receipt(
             state_root,
-            &super::super::services::SupervisorReceiptValueInput {
+            &super::super::stamping::services::SupervisorReceiptValueInput {
                 decision: "deny",
                 operation: "duplicate-runner-deny",
                 startup_receipt_ref: &startup.receipt_ref,
@@ -122,8 +123,8 @@ pub(in super::super) fn denied_duplicate_service_run(
         )?;
         supervisor_receipt_refs.push(receipt_ref);
     }
-    let receipt_value =
-        super::super::services::service_run_receipt_value(&super::super::services::ServiceRunReceiptValueInput {
+    let receipt_value = super::super::stamping::services::service_run_receipt_value(
+        &super::super::stamping::services::ServiceRunReceiptValueInput {
             decision: "deny",
             startup_receipt_ref: &startup.receipt_ref,
             service_lock_ref: Some(&service_lock_ref),
@@ -140,15 +141,16 @@ pub(in super::super) fn denied_duplicate_service_run(
             supervisor_policy_ref: supervisor_policy.map(|policy| policy.policy_ref.as_str()),
             supervisor_receipt_refs: &supervisor_receipt_refs,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::publish_preserves(
+    super::super::state::storage::publish_preserves(
         state_root,
-        &super::super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
+        &super::super::state::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,
     )?;
-    super::super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::super::outcomes::ControlServe {
+    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::vocabulary::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,
         service_lock_ref: Some(service_lock_ref),
@@ -168,11 +170,11 @@ pub(in super::super) fn remove_service_lock(
     state_root: &crate::node_state::DirectoryRoot,
     service_lock_ref: &str,
 ) -> crate::failures::Result<()> {
-    let path = crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?;
+    let path = crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !state_root.try_exists(&path)? {
         return Ok(());
     }
-    let current_ref = crate::codec::canonical_hash(&super::super::storage::read_preserves(state_root, &path)?)?;
+    let current_ref = crate::codec::canonical_hash(&super::super::state::storage::read_preserves(state_root, &path)?)?;
     if current_ref != service_lock_ref {
         return Err(crate::failures::Failure::invalid_harness("node control service lock changed during serve"));
     }
@@ -183,10 +185,10 @@ pub(in super::super) fn ingress_receipt_decision(value: &preserves::IOValue) -> 
     let fields = value
         .collect_simple_record("node-control-ingress-receipt-v1", Some(15))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-ingress-receipt-v1 ...>"))?;
-    super::super::guards::require_schema(
+    super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
         "node control ingress receipt",
     )?;
-    super::super::fields::record_string(&fields[1], "decision")
+    super::super::records::fields::record_string(&fields[1], "decision")
 }

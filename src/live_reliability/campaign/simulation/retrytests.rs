@@ -48,8 +48,9 @@ impl super::super::ports::Client for Lossy<'_> {
 
 /// The test cohort admitting three attempts per operation.
 fn retrying(timeout_ms: u64) -> super::super::config::Admitted {
-    let fault = super::super::testsupport::fault(Mechanism::NoFault, 10_000);
-    let mut config = super::super::testsupport::config(super::super::drivertests::workload(fault));
+    let fault = super::super::admission::testsupport::fault(Mechanism::NoFault, 10_000);
+    let mut config =
+        super::super::admission::testsupport::config(super::super::execution::drivertests::workload(fault));
     config.profile.evidence.max_attempts_per_operation = 3;
     config.profile.recovery.timeout_ms = timeout_ms;
     super::super::config::admit(config).expect("admitted campaign config")
@@ -75,7 +76,7 @@ fn retried(
     client: &dyn super::super::ports::Client,
     operation: &crate::live_reliability::generator::PlannedOperation,
 ) -> Vec<super::super::recorder::Attempt> {
-    let checker = super::super::testsupport::ValidChecker;
+    let checker = super::super::admission::testsupport::ValidChecker;
     let ports = super::super::ports::Bindings {
         remote: cohort,
         client,
@@ -87,7 +88,7 @@ fn retried(
 }
 
 fn serving(admitted: &super::super::config::Admitted) -> super::super::simulated::Cohort {
-    super::super::simulated::Cohort::new(&admitted.config, Some(super::super::testsupport::readiness_hook()))
+    super::super::simulated::Cohort::new(&admitted.config, Some(super::super::admission::testsupport::readiness_hook()))
 }
 
 fn outcomes(attempts: &[super::super::recorder::Attempt]) -> Vec<(u32, PublicOutcome)> {
@@ -109,10 +110,12 @@ fn an_uncertain_read_answered_on_its_third_attempt_records_a_linked_retry_chain(
     let ordinals: Vec<(u32, PublicOutcome)> = outcomes(&attempts);
     assert_eq!(ordinals[..2], [(0, PublicOutcome::Timeout), (1, PublicOutcome::Timeout)]);
     assert!(matches!(ordinals[2], (2, PublicOutcome::Acknowledged(Some(_)))), "{ordinals:?}");
-    let cohort =
-        super::super::simulated::Cohort::new(&admitted.config, Some(super::super::testsupport::readiness_hook()));
+    let cohort = super::super::simulated::Cohort::new(
+        &admitted.config,
+        Some(super::super::admission::testsupport::readiness_hook()),
+    );
     let lossy = Lossy::new(&cohort, &read.id, 2);
-    let (outcome, _) = super::super::drivertests::drive_with(&admitted, &cohort, &lossy);
+    let (outcome, _) = super::super::execution::drivertests::drive_with(&admitted, &cohort, &lossy);
     let outcome = outcome.expect("driver completes");
     assert_eq!(outcome.issues, Vec::<String>::new(), "the history validates");
     let chain: Vec<(serde_json::Value, serde_json::Value)> = events(&outcome)
@@ -126,7 +129,7 @@ fn an_uncertain_read_answered_on_its_third_attempt_records_a_linked_retry_chain(
         (attempt(1), attempt(0)),
         (attempt(2), attempt(1))
     ]);
-    let receipt = super::super::drivertests::import(&admitted, &outcome).expect("imported campaign");
+    let receipt = super::super::execution::drivertests::import(&admitted, &outcome).expect("imported campaign");
     assert_eq!(receipt.status, "bounded-valid");
 }
 
@@ -183,13 +186,14 @@ fn deployed(mechanism: Mechanism) -> super::super::config::Admitted {
         stable_membership_ms: 500,
         final_read_deadline_ms: 30_000,
     };
-    let mut config = super::super::testsupport::config(super::super::drivertests::workload(fault));
+    let mut config =
+        super::super::admission::testsupport::config(super::super::execution::drivertests::workload(fault));
     config.profile = serde_json::from_value(serde_json::json!({"schema":"molten.live-register-profile.v1",
         "group":"live-register-group","service":"service-registry","keys":["live-register"],"initial_value":null,
-        "values":[1,2,3],"generator_ref":super::super::testsupport::reference("generator"),
-        "adapter_ref":super::super::testsupport::reference("adapter"),"model_ref":super::super::testsupport::reference("model"),
-        "outcome_ref":super::super::testsupport::reference("outcome"),"seed":29,"read_weight":1,"write_weight":1,
-        "clients":["client-a","client-b"],"endpoints":super::super::testsupport::endpoints(),"concurrency":2,
+        "values":[1,2,3],"generator_ref":super::super::admission::testsupport::reference("generator"),
+        "adapter_ref":super::super::admission::testsupport::reference("adapter"),"model_ref":super::super::admission::testsupport::reference("model"),
+        "outcome_ref":super::super::admission::testsupport::reference("outcome"),"seed":29,"read_weight":1,"write_weight":1,
+        "clients":["client-a","client-b"],"endpoints":super::super::admission::testsupport::endpoints(),"concurrency":2,
         "operations":32,"control_operations":8,"consistency_model":"register",
         "recovery":{"timeout_ms":30_000,"stable_membership_observations":3,"require_all_endpoint_reads":true},
         "evidence":{"max_attempts_per_operation":3,"max_events":256,"max_uncertain":16,"max_bytes":8_388_608,
@@ -211,8 +215,8 @@ fn deployed(mechanism: Mechanism) -> super::super::config::Admitted {
 fn uncertain_after(mechanism: Mechanism, down: &[String]) -> usize {
     let admitted = deployed(mechanism);
     let cohort = serving(&admitted);
-    let leader = super::super::testsupport::node("172.16.0.10");
-    let checker = super::super::testsupport::ValidChecker;
+    let leader = super::super::admission::testsupport::node("172.16.0.10");
+    let checker = super::super::admission::testsupport::ValidChecker;
     let ports = super::super::ports::Bindings {
         remote: &cohort,
         client: &cohort,
@@ -221,7 +225,7 @@ fn uncertain_after(mechanism: Mechanism, down: &[String]) -> usize {
     };
     let agreed = super::super::verify::agreement(&super::super::effects::Session::new(&admitted, ports));
     assert_eq!(agreed.map(|agreed| agreed.leader), Some(leader), "the fault takes the leader down");
-    let (outcome, _) = super::super::drivertests::drive_with(&admitted, &cohort, &cohort);
+    let (outcome, _) = super::super::execution::drivertests::drive_with(&admitted, &cohort, &cohort);
     let outcome = outcome.expect("driver completes");
     let events = events(&outcome);
     let plan = crate::live_reliability::generator::generate(&admitted.profile).expect("plan");
@@ -239,7 +243,7 @@ fn uncertain_after(mechanism: Mechanism, down: &[String]) -> usize {
     assert_eq!(followers, Vec::<&String>::new(), "uncertain outcomes on members that stayed up");
     assert_eq!(outcome.issues, Vec::<String>::new(), "within max_uncertain = 16 and every other bound");
     assert!(events.iter().any(|event| event["kind"] == "invoke" && !event["retry_of_attempt"].is_null()));
-    let receipt = super::super::drivertests::import(&admitted, &outcome).expect("imported campaign");
+    let receipt = super::super::execution::drivertests::import(&admitted, &outcome).expect("imported campaign");
     assert_eq!(receipt.status, "bounded-valid");
     uncertain.len()
 }
@@ -248,7 +252,7 @@ fn uncertain_after(mechanism: Mechanism, down: &[String]) -> usize {
 // r[verify molten.consensus.reliability_pre_effect_routing]
 #[test]
 fn r2_shaped_leader_kill_and_majority_stop_stay_within_the_deployed_uncertainty_bound() {
-    let [a, b] = [0, 1].map(|index| super::super::testsupport::endpoints()[index].clone());
+    let [a, b] = [0, 1].map(|index| super::super::admission::testsupport::endpoints()[index].clone());
     let restart = uncertain_after(
         Mechanism::ProcessRestart {
             endpoint: a.clone(),

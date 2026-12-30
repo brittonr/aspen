@@ -15,22 +15,22 @@ pub fn sync_missing_chunks_with_roots(
     dest_root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<crate::blocks::ChunkSync> {
-    crate::blocks::layout::ensure_dirs(dest_root)?;
+    crate::blocks::tree::layout::ensure_dirs(dest_root)?;
     let manifest = crate::blocks::read_manifest_with_root(source_root, manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
-    crate::blocks::registry::deny_unsupported_transform(dest_root, "remote-sync", &manifest, &chunk_refs)?;
+    crate::blocks::tree::registry::deny_unsupported_transform(dest_root, "remote-sync", &manifest, &chunk_refs)?;
     copy_manifest(source_root, dest_root, manifest_ref)?;
 
-    let chunk_size = crate::blocks::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
+    let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
     let scan = scan_refs(dest_root, &manifest, chunk_size)?;
-    crate::blocks::registry::update::index_set_partial_fetch(
+    crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
         &manifest.manifest_ref,
         "in-progress",
         &scan.missing_before,
         &[],
     )?;
-    crate::blocks::registry::update::index_set_manifest_chunk_availability(
+    crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         dest_root,
         &manifest,
         &scan.already_available,
@@ -48,14 +48,14 @@ pub fn sync_missing_chunks_with_roots(
     crate::blocks::verify_manifest_with_root(dest_root, manifest_ref)?;
     let receipt_value = sync_receipt(&manifest.manifest_ref, &scan.missing_before, &fetched_chunks);
     let available_after = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
-    crate::blocks::registry::update::index_set_manifest_chunk_availability(
+    crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         dest_root,
         &manifest,
         &available_after,
         &[],
         Some(&receipt_value),
     )?;
-    crate::blocks::registry::update::index_set_partial_fetch(
+    crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
         &manifest.manifest_ref,
         "complete",
@@ -77,12 +77,12 @@ fn copy_manifest(
     dest_root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<()> {
-    let manifest_bytes = source_root.root().read(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
-    crate::blocks::layout::write_immutable_bytes(
-        &crate::blocks::layout::ImmutableWrite {
+    let manifest_bytes = source_root.root().read(&crate::blocks::tree::layout::manifest_path(manifest_ref)?)?;
+    crate::blocks::tree::layout::write_immutable_bytes(
+        &crate::blocks::tree::layout::ImmutableWrite {
             root: dest_root,
             receipt_root: dest_root,
-            path: &crate::blocks::layout::manifest_path(manifest_ref)?,
+            path: &crate::blocks::tree::layout::manifest_path(manifest_ref)?,
             bytes: &manifest_bytes,
             expected_ref: manifest_ref,
         },
@@ -92,7 +92,7 @@ fn copy_manifest(
 }
 
 fn sync_receipt(manifest_ref: &str, missing_before: &[String], fetched_chunks: &[String]) -> preserves::IOValue {
-    crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+    crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
         operation: "remote-sync",
         decision: "pass",
         manifest_ref: Some(manifest_ref),
@@ -105,8 +105,10 @@ fn sync_receipt(manifest_ref: &str, missing_before: &[String], fetched_chunks: &
             ("streaming-chunk-verification", "pass"),
         ],
         details: vec![
-            crate::codec::record("missing-before", vec![crate::blocks::wire::encode::string_sequence(missing_before)]),
-            crate::codec::record("fetched", vec![crate::blocks::wire::encode::string_sequence(fetched_chunks)]),
+            crate::codec::record("missing-before", vec![crate::blocks::tree::wire::encode::string_sequence(
+                missing_before,
+            )]),
+            crate::codec::record("fetched", vec![crate::blocks::tree::wire::encode::string_sequence(fetched_chunks)]),
         ],
     })
 }
@@ -124,19 +126,19 @@ fn scan_refs(
     let mut missing_before = Vec::new();
     let mut already_available = Vec::new();
     for chunk in &manifest.chunks {
-        if !crate::blocks::layout::needs_chunk_copy(dest_root, chunk)? {
+        if !crate::blocks::tree::layout::needs_chunk_copy(dest_root, chunk)? {
             crate::blocks::read_verified_chunk(dest_root, chunk, chunk_size)?;
             crate::bounded::push(
                 &mut already_available,
                 chunk.chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store already available chunks",
             )?;
         } else {
             crate::bounded::push(
                 &mut missing_before,
                 chunk.chunk_ref.clone(),
-                crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
                 "chunk store missing-before chunks",
             )?;
         }
@@ -167,10 +169,10 @@ fn copy_refs(input: CopyInput<'_>) -> crate::failures::Result<Vec<String>> {
         crate::bounded::push(
             &mut fetched_chunks,
             chunk.chunk_ref.clone(),
-            crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
+            crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store fetched chunks",
         )?;
-        crate::blocks::registry::update::index_set_partial_fetch(
+        crate::blocks::tree::registry::update::index_set_partial_fetch(
             input.dest_root,
             &input.manifest.manifest_ref,
             "in-progress",
@@ -189,16 +191,16 @@ pub(super) fn store_fetched_chunk(
     bytes: &[u8],
     chunk_size: usize,
 ) -> crate::failures::Result<()> {
-    let path = crate::blocks::layout::chunk_path(&chunk.chunk_ref)?;
-    let write = crate::blocks::layout::ImmutableWrite {
+    let path = crate::blocks::tree::layout::chunk_path(&chunk.chunk_ref)?;
+    let write = crate::blocks::tree::layout::ImmutableWrite {
         root: dest_root,
         receipt_root: dest_root,
         path: &path,
         bytes,
         expected_ref: &chunk.chunk_ref,
     };
-    crate::blocks::layout::store_member(&write, |existing| {
-        crate::blocks::integrity::verify_existing_chunk(existing, &chunk.chunk_ref, chunk.length, chunk_size)
+    crate::blocks::tree::layout::store_member(&write, |existing| {
+        crate::blocks::tree::integrity::verify_existing_chunk(existing, &chunk.chunk_ref, chunk.length, chunk_size)
     })?;
     Ok(())
 }

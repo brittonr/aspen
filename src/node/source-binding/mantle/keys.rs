@@ -1,16 +1,5 @@
 //! Operator Ed25519 key generation, parsing, canonical signing messages, and pinned allowlists.
 
-use super::types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
-use super::types::MANTLE_TRUST_SCHEMA;
-use super::types::MAX_TRUSTED_PUBKEYS;
-use super::types::TRUSTED_PUBKEYS_MAX_BYTES;
-use super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
-use super::types::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
-use super::types::TrustedSourceGatePubkeysFile;
-use super::validate::decode_ed25519_verifying_key;
-use super::validate::open_regular_directory;
-use super::validate::validate_clean_absolute_file_path;
-
 pub(super) struct PinnedEd25519Allowlist {
     keys: std::collections::BTreeMap<String, ed25519_dalek::VerifyingKey>,
 }
@@ -22,14 +11,15 @@ impl PinnedEd25519Allowlist {
                 "mantle source trust requires a non-empty pinned ed25519 public-key allowlist",
             ));
         }
-        if keys.len() > MAX_TRUSTED_PUBKEYS {
+        if keys.len() > super::types::MAX_TRUSTED_PUBKEYS {
             return Err(super::super::invalid(format!(
-                "mantle source trust pinned allowlist exceeds maximum of {MAX_TRUSTED_PUBKEYS} keys"
+                "mantle source trust pinned allowlist exceeds maximum of {} keys",
+                super::types::MAX_TRUSTED_PUBKEYS
             )));
         }
         let mut map = std::collections::BTreeMap::new();
         for key_hex in keys {
-            let verifying_key = decode_ed25519_verifying_key(key_hex, "trusted_ed25519_public_keys")?;
+            let verifying_key = super::validate::decode_ed25519_verifying_key(key_hex, "trusted_ed25519_public_keys")?;
             if map.insert(key_hex.clone(), verifying_key).is_some() {
                 return Err(super::super::invalid(format!(
                     "mantle source trust pinned allowlist contains duplicate key {key_hex}"
@@ -57,7 +47,8 @@ pub fn canonical_signing_message(
     fleet_tcb_pins_blake3: &str,
 ) -> String {
     format!(
-        "{MANTLE_TRUST_SCHEMA}\0{host}\0{molten_bin_path}\0{molten_bin_blake3}\0{fleet_tcb_ca_dir}\0{fleet_tcb_pins_blake3}"
+        "{}\0{host}\0{molten_bin_path}\0{molten_bin_blake3}\0{fleet_tcb_ca_dir}\0{fleet_tcb_pins_blake3}",
+        super::types::MANTLE_TRUST_SCHEMA
     )
 }
 
@@ -119,26 +110,33 @@ pub fn parse_ed25519_seed(bytes: &[u8]) -> crate::failures::Result<[u8; 32]> {
 /// Parses a comma-separated operator Ed25519 public-key allowlist from
 /// `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS`.
 pub fn parse_trusted_ed25519_public_keys_env(raw: &str) -> crate::failures::Result<Vec<String>> {
-    if !u64::try_from(raw.len()).is_ok_and(|len| len <= TRUSTED_PUBKEYS_MAX_BYTES) {
-        return Err(super::super::invalid(format!("{TRUSTED_SOURCE_GATE_PUBKEYS_ENV} exceeds 64 KiB bound")));
+    if !u64::try_from(raw.len()).is_ok_and(|len| len <= super::types::TRUSTED_PUBKEYS_MAX_BYTES) {
+        return Err(super::super::invalid(format!(
+            "{} exceeds 64 KiB bound",
+            super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
+        )));
     }
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(super::super::invalid(format!(
-            "{TRUSTED_SOURCE_GATE_PUBKEYS_ENV} must list at least one 64-hex Ed25519 public key"
+            "{} must list at least one 64-hex Ed25519 public key",
+            super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
         )));
     }
-    let mut keys = Vec::with_capacity(MAX_TRUSTED_PUBKEYS);
+    let mut keys = Vec::with_capacity(super::types::MAX_TRUSTED_PUBKEYS);
     for segment in trimmed.split(',') {
-        if keys.len() >= MAX_TRUSTED_PUBKEYS {
+        if keys.len() >= super::types::MAX_TRUSTED_PUBKEYS {
             return Err(super::super::invalid(format!(
-                "{TRUSTED_SOURCE_GATE_PUBKEYS_ENV} exceeds maximum of {MAX_TRUSTED_PUBKEYS} keys"
+                "{} exceeds maximum of {} keys",
+                super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV,
+                super::types::MAX_TRUSTED_PUBKEYS
             )));
         }
         let candidate = segment.trim();
         if candidate.is_empty() {
             return Err(super::super::invalid(format!(
-                "{TRUSTED_SOURCE_GATE_PUBKEYS_ENV} contains an empty key entry"
+                "{} contains an empty key entry",
+                super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
             )));
         }
         keys.push(candidate.to_owned());
@@ -150,14 +148,15 @@ pub fn parse_trusted_ed25519_public_keys_env(raw: &str) -> crate::failures::Resu
 /// Parses a pinned operator Ed25519 public-key allowlist JSON file
 /// (`molten-trusted-source-gate-pubkeys-v1`).
 pub fn parse_trusted_ed25519_public_keys_json(bytes: &[u8]) -> crate::failures::Result<Vec<String>> {
-    if !u64::try_from(bytes.len()).is_ok_and(|len| len <= TRUSTED_PUBKEYS_MAX_BYTES) {
+    if !u64::try_from(bytes.len()).is_ok_and(|len| len <= super::types::TRUSTED_PUBKEYS_MAX_BYTES) {
         return Err(super::super::invalid("trusted source-gate pubkeys file exceeds 64 KiB bound"));
     }
-    let parsed: TrustedSourceGatePubkeysFile = serde_json::from_slice(bytes)
+    let parsed: super::types::TrustedSourceGatePubkeysFile = serde_json::from_slice(bytes)
         .map_err(|error| super::super::invalid(format!("trusted source-gate pubkeys parse failed: {error}")))?;
-    if parsed.schema != TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA {
+    if parsed.schema != super::types::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA {
         return Err(super::super::invalid(format!(
-            "unsupported trusted source-gate pubkeys schema: expected {TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA}"
+            "unsupported trusted source-gate pubkeys schema: expected {}",
+            super::types::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA
         )));
     }
     let _allowlist = PinnedEd25519Allowlist::from_hex_keys(&parsed.ed25519_public_keys)?;
@@ -167,7 +166,7 @@ pub fn parse_trusted_ed25519_public_keys_json(bytes: &[u8]) -> crate::failures::
 /// Loads a pinned operator Ed25519 public-key allowlist from an absolute, traversal-free,
 /// non-symlink regular file on disk (`O_NOFOLLOW`).
 pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> crate::failures::Result<Vec<String>> {
-    validate_clean_absolute_file_path(path, "trusted_source_gate_pubkeys_file")?;
+    super::validate::validate_clean_absolute_file_path(path, "trusted_source_gate_pubkeys_file")?;
     let parent = path
         .parent()
         .ok_or_else(|| super::super::invalid("trusted_source_gate_pubkeys_file has no parent directory"))?;
@@ -175,17 +174,21 @@ pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> cra
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(|| super::super::invalid("trusted_source_gate_pubkeys_file has no UTF-8 file name"))?;
-    let dir = open_regular_directory(parent, "trusted_source_gate_pubkeys_file parent").map_err(|error| {
-        super::super::invalid(format!(
-            "failed to open pinned operator trust roots directory for {} (or set {TRUSTED_SOURCE_GATE_PUBKEYS_ENV}): {error}",
-            path.display()
-        ))
-    })?;
-    let bytes =
-        super::super::measure::read_regular_nofollow(&dir, leaf, TRUSTED_PUBKEYS_MAX_BYTES).map_err(|error| {
+    let dir = super::validate::open_regular_directory(parent, "trusted_source_gate_pubkeys_file parent").map_err(
+        |error| {
             super::super::invalid(format!(
-                "failed to read pinned operator trust roots at {} (or set {TRUSTED_SOURCE_GATE_PUBKEYS_ENV}): {error}",
-                path.display()
+                "failed to open pinned operator trust roots directory for {} (or set {}): {error}",
+                path.display(),
+                super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
+            ))
+        },
+    )?;
+    let bytes = super::super::measure::read_regular_nofollow(&dir, leaf, super::types::TRUSTED_PUBKEYS_MAX_BYTES)
+        .map_err(|error| {
+            super::super::invalid(format!(
+                "failed to read pinned operator trust roots at {} (or set {}): {error}",
+                path.display(),
+                super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
             ))
         })?;
     parse_trusted_ed25519_public_keys_json(&bytes)
@@ -206,7 +209,7 @@ pub fn load_operator_trusted_ed25519_public_keys_from_env_value(
 ) -> crate::failures::Result<Vec<String>> {
     load_operator_trusted_ed25519_public_keys_from(
         raw_env,
-        std::path::Path::new(DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE),
+        std::path::Path::new(super::types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE),
     )
 }
 
@@ -223,9 +226,9 @@ pub(in super::super) fn load_operator_trusted_ed25519_public_keys_from(
     default_file: &std::path::Path,
 ) -> crate::failures::Result<Vec<String>> {
     if let Some(raw_os) = env_value {
-        let raw = raw_os
-            .into_string()
-            .map_err(|_| super::super::invalid(format!("{TRUSTED_SOURCE_GATE_PUBKEYS_ENV} must be valid UTF-8")))?;
+        let raw = raw_os.into_string().map_err(|_| {
+            super::super::invalid(format!("{} must be valid UTF-8", super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV))
+        })?;
         return parse_trusted_ed25519_public_keys_env(&raw);
     }
     load_trusted_ed25519_public_keys_from_file(default_file)

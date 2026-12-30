@@ -13,7 +13,7 @@ pub(in super::super) struct TargetScan {
 
 struct StageScanInput<'a> {
     node_id: &'a str,
-    plan: &'a super::super::topology::TrellisExecutionPlan,
+    plan: &'a super::super::facade::topology::TrellisExecutionPlan,
     node_map: &'a super::super::OrderedMap<&'a str, &'a super::super::JobNode>,
     completed_indices: &'a [u64],
 }
@@ -63,7 +63,7 @@ fn scan_topology(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     scan: &mut TargetScan,
 ) -> super::super::Result<()> {
-    let plan = match super::super::topology::trellis_execution_plan(&dag.nodes, &dag.edges) {
+    let plan = match super::super::facade::topology::trellis_execution_plan(&dag.nodes, &dag.edges) {
         Ok(plan) => plan,
         Err(error) => {
             scan.has_valid_topology = false;
@@ -81,10 +81,10 @@ fn scan_topology(
             completed_indices: &completed_indices,
         };
         let node_index = scan_stage(input, diagnostics, scan)?;
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut completed_indices,
             node_index,
-            super::super::fields::MAX_JOB_NODES,
+            super::super::bridge::fields::MAX_JOB_NODES,
             "job admission completed node indices",
         )?;
     }
@@ -98,7 +98,7 @@ fn scan_stage(
     scan: &mut TargetScan,
 ) -> super::super::Result<u64> {
     let mut stage_diagnostics = Vec::new();
-    if !super::super::topology::dependencies_ready(input.plan, input.node_id, input.completed_indices) {
+    if !super::super::facade::topology::dependencies_ready(input.plan, input.node_id, input.completed_indices) {
         scan.has_valid_topology = false;
         stage_diagnostics.push(format!("unsatisfied selected-stage dependencies for {}", input.node_id));
     }
@@ -115,22 +115,22 @@ fn scan_stage(
         decision: if stage_diagnostics.is_empty() { "pass" } else { "deny" }.to_string(),
         diagnostics: stage_diagnostics,
     };
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut scan.stage_verdicts,
         verdict,
-        super::super::fields::MAX_JOB_NODES,
+        super::super::bridge::fields::MAX_JOB_NODES,
         STAGE_VERDICTS,
     )?;
     let node_index = *input.plan.node_index.get(input.node_id).ok_or_else(|| {
         super::super::MoltenError::invalid_harness(format!("job admission missing trellis index for {}", input.node_id))
     })?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         &mut scan.stage_order,
         input.node_id.to_string(),
-        super::super::fields::MAX_JOB_NODES,
+        super::super::bridge::fields::MAX_JOB_NODES,
         "job admission stage order",
     )?;
-    super::super::fields::usize_to_u64(node_index, "job admission completed node index")
+    super::super::bridge::fields::usize_to_u64(node_index, "job admission completed node index")
 }
 
 /// The requested stages that are nodes of `dag` (every node when none is requested); each unknown
@@ -152,10 +152,10 @@ fn selected_stage_set(
             continue;
         }
         let diagnostic = format!("unknown selected stage {stage_id}");
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             diagnostics,
             diagnostic.clone(),
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job admission diagnostics",
         )?;
         let verdict = super::super::JobAdmissionStageVerdict {
@@ -163,10 +163,10 @@ fn selected_stage_set(
             decision: "deny".to_string(),
             diagnostics: vec![diagnostic],
         };
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             stage_verdicts,
             verdict,
-            super::super::fields::MAX_JOB_NODES,
+            super::super::bridge::fields::MAX_JOB_NODES,
             STAGE_VERDICTS,
         )?;
     }
@@ -182,10 +182,10 @@ fn selected_roots(
     let mut roots = vec![job_artifact_ref];
     for node in dag.nodes.iter().filter(|node| selected.contains(&node.id)) {
         if let Some(stage_artifact_ref) = node.stage_artifact_ref.as_ref() {
-            super::super::fields::push_bounded(
+            super::super::bridge::fields::push_bounded(
                 &mut roots,
                 stage_artifact_ref.clone(),
-                super::super::fields::MAX_JOB_REFS,
+                super::super::bridge::fields::MAX_JOB_REFS,
                 "job admission roots",
             )?;
         }

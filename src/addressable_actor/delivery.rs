@@ -14,7 +14,6 @@ use molten_core::coordination_delivery::*;
 pub use native::Commit;
 
 use self::bridge::*;
-use super::ports;
 use crate::coordination_delivery::DeliveryCommitPort;
 use crate::fabric_time::TimerClockAdapter;
 use crate::node_service_hosting::AuthorityPort;

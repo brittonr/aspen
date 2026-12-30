@@ -1,7 +1,3 @@
-use std::collections::BTreeSet;
-
-use super::DurableScheduleError;
-
 /// Periodic cadence evaluated purely in logical fabric ticks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScheduleCadence {
@@ -16,17 +12,17 @@ pub enum ScheduleCadence {
     CalendarSlot {
         slot_width_ticks: u64,
         cycle_length_slots: u64,
-        active_slots: BTreeSet<u64>,
+        active_slots: std::collections::BTreeSet<u64>,
         epoch_offset_ticks: u64,
     },
 }
 
 impl ScheduleCadence {
-    pub fn validate(&self) -> Result<(), DurableScheduleError> {
+    pub fn validate(&self) -> Result<(), super::DurableScheduleError> {
         match self {
             Self::Interval { every_ticks, .. } => {
                 if *every_ticks == 0 {
-                    return Err(DurableScheduleError::InvalidSchedule(
+                    return Err(super::DurableScheduleError::InvalidSchedule(
                         "interval every_ticks must be greater than zero".into(),
                     ));
                 }
@@ -39,22 +35,22 @@ impl ScheduleCadence {
                 ..
             } => {
                 if *slot_width_ticks == 0 {
-                    return Err(DurableScheduleError::InvalidSchedule(
+                    return Err(super::DurableScheduleError::InvalidSchedule(
                         "calendar slot_width_ticks must be greater than zero".into(),
                     ));
                 }
                 if *cycle_length_slots == 0 {
-                    return Err(DurableScheduleError::InvalidSchedule(
+                    return Err(super::DurableScheduleError::InvalidSchedule(
                         "calendar cycle_length_slots must be greater than zero".into(),
                     ));
                 }
                 if active_slots.is_empty() {
-                    return Err(DurableScheduleError::InvalidSchedule(
+                    return Err(super::DurableScheduleError::InvalidSchedule(
                         "calendar active_slots must not be empty".into(),
                     ));
                 }
                 if let Some(&bad) = active_slots.iter().find(|&&slot| slot >= *cycle_length_slots) {
-                    return Err(DurableScheduleError::InvalidSchedule(format!(
+                    return Err(super::DurableScheduleError::InvalidSchedule(format!(
                         "calendar active slot {bad} must be strictly less than cycle_length_slots {cycle_length_slots}"
                     )));
                 }

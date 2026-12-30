@@ -1,13 +1,7 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
 use super::*;
-use crate::blocks::PersistentBlobStore;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 struct MockMultiPeerTransport {
-    peer_chunks: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
+    peer_chunks: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<u8>>>,
     pushed: Vec<(String, String, Vec<u8>)>,
     pull_calls: Vec<(String, String)>,
 }
@@ -15,7 +9,7 @@ struct MockMultiPeerTransport {
 impl MockMultiPeerTransport {
     fn new() -> Self {
         Self {
-            peer_chunks: BTreeMap::new(),
+            peer_chunks: std::collections::BTreeMap::new(),
             pushed: Vec::new(),
             pull_calls: Vec::new(),
         }
@@ -27,16 +21,16 @@ impl MockMultiPeerTransport {
 }
 
 impl ChunkPeerTransport for MockMultiPeerTransport {
-    fn pull_chunk(&mut self, peer_id: &str, chunk_ref: &str) -> Result<Vec<u8>> {
+    fn pull_chunk(&mut self, peer_id: &str, chunk_ref: &str) -> crate::failures::Result<Vec<u8>> {
         self.pull_calls.push((peer_id.to_owned(), chunk_ref.to_owned()));
         self.peer_chunks
             .get(peer_id)
             .and_then(|chunks| chunks.get(chunk_ref))
             .cloned()
-            .ok_or_else(|| Failure::invalid_harness(format!("peer {peer_id} lacks chunk {chunk_ref}")))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("peer {peer_id} lacks chunk {chunk_ref}")))
     }
 
-    fn push_chunk(&mut self, peer_id: &str, chunk_ref: &str, bytes: &[u8]) -> Result<()> {
+    fn push_chunk(&mut self, peer_id: &str, chunk_ref: &str, bytes: &[u8]) -> crate::failures::Result<()> {
         self.pushed.push((peer_id.to_owned(), chunk_ref.to_owned(), bytes.to_vec()));
         Ok(())
     }
@@ -57,7 +51,7 @@ fn chunk(data: &[u8]) -> (ChunkDescriptor, Vec<u8>) {
 #[test]
 fn multi_peer_pull_deduplicates_present_chunks_verifies_blake3_and_fails_over_from_corrupt_peer() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let store = PersistentBlobStore::open_with_max_bytes(dir.path(), 128).expect("open store");
+    let store = crate::blocks::PersistentBlobStore::open_with_max_bytes(dir.path(), 128).expect("open store");
 
     let (d1, b1) = chunk(b"chunk-one-already-local");
     let (d2, b2) = chunk(b"chunk-two-from-healthy-peer");
@@ -127,8 +121,8 @@ fn multi_peer_pull_deduplicates_present_chunks_verifies_blake3_and_fails_over_fr
 fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpected_and_duplicate_chunks() {
     let src_dir = tempfile::tempdir().expect("src tempdir");
     let dst_dir = tempfile::tempdir().expect("dst tempdir");
-    let src_store = PersistentBlobStore::open_with_max_bytes(src_dir.path(), 64).expect("open src");
-    let dst_store = PersistentBlobStore::open_with_max_bytes(dst_dir.path(), 64).expect("open dst");
+    let src_store = crate::blocks::PersistentBlobStore::open_with_max_bytes(src_dir.path(), 64).expect("open src");
+    let dst_store = crate::blocks::PersistentBlobStore::open_with_max_bytes(dst_dir.path(), 64).expect("open dst");
 
     let (d1, b1) = chunk(b"push-chunk-1");
     let (d2, b2) = chunk(b"push-chunk-2");
@@ -143,7 +137,7 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
         },
         PeerChunkInventory {
             peer_id: "peer-2".to_owned(),
-            available_chunks: BTreeSet::new(),
+            available_chunks: std::collections::BTreeSet::new(),
         },
     ];
 
@@ -160,47 +154,43 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
     assert_eq!(push_report.peer_assignments.get("peer-2"), Some(&vec![d1.chunk_ref.clone(), d2.chunk_ref.clone()]));
 
     // Receiver-side push state machine & verified ingest gate:
-    let mut rx_state =
-        TransferCoordinatorState::plan(TransferDirection::Push, cfg, &[d1.clone(), d2.clone()], &BTreeSet::new(), &[])
-            .expect("rx plan");
+    let mut rx_state = TransferCoordinatorState::plan(
+        TransferDirection::Push,
+        cfg,
+        &[d1.clone(), d2.clone()],
+        &std::collections::BTreeSet::new(),
+        &[],
+    )
+    .expect("rx plan");
+
+    let mut ingest = |chunk_ref: &str, payload: &[u8]| {
+        runner.ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", chunk_ref, payload)
+    };
 
     // 1. Reject unexpected chunk ref.
     let (unexpected, unexpected_bytes) = chunk(b"unexpected-chunk");
-    assert!(
-        runner
-            .ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &unexpected.chunk_ref, &unexpected_bytes)
-            .is_err()
-    );
+    assert!(ingest(&unexpected.chunk_ref, &unexpected_bytes).is_err());
     assert!(!dst_store.contains_verified(&unexpected.chunk_ref).expect("unexpected absent"));
 
     // 2. Reject path traversal chunk ref.
-    assert!(runner.ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", "../escape", b"evil").is_err());
+    assert!(ingest("../escape", b"evil").is_err());
 
     // 3. Reject oversized payload.
-    assert!(
-        runner
-            .ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &d1.chunk_ref, &[0xAB; 65])
-            .is_err()
-    );
+    assert!(ingest(&d1.chunk_ref, &[0xAB; 65]).is_err());
 
     // 4. Reject corrupted BLAKE3 payload of exact expected length.
     let mut bad_b1 = b1.clone();
     bad_b1[0] ^= 0xFF;
-    assert!(runner.ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &d1.chunk_ref, &bad_b1).is_err());
+    assert!(ingest(&d1.chunk_ref, &bad_b1).is_err());
     assert!(!dst_store.contains_verified(&d1.chunk_ref).expect("corrupt not persisted"));
 
     // 5. Admit valid d1, then reject duplicate push of already-committed d1!
-    let committed = runner
-        .ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &d1.chunk_ref, &b1)
-        .expect("valid d1 commits");
+    let committed = ingest(&d1.chunk_ref, &b1).expect("valid d1 commits");
     assert_eq!(committed, CoordinatorDecision::CommitChunk {
         chunk_ref: d1.chunk_ref.clone(),
         from_peer: "peer-src".to_owned(),
     });
-    assert!(
-        runner.ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &d1.chunk_ref, &b1).is_err(),
-        "duplicate push of already-committed chunk must fail closed"
-    );
+    assert!(ingest(&d1.chunk_ref, &b1).is_err(), "duplicate push of already-committed chunk must fail closed");
     assert_eq!(rx_state.rejections().len(), 5);
 
     // 6. Admit valid d2 -> transfer complete!
@@ -217,17 +207,23 @@ fn storage_write_failure_leaves_coordinator_uncommitted_and_retryable() {
     let tiny_dir = tempfile::tempdir().expect("tiny tempdir");
     let ok_dir = tempfile::tempdir().expect("ok tempdir");
     // Store rejects payloads > 8 bytes while the coordinator config admits up to 64 bytes.
-    let tiny_store = PersistentBlobStore::open_with_max_bytes(tiny_dir.path(), 8).expect("open tiny store");
-    let ok_store = PersistentBlobStore::open_with_max_bytes(ok_dir.path(), 64).expect("open ok store");
+    let tiny_store =
+        crate::blocks::PersistentBlobStore::open_with_max_bytes(tiny_dir.path(), 8).expect("open tiny store");
+    let ok_store = crate::blocks::PersistentBlobStore::open_with_max_bytes(ok_dir.path(), 64).expect("open ok store");
 
     let (d1, b1) = chunk(b"sixteen-byte-ok!");
     let cfg = TransferPlanConfig {
         max_chunk_bytes: 64,
         ..TransferPlanConfig::default()
     };
-    let mut rx_state =
-        TransferCoordinatorState::plan(TransferDirection::Push, cfg, std::slice::from_ref(&d1), &BTreeSet::new(), &[])
-            .expect("plan");
+    let mut rx_state = TransferCoordinatorState::plan(
+        TransferDirection::Push,
+        cfg,
+        std::slice::from_ref(&d1),
+        &std::collections::BTreeSet::new(),
+        &[],
+    )
+    .expect("plan");
 
     let runner = VerifiedReplicationRunner;
     let err = runner

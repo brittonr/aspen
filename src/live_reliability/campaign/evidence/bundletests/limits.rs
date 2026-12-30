@@ -118,7 +118,7 @@ fn logged(
     files: &Files,
     judged_bytes: u64,
 ) -> (Vec<String>, Result<super::super::super::bundle::Assembled, Issue>) {
-    let declaration = super::super::super::contentselections::declaration(&input.environment);
+    let declaration = super::super::super::admission::contentselections::declaration(&input.environment);
     let mut reads = Vec::new();
     let outcome = super::super::super::bundle::assemble_within(
         input,
@@ -152,13 +152,13 @@ fn runs_are_judged_one_at_a_time_from_only_their_judged_files_within_a_bound() {
     let unjudged = judged.iter().find(|path| path.ends_with("effects.jsonl"));
     assert_eq!(unjudged, None, "an unjudged file is never re-read");
     // One run's judged files, in bytes: the bound admits exactly them and refuses one byte less.
-    let run = super::super::super::contentfixtures::workload(
+    let run = super::super::super::content::contentfixtures::workload(
         crate::live_reliability::intake::fixture::Scenario::restart(),
         "run-a",
         &super::Site::fixture(),
     );
     let (single, files) =
-        super::super::super::contentfixtures::bundled("crash-and-restart", &super::Site::fixture(), vec![(
+        super::super::super::content::contentfixtures::bundled("crash-and-restart", &super::Site::fixture(), vec![(
             "run-a", run,
         )]);
     let (reads, _) = logged(&single, &files, super::super::super::bundle::MAX_JUDGED_BYTES);
@@ -173,7 +173,7 @@ fn runs_are_judged_one_at_a_time_from_only_their_judged_files_within_a_bound() {
 #[test]
 fn a_declaration_of_another_environment_is_refused() {
     let (input, files) = super::fixture();
-    let declaration = super::super::super::contentselections::declaration("another-lan");
+    let declaration = super::super::super::admission::contentselections::declaration("another-lan");
     let outcome = super::super::super::bundle::assemble(&input, &declaration, &mut |path: &str| {
         files.get(path).cloned().ok_or(Issue::Read)
     });

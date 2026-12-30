@@ -3,8 +3,6 @@
 //! Ensures stale leaders or workers carrying superseded `(fence_term, fence_index, fence_sequence)`
 //! tokens cannot mutate or complete fenced delivery queue claims.
 
-use std::collections::BTreeMap;
-
 /// Strictly monotonic Raft fencing coordinate for delivery queue ownership.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeliveryFenceToken {
@@ -118,8 +116,8 @@ impl std::error::Error for DeliveryFenceError {}
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeliveryFenceGuard {
     logical_tick: u64,
-    high_water: BTreeMap<(String, String), DeliveryFenceToken>,
-    active_claims: BTreeMap<(String, String), FencedDeliveryClaim>,
+    high_water: std::collections::BTreeMap<(String, String), DeliveryFenceToken>,
+    active_claims: std::collections::BTreeMap<(String, String), FencedDeliveryClaim>,
 }
 
 /// Parameters for admitting a fenced delivery claim via [`DeliveryFenceGuard::claim`].

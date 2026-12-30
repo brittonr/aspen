@@ -2,8 +2,6 @@
 //! `ScheduleTriggerClaim`, `ScheduleTickOutcome`, monotonic lease fencing, at-most-once execution,
 //! failover takeover, and `SkipMissed` vs `RunLatestOnce` catch-up policies).
 
-use std::collections::BTreeSet;
-
 use super::*;
 
 #[test]
@@ -201,7 +199,7 @@ fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
         .expect("register latest");
 
     // Calendar slot: daily at 03:00 and 15:00 (slot_width = 3600, cycle = 24, active = {3, 15}).
-    let mut daily_slots = BTreeSet::new();
+    let mut daily_slots = std::collections::BTreeSet::new();
     daily_slots.insert(3);
     daily_slots.insert(15);
     registry

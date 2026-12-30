@@ -20,7 +20,7 @@ pub(super) fn load_measured(
     root: &crate::node_state::DirectoryRoot,
     measurement: super::Measurement,
 ) -> crate::failures::Result<super::Accepted> {
-    load_measured_with_v2_roots(root, measurement, None, &super::mantle::LiveMantleFs)
+    load_measured_with_v2_roots(root, measurement, None, &super::mantle::types::LiveMantleFs)
 }
 
 pub(super) fn load_measured_with_v2_roots(
@@ -43,7 +43,7 @@ pub(super) fn load_measured_with_v2_roots(
     let has_v2_primary = root.try_exists(&v2_path)?;
     let has_v2_gen = match current_bin_hash {
         Some(hash) => {
-            let gen_v2_name = super::mantle::generation_keyed_trust_v2_filename(hash);
+            let gen_v2_name = super::mantle::admission::generation_keyed_trust_v2_filename(hash);
             let gen_v2_path = crate::node_state::RelativePath::parse(&gen_v2_name)?;
             root.try_exists(&gen_v2_path)?
         }
@@ -63,9 +63,9 @@ pub(super) fn load_measured_with_v2_roots(
 
     if has_v2_primary || has_v2_gen {
         if let Some(pinned_roots) = injected_v2_roots {
-            return super::mantle::admit_root_v2_with_generation_fallback(
+            return super::mantle::admission::admit_root_v2_with_generation_fallback(
                 root,
-                &super::mantle::V2FallbackContext {
+                &super::mantle::admission::V2FallbackContext {
                     current_bin_hash,
                     measurement,
                     pinned_roots,
@@ -74,11 +74,11 @@ pub(super) fn load_measured_with_v2_roots(
                 fs,
             );
         }
-        match super::mantle::load_compiled_pinned_trust_root_set() {
+        match super::mantle::admission::load_compiled_pinned_trust_root_set() {
             Ok(compiled_roots) => {
-                return super::mantle::admit_root_v2_with_generation_fallback(
+                return super::mantle::admission::admit_root_v2_with_generation_fallback(
                     root,
-                    &super::mantle::V2FallbackContext {
+                    &super::mantle::admission::V2FallbackContext {
                         current_bin_hash,
                         measurement,
                         pinned_roots: &compiled_roots,
@@ -101,7 +101,7 @@ pub(super) fn load_measured_with_v2_roots(
     if !has_legacy_primary {
         if has_legacy_gen && let Some(current_hash) = current_bin_hash {
             let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
-            return super::mantle::admit_root_with_generation_fallback(
+            return super::mantle::admission::admit_root_with_generation_fallback(
                 root,
                 Some(current_hash),
                 measurement,
@@ -123,7 +123,7 @@ pub(super) fn load_measured_with_v2_roots(
         // after rolling back to `$PREV_GEN`), fall back to `source-gate-trust.<b3_prefix16>.json`.
         if let Some(current_hash) = current_bin_hash {
             let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
-            return super::mantle::admit_root_with_generation_fallback(
+            return super::mantle::admission::admit_root_with_generation_fallback(
                 root,
                 Some(current_hash),
                 measurement,
@@ -131,7 +131,7 @@ pub(super) fn load_measured_with_v2_roots(
                 fs,
             );
         }
-        return super::mantle::admit_measured(&trust_bytes, measurement);
+        return super::mantle::admission::admit_measured(&trust_bytes, measurement);
     }
     let trust: super::Trust = serde_json::from_slice(&trust_bytes)
         .map_err(|error| super::invalid(format!("source trust selection: {error}")))?;

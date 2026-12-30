@@ -26,65 +26,35 @@ type Value<T> = preserves::Value<T>;
 mod admission;
 mod analysis;
 mod blobs;
-mod bridge;
+pub(super) mod bridge;
 mod execution;
 mod facade;
 mod registry;
-mod runner;
+pub(super) mod runner;
 mod transfer;
 mod worker;
 
-use self::admission::gatekeeping;
-use self::admission::readiness;
-use self::admission::vetting;
-use self::analysis::estimates;
-use self::analysis::framing;
-use self::blobs::handlers;
-pub(super) use self::bridge::convert;
-use self::bridge::fields;
-pub(super) use self::bridge::ports;
-use self::bridge::records;
-pub use self::caching::*;
-pub use self::carriage::*;
-pub use self::couriers::*;
-pub use self::delegation::*;
-pub use self::enrol::*;
-pub use self::estimates::*;
-use self::execution::launches;
-use self::execution::targeting;
-use self::facade::delegation;
-use self::facade::intake;
-use self::facade::offload;
-use self::facade::outcomes;
-use self::facade::summaries;
-use self::facade::topology;
-use self::fields::*;
+pub use self::admission::gatekeeping::*;
+pub use self::analysis::estimates::*;
 #[cfg(test)]
-use self::framing::*;
-pub use self::gatekeeping::*;
-pub use self::handlers::*;
-pub use self::intake::*;
-pub use self::landing::*;
-pub use self::launches::*;
-pub use self::lookup::*;
-pub use self::offload::*;
-pub use self::outcomes::*;
-pub use self::pipeline::*;
-pub use self::records::*;
-use self::registry::enrol;
-use self::registry::lookup;
-use self::runner::caching;
-use self::runner::completion;
-use self::runner::emit;
-pub(super) use self::runner::ingest;
-use self::runner::operators;
-use self::runner::pipeline;
-pub use self::summaries::*;
-pub use self::topology::*;
-use self::transfer::carriage;
-use self::transfer::landing;
-use self::worker::couriers;
-use self::worker::inspection;
+use self::analysis::framing::*;
+pub use self::blobs::handlers::*;
+use self::bridge::fields::*;
+pub use self::bridge::records::*;
+pub use self::execution::launches::*;
+pub use self::facade::delegation::*;
+pub use self::facade::intake::*;
+pub use self::facade::offload::*;
+pub use self::facade::outcomes::*;
+pub use self::facade::summaries::*;
+pub use self::facade::topology::*;
+pub use self::registry::enrol::*;
+pub use self::registry::lookup::*;
+pub use self::runner::caching::*;
+pub use self::runner::pipeline::*;
+pub use self::transfer::carriage::*;
+pub use self::transfer::landing::*;
+pub use self::worker::couriers::*;
 
 #[cfg(feature = "job-dag-construction")]
 #[path = "../authoring/construction.rs"]
@@ -104,39 +74,17 @@ mod selected_routing;
 
 #[cfg(feature = "job-dag-construction")]
 pub use self::authoring_construction::*;
-#[cfg(test)]
-use self::authoring_evaluate::job_evaluator_identity;
 pub use self::authoring_evaluate::lower_captured_nickel_job;
 pub use self::authoring_inputs::CapturedJobModule;
 pub use self::authoring_inputs::CapturedNickelJobInput;
 pub use self::authoring_inputs::JobGraphOrigin;
 pub use self::authoring_inputs::LoweredNickelJob;
-use self::authoring_inputs::MAX_JOB_AUTHORING_BYTES;
-#[cfg(test)]
-use self::authoring_inputs::bound_job_parameters;
-use self::authoring_inputs::captured_source_check;
-use self::authoring_inputs::job_nickel_literal;
-use self::authoring_lower::lower_job_graph_export;
-use self::authoring_model::JobGraphExport;
-use self::authoring_model::parse_graph_export;
 pub use self::selected_registry::SELECTED_SEQUENCE_PROFILE;
 pub use self::selected_registry::selected_control_schema;
 pub use self::selected_registry::selected_dag_value;
 pub use self::selected_registry::selected_node_value;
-use self::selected_registry::selected_operation;
-use self::selected_registry::selected_ports;
 pub use self::selected_registry::selected_sequence_schema;
 pub use self::selected_registry::selected_stage_signature;
-use self::selected_registry::validate_selected_graph;
-use self::selected_registry::validate_selected_port_metadata;
-use self::selected_routing::count_selected_final_values;
-use self::selected_routing::execute_selected_stage;
-use self::selected_routing::gather_selected_inputs;
-#[cfg(test)]
-use self::selected_routing::selected_output_values;
-use self::selected_routing::validate_selected_current;
-use self::selected_routing::validate_selected_output_roots;
-use self::selected_routing::validate_selected_outputs;
 
 #[cfg(test)]
 #[path = "../selected/tests.rs"]

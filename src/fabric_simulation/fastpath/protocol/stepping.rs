@@ -2,7 +2,7 @@
 //! term pauses the acceptance log, leadership starts a coordinator, and commits reach the
 //! application ledger and the recovery gate.
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// Apply `event` at `node` through the canonical kernel binding; a refused step changes
     /// nothing.
     pub(in super::super) fn raft_event(&mut self, node: usize, event: molten_raft_core::model::ReplicaEvent) {
@@ -23,7 +23,7 @@ impl super::super::cluster::FastPathWorld {
     fn raft_effect(&mut self, node: usize, effect: molten_raft_core::model::ReplicaEffect) {
         match effect {
             molten_raft_core::model::ReplicaEffect::Send { envelope } => match self.node_index(&envelope.to) {
-                Some(to) => self.send(node, to, super::super::wire::Payload::Raft(Box::new(envelope))),
+                Some(to) => self.send(node, to, super::super::model::wire::Payload::Raft(Box::new(envelope))),
                 None => self.count("raft-send-unknown-peer"),
             },
             molten_raft_core::model::ReplicaEffect::ApplyCommitted { entries } => {

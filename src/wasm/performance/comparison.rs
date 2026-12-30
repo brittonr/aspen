@@ -1,12 +1,6 @@
-use super::model;
-use super::profile;
-
 mod analysis;
 mod build;
 
-use self::analysis::compare_phase;
-use self::analysis::compatibility_blockers;
-use self::analysis::validate_normalized_phases;
 pub use self::build::BenchmarkRunInput;
 pub use self::build::benchmark_ref;
 pub use self::build::benchmark_run_ref;

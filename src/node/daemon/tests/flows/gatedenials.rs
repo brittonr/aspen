@@ -1,13 +1,13 @@
 //! Live flow gate, apply, and send assertions.
 
-pub(in super::super) fn assert_flow_gate_denials(case: &super::super::seeding::FlowCase) {
-    let missing_verify_gate = super::super::super::verifying::gate_control_live_workflow_bundle(
-        &super::super::super::bundling::ControlLiveWorkflowBundleGateInput {
+pub(in super::super) fn assert_flow_gate_denials(case: &super::super::flows::seeding::FlowCase) {
+    let missing_verify_gate = super::super::super::workflow::verifying::gate_control_live_workflow_bundle(
+        &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             verify_receipt_value: None,
             require_verify_receipt: true,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &case.operations,
@@ -25,13 +25,13 @@ pub(in super::super) fn assert_flow_gate_denials(case: &super::super::seeding::F
             .iter()
             .any(|value| value.contains("requires a current verify receipt"))
     );
-    let malformed_verify_gate = super::super::super::verifying::gate_control_live_workflow_bundle(
-        &super::super::super::bundling::ControlLiveWorkflowBundleGateInput {
+    let malformed_verify_gate = super::super::super::workflow::verifying::gate_control_live_workflow_bundle(
+        &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             verify_receipt_value: Some(&case.exported.bundle.bundle_value),
             require_verify_receipt: true,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &case.operations,
@@ -48,12 +48,12 @@ pub(in super::super) fn assert_flow_gate_denials(case: &super::super::seeding::F
 
 pub(in super::super) fn run_flow_apply(
     runtime: &tokio::runtime::Runtime,
-    case: &super::super::seeding::FlowCase,
-    input: super::super::seeding::FlowApplyInput<'_>,
-) -> super::super::super::artifacts::ControlLiveWorkflowBundleApply {
+    case: &super::super::flows::seeding::FlowCase,
+    input: super::super::flows::seeding::FlowApplyInput<'_>,
+) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply {
     runtime
-        .block_on(super::super::super::applying::apply_control_live_workflow_bundle(
-            &super::super::super::bundling::ControlLiveWorkflowBundleApplyInput {
+        .block_on(super::super::super::workflow::applying::apply_control_live_workflow_bundle(
+            &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput {
                 state_root: input.state_root,
                 bundle_value: &case.exported.bundle.bundle_value,
                 receipt_value: input.receipt_value,
@@ -64,7 +64,7 @@ pub(in super::super) fn run_flow_apply(
                 sequence: input.sequence,
                 expected_operation_ref: None,
                 expected_node: Some("node:live-bundle"),
-                expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+                expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
                 expected_endpoint: Some(&case.ticket.live_endpoint_id),
                 expected_peer: Some("peer:live-bundle"),
                 expected_operations: &case.operations,
@@ -79,7 +79,7 @@ pub(in super::super) fn run_flow_apply(
                 evidence_refs: &[],
                 topology_profile: None,
                 transport_profile: None,
-                max_attempts: super::super::super::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
+                max_attempts: super::super::super::vocabulary::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
                 join_timeout_ms: 10_000,
                 live_bind_addr: None,
             },
@@ -88,10 +88,10 @@ pub(in super::super) fn run_flow_apply(
 }
 
 pub(in super::super) fn assert_flow_apply_pass(
-    case: &super::super::seeding::FlowCase,
+    case: &super::super::flows::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
-) -> super::super::super::artifacts::ControlLiveWorkflowBundleApply {
-    let applied = run_flow_apply(runtime, case, super::super::seeding::FlowApplyInput {
+) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply {
+    let applied = run_flow_apply(runtime, case, super::super::flows::seeding::FlowApplyInput {
         state_root: &case.bundle_sender,
         receipt_value: Some(&case.gated.receipt_value),
         request_value: None,
@@ -106,26 +106,26 @@ pub(in super::super) fn assert_flow_apply_pass(
     );
     assert!(applied.import_receipt_ref.is_some());
     assert!(applied.imported_refs.iter().any(|reference| reference == &case.exported.bundle.bundle_ref));
-    assert!(super::super::super::issuance::parse_control_authority_grant(&applied.receipt_value).is_err());
+    assert!(super::super::super::access::issuance::parse_control_authority_grant(&applied.receipt_value).is_err());
     assert!(
         crate::codec::to_text(&applied.receipt_value)
             .expect("apply receipt text")
             .contains("apply-receipt-is-not-authority")
     );
-    super::super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.exported.bundle.bundle_ref)
+    super::super::super::state::storage::read_ledger_artifact(&case.bundle_sender, &case.exported.bundle.bundle_ref)
         .expect("apply imported bundle");
     applied
 }
 
 pub(in super::super) fn assert_flow_missing_gate(
-    case: &super::super::seeding::FlowCase,
+    case: &super::super::flows::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
 ) {
-    let root = super::super::seeding::init_flow_root(
+    let root = super::super::flows::seeding::init_flow_root(
         "node-control-live-workflow-bundle-apply-missing-gate",
         "node:live-bundle-apply-missing-gate",
     );
-    let receipt = run_flow_apply(runtime, case, super::super::seeding::FlowApplyInput {
+    let receipt = run_flow_apply(runtime, case, super::super::flows::seeding::FlowApplyInput {
         state_root: &root,
         receipt_value: None,
         request_value: None,
@@ -136,14 +136,16 @@ pub(in super::super) fn assert_flow_missing_gate(
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.imported_refs.is_empty());
     assert!(receipt.diagnostics.iter().any(|value| value.contains("requires a current gate receipt")));
-    assert!(super::super::super::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err());
+    assert!(
+        super::super::super::state::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err()
+    );
 }
 
 pub(in super::super) fn assert_flow_send_denial(
-    case: &super::super::seeding::FlowCase,
+    case: &super::super::flows::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
 ) {
-    let root = super::super::seeding::init_flow_root(
+    let root = super::super::flows::seeding::init_flow_root(
         "node-control-live-workflow-bundle-apply-send",
         "node:live-bundle-apply-send",
     );
@@ -158,7 +160,7 @@ pub(in super::super) fn assert_flow_send_denial(
         evidence_refs: &[],
     })
     .expect("apply send request");
-    let receipt = run_flow_apply(runtime, case, super::super::seeding::FlowApplyInput {
+    let receipt = run_flow_apply(runtime, case, super::super::flows::seeding::FlowApplyInput {
         state_root: &root,
         receipt_value: Some(&case.gated.receipt_value),
         request_value: Some(&request_value),

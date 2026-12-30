@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn incident_boundary_redaction_and_supply_chain_positive_paths_emit_receipts() {
-    let base_refs = refs(&["base"]);
-    let diagnostics = texts(&["reviewed"]);
+    let base_refs = super::drills::refs(&["base"]);
+    let diagnostics = super::drills::texts(&["reviewed"]);
     let boundary = boundary_negative_suite_value(&BoundaryNegativeSuiteInput {
         decision: "pass",
         suite_name: "boundary-negative",
@@ -60,14 +60,14 @@ fn incident_boundary_redaction_and_supply_chain_positive_paths_emit_receipts() {
 
 #[test]
 fn observability_pass_accepts_in_bound_queue() {
-    let base_refs = refs(&["base"]);
-    let diagnostics = texts(&["healthy"]);
+    let base_refs = super::drills::refs(&["base"]);
+    let diagnostics = super::drills::texts(&["healthy"]);
     let receipt = observability_slo_value(&ObservabilitySloInput {
         decision: "pass",
         snapshot_name: "healthy",
         adapter_health_refs: &base_refs,
-        queue_depth: OBSERVED_QUEUE_DEPTH,
-        max_queue_depth: MAX_QUEUE_DEPTH,
+        queue_depth: super::drills::OBSERVED_QUEUE_DEPTH,
+        max_queue_depth: super::drills::MAX_QUEUE_DEPTH,
         control_loop_refs: &base_refs,
         resource_pressure_refs: &base_refs,
         retention_drift_refs: &base_refs,

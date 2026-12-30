@@ -65,14 +65,16 @@ pub(in super::super) struct ClassificationValueInput<'a> {
 // r[impl molten.node.unclean_run_classification]
 pub(in super::super) fn unclean_run_classification_value(input: &ClassificationValueInput<'_>) -> preserves::IOValue {
     crate::codec::record("node-unclean-run-classification-v1", vec![
-        crate::codec::string(super::super::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA),
+        crate::codec::string(super::super::vocabulary::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(if input.is_recovered {
             "recovered-after-unclean-stop"
         } else {
             "denied-unclean-stop"
         })]),
-        crate::codec::record("startup", vec![super::super::fields::optional_string(input.startup_receipt_ref)]),
-        crate::codec::record("run", vec![super::super::fields::optional_string(input.run_ref)]),
+        crate::codec::record("startup", vec![super::super::records::fields::optional_string(
+            input.startup_receipt_ref,
+        )]),
+        crate::codec::record("run", vec![super::super::records::fields::optional_string(input.run_ref)]),
         crate::codec::record("classifier", vec![crate::codec::string(input.classifier_binding_ref)]),
         crate::codec::record("evidence", vec![crate::codec::sequence(
             input.evidence_refs.iter().map(crate::codec::string).collect(),
@@ -97,7 +99,10 @@ pub(in super::super) fn unclean_run_classification_value(input: &ClassificationV
                 .checks
                 .iter()
                 .map(|(name, holds)| {
-                    super::super::stamps::receipt_check_value(name, super::super::stamps::pass_if(*holds))
+                    super::super::stamping::stamps::receipt_check_value(
+                        name,
+                        super::super::stamping::stamps::pass_if(*holds),
+                    )
                 })
                 .collect(),
         )]),
@@ -134,14 +139,16 @@ pub(in super::super) fn unclean_run_classification_v2_value(
     input: &ClassificationV2ValueInput<'_>,
 ) -> preserves::IOValue {
     crate::codec::record("node-unclean-run-classification-v2", vec![
-        crate::codec::string(super::super::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA_V2),
+        crate::codec::string(super::super::vocabulary::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA_V2),
         crate::codec::record("decision", vec![crate::codec::string(if input.is_recovered {
             "recovered-after-unclean-stop"
         } else {
             "quarantined-unclean-stop"
         })]),
-        crate::codec::record("startup", vec![super::super::fields::optional_string(input.startup_receipt_ref)]),
-        crate::codec::record("run", vec![super::super::fields::optional_string(input.run_ref)]),
+        crate::codec::record("startup", vec![super::super::records::fields::optional_string(
+            input.startup_receipt_ref,
+        )]),
+        crate::codec::record("run", vec![super::super::records::fields::optional_string(input.run_ref)]),
         crate::codec::record("classifier", vec![crate::codec::string(input.classifier_binding_ref)]),
         crate::codec::record("evidence", vec![crate::codec::sequence(
             input.evidence_refs.iter().map(crate::codec::string).collect(),
@@ -175,7 +182,7 @@ pub(in super::super) fn unclean_run_classification_v2_value(
                 })
                 .collect(),
         )]),
-        crate::codec::record("quarantine", vec![super::super::fields::optional_string(input.quarantine_ref)]),
+        crate::codec::record("quarantine", vec![super::super::records::fields::optional_string(input.quarantine_ref)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -184,7 +191,10 @@ pub(in super::super) fn unclean_run_classification_v2_value(
                 .checks
                 .iter()
                 .map(|(name, holds)| {
-                    super::super::stamps::receipt_check_value(name, super::super::stamps::pass_if(*holds))
+                    super::super::stamping::stamps::receipt_check_value(
+                        name,
+                        super::super::stamping::stamps::pass_if(*holds),
+                    )
                 })
                 .collect(),
         )]),

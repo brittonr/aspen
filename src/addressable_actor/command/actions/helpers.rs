@@ -1,6 +1,6 @@
 use super::*;
 pub(super) fn delivery_request(
-    session: &super::Session,
+    session: &super::super::Session,
     id: &str,
     step: &str,
     operation: DeliveryOperation,
@@ -28,7 +28,10 @@ pub(super) fn delivery_request(
         operation,
     }
 }
-pub(super) fn apply_delivery(session: &mut super::Session, request: &DeliveryRequest) -> crate::failures::Result<()> {
+pub(super) fn apply_delivery(
+    session: &mut super::super::Session,
+    request: &DeliveryRequest,
+) -> crate::failures::Result<()> {
     session.signing.prepare(&session.owner.delivery_preview(
         &session.configuration.delivery_member,
         &session.bridge,
@@ -38,25 +41,25 @@ pub(super) fn apply_delivery(session: &mut super::Session, request: &DeliveryReq
     let outcome = session.owner.delivery_apply(&session.configuration.delivery_member, &mut session.bridge, request)?;
     session.retain(&outcome.receipt.value)?;
     if !outcome.receipt.status.commit_confirmed() {
-        return Err(super::invalid("durable coordination delivery is not confirmed"));
+        return Err(super::super::invalid("durable coordination delivery is not confirmed"));
     }
     Ok(())
 }
 pub(super) fn counter_result_value(
-    session: &super::Session,
+    session: &super::super::Session,
     result: &crate::addressable_actor::native::CounterResult,
     outcome: crate::addressable_actor::PublicOutcome,
 ) -> crate::failures::Result<serde_json::Value> {
     let reference = session.retain(result.value())?;
     if reference != result.receipt_ref {
-        return Err(super::invalid("native result receipt projection differs from exact canonical bytes"));
+        return Err(super::super::invalid("native result receipt projection differs from exact canonical bytes"));
     }
     Ok(serde_json::json!({"semantic_outcome":outcome.as_str(),"result":result,"receipt_ref":reference,
         "receipt":crate::codec::to_text(result.value())?}))
 }
 
 pub(super) fn outcome_value(
-    session: &super::Session,
+    session: &super::super::Session,
     outcome: &crate::addressable_actor::Outcome,
 ) -> crate::failures::Result<serde_json::Value> {
     session.retain(&outcome.receipt.value)?;
@@ -78,7 +81,7 @@ pub(super) fn parse_fence(
         value
             .get(key)
             .and_then(serde_json::Value::as_u64)
-            .ok_or_else(|| super::invalid("fence numeric field missing"))
+            .ok_or_else(|| super::super::invalid("fence numeric field missing"))
     };
     Ok(crate::addressable_actor::native::Fence {
         actor_key_ref: text(value, "actor_key_ref")?.to_string(),
@@ -96,17 +99,17 @@ pub(super) fn identity(tag: &'static str, fields: &[&str]) -> crate::failures::R
     crate::codec::canonical_hash(&crate::codec::record(tag, fields.iter().map(crate::codec::string).collect()))
 }
 pub(super) fn required(input: Option<&serde_json::Value>) -> crate::failures::Result<&serde_json::Value> {
-    input.ok_or_else(|| super::invalid("action requires --input"))
+    input.ok_or_else(|| super::super::invalid("action requires --input"))
 }
 pub(super) fn text<'a>(input: &'a serde_json::Value, key: &str) -> crate::failures::Result<&'a str> {
     input
         .get(key)
         .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| super::invalid(format!("missing {key}")))
+        .ok_or_else(|| super::super::invalid(format!("missing {key}")))
 }
 
 pub(super) fn retain_work(
-    session: &super::Session,
+    session: &super::super::Session,
     work: &crate::node_service_hosting::DeliveryInput,
 ) -> crate::failures::Result<String> {
     let payload = crate::codec::record("node-service-host-value-v1", vec![

@@ -105,9 +105,9 @@ pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVm
     diagnostics.dedup();
     let decision = status(diagnostics.is_empty());
     let evidence_scope = if is_observed && !input.unavailable {
-        super::NIXOS_VM_SCOPE_EXECUTABLE_VM
+        super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM
     } else {
-        super::NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY
+        super::super::NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY
     };
     let (value, derivation_ref) = shard_run_value(input, &ShardFacts {
         validation: &validation,
@@ -147,7 +147,7 @@ pub(super) fn shard_input_diagnostics(
 
 pub(super) fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFacts<'_>) -> Result<(IoValue, String)> {
     let mut fields = vec![
-        string(super::NIXOS_VM_SHARD_RUN_SCHEMA),
+        string(super::super::NIXOS_VM_SHARD_RUN_SCHEMA),
         record("decision", vec![string(facts.decision)]),
         record("validation", vec![string(&facts.validation.validation_ref)]),
         record("shard", vec![string(input.shard_id)]),
@@ -186,7 +186,7 @@ pub(super) struct ShardCheckFacts<'a> {
 
 /// Checks recomputable from the shard's own fields, so the aggregate can verify them.
 pub(super) fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
-    let is_executable = facts.evidence_scope == super::NIXOS_VM_SCOPE_EXECUTABLE_VM;
+    let is_executable = facts.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM;
     let is_transport_bound = facts.observation_count < 2 || facts.transport_count == CROSS_NODE_TRANSPORT_RECEIPTS;
     record("checks", vec![sequence(vec![
         check_value("decision-derived-not-claimed", "pass"),

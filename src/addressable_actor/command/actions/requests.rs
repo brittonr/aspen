@@ -1,20 +1,23 @@
 use super::*;
-pub(super) fn request(session: &mut super::Session, payload_path: &str) -> crate::failures::Result<serde_json::Value> {
+pub(super) fn request(
+    session: &mut super::super::Session,
+    payload_path: &str,
+) -> crate::failures::Result<serde_json::Value> {
     let bytes = session.root.read(&crate::node_state::RelativePath::parse(payload_path)?, 65_536)?;
     let input = crate::addressable_actor::counter::Add::decode(&bytes)?;
     if input.actor_key_ref != session.member() {
-        return Err(super::invalid("counter request targets a different configured key"));
+        return Err(super::super::invalid("counter request targets a different configured key"));
     }
     let payload = input.materialize()?;
     let ingress_ref = identity("counter-ingress-request-v1", &[&input.request_id, &payload.value_ref])?;
     let tick = session.tick;
-    let prior = state(session, false)?;
+    let prior = super::execute::state(session, false)?;
     if let Some(completed) = prior["completed"]
         .as_array()
         .and_then(|items| items.iter().find(|done| done["request_id"] == input.request_id))
     {
         if completed["increment"].as_u64() != Some(input.increment) {
-            return Err(super::invalid("logical counter request reused with different increment"));
+            return Err(super::super::invalid("logical counter request reused with different increment"));
         }
         let Some(result) = session.consumer()?.result(&input, &ingress_ref, tick, None)? else {
             return Ok(serde_json::json!({"semantic_outcome":"unknown", "reconciliation_required":true,
@@ -42,7 +45,7 @@ pub(super) fn request(session: &mut super::Session, payload_path: &str) -> crate
 }
 
 pub(super) fn prepare_work(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     input: &crate::addressable_actor::counter::Add,
     payload: crate::system_extension::NativeCallbackValue,
     ingress_ref: String,
@@ -54,7 +57,7 @@ pub(super) fn prepare_work(
         .services
         .iter()
         .find(|service| service.manifest.service_id == member)
-        .ok_or_else(|| super::invalid("actor is absent from exact admission bundle"))?;
+        .ok_or_else(|| super::super::invalid("actor is absent from exact admission bundle"))?;
     let authority_ref = service.executable.authority_ref.clone();
     let policy_ref = service.executable.policy_ref.clone();
     let resource_ref = service.executable.resource_ref.clone();
@@ -98,7 +101,7 @@ pub(super) fn prepare_work(
 }
 
 pub(super) fn submit_work(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     member: &str,
     presentation: &crate::system_extension::WorkPresentation,
     payload: &crate::system_extension::NativeCallbackValue,
@@ -126,7 +129,7 @@ pub(super) fn submit_work(
 }
 
 pub(super) fn claim_request(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     input: &crate::addressable_actor::counter::Add,
     payload: &crate::system_extension::NativeCallbackValue,
 ) -> crate::failures::Result<Option<DeliveryToken>> {
@@ -152,7 +155,7 @@ pub(super) fn claim_request(
     }
     apply_delivery(session, &claim)?;
     let token = session.bridge.active_token(&session.configuration.queue_id, item_ref)?.ok_or_else(|| {
-        super::invalid(
+        super::super::invalid(
             "counter request has no exact current durable coordination claim; use retained completion for replay",
         )
     })?;
@@ -160,7 +163,7 @@ pub(super) fn claim_request(
 }
 
 pub(super) fn wake_request(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     request_id: &str,
     ingress: &crate::node_service_hosting::DeliveryInput,
     ack: &DeliveryRequest,
@@ -179,7 +182,7 @@ pub(super) fn wake_request(
         acknowledgement: Some(ack),
     })?;
     if !matches!(crate::addressable_actor::public_outcome(&wake), crate::addressable_actor::PublicOutcome::Progress) {
-        return Err(super::invalid("actor wake did not durably complete its actual native effects"));
+        return Err(super::super::invalid("actor wake did not durably complete its actual native effects"));
     }
     if wake.final_state.state.phase == ActorPhase::Starting {
         let fence = consumer.fence(tick)?;
@@ -192,14 +195,14 @@ pub(super) fn wake_request(
             acknowledgement: None,
         })?;
         if crate::addressable_actor::public_outcome(&started) != crate::addressable_actor::PublicOutcome::Progress {
-            return Err(super::invalid("actor startup remains unknown"));
+            return Err(super::super::invalid("actor startup remains unknown"));
         }
     }
     Ok(())
 }
 
 pub(super) fn complete_request(
-    session: &mut super::Session,
+    session: &mut super::super::Session,
     request_id: &str,
     ingress: crate::node_service_hosting::DeliveryInput,
     ack: DeliveryRequest,
@@ -239,6 +242,6 @@ pub(super) fn complete_request(
     let mut result = outcome_value(session, &outcome)?;
     result["replay"] = serde_json::json!({"operation_id":format!("replay-{}", &request_id[7..]), "operation":operation,
         "work":path, "acknowledgement":ack});
-    result["counter"] = state(session, false)?;
+    result["counter"] = super::execute::state(session, false)?;
     Ok(result)
 }

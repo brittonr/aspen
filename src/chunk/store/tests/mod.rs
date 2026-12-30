@@ -7,11 +7,11 @@ mod sweeping;
 mod transfer;
 
 fn test_chunk_path(root: &std::path::Path, chunk_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
-    Ok(root.join("chunks").join(crate::blocks::layout::filename_for_ref(chunk_ref)?))
+    Ok(root.join("chunks").join(crate::blocks::tree::layout::filename_for_ref(chunk_ref)?))
 }
 
 fn test_manifest_path(root: &std::path::Path, manifest_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
-    Ok(root.join("manifests").join(crate::blocks::layout::filename_for_ref(manifest_ref)?))
+    Ok(root.join("manifests").join(crate::blocks::tree::layout::filename_for_ref(manifest_ref)?))
 }
 
 fn gc_apply_refs(

@@ -26,9 +26,9 @@ pub(in super::super) fn import_artifact<Root: NodeStateAuthority + ?Sized>(
     let root = source.acquire_node_state_root()?;
     let ledger = root.ledger_store()?;
     let imported = crate::journal::import_artifact_with_root(&ledger, value)?;
-    let receipt_path = super::super::paths::node_leaf_path(
+    let receipt_path = super::super::state::paths::node_leaf_path(
         "receipts",
-        &format!("ledger-import-{}.preserves", super::super::paths::ref_file_stem(&imported.artifact_ref)),
+        &format!("ledger-import-{}.preserves", super::super::state::paths::ref_file_stem(&imported.artifact_ref)),
     )?;
     write_preserves(&root, &receipt_path, &imported.receipt_value)?;
     Ok(imported.artifact_ref)
@@ -62,7 +62,7 @@ pub(in super::super) fn profile_metadata_refs(
         "node-production-profile-metadata",
         &format!("{}:{}", crate::codec::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA, state_root_profile_ref(root)?),
     )?];
-    let profile_resolution = fixed_node_path(super::super::settings::PROFILE_RESOLUTION_FILE)?;
+    let profile_resolution = fixed_node_path(super::super::vocabulary::settings::PROFILE_RESOLUTION_FILE)?;
     if root.try_exists(&profile_resolution)? {
         let resolution_value = read_preserves(root, &profile_resolution)?;
         refs.extend(profile_resolution_metadata_refs(&resolution_value)?);
@@ -75,7 +75,7 @@ fn profile_resolution_metadata_refs(value: &preserves::IOValue) -> crate::failur
     let fields = value
         .collect_simple_record("node-profile-config-resolution-v1", Some(9))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-profile-config-resolution-v1 ...>"))?;
-    Ok(vec![super::super::fields::record_ref_string(&fields[3], "profile")?])
+    Ok(vec![super::super::records::fields::record_ref_string(&fields[3], "profile")?])
 }
 
 pub(in super::super) fn state_root_profile_ref<Root: ?Sized>(_root: &Root) -> crate::failures::Result<String> {

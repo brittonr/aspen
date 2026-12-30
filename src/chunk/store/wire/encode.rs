@@ -43,13 +43,15 @@ pub(in crate::blocks) fn chunk_ref_value(
         crate::codec::string(crate::codec::CHUNK_REF_SCHEMA),
         crate::codec::record("hash", vec![crate::codec::string(chunk_ref)]),
         crate::codec::record("length", vec![crate::codec::u64_value(length)]),
-        crate::codec::record("domain", vec![crate::codec::string(crate::blocks::integrity::chunk_domain(chunk_size))]),
+        crate::codec::record("domain", vec![crate::codec::string(crate::blocks::tree::integrity::chunk_domain(
+            chunk_size,
+        ))]),
         crate::codec::record("chunker", vec![crate::codec::string(crate::blocks::FIXED_V1_CHUNKER)]),
         crate::codec::record("transforms", vec![transforms_value(transforms)]),
         crate::codec::record("location-hints", vec![crate::codec::sequence(vec![crate::codec::record(
             "local-content-key",
             vec![crate::codec::string(
-                crate::blocks::layout::filename_for_ref(chunk_ref).unwrap_or_else(|_| "unsupported".to_string()),
+                crate::blocks::tree::layout::filename_for_ref(chunk_ref).unwrap_or_else(|_| "unsupported".to_string()),
             )],
         )])]),
         crate::codec::record("evidence-refs", vec![crate::codec::sequence(Vec::new())]),
@@ -58,7 +60,7 @@ pub(in crate::blocks) fn chunk_ref_value(
 
 pub(in crate::blocks) fn transforms_value(transforms: &crate::blocks::ChunkTransforms) -> preserves::IOValue {
     crate::codec::record("transforms-v1", vec![
-        crate::codec::string(crate::blocks::wire::CHUNK_TRANSFORMS_SCHEMA),
+        crate::codec::string(crate::blocks::tree::wire::CHUNK_TRANSFORMS_SCHEMA),
         crate::codec::record("compression", vec![crate::codec::string(&transforms.compression)]),
         crate::codec::record("encryption", vec![crate::codec::string(&transforms.encryption)]),
         crate::codec::record("ordering", vec![crate::codec::string(&transforms.ordering)]),

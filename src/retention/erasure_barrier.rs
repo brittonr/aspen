@@ -7,14 +7,6 @@
 //!    stale-peer resurrection.
 //! 2. Unpinned and cleared cluster-wide via a canonical Preserves clearance plan.
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use preserves::IOValue;
-
-use crate::failures::Failure;
-use crate::failures::Result;
-
 /// Canonical `protected_form` tag for scope-encrypted Mneme/Molten ciphertext blobs.
 pub const PROTECTED_FORM_ENCRYPTED_SCOPE_ENVELOPE: &str = "EncryptedScopeEnvelope";
 
@@ -61,7 +53,7 @@ pub struct EncryptedScopeEnvelope {
 
 impl EncryptedScopeEnvelope {
     /// Validate field invariants fail-closed.
-    pub fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> crate::failures::Result<()> {
         validate_scope_id(&self.scope_id)?;
         crate::codec::validate_content_ref(&self.ciphertext_digest)?;
         crate::codec::validate_content_ref(&self.key_tree_root_ref)?;
@@ -69,7 +61,7 @@ impl EncryptedScopeEnvelope {
     }
 
     /// Encode this envelope into its canonical Preserves record and BLAKE3 ref.
-    pub fn canonical_preserves(&self) -> Result<(String, IOValue)> {
+    pub fn canonical_preserves(&self) -> crate::failures::Result<(String, preserves::IOValue)> {
         self.validate()?;
         let value = crate::codec::record("encrypted-scope-envelope-v1", vec![
             crate::codec::string(ENCRYPTED_SCOPE_ENVELOPE_SCHEMA),
@@ -90,10 +82,10 @@ impl EncryptedScopeEnvelope {
 pub struct ErasureBarrierRecord {
     pub scope_id: String,
     pub eligibility_generation: u64,
-    pub punctured_slots: BTreeSet<u32>,
-    pub erased_ciphertext_digests: BTreeSet<String>,
+    pub punctured_slots: std::collections::BTreeSet<u32>,
+    pub erased_ciphertext_digests: std::collections::BTreeSet<String>,
     pub barrier_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
 }
 
 /// One cluster-wide peer unpin/purge directive emitted after cryptographic erasure.
@@ -113,16 +105,16 @@ pub struct ErasureClearancePlan {
     pub authority_ref: String,
     pub unpin_targets: Vec<ErasureUnpinTarget>,
     pub plan_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
 }
 
 /// In-memory cryptographic-erasure barrier coordinator shared between
 /// `content_replication` and `retention` remote clearance.
 #[derive(Debug, Clone, Default)]
 pub struct ErasureBarrierCoordinator {
-    barriers: BTreeMap<String, ErasureBarrierRecord>,
-    all_erased_digests: BTreeSet<String>,
-    cleared_peer_digests: BTreeSet<(String, String)>,
+    barriers: std::collections::BTreeMap<String, ErasureBarrierRecord>,
+    all_erased_digests: std::collections::BTreeSet<String>,
+    cleared_peer_digests: std::collections::BTreeSet<(String, String)>,
 }
 
 impl ErasureBarrierCoordinator {
@@ -142,17 +134,17 @@ impl ErasureBarrierCoordinator {
         next_generation: u64,
         punctured_slots: &[u32],
         newly_erased_digests: &[String],
-    ) -> Result<ErasureBarrierRecord> {
+    ) -> crate::failures::Result<ErasureBarrierRecord> {
         validate_scope_id(scope_id)?;
         for digest in newly_erased_digests {
             crate::codec::validate_content_ref(digest)?;
         }
 
-        let mut merged_slots = BTreeSet::new();
-        let mut merged_digests = BTreeSet::new();
+        let mut merged_slots = std::collections::BTreeSet::new();
+        let mut merged_digests = std::collections::BTreeSet::new();
         if let Some(existing) = self.barriers.get(scope_id) {
             if next_generation < existing.eligibility_generation {
-                return Err(Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "erasure-barrier-generation-regression: scope={scope_id} current={} requested={next_generation}",
                     existing.eligibility_generation
                 )));
@@ -164,7 +156,7 @@ impl ErasureBarrierCoordinator {
         merged_digests.extend(newly_erased_digests.iter().cloned());
 
         if merged_slots.len() > MAX_BARRIER_ITEMS || merged_digests.len() > MAX_BARRIER_ITEMS {
-            return Err(Failure::invalid_harness("erasure barrier item count exceeds safety bound"));
+            return Err(crate::failures::Failure::invalid_harness("erasure barrier item count exceeds safety bound"));
         }
 
         let value = crate::codec::record("retention-erasure-barrier-v1", vec![
@@ -205,10 +197,10 @@ impl ErasureBarrierCoordinator {
 
     /// Fail-closed check refusing any erased ciphertext digest on sync/pin/verify,
     /// even if a peer strips or alters envelope metadata.
-    pub fn verify_digest_not_erased(&self, ciphertext_digest: &str) -> Result<()> {
+    pub fn verify_digest_not_erased(&self, ciphertext_digest: &str) -> crate::failures::Result<()> {
         crate::codec::validate_content_ref(ciphertext_digest)?;
         if self.all_erased_digests.contains(ciphertext_digest) {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "erasure-barrier-forgotten-digest: ciphertext {ciphertext_digest} is permanently erased"
             )));
         }
@@ -221,18 +213,18 @@ impl ErasureBarrierCoordinator {
     /// - Any ciphertext digest erased under any scope (defeating scope-relabeling resurrection).
     /// - Any envelope referencing a punctured GGM key-tree slot.
     /// - Any envelope whose `eligibility_generation` predates the scope's active barrier.
-    pub fn verify_envelope(&self, envelope: &EncryptedScopeEnvelope) -> Result<()> {
+    pub fn verify_envelope(&self, envelope: &EncryptedScopeEnvelope) -> crate::failures::Result<()> {
         envelope.validate()?;
         self.verify_digest_not_erased(&envelope.ciphertext_digest)?;
         if let Some(barrier) = self.barriers.get(&envelope.scope_id) {
             if barrier.punctured_slots.contains(&envelope.key_tree_slot) {
-                return Err(Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "erasure-barrier-punctured-key-slot: scope={} slot={}",
                     envelope.scope_id, envelope.key_tree_slot
                 )));
             }
             if envelope.eligibility_generation < barrier.eligibility_generation {
-                return Err(Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "erasure-barrier-stale-generation: scope={} envelope_gen={} barrier_gen={}",
                     envelope.scope_id, envelope.eligibility_generation, barrier.eligibility_generation
                 )));
@@ -248,19 +240,21 @@ impl ErasureBarrierCoordinator {
         scope_id: &str,
         peers: &[String],
         authority_ref: &str,
-    ) -> Result<ErasureClearancePlan> {
+    ) -> crate::failures::Result<ErasureClearancePlan> {
         validate_scope_id(scope_id)?;
         crate::codec::validate_content_ref(authority_ref)?;
         if peers.is_empty() {
-            return Err(Failure::invalid_harness("cluster unpin clearance plan requires at least one peer"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "cluster unpin clearance plan requires at least one peer",
+            ));
         }
         let barrier = self.barriers.get(scope_id).ok_or_else(|| {
-            Failure::invalid_harness(format!("no active erasure barrier exists for scope {scope_id}"))
+            crate::failures::Failure::invalid_harness(format!("no active erasure barrier exists for scope {scope_id}"))
         })?;
-        let mut sorted_peers = BTreeSet::new();
+        let mut sorted_peers = std::collections::BTreeSet::new();
         for peer in peers {
             if peer.trim().is_empty() {
-                return Err(Failure::invalid_harness("cluster unpin peer id must be non-empty"));
+                return Err(crate::failures::Failure::invalid_harness("cluster unpin peer id must be non-empty"));
             }
             sorted_peers.insert(peer.clone());
         }
@@ -268,7 +262,7 @@ impl ErasureBarrierCoordinator {
         const MAX_ERASURE_UNPIN_TARGETS: usize = 65_536;
         let target_count = sorted_peers.len().saturating_mul(barrier.erased_ciphertext_digests.len());
         if target_count > MAX_ERASURE_UNPIN_TARGETS {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "cluster unpin clearance plan target count {target_count} exceeds bound {MAX_ERASURE_UNPIN_TARGETS}"
             )));
         }
@@ -328,13 +322,13 @@ impl ErasureBarrierCoordinator {
 
     /// Record that `peer_id` has completed unpinning & physical deletion of
     /// `ciphertext_digest`.
-    pub fn record_peer_unpinned(&mut self, peer_id: &str, ciphertext_digest: &str) -> Result<()> {
+    pub fn record_peer_unpinned(&mut self, peer_id: &str, ciphertext_digest: &str) -> crate::failures::Result<()> {
         if peer_id.trim().is_empty() {
-            return Err(Failure::invalid_harness("peer id must be non-empty"));
+            return Err(crate::failures::Failure::invalid_harness("peer id must be non-empty"));
         }
         crate::codec::validate_content_ref(ciphertext_digest)?;
         if !self.all_erased_digests.contains(ciphertext_digest) {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "cannot record clearance for non-erased digest {ciphertext_digest}"
             )));
         }
@@ -352,9 +346,11 @@ impl ErasureBarrierCoordinator {
     }
 }
 
-fn validate_scope_id(scope_id: &str) -> Result<()> {
+fn validate_scope_id(scope_id: &str) -> crate::failures::Result<()> {
     if scope_id.trim().is_empty() || scope_id.len() > 256 || scope_id.contains('\n') || scope_id.contains('\0') {
-        return Err(Failure::invalid_harness("erasure barrier scope_id must be 1..=256 single-line chars"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "erasure barrier scope_id must be 1..=256 single-line chars",
+        ));
     }
     Ok(())
 }

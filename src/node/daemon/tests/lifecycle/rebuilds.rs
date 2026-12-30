@@ -2,15 +2,15 @@
 
 #[test]
 fn control_reproducible_provenance_requires_build_verification_binding() {
-    let root = super::super::fixtures::temp_dir("node-control-reproducible-provenance");
-    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
+    let root = super::super::services::fixtures::temp_dir("node-control-reproducible-provenance");
+    super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
         state_root: &root,
         node_id: "node:reproducible-provenance",
     })
     .expect("init node");
-    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
-        state_root: &root,
-    })
+    super::super::super::lifecycle::running::run_local_fixture_for_tests(
+        &super::super::super::vocabulary::requests::RunInput { state_root: &root },
+    )
     .expect("run node");
 
     let case = build_case(&root);
@@ -47,23 +47,28 @@ fn build_material(root: &std::path::Path) -> BuildMaterial {
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("reproducible-provenance")]);
     BuildMaterial {
         authority_refs: vec![
-            super::super::super::storage::local_ref("node-control-authority", "reproducible").expect("authority ref"),
+            super::super::super::state::storage::local_ref("node-control-authority", "reproducible")
+                .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::storage::local_ref("node-control-policy", "reproducible").expect("policy ref"),
+            super::super::super::state::storage::local_ref("node-control-policy", "reproducible").expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::storage::local_ref("node-control-resource", "reproducible").expect("resource ref"),
+            super::super::super::state::storage::local_ref("node-control-resource", "reproducible")
+                .expect("resource ref"),
         ],
-        payload_ref: super::super::super::storage::import_artifact(root, &payload_value).expect("import payload"),
+        payload_ref: super::super::super::state::storage::import_artifact(root, &payload_value)
+            .expect("import payload"),
         source_refs: vec![
-            super::super::super::storage::local_ref("node-control-source", "reproducible").expect("source ref"),
+            super::super::super::state::storage::local_ref("node-control-source", "reproducible").expect("source ref"),
         ],
         toolchain_refs: vec![
-            super::super::super::storage::local_ref("node-control-toolchain", "reproducible").expect("toolchain ref"),
+            super::super::super::state::storage::local_ref("node-control-toolchain", "reproducible")
+                .expect("toolchain ref"),
         ],
-        dependency_ref: super::super::super::storage::local_ref("node-control-deps", "reproducible").expect("deps ref"),
-        builder_ref: super::super::super::storage::local_ref("node-control-builder", "reproducible")
+        dependency_ref: super::super::super::state::storage::local_ref("node-control-deps", "reproducible")
+            .expect("deps ref"),
+        builder_ref: super::super::super::state::storage::local_ref("node-control-builder", "reproducible")
             .expect("builder ref"),
     }
 }
@@ -103,19 +108,20 @@ fn provenance_record_for(material: &BuildMaterial, build_record_refs: &[String])
 fn verified_refs(root: &std::path::Path, material: &BuildMaterial) -> Vec<String> {
     let build_record = build_record_for(material);
     let build_record_ref =
-        super::super::super::storage::import_artifact(root, &build_record).expect("import build record");
+        super::super::super::state::storage::import_artifact(root, &build_record).expect("import build record");
     let build_verification = crate::lineage_meta::verify_build(&crate::lineage_meta::BuildVerificationInput {
         build_record_value: &build_record,
         actual_artifact_ref: &material.payload_ref,
         prior_diagnostics: &[],
     })
     .expect("verify build");
-    let build_verification_ref = super::super::super::storage::import_artifact(root, &build_verification.receipt_value)
-        .expect("import build verification");
+    let build_verification_ref =
+        super::super::super::state::storage::import_artifact(root, &build_verification.receipt_value)
+            .expect("import build verification");
     let build_record_refs = vec![build_record_ref];
     let provenance_record = provenance_record_for(material, &build_record_refs);
     let provenance_ref =
-        super::super::super::storage::import_artifact(root, &provenance_record).expect("import provenance");
+        super::super::super::state::storage::import_artifact(root, &provenance_record).expect("import provenance");
     vec![provenance_ref, build_verification_ref]
 }
 
@@ -134,14 +140,15 @@ fn install_request_for(case: &BuildCase) -> preserves::IOValue {
 
 fn assert_install_passes(root: &std::path::Path, case: &BuildCase) {
     let request = install_request_for(case);
-    let submitted =
-        super::super::super::submission::submit_control_request(&super::super::super::requests::ControlSubmitInput {
+    let submitted = super::super::super::lifecycle::submission::submit_control_request(
+        &super::super::super::vocabulary::requests::ControlSubmitInput {
             state_root: root,
             request_value: &request,
-        })
-        .expect("submit reproducible request");
-    let dispatch = super::super::super::submission::dispatch_control_request_entry(
-        &super::super::super::requests::ControlDispatchEntryInput {
+        },
+    )
+    .expect("submit reproducible request");
+    let dispatch = super::super::super::lifecycle::submission::dispatch_control_request_entry(
+        &super::super::super::vocabulary::requests::ControlDispatchEntryInput {
             state_root: root,
             request_entry: Some(&submitted.inbox_entry),
         },

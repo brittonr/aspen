@@ -13,7 +13,7 @@ use cap_fs_ext::OpenOptionsFollowExt;
 pub const DEFAULT_MAX_BLOB_BYTES: usize = 16 * 1024 * 1024;
 
 const _: () = assert!(DEFAULT_MAX_BLOB_BYTES > 0);
-const _: () = assert!(DEFAULT_MAX_BLOB_BYTES <= crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES);
+const _: () = assert!(DEFAULT_MAX_BLOB_BYTES <= crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES);
 
 /// Result of writing a verified blob into [`PersistentBlobStore`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,15 +81,15 @@ impl PersistentBlobStore {
 
     /// Wrap an already-opened capability chunk root with an explicit per-blob byte bound.
     pub fn from_root(root: crate::blocks::CapabilityChunkRoot, max_blob_bytes: u64) -> crate::failures::Result<Self> {
-        let max_allowed = u64::try_from(crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES)
+        let max_allowed = u64::try_from(crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES)
             .map_err(|_| crate::failures::Failure::invalid_harness("MAX_CHUNK_STORE_OBJECT_BYTES does not fit u64"))?;
         if max_blob_bytes == 0 || max_blob_bytes > max_allowed {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob store max_blob_bytes must be within 1..={}",
-                crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES
+                crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES
             )));
         }
-        let blobs_dir = crate::blocks::layout::path("blobs")?;
+        let blobs_dir = crate::blocks::tree::layout::path("blobs")?;
         if let Some(kind) = root.root().entry_kind_optional(&blobs_dir)?
             && kind != crate::local_store::MemberKind::Directory
         {
@@ -97,7 +97,7 @@ impl PersistentBlobStore {
                 "persistent blob store 'blobs' entry must be a real directory, got {kind:?}"
             )));
         }
-        crate::blocks::layout::ensure_iroh_dirs(&root)?;
+        crate::blocks::tree::layout::ensure_iroh_dirs(&root)?;
         Ok(Self { root, max_blob_bytes })
     }
 
@@ -138,7 +138,7 @@ impl PersistentBlobStore {
                 )));
             }
         }
-        let blob_path = crate::blocks::layout::iroh_blob_path(&blob_ref)?;
+        let blob_path = crate::blocks::tree::layout::iroh_blob_path(&blob_ref)?;
         let max_u64 = self.max_blob_bytes;
 
         match self.root.root().entry_kind_optional(&blob_path)? {
@@ -213,7 +213,7 @@ impl PersistentBlobStore {
     /// missing file, symlink escape, oversized file, truncated/mismatched length, or bit-rot.
     pub fn get_verified(&self, blob_ref: &str, expected_len: Option<u64>) -> crate::failures::Result<Vec<u8>> {
         let expected_digest = validate_blob_ref(blob_ref)?;
-        let blob_path = crate::blocks::layout::iroh_blob_path(blob_ref)?;
+        let blob_path = crate::blocks::tree::layout::iroh_blob_path(blob_ref)?;
         match self.root.root().entry_kind_optional(&blob_path)? {
             None => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
@@ -313,7 +313,7 @@ impl PersistentBlobStore {
     /// corrupted/symlinked.
     pub fn contains_verified(&self, blob_ref: &str) -> crate::failures::Result<bool> {
         let _digest = validate_blob_ref(blob_ref)?;
-        let blob_path = crate::blocks::layout::iroh_blob_path(blob_ref)?;
+        let blob_path = crate::blocks::tree::layout::iroh_blob_path(blob_ref)?;
         match self.root.root().entry_kind_optional(&blob_path)? {
             None => Ok(false),
             Some(crate::local_store::MemberKind::File) => {
@@ -329,8 +329,8 @@ impl PersistentBlobStore {
     /// Return all canonical blob references present in `blobs/`, failing closed if any entry is a
     /// symlink or non-regular file.
     pub fn list_blob_refs(&self) -> crate::failures::Result<Vec<String>> {
-        let blobs_dir = crate::blocks::layout::path("blobs")?;
-        let mut refs = crate::blocks::layout::refs_from_dir(&self.root, &blobs_dir)?;
+        let blobs_dir = crate::blocks::tree::layout::path("blobs")?;
+        let mut refs = crate::blocks::tree::layout::refs_from_dir(&self.root, &blobs_dir)?;
         refs.sort();
         Ok(refs)
     }

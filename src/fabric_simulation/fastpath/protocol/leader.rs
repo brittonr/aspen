@@ -82,7 +82,7 @@ impl Coordinator {
     }
 }
 
-impl super::super::cluster::FastPathWorld {
+impl super::super::model::cluster::FastPathWorld {
     /// Start or retire the coordinator as Raft leadership comes and goes.
     pub(in super::super) fn sync_leadership(&mut self, node: usize) {
         let raft = &self.nodes[node].raft;
@@ -176,7 +176,7 @@ impl super::super::cluster::FastPathWorld {
         }) else {
             return;
         };
-        let (request_ref, command_ref) = super::super::names::marker_refs(&marker);
+        let (request_ref, command_ref) = super::super::model::names::marker_refs(&marker);
         self.catalog.register_marker(command_ref.clone(), marker.base_view);
         self.evidence.sealed.insert(marker.base_view, marker.sealed_length);
         let event = molten_raft_core::model::ReplicaEvent::Propose {
@@ -223,7 +223,7 @@ impl super::super::cluster::FastPathWorld {
                 result,
                 gate_issue,
             } => {
-                self.evidence.fast_decisions.push(super::super::cluster::FastDecision {
+                self.evidence.fast_decisions.push(super::super::model::cluster::FastDecision {
                     view,
                     position,
                     operation,

@@ -44,7 +44,7 @@ fn node(index: u8) -> super::NodeInput {
         supervision_ref: reference("supervision"),
         bindings: crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS
             .iter()
-            .map(|(port, version)| super::super::launch::PortBinding {
+            .map(|(port, version)| super::super::setup::launch::PortBinding {
                 port_id: (*port).into(),
                 version: (*version).into(),
                 implementation_profile: "experimental".into(),
@@ -61,7 +61,7 @@ fn input() -> super::Input {
         run_id: "recipe-test".into(),
         group: group(),
         workload,
-        registry: super::super::registry::RegistryAdmission {
+        registry: super::super::setup::registry::RegistryAdmission {
             object_key: "registry".into(),
             command_schema_ref: reference("command-schema"),
             endpoints: [(1, reference("endpoint-value"))].into(),
@@ -95,8 +95,8 @@ fn input() -> super::Input {
     }
 }
 
-fn group() -> super::super::consensus::Group {
-    super::super::consensus::Group {
+fn group() -> super::super::setup::consensus::Group {
+    super::super::setup::consensus::Group {
         group_id: "registry-group".into(),
         extension_id: "registry-extension".into(),
         service_id: "registry-service".into(),
@@ -172,7 +172,7 @@ fn binds_exact_three_nodes_and_peer_artifacts_without_signing() {
         assert_eq!(expected.state.grant_ref, super::super::super::authority::grant_identity(grant).unwrap());
         assert_eq!(
             expected.state.bootstrap_ref,
-            super::super::control::bootstrap_reference(&expected.state.grant_ref, grant).unwrap()
+            super::super::operator::control::bootstrap_reference(&expected.state.grant_ref, grant).unwrap()
         );
         assert_eq!(expected.state.group_ref, configuration.replica.group_binding_ref);
         assert!(expected.state.ready);

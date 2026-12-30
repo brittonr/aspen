@@ -54,10 +54,10 @@ fn admit_capability(
         ADMISSION_LOGICAL_TIME,
         &[],
     )?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         receipt_refs,
         admission.receipt.receipt_ref.clone(),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job admission authority receipt refs",
     )?;
     let is_pass = admission.decision == "pass";
@@ -93,7 +93,7 @@ fn authority_context_value_for_ref(
     target_registry: &super::super::FilePath,
     context_ref: &str,
 ) -> super::super::Result<Option<super::super::IoValue>> {
-    super::super::fields::validate_ref(context_ref, "job admission authority context ref")?;
+    super::super::bridge::fields::validate_ref(context_ref, "job admission authority context ref")?;
     for artifact in crate::objects::list_artifacts(target_registry, None)? {
         let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
         if let Ok(context) = crate::delegation::parse_context(&payload)
@@ -151,10 +151,10 @@ fn validate_gate_candidate(
         receipt_value: Some(value),
         source_scope: Vec::new(),
     })?;
-    super::super::fields::push_bounded(
+    super::super::bridge::fields::push_bounded(
         validation_refs,
         validation.validation_ref.clone(),
-        super::super::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::MAX_JOB_REFS,
         "job admission source gate validation refs",
     )?;
     let is_pass = validation.decision == "pass";
@@ -195,7 +195,7 @@ fn source_gate_value_for_ref(
     target_registry: &super::super::FilePath,
     gate_ref: &str,
 ) -> super::super::Result<Option<super::super::IoValue>> {
-    super::super::fields::validate_ref(gate_ref, "job admission source gate ref")?;
+    super::super::bridge::fields::validate_ref(gate_ref, "job admission source gate ref")?;
     if let Ok(value) = crate::objects::read_payload(target_registry, gate_ref) {
         return Ok(Some(value));
     }
@@ -218,7 +218,7 @@ pub(in super::super) fn resource_profile_admits(
         return Ok(false);
     }
     let stages = stage_order.iter().map(|stage| (stage.as_str(), STAGE_SLOT_COST)).collect::<Vec<_>>();
-    let available_slots = super::super::fields::usize_to_u64(request.resource_refs.len(), "job resource refs")?;
+    let available_slots = super::super::bridge::fields::usize_to_u64(request.resource_refs.len(), "job resource refs")?;
     let planned = crate::supplies::plan_job_stages(&stages, available_slots)?;
     if planned.len() == stage_order.len() {
         return Ok(true);

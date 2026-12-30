@@ -20,7 +20,7 @@ struct CompleteRunInput<'a> {
     diagnostics: Vec<String>,
 }
 
-type RunStartResult = std::result::Result<RunStart, Box<super::super::outcomes::ControlDispatch>>;
+type RunStartResult = std::result::Result<RunStart, Box<super::super::vocabulary::outcomes::ControlDispatch>>;
 
 struct RunDenyInput<'a> {
     state_root: &'a crate::node_state::DirectoryRoot,
@@ -30,13 +30,15 @@ struct RunDenyInput<'a> {
 }
 
 fn deny_run_start(input: RunDenyInput<'_>) -> crate::failures::Result<RunStartResult> {
-    let dispatch = super::super::gating::finalize_operation_dispatch(&super::super::gating::OperationFinalizeInput {
-        state_root: input.state_root,
-        request: input.request,
-        startup_receipt_ref: input.startup_receipt_ref,
-        subreceipt_refs: &[],
-        diagnostics: &input.diagnostics,
-    })?;
+    let dispatch = super::super::dispatch::gating::finalize_operation_dispatch(
+        &super::super::dispatch::gating::OperationFinalizeInput {
+            state_root: input.state_root,
+            request: input.request,
+            startup_receipt_ref: input.startup_receipt_ref,
+            subreceipt_refs: &[],
+            diagnostics: &input.diagnostics,
+        },
+    )?;
     Ok(Err(Box::new(dispatch)))
 }
 
@@ -45,7 +47,7 @@ fn prepare_run(
     request: &crate::kernel::ControlRequest,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<RunStartResult> {
-    let mut diagnostics = super::super::gating::side_effect_preflight_diagnostics(request);
+    let mut diagnostics = super::super::dispatch::gating::side_effect_preflight_diagnostics(request);
     let Some(execution_request_ref) = request.payload_ref.as_deref() else {
         diagnostics.push("node control run requires execution request payload ref".to_string());
         return deny_run_start(RunDenyInput {
@@ -72,18 +74,19 @@ fn prepare_run(
             diagnostics,
         });
     }
-    let execution_request_value = match super::super::storage::read_ledger_artifact(state_root, execution_request_ref) {
-        Ok(value) => value,
-        Err(error) => {
-            diagnostics.push(format!("node control run execution request not found in node ledger: {error}"));
-            return deny_run_start(RunDenyInput {
-                state_root,
-                request,
-                startup_receipt_ref,
-                diagnostics,
-            });
-        }
-    };
+    let execution_request_value =
+        match super::super::state::storage::read_ledger_artifact(state_root, execution_request_ref) {
+            Ok(value) => value,
+            Err(error) => {
+                diagnostics.push(format!("node control run execution request not found in node ledger: {error}"));
+                return deny_run_start(RunDenyInput {
+                    state_root,
+                    request,
+                    startup_receipt_ref,
+                    diagnostics,
+                });
+            }
+        };
     let execution_request = match crate::workload::parse_job_execution_request_value(&execution_request_value) {
         Ok(execution_request) => execution_request,
         Err(error) => {
@@ -106,16 +109,18 @@ fn prepare_run(
     }))
 }
 
-fn complete_run(input: CompleteRunInput<'_>) -> crate::failures::Result<super::super::outcomes::ControlDispatch> {
+fn complete_run(
+    input: CompleteRunInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
     let mut diagnostics = input.diagnostics;
     let provenance_receipt_refs = [input.provenance.receipt_ref.clone()];
     let admission_receipt_value =
-        match super::super::storage::read_ledger_artifact(input.state_root, &input.prepared.admission_ref) {
+        match super::super::state::storage::read_ledger_artifact(input.state_root, &input.prepared.admission_ref) {
             Ok(value) => value,
             Err(error) => {
                 diagnostics.push(format!("node control run admission receipt not found in node ledger: {error}"));
-                return super::super::gating::finalize_operation_dispatch(
-                    &super::super::gating::OperationFinalizeInput {
+                return super::super::dispatch::gating::finalize_operation_dispatch(
+                    &super::super::dispatch::gating::OperationFinalizeInput {
                         state_root: input.state_root,
                         request: input.request,
                         startup_receipt_ref: input.startup_receipt_ref,
@@ -130,66 +135,71 @@ fn complete_run(input: CompleteRunInput<'_>) -> crate::failures::Result<super::s
         &admission_receipt_value,
         &input.prepared.execution_request_value,
     )?;
-    super::super::storage::write_preserves(
+    super::super::state::storage::write_preserves(
         input.state_root,
-        &super::super::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-execution")?,
+        &super::super::state::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-execution")?,
         &execution.receipt_value,
     )?;
-    super::super::storage::import_artifact(input.state_root, &execution.receipt_value)?;
+    super::super::state::storage::import_artifact(input.state_root, &execution.receipt_value)?;
     let mut subreceipt_refs = Vec::with_capacity(3);
     subreceipt_refs.push(input.provenance.receipt_ref);
     subreceipt_refs.push(execution.receipt_ref.clone());
     if let Some(run) = execution.run.as_ref() {
         let run_ref = crate::codec::canonical_hash(&run.receipt_value)?;
-        super::super::storage::write_preserves(
+        super::super::state::storage::write_preserves(
             input.state_root,
-            &super::super::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-run")?,
+            &super::super::state::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-run")?,
             &run.receipt_value,
         )?;
-        super::super::storage::import_artifact(input.state_root, &run.receipt_value)?;
+        super::super::state::storage::import_artifact(input.state_root, &run.receipt_value)?;
         subreceipt_refs.push(run_ref);
     }
     diagnostics.extend(execution.diagnostics.iter().cloned());
     if execution.decision != "pass" && diagnostics.is_empty() {
         diagnostics.push("node control run execution denied".to_string());
     }
-    super::super::gating::finalize_operation_dispatch(&super::super::gating::OperationFinalizeInput {
-        state_root: input.state_root,
-        request: input.request,
-        startup_receipt_ref: input.startup_receipt_ref,
-        subreceipt_refs: &subreceipt_refs,
-        diagnostics: &diagnostics,
-    })
+    super::super::dispatch::gating::finalize_operation_dispatch(
+        &super::super::dispatch::gating::OperationFinalizeInput {
+            state_root: input.state_root,
+            request: input.request,
+            startup_receipt_ref: input.startup_receipt_ref,
+            subreceipt_refs: &subreceipt_refs,
+            diagnostics: &diagnostics,
+        },
+    )
 }
 
 pub(in super::super) fn dispatch_run_request(
     state_root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
-) -> crate::failures::Result<super::super::outcomes::ControlDispatch> {
-    let startup = super::super::leases::current_startup_receipt(state_root)?;
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
+    let startup = super::super::state::leases::current_startup_receipt(state_root)?;
     let start = match prepare_run(state_root, request, &startup.receipt_ref)? {
         Ok(start) => start,
         Err(dispatch) => return Ok(*dispatch),
     };
     let mut diagnostics = start.diagnostics;
-    let provenance =
-        super::super::handlers::evaluate_control_provenance(&super::super::handlers::ControlProvenanceInput {
+    let provenance = super::super::dispatch::handlers::evaluate_control_provenance(
+        &super::super::dispatch::handlers::ControlProvenanceInput {
             state_root,
             request,
             artifact_ref: &start.prepared.job_ref,
             operation: "run",
             subreceipt_kind: "job-provenance",
-        })?;
+        },
+    )?;
     let provenance_receipt_refs = [provenance.receipt_ref.clone()];
     diagnostics.extend(provenance.diagnostics.iter().cloned());
     if provenance.decision != "pass" {
-        return super::super::gating::finalize_operation_dispatch(&super::super::gating::OperationFinalizeInput {
-            state_root,
-            request,
-            startup_receipt_ref: &startup.receipt_ref,
-            subreceipt_refs: &provenance_receipt_refs,
-            diagnostics: &diagnostics,
-        });
+        return super::super::dispatch::gating::finalize_operation_dispatch(
+            &super::super::dispatch::gating::OperationFinalizeInput {
+                state_root,
+                request,
+                startup_receipt_ref: &startup.receipt_ref,
+                subreceipt_refs: &provenance_receipt_refs,
+                diagnostics: &diagnostics,
+            },
+        );
     }
     complete_run(CompleteRunInput {
         state_root,

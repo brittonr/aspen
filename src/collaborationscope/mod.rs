@@ -3,19 +3,6 @@ mod admission;
 mod application;
 mod codec;
 
-use self::admission::authority;
-use self::admission::binding;
-use self::admission::manifest;
-#[cfg(test)]
-use self::admission::manifesttests;
-use self::application::replay;
-use self::application::runtime;
-use self::application::storage;
-use self::application::store;
-use self::codec::canonical;
-use self::codec::command;
-use self::codec::decode;
-use self::codec::projection;
 mod native;
 pub mod native_runtime {
     pub use super::native::runtime::*;
@@ -33,16 +20,16 @@ mod simulation;
 #[cfg(test)]
 mod tests;
 
-pub use authority::*;
-pub use binding::*;
-pub use canonical::*;
-pub use command::*;
-pub use decode::*;
-pub use manifest::*;
 pub use molten_core::collaboration_scope::*;
-pub use projection::*;
-pub use replay::*;
-pub use runtime::*;
-pub use store::*;
 
+pub use self::admission::authority::*;
+pub use self::admission::binding::*;
+pub use self::admission::manifest::*;
+pub use self::application::replay::*;
+pub use self::application::runtime::*;
+pub use self::application::store::*;
+pub use self::codec::canonical::*;
+pub use self::codec::command::*;
+pub use self::codec::decode::*;
+pub use self::codec::projection::*;
 pub use self::native::callback::*;

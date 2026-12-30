@@ -82,23 +82,26 @@ pub(in super::super) fn validate_redaction_evidence(
 }
 
 pub(in super::super) fn parse_redaction_policy(value: &preserves::IOValue) -> crate::failures::Result<()> {
-    let policy = super::super::fields::simple_record(value, "redaction-policy-v1", 3)?;
-    let schema = super::super::fields::required_string(&policy[0], "redaction policy schema")?;
+    let policy = super::super::model::fields::simple_record(value, "redaction-policy-v1", 3)?;
+    let schema = super::super::model::fields::required_string(&policy[0], "redaction policy schema")?;
     if schema != crate::codec::HARNESS_REDACTION_POLICY_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction policy schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_POLICY_SCHEMA
         )));
     }
-    let mode = super::super::fields::required_record_string(&policy[1], "mode", "redaction policy mode")?;
+    let mode = super::super::model::fields::required_record_string(&policy[1], "mode", "redaction policy mode")?;
     if mode != "deny-sensitive-markers" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported redaction policy mode {mode}")));
     }
-    let markers =
-        super::super::fields::required_record_sequence(&policy[2], "forbidden-markers", "redaction forbidden markers")?;
+    let markers = super::super::model::fields::required_record_sequence(
+        &policy[2],
+        "forbidden-markers",
+        "redaction forbidden markers",
+    )?;
     let actual = markers
         .iter()
-        .map(|marker| super::super::fields::required_string(&marker, "redaction marker"))
+        .map(|marker| super::super::model::fields::required_string(&marker, "redaction marker"))
         .collect::<crate::failures::Result<Vec<_>>>()?;
     if actual != FORBIDDEN_REDACTION_MARKERS {
         return Err(crate::failures::Failure::invalid_harness(
@@ -114,40 +117,44 @@ fn parse_redaction_gate(
     policy_ref: &str,
     report_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    let gate = super::super::fields::simple_record(value, "redaction-gate-v1", 7)?;
-    let schema = super::super::fields::required_string(&gate[0], "redaction gate schema")?;
+    let gate = super::super::model::fields::simple_record(value, "redaction-gate-v1", 7)?;
+    let schema = super::super::model::fields::required_string(&gate[0], "redaction gate schema")?;
     if schema != crate::codec::HARNESS_REDACTION_GATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction gate schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_GATE_SCHEMA
         )));
     }
-    let decision = super::super::fields::required_record_string(&gate[1], "decision", "redaction gate decision")?;
+    let decision =
+        super::super::model::fields::required_record_string(&gate[1], "decision", "redaction gate decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction gate decision {decision}"
         )));
     }
-    let actual_policy_ref = super::super::fields::required_record_hash(&gate[2], "policy-ref", "redaction policy ref")?;
+    let actual_policy_ref =
+        super::super::model::fields::required_record_hash(&gate[2], "policy-ref", "redaction policy ref")?;
     if actual_policy_ref != policy_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate policy ref does not match policy evidence",
         ));
     }
-    let report_ref = super::super::fields::required_record_hash(&gate[3], "report-ref", "redaction gate report ref")?;
+    let report_ref =
+        super::super::model::fields::required_record_hash(&gate[3], "report-ref", "redaction gate report ref")?;
     if report_ref != report.report_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate report ref does not match embedded report",
         ));
     }
-    let suite_ref = super::super::fields::required_record_hash(&gate[4], "suite-ref", "redaction gate suite ref")?;
+    let suite_ref =
+        super::super::model::fields::required_record_hash(&gate[4], "suite-ref", "redaction gate suite ref")?;
     if suite_ref != report.suite_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate suite ref does not match embedded report",
         ));
     }
     let scan_root_ref =
-        super::super::fields::required_record_hash(&gate[5], "scan-root-ref", "redaction gate scan root ref")?;
+        super::super::model::fields::required_record_hash(&gate[5], "scan-root-ref", "redaction gate scan root ref")?;
     let actual_scan_root_ref = crate::codec::canonical_hash(report_value)?;
     if scan_root_ref != actual_scan_root_ref {
         return Err(crate::failures::Failure::invalid_harness(

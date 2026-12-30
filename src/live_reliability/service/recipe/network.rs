@@ -47,7 +47,7 @@ pub(super) fn configuration(
     local: &super::NodeInput,
     mechanisms: &super::super::profiles::Experimental,
     endpoints: &Endpoints,
-) -> crate::failures::Result<super::super::network::Transport> {
+) -> crate::failures::Result<super::super::setup::network::Transport> {
     let peers = input
         .nodes
         .iter()
@@ -82,7 +82,7 @@ pub(super) fn configuration(
             let request_ref = super::identity(&serde_json::json!({ "schema": "molten.experimental-peer-request.v1",
             "local": local.node_id, "remote": node.node_id, "endpoint": endpoint.descriptor_ref,
             "session": node.transport_session_ref }))?;
-            Ok((node.node_id.clone(), super::super::network::Peer {
+            Ok((node.node_id.clone(), super::super::setup::network::Peer {
                 endpoint: crate::codec::canonical_bytes(&endpoint.value)?,
                 expected,
                 session_ref: node.transport_session_ref.clone(),
@@ -90,7 +90,7 @@ pub(super) fn configuration(
             }))
         })
         .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
-    Ok(super::super::network::Transport {
+    Ok(super::super::setup::network::Transport {
         profile: mechanisms.transport.clone(),
         protocol: mechanisms.protocol.clone(),
         key_file: local.transport_key_file.clone(),

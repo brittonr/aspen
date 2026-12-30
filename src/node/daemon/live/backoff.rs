@@ -1,13 +1,13 @@
 //! Bounded live publish attempts.
 
 pub(in super::super) async fn publish_with_retries(
-    input: &super::super::offers::ControlLiveSendInput<'_>,
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
     receiver_addr: &iroh::EndpointAddr,
-    ticket: &super::super::entitlements::ControlLiveTicket,
-    envelope: &super::super::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<super::super::sending::SendRetryOutcome> {
-    let effective_max_attempts = super::super::tuning::effective_live_send_max_attempts(input);
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
+) -> crate::failures::Result<super::super::live::sending::SendRetryOutcome> {
+    let effective_max_attempts = super::super::preflight::tuning::effective_live_send_max_attempts(input);
     let attempt_capacity = usize::try_from(effective_max_attempts).map_err(|_| {
         crate::failures::Failure::invalid_harness("node control live send attempts exceed usize capacity")
     })?;
@@ -27,8 +27,8 @@ pub(in super::super) async fn publish_with_retries(
                     effective_max_attempts
                 )];
                 diagnostics.extend(attempt_diagnostics.iter().cloned());
-                let retry_value = super::super::sends::live_send_retry_receipt_value(
-                    &super::super::sends::LiveSendRetryReceiptValueInput {
+                let retry_value = super::super::encoding::sends::live_send_retry_receipt_value(
+                    &super::super::encoding::sends::LiveSendRetryReceiptValueInput {
                         decision: if attempt == effective_max_attempts {
                             "deny"
                         } else {
@@ -44,19 +44,19 @@ pub(in super::super) async fn publish_with_retries(
                 )?;
                 let retry_ref = crate::codec::canonical_hash(&retry_value)?;
                 if let Some(state_root) = state_root {
-                    super::super::storage::write_preserves(
+                    super::super::state::storage::write_preserves(
                         state_root,
-                        &super::super::paths::control_live_send_retry_receipt_path(&retry_ref)?,
+                        &super::super::state::paths::control_live_send_retry_receipt_path(&retry_ref)?,
                         &retry_value,
                     )?;
-                    super::super::storage::import_artifact(state_root, &retry_value)?;
+                    super::super::state::storage::import_artifact(state_root, &retry_value)?;
                 }
                 retry_receipt_refs.push(retry_ref);
                 retry_receipt_values.push(retry_value);
             }
         }
     }
-    Ok(super::super::sending::SendRetryOutcome {
+    Ok(super::super::live::sending::SendRetryOutcome {
         published,
         retry_receipt_refs,
         retry_receipt_values,
@@ -65,30 +65,31 @@ pub(in super::super) async fn publish_with_retries(
 }
 
 async fn attempt_control_live_send(
-    input: &super::super::offers::ControlLiveSendInput<'_>,
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
     receiver_addr: &iroh::EndpointAddr,
-    envelope: &super::super::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<std::result::Result<super::super::transits::ControlLiveIngressPublish, String>> {
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
+) -> crate::failures::Result<std::result::Result<super::super::vocabulary::transits::ControlLiveIngressPublish, String>>
+{
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     lookup.add_endpoint_info(receiver_addr.clone());
     let sender_secret = match state_root {
         Some(root) => {
-            let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+            let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
                 root,
-                &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+                &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
             )?)?;
-            let own_secret = super::super::endpoints::stable_live_endpoint_secret(root, &identity)?;
+            let own_secret = super::super::listen::endpoints::stable_live_endpoint_secret(root, &identity)?;
             if own_secret.public() != receiver_addr.id {
                 Some(own_secret)
             } else {
-                Some(super::super::endpoints::loopback_sender_endpoint_secret(root, &identity)?)
+                Some(super::super::listen::endpoints::loopback_sender_endpoint_secret(root, &identity)?)
             }
         }
         None => None,
     };
     let sender_endpoint =
-        match super::super::endpoints::live_gossip_endpoint(&lookup, sender_secret, input.bind_addr).await {
+        match super::super::listen::endpoints::live_gossip_endpoint(&lookup, sender_secret, input.bind_addr).await {
             Ok(endpoint) => endpoint,
             Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
         };
@@ -97,9 +98,9 @@ async fn attempt_control_live_send(
     let sender_router = iroh::protocol::Router::builder(sender_endpoint)
         .accept(iroh_gossip::ALPN, sender_gossip.clone())
         .spawn();
-    let topic_id = super::super::endpoints::control_live_topic_id(&envelope.topic);
+    let topic_id = super::super::listen::endpoints::control_live_topic_id(&envelope.topic);
     let join_timeout =
-        std::time::Duration::from_millis(super::super::tuning::effective_live_send_join_timeout_ms(input));
+        std::time::Duration::from_millis(super::super::preflight::tuning::effective_live_send_join_timeout_ms(input));
     let join_result =
         tokio::time::timeout(join_timeout, sender_gossip.subscribe_and_join(topic_id, vec![receiver_addr.id])).await;
     let mut result = match join_result {
@@ -113,15 +114,19 @@ async fn attempt_control_live_send(
         )),
         Ok(Ok(sender_topic)) => {
             let (sender, _receiver_unused) = sender_topic.split();
-            let published = super::super::publishing::publish_control_live_ingress(
-                &super::super::requests::ControlLiveIngressPublishInput {
+            let published = super::super::live::publishing::publish_control_live_ingress(
+                &super::super::vocabulary::requests::ControlLiveIngressPublishInput {
                     sender: &sender,
                     envelope_value: &envelope.value,
                     node_id: input.from_peer,
-                    topology_profile_ref: super::super::tuning::selected_topology_profile_ref(input),
-                    transport_profile_ref: super::super::tuning::selected_transport_profile_ref(input),
-                    effective_max_attempts: Some(super::super::tuning::effective_live_send_max_attempts(input)),
-                    effective_join_timeout_ms: Some(super::super::tuning::effective_live_send_join_timeout_ms(input)),
+                    topology_profile_ref: super::super::preflight::tuning::selected_topology_profile_ref(input),
+                    transport_profile_ref: super::super::preflight::tuning::selected_transport_profile_ref(input),
+                    effective_max_attempts: Some(super::super::preflight::tuning::effective_live_send_max_attempts(
+                        input,
+                    )),
+                    effective_join_timeout_ms: Some(
+                        super::super::preflight::tuning::effective_live_send_join_timeout_ms(input),
+                    ),
                 },
             )
             .await;

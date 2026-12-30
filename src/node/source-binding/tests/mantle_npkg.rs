@@ -1,10 +1,3 @@
-use super::MantleFixture;
-use super::NIX_BIN_PATH;
-use super::NIX_CA_DIR;
-use super::build_valid_npkg_v3;
-use super::reseal_npkg_v3_headers;
-use super::seal_nld1_internal_digest;
-
 fn read_le_usize(bytes: &[u8], start: usize, label: &str) -> usize {
     let raw = u64::from_le_bytes(bytes[start..start + 8].try_into().expect(label));
     usize::try_from(raw).expect(label)
@@ -12,7 +5,7 @@ fn read_le_usize(bytes: &[u8], start: usize, label: &str) -> usize {
 
 #[test]
 fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers() {
-    let valid_base = build_valid_npkg_v3(b"base-valid-npkg", 2);
+    let valid_base = super::build_valid_npkg_v3(b"base-valid-npkg", 2);
     let table_offset = read_le_usize(&valid_base, 512, "offset");
     let first_nld1_rel = read_le_usize(&valid_base, table_offset + 16 + 160, "nld1 off");
     let first_nld1_abs = table_offset + first_nld1_rel;
@@ -41,25 +34,25 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     // 3. Wrong magic.
     let mut bad_magic = valid_base.clone();
     bad_magic[0..8].copy_from_slice(b"NPKG\x02\x00\x00\x00");
-    reseal_npkg_v3_headers(&mut bad_magic);
+    super::reseal_npkg_v3_headers(&mut bad_magic);
     cases.push(("wrong-magic", bad_magic, "header magic"));
 
     // 4. Wrong version (2 instead of 3).
     let mut bad_version = valid_base.clone();
     bad_version[8..12].copy_from_slice(&2u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_version);
+    super::reseal_npkg_v3_headers(&mut bad_version);
     cases.push(("wrong-version", bad_version, "unsupported npkg bundle version"));
 
     // 5. Missing NPKG_FLAG_HAS_PROOF_TABLE (1 << 6) in base header flags.
     let mut missing_flag = valid_base.clone();
     missing_flag[12..16].copy_from_slice(&0u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut missing_flag);
+    super::reseal_npkg_v3_headers(&mut missing_flag);
     cases.push(("missing-proof-table-flag", missing_flag, "NPKG_FLAG_HAS_PROOF_TABLE"));
 
     // 6. Non-zero base header reserved [248..256].
     let mut bad_base_reserved = valid_base.clone();
     bad_base_reserved[248..256].copy_from_slice(&1u64.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_base_reserved);
+    super::reseal_npkg_v3_headers(&mut bad_base_reserved);
     cases.push(("bad-base-reserved", bad_base_reserved, "reserved field [248..256]"));
 
     // 7. Unprefixed ext_hdr_blake3 (missing `noble-npkg-v3-ext-hdr/v1\0` domain separation).
@@ -73,7 +66,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     // 8. Mismatched total_file_len.
     let mut bad_len = valid_base.clone();
     bad_len[240..248].copy_from_slice(&((valid_base.len() as u64) + 8).to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_len);
+    super::reseal_npkg_v3_headers(&mut bad_len);
     cases.push(("bad-total-file-len", bad_len, "total_file_len mismatch"));
 
     // 9. Tampered header_blake3.
@@ -84,19 +77,19 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     // 10. Zero proof_entry_count.
     let mut zero_entries = valid_base.clone();
     zero_entries[528..532].copy_from_slice(&0u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut zero_entries);
+    super::reseal_npkg_v3_headers(&mut zero_entries);
     cases.push(("zero-proof-entries", zero_entries, "proof_entry_count"));
 
     // 11. Wrong extended header verification_depth.
     let mut bad_depth = valid_base.clone();
     bad_depth[536..540].copy_from_slice(&2u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_depth);
+    super::reseal_npkg_v3_headers(&mut bad_depth);
     cases.push(("bad-verification-depth", bad_depth, "verification_depth"));
 
     // 12. Non-zero ext_reserved.
     let mut bad_ext_reserved = valid_base.clone();
     bad_ext_reserved[540..544].copy_from_slice(&1u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_ext_reserved);
+    super::reseal_npkg_v3_headers(&mut bad_ext_reserved);
     cases.push(("bad-ext-reserved", bad_ext_reserved, "ext_reserved"));
 
     // 13. Tampered proof_table_blake3 (with domain-separated ext_hdr_blake3 resealed).
@@ -113,53 +106,53 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     // 14. Wrong NPTB magic.
     let mut bad_nptb_magic = valid_base.clone();
     bad_nptb_magic[table_offset..table_offset + 8].copy_from_slice(b"NPTB\x02\x00\x00\x00");
-    reseal_npkg_v3_headers(&mut bad_nptb_magic);
+    super::reseal_npkg_v3_headers(&mut bad_nptb_magic);
     cases.push(("bad-nptb-magic", bad_nptb_magic, "NPTB proof table missing"));
 
     // 15. Wrong entry verification_depth (`entry[184..188] != 3`).
     let mut bad_entry_depth = valid_base.clone();
     bad_entry_depth[table_offset + 16 + 184..table_offset + 16 + 188].copy_from_slice(&2u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_entry_depth);
+    super::reseal_npkg_v3_headers(&mut bad_entry_depth);
     cases.push(("bad-entry-depth", bad_entry_depth, "entry verification_depth"));
 
     // 16. Non-zero entry_reserved (`entry[188..192] != 0`).
     let mut bad_entry_reserved = valid_base.clone();
     bad_entry_reserved[table_offset + 16 + 188..table_offset + 16 + 192].copy_from_slice(&1u32.to_le_bytes());
-    reseal_npkg_v3_headers(&mut bad_entry_reserved);
+    super::reseal_npkg_v3_headers(&mut bad_entry_reserved);
     cases.push(("bad-entry-reserved", bad_entry_reserved, "entry_reserved"));
 
     // 17. Overlapping NLD1 entries inside proof_table_slice (entry 1 points to entry 0's blob).
     let mut overlapping_nld1 = valid_base.clone();
     let entry0 = overlapping_nld1[table_offset + 16..table_offset + 16 + 256].to_vec();
     overlapping_nld1[table_offset + 16 + 256..table_offset + 16 + 512].copy_from_slice(&entry0);
-    reseal_npkg_v3_headers(&mut overlapping_nld1);
+    super::reseal_npkg_v3_headers(&mut overlapping_nld1);
     cases.push(("overlapping-nld1", overlapping_nld1, "overlapping NLD1"));
 
     // 18. Non-zero NLD1 flags.
     let mut bad_nld1_flags = valid_base.clone();
     bad_nld1_flags[first_nld1_abs + 6..first_nld1_abs + 8].copy_from_slice(&1u16.to_le_bytes());
-    seal_nld1_internal_digest(&mut bad_nld1_flags[first_nld1_abs..first_nld1_abs + first_nld1_len]);
+    super::seal_nld1_internal_digest(&mut bad_nld1_flags[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     let new_proof_hash = blake3::hash(&bad_nld1_flags[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     bad_nld1_flags[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(new_proof_hash.as_bytes());
-    reseal_npkg_v3_headers(&mut bad_nld1_flags);
+    super::reseal_npkg_v3_headers(&mut bad_nld1_flags);
     cases.push(("bad-nld1-flags", bad_nld1_flags, "NLD1 flags must be 0"));
 
     // 19. Zero delta_decl_count in NLD1.
     let mut zero_delta_decls = valid_base.clone();
     zero_delta_decls[first_nld1_abs + 44..first_nld1_abs + 48].copy_from_slice(&0u32.to_le_bytes());
-    seal_nld1_internal_digest(&mut zero_delta_decls[first_nld1_abs..first_nld1_abs + first_nld1_len]);
+    super::seal_nld1_internal_digest(&mut zero_delta_decls[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     let zero_decl_hash = blake3::hash(&zero_delta_decls[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     zero_delta_decls[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(zero_decl_hash.as_bytes());
-    reseal_npkg_v3_headers(&mut zero_delta_decls);
+    super::reseal_npkg_v3_headers(&mut zero_delta_decls);
     cases.push(("zero-delta-decls", zero_delta_decls, "zero delta declarations"));
 
     // 20. All-zero NLD1 payload after 96-byte header.
     let mut all_zero_nld1 = valid_base.clone();
     all_zero_nld1[first_nld1_abs + super::super::mantle::NLD1_HEADER_SIZE..first_nld1_abs + first_nld1_len].fill(0);
-    seal_nld1_internal_digest(&mut all_zero_nld1[first_nld1_abs..first_nld1_abs + first_nld1_len]);
+    super::seal_nld1_internal_digest(&mut all_zero_nld1[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     let zero_proof_hash = blake3::hash(&all_zero_nld1[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     all_zero_nld1[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(zero_proof_hash.as_bytes());
-    reseal_npkg_v3_headers(&mut all_zero_nld1);
+    super::reseal_npkg_v3_headers(&mut all_zero_nld1);
     cases.push(("all-zero-nld1-payload", all_zero_nld1, "all-zero"));
 
     // 21. Tampered NLD1 internal payload digest (`nld1[64..96]`) with entry `nld1_b3` resealed.
@@ -167,17 +160,18 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     bad_nld1_internal[first_nld1_abs + 64] ^= 0x01;
     let resealed_entry_b3 = blake3::hash(&bad_nld1_internal[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     bad_nld1_internal[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(resealed_entry_b3.as_bytes());
-    reseal_npkg_v3_headers(&mut bad_nld1_internal);
+    super::reseal_npkg_v3_headers(&mut bad_nld1_internal);
     cases.push(("bad-nld1-internal-digest", bad_nld1_internal, "NLD1 internal payload BLAKE3 header digest mismatch"));
 
     // 22. Tampered entry `nld1_b3` (`entry[128..160]`) mismatch.
     let mut bad_nld1_hash = valid_base.clone();
     bad_nld1_hash[table_offset + 16 + 128] ^= 0x01;
-    reseal_npkg_v3_headers(&mut bad_nld1_hash);
+    super::reseal_npkg_v3_headers(&mut bad_nld1_hash);
     cases.push(("bad-nld1-proof-blake3", bad_nld1_hash, "proof_blake3 digest mismatch"));
 
     for (label, bad_npkg, expected_err) in cases {
-        let fixture = MantleFixture::new(&format!("mantle-v2-npkg-{label}"), NIX_BIN_PATH, NIX_CA_DIR);
+        let fixture =
+            super::MantleFixture::new(&format!("mantle-v2-npkg-{label}"), super::NIX_BIN_PATH, super::NIX_CA_DIR);
         std::fs::write(fixture.ca_dir.join("bad.npkg"), &bad_npkg).expect("write bad npkg");
         let pins = serde_json::json!({
             "schema": super::super::mantle::FLEET_TCB_PINS_SCHEMA,
@@ -194,7 +188,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
         let trusted_keys = fixture.trusted_pubkeys();
         let err = format!(
             "{:?}",
-            super::super::mantle::admit_measured_with_fs(
+            super::super::mantle::admission::admit_measured_with_fs(
                 &trust_bytes,
                 super::super::Measurement::SelectedOutput,
                 &trusted_keys,
@@ -208,7 +202,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
 
 #[test]
 fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
-    let valid = build_valid_npkg_v3(b"split-brain-check", 2);
+    let valid = super::build_valid_npkg_v3(b"split-brain-check", 2);
     super::super::mantle::validate_npkg_v3_bytes(&valid).expect("valid bound container passes");
 
     let payload_off = read_le_usize(&valid, 176, "payload_off");
@@ -228,7 +222,7 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     let new_payload_b3 = blake3::hash(&split_brain[payload_off..payload_off + payload_len]);
     split_brain[112..144].copy_from_slice(new_payload_b3.as_bytes());
     split_brain[320..352].copy_from_slice(new_payload_b3.as_bytes());
-    reseal_npkg_v3_headers(&mut split_brain);
+    super::reseal_npkg_v3_headers(&mut split_brain);
     let err = format!(
         "{:?}",
         super::super::mantle::validate_npkg_v3_bytes(&split_brain).expect_err("split-brain must fail")
@@ -244,7 +238,7 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     let new_payload_b3 = blake3::hash(&wx_violation[payload_off..payload_off + payload_len]);
     wx_violation[112..144].copy_from_slice(new_payload_b3.as_bytes());
     wx_violation[320..352].copy_from_slice(new_payload_b3.as_bytes());
-    reseal_npkg_v3_headers(&mut wx_violation);
+    super::reseal_npkg_v3_headers(&mut wx_violation);
     let wx_err =
         format!("{:?}", super::super::mantle::validate_npkg_v3_bytes(&wx_violation).expect_err("W^X must fail"));
     assert!(wx_err.contains("W^X"), "expected W^X diagnostic, got: {wx_err}");
@@ -253,7 +247,7 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     //    all header/proof hashes still pass. MUST fail closed (no all-zero escape hatch).
     let mut zero_artifact = valid;
     zero_artifact[112..144].fill(0u8);
-    reseal_npkg_v3_headers(&mut zero_artifact);
+    super::reseal_npkg_v3_headers(&mut zero_artifact);
     let zero_err = format!(
         "{:?}",
         super::super::mantle::validate_npkg_v3_bytes(&zero_artifact).expect_err("all-zero artifact_blake3 must fail")

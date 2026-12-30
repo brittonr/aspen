@@ -41,10 +41,10 @@ fn observe_queue(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
 ) -> crate::failures::Result<QueuePublication> {
-    let path = super::super::paths::queue_receipt_path(&request.request_ref)?;
-    let location_ref = super::super::storage::local_ref(
+    let path = super::super::state::paths::queue_receipt_path(&request.request_ref)?;
+    let location_ref = super::super::state::storage::local_ref(
         "node-control-inbox-path",
-        &super::super::paths::control_inbox_path(&request.request_ref)?.display(),
+        &super::super::state::paths::control_inbox_path(&request.request_ref)?.display(),
     )?;
     let prior = observations::read_optional(root, &path)?;
     if let Some(value) = &prior {
@@ -84,23 +84,24 @@ fn write_queue(
     let receipt_value = match publication.prior {
         Some(value) => value,
         None => {
-            let value =
-                super::super::operations::queue_receipt_value(&super::super::operations::QueueReceiptValueInput {
+            let value = super::super::stamping::operations::queue_receipt_value(
+                &super::super::stamping::operations::QueueReceiptValueInput {
                     decision: "pass",
                     phase,
                     operation: &request.operation,
                     request_ref: &request.request_ref,
                     location_ref: &publication.location_ref,
                     diagnostics: &[],
-                })?;
+                },
+            )?;
             write_new(root, &publication.path, &value)?;
             value
         }
     };
-    let queue_receipt_ref = super::super::storage::import_artifact(root, &receipt_value)?;
+    let queue_receipt_ref = super::super::state::storage::import_artifact(root, &receipt_value)?;
     Ok(ControlSubmit {
         request_ref: request.request_ref.clone(),
-        inbox_entry: super::super::paths::control_inbox_entry_name(&request.request_ref),
+        inbox_entry: super::super::state::paths::control_inbox_entry_name(&request.request_ref),
         queue_receipt_ref,
         queue_receipt_value: receipt_value,
     })
@@ -111,11 +112,11 @@ pub(super) fn publish_request(
     request: &crate::kernel::ControlRequest,
     store: &mut crate::dedupe::PublicationStore<'_>,
 ) -> crate::failures::Result<Publication> {
-    let inbox_path = super::super::paths::control_inbox_path(&request.request_ref)?;
+    let inbox_path = super::super::state::paths::control_inbox_path(&request.request_ref)?;
     let has_inbox = observe_inbox(root, request, &inbox_path)?;
     let queue = observe_queue(root, request)?;
     let result: crate::failures::Result<Publication> = (|| {
-        super::super::storage::import_artifact(root, &request.value)?;
+        super::super::state::storage::import_artifact(root, &request.value)?;
         if !has_inbox {
             write_new(root, &inbox_path, &request.value)?;
         }
@@ -139,14 +140,16 @@ pub(super) fn observe_dispatch(
     if control.request_ref != request.request_ref {
         return Err(crate::failures::Failure::invalid_harness("dispatch observation conflicts with exact request"));
     }
-    let value = super::super::operations::queue_receipt_value(&super::super::operations::QueueReceiptValueInput {
-        decision: "pass",
-        phase: "dispatch-observed",
-        operation: &request.operation,
-        request_ref: &request.request_ref,
-        location_ref: &control.receipt_ref,
-        diagnostics: &[],
-    })?;
+    let value = super::super::stamping::operations::queue_receipt_value(
+        &super::super::stamping::operations::QueueReceiptValueInput {
+            decision: "pass",
+            phase: "dispatch-observed",
+            operation: &request.operation,
+            request_ref: &request.request_ref,
+            location_ref: &control.receipt_ref,
+            diagnostics: &[],
+        },
+    )?;
     // A new observation references the immutable result. It is not an original enqueue receipt.
-    super::super::storage::import_artifact(root, &value)
+    super::super::state::storage::import_artifact(root, &value)
 }

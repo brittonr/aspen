@@ -1,13 +1,10 @@
 mod compact;
 mod core;
 
-use self::admit::*;
 use self::compact::*;
-use self::core::admit;
-use self::core::pending;
-use self::core::selfvote;
-use self::pending::*;
-use self::selfvote::*;
+use self::core::admit::*;
+use self::core::pending::*;
+use self::core::selfvote::*;
 use super::*;
 
 const TERM: u64 = 1;

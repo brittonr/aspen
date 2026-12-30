@@ -5,7 +5,7 @@
 pub(in super::super) struct CompleteInput<'a> {
     pub(in super::super) dag: &'a super::super::JobDag,
     pub(in super::super) request: &'a super::super::JobOutputRequest,
-    pub(in super::super) plan: &'a super::super::topology::TrellisExecutionPlan,
+    pub(in super::super) plan: &'a super::super::facade::topology::TrellisExecutionPlan,
     pub(in super::super) outputs_by_index: &'a [Option<Vec<super::super::IoValue>>],
     pub(in super::super) output_refs_by_index: &'a [Option<Vec<String>>],
     pub(in super::super) stage_receipt_refs: &'a [String],
@@ -24,7 +24,7 @@ struct FinalRunOutputs {
 }
 
 pub(in super::super) fn complete_run(input: CompleteInput<'_>) -> super::super::Result<RunFinish> {
-    let roots = super::super::framing::requested_output_roots(input.dag, input.request)?;
+    let roots = super::super::analysis::framing::requested_output_roots(input.dag, input.request)?;
     let final_outputs = collect_final_run_outputs(&input, roots)?;
     let evidence_refs = collect_run_evidence_refs(input.dag, input.stage_receipt_refs)?;
     let receipt_value = run_finish_receipt_value(&input, &final_outputs.refs, &evidence_refs)?;
@@ -42,18 +42,18 @@ fn collect_final_run_outputs(input: &CompleteInput<'_>, roots: Vec<String>) -> s
     for root in roots {
         let root_index = output_root_index(input.plan, &root)?;
         let values = output_values_for_root(input.outputs_by_index, root_index, &root)?;
-        super::super::count_selected_final_values(input.dag, values, &mut selected_value_count)?;
-        super::super::fields::extend_cloned_bounded(
+        super::super::selected_routing::count_selected_final_values(input.dag, values, &mut selected_value_count)?;
+        super::super::bridge::fields::extend_cloned_bounded(
             &mut final_values,
             values,
-            super::super::fields::MAX_JOB_STAGE_VALUES,
+            super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
             "job final values",
         )?;
         if let Some(refs) = input.output_refs_by_index.get(root_index).and_then(Option::as_ref) {
-            super::super::fields::extend_cloned_bounded(
+            super::super::bridge::fields::extend_cloned_bounded(
                 &mut final_refs,
                 refs,
-                super::super::fields::MAX_JOB_REFS,
+                super::super::bridge::fields::MAX_JOB_REFS,
                 "job final refs",
             )?;
         }
@@ -63,7 +63,10 @@ fn collect_final_run_outputs(input: &CompleteInput<'_>, roots: Vec<String>) -> s
     Ok(FinalRunOutputs { refs, value })
 }
 
-fn output_root_index(plan: &super::super::topology::TrellisExecutionPlan, root: &str) -> super::super::Result<usize> {
+fn output_root_index(
+    plan: &super::super::facade::topology::TrellisExecutionPlan,
+    root: &str,
+) -> super::super::Result<usize> {
     plan.node_index.get(root).copied().ok_or_else(|| {
         super::super::MoltenError::invalid_harness(format!("job output root {root} missing from node index"))
     })
@@ -85,10 +88,10 @@ fn ensure_final_output_ref(
     output_value: &super::super::IoValue,
 ) -> super::super::Result<Vec<String>> {
     if final_refs.is_empty() {
-        super::super::fields::push_bounded(
+        super::super::bridge::fields::push_bounded(
             &mut final_refs,
             crate::codec::canonical_hash(output_value)?,
-            super::super::fields::MAX_JOB_REFS,
+            super::super::bridge::fields::MAX_JOB_REFS,
             "job final refs",
         )?;
     }
@@ -100,12 +103,16 @@ fn collect_run_evidence_refs(
     stage_receipt_refs: &[String],
 ) -> super::super::Result<Vec<String>> {
     let label = "job receipt evidence refs";
-    let maximum = super::super::fields::MAX_JOB_REFS;
-    let evidence_count =
-        super::super::fields::checked_count_sum(dag.evidence_refs.len(), stage_receipt_refs.len(), maximum, label)?;
+    let maximum = super::super::bridge::fields::MAX_JOB_REFS;
+    let evidence_count = super::super::bridge::fields::checked_count_sum(
+        dag.evidence_refs.len(),
+        stage_receipt_refs.len(),
+        maximum,
+        label,
+    )?;
     let mut evidence_refs = Vec::with_capacity(evidence_count);
-    super::super::fields::extend_cloned_bounded(&mut evidence_refs, &dag.evidence_refs, maximum, label)?;
-    super::super::fields::extend_cloned_bounded(&mut evidence_refs, stage_receipt_refs, maximum, label)?;
+    super::super::bridge::fields::extend_cloned_bounded(&mut evidence_refs, &dag.evidence_refs, maximum, label)?;
+    super::super::bridge::fields::extend_cloned_bounded(&mut evidence_refs, stage_receipt_refs, maximum, label)?;
     Ok(evidence_refs)
 }
 
@@ -114,7 +121,7 @@ fn run_finish_receipt_value(
     final_refs: &[String],
     evidence_refs: &[String],
 ) -> super::super::Result<super::super::IoValue> {
-    super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+    super::super::facade::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
         operation: "run",
         decision: "pass",
         job_ref: Some(&input.dag.job_ref),
@@ -124,7 +131,7 @@ fn run_finish_receipt_value(
         output_refs: final_refs,
         cache_ref: None,
         effect_refs: &[],
-        policy_refs: &super::super::topology::combined_policy_refs(input.dag, input.request, None),
+        policy_refs: &super::super::facade::topology::combined_policy_refs(input.dag, input.request, None),
         evidence_refs,
         diagnostics: &[],
         checks: &[

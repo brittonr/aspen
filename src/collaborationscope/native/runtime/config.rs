@@ -92,7 +92,7 @@ pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
         return Err(codec::invalid("runtime frame exceeds bound"));
     }
     let value = crate::codec::parse_canonical_bytes(bytes)?;
-    let fields = super::super::super::decode::fields(&value, "collaboration-native-runtime-v1", 2)?;
+    let fields = super::super::super::codec::decode::fields(&value, "collaboration-native-runtime-v1", 2)?;
     let json = codec::parse(&fields[0], 0)?;
     let input: Input = serde_json::from_value(json).map_err(codec::invalid)?;
     if encode(&input, &fields[1])? != bytes {

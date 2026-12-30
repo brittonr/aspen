@@ -1,6 +1,5 @@
 use molten::system_extension::*;
 
-use crate::outputgate::ControlledValuePort;
 use crate::support::*;
 
 #[test]
@@ -187,7 +186,7 @@ fn exact_profile_and_generation_fail_closed_without_hidden_fallback() -> TestRes
 // r[verify molten.system_extension.native_host.value_validation]
 #[test]
 fn uncertain_ingress_publication_blocks_callback_and_retry() -> TestResult<()> {
-    let controlled = ControlledValuePort::default();
+    let controlled = crate::outputgate::ControlledValuePort::default();
     let mut cohort = Cohort::new()?;
     cohort.values = shared_callback_value_port(controlled.clone());
     let mut service = cohort.install()?;
@@ -219,7 +218,7 @@ fn uncertain_ingress_publication_blocks_callback_and_retry() -> TestResult<()> {
 // r[verify molten.system_extension.native_host.value_validation]
 #[test]
 fn uncertain_callback_publication_blocks_state_and_provider_effects() -> TestResult<()> {
-    let controlled = ControlledValuePort::default();
+    let controlled = crate::outputgate::ControlledValuePort::default();
     let mut cohort = Cohort::new()?;
     cohort.values = shared_callback_value_port(controlled.clone());
     let mut service = cohort.install()?;

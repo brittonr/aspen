@@ -108,7 +108,7 @@ pub async fn publish_chunks(
         .relay_mode(iroh::RelayMode::Disabled)
         .bind()
         .await
-        .map_err(error)?;
+        .map_err(super::verify::error)?;
     let (locators, allowed_hashes) = publish_verified_locators(root, &source_manifest, &store, endpoint.addr())?;
     let handler = DurableBlobProtocolHandler::new(
         std::sync::Arc::clone(&store),
@@ -201,21 +201,21 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
         .relay_mode(iroh::RelayMode::Disabled)
         .bind()
         .await
-        .map_err(error)?;
+        .map_err(super::verify::error)?;
     let resume_position = state.verified_chunk_refs.len();
     // Every remaining locator adds exactly one event and at most one verified chunk.
     let remaining_locators = publication.locators.len().saturating_sub(resume_position);
     let mut events = Vec::with_capacity(remaining_locators);
     let mut verified_chunks = Vec::with_capacity(remaining_locators);
     for locator in publication.locators.iter().skip(resume_position) {
-        let verified = match verify_located_chunk(&client, input, locator, &state).await? {
+        let verified = match super::verify::verify_located_chunk(&client, input, locator, &state).await? {
             Ok(verified) => verified,
             Err((failure, chunk_ref)) => {
-                state =
-                    classify_content_failure(profile, &state, failure, UNACKNOWLEDGED_PUT).map_err(transition_error)?;
-                events.push(terminal_event(profile, command, &publication.manifest, &state, chunk_ref)?);
+                state = classify_content_failure(profile, &state, failure, UNACKNOWLEDGED_PUT)
+                    .map_err(super::verify::transition_error)?;
+                events.push(super::verify::terminal_event(profile, command, &publication.manifest, &state, chunk_ref)?);
                 client.close().await;
-                return finish_execution(profile, publication, state, events, verified_chunks);
+                return super::verify::finish_execution(profile, publication, state, events, verified_chunks);
             }
         };
         state = verified.next_state;
@@ -241,7 +241,7 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
     if !content_is_available(&publication.manifest, &state) {
         return Err(crate::failures::Failure::invalid_harness("live Iroh transfer ended before full verification"));
     }
-    finish_execution(profile, publication, state, events, verified_chunks)
+    super::verify::finish_execution(profile, publication, state, events, verified_chunks)
 }
 
 /// A located chunk that was fetched, measured, and admitted into the next partial state.

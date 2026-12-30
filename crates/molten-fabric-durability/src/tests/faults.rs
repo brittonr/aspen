@@ -121,7 +121,7 @@ fn sequenced_append(sequence: u64) -> AppendRequest {
     AppendRequest {
         expected_sequence: sequence,
         durability: DurabilityLevel::MachineLoss,
-        ..append_request(DurabilityLevel::MachineLoss)
+        ..super::live::append_request(DurabilityLevel::MachineLoss)
     }
 }
 
@@ -131,7 +131,7 @@ fn a_synchronized_commit_is_acknowledged_and_survives_power_loss() {
     let root = crate::test_support::process_workspace("fabric-durability-synchronized").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    let appended = adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("synchronized append");
+    let appended = adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("synchronized append");
     assert_eq!(appended.outcome, MutationOutcome::Durable);
     assert_eq!(adapter.health(), AdapterHealth::Serving);
     let recovered = fault_adapter(&root, &disk.power_loss_image());
@@ -146,18 +146,20 @@ fn a_failed_synchronization_quarantines_and_a_successful_retry_does_not_clear_it
     let root = crate::test_support::process_workspace("fabric-durability-sync-failure").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("first append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
     disk.fail_syncs(true);
     adapter
-        .append(&sequenced_append(FIRST_SEQUENCE + 1))
+        .append(&sequenced_append(super::live::FIRST_SEQUENCE + 1))
         .expect_err("a failed synchronization is not success");
     assert_eq!(adapter.health(), AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown));
     assert_eq!(adapter.state().durable_log.len(), 1, "no durable acknowledgement for the uncertain record");
-    assert!(adapter.read_log(FIRST_SEQUENCE).is_err(), "a quarantined adapter refuses reads");
-    assert!(adapter.scan_log(FIRST_SEQUENCE, 1).is_err());
+    assert!(adapter.read_log(super::live::FIRST_SEQUENCE).is_err(), "a quarantined adapter refuses reads");
+    assert!(adapter.scan_log(super::live::FIRST_SEQUENCE, 1).is_err());
     assert!(adapter.status().is_ok(), "status stays readable");
     disk.fail_syncs(false);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE + 1)).expect_err("a retry cannot clear quarantine");
+    adapter
+        .append(&sequenced_append(super::live::FIRST_SEQUENCE + 1))
+        .expect_err("a retry cannot clear quarantine");
     assert_eq!(adapter.health(), AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown));
 }
 
@@ -167,9 +169,9 @@ fn reopen_reconciles_an_unknown_outcome_and_makes_the_result_durable() {
     let root = crate::test_support::process_workspace("fabric-durability-reconcile-cache").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("first append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
     disk.fail_syncs(true);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE + 1)).expect_err("uncertain append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
     disk.fail_syncs(false);
     let reconciled = adapter.reopen_and_reconcile(ReconciliationReference::Acknowledged).expect("reopen and reconcile");
     assert_eq!(reconciled.health(), AdapterHealth::Serving);
@@ -186,17 +188,19 @@ fn a_write_the_medium_lost_reconciles_to_the_acknowledged_state() {
     let root = crate::test_support::process_workspace("fabric-durability-reconcile-loss").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("first append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
     let acknowledged = adapter.state().durable_log.clone();
     disk.fail_syncs(true);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE + 1)).expect_err("uncertain append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
     disk.fail_syncs(false);
     disk.lose_unsynchronized();
     let mut reconciled =
         adapter.reopen_and_reconcile(ReconciliationReference::Acknowledged).expect("reopen and reconcile");
     assert_eq!(reconciled.health(), AdapterHealth::Serving);
     assert_eq!(reconciled.state().durable_log, acknowledged, "the uncertain record never reached the medium");
-    reconciled.append(&sequenced_append(FIRST_SEQUENCE + 1)).expect("the record can be written again");
+    reconciled
+        .append(&sequenced_append(super::live::FIRST_SEQUENCE + 1))
+        .expect("the record can be written again");
 }
 
 // r[verify molten.fabric_durability.adapter_quarantine]
@@ -206,7 +210,7 @@ fn a_repaired_or_corrupt_store_never_opens_serving() {
     let root = crate::test_support::process_workspace("fabric-durability-repaired").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("append");
     let expected = adapter.state().clone();
     let image = disk.power_loss_image();
     let opened = fault_adapter(&root, &image);
@@ -248,9 +252,9 @@ fn a_reopen_while_synchronization_still_fails_never_serves() {
     let root = crate::test_support::process_workspace("fabric-durability-reopen-failing").expect("workspace");
     let disk = FaultDisk::default();
     let mut adapter = fault_adapter(&root, &disk);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE)).expect("first append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE)).expect("first append");
     disk.fail_syncs(true);
-    adapter.append(&sequenced_append(FIRST_SEQUENCE + 1)).expect_err("uncertain append");
+    adapter.append(&sequenced_append(super::live::FIRST_SEQUENCE + 1)).expect_err("uncertain append");
     let failure = adapter
         .reopen_and_reconcile(ReconciliationReference::Acknowledged)
         .expect_err("the store cannot recover while synchronization fails");
