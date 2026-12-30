@@ -78,8 +78,8 @@ let OnixOsIrohChaosInvariant = std.contract.from_predicate (fun r =>
     && r.chaoscontrol_gate_status == "pending_migration")) in
 let OnixOsIrohChaosReport = std.contract.Sequence [OnixOsIrohChaosFields, OnixOsIrohChaosInvariant] in
 let NoStdPurityFields = {
-  cores_checked | Integer 7 64,
-  cores_passed | Integer 7 64,
+  cores_checked | Integer 20 64,
+  cores_passed | Integer 20 64,
   all_passed | Exact true,
   results | Array CorePurityResult | NonEmpty,
 } in

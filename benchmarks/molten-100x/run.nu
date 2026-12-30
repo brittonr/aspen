@@ -184,7 +184,7 @@ def run_vein_scan [repo_root: string, peer_repos: list<string>, max_matches: int
         }
     }
     let repos = ([$repo_root] | append $existing_peers)
-    let res = (^$vein_bin --json --cross-repo-only --max-matches ($max_matches | into string) --exclude "target" --exclude "vendor" ...$repos | complete)
+    let res = (^$vein_bin --json --cross-repo-only --max-matches ($max_matches | into string) --exclude "target" --exclude "vendor" --exclude "evidence/**/experiment/**" --exclude ".cairn/archive/**" ...$repos | complete)
     let t1 = (date now | into int)
     let wall_ms = ([1, (($t1 - $t0) // 1000000)] | math max)
     if $res.exit_code != 0 {

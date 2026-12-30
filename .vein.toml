@@ -1,0 +1,10 @@
+# Vein static duplication & seam-analysis configuration for Aspen/Molten.
+# Excludes retained historical experiment snapshots (which intentionally copy
+# molten-core trees 3x for paired benchmark evidence) and build/vendor artifacts.
+exclude = [
+  "target/**",
+  "vendor/**",
+  "mutants.out/**",
+  "evidence/**/experiment/**",
+  ".cairn/archive/**",
+]

@@ -40,13 +40,31 @@ repos:
           - pre-commit
           - pre-push
 
-      - id: cargo-octet-check
-        name: cargo octet check
-        entry: nix develop --no-write-lock-file --command sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
+      - id: octet-seams-changed
+        name: shift-left octet seams (diff-scoped)
+        entry: nu workflows/scripts/shift-left-gate.nu octet-seams
         language: system
         pass_filenames: false
         stages:
           - pre-commit
+          - pre-push
+
+      - id: lattice-workflow-lint
+        name: shift-left lattice workflow schema check
+        entry: nu workflows/scripts/shift-left-gate.nu lattice-lint
+        language: system
+        pass_filenames: false
+        files: ^workflows/.*\.ncl$
+        stages:
+          - pre-commit
+          - pre-push
+
+      - id: cargo-octet-check
+        name: cargo octet check (full workspace)
+        entry: nix develop --no-write-lock-file --command sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
+        language: system
+        pass_filenames: false
+        stages:
           - pre-push
 
       - id: cairn-validate

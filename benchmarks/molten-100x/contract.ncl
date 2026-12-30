@@ -5,7 +5,7 @@ let Integer = fun low high => std.contract.from_predicate (fun x =>
 let AtLeast = fun floor => std.contract.from_predicate (fun x => std.is_number x && x >= floor) in
 let NonEmpty = std.contract.from_predicate (fun xs => std.array.length xs >= 1) in
 let ratchet = {
-  required_no_std_cores = 7,
+  required_no_std_cores = 20,
   min_raft_core_tests_passed = 100,
   min_raft_runtime_tests_passed = 4,
   min_raft_pass_rate = 1,
