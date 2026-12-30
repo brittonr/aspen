@@ -2,9 +2,9 @@
 //! tombstone-first catch-up delta application) for [`super::FederatedDataspaceShell`].
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use super::frame::*;
-use super::shell::*;
-use super::wire_reconcile::*;
+use super::align::*;
+use super::driver::*;
+use super::packet::*;
 
 impl FederatedDataspaceShell {
     /// Builds an Ed25519-signed [`FederatedGossipFrame::Digest`] summarizing this replica's state.

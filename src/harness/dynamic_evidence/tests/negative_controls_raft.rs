@@ -7,7 +7,7 @@
 fn control_01_dynamic_bundle_offered_to_static_verifier_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
-    let (input, files) = super::run_fixtures::build_dynamic_run(
+    let (input, files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-reconfiguration-3-4-3",
         "run-dyn-1",
@@ -96,7 +96,7 @@ fn control_05_self_supplied_keys_absent_from_declaration_are_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
 
-    let (input, mut files) = super::run_fixtures::build_dynamic_run(
+    let (input, mut files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-partition-recovery",
         "run-rogue-key",
@@ -119,7 +119,7 @@ fn control_05_self_supplied_keys_absent_from_declaration_are_denied() {
         Err(crate::testbed::dynamic_evidence::issue::DynamicIssue::SelfSuppliedKeyRejected)
     );
 
-    let (mut artifact, empty) = super::run_fixtures::build_family_artifact(
+    let (mut artifact, empty) = super::samples::build_family_artifact(
         crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId::DurableRestartCrossHost,
         &decl,
         &binding,
@@ -151,7 +151,7 @@ fn control_05_self_supplied_keys_absent_from_declaration_are_denied() {
 fn control_06_valid_digest_wrong_run_kind_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
-    let (input, files) = super::run_fixtures::build_dynamic_run(
+    let (input, files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-partition-recovery",
         "run-wrong-kind",
@@ -172,7 +172,7 @@ fn control_07_vm_reboot_substituted_for_single_member_disk_loss_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
 
-    let (input, files) = super::run_fixtures::build_dynamic_run(
+    let (input, files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-single-member-disk-loss",
         "run-reboot-sub",
@@ -185,7 +185,7 @@ fn control_07_vm_reboot_substituted_for_single_member_disk_loss_is_denied() {
         Err(crate::testbed::dynamic_evidence::issue::DynamicIssue::RebootSubstitutedForDiskLoss)
     );
 
-    let (input2, mut files2) = super::run_fixtures::build_dynamic_run(
+    let (input2, mut files2) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-single-member-disk-loss",
         "run-disk-reboot-proof",

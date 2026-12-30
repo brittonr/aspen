@@ -4,7 +4,7 @@
 // r[verify molten.remote_dataspace.live_federated_mesh_sync]
 
 use super::super::*;
-use super::harness::*;
+use super::rig::*;
 
 fn setup_c1_hint_vault(
     authorized_members: &[&str],

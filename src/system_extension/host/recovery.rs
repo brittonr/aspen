@@ -151,7 +151,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         } = input;
         self.usage = super::release_callback_resources(self.usage, accounted_bytes, 0)
             .map_err(|issues| super::recovery::validation_error("failed callback resource release", &issues))?;
-        let receipt = super::canonical::receipts::callback_receipt(super::canonical::manifest::CallbackReceiptInput {
+        let receipt = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),
             extension_id: &self.admitted.manifest().extension_id,
             service_id: &self.admitted.manifest().service_id,
@@ -198,16 +198,15 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             self.admitted.manifest().resources.max_restart_attempts,
         )
         .map_err(|issues| super::recovery::validation_error("lifecycle transition", &issues))?;
-        let receipt =
-            super::canonical::manifest::lifecycle_receipt(super::canonical::manifest::LifecycleReceiptInput {
-                manifest_ref: self.admitted.manifest_ref(),
-                extension_id: &self.admitted.manifest().extension_id,
-                service_id: &self.admitted.manifest().service_id,
-                previous: &previous,
-                next: &next,
-                event: &event,
-                usage: self.usage,
-            })?;
+        let receipt = super::canonical::catalog::lifecycle_receipt(super::canonical::catalog::LifecycleReceiptInput {
+            manifest_ref: self.admitted.manifest_ref(),
+            extension_id: &self.admitted.manifest().extension_id,
+            service_id: &self.admitted.manifest().service_id,
+            previous: &previous,
+            next: &next,
+            event: &event,
+            usage: self.usage,
+        })?;
         self.state = next;
         self.last_lifecycle_ref = Some(receipt.receipt_ref.clone());
         self.record_evidence(Evidence::Lifecycle(receipt.clone()))?;

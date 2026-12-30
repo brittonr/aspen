@@ -1,4 +1,4 @@
-use super::catalog::*;
+use super::index::*;
 use crate::suite::support::*;
 
 #[test]

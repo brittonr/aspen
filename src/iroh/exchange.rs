@@ -1,4 +1,5 @@
-mod exchange {
+#[path = "exchange"]
+mod linkbody {
     fn write_explicit_bundle_output(out: &std::path::Path, bundle: &preserves::IOValue) -> crate::failures::Result<()> {
         if let Some(parent) = out.parent()
             && !parent.as_os_str().is_empty()
@@ -9,16 +10,18 @@ mod exchange {
     }
 
     mod bundleparts;
-    mod chain;
+    #[path = "repro.rs"]
+    mod bundles;
+    #[path = "chain.rs"]
+    mod links;
     mod receipts;
-    mod repro;
     mod verify;
     mod wire;
 
     use self::bundleparts::*;
-    pub use self::chain::*;
+    pub use self::bundles::*;
+    pub use self::links::*;
     use self::receipts::*;
-    pub use self::repro::*;
     use self::verify::*;
     use self::wire::*;
 
@@ -26,4 +29,4 @@ mod exchange {
     mod tests;
 }
 
-pub use self::exchange::*;
+pub use self::linkbody::*;

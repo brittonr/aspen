@@ -10,7 +10,7 @@ pub(in super::super) struct LiveWorkflowBundleGateReceiptValueInput<'a> {
     pub(in super::super) peer_admission_ref: Option<&'a str>,
     pub(in super::super) authority_grant_ref: Option<&'a str>,
     pub(in super::super) receipt_refs: &'a [String],
-    pub(in super::super) expected: &'a super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a>,
+    pub(in super::super) expected: &'a super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a>,
     pub(in super::super) diagnostics: &'a [String],
 }
 
@@ -30,7 +30,7 @@ pub(in super::super) struct LiveWorkflowBundleApplyReceiptValueInput<'a> {
     pub(in super::super) transport_profile_ref: Option<&'a str>,
     pub(in super::super) effective_max_attempts: u64,
     pub(in super::super) effective_join_timeout_ms: u64,
-    pub(in super::super) expected: &'a super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a>,
+    pub(in super::super) expected: &'a super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a>,
     pub(in super::super) diagnostics: &'a [String],
 }
 
@@ -99,7 +99,7 @@ pub(in super::super) fn live_workflow_bundle_apply_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
         crate::codec::record("gate-receipt", vec![super::super::records::fields::optional_string(
@@ -148,11 +148,8 @@ pub(in super::super) fn live_workflow_bundle_apply_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::preflight::tuning::live_profile_ref_records(
-            input.topology_profile_ref,
-            input.transport_profile_ref,
-        ),
-        super::super::preflight::tuning::live_effective_transport_record(
+        super::super::checks::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
+        super::super::checks::tuning::live_effective_transport_record(
             input.effective_max_attempts,
             input.effective_join_timeout_ms,
         ),
@@ -160,7 +157,7 @@ pub(in super::super) fn live_workflow_bundle_apply_receipt_value(
 }
 
 pub(in super::super) fn live_workflow_bundle_expected_value(
-    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    input: &super::super::wire::intake::LiveWorkflowBundleExpectedInput<'_>,
 ) -> preserves::IOValue {
     crate::codec::record("expected", vec![crate::codec::sequence(vec![
         crate::codec::record("node", vec![super::super::records::fields::optional_string(input.expected_node)]),

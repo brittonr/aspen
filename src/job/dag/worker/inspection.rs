@@ -248,7 +248,7 @@ fn push_authority_checks(
 ) {
     let has_authority = !request.authority_refs.is_empty()
         && !admission.authority_receipt_refs.is_empty()
-        && super::super::execution::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
+        && super::super::launch::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
     buffers.push("authority-binding", has_authority);
     if !has_authority {
         buffers.note("job worker missing explicit authority refs admitted for job:execute");
@@ -256,7 +256,7 @@ fn push_authority_checks(
 
     let has_resource = !request.resource_refs.is_empty()
         && admission.resource_verdict == "pass"
-        && super::super::execution::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
+        && super::super::launch::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
     buffers.push("resource-binding", has_resource);
     if !has_resource {
         buffers.note("job worker missing admitted resource refs");

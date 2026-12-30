@@ -1,5 +1,5 @@
-use super::bridge::*;
-use super::workspace::*;
+use super::link::*;
+use super::sandbox::*;
 
 const CONCURRENT_WORKSPACE_COUNT: usize = 8;
 const NO_ACCESS_MODE: u32 = 0o000;

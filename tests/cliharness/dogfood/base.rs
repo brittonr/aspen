@@ -1,6 +1,6 @@
 use super::members::*;
-use super::promotion::*;
-use super::receipts::*;
+use super::records::*;
+use super::rollout::*;
 use crate::suite::support::*;
 
 #[test]
@@ -82,7 +82,7 @@ fn cli_failure_paths_write_canonical_failure_artifacts_to_files() -> CliResult<(
 }
 
 #[test]
-fn cli_dogfood_receipts_and_nix_negative_verify_work() -> CliResult<()> {
+fn cli_receipts_and_nix_negative_verify_work() -> CliResult<()> {
     let dir = temp_dir("dogfood-receipts")?;
     let base = base_outputs(&dir)?;
     receipt_ops(&base)?;

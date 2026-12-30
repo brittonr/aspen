@@ -60,7 +60,7 @@ fn validate_boundary_observation(
     let step_ref = validated_step_ref(position, step, observation)?;
     let (actor_output_index, actor_output_event) = actor_output_slot(position, observation)?;
     boundary_order(position, observation, actor_output_event)?;
-    let admission = super::super::checks::vetting::parse_admission_decision_event(&observation.events[0])?;
+    let admission = super::super::audit::vetting::parse_admission_decision_event(&observation.events[0])?;
     let authority = admission.authority.as_ref().ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!(
             "missing capability authority evidence for hostcall decision at observation {position}"
@@ -121,7 +121,7 @@ fn actor_output_slot(
             "missing executor hostcall boundary evidence at observation {position}"
         )));
     }
-    let actor_output_index = if observation.events.last().is_some_and(super::super::checks::vetting::is_turn_journal) {
+    let actor_output_index = if observation.events.last().is_some_and(super::super::audit::vetting::is_turn_journal) {
         observation.events.len() - 2
     } else {
         observation.events.len() - 1
@@ -175,15 +175,15 @@ fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::failures::
 }
 
 fn validate_runtime_boundary(input: &RuntimeBoundary<'_>) -> crate::failures::Result<()> {
-    super::super::checks::scheme::validate_steel_execution_evidence(
+    super::super::audit::scheme::validate_steel_execution_evidence(
         input.suite,
         input.step,
         input.position,
         input.decision,
         input.runtime_events,
     )?;
-    super::super::checks::bytecode::validate_wasm_execution_evidence(
-        &super::super::checks::bytecode::WasmExecutionEvidenceInput {
+    super::super::audit::bytecode::validate_wasm_execution_evidence(
+        &super::super::audit::bytecode::WasmExecutionEvidenceInput {
             suite: input.suite,
             step: input.step,
             position: input.position,

@@ -1,4 +1,4 @@
-use super::verify::*;
+use super::check::*;
 use crate::suite::support::*;
 
 pub(super) fn store_retention_cli_admission(input: RetentionAdmissionInput<'_>) -> CliResult<String> {

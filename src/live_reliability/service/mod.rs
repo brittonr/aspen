@@ -1,18 +1,19 @@
 //! Bounded public registry over the existing scoped live replica.
-mod host;
 mod operator;
+#[path = "host.rs"]
+mod runner;
 mod setup;
 
 pub mod profiles;
 pub mod recipe;
 
-pub use self::host::diagnostics::HostObservation;
-pub use self::host::leader::PeerProbe;
-pub use self::host::runtime::Host;
-pub use self::host::runtime::HostAdmission;
 pub use self::operator::access::Authorization;
 pub use self::operator::lifecycle::command;
 pub use self::operator::transportkey::install_transport_key;
+pub use self::runner::diagnostics::HostObservation;
+pub use self::runner::leader::PeerProbe;
+pub use self::runner::runtime::Host;
+pub use self::runner::runtime::HostAdmission;
 pub use self::setup::consensus::Group;
 pub use self::setup::consensus::Membership;
 pub use self::setup::consensus::Replica;

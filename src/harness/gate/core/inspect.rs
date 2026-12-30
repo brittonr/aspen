@@ -36,8 +36,8 @@ pub(in super::super) fn check_report(
     artifact_kind: String,
     artifact_ref: Option<String>,
 ) -> Result<Check> {
-    let validation = super::super::super::replay::validate_report_value(value)?;
-    let replay = super::super::super::replay::replay_report_value(value)?;
+    let validation = super::super::super::rerun::validate_report_value(value)?;
+    let replay = super::super::super::rerun::replay_report_value(value)?;
     let report = super::super::super::schema::parse_report(value)?;
     if validation.report_ref != replay.expected_report_ref || validation.report_ref != replay.actual_report_ref {
         return Err(MoltenError::invalid_harness("gate replay report refs do not match validation report ref"));

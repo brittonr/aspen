@@ -17,14 +17,14 @@ fn service_propagates_unresolved_historical_shutdown_without_stopping_current_ru
     )
     .expect("first run");
     let request = super::super::super::lifecycle::running::shutdown_request().expect("shutdown request");
-    super::super::lifecycle::mailbox::submit_and_dispatch(&workspace, &request.value);
-    let old_completion = std::fs::read(workspace.join(super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE))
+    super::super::stages::mailbox::submit_and_dispatch(&workspace, &request.value);
+    let old_completion = std::fs::read(workspace.join(super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE))
         .expect("first completion");
     super::super::super::lifecycle::running::run_local_fixture_for_tests(
         &super::super::super::vocabulary::requests::RunInput { state_root: &workspace },
     )
     .expect("restart");
-    std::fs::write(workspace.join(super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE), old_completion)
+    std::fs::write(workspace.join(super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE), old_completion)
         .expect("restore historical observation");
     let active_lock = std::fs::read(workspace.join(super::super::super::vocabulary::settings::CONTROL_LOCK_FILE))
         .expect("current active lock");
@@ -35,7 +35,7 @@ fn service_propagates_unresolved_historical_shutdown_without_stopping_current_ru
         },
     )
     .expect("queue duplicate");
-    let served = super::super::super::service::serving::serve_control(
+    let served = super::super::super::ops::serving::serve_control(
         &super::super::super::vocabulary::requests::ControlServeInput {
             state_root: &workspace,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -72,13 +72,13 @@ fn service_preserves_completed_shutdown_when_pending_work_denies_the_loop() {
         &super::super::super::vocabulary::requests::RunInput { state_root: &workspace },
     )
     .expect("run node");
-    let policies = [super::super::super::state::storage::local_ref("node-control-policy", "shutdown").expect("policy")];
+    let policies = [super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy")];
     let resources =
-        [super::super::super::state::storage::local_ref("node-control-resource", "shutdown").expect("resource")];
+        [super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource")];
     for suffix in ["first-pending", "second-pending"] {
         let authority =
-            [super::super::super::state::storage::local_ref("node-control-authority", suffix).expect("authority")];
-        let request = super::super::shutdown::halts::shutdown_request_with_refs(&authority, &policies, &resources);
+            [super::super::super::store::storage::local_ref("node-control-authority", suffix).expect("authority")];
+        let request = super::super::halt::halts::shutdown_request_with_refs(&authority, &policies, &resources);
         super::super::super::lifecycle::submission::submit_control_request(
             &super::super::super::vocabulary::requests::ControlSubmitInput {
                 state_root: &workspace,
@@ -87,7 +87,7 @@ fn service_preserves_completed_shutdown_when_pending_work_denies_the_loop() {
         )
         .expect("queue distinct shutdown");
     }
-    let served = super::super::super::service::serving::serve_control(
+    let served = super::super::super::ops::serving::serve_control(
         &super::super::super::vocabulary::requests::ControlServeInput {
             state_root: &workspace,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -102,5 +102,5 @@ fn service_preserves_completed_shutdown_when_pending_work_denies_the_loop() {
     assert_eq!(served.decision, "deny");
     assert!(served.has_stopped, "pending-work denial cannot erase current-run shutdown completion");
     assert!(!workspace.join(super::super::super::vocabulary::settings::CONTROL_LOCK_FILE).exists());
-    assert!(workspace.join(super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE).is_file());
+    assert!(workspace.join(super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE).is_file());
 }

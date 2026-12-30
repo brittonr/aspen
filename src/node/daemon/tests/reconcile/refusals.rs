@@ -1,7 +1,7 @@
 //! Lifecycle wrong-operation and ack denial assertions.
 
 pub(in super::super) fn assert_lifecycle_wrong_operation_denied(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     ack_export: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckExport,
     ack_import: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport,
@@ -22,10 +22,10 @@ pub(in super::super) fn assert_lifecycle_wrong_operation_denied(
     .expect("reconcile receipt");
     let mut wrong_ack = ack_export.ack.clone();
     wrong_ack.operation_ref = Some(
-        super::super::super::state::storage::local_ref("node-control-live-workflow-wrong-operation", "ack")
+        super::super::super::store::storage::local_ref("node-control-live-workflow-wrong-operation", "ack")
             .expect("ref"),
     );
-    let lifecycle = super::super::super::protocol::sequencing::evaluate_live_workflow_lifecycle(
+    let lifecycle = super::super::super::wire::sequencing::evaluate_live_workflow_lifecycle(
         super::super::super::access::entitlements::LiveWorkflowLifecycleInput {
             bundle: Some(&case.exported.bundle),
             gate: Some(&gate),
@@ -51,10 +51,10 @@ pub(in super::super) fn assert_lifecycle_wrong_operation_denied(
 }
 
 fn assert_missing_ack_export_denied(
-    case: &super::super::reconcile::seeds::ReconcileCase,
-    denials: &super::super::reconcile::seeds::ReconcileDenials,
+    case: &super::super::converge::seeds::ReconcileCase,
+    denials: &super::super::converge::seeds::ReconcileDenials,
 ) {
-    let missing_ack_export = super::super::super::workflow::acking::export_control_live_workflow_bundle_ack(
+    let missing_ack_export = super::super::super::flows::acking::export_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckExportInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -75,14 +75,14 @@ fn assert_missing_ack_export_denied(
 }
 
 pub(in super::super) fn assert_ack_denials(
-    case: &super::super::reconcile::seeds::ReconcileCase,
-    denials: &super::super::reconcile::seeds::ReconcileDenials,
-    ack: &super::super::reconcile::seeds::AckPass,
+    case: &super::super::converge::seeds::ReconcileCase,
+    denials: &super::super::converge::seeds::ReconcileDenials,
+    ack: &super::super::converge::seeds::AckPass,
 ) {
     let delivery = &case.delivery;
     assert_missing_ack_export_denied(case, denials);
 
-    let denied_ack_export = super::super::super::workflow::acking::export_control_live_workflow_bundle_ack(
+    let denied_ack_export = super::super::super::flows::acking::export_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckExportInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -102,7 +102,7 @@ pub(in super::super) fn assert_ack_denials(
             .iter()
             .any(|diagnostic| diagnostic.contains("receiver denial propagated"))
     );
-    let denied_ack_import = super::super::super::workflow::acking::import_control_live_workflow_bundle_ack(
+    let denied_ack_import = super::super::super::flows::acking::import_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput {
             state_root: &ack.import_root,
             ack_value: &denied_ack_export.ack.ack_value,
@@ -115,7 +115,7 @@ pub(in super::super) fn assert_ack_denials(
     .expect("denied ack import");
     assert_eq!(denied_ack_import.decision, "pass");
     assert_eq!(denied_ack_import.receiver_decision, "deny");
-    let denied_protocol_gate = super::super::super::protocol::handshake::gate_control_live_workflow_protocol(
+    let denied_protocol_gate = super::super::super::wire::handshake::gate_control_live_workflow_protocol(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             receipt_value: &case.gated.receipt_value,

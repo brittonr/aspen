@@ -230,7 +230,7 @@ pub(super) fn open_admitted_process_file(
     let maximum_bytes = usize::try_from(maximum_bytes).map_err(|error| {
         super::super::model::Denial::new(format!("Sightglass {label} artifact bound is unsupported: {error}"))
     })?;
-    let bytes = super::measurements::read_bounded(&mut file, maximum_bytes).map_err(|error| {
+    let bytes = super::metrics::read_bounded(&mut file, maximum_bytes).map_err(|error| {
         super::super::model::Denial::new(format!("Sightglass {label} artifact read failed: {error}"))
     })?;
     if super::super::model::content_ref(&bytes) != expected_ref {

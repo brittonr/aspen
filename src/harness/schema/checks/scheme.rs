@@ -116,7 +116,7 @@ fn validate_steel_execution_receipt(
         )));
     }
     let checks_index = steel_execution_checks_index(receipt, arity)?;
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
     require_steel_execution_checks(&checks, arity)
 }
 
@@ -166,17 +166,17 @@ fn validate_steel_execution_resources(value: &preserves::Value<preserves::IOValu
 }
 
 fn require_steel_execution_checks(checks: &[String], arity: usize) -> crate::failures::Result<()> {
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "steel-vm-executed")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "reviewed-callable-binding")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "no-ambient-steel-io")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "steel-vm-executed")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "reviewed-callable-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "no-ambient-steel-io")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
     if arity == 10 {
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "resource-bounded")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "hostcall-count-bounded")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "io-bytes-bounded")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "resource-bounded")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "hostcall-count-bounded")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "io-bytes-bounded")?;
     }
     Ok(())
 }

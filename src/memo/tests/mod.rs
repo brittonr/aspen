@@ -1,10 +1,13 @@
 use super::*;
 
-mod hit_validity;
-mod invalidation;
-mod rkyv;
+#[path = "rkyv.rs"]
+mod binary;
+#[path = "invalidation.rs"]
+mod evict;
+#[path = "hit_validity.rs"]
+mod fresh;
 mod support;
 
-use self::hit_validity::*;
-use self::invalidation::*;
+use self::evict::*;
+use self::fresh::*;
 use self::support::*;

@@ -176,8 +176,7 @@ fn registry_after_gates(
     cursor: usize,
     suite: &super::super::model::Suite,
 ) -> crate::failures::Result<(usize, Vec<super::super::model::ActorDecl>)> {
-    let actors =
-        super::super::preflight::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&report[cursor]))?;
+    let actors = super::super::vetting::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&report[cursor]))?;
     if actors != suite.actors {
         return Err(crate::failures::Failure::invalid_harness(
             "report actor registry does not match embedded suite actor registry",
@@ -193,7 +192,7 @@ fn preflights_after_registry(
 ) -> crate::failures::Result<(usize, Option<super::super::model::observed::ExecutorPreflightsEvidence>)> {
     if cursor < arity && super::super::model::fields::value_has_record_label(&report[cursor], "executor-preflights-v1")
     {
-        let parsed = super::super::preflight::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(
+        let parsed = super::super::vetting::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(
             &report[cursor],
         ))?;
         return Ok((cursor + 1, Some(parsed)));

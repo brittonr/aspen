@@ -179,7 +179,7 @@ fn require_upgrade_replay_drift_evidence(
 }
 
 fn require_upgrade_replay_checks(checks_value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(checks_value)?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(checks_value)?;
     for expected in [
         "old-report-bound",
         "new-report-bound",
@@ -187,7 +187,7 @@ fn require_upgrade_replay_checks(checks_value: &preserves::Value<preserves::IOVa
         "state-hash-compare",
         "drift-explained",
     ] {
-        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }

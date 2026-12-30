@@ -1,7 +1,8 @@
 use super::*;
 
 mod core;
-mod locator;
+#[path = "locator.rs"]
+mod finder;
 
 type AtomicCounter = std::sync::atomic::AtomicU64;
 type AtomicOrdering = std::sync::atomic::Ordering;

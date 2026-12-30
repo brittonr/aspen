@@ -32,7 +32,7 @@ type ReceiptInput<'a> = molten_job_dag_core::outcomes::JobAdmissionReceiptValueI
 
 struct PlanOutcomeInput {
     request: super::super::JobAdmissionRequest,
-    readiness: super::super::admission::readiness::TargetScan,
+    readiness: super::super::gating::readiness::TargetScan,
     authority_receipt_refs: Vec<String>,
     source_gate_validation_refs: Vec<String>,
     has_explicit_authority: bool,
@@ -59,21 +59,19 @@ fn admission_plan_with_gate(
     let request = super::super::parse_job_admission_request_value(request_value)?;
     let mut diagnostics = Vec::new();
     let has_explicit_authority =
-        super::super::admission::vetting::explicit_admission_authority(&request, &mut diagnostics);
+        super::super::gating::vetting::explicit_admission_authority(&request, &mut diagnostics);
     let (has_capability_authority, authority_receipt_refs) =
-        super::super::admission::vetting::capability_contexts_admit(target_registry, &request, &mut diagnostics)?;
-    let has_sync_evidence = super::super::admission::vetting::sync_evidence_bound(&request, &mut diagnostics);
+        super::super::gating::vetting::capability_contexts_admit(target_registry, &request, &mut diagnostics)?;
+    let has_sync_evidence = super::super::gating::vetting::sync_evidence_bound(&request, &mut diagnostics);
     let (has_source_gate_evidence, source_gate_validation_refs) = match fixture {
-        None => {
-            super::super::admission::vetting::source_gate_evidence_bound(target_registry, &request, &mut diagnostics)?
-        }
+        None => super::super::gating::vetting::source_gate_evidence_bound(target_registry, &request, &mut diagnostics)?,
         Some(fixture) => {
-            super::super::admission::vetting::fixture_gate_evidence_bound(&request, fixture, &mut diagnostics)
+            super::super::gating::vetting::fixture_gate_evidence_bound(&request, fixture, &mut diagnostics)
         }
     };
-    let readiness = super::super::admission::readiness::scan_target(target_registry, &request, &mut diagnostics)?;
+    let readiness = super::super::gating::readiness::scan_target(target_registry, &request, &mut diagnostics)?;
     let has_resource_profile =
-        super::super::admission::vetting::resource_profile_admits(&request, &readiness.stage_order, &mut diagnostics)?;
+        super::super::gating::vetting::resource_profile_admits(&request, &readiness.stage_order, &mut diagnostics)?;
     finish_plan(PlanOutcomeInput {
         request,
         readiness,

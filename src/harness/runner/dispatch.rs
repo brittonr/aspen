@@ -147,7 +147,7 @@ pub(super) fn report_value_with_usage(
 
 pub(super) fn validate_actor_registry(suite: &super::super::schema::Suite) -> Result<()> {
     let mut ids = std::collections::BTreeSet::new();
-    super::super::executor::ensure_supported_actor_executors(&suite.actors)?;
+    super::super::driver::ensure_supported_actor_executors(&suite.actors)?;
     for actor in &suite.actors {
         ids.insert(actor.id.as_str());
     }

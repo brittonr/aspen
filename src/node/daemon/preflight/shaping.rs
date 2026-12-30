@@ -10,11 +10,11 @@ pub(in super::super) fn validate_live_topology_profile(
     profile: &super::super::vocabulary::offers::LiveTopologyProfile<'_>,
 ) -> crate::failures::Result<()> {
     super::super::records::guards::validate_ingress_ref(profile.profile_ref, "live topology profile ref")?;
-    super::super::state::storage::validate_node_id(profile.expected_node)?;
-    super::super::state::storage::validate_node_id(profile.expected_peer)?;
-    super::super::state::storage::validate_node_id(profile.expected_topic)?;
+    super::super::store::storage::validate_node_id(profile.expected_node)?;
+    super::super::store::storage::validate_node_id(profile.expected_peer)?;
+    super::super::store::storage::validate_node_id(profile.expected_topic)?;
     if let Some(endpoint) = profile.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     if profile.allowed_alpns.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("live topology profile allowed ALPNs must not be empty"));
@@ -57,7 +57,7 @@ pub fn preflight_live_profiles(
     input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::offers::LiveProfilePreflight> {
     let ticket = super::super::access::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
-    let envelope = super::super::preflight::vetting::send_envelope(input, &ticket)?;
+    let envelope = super::super::checks::vetting::send_envelope(input, &ticket)?;
     live_send_profile_preflight(super::super::vocabulary::offers::LiveProfilePreflightInput {
         send: input,
         ticket: &ticket,
@@ -80,14 +80,14 @@ pub(in super::super) fn live_send_profile_preflight(
     if input.send.topology_profile.is_some() || input.send.transport_profile.is_some() {
         diagnostics.extend(live_profile_non_authority_diagnostics(input.send));
     }
-    let effective_max_attempts = super::super::preflight::tuning::effective_live_send_max_attempts(input.send);
-    let effective_join_timeout_ms = super::super::preflight::tuning::effective_live_send_join_timeout_ms(input.send);
+    let effective_max_attempts = super::super::checks::tuning::effective_live_send_max_attempts(input.send);
+    let effective_join_timeout_ms = super::super::checks::tuning::effective_live_send_join_timeout_ms(input.send);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     Ok(super::super::vocabulary::offers::LiveProfilePreflight {
         decision: decision.to_string(),
-        topology_profile_ref: super::super::preflight::tuning::selected_topology_profile_ref(input.send)
+        topology_profile_ref: super::super::checks::tuning::selected_topology_profile_ref(input.send)
             .map(ToOwned::to_owned),
-        transport_profile_ref: super::super::preflight::tuning::selected_transport_profile_ref(input.send)
+        transport_profile_ref: super::super::checks::tuning::selected_transport_profile_ref(input.send)
             .map(ToOwned::to_owned),
         effective_max_attempts,
         effective_join_timeout_ms,

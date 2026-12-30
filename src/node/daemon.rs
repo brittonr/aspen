@@ -2,6 +2,6 @@
 //! workflow bundles over a capability-scoped state root.
 
 #[path = "daemon/mod.rs"]
-mod tree;
+mod inner;
 
-pub use self::tree::*;
+pub use self::inner::*;

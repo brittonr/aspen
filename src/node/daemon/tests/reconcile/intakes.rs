@@ -25,7 +25,7 @@ fn import_case() -> ImportCase {
     })
     .expect("init sender");
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "live-import").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-import").expect("policy ref")];
     let ticket = super::super::super::access::issuance::export_control_live_ticket(
         &super::super::super::vocabulary::offers::ControlLiveTicketExportInput {
             state_root: &receiver,
@@ -75,9 +75,9 @@ fn assert_ticket_imports(case: &ImportCase) {
         crate::journal::artifact_kind(&imported_ticket.receipt_value),
         "node-control-live-ticket-import-receipt"
     );
-    super::super::super::state::storage::read_ledger_artifact(&case.sender, &case.ticket.ticket_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.ticket.ticket_ref)
         .expect("ticket imported");
-    super::super::super::state::storage::read_ledger_artifact(&case.sender, &case.admission.admission_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.admission.admission_ref)
         .expect("admission imported");
     assert!(super::super::super::access::issuance::parse_control_live_ticket(&imported_ticket.receipt_value).is_err());
     assert!(
@@ -127,7 +127,7 @@ fn assert_ticket_imports(case: &ImportCase) {
     assert!(wrong_peer.diagnostics.iter().any(|value| value.contains("peer:other-live-import")));
 
     let wrong_policy = vec![
-        super::super::super::state::storage::local_ref("node-control-policy", "wrong-ticket-policy")
+        super::super::super::store::storage::local_ref("node-control-policy", "wrong-ticket-policy")
             .expect("wrong policy ref"),
     ];
     let policy_denied = super::super::super::access::scoping::evaluate_live_ticket_scope(
@@ -177,7 +177,7 @@ fn assert_grant_imports(case: &ImportCase) {
         crate::journal::artifact_kind(&imported_grant.receipt_value),
         "node-control-authority-grant-import-receipt"
     );
-    super::super::super::state::storage::read_ledger_artifact(&case.sender, &imported_grant.grant_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.sender, &imported_grant.grant_ref)
         .expect("grant imported");
     assert!(
         super::super::super::access::issuance::parse_control_authority_grant(&imported_grant.receipt_value).is_err()

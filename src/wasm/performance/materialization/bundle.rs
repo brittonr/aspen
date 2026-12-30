@@ -102,8 +102,8 @@ pub fn verify(
             "accepted performance artifacts must be produced by Mantle, never by the benchmark shell".to_string(),
         );
     }
-    super::wizer::validate_bundle_identity_fields(bundle, &mut blockers);
-    super::wizer::validate_artifact_kind(bundle, &mut blockers);
+    super::preinit::validate_bundle_identity_fields(bundle, &mut blockers);
+    super::preinit::validate_artifact_kind(bundle, &mut blockers);
     validate_component_bytes(bundle, artifact_bytes, &mut blockers);
     if !blockers.is_empty() {
         return Err(super::super::model::Denial::from_blockers(blockers));
@@ -249,8 +249,8 @@ pub fn admit_precompiled_component(
         blockers
             .push("precompiled component is stale, cross-target, cross-profile, or cross-configuration".to_string());
     }
-    super::wizer::validate_ref_set("precompiled build input", &manifest.build_input_refs, &mut blockers);
-    super::wizer::validate_ref_set("precompiled Valence sidecar", &manifest.valence_sidecar_refs, &mut blockers);
+    super::preinit::validate_ref_set("precompiled build input", &manifest.build_input_refs, &mut blockers);
+    super::preinit::validate_ref_set("precompiled Valence sidecar", &manifest.valence_sidecar_refs, &mut blockers);
     if manifest.build_input_refs != materialized.build_input_refs
         || manifest.valence_sidecar_refs != materialized.valence_sidecar_refs
         || !materialized.build_receipt_refs.iter().any(|value| value == &manifest.mantle_precompile_receipt_ref)

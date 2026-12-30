@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use crate::suite::support::*;
 
 #[test]
@@ -32,8 +30,8 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_file() -> CliResult<()>
     assert!(raw.len() <= 65_536);
     let offer: serde_json::Value = serde_json::from_slice(&raw)?;
     let obj = offer.as_object().ok_or("offer must be JSON object")?;
-    let actual_keys: BTreeSet<&str> = obj.keys().map(String::as_str).collect();
-    let expected_keys: BTreeSet<&str> = [
+    let actual_keys: std::collections::BTreeSet<&str> = obj.keys().map(String::as_str).collect();
+    let expected_keys: std::collections::BTreeSet<&str> = [
         "schema",
         "host_id",
         "revision",

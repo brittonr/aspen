@@ -2,8 +2,8 @@
 //! through loopback execution on its own state, and records the assignment, statuses, result and
 //! receipt of that run, importing them into its ledger when one is given.
 
-type DeliveryChecks = super::super::worker::inspection::DeliveryChecks;
-type WorkerOutputs = super::super::worker::inspection::WorkerOutputs;
+type DeliveryChecks = super::super::agent::inspection::DeliveryChecks;
+type WorkerOutputs = super::super::agent::inspection::WorkerOutputs;
 type DeliveryBinding<'a> = molten_job_dag_core::delegation::DeliveryBinding<'a>;
 type WorkerStatusInput<'a> = molten_job_dag_core::delegation::WorkerStatusValueInput<'a, super::super::IoValue>;
 
@@ -61,7 +61,7 @@ pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::super
         molten_job_dag_core::delegation::job_worker_assignment_value(&request, binding(input.delivery)),
     )?;
     let assignment_ref = crate::codec::canonical_hash(&assignment_value)?;
-    let delivery = super::super::worker::inspection::collect_delivery_checks(&input, &request)?;
+    let delivery = super::super::agent::inspection::collect_delivery_checks(&input, &request)?;
     let run = run_delivery(&input, &request, &delivery)?;
     finish_delivery(FinishDeliveryInput {
         input,
@@ -144,7 +144,7 @@ fn run_delivery(
 
 fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let mut diagnostics = input.delivery.diagnostics.clone();
-    let outputs = super::super::worker::inspection::worker_outputs(
+    let outputs = super::super::agent::inspection::worker_outputs(
         &input.request,
         input.run.execution.as_ref(),
         &mut diagnostics,

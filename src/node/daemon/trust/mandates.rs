@@ -23,7 +23,7 @@ pub(in super::super) fn check_live_authority_delegation(
         diagnostics.push("node control live authority refs are not bound to the request".to_string());
     }
     for authority_ref in candidate_authority_refs {
-        match super::super::state::storage::read_ledger_artifact(root, authority_ref) {
+        match super::super::store::storage::read_ledger_artifact(root, authority_ref) {
             Ok(value) => match super::super::access::issuance::parse_control_authority_grant(&value) {
                 Ok(grant) => {
                     let mut grant_diagnostics = authority_grant_diagnostics(envelope, &grant);
@@ -81,12 +81,12 @@ pub(in super::super) fn evaluate_live_authority_delegation(
             diagnostics: &diagnostics,
         })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         root,
-        &super::super::state::paths::control_authority_receipt_path(&envelope.envelope_ref)?,
+        &super::super::store::paths::control_authority_receipt_path(&envelope.envelope_ref)?,
         &receipt_value,
     )?;
-    super::super::state::storage::import_artifact(root, &receipt_value)?;
+    super::super::store::storage::import_artifact(root, &receipt_value)?;
     if decision == "deny" {
         diagnostics.push(format!("node control authority receipt {receipt_ref} denied"));
     }

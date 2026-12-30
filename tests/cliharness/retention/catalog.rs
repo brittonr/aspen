@@ -1,5 +1,5 @@
+use super::check::*;
 use super::fixture::*;
-use super::verify::*;
 use crate::suite::support::*;
 
 pub(super) fn stale_plan_case(dir: &std::path::Path) -> CliResult<()> {

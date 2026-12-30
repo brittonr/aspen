@@ -3,15 +3,15 @@
 pub fn control_authority_grant_value(
     input: &super::super::vocabulary::offers::ControlAuthorityGrantInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::state::storage::validate_node_id(input.peer_id)?;
-    super::super::state::storage::validate_node_id(input.node_id)?;
-    super::super::state::storage::validate_node_id(input.target_scope)?;
-    super::super::state::storage::validate_node_id(input.resource_scope)?;
+    super::super::store::storage::validate_node_id(input.peer_id)?;
+    super::super::store::storage::validate_node_id(input.node_id)?;
+    super::super::store::storage::validate_node_id(input.target_scope)?;
+    super::super::store::storage::validate_node_id(input.resource_scope)?;
     if input.operations.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
     for operation in input.operations {
-        super::super::state::storage::validate_node_id(operation)?;
+        super::super::store::storage::validate_node_id(operation)?;
     }
     super::super::records::guards::validate_ingress_refs(input.policy_refs, "node control authority grant policy ref")?;
     super::super::records::guards::validate_ingress_refs(
@@ -97,22 +97,22 @@ pub fn import_control_authority_grant(
     state_root: &std::path::Path,
     grant_value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlAuthorityGrant> {
-    super::super::state::storage::validate_state_root(state_root)?;
+    super::super::store::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open(state_root)?;
-    super::super::state::storage::ensure_state_layout(&root)?;
+    super::super::store::storage::ensure_state_layout(&root)?;
     let grant = parse_control_authority_grant(grant_value)?;
-    super::super::state::storage::import_artifact(&root, grant_value)?;
+    super::super::store::storage::import_artifact(&root, grant_value)?;
     Ok(grant)
 }
 
 pub fn control_live_ticket_value(
     input: &super::super::vocabulary::offers::ControlLiveTicketInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::state::storage::validate_node_id(input.node_id)?;
+    super::super::store::storage::validate_node_id(input.node_id)?;
     super::super::records::guards::validate_ingress_ref(input.identity_ref, "node control live ticket identity ref")?;
-    super::super::state::storage::validate_node_id(input.logical_endpoint_id)?;
-    super::super::state::storage::validate_node_id(input.live_endpoint_id)?;
-    super::super::state::storage::validate_node_id(input.topic)?;
+    super::super::store::storage::validate_node_id(input.logical_endpoint_id)?;
+    super::super::store::storage::validate_node_id(input.live_endpoint_id)?;
+    super::super::store::storage::validate_node_id(input.topic)?;
     super::super::records::guards::validate_ingress_refs(input.policy_refs, "node control live ticket policy ref")?;
     super::super::records::guards::validate_ingress_refs(input.evidence_refs, "node control live ticket evidence ref")?;
     Ok(crate::codec::record("node-control-live-ticket-v1", vec![
@@ -193,10 +193,10 @@ pub fn export_control_live_ticket(
     input: &super::super::vocabulary::offers::ControlLiveTicketExportInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlLiveTicket> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::state::storage::validate_node_id(input.topic)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_node_id(input.topic)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
@@ -212,6 +212,6 @@ pub fn export_control_live_ticket(
         evidence_refs: input.evidence_refs,
     })?;
     let ticket = parse_control_live_ticket(&value)?;
-    super::super::state::storage::import_artifact(&state_root, &value)?;
+    super::super::store::storage::import_artifact(&state_root, &value)?;
     Ok(ticket)
 }

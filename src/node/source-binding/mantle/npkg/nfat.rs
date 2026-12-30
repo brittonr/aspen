@@ -3,9 +3,9 @@
 pub(super) fn validate_npkg_v3_payload_and_elf_binding(
     payload: &[u8],
     exec_text: &[u8],
-    symbols: &[super::symtab::NpkgParsedSymbol],
+    symbols: &[super::symbols::NpkgParsedSymbol],
 ) -> crate::failures::Result<()> {
-    let mut syms_by_isa: std::collections::BTreeMap<super::symtab::NpkgIsaProfile, Vec<(usize, usize)>> =
+    let mut syms_by_isa: std::collections::BTreeMap<super::symbols::NpkgIsaProfile, Vec<(usize, usize)>> =
         std::collections::BTreeMap::new();
     for sym in symbols {
         syms_by_isa.entry(sym.isa).or_default().push((sym.exec_offset, sym.exec_offset + sym.size_bytes));
@@ -37,14 +37,14 @@ pub(super) fn validate_npkg_v3_payload_and_elf_binding(
 fn validate_nfat_payload_and_elf_binding(
     payload: &[u8],
     exec_text: &[u8],
-    symbols: &[super::symtab::NpkgParsedSymbol],
-    syms_by_isa: &std::collections::BTreeMap<super::symtab::NpkgIsaProfile, Vec<(usize, usize)>>,
+    symbols: &[super::symbols::NpkgParsedSymbol],
+    syms_by_isa: &std::collections::BTreeMap<super::symbols::NpkgIsaProfile, Vec<(usize, usize)>>,
 ) -> crate::failures::Result<()> {
     if payload.len() < super::super::types::NFAT_HEADER_SIZE {
         return Err(super::invalid("npkg v3 NFAT payload header truncated"));
     }
-    let slice_count = super::super::validate::read_u32_le(payload, 8, "npkg v3 NFAT slice_count")?;
-    let nfat_reserved = super::super::validate::read_u32_le(payload, 12, "npkg v3 NFAT reserved")?;
+    let slice_count = super::super::verify::read_u32_le(payload, 8, "npkg v3 NFAT slice_count")?;
+    let nfat_reserved = super::super::verify::read_u32_le(payload, 12, "npkg v3 NFAT reserved")?;
     if nfat_reserved != 0 || slice_count == 0 || slice_count > super::super::types::NFAT_MAX_SLICES {
         return Err(super::invalid(format!(
             "npkg v3 NFAT invalid header: slice_count={slice_count} reserved={nfat_reserved}"
@@ -66,16 +66,16 @@ fn validate_nfat_payload_and_elf_binding(
     let mut cursor = dir_end;
     for idx in 0..count_usize {
         let rec_off = super::super::types::NFAT_HEADER_SIZE + idx * super::super::types::NFAT_RECORD_SIZE;
-        let isa_wire_id = super::super::validate::read_u32_le(payload, rec_off, "NFAT isa_wire_id")?;
-        let res0 = super::super::validate::read_u32_le(payload, rec_off + 4, "NFAT reserved0")?;
-        let slice_off = super::super::validate::read_u64_le(payload, rec_off + 8, "NFAT slice_offset")?;
-        let slice_len = super::super::validate::read_u64_le(payload, rec_off + 16, "NFAT slice_len")?;
-        let res1 = super::super::validate::read_u64_le(payload, rec_off + 24, "NFAT reserved1")?;
-        let slice_b3 = super::super::validate::read_bytes32(payload, rec_off + 32, "NFAT slice_blake3")?;
+        let isa_wire_id = super::super::verify::read_u32_le(payload, rec_off, "NFAT isa_wire_id")?;
+        let res0 = super::super::verify::read_u32_le(payload, rec_off + 4, "NFAT reserved0")?;
+        let slice_off = super::super::verify::read_u64_le(payload, rec_off + 8, "NFAT slice_offset")?;
+        let slice_len = super::super::verify::read_u64_le(payload, rec_off + 16, "NFAT slice_len")?;
+        let res1 = super::super::verify::read_u64_le(payload, rec_off + 24, "NFAT reserved1")?;
+        let slice_b3 = super::super::verify::read_bytes32(payload, rec_off + 32, "NFAT slice_blake3")?;
         if res0 != 0 || res1 != 0 || slice_len == 0 || !slice_off.is_multiple_of(8) {
             return Err(super::invalid("npkg v3 NFAT slice record has invalid alignment, length, or reserved bytes"));
         }
-        let isa = super::symtab::NpkgIsaProfile::from_wire_id(isa_wire_id)
+        let isa = super::symbols::NpkgIsaProfile::from_wire_id(isa_wire_id)
             .ok_or_else(|| super::invalid(format!("npkg v3 NFAT unsupported ISA wire id {isa_wire_id}")))?;
         if !seen_isas.insert(isa) {
             return Err(super::invalid("npkg v3 NFAT contains duplicate ISA slice"));
@@ -109,8 +109,8 @@ fn validate_nfat_payload_and_elf_binding(
 
 fn verify_exec_text_matches_pf_x(
     exec_text: &[u8],
-    all_symbols: &[super::symtab::NpkgParsedSymbol],
-    isa: super::symtab::NpkgIsaProfile,
+    all_symbols: &[super::symbols::NpkgParsedSymbol],
+    isa: super::symbols::NpkgIsaProfile,
     isa_spans: &[(usize, usize)],
     elf_pf_x_bytes: &[u8],
 ) -> crate::failures::Result<()> {
@@ -136,7 +136,7 @@ fn verify_exec_text_matches_pf_x(
         if !has_other_isa_overlap
             && let Some(contiguous) = exec_text.get(first_start..end)
             && elf_pf_x_bytes == contiguous
-            && super::symtab::verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
+            && super::symbols::verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
         {
             return Ok(());
         }

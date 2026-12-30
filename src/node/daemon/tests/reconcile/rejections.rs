@@ -1,7 +1,7 @@
 //! Reconcile authority and denial assertions.
 
 pub(in super::super) fn assert_reconcile_not_authority(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
 ) {
     let refs = vec![reconciled.receipt_ref.clone()];
@@ -39,10 +39,10 @@ pub(in super::super) fn assert_reconcile_not_authority(
 }
 
 fn assert_missing_receiver_denied(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile {
     let delivery = &case.delivery;
-    let missing_receiver = super::super::super::workflow::reconciling::reconcile_control_live_workflow_bundle(
+    let missing_receiver = super::super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -66,14 +66,14 @@ fn assert_missing_receiver_denied(
 }
 
 pub(in super::super) fn assert_reconcile_denials(
-    case: &super::super::reconcile::seeds::ReconcileCase,
-) -> super::super::reconcile::seeds::ReconcileDenials {
+    case: &super::super::converge::seeds::ReconcileCase,
+) -> super::super::converge::seeds::ReconcileDenials {
     let delivery = &case.delivery;
     let missing_receiver = assert_missing_receiver_denied(case);
 
-    let wrong_envelope = super::super::super::state::storage::local_ref("node-control-envelope", "wrong-reconcile")
+    let wrong_envelope = super::super::super::store::storage::local_ref("node-control-envelope", "wrong-reconcile")
         .expect("wrong envelope");
-    let wrong_reconcile = super::super::super::workflow::reconciling::reconcile_control_live_workflow_bundle(
+    let wrong_reconcile = super::super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -91,11 +91,11 @@ pub(in super::super) fn assert_reconcile_denials(
 
     let denied_control = crate::kernel::control_deny_receipt_value(
         &delivery.request,
-        &super::super::super::state::storage::local_ref("node-startup", "reconcile-deny").expect("startup ref"),
+        &super::super::super::store::storage::local_ref("node-startup", "reconcile-deny").expect("startup ref"),
         "receiver denial propagated",
     )
     .expect("denied control");
-    let denied_reconcile = super::super::super::workflow::reconciling::reconcile_control_live_workflow_bundle(
+    let denied_reconcile = super::super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -116,7 +116,7 @@ pub(in super::super) fn assert_reconcile_denials(
             .any(|diagnostic| diagnostic.contains("receiver denial propagated"))
     );
 
-    super::super::reconcile::seeds::ReconcileDenials {
+    super::super::converge::seeds::ReconcileDenials {
         missing_receiver,
         denied_control,
         denied_reconcile,

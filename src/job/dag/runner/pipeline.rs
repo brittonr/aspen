@@ -87,8 +87,8 @@ where F: FnMut(
         &super::super::JobNode,
         &[super::super::IoValue],
     ) -> super::super::Result<JobStageRun> {
-    super::super::selected_routing::validate_selected_current(dag)?;
-    let request = super::super::analysis::framing::request_for_dag(dag, mode.output_request)?;
+    super::super::steer::validate_selected_current(dag)?;
+    let request = super::super::inspect::framing::request_for_dag(dag, mode.output_request)?;
     super::super::bridge::fields::ensure_count_at_most(
         dag.nodes.len(),
         super::super::bridge::fields::MAX_JOB_NODES,
@@ -166,12 +166,7 @@ fn stage_inputs(
     plan: &super::super::facade::topology::TrellisExecutionPlan,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::selected_routing::gather_selected_inputs(
-            node,
-            &dag.edges,
-            outputs_by_index,
-            &plan.node_index,
-        );
+        return super::super::steer::gather_selected_inputs(node, &dag.edges, outputs_by_index, &plan.node_index);
     }
     super::super::facade::topology::gather_inputs(node, &dag.edges, outputs_by_index, plan)
 }

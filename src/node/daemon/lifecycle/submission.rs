@@ -3,7 +3,7 @@
 pub fn submit_control_request(
     input: &super::super::vocabulary::requests::ControlSubmitInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlSubmit> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     submit_control_request_with_root(&root, input.request_value)
 }
@@ -12,14 +12,14 @@ pub fn submit_control_request_with_root(
     root: &crate::node_state::DirectoryRoot,
     request_value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlSubmit> {
-    super::super::state::storage::ensure_state_layout(root)?;
+    super::super::store::storage::ensure_state_layout(root)?;
     super::super::ingress::submit(root, request_value)
 }
 
 pub fn dispatch_control_request(
     input: &super::super::vocabulary::requests::ControlDispatchInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let request_entry = compatibility_request_entry(input.state_root, input.request_path)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     dispatch_control_request_with_root(&root, request_entry)
@@ -28,7 +28,7 @@ pub fn dispatch_control_request(
 pub fn dispatch_control_request_entry(
     input: &super::super::vocabulary::requests::ControlDispatchEntryInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     dispatch_control_request_with_root(&root, input.request_entry)
 }
@@ -69,19 +69,19 @@ pub fn dispatch_control_request_with_root(
     root: &crate::node_state::DirectoryRoot,
     request_entry: Option<&str>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    super::super::state::storage::ensure_state_layout(root)?;
-    super::super::state::leases::require_active_lock(root)?;
+    super::super::store::storage::ensure_state_layout(root)?;
+    super::super::store::leases::require_active_lock(root)?;
     let pending = match request_entry {
-        Some(name) => super::super::state::leases::pending_control_request_by_name(root, name)?,
-        None => super::super::state::leases::first_pending_control_request(root)?,
+        Some(name) => super::super::store::leases::pending_control_request_by_name(root, name)?,
+        None => super::super::store::leases::first_pending_control_request(root)?,
     };
     dispatch_pending_control_request(root, pending).map(|observed| observed.dispatch)
 }
 
 pub(in super::super) fn dispatch_pending_control_request(
     root: &crate::node_state::DirectoryRoot,
-    pending: super::super::state::leases::PendingControlRequest,
-) -> crate::failures::Result<super::super::state::tracking::ObservedControlDispatch> {
+    pending: super::super::store::leases::PendingControlRequest,
+) -> crate::failures::Result<super::super::store::tracking::ObservedControlDispatch> {
     let delivery_root = root.delivery_store()?;
     let mut publication_store = crate::dedupe::PublicationStore::open(&delivery_root)?;
     publication_store.require_healthy()?;
@@ -99,32 +99,32 @@ pub(in super::super) fn dispatch_pending_control_request(
     })?;
     let request_value = crate::codec::parse_text(&text)?;
     let request = crate::kernel::parse_control_request(&request_value)?;
-    super::super::state::storage::import_artifact(root, &request_value)?;
-    if let Some(prior) = super::super::dispatch::handlers::prior_dispatch_for_request(root, &request)? {
+    super::super::store::storage::import_artifact(root, &request_value)?;
+    if let Some(prior) = super::super::route::handlers::prior_dispatch_for_request(root, &request)? {
         super::super::ingress::dispatch::complete(root, &request, &mut publication_store)?;
-        super::super::state::leases::archive_dispatched_request(root, &pending.entry, &request.value)?;
-        super::super::dispatch::handlers::write_dispatch_queue_receipt(root, &request, "duplicate-dispatch")?;
-        return Ok(super::super::state::tracking::ObservedControlDispatch {
+        super::super::store::leases::archive_dispatched_request(root, &pending.entry, &request.value)?;
+        super::super::route::handlers::write_dispatch_queue_receipt(root, &request, "duplicate-dispatch")?;
+        return Ok(super::super::store::tracking::ObservedControlDispatch {
             dispatch: prior,
             is_duplicate: true,
         });
     }
     super::super::ingress::dispatch::run(root, &request, &mut publication_store, || {
         let dispatch = match request.operation.as_str() {
-            "status" => super::super::dispatch::handlers::dispatch_status_request(root, &request)?,
-            "shutdown" => super::super::dispatch::handlers::dispatch_shutdown_request(root, &request)?,
-            "install" => super::super::dispatch::installs::dispatch_install_request(root, &request)?,
-            "run" => super::super::dispatch::launches::dispatch_run_request(root, &request)?,
-            "gate" => super::super::dispatch::gating::dispatch_gate_request(root, &request)?,
+            "status" => super::super::route::handlers::dispatch_status_request(root, &request)?,
+            "shutdown" => super::super::route::handlers::dispatch_shutdown_request(root, &request)?,
+            "install" => super::super::route::installs::dispatch_install_request(root, &request)?,
+            "run" => super::super::route::launches::dispatch_run_request(root, &request)?,
+            "gate" => super::super::route::gating::dispatch_gate_request(root, &request)?,
             other => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "node control request operation unsupported: {other}"
                 )));
             }
         };
-        super::super::state::leases::archive_dispatched_request(root, &pending.entry, &request.value)?;
-        super::super::dispatch::handlers::write_dispatch_queue_receipt(root, &request, "dispatch")?;
-        Ok(super::super::state::tracking::ObservedControlDispatch {
+        super::super::store::leases::archive_dispatched_request(root, &pending.entry, &request.value)?;
+        super::super::route::handlers::write_dispatch_queue_receipt(root, &request, "dispatch")?;
+        Ok(super::super::store::tracking::ObservedControlDispatch {
             dispatch,
             is_duplicate: false,
         })
@@ -134,7 +134,7 @@ pub(in super::super) fn dispatch_pending_control_request(
 pub fn run_control_loop(
     input: &super::super::vocabulary::requests::ControlLoopInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlLoop> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     run_control_loop_with_root(&root, input.max_requests)
 }
@@ -143,28 +143,28 @@ pub fn run_control_loop_with_root(
     root: &crate::node_state::DirectoryRoot,
     maximum_requests: u64,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlLoop> {
-    super::super::state::storage::ensure_state_layout(root)?;
+    super::super::store::storage::ensure_state_layout(root)?;
     let max_requests = super::super::records::guards::validate_loop_request_limit(maximum_requests)?;
-    let binding = super::super::state::leases::require_active_lock(root)?;
-    let startup = super::super::state::leases::current_startup_receipt(root)?;
-    let lock_value = super::super::state::storage::read_preserves(
+    let binding = super::super::store::leases::require_active_lock(root)?;
+    let startup = super::super::store::leases::current_startup_receipt(root)?;
+    let lock_value = super::super::store::storage::read_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
     )?;
     let lock_ref = crate::codec::canonical_hash(&lock_value)?;
     let (heartbeat_receipt_ref, heartbeat_value) =
-        super::super::state::tracking::write_control_loop_heartbeat(root, &startup.receipt_ref, &lock_ref)?;
+        super::super::store::tracking::write_control_loop_heartbeat(root, &startup.receipt_ref, &lock_ref)?;
 
     let mut processed_request_refs = Vec::with_capacity(max_requests);
     let mut dispatch_receipt_refs = Vec::with_capacity(max_requests);
     let mut diagnostics = Vec::new();
     let mut has_stopped = false;
     for _ in 0..max_requests {
-        let Some(pending) = super::super::state::leases::next_pending_control_request(root)? else {
+        let Some(pending) = super::super::store::leases::next_pending_control_request(root)? else {
             break;
         };
         let observed = dispatch_pending_control_request(root, pending)?;
-        let lifecycle = super::super::state::tracking::classify_control_dispatch_run(root, &binding, &observed)?;
+        let lifecycle = super::super::store::tracking::classify_control_dispatch_run(root, &binding, &observed)?;
         processed_request_refs.push(observed.dispatch.request_ref);
         dispatch_receipt_refs.push(observed.dispatch.control_receipt_ref);
         match lifecycle {
@@ -185,7 +185,7 @@ pub fn run_control_loop_with_root(
         }
     }
     if processed_request_refs.len() == max_requests
-        && super::super::state::leases::next_pending_control_request(root)?.is_some()
+        && super::super::store::leases::next_pending_control_request(root)?.is_some()
     {
         diagnostics.push("node control loop reached max requests with pending inbox entries".to_string());
     }
@@ -204,12 +204,12 @@ pub fn run_control_loop_with_root(
         },
     )?;
     let loop_receipt_ref = crate::codec::canonical_hash(&loop_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         root,
-        &super::super::state::paths::control_loop_receipt_path(&loop_receipt_ref)?,
+        &super::super::store::paths::control_loop_receipt_path(&loop_receipt_ref)?,
         &loop_value,
     )?;
-    super::super::state::storage::import_artifact(root, &loop_value)?;
+    super::super::store::storage::import_artifact(root, &loop_value)?;
     Ok(super::super::vocabulary::outcomes::ControlLoop {
         loop_receipt_ref,
         loop_receipt_value: loop_value,

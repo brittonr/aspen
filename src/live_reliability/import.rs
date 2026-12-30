@@ -1,5 +1,10 @@
+#[path = "import/checker.rs"]
 pub mod checker;
+#[path = "import/comparison.rs"]
 pub mod comparison;
+#[path = "import/evidence.rs"]
 pub mod evidence;
+#[path = "import/evidenceproof.rs"]
 pub mod evidenceproof;
+#[path = "import/intake.rs"]
 pub mod intake;

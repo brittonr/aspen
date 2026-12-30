@@ -1,6 +1,6 @@
 //! Operator dogfood workflow records and local-node runner.
 
 #[path = "dogfood/mod.rs"]
-mod tree;
+mod inner;
 
-pub use self::tree::*;
+pub use self::inner::*;

@@ -3,7 +3,7 @@
 pub fn import_control_live_ticket(
     input: &super::super::vocabulary::offers::ControlLiveTicketImportInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlLiveTicketImport> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_live_ticket_with_root(&state_root, input)
 }
@@ -12,18 +12,18 @@ pub(in super::super) fn import_control_live_ticket_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::offers::ControlLiveTicketImportInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlLiveTicketImport> {
-    super::super::state::storage::ensure_state_layout(state_root)?;
+    super::super::store::storage::ensure_state_layout(state_root)?;
     if let Some(node) = input.expected_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::state::storage::validate_node_id(topic)?;
+        super::super::store::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     if let Some(peer) = input.expected_peer {
-        super::super::state::storage::validate_node_id(peer)?;
+        super::super::store::storage::validate_node_id(peer)?;
     }
     let ticket = super::super::access::issuance::parse_control_live_ticket(input.ticket_value)?;
     let admission = input
@@ -37,9 +37,9 @@ pub(in super::super) fn import_control_live_ticket_with_root(
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let mut imported_refs = Vec::with_capacity(2);
     if diagnostics.is_empty() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, input.ticket_value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, input.ticket_value)?);
         if let Some(value) = input.peer_admission_value {
-            imported_refs.push(super::super::state::storage::import_artifact(state_root, value)?);
+            imported_refs.push(super::super::store::storage::import_artifact(state_root, value)?);
         }
     }
     let peer_id = admission.as_ref().map(|value| value.peer_id.as_str()).or(input.expected_peer);
@@ -55,7 +55,7 @@ pub(in super::super) fn import_control_live_ticket_with_root(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::super::access::entitlements::ControlLiveTicketImport {
         decision: decision.to_string(),
         ticket_ref: ticket.ticket_ref,
@@ -70,7 +70,7 @@ pub(in super::super) fn import_control_live_ticket_with_root(
 pub fn import_control_authority_grant_checked(
     input: &super::super::vocabulary::offers::ControlAuthorityGrantImportInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlAuthorityGrantImport> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_authority_grant_checked_with_root(&state_root, input)
 }
@@ -79,28 +79,28 @@ pub(in super::super) fn import_control_authority_grant_checked_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::offers::ControlAuthorityGrantImportInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlAuthorityGrantImport> {
-    super::super::state::storage::ensure_state_layout(state_root)?;
+    super::super::store::storage::ensure_state_layout(state_root)?;
     if let Some(peer) = input.expected_peer {
-        super::super::state::storage::validate_node_id(peer)?;
+        super::super::store::storage::validate_node_id(peer)?;
     }
     if let Some(node) = input.expected_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     for operation in input.expected_operations {
-        super::super::state::storage::validate_node_id(operation)?;
+        super::super::store::storage::validate_node_id(operation)?;
     }
     if let Some(scope) = input.expected_target_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     if let Some(scope) = input.expected_resource_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     let grant = super::super::access::issuance::parse_control_authority_grant(input.grant_value)?;
     let diagnostics = authority_grant_import_diagnostics(input, &grant);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let mut imported_refs = Vec::with_capacity(1);
     if diagnostics.is_empty() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, input.grant_value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, input.grant_value)?);
     }
     let receipt_value = super::super::access::attestations::authority_grant_import_receipt_value(
         &super::super::access::attestations::AuthorityGrantImportReceiptValueInput {
@@ -112,7 +112,7 @@ pub(in super::super) fn import_control_authority_grant_checked_with_root(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::super::access::entitlements::ControlAuthorityGrantImport {
         decision: decision.to_string(),
         grant_ref: grant.grant_ref,

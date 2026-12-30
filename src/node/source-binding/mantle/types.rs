@@ -159,10 +159,10 @@ pub(in super::super) struct LiveMantleFs;
 
 impl MantleFs for LiveMantleFs {
     fn open_ca_dir(&self, path: &std::path::Path) -> crate::failures::Result<cap_std::fs::Dir> {
-        super::validate::open_regular_directory(path, "fleet_tcb_ca_dir")
+        super::verify::open_regular_directory(path, "fleet_tcb_ca_dir")
     }
 
     fn measure_selected_binary(&self, path: &std::path::Path) -> crate::failures::Result<blake3::Hash> {
-        super::validate::measure_regular_binary_path(path)
+        super::verify::measure_regular_binary_path(path)
     }
 }

@@ -258,7 +258,7 @@ fn deeply_nested_source_is_rejected_without_using_the_callers_stack() {
 fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_and_blake3_digests() {
     // Cross-language golden corpus representing Kamacite Nickel-authored contract fixtures
     // (note unsorted dictionary keys in the Preserves/Nickel text form to prove canonical sorting!).
-    struct GoldenFixture {
+    struct SampleFixture {
         name: &'static str,
         schema_id: &'static str,
         domain_tag: &'static str,
@@ -320,21 +320,21 @@ fn steel_rust_and_kamacite_nickel_golden_corpus_produce_bit_identical_preserves_
     }
 
     let corpus = [
-        GoldenFixture {
+        SampleFixture {
             name: "world-receipt-unsorted-dict",
             schema_id: "aspen.world.receipt.v2",
             domain_tag: "aspen.world-receipt.envelope.v2",
             kamacite_preserves_text: r#"<world-receipt "aspen.world.receipt.v2" {zeta: 2, alpha: "canonical"} #t>"#,
             rust_payload: world_receipt_payload,
         },
-        GoldenFixture {
+        SampleFixture {
             name: "rising-tide-fixture",
             schema_id: "aspen.rising-tide.receipt.v1",
             domain_tag: "aspen.rising-tide.envelope.v2",
             kamacite_preserves_text: r#"<kamacite-rising-tide-fixture {repo: "Aspen", host: "aspen1", arch: "x86_64-linux"} 1700000000 ["no-ambient-clock"]>"#,
             rust_payload: rising_tide_fixture_payload,
         },
-        GoldenFixture {
+        SampleFixture {
             name: "mantle-lease-fixture",
             schema_id: "aspen.mantle.gc-lease.v1",
             domain_tag: "aspen.mantle-coord.envelope.v2",

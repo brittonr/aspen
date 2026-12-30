@@ -1,5 +1,9 @@
-mod evidence;
-mod happy;
-mod packaged;
+#[path = "packaged.rs"]
+mod deployed;
 mod profiles;
-mod repro;
+#[path = "evidence.rs"]
+mod proofs;
+#[path = "repro.rs"]
+mod replay;
+#[path = "happy.rs"]
+mod smoke;

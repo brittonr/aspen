@@ -121,7 +121,7 @@ pub fn parse_actor_registry(
         }
         let kind = parse_actor_kind(&super::super::model::fields::required_string(&actor[1], "actor kind")?)?;
         let executor = if arity == 3 {
-            Some(super::super::preflight::setup::parse_actor_executor_config(
+            Some(super::super::vetting::setup::parse_actor_executor_config(
                 &crate::codec::value_to_iovalue(&actor[2]),
                 &kind,
                 &id,

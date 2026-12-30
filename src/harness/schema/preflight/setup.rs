@@ -60,7 +60,7 @@ fn parse_steel_executor_config(
     let source = super::super::model::fields::required_record_string(&config[1], "source", "Steel executor source")?;
     let callable =
         super::super::model::fields::required_record_string(&config[2], "callable", "Steel executor callable")?;
-    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+    let allowed_hostcalls = super::super::vetting::roster::normalize_allowed_hostcalls(
         super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
@@ -90,7 +90,7 @@ fn parse_wasm_executor_config(
         "Wasm executor module hex",
     )?;
     let wit = super::super::model::fields::required_record_string(&config[2], "wit", "Wasm executor WIT interface")?;
-    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+    let allowed_hostcalls = super::super::vetting::roster::normalize_allowed_hostcalls(
         super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
@@ -117,7 +117,7 @@ fn parse_adapter_executor_config(
     }
     let manifest = super::super::model::fields::required_record_string(&config[1], "manifest", "adapter manifest")?;
     let abi = super::super::model::fields::required_record_string(&config[2], "abi", "adapter ABI")?;
-    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+    let allowed_hostcalls = super::super::vetting::roster::normalize_allowed_hostcalls(
         super::super::model::fields::required_record_string_sequence(
             &config[3],
             "allowed-hostcalls",
@@ -150,7 +150,7 @@ fn parse_remote_proxy_executor_config(
         super::super::model::fields::required_record_string(&config[2], "endpoint", "remote-proxy endpoint")?;
     let contract =
         super::super::model::fields::required_record_string(&config[3], "contract", "remote-proxy contract")?;
-    let allowed_hostcalls = super::super::preflight::roster::normalize_allowed_hostcalls(
+    let allowed_hostcalls = super::super::vetting::roster::normalize_allowed_hostcalls(
         super::super::model::fields::required_record_string_sequence(
             &config[4],
             "allowed-hostcalls",

@@ -13,7 +13,7 @@ pub(in super::super) fn dispatch_gate_request(
     state_root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    let startup = super::super::state::leases::current_startup_receipt(state_root)?;
+    let startup = super::super::store::leases::current_startup_receipt(state_root)?;
     let mut diagnostics = side_effect_preflight_diagnostics(request);
     let Some(subject_ref) = request.target_ref.as_deref() else {
         diagnostics.push("node control gate requires target subject ref".to_string());
@@ -44,7 +44,7 @@ pub(in super::super) fn dispatch_gate_request(
             diagnostics: &diagnostics,
         });
     }
-    let gate_value = match super::super::state::storage::read_ledger_artifact(state_root, gate_receipt_ref) {
+    let gate_value = match super::super::store::storage::read_ledger_artifact(state_root, gate_receipt_ref) {
         Ok(value) => value,
         Err(error) => {
             diagnostics.push(format!("node control gate receipt not found in node ledger: {error}"));
@@ -63,12 +63,12 @@ pub(in super::super) fn dispatch_gate_request(
         receipt_value: Some(gate_value),
         source_scope: crate::quality::default_source_scope("node-control-gate")?,
     })?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         state_root,
-        &super::super::state::paths::control_operation_subreceipt_path(&request.request_ref, "octet-source-gate")?,
+        &super::super::store::paths::control_operation_subreceipt_path(&request.request_ref, "octet-source-gate")?,
         &validation.value,
     )?;
-    super::super::state::storage::import_artifact(state_root, &validation.value)?;
+    super::super::store::storage::import_artifact(state_root, &validation.value)?;
     diagnostics.extend(validation.diagnostics.iter().cloned());
     if validation.decision != "pass" && diagnostics.is_empty() {
         diagnostics.push("node control gate validation denied".to_string());
@@ -94,12 +94,12 @@ pub(in super::super) fn finalize_operation_dispatch(
         },
     )?;
     let operation_receipt_ref = crate::codec::canonical_hash(&operation_receipt)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::state::paths::control_operation_receipt_path(&input.request.request_ref)?,
+        &super::super::store::paths::control_operation_receipt_path(&input.request.request_ref)?,
         &operation_receipt,
     )?;
-    super::super::state::storage::import_artifact(input.state_root, &operation_receipt)?;
+    super::super::store::storage::import_artifact(input.state_root, &operation_receipt)?;
     let mut all_subreceipt_refs = Vec::with_capacity(input.subreceipt_refs.len() + 1);
     all_subreceipt_refs.extend(input.subreceipt_refs.iter().cloned());
     all_subreceipt_refs.push(operation_receipt_ref);
@@ -111,12 +111,12 @@ pub(in super::super) fn finalize_operation_dispatch(
         input.diagnostics,
     )?;
     let control_receipt_ref = crate::codec::canonical_hash(&control_receipt)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::state::paths::control_outbox_receipt_path(&input.request.request_ref)?,
+        &super::super::store::paths::control_outbox_receipt_path(&input.request.request_ref)?,
         &control_receipt,
     )?;
-    super::super::state::storage::import_artifact(input.state_root, &control_receipt)?;
+    super::super::store::storage::import_artifact(input.state_root, &control_receipt)?;
     Ok(super::super::vocabulary::outcomes::ControlDispatch {
         operation: input.request.operation.clone(),
         request_ref: input.request.request_ref.clone(),
@@ -173,12 +173,12 @@ pub(in super::super) fn control_receipt_for_request(
         "deny"
     };
     let authority_receipt_refs = if final_decision == "pass" {
-        super::super::state::storage::capability_receipt_refs(state_root)?
+        super::super::store::storage::capability_receipt_refs(state_root)?
     } else {
         Vec::new()
     };
     let resource_receipt_refs = if final_decision == "pass" {
-        super::super::state::storage::resource_receipt_refs(state_root)?
+        super::super::store::storage::resource_receipt_refs(state_root)?
     } else {
         Vec::new()
     };

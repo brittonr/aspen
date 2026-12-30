@@ -18,12 +18,12 @@ pub(crate) fn callback_event_value(input: CallbackEventInput<'_>) -> preserves::
     } = input;
     crate::codec::record("system-extension-callback-event-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
-        super::readback::field("callback", crate::codec::string(callback.as_str())),
-        super::readback::field("generation", crate::codec::u64_value(generation)),
-        super::readback::field("sequence", crate::codec::u64_value(sequence)),
-        super::readback::field("payload-ref", super::readback::optional_string(payload_ref)),
-        super::readback::field("logical-tick", crate::codec::u64_value(logical_tick)),
-        super::readback::field("deadline-tick", crate::codec::u64_value(deadline_tick)),
+        super::inspect::field("callback", crate::codec::string(callback.as_str())),
+        super::inspect::field("generation", crate::codec::u64_value(generation)),
+        super::inspect::field("sequence", crate::codec::u64_value(sequence)),
+        super::inspect::field("payload-ref", super::inspect::optional_string(payload_ref)),
+        super::inspect::field("logical-tick", crate::codec::u64_value(logical_tick)),
+        super::inspect::field("deadline-tick", crate::codec::u64_value(deadline_tick)),
     ])
 }
 

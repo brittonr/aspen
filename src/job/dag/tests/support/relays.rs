@@ -134,7 +134,7 @@ pub(crate) fn deliver_worker_request(
     // These are incoming receiver fixtures, not sender admission evidence.
     let request = parse_job_worker_request_value(request_value).expect("worker request");
     let envelope =
-        crate::meshspace::dataspace::wire::build::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
+        crate::meshspace::meshbody::wire::craft::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
             from_peer: "peer:a".to_owned(),
             from_actor: "source-worker".to_owned(),
             to_peer: target_peer.to_owned(),
@@ -146,7 +146,7 @@ pub(crate) fn deliver_worker_request(
             evidence_refs: request.evidence_refs,
         })
         .expect("worker envelope");
-    crate::meshspace::dataspace::ingress::publish::incoming_publish_fixture(transport_root, &envelope, "peer:a")
+    crate::meshspace::meshbody::ingress::emit::incoming_publish_fixture(transport_root, &envelope, "peer:a")
         .expect("publish worker request");
     let delivery = crate::meshspace::deliver_local_gossip(
         transport_root,

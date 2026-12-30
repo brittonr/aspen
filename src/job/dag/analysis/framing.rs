@@ -19,7 +19,7 @@ pub(in super::super) fn requested_output_roots(
     request: &super::super::JobOutputRequest,
 ) -> super::super::Result<Vec<String>> {
     let roots = molten_job_dag_core::intake::requested_roots(dag, request).map_err(denied)?;
-    super::super::selected_routing::validate_selected_output_roots(dag, &roots)?;
+    super::super::steer::validate_selected_output_roots(dag, &roots)?;
     Ok(roots)
 }
 

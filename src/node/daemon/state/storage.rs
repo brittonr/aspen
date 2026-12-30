@@ -26,9 +26,9 @@ pub(in super::super) fn import_artifact<Root: NodeStateAuthority + ?Sized>(
     let root = source.acquire_node_state_root()?;
     let ledger = root.ledger_store()?;
     let imported = crate::journal::import_artifact_with_root(&ledger, value)?;
-    let receipt_path = super::super::state::paths::node_leaf_path(
+    let receipt_path = super::super::store::paths::node_leaf_path(
         "receipts",
-        &format!("ledger-import-{}.preserves", super::super::state::paths::ref_file_stem(&imported.artifact_ref)),
+        &format!("ledger-import-{}.preserves", super::super::store::paths::ref_file_stem(&imported.artifact_ref)),
     )?;
     write_preserves(&root, &receipt_path, &imported.receipt_value)?;
     Ok(imported.artifact_ref)

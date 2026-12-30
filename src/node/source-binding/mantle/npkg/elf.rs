@@ -22,7 +22,7 @@ const PF_W: u32 = 2;
 pub(super) fn validate_elf64_and_extract_pf_x(
     elf: &[u8],
     expected_e_machine: u16,
-    isa: super::symtab::NpkgIsaProfile,
+    isa: super::symbols::NpkgIsaProfile,
 ) -> crate::failures::Result<Vec<u8>> {
     if elf.len() < usize::from(ELF64_EHDR_SIZE) {
         return Err(super::invalid("npkg v3 ELF64 slice truncated below 64-byte header"));
@@ -30,30 +30,30 @@ pub(super) fn validate_elf64_and_extract_pf_x(
     if elf[0..4] != ELF_MAGIC || elf[4] != ELFCLASS64 || elf[5] != ELFDATA2LSB || elf[6] != EV_CURRENT {
         return Err(super::invalid("npkg v3 ELF64 slice invalid e_ident (requires 64-bit little-endian ELF)"));
     }
-    let e_type = super::super::validate::read_u16_le(elf, 16, "ELF64 e_type")?;
+    let e_type = super::super::verify::read_u16_le(elf, 16, "ELF64 e_type")?;
     if e_type != ET_EXEC && e_type != ET_DYN {
         return Err(super::invalid(format!("npkg v3 ELF64 unsupported e_type {e_type}")));
     }
-    let e_machine = super::super::validate::read_u16_le(elf, 18, "ELF64 e_machine")?;
+    let e_machine = super::super::verify::read_u16_le(elf, 18, "ELF64 e_machine")?;
     if e_machine != expected_e_machine {
         return Err(super::invalid(format!(
             "npkg v3 ELF64 e_machine {e_machine} mismatches expected {expected_e_machine}"
         )));
     }
-    let e_version = super::super::validate::read_u32_le(elf, 20, "ELF64 e_version")?;
+    let e_version = super::super::verify::read_u32_le(elf, 20, "ELF64 e_version")?;
     if e_version != u32::from(EV_CURRENT) {
         return Err(super::invalid("npkg v3 ELF64 invalid e_version"));
     }
-    let e_entry = super::super::validate::read_u64_le(elf, 24, "ELF64 e_entry")?;
-    if matches!(isa, super::symtab::NpkgIsaProfile::Aarch64Neon | super::symtab::NpkgIsaProfile::Riscv64)
+    let e_entry = super::super::verify::read_u64_le(elf, 24, "ELF64 e_entry")?;
+    if matches!(isa, super::symbols::NpkgIsaProfile::Aarch64Neon | super::symbols::NpkgIsaProfile::Riscv64)
         && !e_entry.is_multiple_of(4)
     {
         return Err(super::invalid("npkg v3 ELF64 entry point is not 4-byte aligned"));
     }
-    let e_phoff = super::super::validate::read_u64_le(elf, 32, "ELF64 e_phoff")?;
-    let e_ehsize = super::super::validate::read_u16_le(elf, 52, "ELF64 e_ehsize")?;
-    let e_phentsize = super::super::validate::read_u16_le(elf, 54, "ELF64 e_phentsize")?;
-    let e_phnum = super::super::validate::read_u16_le(elf, 56, "ELF64 e_phnum")?;
+    let e_phoff = super::super::verify::read_u64_le(elf, 32, "ELF64 e_phoff")?;
+    let e_ehsize = super::super::verify::read_u16_le(elf, 52, "ELF64 e_ehsize")?;
+    let e_phentsize = super::super::verify::read_u16_le(elf, 54, "ELF64 e_phentsize")?;
+    let e_phnum = super::super::verify::read_u16_le(elf, 56, "ELF64 e_phnum")?;
     if e_ehsize != ELF64_EHDR_SIZE
         || e_phentsize != ELF64_PHENTSIZE
         || e_phnum == 0
@@ -82,8 +82,8 @@ pub(super) fn validate_elf64_and_extract_pf_x(
 
     for idx in 0..usize::from(e_phnum) {
         let base = phoff + idx * phent;
-        let p_type = super::super::validate::read_u32_le(elf, base, "ELF64 p_type")?;
-        let p_flags = super::super::validate::read_u32_le(elf, base + 4, "ELF64 p_flags")?;
+        let p_type = super::super::verify::read_u32_le(elf, base, "ELF64 p_type")?;
+        let p_flags = super::super::verify::read_u32_le(elf, base + 4, "ELF64 p_flags")?;
         if p_type == PT_INTERP || p_type == PT_TLS || p_type == PT_DYNAMIC {
             return Err(super::invalid("npkg v3 ELF64 forbids PT_INTERP, PT_TLS, and PT_DYNAMIC segments"));
         }
@@ -94,11 +94,11 @@ pub(super) fn validate_elf64_and_extract_pf_x(
             if (p_flags & (PF_W | PF_X)) == (PF_W | PF_X) {
                 return Err(super::invalid("npkg v3 ELF64 W^X violation: PT_LOAD has both PF_W and PF_X"));
             }
-            let p_offset = super::super::validate::read_u64_le(elf, base + 8, "ELF64 p_offset")?;
-            let p_vaddr = super::super::validate::read_u64_le(elf, base + 16, "ELF64 p_vaddr")?;
-            let p_filesz = super::super::validate::read_u64_le(elf, base + 32, "ELF64 p_filesz")?;
-            let p_memsz = super::super::validate::read_u64_le(elf, base + 40, "ELF64 p_memsz")?;
-            let p_align = super::super::validate::read_u64_le(elf, base + 48, "ELF64 p_align")?;
+            let p_offset = super::super::verify::read_u64_le(elf, base + 8, "ELF64 p_offset")?;
+            let p_vaddr = super::super::verify::read_u64_le(elf, base + 16, "ELF64 p_vaddr")?;
+            let p_filesz = super::super::verify::read_u64_le(elf, base + 32, "ELF64 p_filesz")?;
+            let p_memsz = super::super::verify::read_u64_le(elf, base + 40, "ELF64 p_memsz")?;
+            let p_align = super::super::verify::read_u64_le(elf, base + 48, "ELF64 p_align")?;
             let is_exec = (p_flags & PF_X) != 0;
             if p_filesz > p_memsz || (is_exec && (p_filesz != p_memsz || p_filesz == 0)) {
                 return Err(super::invalid("npkg v3 ELF64 PT_LOAD(PF_X) must have non-zero p_filesz == p_memsz"));

@@ -6,7 +6,7 @@
 //! injected into `/iroh-gossip/1` `PeerData`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use super::frame::*;
+use super::packet::*;
 
 const HINT_STREAM_CIPHER_DOMAIN: &str = "molten.federated_dataspace.scoped_hint_cipher.v1";
 

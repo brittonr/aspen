@@ -11,14 +11,14 @@ pub struct Configuration {
     pub transport: super::super::setup::network::Transport,
     pub time: Time,
     pub registry: super::super::setup::registry::RegistryAdmission,
-    pub admission: super::super::host::runtime::HostAdmission,
+    pub admission: super::super::runner::runtime::HostAdmission,
     pub handler_ref: String,
     pub ingress_capacity: usize,
     /// Deliveries admitted per `ingress_delivery_window_ms`; a rate, not a lifetime total.
     pub ingress_delivery_limit: u64,
     pub ingress_delivery_window_ms: u64,
     pub health_path: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::super::host::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::runner::leader::PeerProbe>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -86,7 +86,7 @@ impl Configuration {
         authority: super::super::operator::access::Authorization,
         source_gate: crate::kernel::ValidatedNodeSourceGate,
         group: crate::fabric_consistency::Group,
-    ) -> crate::failures::Result<super::super::host::runtime::Host> {
+    ) -> crate::failures::Result<super::super::runner::runtime::Host> {
         authority.require("serve")?;
         super::super::setup::snapshot::admit_configuration(&self)?;
         let production = self.pin_production(&authority.root, &source_gate)?;

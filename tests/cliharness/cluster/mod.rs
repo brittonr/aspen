@@ -1,7 +1,11 @@
 // r[impl molten.testing.receipt_first_cluster_harness.cli_receipt_surface]
-mod harness;
-mod lifecycle;
-mod remote;
+#[path = "remote.rs"]
+mod peer;
 mod remotefixture;
-mod transport;
+#[path = "harness.rs"]
+mod rig;
+#[path = "lifecycle.rs"]
+mod stages;
 mod vmshard;
+#[path = "transport.rs"]
+mod wire;

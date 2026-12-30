@@ -11,7 +11,7 @@ pub(super) fn request(
     let payload = input.materialize()?;
     let ingress_ref = identity("counter-ingress-request-v1", &[&input.request_id, &payload.value_ref])?;
     let tick = session.tick;
-    let prior = super::execute::state(session, false)?;
+    let prior = super::run::state(session, false)?;
     if let Some(completed) = prior["completed"]
         .as_array()
         .and_then(|items| items.iter().find(|done| done["request_id"] == input.request_id))
@@ -242,6 +242,6 @@ pub(super) fn complete_request(
     let mut result = outcome_value(session, &outcome)?;
     result["replay"] = serde_json::json!({"operation_id":format!("replay-{}", &request_id[7..]), "operation":operation,
         "work":path, "acknowledgement":ack});
-    result["counter"] = super::execute::state(session, false)?;
+    result["counter"] = super::run::state(session, false)?;
     Ok(result)
 }

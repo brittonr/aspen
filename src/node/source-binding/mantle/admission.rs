@@ -59,13 +59,13 @@ pub fn seal_mantle_trust_from_digests(
     inputs: &TrustDigestInputs<'_>,
     signing_key: &ed25519_dalek::SigningKey,
 ) -> crate::failures::Result<super::types::MantleTrust> {
-    super::validate::validate_host(inputs.host)?;
-    super::validate::validate_absolute_clean_path(inputs.molten_bin_path, "molten_bin_path")?;
-    super::validate::validate_absolute_clean_path(inputs.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::verify::validate_host(inputs.host)?;
+    super::verify::validate_absolute_clean_path(inputs.molten_bin_path, "molten_bin_path")?;
+    super::verify::validate_absolute_clean_path(inputs.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
     let molten_bin_blake3 = inputs.molten_bin_hash.to_hex().to_string();
     let fleet_tcb_pins_blake3 = inputs.fleet_tcb_pins_hash.to_hex().to_string();
     let ed25519_public_key = hex::encode(signing_key.verifying_key().to_bytes());
-    let message = super::keys::canonical_signing_message(
+    let message = super::signers::canonical_signing_message(
         inputs.host,
         inputs.molten_bin_path,
         &molten_bin_blake3,
@@ -100,18 +100,18 @@ pub fn seal_mantle_trust_paths(
     let ca_dir_str = fleet_tcb_ca_dir
         .to_str()
         .ok_or_else(|| super::super::invalid("fleet_tcb_ca_dir must be valid UTF-8"))?;
-    super::validate::validate_host(host)?;
-    super::validate::validate_absolute_clean_path(molten_bin_str, "molten_bin_path")?;
-    super::validate::validate_absolute_clean_path(ca_dir_str, "fleet_tcb_ca_dir")?;
+    super::verify::validate_host(host)?;
+    super::verify::validate_absolute_clean_path(molten_bin_str, "molten_bin_path")?;
+    super::verify::validate_absolute_clean_path(ca_dir_str, "fleet_tcb_ca_dir")?;
 
-    let molten_bin_hash = super::validate::measure_regular_binary_path(molten_bin_path)?;
-    let ca_dir = super::validate::open_regular_directory(fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    let molten_bin_hash = super::verify::measure_regular_binary_path(molten_bin_path)?;
+    let ca_dir = super::verify::open_regular_directory(fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
     let pins_bytes = super::super::measure::read_regular_nofollow(
         &ca_dir,
         super::types::FLEET_TCB_PINS_FILE,
         super::types::FLEET_TCB_PINS_MAX_BYTES,
     )?;
-    let verified_ca = super::pins::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
+    let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     seal_mantle_trust_from_digests(
         &TrustDigestInputs {
             host,
@@ -154,9 +154,9 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
             .map_err(|error| {
                 super::super::invalid(format!("mantle source-gate-trust v2 noble-admit-core admission denied: {error}"))
             })?;
-    super::validate::validate_host(&admitted.claims.host)?;
-    super::validate::validate_store_path(&admitted.claims.molten_bin_path, "molten_bin_path")?;
-    super::validate::validate_store_path(&admitted.claims.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::verify::validate_host(&admitted.claims.host)?;
+    super::verify::validate_store_path(&admitted.claims.molten_bin_path, "molten_bin_path")?;
+    super::verify::validate_store_path(&admitted.claims.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
 
     let actual_bin_hash = match measurement {
         super::super::Measurement::CurrentProcess => super::super::measure::executing_hash()?,
@@ -185,7 +185,7 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
     if !admitted.claims.fleet_tcb_pins_blake3.ct_eq(&actual_pins_canonical) {
         return Err(super::super::invalid("mantle source trust v2 fleet-tcb-pins.json BLAKE3 digest mismatch"));
     }
-    let verified_ca = super::pins::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
+    let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     build_accepted_evidence_v2(envelope_bytes, &admitted, &executing_ref, &verified_ca)
 }
 
@@ -258,7 +258,7 @@ pub(in super::super) fn admit_measured(
         return admit_v2_envelope(trust_bytes, measurement, &compiled_roots);
     }
     let _parsed = parse_and_validate_mantle_trust(trust_bytes)?;
-    let trusted_pubkeys = super::keys::load_operator_trusted_ed25519_public_keys()?;
+    let trusted_pubkeys = super::signers::load_operator_trusted_ed25519_public_keys()?;
     admit_measured_with_fs(trust_bytes, measurement, &trusted_pubkeys, &super::types::LiveMantleFs)
 }
 
@@ -337,9 +337,9 @@ pub(in super::super) fn admit_measured_with_fs(
     fs: &dyn MantleFs,
 ) -> crate::failures::Result<super::super::Accepted> {
     let parsed = parse_and_validate_mantle_trust(trust_bytes)?;
-    let allowlist = super::keys::PinnedEd25519Allowlist::from_hex_keys(trusted_ed25519_public_keys)?;
+    let allowlist = super::signers::PinnedEd25519Allowlist::from_hex_keys(trusted_ed25519_public_keys)?;
     let pinned_verifying_key = allowlist.lookup(&parsed.trust.ed25519_public_key)?;
-    let message = super::keys::canonical_signing_message(
+    let message = super::signers::canonical_signing_message(
         &parsed.trust.host,
         &parsed.trust.molten_bin_path,
         &parsed.trust.molten_bin_blake3,
@@ -371,7 +371,7 @@ pub(in super::super) fn admit_measured_with_fs(
     if actual_pins_hash != parsed.expected_pins_hash {
         return Err(super::super::invalid("mantle source trust fleet-tcb-pins.json BLAKE3 digest mismatch"));
     }
-    let verified_ca = super::pins::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
+    let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     build_accepted_evidence(trust_bytes, &parsed.trust, &executing_ref, &verified_ca)
 }
 
@@ -381,15 +381,15 @@ fn parse_and_validate_mantle_trust(trust_bytes: &[u8]) -> crate::failures::Resul
     if trust.schema != super::types::MANTLE_TRUST_SCHEMA {
         return Err(super::super::invalid("unsupported mantle source trust schema"));
     }
-    super::validate::validate_host(&trust.host)?;
-    super::validate::validate_store_path(&trust.molten_bin_path, "molten_bin_path")?;
-    super::validate::validate_store_path(&trust.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::verify::validate_host(&trust.host)?;
+    super::verify::validate_store_path(&trust.molten_bin_path, "molten_bin_path")?;
+    super::verify::validate_store_path(&trust.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
 
-    let expected_bin_bytes = super::validate::decode_lower_hex::<32>(&trust.molten_bin_blake3, "molten_bin_blake3")?;
+    let expected_bin_bytes = super::verify::decode_lower_hex::<32>(&trust.molten_bin_blake3, "molten_bin_blake3")?;
     let expected_pins_bytes =
-        super::validate::decode_lower_hex::<32>(&trust.fleet_tcb_pins_blake3, "fleet_tcb_pins_blake3")?;
-    let _parsed_key = super::validate::decode_ed25519_verifying_key(&trust.ed25519_public_key, "ed25519_public_key")?;
-    let signature_bytes = super::validate::decode_lower_hex::<64>(&trust.signature_hex, "signature_hex")?;
+        super::verify::decode_lower_hex::<32>(&trust.fleet_tcb_pins_blake3, "fleet_tcb_pins_blake3")?;
+    let _parsed_key = super::verify::decode_ed25519_verifying_key(&trust.ed25519_public_key, "ed25519_public_key")?;
+    let signature_bytes = super::verify::decode_lower_hex::<64>(&trust.signature_hex, "signature_hex")?;
 
     Ok(super::types::ParsedMantleTrust {
         trust,

@@ -108,20 +108,20 @@ fn validate_invocation(invocation: &SightglassProcessInvocation<'_>) -> super::s
 /// bound.
 fn open_admitted_files(
     invocation: &SightglassProcessInvocation<'_>,
-) -> super::super::model::Result<[super::measurements::AdmittedProcessFile; 3]> {
-    let runner_file = super::measurements::open_admitted_process_file(
+) -> super::super::model::Result<[super::metrics::AdmittedProcessFile; 3]> {
+    let runner_file = super::metrics::open_admitted_process_file(
         invocation.program,
         &invocation.suite.runner_artifact_ref,
         invocation.profile.comparison.max_sightglass_runner_bytes,
         "runner",
     )?;
-    let engine_file = super::measurements::open_admitted_process_file(
+    let engine_file = super::metrics::open_admitted_process_file(
         invocation.engine,
         &invocation.suite.engine_artifact_ref,
         invocation.profile.comparison.max_sightglass_engine_bytes,
         "engine",
     )?;
-    let benchmark_file = super::measurements::open_admitted_process_file(
+    let benchmark_file = super::metrics::open_admitted_process_file(
         invocation.benchmark,
         invocation.benchmark_ref,
         invocation.profile.comparison.max_sightglass_benchmark_bytes,
@@ -226,9 +226,8 @@ fn run_sightglass_subprocess(input: SubprocessInput<'_>) -> super::super::model:
         .stderr
         .take()
         .ok_or_else(|| super::super::model::Denial::new("Sightglass process stderr pipe is unavailable"))?;
-    let stdout_reader = std::thread::spawn(move || super::measurements::read_bounded(stdout, stdout_limit));
-    let stderr_reader =
-        std::thread::spawn(move || super::measurements::read_bounded(stderr, MAX_DIAGNOSTIC_STDERR_BYTES));
+    let stdout_reader = std::thread::spawn(move || super::metrics::read_bounded(stdout, stdout_limit));
+    let stderr_reader = std::thread::spawn(move || super::metrics::read_bounded(stderr, MAX_DIAGNOSTIC_STDERR_BYTES));
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout).map_err(supervision_denial)?;
     let status = loop {
         match child

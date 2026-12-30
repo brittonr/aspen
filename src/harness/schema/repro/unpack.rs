@@ -20,13 +20,13 @@ pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result
         return parse_report_repro_bundle(value, &bundle);
     }
     if arity == 19 || arity == 21 {
-        return super::super::repro::unseal::parse_sealed_report_repro_bundle(value, &bundle);
+        return super::super::bundles::unseal::parse_sealed_report_repro_bundle(value, &bundle);
     }
     if arity == 23 || arity == 24 {
-        return super::super::repro::tailored::parse_profiled_report_repro_bundle(value, &bundle);
+        return super::super::bundles::tailored::parse_profiled_report_repro_bundle(value, &bundle);
     }
     if arity == 8 {
-        return super::super::repro::sealing::parse_failure_repro_bundle(value, &bundle);
+        return super::super::bundles::sealing::parse_failure_repro_bundle(value, &bundle);
     }
     Err(crate::failures::Failure::invalid_harness(format!(
         "expected <harness-repro-bundle-v1 ...> with arity 8, 11, 16, 19, 21, 23, or 24, got {arity}"
@@ -76,23 +76,25 @@ fn parse_legacy_report_repro_bundle(
     let final_state_hash = super::super::model::fields::required_hash(&bundle[4], "repro bundle final state hash")?;
     let replay_status = super::super::model::fields::required_string(&bundle[5], "repro bundle replay status")?;
     let profile = super::super::model::fields::required_string(&bundle[6], "repro bundle profile")?;
-    let actors = super::super::preflight::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[7]))?;
+    let actors = super::super::vetting::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[7]))?;
     let effect_log = super::super::trace::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[8]))?;
     let suite_value = crate::codec::value_to_iovalue(&bundle[9]);
     let report_value = crate::codec::value_to_iovalue(&bundle[10]);
     let report = super::super::trace::reading::parse_report(&report_value)?;
-    super::super::repro::sealing::require_repro_report_matches(&super::super::repro::sealing::ReproReportMatchInput {
-        report: &report,
-        report_ref: &report_ref,
-        suite_ref: &suite_ref,
-        initial_state_hash: &initial_state_hash,
-        final_state_hash: &final_state_hash,
-        replay_status: &replay_status,
-        profile: &profile,
-        actors: &actors,
-        effect_log: &effect_log,
-        suite_value: &suite_value,
-    })?;
+    super::super::bundles::sealing::require_repro_report_matches(
+        &super::super::bundles::sealing::ReproReportMatchInput {
+            report: &report,
+            report_ref: &report_ref,
+            suite_ref: &suite_ref,
+            initial_state_hash: &initial_state_hash,
+            final_state_hash: &final_state_hash,
+            replay_status: &replay_status,
+            profile: &profile,
+            actors: &actors,
+            effect_log: &effect_log,
+            suite_value: &suite_value,
+        },
+    )?;
     Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::super::model::ReproBundleKind::Report,
@@ -146,39 +148,41 @@ pub(in super::super) fn parse_report_body(
             "expected report repro bundle kind, got {kind}"
         )));
     }
-    super::super::repro::manifest::validate_tool_record(&bundle[2])?;
-    super::super::repro::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
-    super::super::repro::manifest::validate_sequence_record(
+    super::super::bundles::manifest::validate_tool_record(&bundle[2])?;
+    super::super::bundles::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
+    super::super::bundles::manifest::validate_sequence_record(
         &bundle[4],
         "replay-instructions",
         "repro bundle replay instructions",
     )?;
-    let artifact_refs = super::super::repro::manifest::parse_artifact_refs(&bundle[5])?;
+    let artifact_refs = super::super::bundles::manifest::parse_artifact_refs(&bundle[5])?;
     let report_ref = super::super::model::fields::required_string(&bundle[6], "repro bundle report ref")?;
     let suite_ref = super::super::model::fields::required_string(&bundle[7], "repro bundle suite ref")?;
-    super::super::repro::manifest::require_artifact_ref(&artifact_refs, "report", &report_ref)?;
-    super::super::repro::manifest::require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "report", &report_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
     let initial_state_hash = super::super::model::fields::required_hash(&bundle[8], "repro bundle initial state hash")?;
     let final_state_hash = super::super::model::fields::required_hash(&bundle[9], "repro bundle final state hash")?;
     let replay_status = super::super::model::fields::required_string(&bundle[10], "repro bundle replay status")?;
     let profile = super::super::model::fields::required_string(&bundle[11], "repro bundle profile")?;
-    let actors = super::super::preflight::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[12]))?;
+    let actors = super::super::vetting::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[12]))?;
     let effect_log = super::super::trace::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[13]))?;
     let suite_value = crate::codec::value_to_iovalue(&bundle[14]);
     let report_value = crate::codec::value_to_iovalue(&bundle[15]);
     let report = super::super::trace::reading::parse_report(&report_value)?;
-    super::super::repro::sealing::require_repro_report_matches(&super::super::repro::sealing::ReproReportMatchInput {
-        report: &report,
-        report_ref: &report_ref,
-        suite_ref: &suite_ref,
-        initial_state_hash: &initial_state_hash,
-        final_state_hash: &final_state_hash,
-        replay_status: &replay_status,
-        profile: &profile,
-        actors: &actors,
-        effect_log: &effect_log,
-        suite_value: &suite_value,
-    })?;
+    super::super::bundles::sealing::require_repro_report_matches(
+        &super::super::bundles::sealing::ReproReportMatchInput {
+            report: &report,
+            report_ref: &report_ref,
+            suite_ref: &suite_ref,
+            initial_state_hash: &initial_state_hash,
+            final_state_hash: &final_state_hash,
+            replay_status: &replay_status,
+            profile: &profile,
+            actors: &actors,
+            effect_log: &effect_log,
+            suite_value: &suite_value,
+        },
+    )?;
     Ok(ReportBundleBody {
         artifact_refs,
         report_ref,

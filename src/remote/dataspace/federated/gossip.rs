@@ -5,7 +5,7 @@
 //! or relay URLs outside C1's per-recipient-scope `EncryptedSignedHintLookup`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use super::frame::*;
+use super::packet::*;
 
 /// Exact wire ALPN constant for Aspen-scoped `/iroh-gossip/1`.
 pub const FEDERATED_GOSSIP_ALPN: &[u8] = iroh_gossip::ALPN;

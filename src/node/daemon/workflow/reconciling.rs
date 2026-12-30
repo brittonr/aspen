@@ -125,15 +125,13 @@ fn live_workflow_bundle_reconcile_diagnostics(
                 .to_string(),
         );
     }
-    diagnostics
-        .extend(super::super::workflow::discrepancies::live_workflow_bundle_reconcile_send_diagnostics(artifacts));
-    diagnostics.extend(super::super::workflow::discrepancies::live_workflow_bundle_reconcile_ingress_diagnostics(
+    diagnostics.extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_send_diagnostics(artifacts));
+    diagnostics.extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_ingress_diagnostics(
         input, artifacts,
     ));
+    diagnostics.extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_queue_diagnostics(artifacts));
     diagnostics
-        .extend(super::super::workflow::discrepancies::live_workflow_bundle_reconcile_queue_diagnostics(artifacts));
-    diagnostics
-        .extend(super::super::workflow::discrepancies::live_workflow_bundle_reconcile_control_diagnostics(artifacts));
+        .extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_control_diagnostics(artifacts));
     Ok(diagnostics)
 }
 

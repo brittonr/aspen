@@ -1,5 +1,3 @@
-use crate::test_support;
-
 pub(crate) type CliResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) fn test_ref(label: &str) -> CliResult<String> {
@@ -51,8 +49,8 @@ pub(crate) fn manifest_dir() -> std::path::PathBuf {
     manifest_root.parent().and_then(std::path::Path::parent).unwrap_or(manifest_root).to_path_buf()
 }
 
-pub(crate) fn temp_dir(label: &str) -> CliResult<test_support::ProcessWorkspace> {
-    Ok(test_support::process_workspace(label)?)
+pub(crate) fn temp_dir(label: &str) -> CliResult<crate::test_support::ProcessWorkspace> {
+    Ok(crate::test_support::process_workspace(label)?)
 }
 
 pub(crate) fn read_preserves(path: &std::path::Path) -> CliResult<preserves::IOValue> {

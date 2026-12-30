@@ -75,9 +75,9 @@ pub(in super::super) fn classify_unclean_run(
     );
     let reference = crate::codec::canonical_hash(&value)?;
     let Some(startup) = evidence.startup.as_ref().filter(|_| evidence.is_recovered()) else {
-        super::super::state::storage::write_preserves(
+        super::super::store::storage::write_preserves(
             root,
-            &super::super::state::storage::fixed_node_path(
+            &super::super::store::storage::fixed_node_path(
                 super::super::vocabulary::settings::UNCLEAN_RUN_DENIAL_FILE,
             )?,
             &value,
@@ -87,9 +87,9 @@ pub(in super::super) fn classify_unclean_run(
             evidence.diagnostics.join("; ")
         )));
     };
-    super::super::state::tracking::write_node_run_classification_observation(root, &value)?;
+    super::super::store::tracking::write_node_run_classification_observation(root, &value)?;
     if let Some(lock_ref) = evidence.service_lock_ref.as_deref() {
-        super::super::service::draining::remove_service_lock(root, lock_ref)?;
+        super::super::ops::draining::remove_service_lock(root, lock_ref)?;
     }
     write_classified_restart_health(root, startup, &reference)?;
     Ok(reference)
@@ -102,8 +102,8 @@ pub(in super::super) fn unclean_restart_denial() -> crate::failures::Failure {
 
 fn gather(root: &crate::node_state::DirectoryRoot) -> Evidence {
     let mut evidence = Evidence::default();
-    match super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::STARTUP_FILE)
-        .and_then(|path| super::super::state::storage::read_preserves(root, &path))
+    match super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::STARTUP_FILE)
+        .and_then(|path| super::super::store::storage::read_preserves(root, &path))
         .and_then(|value| crate::kernel::parse_node_startup_receipt(&value))
     {
         Ok(startup) => evidence.startup = Some(startup),
@@ -133,13 +133,13 @@ fn interrupted_run(
     let Some(startup) = startup else {
         return Ok(Check::fails("previous startup receipt is unreadable"));
     };
-    let observations = super::super::state::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
+    let observations = super::super::store::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
     if observations.classify("shutdown", None, false).lifecycle != crate::kernel::NodeRunLifecycle::Active {
         return Ok(Check::fails("previous run is not an active run interrupted before shutdown"));
     }
-    let lock = super::super::state::storage::read_preserves(
+    let lock = super::super::store::storage::read_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
     )?;
     Ok(Check::holds(vec![
         startup.receipt_ref.clone(),
@@ -151,7 +151,7 @@ fn interrupted_run(
 /// No control request is pending. An inbox entry stays until its dispatch is archived, so this also
 /// covers a request a killed serve run processed but never archived.
 fn pending_requests(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Check> {
-    let pending = super::super::state::leases::pending_control_requests(root)?;
+    let pending = super::super::store::leases::pending_control_requests(root)?;
     if pending.is_empty() {
         return Ok(Check::holds(Vec::new()));
     }
@@ -165,7 +165,7 @@ fn service_lock(root: &crate::node_state::DirectoryRoot, startup_ref: Option<&st
     if !root.try_exists(&path)? {
         return Ok(Check::holds(Vec::new()));
     }
-    let value = super::super::state::storage::read_preserves(root, &path)?;
+    let value = super::super::store::storage::read_preserves(root, &path)?;
     let (lock_startup_ref, _) = parse_service_lock(&value)?;
     if Some(lock_startup_ref.as_str()) != startup_ref {
         return Ok(Check::fails("control-service lock binds another startup"));
@@ -175,11 +175,11 @@ fn service_lock(root: &crate::node_state::DirectoryRoot, startup_ref: Option<&st
 
 /// The last health receipt, when one exists, records no open job.
 fn open_jobs(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Check> {
-    let path = super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?;
+    let path = super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?;
     if !root.try_exists(&path)? {
         return Ok(Check::holds(Vec::new()));
     }
-    let health = crate::kernel::parse_node_health_receipt(&super::super::state::storage::read_preserves(root, &path)?)?;
+    let health = crate::kernel::parse_node_health_receipt(&super::super::store::storage::read_preserves(root, &path)?)?;
     if !health.open_job_refs.is_empty() {
         return Ok(Check::fails(format!(
             "health {} records open jobs {}",
@@ -215,7 +215,7 @@ fn run_recorded_hosting(root: &crate::node_state::DirectoryRoot) -> crate::failu
     if !root.try_exists(&path)? {
         return Ok(false);
     }
-    Ok(parse_service_lock(&super::super::state::storage::read_preserves(root, &path)?)?.1)
+    Ok(parse_service_lock(&super::super::store::storage::read_preserves(root, &path)?)?.1)
 }
 
 /// Native hosting counts as selected when the interrupted serve run recorded it in its lock, or
@@ -270,16 +270,16 @@ fn write_classified_restart_health(
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: None,
         adapter_receipts: &startup.adapters,
-        index_receipt_refs: &super::super::state::storage::index_receipt_refs(root)?,
+        index_receipt_refs: &super::super::store::storage::index_receipt_refs(root)?,
         head_refs: &head_refs,
         open_job_refs: &[],
         // No shutdown receipt bounds the interrupted run's effects, so it is not replay-eligible.
         replay_is_eligible: false,
         diagnostics: &[],
     })?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?,
         &value,
     )
 }

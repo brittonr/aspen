@@ -27,7 +27,7 @@ fn nickel_quoted(value: &str) -> Result<String> {
 
 pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usize) -> Result<String> {
     let mut budget = 0;
-    super::super::authoring_inputs::parameters::bound_job_parameters(value, depth, &mut budget)?;
+    super::super::authoring_inputs::args::bound_job_parameters(value, depth, &mut budget)?;
     let mut output = Buffer {
         text: String::with_capacity(budget),
     };

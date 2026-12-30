@@ -19,7 +19,7 @@ pub(in super::super) async fn serve_node_control_live_listener_with_topic(
     } = endpoint;
     super::super::records::guards::validate_listener_event_limit(input.max_events)?;
     super::super::records::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
-    let startup = super::super::state::leases::current_startup_receipt(state_root)?;
+    let startup = super::super::store::leases::current_startup_receipt(state_root)?;
     let mut scan = super::super::listen::listening::scan_events(state_root, input, receiver, node_id).await?;
     let service_input = super::super::vocabulary::requests::ControlServeInput {
         state_root: input.state_root,
@@ -31,10 +31,10 @@ pub(in super::super) async fn serve_node_control_live_listener_with_topic(
         supervisor_policy_value: input.supervisor_policy_value,
         stop_marker: None,
     };
-    let service = super::super::service::serving::serve_control_with_root(
+    let service = super::super::ops::serving::serve_control_with_root(
         state_root,
         &service_input,
-        &super::super::service::pacing::LiveServiceWait::open()?,
+        &super::super::ops::pacing::LiveServiceWait::open()?,
     )?;
     if service.decision != "pass" {
         scan.diagnostics
@@ -58,12 +58,12 @@ pub(in super::super) async fn serve_node_control_live_listener_with_topic(
         },
     )?;
     let listener_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         state_root,
-        &super::super::state::paths::control_live_listener_receipt_path(&listener_receipt_ref)?,
+        &super::super::store::paths::control_live_listener_receipt_path(&listener_receipt_ref)?,
         &receipt_value,
     )?;
-    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::super::vocabulary::transits::ControlLiveServe {
         listener_receipt_ref,
         listener_receipt_value: receipt_value,
@@ -131,7 +131,7 @@ pub(in super::super) fn loopback_sender_endpoint_secret(
 pub(in super::super) fn loopback_sender_endpoint_id_with_root(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<String> {
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
@@ -168,7 +168,7 @@ pub(in super::super) fn live_ticket_for_bound_endpoint(
         },
     )?;
     let ticket = super::super::access::issuance::parse_control_live_ticket(&value)?;
-    super::super::state::storage::import_artifact(state_root, &value)?;
+    super::super::store::storage::import_artifact(state_root, &value)?;
     Ok(ticket)
 }
 

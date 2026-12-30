@@ -6,8 +6,8 @@ pub(in super::super) async fn publish_with_retries(
     receiver_addr: &iroh::EndpointAddr,
     ticket: &super::super::access::entitlements::ControlLiveTicket,
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<super::super::live::sending::SendRetryOutcome> {
-    let effective_max_attempts = super::super::preflight::tuning::effective_live_send_max_attempts(input);
+) -> crate::failures::Result<super::super::online::sending::SendRetryOutcome> {
+    let effective_max_attempts = super::super::checks::tuning::effective_live_send_max_attempts(input);
     let attempt_capacity = usize::try_from(effective_max_attempts).map_err(|_| {
         crate::failures::Failure::invalid_harness("node control live send attempts exceed usize capacity")
     })?;
@@ -44,19 +44,19 @@ pub(in super::super) async fn publish_with_retries(
                 )?;
                 let retry_ref = crate::codec::canonical_hash(&retry_value)?;
                 if let Some(state_root) = state_root {
-                    super::super::state::storage::write_preserves(
+                    super::super::store::storage::write_preserves(
                         state_root,
-                        &super::super::state::paths::control_live_send_retry_receipt_path(&retry_ref)?,
+                        &super::super::store::paths::control_live_send_retry_receipt_path(&retry_ref)?,
                         &retry_value,
                     )?;
-                    super::super::state::storage::import_artifact(state_root, &retry_value)?;
+                    super::super::store::storage::import_artifact(state_root, &retry_value)?;
                 }
                 retry_receipt_refs.push(retry_ref);
                 retry_receipt_values.push(retry_value);
             }
         }
     }
-    Ok(super::super::live::sending::SendRetryOutcome {
+    Ok(super::super::online::sending::SendRetryOutcome {
         published,
         retry_receipt_refs,
         retry_receipt_values,
@@ -75,7 +75,7 @@ async fn attempt_control_live_send(
     lookup.add_endpoint_info(receiver_addr.clone());
     let sender_secret = match state_root {
         Some(root) => {
-            let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+            let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
                 root,
                 &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
             )?)?;
@@ -100,7 +100,7 @@ async fn attempt_control_live_send(
         .spawn();
     let topic_id = super::super::listen::endpoints::control_live_topic_id(&envelope.topic);
     let join_timeout =
-        std::time::Duration::from_millis(super::super::preflight::tuning::effective_live_send_join_timeout_ms(input));
+        std::time::Duration::from_millis(super::super::checks::tuning::effective_live_send_join_timeout_ms(input));
     let join_result =
         tokio::time::timeout(join_timeout, sender_gossip.subscribe_and_join(topic_id, vec![receiver_addr.id])).await;
     let mut result = match join_result {
@@ -114,19 +114,17 @@ async fn attempt_control_live_send(
         )),
         Ok(Ok(sender_topic)) => {
             let (sender, _receiver_unused) = sender_topic.split();
-            let published = super::super::live::publishing::publish_control_live_ingress(
+            let published = super::super::online::publishing::publish_control_live_ingress(
                 &super::super::vocabulary::requests::ControlLiveIngressPublishInput {
                     sender: &sender,
                     envelope_value: &envelope.value,
                     node_id: input.from_peer,
-                    topology_profile_ref: super::super::preflight::tuning::selected_topology_profile_ref(input),
-                    transport_profile_ref: super::super::preflight::tuning::selected_transport_profile_ref(input),
-                    effective_max_attempts: Some(super::super::preflight::tuning::effective_live_send_max_attempts(
+                    topology_profile_ref: super::super::checks::tuning::selected_topology_profile_ref(input),
+                    transport_profile_ref: super::super::checks::tuning::selected_transport_profile_ref(input),
+                    effective_max_attempts: Some(super::super::checks::tuning::effective_live_send_max_attempts(input)),
+                    effective_join_timeout_ms: Some(super::super::checks::tuning::effective_live_send_join_timeout_ms(
                         input,
                     )),
-                    effective_join_timeout_ms: Some(
-                        super::super::preflight::tuning::effective_live_send_join_timeout_ms(input),
-                    ),
                 },
             )
             .await;

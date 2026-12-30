@@ -1,7 +1,7 @@
 //! Live flow import and wrong-binding assertions.
 
 pub(in super::super) fn assert_flow_import_pass(case: &super::super::flows::seeding::FlowCase) {
-    let imported = super::super::super::protocol::intake::import_control_live_workflow_bundle(
+    let imported = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &case.bundle_sender,
             bundle_value: &case.exported.bundle.bundle_value,
@@ -19,11 +19,11 @@ pub(in super::super) fn assert_flow_import_pass(case: &super::super::flows::seed
     .expect("import bundle");
     assert_eq!(imported.decision, "pass");
     assert!(imported.imported_refs.iter().any(|reference| reference == &case.exported.bundle.bundle_ref));
-    super::super::super::state::storage::read_ledger_artifact(&case.bundle_sender, &case.ticket.ticket_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.bundle_sender, &case.ticket.ticket_ref)
         .expect("bundle imported ticket");
-    super::super::super::state::storage::read_ledger_artifact(&case.bundle_sender, &case.admission.admission_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.bundle_sender, &case.admission.admission_ref)
         .expect("bundle imported admission");
-    super::super::super::state::storage::read_ledger_artifact(&case.bundle_sender, &case.authority_import_ref)
+    super::super::super::store::storage::read_ledger_artifact(&case.bundle_sender, &case.authority_import_ref)
         .expect("bundle imported authority");
     assert!(super::super::super::access::issuance::parse_control_authority_grant(&imported.receipt_value).is_err());
     assert!(
@@ -40,7 +40,7 @@ pub(in super::super) fn assert_flow_wrong_topic(
         "node-control-live-workflow-bundle-wrong-topic",
         "node:live-bundle-wrong-topic",
     );
-    let wrong_topic = super::super::super::protocol::intake::import_control_live_workflow_bundle(
+    let wrong_topic = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
@@ -60,9 +60,9 @@ pub(in super::super) fn assert_flow_wrong_topic(
     assert!(wrong_topic.imported_refs.is_empty());
     assert!(wrong_topic.diagnostics.iter().any(|value| value.contains("wrong-topic")));
     assert!(
-        super::super::super::state::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err()
+        super::super::super::store::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err()
     );
-    let wrong_verify = super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    let wrong_verify = super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
@@ -79,7 +79,7 @@ pub(in super::super) fn assert_flow_wrong_topic(
     .expect("wrong topic verify receipt");
     assert_eq!(wrong_verify.decision, "deny");
     assert!(wrong_verify.diagnostics.iter().any(|value| value.contains("wrong-topic")));
-    let stale_gate = super::super::super::workflow::verifying::gate_control_live_workflow_bundle(
+    let stale_gate = super::super::super::flows::verifying::gate_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             verify_receipt_value: Some(&wrong_verify.receipt_value),
@@ -123,7 +123,7 @@ pub(in super::super) fn assert_flow_stale_gate(
     assert!(receipt.imported_refs.is_empty());
     assert!(receipt.diagnostics.iter().any(|value| value.contains("decision deny")));
     assert!(
-        super::super::super::state::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err()
+        super::super::super::store::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err()
     );
 }
 
@@ -132,7 +132,7 @@ pub(in super::super) fn assert_flow_wrong_peer(case: &super::super::flows::seedi
         "node-control-live-workflow-bundle-wrong-peer",
         "node:live-bundle-wrong-peer",
     );
-    let wrong_peer = super::super::super::protocol::intake::import_control_live_workflow_bundle(
+    let wrong_peer = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
@@ -151,7 +151,7 @@ pub(in super::super) fn assert_flow_wrong_peer(case: &super::super::flows::seedi
     assert_eq!(wrong_peer.decision, "deny");
     assert!(wrong_peer.imported_refs.is_empty());
     assert!(wrong_peer.diagnostics.iter().any(|value| value.contains("peer:other-live-bundle")));
-    let wrong_verify = super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    let wrong_verify = super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
@@ -176,7 +176,7 @@ pub(in super::super) fn assert_flow_wrong_operation(case: &super::super::flows::
         "node:live-bundle-wrong-operation",
     );
     let wrong_operations = vec!["shutdown".to_string()];
-    let wrong_operation = super::super::super::protocol::intake::import_control_live_workflow_bundle(
+    let wrong_operation = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
@@ -195,7 +195,7 @@ pub(in super::super) fn assert_flow_wrong_operation(case: &super::super::flows::
     assert_eq!(wrong_operation.decision, "deny");
     assert!(wrong_operation.imported_refs.is_empty());
     assert!(wrong_operation.diagnostics.iter().any(|value| value.contains("operation shutdown")));
-    let wrong_verify = super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    let wrong_verify = super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),

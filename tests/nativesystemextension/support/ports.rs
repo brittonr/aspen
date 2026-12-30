@@ -1,6 +1,6 @@
 use molten::fabric::*;
 
-use super::cohort::*;
+use super::fixture::*;
 pub(super) fn effect_descriptor() -> FabricPortDescriptor {
     FabricPortDescriptor {
         schema: FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),

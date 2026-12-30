@@ -3,7 +3,7 @@
 pub fn stop_local(
     input: &super::super::vocabulary::requests::StopInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Stop> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     stop_local_with_root(&root)
 }
@@ -21,7 +21,7 @@ fn stop_local_node_with_request(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Stop> {
-    let startup = super::super::state::leases::current_startup_receipt(root)?;
+    let startup = super::super::store::leases::current_startup_receipt(root)?;
     let admission = admit_shutdown_request(root, request, &startup)?;
     let Some(plan) = admission.plan else {
         let denial_ref = write_shutdown_denial(root, request, &startup.receipt_ref, &admission.diagnostics)?;
@@ -39,7 +39,7 @@ pub(in super::super) fn admit_shutdown_request(
     request: &crate::kernel::ControlRequest,
     startup: &crate::kernel::NodeStartupReceipt,
 ) -> crate::failures::Result<crate::kernel::ShutdownAdmission> {
-    let has_active_lock = root.try_exists(&super::super::state::storage::fixed_node_path(
+    let has_active_lock = root.try_exists(&super::super::store::storage::fixed_node_path(
         super::super::vocabulary::settings::CONTROL_LOCK_FILE,
     )?)?;
     crate::kernel::admit_node_shutdown(&crate::kernel::ShutdownAdmissionInput {
@@ -56,20 +56,15 @@ fn write_shutdown_denial(
     startup_receipt_ref: &str,
     diagnostics: &[String],
 ) -> crate::failures::Result<String> {
-    let control_receipt_value = super::super::dispatch::gating::control_receipt_for_request(
-        root,
-        request,
-        startup_receipt_ref,
-        &[],
-        diagnostics,
-    )?;
+    let control_receipt_value =
+        super::super::route::gating::control_receipt_for_request(root, request, startup_receipt_ref, &[], diagnostics)?;
     let control_receipt_ref = crate::codec::canonical_hash(&control_receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_STOP_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_STOP_FILE)?,
         &control_receipt_value,
     )?;
-    super::super::state::storage::import_artifact(root, &control_receipt_value)?;
+    super::super::store::storage::import_artifact(root, &control_receipt_value)?;
     Ok(control_receipt_ref)
 }
 
@@ -80,9 +75,9 @@ pub(in super::super) fn execute_shutdown_plan(
     plan: &crate::kernel::ShutdownPlan,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Stop> {
     let binding =
-        super::super::state::tracking::admit_current_run_shutdown_observations(root, &plan.startup_receipt_ref)?;
+        super::super::store::tracking::admit_current_run_shutdown_observations(root, &plan.startup_receipt_ref)?;
     let shutdown_adapters = write_adapter_shutdown_receipts(root, plan)?;
-    let index_refs = super::super::state::storage::index_receipt_refs(root)?;
+    let index_refs = super::super::store::storage::index_receipt_refs(root)?;
     let shutdown_value = crate::kernel::node_shutdown_receipt_value(&crate::kernel::ShutdownReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: &plan.startup_receipt_ref,
@@ -92,13 +87,13 @@ pub(in super::super) fn execute_shutdown_plan(
         diagnostics: &[],
     })?;
     let shutdown_ref = crate::codec::canonical_hash(&shutdown_value)?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::SHUTDOWN_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::SHUTDOWN_FILE)?,
         &shutdown_value,
     )?;
-    super::super::state::storage::import_artifact(root, &shutdown_value)?;
-    let control_receipt_value = super::super::dispatch::gating::control_receipt_for_request(
+    super::super::store::storage::import_artifact(root, &shutdown_value)?;
+    let control_receipt_value = super::super::route::gating::control_receipt_for_request(
         root,
         request,
         &plan.startup_receipt_ref,
@@ -106,13 +101,13 @@ pub(in super::super) fn execute_shutdown_plan(
         &[],
     )?;
     let control_receipt_ref = crate::codec::canonical_hash(&control_receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_STOP_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_STOP_FILE)?,
         &control_receipt_value,
     )?;
-    super::super::state::storage::import_artifact(root, &control_receipt_value)?;
-    super::super::state::tracking::write_node_run_shutdown_observation(
+    super::super::store::storage::import_artifact(root, &control_receipt_value)?;
+    super::super::store::tracking::write_node_run_shutdown_observation(
         root,
         &crate::kernel::NodeRunShutdownObservationValueInput {
             run_ref: &binding.run_ref,
@@ -121,7 +116,7 @@ pub(in super::super) fn execute_shutdown_plan(
             control_receipt_ref: &control_receipt_ref,
         },
     )?;
-    super::super::state::leases::remove_active_lock(root)?;
+    super::super::store::leases::remove_active_lock(root)?;
     Ok(super::super::vocabulary::outcomes::Stop {
         shutdown_ref,
         control_receipt_ref,
@@ -142,17 +137,17 @@ fn write_adapter_shutdown_receipts(
                 operation: "shutdown",
                 decision: "pass",
                 adapter: &binding,
-                index_receipt_refs: &super::super::state::storage::index_receipt_refs(root)?,
-                resource_receipt_refs: &super::super::state::storage::resource_receipt_refs(root)?,
+                index_receipt_refs: &super::super::store::storage::index_receipt_refs(root)?,
+                resource_receipt_refs: &super::super::store::storage::resource_receipt_refs(root)?,
                 diagnostics: &[],
             })?;
         let receipt_ref = crate::codec::canonical_hash(&value)?;
-        let path = super::super::state::paths::node_leaf_path(
+        let path = super::super::store::paths::node_leaf_path(
             "receipts",
             &format!("adapter-shutdown-{}.preserves", adapter.name),
         )?;
-        super::super::state::storage::write_preserves(root, &path, &value)?;
-        super::super::state::storage::import_artifact(root, &value)?;
+        super::super::store::storage::write_preserves(root, &path, &value)?;
+        super::super::store::storage::import_artifact(root, &value)?;
         shutdown_adapters.push(crate::kernel::NodeAdapterReceiptRef {
             name: adapter.name.clone(),
             receipt_ref,

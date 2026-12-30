@@ -24,7 +24,7 @@ struct FinalRunOutputs {
 }
 
 pub(in super::super) fn complete_run(input: CompleteInput<'_>) -> super::super::Result<RunFinish> {
-    let roots = super::super::analysis::framing::requested_output_roots(input.dag, input.request)?;
+    let roots = super::super::inspect::framing::requested_output_roots(input.dag, input.request)?;
     let final_outputs = collect_final_run_outputs(&input, roots)?;
     let evidence_refs = collect_run_evidence_refs(input.dag, input.stage_receipt_refs)?;
     let receipt_value = run_finish_receipt_value(&input, &final_outputs.refs, &evidence_refs)?;
@@ -42,7 +42,7 @@ fn collect_final_run_outputs(input: &CompleteInput<'_>, roots: Vec<String>) -> s
     for root in roots {
         let root_index = output_root_index(input.plan, &root)?;
         let values = output_values_for_root(input.outputs_by_index, root_index, &root)?;
-        super::super::selected_routing::count_selected_final_values(input.dag, values, &mut selected_value_count)?;
+        super::super::steer::count_selected_final_values(input.dag, values, &mut selected_value_count)?;
         super::super::bridge::fields::extend_cloned_bounded(
             &mut final_values,
             values,

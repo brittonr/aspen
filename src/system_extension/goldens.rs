@@ -169,7 +169,7 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
         })
         .expect("callback invocation");
     let invocation = &source.invocation;
-    let callback = super::canonical::receipts::callback_receipt(super::canonical::manifest::CallbackReceiptInput {
+    let callback = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
         manifest_ref: &run.manifest_ref,
         extension_id: &manifest.extension_id,
         service_id: &manifest.service_id,

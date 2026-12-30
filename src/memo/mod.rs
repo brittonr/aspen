@@ -1,32 +1,39 @@
-mod admission;
-mod closure_key;
+#[path = "manifest.rs"]
+mod catalog;
 mod codec;
-mod index;
+#[path = "closure_key.rs"]
+mod digest;
+#[path = "invalidate.rs"]
+mod evict;
+#[path = "admission.rs"]
+mod gating;
 mod inspect;
-mod invalidate;
-mod manifest;
+#[path = "index.rs"]
+mod lookup;
 mod models;
 mod receipts;
 mod sequences;
+#[path = "validity.rs"]
+mod status;
 mod store;
 mod types;
-mod validate;
-mod validity;
+#[path = "validate.rs"]
+mod verify;
 
-use self::admission::*;
-pub use self::closure_key::*;
+pub use self::catalog::*;
 use self::codec::*;
-pub use self::index::*;
+pub use self::digest::*;
+pub use self::evict::*;
+use self::gating::*;
 pub use self::inspect::*;
-pub use self::invalidate::*;
-pub use self::manifest::*;
+pub use self::lookup::*;
 pub use self::models::*;
 use self::receipts::*;
 use self::sequences::*;
+pub use self::status::*;
 pub use self::store::*;
 pub use self::types::*;
-use self::validate::*;
-pub use self::validity::*;
+use self::verify::*;
 
 #[cfg(test)]
 mod tests;

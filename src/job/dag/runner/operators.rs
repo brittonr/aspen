@@ -146,7 +146,7 @@ fn stage_outputs(
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        return super::super::selected_routing::execute_selected_stage(node, inputs);
+        return super::super::steer::execute_selected_stage(node, inputs);
     }
     match node.kind.as_str() {
         "source" => state.source(node, effects),

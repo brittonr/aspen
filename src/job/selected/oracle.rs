@@ -10,7 +10,7 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
     for source in [vec![], vec![0], vec![1, 2, 3, 4], vec![7, 8, 9]] {
         export["instances"][0]["values"] = serde_json::json!(source);
         let expected = self::interpreter::interpret(&export).expect("oracle");
-        let actual = super::super::authoring_lower::lower_job_graph_export(
+        let actual = super::super::lowered::lower_job_graph_export(
             &export.to_string(),
             "captured",
             "evaluator",
@@ -20,7 +20,7 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
         .expect("lower");
         let result = run(&actual.dag.value, &workspace);
         let result_values = result.output_value.collect_sequence().expect("result");
-        let observed = super::super::selected_routing::selected_output_values(
+        let observed = super::super::steer::selected_output_values(
             &crate::codec::value_to_iovalue(&result_values[0]),
             "join",
             "out",
@@ -47,7 +47,7 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
         }
         assert!(self::interpreter::interpret(&bad).is_err(), "oracle {change}");
         assert!(
-            super::super::authoring_lower::lower_job_graph_export(
+            super::super::lowered::lower_job_graph_export(
                 &bad.to_string(),
                 "captured",
                 "evaluator",
@@ -68,7 +68,7 @@ fn reference_and_runtime_agree_on_overflow_failure() {
         "connections":[{"from":{"instance":"source","port":"out"},"to":{"instance":"sum","port":"in"}}],
         "outputs":["sum"],"origins":[]});
     assert_eq!(self::interpreter::interpret(&dto).expect_err("oracle overflow"), "overflow");
-    let graph = super::super::authoring_lower::lower_job_graph_export(
+    let graph = super::super::lowered::lower_job_graph_export(
         &dto.to_string(),
         "source",
         "evaluator",

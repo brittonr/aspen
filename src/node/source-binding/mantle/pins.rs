@@ -30,7 +30,7 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
         )));
     }
     if let Some(lms_pubkey) = manifest.lms_pubkey_blake3.as_deref() {
-        super::validate::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "fleet-tcb-pins.json lms_pubkey_blake3")?;
+        super::verify::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "fleet-tcb-pins.json lms_pubkey_blake3")?;
     }
     if manifest.bundles.is_empty() {
         return Err(super::super::invalid("fleet-tcb-pins.json bundles list must be non-empty"));
@@ -44,16 +44,16 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
     }
     let mut seen_filenames = std::collections::BTreeSet::new();
     for bundle in &manifest.bundles {
-        super::validate::validate_bundle_filename(&bundle.filename)?;
+        super::verify::validate_bundle_filename(&bundle.filename)?;
         if !seen_filenames.insert(bundle.filename.as_str()) {
             return Err(super::super::invalid(format!(
                 "fleet-tcb-pins.json contains duplicate bundle filename {}",
                 bundle.filename
             )));
         }
-        let _expected = super::validate::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
+        let _expected = super::verify::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
         if let Some(lms_pubkey) = bundle.lms_pubkey_blake3.as_deref() {
-            super::validate::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "bundle lms_pubkey_blake3")?;
+            super::verify::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "bundle lms_pubkey_blake3")?;
         }
     }
     Ok((blake3::hash(bytes), manifest))
@@ -68,7 +68,7 @@ pub(super) fn verify_fleet_tcb_ca_dir(
     let mut derived_dual_isa_kernels: u64 = 0;
     let mut verified_bundles = Vec::with_capacity(manifest.bundles.len());
     for bundle in &manifest.bundles {
-        let expected_bytes = super::validate::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
+        let expected_bytes = super::verify::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
         let expected_hash = blake3::Hash::from_bytes(expected_bytes);
         let npkg_bytes = super::super::measure::read_regular_nofollow(
             ca_dir,
@@ -93,7 +93,7 @@ pub(super) fn verify_fleet_tcb_ca_dir(
                 bundle.filename
             )));
         }
-        let verification = super::npkg::validate_npkg_v3_bytes(&npkg_bytes).map_err(|error| {
+        let verification = super::pkg::validate_npkg_v3_bytes(&npkg_bytes).map_err(|error| {
             super::super::invalid(format!("mantle source trust npkg bundle {} invalid: {error}", bundle.filename))
         })?;
         let bundle_dual_isa = u64::try_from(verification.nld1_entry_count / 2)

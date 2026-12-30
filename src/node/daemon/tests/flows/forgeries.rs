@@ -1,7 +1,7 @@
 //! Live flow grant forgery and malformed input assertions.
 
 pub(in super::super) fn assert_flow_wrong_grant(case: &super::super::flows::seeding::FlowCase) {
-    let wrong_grant_ref = super::super::super::state::storage::local_ref("authority-grant", "wrong-live-bundle")
+    let wrong_grant_ref = super::super::super::store::storage::local_ref("authority-grant", "wrong-live-bundle")
         .expect("wrong grant ref");
     let wrong_bundle = crate::codec::record("node-control-live-workflow-bundle-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
@@ -19,7 +19,7 @@ pub(in super::super) fn assert_flow_wrong_grant(case: &super::super::flows::seed
         )]),
         crate::codec::record("checks", vec![crate::codec::sequence(Vec::<preserves::IOValue>::new())]),
     ]);
-    let wrong_verify = super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    let wrong_verify = super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &wrong_bundle,
             expected_node: Some("node:live-bundle"),
@@ -77,10 +77,10 @@ pub(in super::super) fn assert_flow_receipts_not_grants(
     case: &super::super::flows::seeding::FlowCase,
     applied: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply,
 ) {
-    super::super::super::state::storage::import_artifact(&case.bundle_sender, &case.verified.receipt_value)
+    super::super::super::store::storage::import_artifact(&case.bundle_sender, &case.verified.receipt_value)
         .expect("import verify receipt");
     assert_ref_not_grant(&case.bundle_sender, &case.verified.receipt_ref, 3);
-    super::super::super::state::storage::import_artifact(&case.bundle_sender, &case.gated.receipt_value)
+    super::super::super::store::storage::import_artifact(&case.bundle_sender, &case.gated.receipt_value)
         .expect("import gate receipt");
     assert_ref_not_grant(&case.bundle_sender, &case.gated.receipt_ref, 4);
     assert_ref_not_grant(&case.bundle_sender, &applied.receipt_ref, 5);
@@ -95,7 +95,7 @@ pub(in super::super) fn assert_flow_malformed(case: &super::super::flows::seedin
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
     )]);
     assert!(
-        super::super::super::protocol::intake::import_control_live_workflow_bundle(
+        super::super::super::wire::intake::import_control_live_workflow_bundle(
             &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
                 state_root: &root,
                 bundle_value: &malformed,
@@ -112,7 +112,7 @@ pub(in super::super) fn assert_flow_malformed(case: &super::super::flows::seedin
         )
         .is_err()
     );
-    let malformed_verify = super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    let malformed_verify = super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &malformed,
             expected_node: Some("node:live-bundle"),
@@ -129,7 +129,7 @@ pub(in super::super) fn assert_flow_malformed(case: &super::super::flows::seedin
     .expect("malformed verify receipt");
     assert_eq!(malformed_verify.decision, "deny");
     assert!(malformed_verify.diagnostics.iter().any(|value| value.contains("parse failed")));
-    let malformed_gate = super::super::super::workflow::verifying::gate_control_live_workflow_bundle(
+    let malformed_gate = super::super::super::flows::verifying::gate_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &malformed,
             verify_receipt_value: Some(&malformed_verify.receipt_value),

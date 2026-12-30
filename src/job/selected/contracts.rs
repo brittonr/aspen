@@ -96,6 +96,6 @@ fn conflicting_port_schema_metadata_denies() {
 fn unsupported_direct_profile_denies() {
     let mut dag = parse_job_dag_value(&partition_graph("left")).expect("dag");
     dag.version = "unsupported".into();
-    assert!(super::super::selected_routing::validate_selected_current(&dag).is_err());
+    assert!(super::super::steer::validate_selected_current(&dag).is_err());
     assert!(plan_job_dag(&dag, None).is_err());
 }

@@ -129,11 +129,11 @@ pub fn write_wal_intent_with_root(
 ) -> crate::failures::Result<String> {
     let value = wal_intent_value(intent)?;
     let intent_ref = crate::codec::canonical_hash(&value)?;
-    let path = super::super::state::paths::node_leaf_path(
+    let path = super::super::store::paths::node_leaf_path(
         super::super::vocabulary::settings::CONTROL_SERVICE_WAL_INTENTS_DIR,
         &format!("{}.wal-intent.preserves", intent.intent_id),
     )?;
-    super::super::state::storage::publish_preserves(root, &path, &value)?;
+    super::super::store::storage::publish_preserves(root, &path, &value)?;
     Ok(intent_ref)
 }
 
@@ -183,7 +183,7 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
         let bytes = wal_scope.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES).map_err(|err| {
             corrupt(format!("WAL intent `{}` unreadable: {err}", entry.name), Some(entry.name.clone()))
         })?;
-        let value = super::super::state::storage::decode_preserves(&entry.name, bytes).map_err(|err| {
+        let value = super::super::store::storage::decode_preserves(&entry.name, bytes).map_err(|err| {
             corrupt(format!("WAL intent `{}` truncated or corrupt: {err}", entry.name), Some(entry.name.clone()))
         })?;
         let (intent, intent_ref) = verify_wal_intent_value(&value, &entry.name)?;
@@ -215,7 +215,7 @@ pub(in super::super) fn reconcile_wal_intents_with_root(
 }
 
 fn verify_optional_redb_wal(root: &crate::node_state::DirectoryRoot) -> std::result::Result<(), WalQuarantineFailure> {
-    let redb_path = super::super::state::storage::fixed_node_path(
+    let redb_path = super::super::store::storage::fixed_node_path(
         super::super::vocabulary::settings::CONTROL_SERVICE_WAL_REDB_FILE,
     )
     .map_err(|err| corrupt(format!("invalid Redb WAL path: {err}"), None))?;

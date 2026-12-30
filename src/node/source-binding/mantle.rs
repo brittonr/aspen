@@ -15,32 +15,38 @@
 //!   performs operator-pinned Ed25519 + BLAKE3 + structural `.npkg v3` admission, not Lean CIC
 //!   proof replay or LMS signature verification).
 
+#[path = "mantle/admission.rs"]
 pub(super) mod admission;
-pub(super) mod keys;
-mod npkg;
-mod pins;
+#[path = "mantle/pins.rs"]
+mod anchors;
+#[path = "mantle/npkg.rs"]
+mod pkg;
+#[path = "mantle/keys.rs"]
+pub(super) mod signers;
+#[path = "mantle/types.rs"]
 pub(super) mod types;
-mod validate;
+#[path = "mantle/validate.rs"]
+mod verify;
 
 pub use admission::TrustDigestInputs;
 pub use admission::generation_keyed_trust_filename;
 pub use admission::seal_mantle_trust_from_digests;
 pub use admission::seal_mantle_trust_paths;
-pub use keys::canonical_signing_message;
-pub use keys::generate_ed25519_seed;
-pub use keys::generate_ed25519_seed_with;
-pub use keys::install_captured_trusted_pubkeys_env;
-pub use keys::load_operator_trusted_ed25519_public_keys;
-pub use keys::load_operator_trusted_ed25519_public_keys_from_env_value;
-pub use keys::load_trusted_ed25519_public_keys_from_file;
-pub use keys::parse_ed25519_seed;
-pub use keys::parse_trusted_ed25519_public_keys_env;
-pub use keys::parse_trusted_ed25519_public_keys_json;
-pub use keys::random_staging_nonce;
-pub use keys::random_staging_nonce_with;
+pub use anchors::validate_fleet_tcb_pins_bytes;
 pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
-pub use npkg::validate_npkg_v3_bytes;
-pub use pins::validate_fleet_tcb_pins_bytes;
+pub use pkg::validate_npkg_v3_bytes;
+pub use signers::canonical_signing_message;
+pub use signers::generate_ed25519_seed;
+pub use signers::generate_ed25519_seed_with;
+pub use signers::install_captured_trusted_pubkeys_env;
+pub use signers::load_operator_trusted_ed25519_public_keys;
+pub use signers::load_operator_trusted_ed25519_public_keys_from_env_value;
+pub use signers::load_trusted_ed25519_public_keys_from_file;
+pub use signers::parse_ed25519_seed;
+pub use signers::parse_trusted_ed25519_public_keys_env;
+pub use signers::parse_trusted_ed25519_public_keys_json;
+pub use signers::random_staging_nonce;
+pub use signers::random_staging_nonce_with;
 pub use types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
 pub use types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
 pub use types::FLEET_TCB_MIN_DUAL_ISA_KERNELS;

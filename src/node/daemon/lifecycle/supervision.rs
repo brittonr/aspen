@@ -109,7 +109,7 @@ pub fn import_control_supervisor_policy(
     state_root: &std::path::Path,
     policy_value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlSupervisorPolicy> {
-    super::super::state::storage::validate_state_root(state_root)?;
+    super::super::store::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open(state_root)?;
     import_control_supervisor_policy_with_root(&root, policy_value)
 }
@@ -118,9 +118,9 @@ pub fn import_control_supervisor_policy_with_root(
     root: &crate::node_state::DirectoryRoot,
     policy_value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlSupervisorPolicy> {
-    super::super::state::storage::ensure_state_layout(root)?;
+    super::super::store::storage::ensure_state_layout(root)?;
     let policy = parse_control_supervisor_policy(policy_value)?;
-    super::super::state::storage::import_artifact(root, policy_value)?;
+    super::super::store::storage::import_artifact(root, policy_value)?;
     Ok(policy)
 }
 
@@ -170,7 +170,7 @@ pub(in super::super) fn count_prior_supervised_service_runs(
             continue;
         }
         let bytes = service.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let value = super::super::state::storage::decode_preserves(
+        let value = super::super::store::storage::decode_preserves(
             &format_args!("{}/{}", super::super::vocabulary::settings::CONTROL_SERVICE_DIR, entry.name),
             bytes,
         )?;

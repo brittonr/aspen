@@ -139,7 +139,7 @@ fn execute_session(mut session: Session, args: &Arguments, action: &str) -> crat
         "placement-step" => {
             placement::step(&mut session, input.as_ref().ok_or_else(|| invalid("placement-step requires --input"))?)?
         }
-        _ => actions::execute::execute(&mut session, action, input.as_ref())?,
+        _ => actions::run::execute(&mut session, action, input.as_ref())?,
     };
     println!("RESULT {}", serde_json::to_string(&output).map_err(problem)?);
     session.owner.close();

@@ -14,12 +14,12 @@ fn control_ingress_denies_missing_authority_before_enqueue() {
     .expect("run node");
     let request = super::super::super::lifecycle::running::status_request().expect("status request");
     let peer_bootstrap_refs =
-        vec![super::super::super::state::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
+        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
     let policy_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-policy", "ingress-deny").expect("policy ref"),
+        super::super::super::store::storage::local_ref("node-control-policy", "ingress-deny").expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "ingress-deny").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "ingress-deny").expect("resource ref"),
     ];
     let envelope = super::super::super::stamping::ingresses::control_ingress_envelope(
         &super::super::super::vocabulary::requests::ControlIngressEnvelopeInput {
@@ -36,14 +36,14 @@ fn control_ingress_denies_missing_authority_before_enqueue() {
         },
     )
     .expect("missing authority envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: &root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish denied ingress");
-    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -55,7 +55,7 @@ fn control_ingress_denies_missing_authority_before_enqueue() {
     let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains("authority refs missing"));
     assert!(
-        super::super::super::state::leases::next_pending_control_request(&root)
+        super::super::super::store::leases::next_pending_control_request(&root)
             .expect("pending request scan")
             .is_none()
     );
@@ -90,14 +90,14 @@ fn assert_peer_delivery(input: PeerDelivery<'_>) {
         },
     )
     .expect("live envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: input.root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish envelope");
-    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: input.root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -125,9 +125,9 @@ fn control_live_peer_ticket_admission_gates_bootstrap() {
     )
     .expect("run node");
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "live-ticket").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-ticket").expect("policy ref")];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "live-ticket").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "live-ticket").expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,

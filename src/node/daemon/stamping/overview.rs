@@ -68,7 +68,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::failures::Result<Option
             control.decision, control.receipt_ref, control.request_ref
         )));
     }
-    if let Ok(ingress) = super::super::preflight::delivery::parse_control_ingress_envelope(value) {
+    if let Ok(ingress) = super::super::checks::delivery::parse_control_ingress_envelope(value) {
         return Ok(Some(format!(
             "node control ingress envelope ref={} topic={} from={} to={} request={}",
             ingress.envelope_ref, ingress.topic, ingress.from_peer, ingress.to_node, ingress.request.request_ref

@@ -3,7 +3,7 @@ pub(in super::super) fn report_artifact_refs_value(
     gate_receipt_ref: Option<&str>,
     redaction_refs: Option<(&str, &str)>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    Ok(super::super::repro::bundling::artifact_refs_owned_value(&report_artifact_refs(
+    Ok(super::super::bundles::bundling::artifact_refs_owned_value(&report_artifact_refs(
         report,
         gate_receipt_ref,
         redaction_refs,
@@ -37,7 +37,7 @@ pub(in super::super) fn report_artifact_refs(
         ("final-state".to_string(), report.final_state_hash.clone()),
         (
             "actor-registry".to_string(),
-            crate::codec::canonical_hash(&super::super::preflight::roster::actor_registry_value(&report.actors))?,
+            crate::codec::canonical_hash(&super::super::vetting::roster::actor_registry_value(&report.actors))?,
         ),
         ("executor-preflights".to_string(), crate::codec::canonical_hash(&executor_preflights.value)?),
         (
@@ -92,7 +92,7 @@ fn report_authority_aggregate_refs(
                 == super::super::model::observed::EventBoundary::PolicyDecision
         })
         .filter_map(|event| {
-            super::super::checks::vetting::parse_admission_decision_event(event)
+            super::super::audit::vetting::parse_admission_decision_event(event)
                 .map(|admission| admission.authority)
                 .transpose()
         })

@@ -1,6 +1,6 @@
 impl super::Driver {
     pub(super) fn new(parts: super::Parts) -> Self {
-        let port = super::super::super::native::callback::CommitPort::new(parts.sender.clone(), &parts.installation);
+        let port = super::super::super::native::hook::CommitPort::new(parts.sender.clone(), &parts.installation);
         Self {
             service: parts.service,
             ingress: parts.ingress,

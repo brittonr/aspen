@@ -1,8 +1,10 @@
 use super::*;
 
-mod evidence;
+#[path = "storage.rs"]
+mod disk;
 mod faults;
-mod storage;
+#[path = "evidence.rs"]
+mod proofs;
 
-use self::evidence::*;
 use self::faults::*;
+use self::proofs::*;

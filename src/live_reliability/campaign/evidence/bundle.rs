@@ -284,6 +284,8 @@ fn canonical(bundle: &Digested) -> Result<String, Issue> {
     crate::live_reliability::profile::canonical_ref(bundle).map_err(|_| Issue::Encoding)
 }
 
+#[path = "bundle/artifacts.rs"]
 pub(in super::super) mod artifacts;
 
+#[path = "bundle/digest.rs"]
 mod digest;

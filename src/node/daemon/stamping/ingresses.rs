@@ -153,10 +153,10 @@ fn control_ingress_envelope_for_transport(
     transport_check: &str,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressEnvelope> {
     let request = crate::kernel::parse_control_request(input.request_value)?;
-    super::super::state::storage::validate_node_id(input.from_peer)?;
-    super::super::state::storage::validate_node_id(input.to_node)?;
-    super::super::state::storage::validate_node_id(input.topic)?;
-    super::super::state::storage::validate_node_id(transport)?;
+    super::super::store::storage::validate_node_id(input.from_peer)?;
+    super::super::store::storage::validate_node_id(input.to_node)?;
+    super::super::store::storage::validate_node_id(input.topic)?;
+    super::super::store::storage::validate_node_id(transport)?;
     super::super::records::guards::validate_ingress_refs(
         input.peer_bootstrap_refs,
         "node control ingress peer bootstrap ref",
@@ -182,5 +182,5 @@ fn control_ingress_envelope_for_transport(
         transport,
         transport_check,
     )?;
-    super::super::preflight::delivery::parse_control_ingress_envelope(&value)
+    super::super::checks::delivery::parse_control_ingress_envelope(&value)
 }

@@ -193,7 +193,7 @@ fn assert_stale_sync(fixture: &WorkerFixture) {
 
 fn assert_target_mismatch(fixture: &WorkerFixture) {
     let envelope =
-        crate::meshspace::dataspace::wire::build::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
+        crate::meshspace::meshbody::wire::craft::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
             from_peer: "peer:a".to_string(),
             from_actor: "source-worker".to_string(),
             to_peer: "peer:c".to_string(),
@@ -205,7 +205,7 @@ fn assert_target_mismatch(fixture: &WorkerFixture) {
             evidence_refs: fixture.evidence_refs.clone(),
         })
         .expect("target mismatch envelope");
-    crate::meshspace::dataspace::ingress::publish::incoming_publish_fixture(
+    crate::meshspace::meshbody::ingress::emit::incoming_publish_fixture(
         &fixture.root.join("target-mismatch-transport"),
         &envelope,
         "peer:a",

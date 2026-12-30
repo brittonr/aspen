@@ -1,6 +1,6 @@
-use super::base::*;
+use super::core::*;
 use super::members::*;
-use super::receipts::*;
+use super::records::*;
 use crate::suite::support::*;
 
 pub(super) fn sign_and_verify_promotion(

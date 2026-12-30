@@ -37,7 +37,7 @@ pub(in super::super) fn preflight_control_live_send_with_root(
         ));
     }
     diagnostics.extend(super::super::trust::admissibility::live_send_ticket_diagnostics(input, &ticket));
-    let profile = super::super::preflight::shaping::live_send_profile_preflight(
+    let profile = super::super::checks::shaping::live_send_profile_preflight(
         super::super::vocabulary::offers::LiveProfilePreflightInput {
             send: input,
             ticket: &ticket,
@@ -81,25 +81,25 @@ fn validate_live_send_request(
     state_root: Option<&crate::node_state::DirectoryRoot>,
 ) -> crate::failures::Result<()> {
     if let Some(path) = input.state_root {
-        super::super::state::storage::validate_state_root(path)?;
+        super::super::store::storage::validate_state_root(path)?;
     }
     if let Some(state_root) = state_root {
-        super::super::state::storage::ensure_state_layout(state_root)?;
+        super::super::store::storage::ensure_state_layout(state_root)?;
     }
-    super::super::state::storage::validate_node_id(input.from_peer)?;
+    super::super::store::storage::validate_node_id(input.from_peer)?;
     super::super::records::guards::validate_live_send_timeout(input.join_timeout_ms)?;
     super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
     if let Some(operation_ref) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(operation_ref, "node control live send operation id")?;
     }
     if let Some(node) = input.expected_receiver_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::state::storage::validate_node_id(topic)?;
+        super::super::store::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     Ok(())
 }
@@ -109,31 +109,31 @@ pub(in super::super) fn validate_send_input(
     state_root: Option<&crate::node_state::DirectoryRoot>,
 ) -> crate::failures::Result<()> {
     if let Some(path) = input.state_root {
-        super::super::state::storage::validate_state_root(path)?;
+        super::super::store::storage::validate_state_root(path)?;
     }
     if let Some(state_root) = state_root {
-        super::super::state::storage::ensure_state_layout(state_root)?;
+        super::super::store::storage::ensure_state_layout(state_root)?;
     }
-    super::super::state::storage::validate_node_id(input.from_peer)?;
+    super::super::store::storage::validate_node_id(input.from_peer)?;
     super::super::records::guards::validate_live_send_timeout(input.join_timeout_ms)?;
     super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
     if let Some(operation_ref) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(operation_ref, "node control live send operation id")?;
     }
     if let Some(node) = input.expected_receiver_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::state::storage::validate_node_id(topic)?;
+        super::super::store::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     if let Some(profile) = input.topology_profile {
-        super::super::preflight::shaping::validate_live_topology_profile(profile)?;
+        super::super::checks::shaping::validate_live_topology_profile(profile)?;
     }
     if let Some(profile) = input.transport_profile {
-        super::super::preflight::shaping::validate_live_transport_profile_shape(profile)?;
+        super::super::checks::shaping::validate_live_transport_profile_shape(profile)?;
     }
     Ok(())
 }
@@ -165,7 +165,7 @@ pub(in super::super) fn send_receiver_addr(
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<std::result::Result<iroh::EndpointAddr, Vec<String>>> {
     let mut diagnostics = super::super::trust::admissibility::live_send_ticket_diagnostics(input, ticket);
-    let profile = super::super::preflight::shaping::live_send_profile_preflight(
+    let profile = super::super::checks::shaping::live_send_profile_preflight(
         super::super::vocabulary::offers::LiveProfilePreflightInput {
             send: input,
             ticket,

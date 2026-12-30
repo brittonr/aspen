@@ -129,7 +129,7 @@ pub fn parse_control_live_workflow_bundle(
         ));
     }
     let parsed_receipt_refs =
-        super::super::workflow::exporting::live_workflow_bundle_receipt_refs_from_values(&receipt_values)?;
+        super::super::flows::exporting::live_workflow_bundle_receipt_refs_from_values(&receipt_values)?;
     if parsed_receipt_refs != receipt_refs {
         return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle receipt refs mismatch",

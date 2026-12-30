@@ -137,9 +137,9 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
         let entry = symtab.get(base..base + entry_size).ok_or_else(|| super::invalid("symtab entry truncated"))?;
         let name =
             decode_npkg_nul_padded_ascii(&entry[0..super::super::types::NPKG_SYM_NAME_MAX], "symtab symbol name")?;
-        let offset = super::super::validate::read_u32_le(entry, 64, "symtab exec_offset")?;
-        let size = super::super::validate::read_u32_le(entry, 68, "symtab size")?;
-        let sym_reserved = super::super::validate::read_u32_le(entry, 76, "symtab reserved")?;
+        let offset = super::super::verify::read_u32_le(entry, 64, "symtab exec_offset")?;
+        let size = super::super::verify::read_u32_le(entry, 68, "symtab size")?;
+        let sym_reserved = super::super::verify::read_u32_le(entry, 76, "symtab reserved")?;
         if sym_reserved != 0 || size == 0 {
             return Err(super::invalid("npkg v3 symtab entry has non-zero reserved field or zero size"));
         }

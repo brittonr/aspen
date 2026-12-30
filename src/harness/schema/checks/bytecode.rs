@@ -117,7 +117,7 @@ fn validate_wasm_execution_receipt(
         )));
     }
     let checks_index = wasm_execution_checks_index(actor, position, actor_input, receipt, arity)?;
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
     require_wasm_execution_checks(&checks, arity)
 }
 
@@ -192,15 +192,15 @@ fn validate_wasm_abi_fields(
 
 fn require_wasm_execution_checks(checks: &[String], arity: usize) -> crate::failures::Result<()> {
     if arity == 13 {
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "preserves-abi-v1")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
-        super::super::preflight::clearance::require_executor_preflight_check(checks, "guest-memory-bounds")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "preserves-abi-v1")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "canonical-preserves-input")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "canonical-preserves-output")?;
+        super::super::vetting::clearance::require_executor_preflight_check(checks, "guest-memory-bounds")?;
     }
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "wasmtime-instantiated")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "no-wasi")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "memory-bounded")?;
-    super::super::preflight::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "wasmtime-instantiated")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "no-wasi")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "fuel-bounded")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "memory-bounded")?;
+    super::super::vetting::clearance::require_executor_preflight_check(checks, "hostcall-envelope-binding")?;
     Ok(())
 }

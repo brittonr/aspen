@@ -47,7 +47,7 @@ pub(in super::super) fn transport_receipt_ref(
         },
     )
     .expect("transport receipt");
-    super::super::super::state::storage::import_artifact(root, &transport_value).expect("import transport receipt")
+    super::super::super::store::storage::import_artifact(root, &transport_value).expect("import transport receipt")
 }
 
 pub(in super::super) fn assert_transport_ref_does_not_bootstrap(
@@ -130,14 +130,14 @@ fn deliver_live_probe(
         },
     )
     .expect("live probe envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish live probe");
-    super::super::super::preflight::delivery::deliver_control_ingress(
+    super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -160,13 +160,13 @@ async fn control_live_serve_listener_loopback_dispatches_through_service() {
     )
     .expect("run node");
     let policy_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-policy", "live-listener").expect("policy ref"),
+        super::super::super::store::storage::local_ref("node-control-policy", "live-listener").expect("policy ref"),
     ];
     let authority_refs =
         super::super::test_live_authority_refs(&root, "peer:listener", "node:live-listener", "status", &policy_refs)
             .expect("authority grant ref");
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "live-listener").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "live-listener").expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,

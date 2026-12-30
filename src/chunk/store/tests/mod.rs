@@ -1,5 +1,6 @@
 mod basics;
-mod blob_store;
+#[path = "blob_store.rs"]
+mod depot;
 mod fanout;
 mod indexing;
 mod sealing;

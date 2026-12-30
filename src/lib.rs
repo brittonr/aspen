@@ -60,7 +60,10 @@ pub mod credential;
 #[path = "retention/mod.rs"]
 pub mod custody;
 #[path = "node/daemon.rs"]
-pub mod daemon_core;
+mod hostd;
+pub mod daemon_core {
+    pub use super::hostd::*;
+}
 pub mod delegation {
     pub use molten_authority_shell::*;
 }
@@ -196,7 +199,11 @@ pub mod world_promotion {
     pub use molten_world_promotion::*;
 }
 pub use molten_world_verification::world_faults;
-pub mod world_replay;
+#[path = "world_replay.rs"]
+mod capsule;
+pub mod world_replay {
+    pub use super::capsule::*;
+}
 pub use molten_evidence_proof_core::mantle_coord;
 pub use molten_evidence_proof_core::rising_tide;
 #[cfg(feature = "doltlite-oracle")]

@@ -1,20 +1,23 @@
 //! Node daemon unit tests, grouped by lifecycle, reconcile, flow, service, and shutdown behavior.
 
+#[path = "reconcile.rs"]
+mod converge;
 mod flows;
-mod lifecycle;
+#[path = "shutdown.rs"]
+mod halt;
 mod probes;
-mod reconcile;
 mod services;
-mod shutdown;
+#[path = "lifecycle.rs"]
+mod stages;
 mod support;
 
-impl super::state::storage::NodeStateAuthority for std::path::Path {
+impl super::store::storage::NodeStateAuthority for std::path::Path {
     fn acquire_node_state_root(&self) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open(self)
     }
 }
 
-impl super::state::storage::NodeStateAuthority for std::path::PathBuf {
+impl super::store::storage::NodeStateAuthority for std::path::PathBuf {
     fn acquire_node_state_root(&self) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open(self)
     }

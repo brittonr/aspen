@@ -82,7 +82,7 @@ fn worker_envelope_matches_base_capture() {
     let payload = worker_request_value();
     let request = parse_job_worker_request_value(&payload).expect("worker request");
     let envelope =
-        crate::meshspace::dataspace::wire::build::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
+        crate::meshspace::meshbody::wire::craft::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
             from_peer: "peer:parity-source".to_owned(),
             from_actor: "parity-worker".to_owned(),
             to_peer: "peer:parity".to_owned(),

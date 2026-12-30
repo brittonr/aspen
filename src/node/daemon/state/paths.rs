@@ -4,7 +4,7 @@ pub(in super::super) fn node_leaf_path(
     base: &str,
     leaf: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    super::super::state::storage::fixed_node_path(base)?.join_segment(leaf)
+    super::super::store::storage::fixed_node_path(base)?.join_segment(leaf)
 }
 
 pub(in super::super) fn control_inbox_entry_name(request_ref: &str) -> String {
@@ -88,7 +88,7 @@ pub(in super::super) fn control_ingress_envelope_path(
     topic: &str,
     envelope_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
+    super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
         .join_segment(topic)?
         .join_segment(&format!("{}.envelope.preserves", ref_file_stem(envelope_ref)))
 }
@@ -152,7 +152,7 @@ fn ref_leaf_path(
 }
 
 fn ingress_ref_receipt_path(value_ref: &str, suffix: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
-    super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
+    super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
         .join("receipts")?
         .join_segment(&format!("{}.{suffix}.preserves", ref_file_stem(value_ref)))
 }

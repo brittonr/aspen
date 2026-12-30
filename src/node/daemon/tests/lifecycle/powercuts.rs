@@ -26,7 +26,7 @@ impl Drop for Seams {
 }
 
 fn classify(root: &std::path::Path) -> crate::failures::Result<super::super::super::vocabulary::outcomes::Run> {
-    super::super::shutdown::unclean::restart(root, super::super::super::vocabulary::requests::UncleanRestart::Classify)
+    super::super::halt::unclean::restart(root, super::super::super::vocabulary::requests::UncleanRestart::Classify)
 }
 
 fn serve(root: &std::path::Path) -> crate::failures::Result<super::super::super::vocabulary::outcomes::ControlServe> {
@@ -55,7 +55,7 @@ fn assert_cut(error: &crate::failures::Failure, leaf: &str) {
 #[test]
 fn a_power_cut_during_the_startup_publication_keeps_the_previous_run_classifiable() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-startup");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-startup");
     let startup = root.join(super::super::super::vocabulary::settings::STARTUP_FILE);
     let previous = std::fs::read(&startup).expect("previous startup");
     {
@@ -73,7 +73,7 @@ fn a_power_cut_during_the_startup_publication_keeps_the_previous_run_classifiabl
 #[test]
 fn a_power_cut_during_the_service_lock_publication_leaves_no_lock() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-service-lock");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-service-lock");
     {
         let _cut = Seams::cut_at(SERVICE_LOCK_LEAF);
         assert_cut(&serve(&root).expect_err("the power cut interrupts the serve start"), SERVICE_LOCK_LEAF);
@@ -96,7 +96,7 @@ fn status(root: &std::path::Path) -> crate::failures::Result<super::super::super
 #[test]
 fn a_power_cut_during_the_status_health_publication_keeps_the_previous_run_classifiable() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-status-health");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-status-health");
     status(&root).expect("a status observation before the cut");
     let health = root.join(super::super::super::vocabulary::settings::HEALTH_FILE);
     let previous = std::fs::read(&health).expect("previous health");
@@ -128,7 +128,7 @@ fn effective_uid() -> u32 {
 fn status_on_a_read_only_root_still_reports_the_typed_health_open_denial() {
     // r[verify molten.testing.nixos_vm_fault_injection.storage_state_faults]
     use std::os::unix::fs::PermissionsExt;
-    let root = super::super::shutdown::unclean::interrupted_root("node-status-read-only-root");
+    let root = super::super::halt::unclean::interrupted_root("node-status-read-only-root");
     let before = super::super::support::snapshots::root_files(&root);
     std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o500)).expect("deny directory writes");
     let result = status(&root);
@@ -157,13 +157,11 @@ fn status_on_a_read_only_root_still_reports_the_typed_health_open_denial() {
 #[test]
 fn a_second_start_is_still_denied_while_the_first_run_has_no_shutdown_receipt() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-node-lock-held");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-node-lock-held");
     let before = super::super::support::snapshots::root_files(&root);
-    let error = super::super::shutdown::unclean::restart(
-        &root,
-        super::super::super::vocabulary::requests::UncleanRestart::Deny,
-    )
-    .expect_err("denied");
+    let error =
+        super::super::halt::unclean::restart(&root, super::super::super::vocabulary::requests::UncleanRestart::Deny)
+            .expect_err("denied");
     assert_eq!(error, super::super::super::lifecycle::recovery::unclean_restart_denial());
     assert_eq!(
         super::super::support::snapshots::root_files(&root),
@@ -175,8 +173,8 @@ fn a_second_start_is_still_denied_while_the_first_run_has_no_shutdown_receipt() 
 #[test]
 fn a_second_serve_is_still_denied_while_the_first_holds_the_service_lock() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-service-lock-held");
-    super::super::shutdown::unclean::write_killed_service_lock(&root, None, false);
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-service-lock-held");
+    super::super::halt::unclean::write_killed_service_lock(&root, None, false);
     let lock = root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE);
     let held = std::fs::read(&lock).expect("held lock");
     let denied = serve(&root).expect("a denied serve run");
@@ -188,7 +186,7 @@ fn a_second_serve_is_still_denied_while_the_first_holds_the_service_lock() {
 #[test]
 fn the_service_lock_publication_never_replaces_a_lock_created_before_its_check() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-service-lock-race");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-service-lock-race");
     let lock = root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE);
     let racer = lock.clone();
     let _seams = Seams;
@@ -207,7 +205,7 @@ fn the_service_lock_publication_never_replaces_a_lock_created_before_its_check()
 #[test]
 fn the_service_lock_publication_never_replaces_a_lock_created_at_its_commit() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-powercut-service-lock-commit-race");
+    let root = super::super::halt::unclean::interrupted_root("node-powercut-service-lock-commit-race");
     let lock = root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE);
     let racer = lock.clone();
     let _seams = Seams;
@@ -227,10 +225,10 @@ fn the_service_lock_publication_never_replaces_a_lock_created_at_its_commit() {
 #[test]
 fn classify_names_a_zero_length_node_lock_as_torn() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-torn-node-lock");
+    let root = super::super::halt::unclean::interrupted_root("node-torn-node-lock");
     std::fs::write(root.join(super::super::super::vocabulary::settings::CONTROL_LOCK_FILE), b"")
         .expect("tear the node lock");
-    let diagnostics = super::super::shutdown::unrecovered::denied_diagnostics(&root);
+    let diagnostics = super::super::halt::unrecovered::denied_diagnostics(&root);
     let torn = "torn node-state record control/node.lock.preserves: empty (0 bytes)";
     assert!(diagnostics.contains(&format!("startup-run-bound: preserves error: {torn}")), "{diagnostics}");
     assert!(!diagnostics.contains("Unexpected(Eof)"), "{diagnostics}");
@@ -239,9 +237,9 @@ fn classify_names_a_zero_length_node_lock_as_torn() {
 #[test]
 fn classify_names_a_zero_length_startup_as_torn() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-torn-startup");
+    let root = super::super::halt::unclean::interrupted_root("node-torn-startup");
     std::fs::write(root.join(super::super::super::vocabulary::settings::STARTUP_FILE), b"").expect("tear the startup");
-    let diagnostics = super::super::shutdown::unrecovered::denied_diagnostics(&root);
+    let diagnostics = super::super::halt::unrecovered::denied_diagnostics(&root);
     let torn = "torn node-state record startup-receipt.preserves: empty (0 bytes)";
     assert!(
         diagnostics.contains(&format!("previous startup receipt unreadable: preserves error: {torn}")),
@@ -252,10 +250,10 @@ fn classify_names_a_zero_length_startup_as_torn() {
 #[test]
 fn classify_names_a_zero_length_service_lock_as_torn() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::shutdown::unclean::interrupted_root("node-torn-service-lock");
+    let root = super::super::halt::unclean::interrupted_root("node-torn-service-lock");
     std::fs::write(root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE), b"")
         .expect("tear the lock");
-    let diagnostics = super::super::shutdown::unrecovered::denied_diagnostics(&root);
+    let diagnostics = super::super::halt::unrecovered::denied_diagnostics(&root);
     let torn = "torn node-state record control/service/service.lock.preserves: empty (0 bytes)";
     assert!(diagnostics.contains(&format!("service-lock-bound: preserves error: {torn}")), "{diagnostics}");
     assert!(

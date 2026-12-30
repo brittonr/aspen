@@ -142,11 +142,8 @@ pub(in super::super) fn live_send_receipt_value(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
         crate::codec::record("checks", vec![live_send_check_sequence(&checks)]),
-        super::super::preflight::tuning::live_profile_ref_records(
-            input.topology_profile_ref,
-            input.transport_profile_ref,
-        ),
-        super::super::preflight::tuning::live_effective_transport_record(
+        super::super::checks::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
+        super::super::checks::tuning::live_effective_transport_record(
             input.effective_max_attempts,
             input.effective_join_timeout_ms,
         ),

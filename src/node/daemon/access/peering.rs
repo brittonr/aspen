@@ -17,8 +17,8 @@ pub fn admit_control_live_peer(
     input: &super::super::vocabulary::offers::ControlLivePeerAdmitInput<'_>,
 ) -> crate::failures::Result<super::super::access::entitlements::ControlLivePeerAdmission> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::state::storage::validate_node_id(input.peer_id)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_node_id(input.peer_id)?;
     if let Some(peer_endpoint_id) = input.peer_endpoint_id {
         super::super::listen::endpoints::validate_iroh_endpoint_id(peer_endpoint_id)?;
     }
@@ -30,10 +30,10 @@ pub fn admit_control_live_peer(
         input.evidence_refs,
         "node control live peer admission evidence ref",
     )?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
     let ticket = super::super::access::issuance::parse_control_live_ticket(input.ticket_value)?;
-    super::super::state::storage::import_artifact(&state_root, input.ticket_value)?;
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    super::super::store::storage::import_artifact(&state_root, input.ticket_value)?;
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
@@ -67,7 +67,7 @@ pub fn admit_control_live_peer(
         diagnostics: &diagnostics,
     })?;
     let admission = parse_control_live_peer_admission(&value)?;
-    super::super::state::storage::import_artifact(&state_root, &value)?;
+    super::super::store::storage::import_artifact(&state_root, &value)?;
     Ok(admission)
 }
 

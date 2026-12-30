@@ -4,7 +4,7 @@ pub fn serve_control(
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
     admit_pacing(input)?;
-    serve_control_with_wait(input, &super::super::service::pacing::LiveServiceWait::open()?)
+    serve_control_with_wait(input, &super::super::ops::pacing::LiveServiceWait::open()?)
 }
 
 /// Serves one local run, then holds a run that returned its receipt early and idle (see
@@ -14,16 +14,16 @@ pub fn serve_control(
 // r[impl molten.node.control_service_denied_run_pacing]
 pub(in super::super) fn serve_control_with_wait(
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
-    wait: &dyn super::super::service::pacing::ServiceWaitPort,
+    wait: &dyn super::super::ops::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
     let stop_marker = admit_pacing(input)?;
     let started_ms = wait.now_ms();
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let served = serve_control_with_root(&state_root, input, wait)?;
     if ended_early_idle(&served, input.max_ticks) {
         let deadline_ms = started_ms.saturating_add(input.tick_interval_ms);
-        super::super::service::pacing::wait_for_stop(&state_root, stop_marker.as_ref(), wait, deadline_ms);
+        super::super::ops::pacing::wait_for_stop(&state_root, stop_marker.as_ref(), wait, deadline_ms);
     }
     Ok(served)
 }
@@ -51,11 +51,11 @@ pub(in super::super) fn admit_pacing(
 pub(in super::super) fn serve_control_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
-    wait: &dyn super::super::service::pacing::ServiceWaitPort,
+    wait: &dyn super::super::ops::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
     admit_pacing(input)?;
-    super::super::state::storage::validate_node_id(input.topic)?;
-    super::super::state::storage::ensure_state_layout(state_root)?;
+    super::super::store::storage::validate_node_id(input.topic)?;
+    super::super::store::storage::ensure_state_layout(state_root)?;
     super::super::records::guards::validate_service_tick_limit(input.max_ticks)?;
     super::super::records::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
     let supervisor_policy = input
@@ -64,10 +64,10 @@ pub(in super::super) fn serve_control_with_root(
             super::super::lifecycle::supervision::import_control_supervisor_policy_with_root(state_root, value)
         })
         .transpose()?;
-    super::super::state::leases::require_active_lock(state_root)?;
-    let startup = super::super::state::leases::current_startup_receipt(state_root)?;
+    super::super::store::leases::require_active_lock(state_root)?;
+    let startup = super::super::store::leases::current_startup_receipt(state_root)?;
 
-    let existing_lock = super::super::service::restarts::handle_existing_service_lock(
+    let existing_lock = super::super::ops::restarts::handle_existing_service_lock(
         state_root,
         input,
         &startup,
@@ -87,7 +87,7 @@ pub(in super::super) fn serve_control_with_root(
         return Ok(denied);
     }
 
-    let start = super::super::service::restarts::start_service_run(
+    let start = super::super::ops::restarts::start_service_run(
         state_root,
         input,
         &startup,
@@ -95,7 +95,7 @@ pub(in super::super) fn serve_control_with_root(
         existing_lock.supervisor_receipt_refs,
     )?;
     let run = tick_service_run(state_root, input, &startup.receipt_ref, &start.service_lock_ref, wait)?;
-    let shutdown = super::super::service::draining::note_shutdown_drain(ShutdownDrainInput {
+    let shutdown = super::super::ops::draining::note_shutdown_drain(ShutdownDrainInput {
         state_root,
         topic: input.topic,
         startup_receipt_ref: &startup.receipt_ref,
@@ -104,8 +104,8 @@ pub(in super::super) fn serve_control_with_root(
         run,
         supervisor_receipt_refs: start.supervisor_receipt_refs,
     })?;
-    super::super::service::draining::remove_service_lock(state_root, &start.service_lock_ref)?;
-    super::super::service::draining::finish_service_run(FinishServiceInput {
+    super::super::ops::draining::remove_service_lock(state_root, &start.service_lock_ref)?;
+    super::super::ops::draining::finish_service_run(FinishServiceInput {
         state_root,
         topic: input.topic,
         max_ticks: input.max_ticks,
@@ -124,13 +124,13 @@ fn tick_service_run(
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
     startup_receipt_ref: &str,
     service_lock_ref: &str,
-    wait: &dyn super::super::service::pacing::ServiceWaitPort,
+    wait: &dyn super::super::ops::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<ServiceRunParts> {
     let stop_marker = admit_pacing(input)?;
     let max_ticks = super::super::records::guards::validate_service_tick_limit(input.max_ticks)?;
     let max_requests_per_tick =
         super::super::records::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
-    super::super::service::ticking::run_service_ticks(ServiceTickInput {
+    super::super::ops::ticking::run_service_ticks(ServiceTickInput {
         state_root,
         topic: input.topic,
         max_ticks: input.max_ticks,
@@ -158,10 +158,10 @@ fn exhausted_restart_denial(
     let prior_runs =
         super::super::lifecycle::supervision::count_prior_supervised_service_runs(state_root, &policy.policy_ref)?;
     if prior_runs > policy.max_restarts {
-        return super::super::service::restarts::denied_restart_attempt(
+        return super::super::ops::restarts::denied_restart_attempt(
             state_root,
             input,
-            super::super::service::restarts::RestartDenialInput {
+            super::super::ops::restarts::RestartDenialInput {
                 startup,
                 policy,
                 prior_runs,
@@ -194,7 +194,7 @@ pub(in super::super) struct ServiceTickInput<'a> {
     pub(in super::super) startup_receipt_ref: &'a str,
     pub(in super::super) service_lock_ref: &'a str,
     pub(in super::super) stop_marker: Option<&'a crate::node_state::RelativePath>,
-    pub(in super::super) wait: &'a dyn super::super::service::pacing::ServiceWaitPort,
+    pub(in super::super) wait: &'a dyn super::super::ops::pacing::ServiceWaitPort,
 }
 
 pub(in super::super) struct ServiceRunParts {

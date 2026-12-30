@@ -211,7 +211,7 @@ fn stage_memo_hit(input: &StageMemo<'_>) -> super::super::Result<Option<super::s
     };
     let output_values = parse_cached_stage_output(&output)?;
     if input.dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
-        super::super::selected_routing::validate_selected_outputs(input.node, &output_values)?;
+        super::super::steer::validate_selected_outputs(input.node, &output_values)?;
     }
     let output_refs = refs_for_values(&output_values)?;
     let cache_ref = crate::codec::canonical_hash(&hit.receipt_value)?;

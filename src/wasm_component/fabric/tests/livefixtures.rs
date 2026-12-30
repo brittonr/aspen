@@ -160,10 +160,10 @@ const FUEL_BURN_WAT: &str = r#"(component
   (func $invoke-lifted (type $invoke-type) (canon lift (core func $invoke) (memory $memory) (realloc $realloc)))
   (export "invoke" (func $invoke-lifted)))"#;
 
-pub(super) fn all_six_interfaces_component_bytes() -> Vec<u8> {
+pub(super) fn all_six_interfaces_module_bytes() -> Vec<u8> {
     wat::parse_str(SIX_INTERFACE_WAT).expect("six-interface compiled fabric component WAT")
 }
 
-pub(super) fn fuel_burning_component_bytes() -> Vec<u8> {
+pub(super) fn fuel_burning_module_bytes() -> Vec<u8> {
     wat::parse_str(FUEL_BURN_WAT).expect("fuel-burning component WAT")
 }

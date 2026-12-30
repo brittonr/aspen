@@ -1,10 +1,10 @@
 //! Ack, protocol, and lifecycle pass assertions.
 
 pub(in super::super) fn assert_ack_pass(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     wrong_envelope: &str,
-) -> super::super::reconcile::seeds::AckPass {
+) -> super::super::converge::seeds::AckPass {
     let delivery = &case.delivery;
     let ack_export = assert_ack_export_pass(case, reconciled);
     let import_root = super::super::services::fixtures::temp_dir("node-control-live-workflow-ack-import");
@@ -13,7 +13,7 @@ pub(in super::super) fn assert_ack_pass(
         node_id: "node:ack-import",
     })
     .expect("init ack import root");
-    let ack_import = super::super::super::workflow::acking::import_control_live_workflow_bundle_ack(
+    let ack_import = super::super::super::flows::acking::import_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput {
             state_root: &import_root,
             ack_value: &ack_export.ack.ack_value,
@@ -35,20 +35,20 @@ pub(in super::super) fn assert_ack_pass(
             .expect("ack import text")
             .contains("ack-import-is-not-authority")
     );
-    super::super::super::state::storage::read_ledger_artifact(&import_root, &ack_export.ack.ack_ref)
+    super::super::super::store::storage::read_ledger_artifact(&import_root, &ack_export.ack.ack_ref)
         .expect("ack imported");
-    super::super::super::state::storage::read_ledger_artifact(&import_root, &reconciled.receipt_ref)
+    super::super::super::store::storage::read_ledger_artifact(&import_root, &reconciled.receipt_ref)
         .expect("reconcile imported");
     let protocol_gate = assert_protocol_pass(case, reconciled, &ack_export.ack.ack_value);
     assert_lifecycle_pass(case, reconciled, &ack_export, &ack_import, &protocol_gate);
-    super::super::reconcile::refusals::assert_lifecycle_wrong_operation_denied(
+    super::super::converge::refusals::assert_lifecycle_wrong_operation_denied(
         case,
         reconciled,
         &ack_export,
         &ack_import,
         &protocol_gate,
     );
-    let wrong_ack_import = super::super::super::workflow::acking::import_control_live_workflow_bundle_ack(
+    let wrong_ack_import = super::super::super::flows::acking::import_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput {
             state_root: &import_root,
             ack_value: &ack_export.ack.ack_value,
@@ -61,15 +61,15 @@ pub(in super::super) fn assert_ack_pass(
     .expect("wrong ack import");
     assert_eq!(wrong_ack_import.decision, "deny");
     assert!(wrong_ack_import.diagnostics.iter().any(|value| value.contains("does not match expected")));
-    super::super::reconcile::seeds::AckPass { import_root }
+    super::super::converge::seeds::AckPass { import_root }
 }
 
 fn assert_ack_export_pass(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckExport {
     let delivery = &case.delivery;
-    let ack_export = super::super::super::workflow::acking::export_control_live_workflow_bundle_ack(
+    let ack_export = super::super::super::flows::acking::export_control_live_workflow_bundle_ack(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckExportInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
@@ -97,12 +97,12 @@ fn assert_ack_export_pass(
 }
 
 fn assert_protocol_pass(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     ack_value: &preserves::IOValue,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowProtocolGate {
     let delivery = &case.delivery;
-    let protocol_gate = super::super::super::protocol::handshake::gate_control_live_workflow_protocol(
+    let protocol_gate = super::super::super::wire::handshake::gate_control_live_workflow_protocol(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             receipt_value: &case.gated.receipt_value,
@@ -126,7 +126,7 @@ fn assert_protocol_pass(
 }
 
 fn assert_lifecycle_pass(
-    case: &super::super::reconcile::seeds::ReconcileCase,
+    case: &super::super::converge::seeds::ReconcileCase,
     reconciled: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile,
     ack_export: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckExport,
     ack_import: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport,
@@ -145,7 +145,7 @@ fn assert_lifecycle_pass(
         &reconciled.receipt_value,
     )
     .expect("reconcile receipt");
-    let lifecycle = super::super::super::protocol::sequencing::evaluate_live_workflow_lifecycle(
+    let lifecycle = super::super::super::wire::sequencing::evaluate_live_workflow_lifecycle(
         super::super::super::access::entitlements::LiveWorkflowLifecycleInput {
             bundle: Some(&case.exported.bundle),
             gate: Some(&gate),

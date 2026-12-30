@@ -1,11 +1,12 @@
 mod encoding;
-mod receipt;
+#[path = "evidence/receipt.rs"]
+mod voucher;
 
-pub use self::receipt::PERFORMANCE_RECEIPT_SCHEMA;
-pub use self::receipt::Receipt;
-pub use self::receipt::ReceiptInput;
-pub use self::receipt::build_receipt;
-pub use self::receipt::receipt_summary;
-pub use self::receipt::receipt_value;
-pub use self::receipt::validate_receipt;
-pub use self::receipt::validate_receipt_against;
+pub use self::voucher::PERFORMANCE_RECEIPT_SCHEMA;
+pub use self::voucher::Receipt;
+pub use self::voucher::ReceiptInput;
+pub use self::voucher::build_receipt;
+pub use self::voucher::receipt_summary;
+pub use self::voucher::receipt_value;
+pub use self::voucher::validate_receipt;
+pub use self::voucher::validate_receipt_against;

@@ -6,7 +6,7 @@ pub struct PeerProbe {
     pub transport_session_ref: String,
 }
 
-impl super::super::host::runtime::Host {
+impl super::super::runner::runtime::Host {
     pub(in super::super) async fn forward_probe(
         &mut self,
         request: &super::super::super::protocol::Request,

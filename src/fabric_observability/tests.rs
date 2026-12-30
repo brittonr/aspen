@@ -1,14 +1,16 @@
 use super::*;
 
-mod export_and_scan;
 mod fixtures;
-mod health;
 mod hegelreplay;
 mod hegeltelemetry;
 mod liveebpf;
 mod livemetrics;
+#[path = "tests/health.rs"]
+mod liveness;
 mod liveobserve;
+#[path = "tests/export_and_scan.rs"]
+mod outscan;
 
-use self::export_and_scan::*;
 use self::fixtures::*;
-use self::health::*;
+use self::liveness::*;
+use self::outscan::*;

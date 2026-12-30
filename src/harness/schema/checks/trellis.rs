@@ -49,7 +49,7 @@ pub fn validate_runtime_predicate_evidence(
                     "missing admission decision at observation {position}"
                 ))
             })
-            .and_then(super::super::checks::vetting::parse_admission_decision_event)?;
+            .and_then(super::super::audit::vetting::parse_admission_decision_event)?;
         let mut runtime_predicates = Vec::with_capacity(observation.events.as_slice().len());
         for event in observation.events.as_slice() {
             if super::super::trace::tape::event_boundary(event)

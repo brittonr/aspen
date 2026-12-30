@@ -1,6 +1,6 @@
 use super::codec::*;
-use super::traversal::*;
 use super::values::*;
+use super::walk::*;
 use super::*;
 
 pub(super) fn diff_items(root: &Path, input: &RewritePlanInput, query: &RewriteQuery) -> Result<Vec<RewriteDiff>> {

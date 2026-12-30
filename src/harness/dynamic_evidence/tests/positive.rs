@@ -80,7 +80,7 @@ fn valid_dynamic_reconfig_and_disk_loss_bundles_pass_and_enforce_128mib_budget()
             crate::testbed::dynamic_evidence::classes::DynamicRunKind::VmReboot,
         ),
     ] {
-        let (input, files) = super::run_fixtures::build_dynamic_run(&decl, class, run_id, kind, &binding);
+        let (input, files) = super::samples::build_dynamic_run(&decl, class, run_id, kind, &binding);
         let mut rdr = super::fixtures::reader_for(&files);
         let assembled = crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr)
             .expect("assemble valid dynamic bundle");
@@ -95,7 +95,7 @@ fn valid_dynamic_reconfig_and_disk_loss_bundles_pass_and_enforce_128mib_budget()
     }
 
     // Verify bounded <=128 MiB re-read budget fails closed when exceeded.
-    let (input, files) = super::run_fixtures::build_dynamic_run(
+    let (input, files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-single-member-disk-loss",
         "run-budget",
@@ -125,7 +125,7 @@ fn all_nine_per_family_producers_populate_matching_rows_and_leave_unexecuted_not
         Fam::QuorumLossAndRecoveryNixosVm,
     ];
     for family in vm_families {
-        let (artifact, files) = super::run_fixtures::build_family_artifact(family, &vm_decl, &binding);
+        let (artifact, files) = super::samples::build_family_artifact(family, &vm_decl, &binding);
         let mut rdr = super::fixtures::reader_for(&files);
         let verified = crate::testbed::dynamic_evidence::producers::verify_family_evidence(
             family, &artifact, &vm_decl, &binding, &mut rdr,
@@ -143,9 +143,9 @@ fn all_nine_per_family_producers_populate_matching_rows_and_leave_unexecuted_not
         Fam::RemoteFrameCrossHost,
         Fam::QuorumLossAndRecoveryCrossHost,
     ];
-    let (durable, _) = super::run_fixtures::build_family_artifact(Fam::DurableRestartCrossHost, &lan_decl, &binding);
+    let (durable, _) = super::samples::build_family_artifact(Fam::DurableRestartCrossHost, &lan_decl, &binding);
     let (raft, raft_files) =
-        super::run_fixtures::build_family_artifact(Fam::QuorumLossAndRecoveryCrossHost, &lan_decl, &binding);
+        super::samples::build_family_artifact(Fam::QuorumLossAndRecoveryCrossHost, &lan_decl, &binding);
     let supplied = std::collections::BTreeMap::from([
         (Fam::DurableRestartCrossHost, durable),
         (Fam::QuorumLossAndRecoveryCrossHost, raft),
@@ -165,7 +165,7 @@ fn all_nine_per_family_producers_populate_matching_rows_and_leave_unexecuted_not
 
     // Also verify the remaining 2 cross-host families pass when executed.
     for family in [Fam::PostEffectUncertaintyCrossHost, Fam::RemoteFrameCrossHost] {
-        let (artifact, files) = super::run_fixtures::build_family_artifact(family, &lan_decl, &binding);
+        let (artifact, files) = super::samples::build_family_artifact(family, &lan_decl, &binding);
         let mut rdr = super::fixtures::reader_for(&files);
         crate::testbed::dynamic_evidence::producers::verify_family_evidence(
             family, &artifact, &lan_decl, &binding, &mut rdr,

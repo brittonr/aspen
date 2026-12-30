@@ -159,4 +159,5 @@ pub(crate) fn require_admitted_production(
 }
 
 #[cfg(test)]
+#[path = "evidenceproof/tests.rs"]
 pub(crate) mod tests;

@@ -1,10 +1,13 @@
 //! Admission regressions use in-memory, prevalidated checker observations; no checker is mocked as
 //! an executable.
 
+#[path = "tests/support.rs"]
 mod support;
 
+#[path = "tests/bounds.rs"]
 mod bounds;
 
+#[path = "tests/outage.rs"]
 mod outage;
 
 // r[verify molten.testing.live_reliability_evidence]
@@ -185,4 +188,5 @@ fn valid_disagreement_with_missing_witness_or_overbound_report_fails_closed() {
     assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Witness));
 }
 
+#[path = "tests/faultrecovery.rs"]
 mod faultrecovery;

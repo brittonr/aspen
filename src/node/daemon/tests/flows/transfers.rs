@@ -23,7 +23,7 @@ fn assert_sent(sent: &super::super::super::vocabulary::transits::ControlLiveSend
     assert!(sent.transport_receipt_ref.is_some());
     assert_eq!(
         sent.operation_ref,
-        super::super::super::preflight::delivery::parse_control_ingress_envelope(&sent.envelope_value)
+        super::super::super::checks::delivery::parse_control_ingress_envelope(&sent.envelope_value)
             .expect("envelope")
             .operation_ref
     );
@@ -55,19 +55,19 @@ fn assert_served_case(case: ServedCase<'_>) {
     assert_eq!(case.listener.service.processed_request_refs.len(), 1);
     assert_eq!(case.listener.transport_receipt_refs.len(), 1);
     assert!(case.listener.observed_events > 0);
-    let authority_value = super::super::super::state::storage::read_ledger_artifact(case.root, case.authority_ref)
+    let authority_value = super::super::super::store::storage::read_ledger_artifact(case.root, case.authority_ref)
         .expect("authority value");
     let receive_values = case
         .listener
         .transport_receipt_refs
         .iter()
         .map(|reference| {
-            super::super::super::state::storage::read_ledger_artifact(case.root, reference)
+            super::super::super::store::storage::read_ledger_artifact(case.root, reference)
                 .expect("receive receipt value")
         })
         .collect::<Vec<_>>();
     let receive_value_refs = receive_values.iter().collect::<Vec<_>>();
-    let workflow = super::super::super::live::attestation::control_live_workflow_receipt(
+    let workflow = super::super::super::online::attestation::control_live_workflow_receipt(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowInput {
             state_root: Some(case.root),
             receiver_ticket_value: case.ticket_value,
@@ -106,7 +106,7 @@ pub(in super::super) fn init_send_case() -> (std::path::PathBuf, crate::credenti
     .expect("run node");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
     let identity = crate::credential::parse_identity(
-        &super::super::super::state::storage::read_preserves(
+        &super::super::super::store::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::super::vocabulary::settings::IDENTITY_FILE)
                 .expect("identity path"),
@@ -122,9 +122,9 @@ pub(in super::super) fn send_material(
     ticket: &super::super::super::access::entitlements::ControlLiveTicket,
 ) -> SendMaterial {
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "live-send").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-send").expect("policy ref")];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "live-send").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "live-send").expect("resource ref"),
     ];
     let loopback_endpoint =
         super::super::super::listen::listening::loopback_sender_endpoint_id(root).expect("loopback sender endpoint");
@@ -248,11 +248,9 @@ fn send_reaches_bounded_listener() {
             .expect("receiver subscribe");
         let material = send_material(&root, &live_ticket);
         let send_input = build_send_input(&root, &live_ticket, &material);
-        let sent = super::super::super::live::sending::send_control_live_ingress(&send_input).await.expect("live send");
+        let sent = crate::daemon_core::send_control_live_ingress(&send_input).await.expect("live send");
         assert_sent(&sent);
-        let duplicate = super::super::super::live::sending::send_control_live_ingress(&send_input)
-            .await
-            .expect("duplicate live send");
+        let duplicate = crate::daemon_core::send_control_live_ingress(&send_input).await.expect("duplicate live send");
         assert_duplicate(&sent, &duplicate);
         let listener_input = build_listener_input(&root);
         let listener = super::super::super::listen::endpoints::serve_node_control_live_listener_with_topic(
@@ -309,9 +307,9 @@ fn snapshot_tree(root: &std::path::Path) -> std::collections::BTreeMap<std::path
 fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_disk_writes() {
     let (root, identity) = init_send_case();
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "spoof-check").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "spoof-check").expect("policy ref")];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "spoof-check").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "spoof-check").expect("resource ref"),
     ];
     let ticket = super::super::super::access::issuance::export_control_live_ticket(
         &super::super::super::vocabulary::offers::ControlLiveTicketExportInput {
@@ -399,7 +397,7 @@ fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_di
     let before = snapshot_tree(&root);
 
     // 1. Mismatched QUIC `delivered_from` claiming admitted `peer:external-send` MUST fail closed.
-    let spoof_err = super::super::super::live::receiving::receive_control_live_ingress_bytes(
+    let spoof_err = super::super::super::online::receiving::receive_control_live_ingress_bytes(
         &super::super::super::vocabulary::requests::ControlLiveIngressReceiveBytesInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -413,7 +411,7 @@ fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_di
     assert!(spoof_msg.contains("QUIC transport identity"), "{spoof_msg}");
 
     // 2. Unpinned admission MUST also fail closed.
-    let unpinned_err = super::super::super::live::receiving::receive_control_live_ingress_bytes(
+    let unpinned_err = super::super::super::online::receiving::receive_control_live_ingress_bytes(
         &super::super::super::vocabulary::requests::ControlLiveIngressReceiveBytesInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -427,7 +425,7 @@ fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_di
     assert!(unpinned_msg.contains("does not pin a QUIC iroh::EndpointId"), "{unpinned_msg}");
 
     // 3. Garbage bytes from an attacker MUST also fail closed without writing anything.
-    super::super::super::live::receiving::receive_control_live_ingress_bytes(
+    super::super::super::online::receiving::receive_control_live_ingress_bytes(
         &super::super::super::vocabulary::requests::ControlLiveIngressReceiveBytesInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -525,7 +523,7 @@ fn spoofed_packet_over_live_iroh_does_not_terminate_scan_events() {
 
         // 2. Now the genuine admitted sender transmits its authenticated request.
         let send_input = build_send_input(&root, &live_ticket, &material);
-        let sent = super::super::super::live::sending::send_control_live_ingress(&send_input)
+        let sent = super::super::super::online::sending::send_control_live_ingress(&send_input)
             .await
             .expect("legit send");
         assert_sent(&sent);

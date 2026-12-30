@@ -75,8 +75,8 @@ fn call_base(
         actor_ref: Some(actor_ref.clone()),
         turn_ref: Some(context.step_ref.to_string()),
     };
-    let allowed_hostcalls = super::super::preflight::readiness::allowed_hostcalls_for_actor(suite, actor);
-    let executor_preflight = super::super::preflight::readiness::executor_preflight_value(actor, &allowed_hostcalls)?;
+    let allowed_hostcalls = super::super::vetting::readiness::allowed_hostcalls_for_actor(suite, actor);
+    let executor_preflight = super::super::vetting::readiness::executor_preflight_value(actor, &allowed_hostcalls)?;
     let preflight_ref = crate::codec::canonical_hash(&executor_preflight)?;
     Ok(CallBase {
         actor_id: actor.id.clone(),

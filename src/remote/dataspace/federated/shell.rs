@@ -2,9 +2,9 @@
 //! `/iroh-gossip/1`, Ed25519 signed digest anti-entropy, and C1 `EncryptedSignedHintLookup`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use super::frame::*;
-use super::gossip::*;
 use super::hints::*;
+use super::packet::*;
+use super::rumor::*;
 
 /// High-level output emitted when [`FederatedDataspaceShell`] processes a frame or lifecycle event.
 #[derive(Debug, Clone)]

@@ -1,7 +1,7 @@
 //! Expected-binding diagnostics and live ticket scope evaluation.
 
 pub(in super::super) fn live_ticket_expected_diagnostics(
-    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    input: &super::super::wire::intake::LiveWorkflowBundleExpectedInput<'_>,
     ticket: &super::super::access::entitlements::ControlLiveTicket,
     admission: &super::super::access::entitlements::ControlLivePeerAdmission,
 ) -> Vec<String> {
@@ -24,7 +24,7 @@ pub(in super::super) fn live_ticket_expected_diagnostics(
 const LIVE_TICKET_SCOPE_DIAGNOSTIC_CAPACITY: usize = 8;
 
 pub(in super::super) fn authority_grant_expected_diagnostics(
-    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    input: &super::super::wire::intake::LiveWorkflowBundleExpectedInput<'_>,
     authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
     super::super::access::importing::authority_grant_import_diagnostics(

@@ -1,4 +1,7 @@
-mod base;
+#[path = "base.rs"]
+mod core;
 mod members;
-mod promotion;
-mod receipts;
+#[path = "receipts.rs"]
+mod records;
+#[path = "promotion.rs"]
+mod rollout;

@@ -151,7 +151,7 @@ fn flow_imports(
 fn flow_seed() -> FlowSeed {
     let (receiver, staging, bundle_sender) = flow_roots();
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "live-bundle").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-bundle").expect("policy ref")];
     let operations = vec!["status".to_string()];
     let ticket = flow_ticket(&receiver, &policy_refs);
     let admission = flow_admission(&receiver, &ticket, &policy_refs);
@@ -170,7 +170,7 @@ fn flow_seed() -> FlowSeed {
 
 fn export_flow(seed: &FlowSeed) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport {
     let receipt_values = seed.receipt_values.iter().collect::<Vec<_>>();
-    super::super::super::workflow::exporting::export_control_live_workflow_bundle(
+    super::super::super::flows::exporting::export_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleExportInput {
             receiver_ticket_value: &seed.ticket.value,
             peer_admission_value: &seed.admission.value,
@@ -185,7 +185,7 @@ fn verify_flow(
     seed: &FlowSeed,
     exported: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify {
-    super::super::super::workflow::verifying::verify_control_live_workflow_bundle(
+    super::super::super::flows::verifying::verify_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
@@ -207,7 +207,7 @@ fn gate_flow(
     exported: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport,
     verified: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate {
-    super::super::super::workflow::verifying::gate_control_live_workflow_bundle(
+    super::super::super::flows::verifying::gate_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &exported.bundle.bundle_value,
             verify_receipt_value: Some(&verified.receipt_value),

@@ -48,9 +48,9 @@ fn read_optional_node_artifact(
     root: &crate::node_state::DirectoryRoot,
     name: &str,
 ) -> crate::failures::Result<Option<preserves::IOValue>> {
-    let path = super::super::state::storage::fixed_node_path(name)?;
+    let path = super::super::store::storage::fixed_node_path(name)?;
     if root.try_exists(&path)? {
-        Ok(Some(super::super::state::storage::read_preserves(root, &path)?))
+        Ok(Some(super::super::store::storage::read_preserves(root, &path)?))
     } else {
         Ok(None)
     }
@@ -60,14 +60,14 @@ fn read_optional_node_artifact(
 pub(in super::super) fn current_node_run_binding(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<crate::kernel::NodeRunBinding> {
-    let value = super::super::state::storage::read_preserves(
+    let value = super::super::store::storage::read_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(CURRENT_RUN_FILE)?,
+        &super::super::store::storage::fixed_node_path(CURRENT_RUN_FILE)?,
     )?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
     super::super::records::guards::validate_member_ref(
         &binding.state_root_ref,
-        &super::super::state::storage::state_root_profile_ref(root)?,
+        &super::super::store::storage::state_root_profile_ref(root)?,
         "node run state root",
     )?;
     Ok(binding)
@@ -81,7 +81,7 @@ pub(in super::super) fn begin_node_run_binding(
         .as_ref()
         .map(crate::kernel::parse_node_run_binding)
         .transpose()?;
-    let state_root_ref = super::super::state::storage::state_root_profile_ref(root)?;
+    let state_root_ref = super::super::store::storage::state_root_profile_ref(root)?;
     if let Some(previous) = &previous {
         super::super::records::guards::validate_member_ref(
             &previous.state_root_ref,
@@ -95,14 +95,14 @@ pub(in super::super) fn begin_node_run_binding(
         previous_run_ref: previous.as_ref().map(|binding| binding.run_ref.as_str()),
     })?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(CURRENT_RUN_FILE)?,
+        &super::super::store::storage::fixed_node_path(CURRENT_RUN_FILE)?,
         &value,
     )?;
-    super::super::state::storage::import_artifact(root, &value)?;
+    super::super::store::storage::import_artifact(root, &value)?;
     for terminal in [CURRENT_RUN_SHUTDOWN_FILE, CURRENT_RUN_CLASSIFICATION_FILE] {
-        let terminal_path = super::super::state::storage::fixed_node_path(terminal)?;
+        let terminal_path = super::super::store::storage::fixed_node_path(terminal)?;
         if root.try_exists(&terminal_path)? {
             root.remove_regular_file(&terminal_path)?;
         }
@@ -185,12 +185,12 @@ pub(in super::super) fn write_node_run_shutdown_observation(
     input: &crate::kernel::NodeRunShutdownObservationValueInput<'_>,
 ) -> crate::failures::Result<()> {
     let value = crate::kernel::node_run_shutdown_observation_value(input)?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?,
+        &super::super::store::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?,
         &value,
     )?;
-    super::super::state::storage::import_artifact(root, &value)?;
+    super::super::store::storage::import_artifact(root, &value)?;
     Ok(())
 }
 
@@ -200,12 +200,12 @@ pub(in super::super) fn write_node_run_classification_observation(
     root: &crate::node_state::DirectoryRoot,
     classification_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
+        &super::super::store::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
         classification_value,
     )?;
-    super::super::state::storage::import_artifact(root, classification_value)?;
+    super::super::store::storage::import_artifact(root, classification_value)?;
     Ok(())
 }
 
@@ -226,8 +226,8 @@ pub(in super::super) fn admit_current_run_shutdown_observations(
 }
 
 pub(in super::super) fn note_service_shutdown_observation(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
 ) {
     match completed_node_run_is_stopped(input.state_root, input.startup_receipt_ref) {
         Ok(true) => run.has_stopped = true,
@@ -265,12 +265,12 @@ pub(in super::super) fn write_control_loop_heartbeat(
         },
     )?;
     let reference = crate::codec::canonical_hash(&value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         root,
-        &super::super::state::paths::control_heartbeat_receipt_path(&reference)?,
+        &super::super::store::paths::control_heartbeat_receipt_path(&reference)?,
         &value,
     )?;
-    super::super::state::storage::import_artifact(root, &value)?;
+    super::super::store::storage::import_artifact(root, &value)?;
     Ok((reference, value))
 }
 

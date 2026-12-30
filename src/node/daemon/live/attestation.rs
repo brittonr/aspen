@@ -95,23 +95,23 @@ fn import_flow_values(
     receipt_ref: &str,
     receipt_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    super::super::state::storage::import_artifact(state_root, input.receiver_ticket_value)?;
-    super::super::state::storage::import_artifact(state_root, input.peer_admission_value)?;
-    super::super::state::storage::import_artifact(state_root, input.authority_grant_value)?;
-    super::super::state::storage::import_artifact(state_root, input.send_receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, input.receiver_ticket_value)?;
+    super::super::store::storage::import_artifact(state_root, input.peer_admission_value)?;
+    super::super::store::storage::import_artifact(state_root, input.authority_grant_value)?;
+    super::super::store::storage::import_artifact(state_root, input.send_receipt_value)?;
     for receive_value in input.receive_receipt_values {
-        super::super::state::storage::import_artifact(state_root, receive_value)?;
+        super::super::store::storage::import_artifact(state_root, receive_value)?;
     }
     if let Some(listener_value) = input.listener_receipt_value {
-        super::super::state::storage::import_artifact(state_root, listener_value)?;
+        super::super::store::storage::import_artifact(state_root, listener_value)?;
     }
-    super::super::state::storage::import_artifact(state_root, input.service_receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::import_artifact(state_root, input.service_receipt_value)?;
+    super::super::store::storage::write_preserves(
         state_root,
-        &super::super::state::paths::control_live_workflow_receipt_path(receipt_ref)?,
+        &super::super::store::paths::control_live_workflow_receipt_path(receipt_ref)?,
         receipt_value,
     )?;
-    super::super::state::storage::import_artifact(state_root, receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, receipt_value)?;
     Ok(())
 }
 
@@ -120,10 +120,10 @@ pub fn control_live_workflow_receipt(
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveWorkflowReceipt> {
     let state_root = input.state_root.map(crate::node_state::DirectoryRoot::open).transpose()?;
     if let Some(path) = input.state_root {
-        super::super::state::storage::validate_state_root(path)?;
+        super::super::store::storage::validate_state_root(path)?;
     }
     if let Some(state_root) = state_root.as_ref() {
-        super::super::state::storage::ensure_state_layout(state_root)?;
+        super::super::store::storage::ensure_state_layout(state_root)?;
     }
     let ticket = super::super::access::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let admission = super::super::access::peering::parse_control_live_peer_admission(input.peer_admission_value)?;

@@ -1,8 +1,8 @@
 pub use molten_playback::*;
 
-struct BlocksPlaybackChunkStore;
+struct BlocksChunkStore;
 
-impl molten_playback::PlaybackChunkStore for BlocksPlaybackChunkStore {
+impl molten_playback::PlaybackChunkStore for BlocksChunkStore {
     fn put_bytes(
         &self,
         chunk_root: &std::path::Path,
@@ -35,7 +35,7 @@ pub fn replay_snapshot_manifest_bundle(
     chunk_root: &std::path::Path,
     variant: molten_playback::ReplayFixtureVariant,
 ) -> crate::failures::Result<molten_playback::ReplaySnapshotManifestBundle> {
-    molten_playback::replay_snapshot_manifest_bundle_with(chunk_root, variant, &BlocksPlaybackChunkStore)
+    molten_playback::replay_snapshot_manifest_bundle_with(chunk_root, variant, &BlocksChunkStore)
 }
 
 #[cfg(test)]

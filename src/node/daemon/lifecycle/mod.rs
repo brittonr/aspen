@@ -1,8 +1,10 @@
 pub(super) mod bootstrapping;
+#[path = "wal.rs"]
+pub(super) mod journal;
 pub(super) mod recovery;
-pub(super) mod recovery_v2;
+#[path = "recovery_v2.rs"]
+pub(super) mod restore;
 pub(super) mod running;
 pub(super) mod stopping;
 pub(super) mod submission;
 pub(super) mod supervision;
-pub(super) mod wal;

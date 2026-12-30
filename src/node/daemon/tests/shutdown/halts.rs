@@ -38,7 +38,7 @@ fn lifecycle_evidence(root: &std::path::Path) -> (Vec<u8>, bool, bool, usize) {
 fn shutdown_dispatch_without_authority_denies_before_effects() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
-    let root = super::super::lifecycle::mailbox::initialized_control_root(
+    let root = super::super::stages::mailbox::initialized_control_root(
         "node-shutdown-denied-authority",
         "node:shutdown-denied",
     );
@@ -49,10 +49,10 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 
     let request = shutdown_request_with_refs(
         &[],
-        &[super::super::super::state::storage::local_ref("node-control-policy", "shutdown").expect("policy ref")],
-        &[super::super::super::state::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
+        &[super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy ref")],
+        &[super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
     );
-    let dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(&root, &request.value);
+    let dispatch = super::super::stages::mailbox::submit_and_dispatch(&root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("deny receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority refs missing")));
@@ -69,7 +69,7 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
     assert_eq!(status.status, "running");
 
     let valid = super::super::super::lifecycle::running::shutdown_request().expect("valid shutdown request");
-    let valid_dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(&root, &valid.value);
+    let valid_dispatch = super::super::stages::mailbox::submit_and_dispatch(&root, &valid.value);
     let valid_receipt =
         crate::kernel::parse_control_receipt(&valid_dispatch.control_receipt_value).expect("valid shutdown receipt");
     assert_eq!(valid_receipt.decision, "pass");
@@ -84,12 +84,12 @@ fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
     let root =
-        super::super::lifecycle::mailbox::initialized_control_root("node-shutdown-denied-cases", "node:shutdown-cases");
+        super::super::stages::mailbox::initialized_control_root("node-shutdown-denied-cases", "node:shutdown-cases");
     let authority =
-        super::super::super::state::storage::local_ref("node-control-authority", "shutdown").expect("authority ref");
-    let policy = super::super::super::state::storage::local_ref("node-control-policy", "shutdown").expect("policy ref");
+        super::super::super::store::storage::local_ref("node-control-authority", "shutdown").expect("authority ref");
+    let policy = super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy ref");
     let resource =
-        super::super::super::state::storage::local_ref("node-control-resource", "shutdown").expect("resource ref");
+        super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource ref");
     struct DenialCase {
         expected_diagnostic: &'static str,
         authority_refs: Vec<String>,
@@ -113,7 +113,7 @@ fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
     for case in cases {
         let before = lifecycle_evidence(&root);
         let request = shutdown_request_with_refs(&case.authority_refs, &case.policy_refs, &case.resource_refs);
-        let dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(&root, &request.value);
+        let dispatch = super::super::stages::mailbox::submit_and_dispatch(&root, &request.value);
         let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("denied receipt");
         assert_eq!(receipt.decision, "deny", "case {}", case.expected_diagnostic);
         assert!(
@@ -226,7 +226,7 @@ fn admitted_shutdown_closes_adapters_in_reverse_start_order() {
     .expect("run node");
     let startup = crate::kernel::parse_node_startup_receipt(&run.startup_value).expect("startup");
     let request = super::super::super::lifecycle::running::shutdown_request().expect("shutdown request");
-    let dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(&root, &request.value);
+    let dispatch = super::super::stages::mailbox::submit_and_dispatch(&root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("receipt");
     assert_eq!(receipt.decision, "pass");
 

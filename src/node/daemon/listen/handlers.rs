@@ -1,4 +1,4 @@
-//! Concrete protocol handlers mounted on [`super::router::ContinuousDaemonRouter`].
+//! Concrete protocol handlers mounted on [`super::mux::ContinuousDaemonRouter`].
 //!
 //! Includes the authenticated `molten/mesh-pool/2` handler and the Aspen-scoped `/iroh-gossip/1`
 //! handler whose `AspenGossipDriver` strictly suppresses plaintext `PeerData` and stock
@@ -9,7 +9,7 @@
 use iroh::protocol::ProtocolHandler;
 
 /// Authenticated `molten/mesh-pool/2` protocol handler mounted on
-/// [`super::router::ContinuousDaemonRouter`].
+/// [`super::mux::ContinuousDaemonRouter`].
 #[derive(Debug, Clone)]
 pub struct MeshPoolRouterHandler {
     admitted_peers: Option<std::sync::Arc<std::collections::BTreeSet<iroh::EndpointId>>>,

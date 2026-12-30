@@ -218,9 +218,10 @@ pub(in super::super) fn parse_admission_request(
     let request = super::super::model::fields::simple_record(&request_value, "request", 5)?;
     Ok(crate::testbed::nucleus::AdmissionRequest {
         actor: super::super::model::fields::required_string(&request[0], "admission request actor")?,
-        action: super::super::preflight::roster::parse_admission_action(
-            &super::super::model::fields::required_string(&request[1], "admission request action")?,
-        )?,
+        action: super::super::vetting::roster::parse_admission_action(&super::super::model::fields::required_string(
+            &request[1],
+            "admission request action",
+        )?)?,
         target: super::super::model::fields::optional_request_string(&request[2], "admission request target")?,
         value: super::super::model::fields::optional_request_runtime_value(&request[3], "admission request value")?,
         upper: super::super::model::fields::optional_request_u64(&request[4], "admission request upper")?,

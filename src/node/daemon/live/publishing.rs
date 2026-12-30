@@ -3,8 +3,8 @@
 pub async fn publish_control_live_ingress(
     input: &super::super::vocabulary::requests::ControlLiveIngressPublishInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressPublish> {
-    super::super::state::storage::validate_node_id(input.node_id)?;
-    let envelope = super::super::preflight::delivery::parse_control_ingress_envelope(input.envelope_value)?;
+    super::super::store::storage::validate_node_id(input.node_id)?;
+    let envelope = super::super::checks::delivery::parse_control_ingress_envelope(input.envelope_value)?;
     let mut diagnostics = Vec::new();
     if envelope.transport != super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
         diagnostics.push(format!(
@@ -69,12 +69,12 @@ pub async fn control_live_iroh_loopback(
     input: &super::super::vocabulary::requests::ControlLiveLoopbackInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
     let envelope = envelope_for_loopback(input)?;
     let topic_id = super::super::listen::endpoints::control_live_topic_id(input.topic);
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
@@ -125,7 +125,7 @@ pub async fn control_live_iroh_loopback(
     .await?;
     let received = tokio::time::timeout(
         std::time::Duration::from_secs(10),
-        super::super::live::inbound::receive_first_live_ingress_event(
+        super::super::online::inbound::receive_first_live_ingress_event(
             &state_root,
             &mut receiver_topic,
             input.topic,

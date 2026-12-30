@@ -8,16 +8,16 @@ pub(in super::super) fn parse_failure_repro_bundle(
             "expected failure repro bundle kind, got {kind}"
         )));
     }
-    super::super::repro::manifest::validate_tool_record(&bundle[2])?;
-    super::super::repro::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
-    super::super::repro::manifest::validate_sequence_record(
+    super::super::bundles::manifest::validate_tool_record(&bundle[2])?;
+    super::super::bundles::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
+    super::super::bundles::manifest::validate_sequence_record(
         &bundle[4],
         "replay-instructions",
         "repro bundle replay instructions",
     )?;
-    let artifact_refs = super::super::repro::manifest::parse_artifact_refs(&bundle[5])?;
+    let artifact_refs = super::super::bundles::manifest::parse_artifact_refs(&bundle[5])?;
     let failure_ref = super::super::model::fields::required_string(&bundle[6], "repro bundle failure ref")?;
-    super::super::repro::manifest::require_artifact_ref(&artifact_refs, "failure", &failure_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "failure", &failure_ref)?;
     let failure_value = crate::codec::value_to_iovalue(&bundle[7]);
     let failure = super::super::trace::outcome::parse_failure(&failure_value)?;
     if failure.failure_ref != failure_ref {
@@ -133,8 +133,8 @@ pub(in super::super) fn require_report_artifact_refs(
     refs: &[(String, String)],
     report: &super::super::model::Report,
 ) -> crate::failures::Result<()> {
-    for (kind, artifact_ref) in super::super::repro::manifest::report_artifact_refs(report, None, None)? {
-        super::super::repro::manifest::require_artifact_ref(refs, &kind, &artifact_ref)?;
+    for (kind, artifact_ref) in super::super::bundles::manifest::report_artifact_refs(report, None, None)? {
+        super::super::bundles::manifest::require_artifact_ref(refs, &kind, &artifact_ref)?;
     }
     Ok(())
 }

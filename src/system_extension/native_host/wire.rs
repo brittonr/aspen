@@ -1,17 +1,18 @@
 use super::super::*;
 
 mod codec;
-mod envelope;
+#[path = "wire/envelope.rs"]
+mod packet;
 
 use self::codec::*;
-pub use self::envelope::CallbackContext;
-pub use self::envelope::CallbackInputs;
-pub use self::envelope::CanonicalCallbackEnvelope;
-pub use self::envelope::DecodedCallbackEnvelope;
-pub use self::envelope::MaterializedCallbackOutcome;
-pub use self::envelope::MaterializedEffectRequest;
-pub use self::envelope::canonical_callback_envelope;
-pub use self::envelope::decode_callback_envelope;
-pub use self::envelope::decode_callback_outcome;
-pub use self::envelope::encode_callback_outcome;
-use self::envelope::*;
+pub use self::packet::CallbackContext;
+pub use self::packet::CallbackInputs;
+pub use self::packet::CanonicalCallbackEnvelope;
+pub use self::packet::DecodedCallbackEnvelope;
+pub use self::packet::MaterializedCallbackOutcome;
+pub use self::packet::MaterializedEffectRequest;
+pub use self::packet::canonical_callback_envelope;
+pub use self::packet::decode_callback_envelope;
+pub use self::packet::decode_callback_outcome;
+pub use self::packet::encode_callback_outcome;
+use self::packet::*;

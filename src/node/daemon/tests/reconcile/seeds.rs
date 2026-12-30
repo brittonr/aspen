@@ -2,11 +2,11 @@
 
 #[test]
 fn control_live_workflow_bundle_reconcile_binds_receiver_evidence() {
-    let case = super::super::reconcile::verdicts::reconcile_case();
-    let reconciled = super::super::reconcile::verdicts::assert_reconcile_pass(&case);
-    let denials = super::super::reconcile::rejections::assert_reconcile_denials(&case);
-    let ack = super::super::reconcile::acceptance::assert_ack_pass(&case, &reconciled, &denials.wrong_envelope);
-    super::super::reconcile::refusals::assert_ack_denials(&case, &denials, &ack);
+    let case = super::super::converge::verdicts::reconcile_case();
+    let reconciled = super::super::converge::verdicts::assert_reconcile_pass(&case);
+    let denials = super::super::converge::rejections::assert_reconcile_denials(&case);
+    let ack = super::super::converge::acceptance::assert_ack_pass(&case, &reconciled, &denials.wrong_envelope);
+    super::super::converge::refusals::assert_ack_denials(&case, &denials, &ack);
 }
 
 struct ReconcileSeed {
@@ -51,8 +51,8 @@ pub(in super::super) struct AckPass {
 
 pub(in super::super) fn reconcile_expected<'a>(
     operations: &'a [String],
-) -> super::super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a> {
-    super::super::super::protocol::intake::LiveWorkflowBundleExpectedInput {
+) -> super::super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a> {
+    super::super::super::wire::intake::LiveWorkflowBundleExpectedInput {
         expected_node: Some("node:reconcile"),
         expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
         expected_endpoint: None,
@@ -77,9 +77,9 @@ fn reconcile_seed() -> ReconcileSeed {
     )
     .expect("run node");
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "reconcile").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "reconcile").expect("policy ref")];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "reconcile").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", "reconcile").expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
@@ -137,14 +137,14 @@ fn deliver_reconcile_envelope(
         },
     )
     .expect("live envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: &seed.root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish envelope");
-    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: &seed.root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -172,14 +172,14 @@ fn dispatched_reconcile(
     )
     .expect("dispatch request");
     let state_root = crate::node_state::DirectoryRoot::open(&seed.root).expect("open node state root");
-    let queue_value = super::super::super::state::storage::read_preserves(
+    let queue_value = super::super::super::store::storage::read_preserves(
         &state_root,
-        &super::super::super::state::paths::queue_receipt_path(&delivered.request_ref).expect("queue receipt path"),
+        &super::super::super::store::paths::queue_receipt_path(&delivered.request_ref).expect("queue receipt path"),
     )
     .expect("queue receipt");
-    let control_value = super::super::super::state::storage::read_preserves(
+    let control_value = super::super::super::store::storage::read_preserves(
         &state_root,
-        &super::super::super::state::paths::control_outbox_receipt_path(&delivered.request_ref)
+        &super::super::super::store::paths::control_outbox_receipt_path(&delivered.request_ref)
             .expect("control receipt path"),
     )
     .expect("control receipt");

@@ -1,7 +1,7 @@
 /// Per-sample public read deadline ceiling, matching the admitted client deadline bound.
 const MAX_SAMPLE_DEADLINE_MS: u128 = 120_000;
 
-impl super::super::host::runtime::Host {
+impl super::super::runner::runtime::Host {
     pub(in super::super) async fn recover(
         &mut self,
         request: &super::super::super::protocol::Request,

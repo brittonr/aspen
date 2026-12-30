@@ -5,16 +5,20 @@
 //! below.
 
 // Data model, suite intake, and shared Preserves field decoding.
-mod checks;
+#[path = "schema/checks/mod.rs"]
+mod audit;
+#[path = "schema/repro/mod.rs"]
+mod bundles;
 mod executors;
+#[path = "schema/redaction/mod.rs"]
+mod filters;
 mod gates;
 mod grants;
 mod model;
-mod preflight;
 mod receipts;
-mod redaction;
-mod repro;
 mod trace;
+#[path = "schema/preflight/mod.rs"]
+mod vetting;
 
 // Step, event, hostcall, report, and effect-log values.
 
@@ -56,12 +60,21 @@ pub use model::SteelExecutorConfig;
 pub use model::Suite;
 pub use model::WasmExecutorConfig;
 
-pub use self::checks::cast::actor_ids_for_step;
-pub use self::checks::cast::validate_actor_registry_evidence;
-pub use self::checks::crossing::validate_hostcall_evidence;
-pub use self::checks::trellis::validate_runtime_predicate_evidence;
-pub use self::checks::vetting::parse_admission_decision_event;
-pub use self::checks::vetting::validate_admission_evidence;
+pub use self::audit::cast::actor_ids_for_step;
+pub use self::audit::cast::validate_actor_registry_evidence;
+pub use self::audit::crossing::validate_hostcall_evidence;
+pub use self::audit::trellis::validate_runtime_predicate_evidence;
+pub use self::audit::vetting::parse_admission_decision_event;
+pub use self::audit::vetting::validate_admission_evidence;
+pub use self::bundles::bundling::failure_repro_bundle_value;
+pub use self::bundles::bundling::failure_repro_bundle_value_with_command;
+pub use self::bundles::bundling::profiled_repro_bundle_value_with_command;
+pub use self::bundles::bundling::repro_bundle_value;
+pub use self::bundles::bundling::repro_bundle_value_with_command;
+pub use self::bundles::bundling::sealed_repro_bundle_value_with_command_and_receipt;
+pub use self::bundles::unpack::parse_repro_bundle;
+pub use self::bundles::unpack::repro_bundle_report_value;
+pub use self::bundles::unpack::repro_bundle_summary;
 pub use self::executors::introspect::wasm_executor_export_name;
 pub use self::executors::introspect::wasm_module_bytes;
 pub use self::executors::introspect::wasm_module_ref;
@@ -86,12 +99,6 @@ pub use self::model::observed::EffectLogEntry;
 pub use self::model::observed::EventBoundary;
 pub use self::model::observed::HostcallEvidenceContext;
 pub use self::model::observed::Observation;
-pub use self::preflight::clearance::parse_executor_preflights;
-pub use self::preflight::crosscheck::validate_executor_preflight_evidence;
-pub use self::preflight::readiness::executor_preflights_value;
-pub use self::preflight::readiness::validate_executor_preflight_inputs;
-pub use self::preflight::roster::actor_registry_value;
-pub use self::preflight::roster::parse_actor_registry;
 pub use self::receipts::attestation::deterministic_multipeer_receipt_value;
 pub use self::receipts::attestation::run_receipt_value;
 pub use self::receipts::attestation::validate_deterministic_multipeer_receipt;
@@ -101,15 +108,6 @@ pub use self::receipts::blessing::validate_golden_trace_update_receipt;
 pub use self::receipts::migration::upgrade_replay_receipt_value;
 pub use self::receipts::migration::validate_upgrade_replay_receipt;
 pub use self::receipts::tally::boundary_coverage_value;
-pub use self::repro::bundling::failure_repro_bundle_value;
-pub use self::repro::bundling::failure_repro_bundle_value_with_command;
-pub use self::repro::bundling::profiled_repro_bundle_value_with_command;
-pub use self::repro::bundling::repro_bundle_value;
-pub use self::repro::bundling::repro_bundle_value_with_command;
-pub use self::repro::bundling::sealed_repro_bundle_value_with_command_and_receipt;
-pub use self::repro::unpack::parse_repro_bundle;
-pub use self::repro::unpack::repro_bundle_report_value;
-pub use self::repro::unpack::repro_bundle_summary;
 pub use self::trace::calls::actor_input_value;
 pub use self::trace::calls::actor_output_value;
 pub use self::trace::calls::hostcall_decision_value;
@@ -142,3 +140,9 @@ pub use self::trace::tape::effect_log_value;
 pub use self::trace::tape::effect_request_sequence;
 pub use self::trace::tape::effect_response_sequence_and_value;
 pub use self::trace::tape::event_boundary;
+pub use self::vetting::clearance::parse_executor_preflights;
+pub use self::vetting::crosscheck::validate_executor_preflight_evidence;
+pub use self::vetting::readiness::executor_preflights_value;
+pub use self::vetting::readiness::validate_executor_preflight_inputs;
+pub use self::vetting::roster::actor_registry_value;
+pub use self::vetting::roster::parse_actor_registry;

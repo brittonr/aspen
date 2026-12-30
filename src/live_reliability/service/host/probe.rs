@@ -1,4 +1,4 @@
-impl super::super::host::runtime::Host {
+impl super::super::runner::runtime::Host {
     pub(in super::super) async fn probe(
         &mut self,
         request: &super::super::super::protocol::Request,

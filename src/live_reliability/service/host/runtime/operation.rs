@@ -191,4 +191,5 @@ fn request_ref(request: &super::super::super::super::protocol::Request) -> crate
 }
 
 #[cfg(test)]
+#[path = "operation/readreftests.rs"]
 mod readreftests;

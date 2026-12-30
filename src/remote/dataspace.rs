@@ -1,10 +1,18 @@
-pub(crate) mod dataspace {
-    mod close;
-    pub mod federated;
+#[path = "dataspace"]
+pub(crate) mod meshbody {
+    #[path = "federated/mod.rs"]
+    mod meshfed;
+    #[path = "close.rs"]
+    mod teardown;
+    pub mod federated {
+        pub use super::meshfed::*;
+    }
+    #[path = "session.rs"]
+    mod channel;
     pub(crate) mod ingress;
-    mod recorded;
+    #[path = "recorded.rs"]
+    mod logged;
     mod recordedstore;
-    mod session;
     mod types;
     pub(crate) mod wire;
 
@@ -21,20 +29,31 @@ pub(crate) mod dataspace {
     pub use molten_distributed_multinode_core::remote_traversal::validate_external_digest_mapping;
     pub use molten_distributed_multinode_core::remote_traversal::validate_traversal_response;
 
-    pub use self::close::ClosedRemoteSession;
-    pub use self::close::SessionReplayOutcome;
-    pub use self::close::close_remote_session;
-    pub use self::close::close_remote_session_for_disconnect;
-    pub use self::close::close_remote_session_for_stop;
-    pub use self::close::replay_delivery_log_for_session;
-    pub use self::ingress::admit::admit_and_apply_delivered_envelope;
-    pub use self::ingress::admit::admit_and_apply_delivered_envelope_idempotent;
-    pub use self::ingress::admit::apply_delivered_envelope;
-    pub use self::ingress::admit::deny_admission_receipt_value;
-    pub use self::ingress::deliver::deliver_local_gossip_with_root;
-    pub use self::ingress::evidence::transport_receipt_value;
-    pub use self::ingress::evidence::transport_receipt_value_for_transport;
-    use self::ingress::evidence::*;
+    pub use self::channel::RemoteSession;
+    pub use self::channel::RemoteSessionRegistry;
+    pub use self::channel::RemoteSessionState;
+    pub use self::channel::SessionAdmission;
+    pub use self::channel::SessionApplied;
+    pub use self::channel::SessionDenial;
+    pub use self::channel::admit_and_apply_delivered_envelope_for_session;
+    pub use self::channel::apply_delivered_envelope_owned_by;
+    pub use self::channel::remote_session_owner;
+    pub use self::channel::remote_session_ref;
+    use self::channel::*;
+    pub use self::ingress::accept::admit_and_apply_delivered_envelope;
+    pub use self::ingress::accept::admit_and_apply_delivered_envelope_idempotent;
+    pub use self::ingress::accept::apply_delivered_envelope;
+    pub use self::ingress::accept::deny_admission_receipt_value;
+    pub use self::ingress::emit::EnvelopePublication;
+    pub use self::ingress::emit::deliver_local_gossip;
+    pub use self::ingress::emit::parse_envelope;
+    pub use self::ingress::emit::publish_local_gossip;
+    pub use self::ingress::emit::publish_local_gossip_with_evidence;
+    pub use self::ingress::emit::publish_local_gossip_with_root;
+    pub use self::ingress::emit::publish_local_gossip_with_root_and_evidence;
+    pub use self::ingress::emit::store_content_blob;
+    pub use self::ingress::emit::store_content_blob_with_root;
+    pub use self::ingress::forward::deliver_local_gossip_with_root;
     pub use self::ingress::history::delivery_log;
     pub use self::ingress::history::delivery_log_with_idempotency_receipts;
     pub use self::ingress::history::gate_receipt_value;
@@ -44,36 +63,25 @@ pub(crate) mod dataspace {
     pub use self::ingress::history::turn_journal_context_ref;
     pub use self::ingress::history::two_peer_service_ready_harness;
     use self::ingress::history::*;
-    pub use self::ingress::live::deliver_live_gossip_bytes;
-    pub use self::ingress::live::deliver_live_gossip_bytes_with_root;
-    pub use self::ingress::live::deliver_live_gossip_event;
-    pub use self::ingress::live::deliver_live_gossip_event_with_root;
-    pub use self::ingress::live::publish_live_gossip;
-    pub use self::ingress::publish::EnvelopePublication;
-    pub use self::ingress::publish::deliver_local_gossip;
-    pub use self::ingress::publish::parse_envelope;
-    pub use self::ingress::publish::publish_local_gossip;
-    pub use self::ingress::publish::publish_local_gossip_with_evidence;
-    pub use self::ingress::publish::publish_local_gossip_with_root;
-    pub use self::ingress::publish::publish_local_gossip_with_root_and_evidence;
-    pub use self::ingress::publish::store_content_blob;
-    pub use self::ingress::publish::store_content_blob_with_root;
-    pub use self::recorded::RecordedSessionCommit;
-    pub use self::recorded::RecordedSessionOutcome;
-    pub use self::recorded::RecordedSessionStore;
-    pub use self::recorded::SenderSessionView;
-    use self::recorded::*;
-    pub use self::session::RemoteSession;
-    pub use self::session::RemoteSessionRegistry;
-    pub use self::session::RemoteSessionState;
-    pub use self::session::SessionAdmission;
-    pub use self::session::SessionApplied;
-    pub use self::session::SessionDenial;
-    pub use self::session::admit_and_apply_delivered_envelope_for_session;
-    pub use self::session::apply_delivered_envelope_owned_by;
-    pub use self::session::remote_session_owner;
-    pub use self::session::remote_session_ref;
-    use self::session::*;
+    pub use self::ingress::online::deliver_live_gossip_bytes;
+    pub use self::ingress::online::deliver_live_gossip_bytes_with_root;
+    pub use self::ingress::online::deliver_live_gossip_event;
+    pub use self::ingress::online::deliver_live_gossip_event_with_root;
+    pub use self::ingress::online::publish_live_gossip;
+    pub use self::ingress::proofs::transport_receipt_value;
+    pub use self::ingress::proofs::transport_receipt_value_for_transport;
+    use self::ingress::proofs::*;
+    pub use self::logged::RecordedSessionCommit;
+    pub use self::logged::RecordedSessionOutcome;
+    pub use self::logged::RecordedSessionStore;
+    pub use self::logged::SenderSessionView;
+    use self::logged::*;
+    pub use self::teardown::ClosedRemoteSession;
+    pub use self::teardown::SessionReplayOutcome;
+    pub use self::teardown::close_remote_session;
+    pub use self::teardown::close_remote_session_for_disconnect;
+    pub use self::teardown::close_remote_session_for_stop;
+    pub use self::teardown::replay_delivery_log_for_session;
     pub use self::types::Applied;
     pub use self::types::AssertEnvelopeInput;
     pub use self::types::CapabilityDataspaceRoot;
@@ -92,19 +100,19 @@ pub(crate) mod dataspace {
     pub use self::types::TwoPeerHarness;
     pub use self::types::open_capability_dataspace_root;
     use self::types::*;
-    pub use self::wire::build::EnvelopeBuild;
-    pub use self::wire::build::assert_envelope;
-    pub use self::wire::build::build_envelope;
-    pub use self::wire::build::build_envelope_with_evidence;
-    pub use self::wire::build::outbound_envelope_denial;
-    use self::wire::build::*;
-    pub use self::wire::introduced::IntroducedReferences;
-    pub use self::wire::introduced::references_in_text;
-    pub use self::wire::introduced::references_in_value;
-    pub use self::wire::introduced::semantic_payload_references;
-    use self::wire::introduced::*;
-    use self::wire::parse::*;
-    pub use self::wire::pattern::service_ready_subscription_pattern;
+    pub use self::wire::craft::EnvelopeBuild;
+    pub use self::wire::craft::assert_envelope;
+    pub use self::wire::craft::build_envelope;
+    pub use self::wire::craft::build_envelope_with_evidence;
+    pub use self::wire::craft::outbound_envelope_denial;
+    use self::wire::craft::*;
+    use self::wire::decode::*;
+    pub use self::wire::known::IntroducedReferences;
+    pub use self::wire::known::references_in_text;
+    pub use self::wire::known::references_in_value;
+    pub use self::wire::known::semantic_payload_references;
+    use self::wire::known::*;
+    pub use self::wire::matcher::service_ready_subscription_pattern;
 
     #[cfg(test)]
     mod tests;
@@ -113,4 +121,4 @@ pub(crate) mod dataspace {
     #[path = "recordedtests/mod.rs"]
     mod recorded_session_tests;
 }
-pub use self::dataspace::*;
+pub use self::meshbody::*;

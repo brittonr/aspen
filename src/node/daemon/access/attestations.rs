@@ -29,7 +29,7 @@ pub(in super::super) fn live_ticket_import_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("ticket", vec![crate::codec::string(&input.ticket.ticket_ref)]),
         crate::codec::record("node", vec![crate::codec::string(&input.ticket.node_id)]),
@@ -68,8 +68,8 @@ pub(in super::super) fn live_ticket_import_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::preflight::tuning::live_profile_ref_records(None, None),
-        super::super::preflight::tuning::live_effective_transport_optional_record(None, None),
+        super::super::checks::tuning::live_profile_ref_records(None, None),
+        super::super::checks::tuning::live_effective_transport_optional_record(None, None),
     ]))
 }
 
@@ -82,7 +82,7 @@ pub(in super::super) fn authority_grant_import_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("grant", vec![crate::codec::string(&input.grant.grant_ref)]),
         crate::codec::record("peer", vec![crate::codec::string(&input.grant.peer_id)]),

@@ -60,13 +60,13 @@ pub fn admit_manifest(
     admitted_execution_profiles: &[super::ExecutionProfile],
 ) -> crate::failures::Result<AdmittedManifest> {
     let registry = crate::fabric::build_fabric_port_registry(descriptors)
-        .map_err(|issues| super::readback::validation_error("system-extension fabric registry", &issues))?;
+        .map_err(|issues| super::inspect::validation_error("system-extension fabric registry", &issues))?;
     let manifest = super::admit_system_extension_manifest(input, super::SystemExtensionAdmissionContext {
         registry: &registry,
         tier_admission: &tier.admission,
         admitted_execution_profiles,
     })
-    .map_err(|issues| super::readback::validation_error("system-extension manifest", &issues))?;
+    .map_err(|issues| super::inspect::validation_error("system-extension manifest", &issues))?;
 
     let mut required_port_bindings = Vec::with_capacity(manifest.required_port_requirements.len());
     for requirement in &manifest.required_port_requirements {
@@ -116,48 +116,48 @@ fn system_extension_manifest_value(
 ) -> preserves::IOValue {
     crate::codec::record("system-extension-manifest-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_MANIFEST_SCHEMA),
-        super::readback::field("extension-id", crate::codec::string(&manifest.extension_id)),
-        super::readback::field("service-id", crate::codec::string(&manifest.service_id)),
-        super::readback::field("implementation-ref", crate::codec::string(&manifest.implementation_ref)),
-        super::readback::field(
+        super::inspect::field("extension-id", crate::codec::string(&manifest.extension_id)),
+        super::inspect::field("service-id", crate::codec::string(&manifest.service_id)),
+        super::inspect::field("implementation-ref", crate::codec::string(&manifest.implementation_ref)),
+        super::inspect::field(
             "callbacks",
-            super::readback::strings_value(manifest.callbacks.iter().map(|callback| callback.as_str())),
+            super::inspect::strings_value(manifest.callbacks.iter().map(|callback| callback.as_str())),
         ),
-        super::readback::field(
+        super::inspect::field(
             "required-port-binding-refs",
-            super::readback::strings_value(required_bindings.iter().map(|binding| binding.binding_ref.as_str())),
+            super::inspect::strings_value(required_bindings.iter().map(|binding| binding.binding_ref.as_str())),
         ),
-        super::readback::field(
+        super::inspect::field(
             "optional-port-binding-refs",
-            super::readback::strings_value(optional_bindings.iter().map(|binding| binding.binding_ref.as_str())),
+            super::inspect::strings_value(optional_bindings.iter().map(|binding| binding.binding_ref.as_str())),
         ),
-        super::readback::field(
+        super::inspect::field(
             "capability-refs",
-            super::readback::strings_value(manifest.capability_refs.iter().map(String::as_str)),
+            super::inspect::strings_value(manifest.capability_refs.iter().map(String::as_str)),
         ),
-        super::readback::field(
+        super::inspect::field(
             "policy-refs",
-            super::readback::strings_value(manifest.policy_refs.iter().map(String::as_str)),
+            super::inspect::strings_value(manifest.policy_refs.iter().map(String::as_str)),
         ),
-        super::readback::field(
+        super::inspect::field(
             "provenance-refs",
-            super::readback::strings_value(manifest.provenance_refs.iter().map(String::as_str)),
+            super::inspect::strings_value(manifest.provenance_refs.iter().map(String::as_str)),
         ),
-        super::readback::field("resource-envelope", super::readback::resource_envelope_value(&manifest.resources)),
-        super::readback::field("execution-profile", crate::codec::string(manifest.execution_profile.as_str())),
-        super::readback::field("state-schema", crate::codec::string(&manifest.state_schema)),
-        super::readback::field(
+        super::inspect::field("resource-envelope", super::inspect::resource_envelope_value(&manifest.resources)),
+        super::inspect::field("execution-profile", crate::codec::string(manifest.execution_profile.as_str())),
+        super::inspect::field("state-schema", crate::codec::string(&manifest.state_schema)),
+        super::inspect::field(
             "compatible-state-schemas",
-            super::readback::strings_value(manifest.compatible_state_schemas.iter().map(String::as_str)),
+            super::inspect::strings_value(manifest.compatible_state_schemas.iter().map(String::as_str)),
         ),
-        super::readback::field("evidence-profile-ref", crate::codec::string(&manifest.evidence_profile_ref)),
-        super::readback::field("tier-admission-ref", crate::codec::string(tier_admission_ref)),
-        super::readback::field("initial-generation", crate::codec::u64_value(manifest.initial_generation.get())),
-        super::readback::field(
+        super::inspect::field("evidence-profile-ref", crate::codec::string(&manifest.evidence_profile_ref)),
+        super::inspect::field("tier-admission-ref", crate::codec::string(tier_admission_ref)),
+        super::inspect::field("initial-generation", crate::codec::u64_value(manifest.initial_generation.get())),
+        super::inspect::field(
             "non-claims",
-            super::readback::strings_value(manifest.non_claims.iter().map(|non_claim| non_claim.as_str())),
+            super::inspect::strings_value(manifest.non_claims.iter().map(|non_claim| non_claim.as_str())),
         ),
-        super::readback::checks_value(&[
+        super::inspect::checks_value(&[
             "canonical-system-extension-manifest",
             "system-tier-admitted",
             "ports-exactly-bound",
@@ -199,24 +199,24 @@ pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::fail
     } = input;
     let value = crate::codec::record("system-extension-lifecycle-v2", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_LIFECYCLE_SCHEMA),
-        super::readback::field("manifest-ref", crate::codec::string(manifest_ref)),
-        super::readback::field("extension-id", crate::codec::string(extension_id)),
-        super::readback::field("service-id", crate::codec::string(service_id)),
-        super::readback::field("event", crate::codec::string(event.kind.as_str())),
-        super::readback::field("event-generation", crate::codec::u64_value(event.generation.get())),
-        super::readback::field("previous-generation", crate::codec::u64_value(previous.generation.get())),
-        super::readback::field("next-generation", crate::codec::u64_value(next.generation.get())),
-        super::readback::field("event-incarnation", crate::codec::u64_value(event.incarnation.get())),
-        super::readback::field("previous-incarnation", crate::codec::u64_value(previous.incarnation.get())),
-        super::readback::field("next-incarnation", crate::codec::u64_value(next.incarnation.get())),
-        super::readback::field("previous-phase", crate::codec::string(previous.phase.as_str())),
-        super::readback::field("next-phase", crate::codec::string(next.phase.as_str())),
-        super::readback::field("restart-attempts", crate::codec::u64_value(next.restart_attempts)),
-        super::readback::field("health", crate::codec::string(next.health.as_str())),
-        super::readback::field("checkpoint-ref", super::readback::optional_string(event.checkpoint_ref.as_deref())),
-        super::readback::field("failure-class", super::readback::optional_failure(event.failure_class)),
-        super::readback::field("resource-usage", super::readback::resource_usage_value(usage)),
-        super::readback::checks_value(&[
+        super::inspect::field("manifest-ref", crate::codec::string(manifest_ref)),
+        super::inspect::field("extension-id", crate::codec::string(extension_id)),
+        super::inspect::field("service-id", crate::codec::string(service_id)),
+        super::inspect::field("event", crate::codec::string(event.kind.as_str())),
+        super::inspect::field("event-generation", crate::codec::u64_value(event.generation.get())),
+        super::inspect::field("previous-generation", crate::codec::u64_value(previous.generation.get())),
+        super::inspect::field("next-generation", crate::codec::u64_value(next.generation.get())),
+        super::inspect::field("event-incarnation", crate::codec::u64_value(event.incarnation.get())),
+        super::inspect::field("previous-incarnation", crate::codec::u64_value(previous.incarnation.get())),
+        super::inspect::field("next-incarnation", crate::codec::u64_value(next.incarnation.get())),
+        super::inspect::field("previous-phase", crate::codec::string(previous.phase.as_str())),
+        super::inspect::field("next-phase", crate::codec::string(next.phase.as_str())),
+        super::inspect::field("restart-attempts", crate::codec::u64_value(next.restart_attempts)),
+        super::inspect::field("health", crate::codec::string(next.health.as_str())),
+        super::inspect::field("checkpoint-ref", super::inspect::optional_string(event.checkpoint_ref.as_deref())),
+        super::inspect::field("failure-class", super::inspect::optional_failure(event.failure_class)),
+        super::inspect::field("resource-usage", super::inspect::resource_usage_value(usage)),
+        super::inspect::checks_value(&[
             "generation-fenced",
             "incarnation-fenced",
             "transition-law-validated",

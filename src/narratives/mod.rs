@@ -1,15 +1,17 @@
 mod codec;
-mod execute;
+#[path = "parse.rs"]
+mod decode;
+#[path = "execute.rs"]
+mod invoke;
 mod model;
 mod outcomes;
-mod parse;
 mod runner;
 
 use self::codec::*;
-use self::execute::*;
+pub use self::decode::*;
+use self::invoke::*;
 pub use self::model::*;
 use self::outcomes::*;
-pub use self::parse::*;
 pub use self::runner::*;
 
 #[cfg(test)]

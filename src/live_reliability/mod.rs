@@ -3,20 +3,22 @@
 
 pub mod authority;
 pub mod campaign;
-mod import;
+#[path = "public/mod.rs"]
+mod facade;
+#[path = "import.rs"]
+mod ingest;
 mod model;
-mod public;
 
-pub use self::import::checker;
-pub use self::import::comparison;
-pub use self::import::evidence;
-pub use self::import::evidenceproof;
-pub use self::import::intake;
+pub use self::facade::client;
+pub use self::facade::protocol;
+pub use self::ingest::checker;
+pub use self::ingest::comparison;
+pub use self::ingest::evidence;
+pub use self::ingest::evidenceproof;
+pub use self::ingest::intake;
 pub use self::model::fault;
 pub use self::model::generator;
 pub use self::model::history;
 pub use self::model::profile;
-pub use self::public::client;
-pub use self::public::protocol;
 pub mod readiness;
 pub mod service;

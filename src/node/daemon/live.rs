@@ -1,7 +1,14 @@
+#[path = "live/attestation.rs"]
 pub(super) mod attestation;
+#[path = "live/backoff.rs"]
 pub(super) mod backoff;
+#[path = "live/duplicates.rs"]
 pub(super) mod duplicates;
+#[path = "live/inbound.rs"]
 pub(super) mod inbound;
+#[path = "live/publishing.rs"]
 pub(super) mod publishing;
+#[path = "live/receiving.rs"]
 pub(super) mod receiving;
+#[path = "live/sending.rs"]
 pub(super) mod sending;

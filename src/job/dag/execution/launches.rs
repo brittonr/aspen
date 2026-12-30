@@ -78,13 +78,13 @@ pub fn execution_loopback(input: ExecutionLoopbackInput<'_>) -> super::super::Re
         Err(error) => return missing_target(vetted, &error),
     };
     super::super::bridge::fields::push_check(&mut vetted.checks, "target-job-present", true);
-    let selection = super::super::execution::targeting::SelectionInput {
+    let selection = super::super::launch::targeting::SelectionInput {
         target_registry: input.target_registry,
         request: &vetted.request,
         admission: &vetted.admission,
         dag: &dag,
     };
-    super::super::execution::targeting::check_target_selection(selection, &mut vetted.diagnostics, &mut vetted.checks)?;
+    super::super::launch::targeting::check_target_selection(selection, &mut vetted.diagnostics, &mut vetted.checks)?;
     if has_failed_check(&vetted.checks) {
         return deny_result(vetted, &[NO_STAGE_EXECUTION_ON_DENY]);
     }
@@ -112,13 +112,13 @@ pub fn execution_loopback_with_node_state(
         Err(error) => return missing_target(vetted, &error),
     };
     super::super::bridge::fields::push_check(&mut vetted.checks, "target-job-present", true);
-    let selection = super::super::execution::targeting::SelectionInput {
+    let selection = super::super::launch::targeting::SelectionInput {
         target_registry: &target_registry,
         request: &vetted.request,
         admission: &vetted.admission,
         dag: &dag,
     };
-    super::super::execution::targeting::check_target_selection_with_root(
+    super::super::launch::targeting::check_target_selection_with_root(
         selection,
         &mut vetted.diagnostics,
         &mut vetted.checks,

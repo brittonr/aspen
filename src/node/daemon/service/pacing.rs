@@ -84,7 +84,7 @@ pub(in super::super) enum WaitEnd {
 /// `undelivered` failed delivery on the last tick and do not count as new work.
 // r[impl molten.node.control_service_pacing]
 pub(in super::super) fn wait_for_work(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
     deadline_ms: u64,
     undelivered: &[String],
 ) -> crate::failures::Result<WaitEnd> {
@@ -92,7 +92,7 @@ pub(in super::super) fn wait_for_work(
         if stop_marker_present(input)? {
             return Ok(WaitEnd::Stop);
         }
-        if super::super::service::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
+        if super::super::ops::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
             return Ok(WaitEnd::Work);
         }
         let remaining_ms = deadline_ms.saturating_sub(input.wait.now_ms());
@@ -105,7 +105,7 @@ pub(in super::super) fn wait_for_work(
 }
 
 pub(in super::super) fn stop_marker_present(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
 ) -> crate::failures::Result<bool> {
     marker_present(input.state_root, input.stop_marker)
 }

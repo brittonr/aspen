@@ -2,7 +2,7 @@
 //! [`super::FederatedDataspaceShell`].
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use super::wire_reconcile::*;
+use super::align::*;
 
 /// Hard frame size ceiling for federated dataspace gossip and anti-entropy messages.
 pub const MAX_FEDERATED_FRAME_BYTES: usize = 32_768;

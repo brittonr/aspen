@@ -8,7 +8,7 @@ pub(in super::super) fn validate_native_preflight(
             actor.id
         )));
     }
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "native-local-executor")
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "native-local-executor")
 }
 
 pub(in super::super) fn validate_steel_preflight(
@@ -16,12 +16,9 @@ pub(in super::super) fn validate_steel_preflight(
     preflight: &super::super::model::observed::ExecutorPreflightEvidence,
     config: &super::super::model::SteelExecutorConfig,
 ) -> crate::failures::Result<()> {
-    super::super::preflight::clearance::require_executor_preflight_check(
-        &preflight.checks,
-        "steel-source-ref-binding",
-    )?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "steel-callable-review")?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "steel-hostcall-contract")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "steel-source-ref-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "steel-callable-review")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "steel-hostcall-contract")?;
     let source_ref = super::super::executors::sources::steel_source_ref(config)?;
     if preflight.artifact_ref.as_deref() != Some(source_ref.as_str()) {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -61,14 +58,11 @@ pub(in super::super) fn validate_wasm_preflight(
     preflight: &super::super::model::observed::ExecutorPreflightEvidence,
     config: &super::super::model::WasmExecutorConfig,
 ) -> crate::failures::Result<()> {
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "wasm-module-ref-binding")?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "wasmparser-inspection")?;
-    super::super::preflight::clearance::require_executor_preflight_check(
-        &preflight.checks,
-        "wasm-deny-by-default-wasi",
-    )?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "wasm-hostcall-contract")?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "wit-interface-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "wasm-module-ref-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "wasmparser-inspection")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "wasm-deny-by-default-wasi")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "wasm-hostcall-contract")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "wit-interface-binding")?;
     let module_ref = super::super::executors::introspect::wasm_module_ref(config)?;
     if preflight.artifact_ref.as_deref() != Some(module_ref.as_str()) {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -114,18 +108,12 @@ pub(in super::super) fn validate_adapter_preflight(
     preflight: &super::super::model::observed::ExecutorPreflightEvidence,
     config: &super::super::model::AdapterExecutorConfig,
 ) -> crate::failures::Result<()> {
-    super::super::preflight::clearance::require_executor_preflight_check(
-        &preflight.checks,
-        "adapter-manifest-binding",
-    )?;
-    super::super::preflight::clearance::require_executor_preflight_check(
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "adapter-manifest-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(
         &preflight.checks,
         "adapter-permission-binding",
     )?;
-    super::super::preflight::clearance::require_executor_preflight_check(
-        &preflight.checks,
-        "adapter-transcript-replay",
-    )?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "adapter-transcript-replay")?;
     let manifest_ref = super::super::executors::sources::adapter_manifest_ref(config)?;
     if preflight.artifact_ref.as_deref() != Some(manifest_ref.as_str()) {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -147,12 +135,9 @@ pub(in super::super) fn validate_remote_preflight(
     preflight: &super::super::model::observed::ExecutorPreflightEvidence,
     config: &super::super::model::RemoteProxyExecutorConfig,
 ) -> crate::failures::Result<()> {
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "remote-peer-binding")?;
-    super::super::preflight::clearance::require_executor_preflight_check(&preflight.checks, "remote-contract-binding")?;
-    super::super::preflight::clearance::require_executor_preflight_check(
-        &preflight.checks,
-        "remote-transcript-replay",
-    )?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "remote-peer-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "remote-contract-binding")?;
+    super::super::vetting::clearance::require_executor_preflight_check(&preflight.checks, "remote-transcript-replay")?;
     let endpoint_ref = super::super::executors::sources::remote_proxy_endpoint_ref(config)?;
     if preflight.artifact_ref.as_deref() != Some(endpoint_ref.as_str()) {
         return Err(crate::failures::Failure::invalid_harness(format!(

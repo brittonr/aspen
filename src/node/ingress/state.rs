@@ -81,14 +81,14 @@ pub(super) fn decide(
 pub(super) fn denied(
     decision: PublicationDecision,
     diagnostic: impl Into<String>,
-) -> super::super::preflight::delivery::EnqueueOutcome {
-    super::super::preflight::delivery::EnqueueOutcome {
+) -> super::super::checks::delivery::EnqueueOutcome {
+    super::super::checks::delivery::EnqueueOutcome {
         phase: match decision {
             PublicationDecision::Conflict => "publication-conflict",
             PublicationDecision::OutcomeUnknown => "outcome-unknown",
             _ => "duplicate-or-deny",
         },
         diagnostics: vec![diagnostic.into()],
-        ..super::super::preflight::delivery::EnqueueOutcome::default()
+        ..super::super::checks::delivery::EnqueueOutcome::default()
     }
 }

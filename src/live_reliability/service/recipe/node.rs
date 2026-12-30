@@ -7,7 +7,7 @@ pub(super) fn configuration(
 ) -> crate::failures::Result<super::super::setup::decoder::Configuration> {
     let transport = super::network::configuration(input, node, mechanisms, endpoints)?;
     let replica = replica(input, node, group, mechanisms)?;
-    let admission = super::super::host::runtime::HostAdmission {
+    let admission = super::super::runner::runtime::HostAdmission {
         run_id: input.run_id.clone(),
         endpoint: node.endpoint,
         // Simultaneously served public connections; later connections wait in the listen backlog.
@@ -20,7 +20,7 @@ pub(super) fn configuration(
         .iter()
         .filter(|peer| peer.node_id != node.node_id)
         .map(|peer| {
-            (peer.node_id.clone(), super::super::host::leader::PeerProbe {
+            (peer.node_id.clone(), super::super::runner::leader::PeerProbe {
                 public_key: peer.probe_public_key.clone(),
                 source_binding_ref: peer.source_binding_ref.clone(),
                 transport_session_ref: peer.transport_session_ref.clone(),

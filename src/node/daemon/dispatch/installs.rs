@@ -22,15 +22,13 @@ fn finish_install_dispatch(
     subreceipt_refs: &[String],
     diagnostics: &[String],
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    super::super::dispatch::gating::finalize_operation_dispatch(
-        &super::super::dispatch::gating::OperationFinalizeInput {
-            state_root,
-            request,
-            startup_receipt_ref,
-            subreceipt_refs,
-            diagnostics,
-        },
-    )
+    super::super::route::gating::finalize_operation_dispatch(&super::super::route::gating::OperationFinalizeInput {
+        state_root,
+        request,
+        startup_receipt_ref,
+        subreceipt_refs,
+        diagnostics,
+    })
 }
 
 fn install_refs(
@@ -40,7 +38,7 @@ fn install_refs(
 ) -> crate::failures::Result<InstallRefs> {
     let schema_refs = match request.target_ref.as_ref() {
         Some(target_ref) => vec![target_ref.clone()],
-        None => vec![super::super::state::storage::local_ref(
+        None => vec![super::super::store::storage::local_ref(
             "node-control-install-schema",
             &request.request_ref,
         )?],
@@ -93,14 +91,14 @@ fn finish_install(
             }
         };
     let install_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::state::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
+        &super::super::store::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
         &install.receipt_value,
     )?;
-    super::super::state::storage::import_artifact(input.state_root, &install.receipt_value)?;
+    super::super::store::storage::import_artifact(input.state_root, &install.receipt_value)?;
     if install.decision == "pass" {
-        super::super::state::storage::import_artifact(input.state_root, &install.artifact.value)?;
+        super::super::store::storage::import_artifact(input.state_root, &install.artifact.value)?;
     } else if install.missing_dependencies.is_empty() {
         diagnostics.push("node control artifact install denied".to_string());
     } else {
@@ -115,8 +113,8 @@ pub(in super::super) fn dispatch_install_request(
     state_root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
-    let startup = super::super::state::leases::current_startup_receipt(state_root)?;
-    let mut diagnostics = super::super::dispatch::gating::side_effect_preflight_diagnostics(request);
+    let startup = super::super::store::leases::current_startup_receipt(state_root)?;
+    let mut diagnostics = super::super::route::gating::side_effect_preflight_diagnostics(request);
     let Some(payload_ref) = request.payload_ref.as_deref() else {
         diagnostics.push("node control install requires payload ref".to_string());
         return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
@@ -124,15 +122,15 @@ pub(in super::super) fn dispatch_install_request(
     if !diagnostics.is_empty() {
         return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
     }
-    let payload_value = match super::super::state::storage::read_ledger_artifact(state_root, payload_ref) {
+    let payload_value = match super::super::store::storage::read_ledger_artifact(state_root, payload_ref) {
         Ok(value) => value,
         Err(error) => {
             diagnostics.push(format!("node control install payload not found in node ledger: {error}"));
             return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
         }
     };
-    let provenance = super::super::dispatch::handlers::evaluate_control_provenance(
-        &super::super::dispatch::handlers::ControlProvenanceInput {
+    let provenance = super::super::route::handlers::evaluate_control_provenance(
+        &super::super::route::handlers::ControlProvenanceInput {
             state_root,
             request,
             artifact_ref: payload_ref,

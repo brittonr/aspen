@@ -246,7 +246,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                 }
                 self.state.health = outcome.health;
                 let receipt =
-                    super::canonical::receipts::callback_receipt(super::canonical::manifest::CallbackReceiptInput {
+                    super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
                         manifest_ref: self.admitted.manifest_ref(),
                         extension_id: &self.admitted.manifest().extension_id,
                         service_id: &self.admitted.manifest().service_id,

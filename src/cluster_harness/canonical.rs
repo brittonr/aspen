@@ -1,5 +1,6 @@
 mod builders;
-mod parent;
+#[path = "canonical/parent.rs"]
+mod host;
 
 pub use self::builders::*;
-pub use self::parent::*;
+pub use self::host::*;

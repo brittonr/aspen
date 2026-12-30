@@ -16,9 +16,8 @@ pub fn verify_control_live_workflow_bundle(
                 super::super::access::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
             let receipt_value_refs = bundle.receipt_values.iter().collect::<Vec<_>>();
             let mut diagnostics = live_workflow_bundle_expected_diagnostics(&expected, &ticket, &admission, &authority);
-            diagnostics.extend(super::super::workflow::exporting::live_workflow_bundle_receipt_diagnostics(
-                &receipt_value_refs,
-            ));
+            diagnostics
+                .extend(super::super::flows::exporting::live_workflow_bundle_receipt_diagnostics(&receipt_value_refs));
             (
                 Some(bundle.ticket_ref),
                 Some(bundle.peer_admission_ref),
@@ -127,33 +126,33 @@ pub(in super::super) fn validate_live_workflow_bundle_verify_input(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
 ) -> crate::failures::Result<()> {
     if let Some(node) = input.expected_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::state::storage::validate_node_id(topic)?;
+        super::super::store::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     if let Some(peer) = input.expected_peer {
-        super::super::state::storage::validate_node_id(peer)?;
+        super::super::store::storage::validate_node_id(peer)?;
     }
     for operation in input.expected_operations {
-        super::super::state::storage::validate_node_id(operation)?;
+        super::super::store::storage::validate_node_id(operation)?;
     }
     if let Some(scope) = input.expected_target_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     if let Some(scope) = input.expected_resource_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     Ok(())
 }
 
 pub(in super::super) fn live_workflow_bundle_expected_input_from_verify<'a>(
     input: &'a super::super::vocabulary::bundling::ControlLiveWorkflowBundleVerifyInput<'a>,
-) -> super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a> {
-    super::super::protocol::intake::LiveWorkflowBundleExpectedInput {
+) -> super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a> {
+    super::super::wire::intake::LiveWorkflowBundleExpectedInput {
         expected_node: input.expected_node,
         expected_topic: input.expected_topic,
         expected_endpoint: input.expected_endpoint,
@@ -184,13 +183,13 @@ fn live_workflow_bundle_verify_input_from_gate<'a>(
 }
 
 pub(in super::super) fn live_workflow_bundle_expected_diagnostics(
-    input: &super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'_>,
+    input: &super::super::wire::intake::LiveWorkflowBundleExpectedInput<'_>,
     ticket: &super::super::access::entitlements::ControlLiveTicket,
     admission: &super::super::access::entitlements::ControlLivePeerAdmission,
     authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
     let mut diagnostics =
-        super::super::workflow::exporting::live_workflow_bundle_binding_diagnostics(ticket, admission, authority);
+        super::super::flows::exporting::live_workflow_bundle_binding_diagnostics(ticket, admission, authority);
     diagnostics.extend(super::super::access::scoping::live_ticket_expected_diagnostics(input, ticket, admission));
     diagnostics.extend(super::super::access::scoping::authority_grant_expected_diagnostics(input, authority));
     diagnostics

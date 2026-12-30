@@ -19,14 +19,14 @@ pub(super) fn validate_nptb_and_nld1_entries(
     if nptb_slice.get(0..8) != Some(super::super::types::NPTB_V1_MAGIC.as_slice()) {
         return Err(super::invalid("npkg v3 NPTB proof table missing NPTB\\x01\\x00\\x00\\x00 magic"));
     }
-    let nptb_entry_count = super::super::validate::read_u32_le(nptb_slice, 8, "npkg v3 nptb_entry_count")?;
+    let nptb_entry_count = super::super::verify::read_u32_le(nptb_slice, 8, "npkg v3 nptb_entry_count")?;
     if nptb_entry_count != ext.proof_entry_count {
         return Err(super::invalid(format!(
             "npkg v3 nptb_entry_count {nptb_entry_count} mismatches extended header proof_entry_count {}",
             ext.proof_entry_count
         )));
     }
-    let nptb_reserved = super::super::validate::read_u32_le(nptb_slice, 12, "npkg v3 nptb_reserved")?;
+    let nptb_reserved = super::super::verify::read_u32_le(nptb_slice, 12, "npkg v3 nptb_reserved")?;
     if nptb_reserved != 0 {
         return Err(super::invalid(format!("npkg v3 nptb_reserved must be 0, got {nptb_reserved}")));
     }
@@ -81,17 +81,17 @@ fn validate_single_nld1_entry(
     dir_end: u64,
     proof_table_len: u64,
 ) -> crate::failures::Result<(u64, u64)> {
-    let expected_proof_blake3 = super::super::validate::read_bytes32(entry, 128, "npkg v3 nld1_b3")?;
-    let nld1_off = super::super::validate::read_u64_le(entry, 160, "npkg v3 nld1_off")?;
-    let nld1_len = super::super::validate::read_u64_le(entry, 168, "npkg v3 nld1_len")?;
-    let entry_depth = super::super::validate::read_u32_le(entry, 184, "npkg v3 entry verification_depth")?;
+    let expected_proof_blake3 = super::super::verify::read_bytes32(entry, 128, "npkg v3 nld1_b3")?;
+    let nld1_off = super::super::verify::read_u64_le(entry, 160, "npkg v3 nld1_off")?;
+    let nld1_len = super::super::verify::read_u64_le(entry, 168, "npkg v3 nld1_len")?;
+    let entry_depth = super::super::verify::read_u32_le(entry, 184, "npkg v3 entry verification_depth")?;
     if entry_depth != super::super::types::NPKG_V3_VERIFICATION_DEPTH {
         return Err(super::invalid(format!(
             "npkg v3 entry verification_depth {entry_depth} must equal {}",
             super::super::types::NPKG_V3_VERIFICATION_DEPTH
         )));
     }
-    let entry_reserved = super::super::validate::read_u32_le(entry, 188, "npkg v3 entry_reserved")?;
+    let entry_reserved = super::super::verify::read_u32_le(entry, 188, "npkg v3 entry_reserved")?;
     if entry_reserved != 0 {
         return Err(super::invalid(format!("npkg v3 entry_reserved must be 0, got {entry_reserved}")));
     }
@@ -124,25 +124,25 @@ fn validate_nld1_blob(nld1_slice: &[u8], expected_proof_blake3: &[u8; 32]) -> cr
     if nld1_slice.get(0..4) != Some(super::super::types::NLD1_MAGIC.as_slice()) {
         return Err(super::invalid("npkg v3 NLD1 proof blob missing NLD1 magic"));
     }
-    let nld1_version = super::super::validate::read_u16_le(nld1_slice, 4, "npkg v3 NLD1 version")?;
+    let nld1_version = super::super::verify::read_u16_le(nld1_slice, 4, "npkg v3 NLD1 version")?;
     if nld1_version != super::super::types::NLD1_VERSION_V1 {
         return Err(super::invalid(format!(
             "unsupported npkg v3 NLD1 version {nld1_version}: expected {}",
             super::super::types::NLD1_VERSION_V1
         )));
     }
-    let nld1_flags = super::super::validate::read_u16_le(nld1_slice, 6, "npkg v3 NLD1 flags")?;
+    let nld1_flags = super::super::verify::read_u16_le(nld1_slice, 6, "npkg v3 NLD1 flags")?;
     if nld1_flags != 0 {
         return Err(super::invalid(format!("npkg v3 NLD1 flags must be 0, got {nld1_flags}")));
     }
-    let delta_decl_count = super::super::validate::read_u32_le(nld1_slice, 44, "npkg v3 NLD1 delta_decl_count")?;
+    let delta_decl_count = super::super::verify::read_u32_le(nld1_slice, 44, "npkg v3 NLD1 delta_decl_count")?;
     if delta_decl_count == 0 {
         return Err(super::invalid("npkg v3 NLD1 proof entry declares zero delta declarations"));
     }
     let header_prefix = nld1_slice
         .get(0..super::super::types::NLD1_HEADER_PREFIX_BYTES)
         .ok_or_else(|| super::invalid("npkg v3 NLD1 header prefix truncated"))?;
-    let claimed_internal_digest = super::super::validate::read_bytes32(
+    let claimed_internal_digest = super::super::verify::read_bytes32(
         nld1_slice,
         super::super::types::NLD1_HEADER_PREFIX_BYTES,
         "npkg v3 NLD1 header digest",

@@ -162,9 +162,9 @@ fn duplicate_request_with_conflicting_archive_fails_closed() {
     )
     .expect("dispatch status");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &state_root,
-        &super::super::super::state::paths::control_outbox_request_path(&status_request.request_ref)
+        &super::super::super::store::paths::control_outbox_request_path(&status_request.request_ref)
             .expect("outbox request path"),
         &crate::codec::record("tampered-node-control-request", vec![crate::codec::string("conflict")]),
     )

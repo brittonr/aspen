@@ -52,7 +52,7 @@ impl ManualWait {
     }
 }
 
-impl super::super::super::service::pacing::ServiceWaitPort for ManualWait {
+impl super::super::super::ops::pacing::ServiceWaitPort for ManualWait {
     fn now_ms(&self) -> u64 {
         self.now_ms.get()
     }
@@ -76,7 +76,7 @@ pub(in super::super) fn serve_paced(
     input: &super::super::super::vocabulary::requests::ControlServeInput<'_>,
     clock: &ManualWait,
 ) -> crate::failures::Result<super::super::super::vocabulary::outcomes::ControlServe> {
-    super::super::super::service::serving::serve_control_with_wait(input, clock)
+    super::super::super::ops::serving::serve_control_with_wait(input, clock)
 }
 
 /// An idle-service input with no supervisor policy.

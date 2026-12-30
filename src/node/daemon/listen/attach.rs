@@ -75,12 +75,12 @@ pub async fn bind_control_live_listener<'a>(
     input: &super::super::vocabulary::requests::ControlLiveServeInput<'a>,
 ) -> crate::failures::Result<BoundControlLiveListener<'a>> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::state::storage::validate_node_id(input.topic)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_node_id(input.topic)?;
     super::super::records::guards::validate_listener_event_limit(input.max_events)?;
     super::super::records::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    super::super::store::storage::ensure_state_layout(&state_root)?;
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;

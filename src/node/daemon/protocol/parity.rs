@@ -29,7 +29,7 @@ fn test_ref(label: &str) -> String {
 fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
     let (bundle, gate, apply, reconcile, ack) =
         (archived!("bundle"), archived!("gate"), archived!("apply"), archived!("reconcile"), archived!("ack"));
-    let replayed = super::protocol::handshake::gate_control_live_workflow_protocol(
+    let replayed = super::wire::handshake::gate_control_live_workflow_protocol(
         &super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &bundle,
             receipt_value: &gate,
@@ -51,7 +51,7 @@ fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]
 #[test]
 fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
-    let manifest = super::protocol::transcript::live_workflow_protocol_manifest_value().expect("live manifest");
+    let manifest = super::wire::transcript::live_workflow_protocol_manifest_value().expect("live manifest");
     assert_eq!(
         molten_preserves_core::build::canonical_hash(&manifest),
         "blake3:f1fdb95640734c8c0c8b8bb72031a52ff530838831f759a7e668db5b773fe992"

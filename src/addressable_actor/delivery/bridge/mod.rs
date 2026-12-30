@@ -1,7 +1,8 @@
 use super::*;
 
 mod commit;
+#[path = "status.rs"]
+mod health;
 mod lifecycle;
-mod status;
 
-pub(super) use self::status::*;
+pub(super) use self::health::*;

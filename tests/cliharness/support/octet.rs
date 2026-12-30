@@ -1,4 +1,4 @@
-use super::command::*;
+use super::runner::*;
 
 pub(crate) fn write_octet_artifacts(dir: &std::path::Path) -> CliResult<()> {
     write_octet_artifacts_with(dir, OCTET_WARNING_STATUS, OCTET_WARNING_SUMMARY)

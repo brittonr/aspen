@@ -41,10 +41,10 @@ fn observe_queue(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
 ) -> crate::failures::Result<QueuePublication> {
-    let path = super::super::state::paths::queue_receipt_path(&request.request_ref)?;
-    let location_ref = super::super::state::storage::local_ref(
+    let path = super::super::store::paths::queue_receipt_path(&request.request_ref)?;
+    let location_ref = super::super::store::storage::local_ref(
         "node-control-inbox-path",
-        &super::super::state::paths::control_inbox_path(&request.request_ref)?.display(),
+        &super::super::store::paths::control_inbox_path(&request.request_ref)?.display(),
     )?;
     let prior = observations::read_optional(root, &path)?;
     if let Some(value) = &prior {
@@ -98,10 +98,10 @@ fn write_queue(
             value
         }
     };
-    let queue_receipt_ref = super::super::state::storage::import_artifact(root, &receipt_value)?;
+    let queue_receipt_ref = super::super::store::storage::import_artifact(root, &receipt_value)?;
     Ok(ControlSubmit {
         request_ref: request.request_ref.clone(),
-        inbox_entry: super::super::state::paths::control_inbox_entry_name(&request.request_ref),
+        inbox_entry: super::super::store::paths::control_inbox_entry_name(&request.request_ref),
         queue_receipt_ref,
         queue_receipt_value: receipt_value,
     })
@@ -112,11 +112,11 @@ pub(super) fn publish_request(
     request: &crate::kernel::ControlRequest,
     store: &mut crate::dedupe::PublicationStore<'_>,
 ) -> crate::failures::Result<Publication> {
-    let inbox_path = super::super::state::paths::control_inbox_path(&request.request_ref)?;
+    let inbox_path = super::super::store::paths::control_inbox_path(&request.request_ref)?;
     let has_inbox = observe_inbox(root, request, &inbox_path)?;
     let queue = observe_queue(root, request)?;
     let result: crate::failures::Result<Publication> = (|| {
-        super::super::state::storage::import_artifact(root, &request.value)?;
+        super::super::store::storage::import_artifact(root, &request.value)?;
         if !has_inbox {
             write_new(root, &inbox_path, &request.value)?;
         }
@@ -151,5 +151,5 @@ pub(super) fn observe_dispatch(
         },
     )?;
     // A new observation references the immutable result. It is not an original enqueue receipt.
-    super::super::state::storage::import_artifact(root, &value)
+    super::super::store::storage::import_artifact(root, &value)
 }

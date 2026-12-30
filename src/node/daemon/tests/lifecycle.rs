@@ -1,7 +1,14 @@
+#[path = "lifecycle/enqueue.rs"]
 pub(super) mod enqueue;
+#[path = "lifecycle/looping.rs"]
 pub(super) mod looping;
+#[path = "lifecycle/mailbox.rs"]
 pub(super) mod mailbox;
+#[path = "lifecycle/origins.rs"]
 pub(super) mod origins;
+#[path = "lifecycle/powercuts.rs"]
 pub(super) mod powercuts;
+#[path = "lifecycle/rebuilds.rs"]
 pub(super) mod rebuilds;
+#[path = "lifecycle/startup.rs"]
 pub(super) mod startup;

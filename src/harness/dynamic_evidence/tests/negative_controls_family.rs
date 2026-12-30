@@ -11,7 +11,7 @@ type LatticeInput = crate::testbed::dynamic_evidence::preflight::LatticePromotio
 type LatticeStage = crate::testbed::dynamic_evidence::preflight::LatticeStageOutcome;
 
 fn build_artifact(family: RowId, decl: &Decl, binding: &str) -> (RowArtifact, Files) {
-    super::run_fixtures::build_family_artifact(family, decl, binding)
+    super::samples::build_family_artifact(family, decl, binding)
 }
 
 fn verify_row(
@@ -89,7 +89,7 @@ fn control_04_same_physical_host_or_guest_sig_only_denied_for_cross_host() {
         Err(Issue::PlacementSamePhysicalHost)
     );
 
-    let (input, mut run_files) = super::run_fixtures::build_dynamic_run(
+    let (input, mut run_files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-partition-recovery",
         "run-same-host",
@@ -177,7 +177,7 @@ fn control_09_loopback_path_or_mismatched_binding_ref_is_denied() {
         verify_row(RowId::DurableRestartCrossHost, &valid_art, (&decl, &other_binding), &files),
         Err(Issue::BindingRef)
     );
-    let (input, run_files) = super::run_fixtures::build_dynamic_run(
+    let (input, run_files) = super::samples::build_dynamic_run(
         &decl,
         "dynamic-partition-recovery",
         "run-bind",

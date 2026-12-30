@@ -7,7 +7,7 @@
 // r[verify molten.remote_dataspace.live_federated_mesh_sync]
 
 use super::super::*;
-use super::harness::*;
+use super::rig::*;
 
 type TestResult<T> = core::result::Result<T, String>;
 

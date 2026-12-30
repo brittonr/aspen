@@ -3,7 +3,7 @@
 // r[verify molten.remote_dataspace.live_federated_mesh_sync]
 
 use super::super::*;
-use super::harness::*;
+use super::rig::*;
 
 #[test]
 fn live_record_pattern_sync_atomic_per_facet_retraction_and_reconnect_before_expiry() {

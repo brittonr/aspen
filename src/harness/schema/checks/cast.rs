@@ -133,7 +133,7 @@ fn decision_participants(event: &preserves::IOValue) -> crate::failures::Result<
     if event.collect_simple_record("admission-decision-v1", None).is_none() {
         return Ok(None);
     }
-    let decision = super::super::checks::vetting::parse_admission_decision_event(event)?;
+    let decision = super::super::audit::vetting::parse_admission_decision_event(event)?;
     let mut actors = vec![decision.request.actor];
     if matches!(&decision.request.action, crate::engine::AdmissionAction::Send)
         && let Some(target) = decision.request.target
@@ -159,7 +159,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
                 "hostcall-request arity must be 9, 11, or 15, got {arity}"
             )));
         }
-        let parsed_request = super::super::checks::vetting::parse_admission_request(&request[4])?;
+        let parsed_request = super::super::audit::vetting::parse_admission_request(&request[4])?;
         let mut actors = vec![parsed_request.actor];
         if matches!(&parsed_request.action, crate::engine::AdmissionAction::Send)
             && let Some(target) = parsed_request.target

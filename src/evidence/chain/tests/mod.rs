@@ -135,13 +135,14 @@ fn chain_verify_receipt_value_with_policy(input: &ChainVerifyReceiptPolicyValueI
     super::chain_verify_receipt_value_with_policy(input).expect("chain verify receipt value")
 }
 
-mod ledger;
+#[path = "ledger/mod.rs"]
+mod journal;
 mod support;
 
-use self::ledger::checkpoints::*;
-use self::ledger::delete::*;
-use self::ledger::diagnostics::*;
-use self::ledger::fixtures::*;
+use self::journal::checkpoints::*;
+use self::journal::diagnostics::*;
+use self::journal::fixtures::*;
+use self::journal::remove::*;
 use self::support::*;
 
 mod parity;

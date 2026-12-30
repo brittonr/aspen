@@ -4,9 +4,9 @@
 pub(in super::super) const STOP_MARKER_OBSERVED: &str = "node control service stop marker observed";
 
 pub(in super::super) fn run_service_ticks(
-    input: super::super::service::serving::ServiceTickInput<'_>,
-) -> crate::failures::Result<super::super::service::serving::ServiceRunParts> {
-    let mut run = super::super::service::serving::ServiceRunParts {
+    input: super::super::ops::serving::ServiceTickInput<'_>,
+) -> crate::failures::Result<super::super::ops::serving::ServiceRunParts> {
+    let mut run = super::super::ops::serving::ServiceRunParts {
         heartbeat_receipt_refs: Vec::with_capacity(input.tick_capacity),
         ingress_receipt_refs: Vec::with_capacity(input.event_capacity),
         loop_receipt_refs: Vec::with_capacity(input.tick_capacity),
@@ -41,7 +41,7 @@ pub(in super::super) fn run_service_ticks(
     Ok(run)
 }
 
-fn work_count(run: &super::super::service::serving::ServiceRunParts) -> usize {
+fn work_count(run: &super::super::ops::serving::ServiceRunParts) -> usize {
     run.ingress_receipt_refs.len().saturating_add(run.processed_request_refs.len())
 }
 
@@ -49,10 +49,10 @@ fn work_count(run: &super::super::service::serving::ServiceRunParts) -> usize {
 // r[impl molten.node.control_service_pacing]
 // r[impl molten.node.nixos_service_lifecycle]
 fn note_stop_marker(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
 ) -> bool {
-    match super::super::service::pacing::stop_marker_present(input) {
+    match super::super::ops::pacing::stop_marker_present(input) {
         Ok(true) => {
             note_stop(run);
             true
@@ -65,7 +65,7 @@ fn note_stop_marker(
     }
 }
 
-fn note_stop(run: &mut super::super::service::serving::ServiceRunParts) {
+fn note_stop(run: &mut super::super::ops::serving::ServiceRunParts) {
     run.has_stopped = true;
     run.diagnostics.push(STOP_MARKER_OBSERVED.to_string());
 }
@@ -75,8 +75,8 @@ fn note_stop(run: &mut super::super::service::serving::ServiceRunParts) {
 /// run ends.
 // r[impl molten.node.control_service_pacing]
 fn pace_after_tick(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
     started_ms: u64,
     work_before: usize,
 ) -> bool {
@@ -84,12 +84,12 @@ fn pace_after_tick(
         return false;
     }
     let deadline_ms = started_ms.saturating_add(input.tick_interval_ms);
-    match super::super::service::pacing::wait_for_work(input, deadline_ms, &run.undelivered_ingress_refs) {
-        Ok(super::super::service::pacing::WaitEnd::Stop) => {
+    match super::super::ops::pacing::wait_for_work(input, deadline_ms, &run.undelivered_ingress_refs) {
+        Ok(super::super::ops::pacing::WaitEnd::Stop) => {
             note_stop(run);
             true
         }
-        Ok(super::super::service::pacing::WaitEnd::Work | super::super::service::pacing::WaitEnd::Deadline) => false,
+        Ok(super::super::ops::pacing::WaitEnd::Work | super::super::ops::pacing::WaitEnd::Deadline) => false,
         Err(error) => {
             run.diagnostics.push(format!("node control service idle wait failed: {error}"));
             true
@@ -98,8 +98,8 @@ fn pace_after_tick(
 }
 
 fn run_service_tick(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
     tick: u64,
 ) -> crate::failures::Result<bool> {
     write_service_heartbeat(input, run, tick)?;
@@ -110,8 +110,8 @@ fn run_service_tick(
 }
 
 fn write_service_heartbeat(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
     tick: u64,
 ) -> crate::failures::Result<()> {
     let heartbeat_value = super::super::stamping::services::service_heartbeat_receipt_value(
@@ -126,19 +126,19 @@ fn write_service_heartbeat(
         },
     )?;
     let heartbeat_ref = crate::codec::canonical_hash(&heartbeat_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::state::paths::control_service_heartbeat_path(&heartbeat_ref)?,
+        &super::super::store::paths::control_service_heartbeat_path(&heartbeat_ref)?,
         &heartbeat_value,
     )?;
-    super::super::state::storage::import_artifact(input.state_root, &heartbeat_value)?;
+    super::super::store::storage::import_artifact(input.state_root, &heartbeat_value)?;
     run.heartbeat_receipt_refs.push(heartbeat_ref);
     Ok(())
 }
 
 fn deliver_service_ingress(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
 ) -> crate::failures::Result<bool> {
     let envelope_refs = match pending_ingress_envelope_refs(input.state_root, input.topic) {
         Ok(envelope_refs) => envelope_refs,
@@ -149,7 +149,7 @@ fn deliver_service_ingress(
     };
     let mut undelivered = Vec::with_capacity(envelope_refs.len());
     for envelope_ref in envelope_refs {
-        let delivered = match super::super::preflight::delivery::deliver_control_ingress_with_root(
+        let delivered = match super::super::checks::delivery::deliver_control_ingress_with_root(
             input.state_root,
             input.topic,
             &envelope_ref,
@@ -166,7 +166,7 @@ fn deliver_service_ingress(
                 continue;
             }
         };
-        let receipt = super::super::service::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
+        let receipt = super::super::ops::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
         if receipt != "pass" {
             run.diagnostics
                 .push(format!("node control service ingress {} decision {}", delivered.envelope_ref, receipt));
@@ -179,12 +179,12 @@ fn deliver_service_ingress(
 }
 
 fn process_service_loop(
-    input: &super::super::service::serving::ServiceTickInput<'_>,
-    run: &mut super::super::service::serving::ServiceRunParts,
+    input: &super::super::ops::serving::ServiceTickInput<'_>,
+    run: &mut super::super::ops::serving::ServiceRunParts,
 ) -> crate::failures::Result<bool> {
     let lock_path = crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?;
     if !input.state_root.try_exists(&lock_path)? {
-        super::super::state::tracking::note_service_shutdown_observation(input, run);
+        super::super::store::tracking::note_service_shutdown_observation(input, run);
         return Ok(true);
     }
     let loop_run = match super::super::lifecycle::submission::run_control_loop_with_root(
@@ -211,7 +211,7 @@ fn process_service_loop(
         return Ok(true);
     }
     if !input.state_root.try_exists(&lock_path)? {
-        super::super::state::tracking::note_service_shutdown_observation(input, run);
+        super::super::store::tracking::note_service_shutdown_observation(input, run);
         return Ok(true);
     }
     Ok(false)
@@ -233,13 +233,13 @@ fn pending_ingress_envelope_refs(
             continue;
         }
         let bytes = topic.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let value = super::super::state::storage::decode_preserves(
+        let value = super::super::store::storage::decode_preserves(
             &format_args!("{}/{topic_name}/{}", super::super::vocabulary::settings::CONTROL_INGRESS_DIR, entry.name),
             bytes,
         )?;
-        let envelope = super::super::preflight::delivery::parse_control_ingress_envelope(&value)?;
+        let envelope = super::super::checks::delivery::parse_control_ingress_envelope(&value)?;
         if !state_root
-            .try_exists(&super::super::state::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?)?
+            .try_exists(&super::super::store::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?)?
         {
             envelope_refs.push(envelope.envelope_ref);
         }
@@ -260,5 +260,5 @@ pub(in super::super) fn has_pending_service_work(
     {
         return Ok(true);
     }
-    super::super::state::leases::next_pending_control_request(state_root).map(|pending| pending.is_some())
+    super::super::store::leases::next_pending_control_request(state_root).map(|pending| pending.is_some())
 }

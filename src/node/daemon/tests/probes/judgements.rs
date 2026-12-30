@@ -5,9 +5,9 @@ fn denied_case_refs(
     case: &super::super::probes::denycases::DenyCase<'_>,
 ) -> super::super::probes::denycases::DenyCaseRefs {
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", case.name).expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", case.name).expect("policy ref")];
     let resource_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-resource", case.name).expect("resource ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-resource", case.name).expect("resource ref")];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         root,
         "peer:case",
@@ -19,7 +19,7 @@ fn denied_case_refs(
         let operations = case.grant_operations.iter().map(|operation| (*operation).to_string()).collect::<Vec<_>>();
         let revocation_refs = if case.is_revoked {
             vec![
-                super::super::super::state::storage::local_ref("node-control-revocation", case.name)
+                super::super::super::store::storage::local_ref("node-control-revocation", case.name)
                     .expect("revocation ref"),
             ]
         } else {
@@ -47,7 +47,7 @@ fn denied_case_refs(
         ]
     } else {
         vec![
-            super::super::super::state::storage::local_ref("node-control-authority", case.name).expect("authority ref"),
+            super::super::super::store::storage::local_ref("node-control-authority", case.name).expect("authority ref"),
         ]
     };
     super::super::probes::denycases::DenyCaseRefs {
@@ -95,14 +95,14 @@ fn assert_denied_case(case: &super::super::probes::denycases::DenyCase<'_>) {
         },
     )
     .expect("live envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: &root,
             envelope_value: &envelope.value,
         },
     )
     .expect("publish live envelope");
-    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -114,7 +114,7 @@ fn assert_denied_case(case: &super::super::probes::denycases::DenyCase<'_>) {
     let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains(case.expected), "{} receipt: {receipt_text}", case.name);
     assert!(
-        super::super::super::state::leases::next_pending_control_request(&root)
+        super::super::super::store::leases::next_pending_control_request(&root)
             .expect("pending request scan")
             .is_none()
     );
@@ -140,10 +140,10 @@ fn control_live_transport_receipts_do_not_bootstrap_or_authorize() {
     )
     .expect("run node");
     let policy_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-policy", "transport-proof").expect("policy ref"),
+        super::super::super::store::storage::local_ref("node-control-policy", "transport-proof").expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "transport-proof")
+        super::super::super::store::storage::local_ref("node-control-resource", "transport-proof")
             .expect("resource ref"),
     ];
     let valid_authority_refs =

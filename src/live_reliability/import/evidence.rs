@@ -249,11 +249,15 @@ fn capped(max_bytes: u64) -> u64 {
     max_bytes.min(molten_reliability_model_core::profile::MAX_EVIDENCE_BYTES)
 }
 
+#[path = "evidence/checks.rs"]
 mod checks;
 
+#[path = "evidence/observationchecks.rs"]
 mod observationchecks;
 
+#[path = "evidence/reportchecks.rs"]
 mod reportchecks;
 
 #[cfg(test)]
+#[path = "evidence/tests.rs"]
 mod tests;

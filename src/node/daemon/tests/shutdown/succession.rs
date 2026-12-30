@@ -7,7 +7,7 @@ fn current_run_protected_state(root: &std::path::Path) -> Vec<(std::path::PathBu
         root.join(super::super::super::vocabulary::settings::SHUTDOWN_FILE),
         root.join(super::super::super::vocabulary::settings::CONTROL_LOCK_FILE),
         root.join(super::super::super::vocabulary::settings::CONTROL_STOP_FILE),
-        root.join(super::super::super::state::tracking::CURRENT_RUN_FILE),
+        root.join(super::super::super::store::tracking::CURRENT_RUN_FILE),
     ];
     paths.extend(
         crate::kernel::REQUIRED_RUNTIME_ADAPTERS
@@ -42,10 +42,10 @@ fn current_run_shutdown_observation_binds_completion_and_restart_lineage() {
     )
     .expect("first run");
     let root = crate::node_state::DirectoryRoot::open_existing(&workspace).expect("node capability");
-    let first = super::super::super::state::tracking::current_node_run_binding(&root).expect("first binding");
+    let first = super::super::super::store::tracking::current_node_run_binding(&root).expect("first binding");
     let stopped = super::super::super::lifecycle::stopping::stop_local_with_root(&root).expect("current shutdown");
     let observations =
-        super::super::super::state::tracking::read_node_run_observations(&root, &first.startup_receipt_ref)
+        super::super::super::store::tracking::read_node_run_observations(&root, &first.startup_receipt_ref)
             .expect("completed observations");
     let control = crate::kernel::parse_control_receipt(&stopped.control_receipt_value).expect("shutdown control");
     let completion = observations.shutdown_observation.as_ref().expect("run-bound completion");
@@ -58,12 +58,12 @@ fn current_run_shutdown_observation_binds_completion_and_restart_lineage() {
     );
     super::super::super::lifecycle::running::run_local_with_root_fixture_for_tests(&root)
         .expect("restart with completed evidence");
-    let second = super::super::super::state::tracking::current_node_run_binding(&root).expect("second binding");
+    let second = super::super::super::store::tracking::current_node_run_binding(&root).expect("second binding");
     assert_eq!(second.previous_run_ref.as_deref(), Some(first.run_ref.as_str()));
     assert_ne!(second.run_ref, first.run_ref);
-    assert!(!workspace.join(super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE).exists());
+    assert!(!workspace.join(super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE).exists());
     assert_eq!(
-        super::super::super::state::leases::require_active_lock(&root)
+        super::super::super::store::leases::require_active_lock(&root)
             .expect("current active binding")
             .run_ref,
         second.run_ref
@@ -95,7 +95,7 @@ fn current_run_observation_rejection_precedes_shutdown_effects() {
         )
         .expect("run node");
         let root = crate::node_state::DirectoryRoot::open_existing(&workspace).expect("node capability");
-        let binding = super::super::super::state::tracking::current_node_run_binding(&root).expect("current binding");
+        let binding = super::super::super::store::tracking::current_node_run_binding(&root).expect("current binding");
         damage_current_run(damage, &workspace, &root, &binding);
         let before = current_run_protected_state(&workspace);
         let _error = super::super::super::lifecycle::stopping::stop_local_with_root(&root)
@@ -117,25 +117,25 @@ fn damage_current_run(
     binding: &crate::kernel::NodeRunBinding,
 ) {
     match damage {
-        "missing-run" => std::fs::remove_file(workspace.join(super::super::super::state::tracking::CURRENT_RUN_FILE))
+        "missing-run" => std::fs::remove_file(workspace.join(super::super::super::store::tracking::CURRENT_RUN_FILE))
             .expect("remove binding"),
         "unparseable-run" => {
-            std::fs::write(workspace.join(super::super::super::state::tracking::CURRENT_RUN_FILE), b"<invalid-run>")
+            std::fs::write(workspace.join(super::super::super::store::tracking::CURRENT_RUN_FILE), b"<invalid-run>")
                 .expect("damage binding")
         }
         "unreadable-completion" => {
-            std::fs::create_dir(workspace.join(super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE))
+            std::fs::create_dir(workspace.join(super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE))
                 .expect("non-file observation")
         }
         "conflicting-lock" => {
-            let other = super::super::super::state::storage::local_ref("different-node-run", "conflicting")
+            let other = super::super::super::store::storage::local_ref("different-node-run", "conflicting")
                 .expect("other run ref");
             let value =
-                super::super::super::state::leases::active_lock_value(root, &binding.startup_receipt_ref, &other)
+                super::super::super::store::leases::active_lock_value(root, &binding.startup_receipt_ref, &other)
                     .expect("conflicting lock");
-            super::super::super::state::storage::write_preserves(
+            super::super::super::store::storage::write_preserves(
                 root,
-                &super::super::super::state::storage::fixed_node_path(
+                &super::super::super::store::storage::fixed_node_path(
                     super::super::super::vocabulary::settings::CONTROL_LOCK_FILE,
                 )
                 .expect("lock path"),
@@ -144,7 +144,7 @@ fn damage_current_run(
             .expect("replace lock");
         }
         "conflicting-completion" => {
-            let other = super::super::super::state::storage::local_ref("different-node-run", "conflicting")
+            let other = super::super::super::store::storage::local_ref("different-node-run", "conflicting")
                 .expect("other run ref");
             let value = crate::kernel::node_run_shutdown_observation_value(
                 &crate::kernel::NodeRunShutdownObservationValueInput {
@@ -155,10 +155,10 @@ fn damage_current_run(
                 },
             )
             .expect("conflicting completion");
-            super::super::super::state::storage::write_preserves(
+            super::super::super::store::storage::write_preserves(
                 root,
-                &super::super::super::state::storage::fixed_node_path(
-                    super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE,
+                &super::super::super::store::storage::fixed_node_path(
+                    super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE,
                 )
                 .expect("completion path"),
                 &value,
@@ -175,8 +175,8 @@ fn legacy_completion_without_run_binding_cannot_report_stopped_or_restart() {
     // r[verify molten.audit_f14.preserve_state]
     // r[verify molten.audit_f14.validation]
     for missing in [
-        super::super::super::state::tracking::CURRENT_RUN_SHUTDOWN_FILE,
-        super::super::super::state::tracking::CURRENT_RUN_FILE,
+        super::super::super::store::tracking::CURRENT_RUN_SHUTDOWN_FILE,
+        super::super::super::store::tracking::CURRENT_RUN_FILE,
     ] {
         let workspace =
             crate::test_support::process_workspace("node-historical-completion-only").expect("isolated workspace");
@@ -255,11 +255,11 @@ fn denied_repeat_stop_preserves_completed_run_status_and_restart() {
         "stopped"
     );
     let root = crate::node_state::DirectoryRoot::open_existing(&workspace).expect("node capability");
-    let startup = super::super::super::state::leases::current_startup_receipt(&root).expect("completed startup");
-    let observations = super::super::super::state::tracking::read_node_run_observations(&root, &startup.receipt_ref)
+    let startup = super::super::super::store::leases::current_startup_receipt(&root).expect("completed startup");
+    let observations = super::super::super::store::tracking::read_node_run_observations(&root, &startup.receipt_ref)
         .expect("completed observations");
     assert_eq!(
-        super::super::super::state::tracking::completed_node_run_control(&root, &observations)
+        super::super::super::store::tracking::completed_node_run_control(&root, &observations)
             .expect("immutable control")
             .expect("completion control")
             .receipt_ref,

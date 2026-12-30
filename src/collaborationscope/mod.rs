@@ -1,7 +1,9 @@
 //! Collaboration scope shell: canonical metadata, real authority, committed application adapter.
-mod admission;
-mod application;
+#[path = "application/mod.rs"]
+mod app;
 mod codec;
+#[path = "admission/mod.rs"]
+mod gating;
 
 mod native;
 pub mod native_runtime {
@@ -22,14 +24,14 @@ mod tests;
 
 pub use molten_core::collaboration_scope::*;
 
-pub use self::admission::authority::*;
-pub use self::admission::binding::*;
-pub use self::admission::manifest::*;
-pub use self::application::replay::*;
-pub use self::application::runtime::*;
-pub use self::application::store::*;
+pub use self::app::replay::*;
+pub use self::app::runtime::*;
+pub use self::app::store::*;
 pub use self::codec::canonical::*;
 pub use self::codec::command::*;
 pub use self::codec::decode::*;
 pub use self::codec::projection::*;
-pub use self::native::callback::*;
+pub use self::gating::authority::*;
+pub use self::gating::binding::*;
+pub use self::gating::manifest::*;
+pub use self::native::hook::*;

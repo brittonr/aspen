@@ -14,7 +14,7 @@ pub(in super::super) fn evaluate_live_peer_bootstrap(
     }
     let mut admitted_peer_ref = None;
     for peer_ref in envelope.peer_bootstrap_refs.iter() {
-        match super::super::state::storage::read_ledger_artifact(state_root, peer_ref) {
+        match super::super::store::storage::read_ledger_artifact(state_root, peer_ref) {
             Ok(value) => match super::super::access::peering::parse_control_live_peer_admission(&value) {
                 Ok(admission) => {
                     let admission_diagnostics =
@@ -97,7 +97,7 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref, admission.topic, envelope.topic
         ));
     }
-    match super::super::state::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
+    match super::super::store::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
         Ok(value) => match super::super::access::issuance::parse_control_live_ticket(&value) {
             Ok(ticket) => {
                 if ticket.node_id != admission.node_id || ticket.topic != admission.topic {

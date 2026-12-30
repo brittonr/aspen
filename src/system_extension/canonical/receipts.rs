@@ -1,14 +1,14 @@
 use super::*;
 
 pub(crate) fn callback_receipt(
-    input: super::manifest::CallbackReceiptInput<'_>,
+    input: super::catalog::CallbackReceiptInput<'_>,
 ) -> crate::failures::Result<CallbackReceipt> {
     let approved_effects = if input.decision == CallbackExecutionDecision::Succeeded {
         input.outcome.map_or_else(Vec::new, |outcome| outcome.effects.clone())
     } else {
         Vec::new()
     };
-    let effect_values = approved_effects.iter().map(super::readback::effect_value).collect::<Vec<_>>();
+    let effect_values = approved_effects.iter().map(super::inspect::effect_value).collect::<Vec<_>>();
     let mut effect_refs = Vec::with_capacity(effect_values.len());
     for value in &effect_values {
         effect_refs.push(crate::codec::canonical_hash(value)?);
@@ -16,16 +16,16 @@ pub(crate) fn callback_receipt(
     let output_refs = input.outcome.map_or(&[][..], |outcome| outcome.output_refs.as_slice());
     let execution_binding_value = crate::codec::record("system-extension-execution-binding-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
-        super::readback::field("manifest-ref", crate::codec::string(input.manifest_ref)),
-        super::readback::field("execution-profile", crate::codec::string(input.execution_profile.as_str())),
-        super::readback::field("callback", crate::codec::string(input.invocation.callback.as_str())),
-        super::readback::field("generation", crate::codec::u64_value(input.invocation.generation.get())),
-        super::readback::field("sequence", crate::codec::u64_value(input.invocation.sequence)),
-        super::readback::field("event-ref", crate::codec::string(&input.invocation.event_ref)),
-        super::readback::field("decision", crate::codec::string(input.decision.as_str())),
-        super::readback::field("output-refs", super::readback::strings_value(output_refs.iter().map(String::as_str))),
-        super::readback::field("effect-refs", super::readback::strings_value(effect_refs.iter().map(String::as_str))),
-        super::readback::checks_value(&[
+        super::inspect::field("manifest-ref", crate::codec::string(input.manifest_ref)),
+        super::inspect::field("execution-profile", crate::codec::string(input.execution_profile.as_str())),
+        super::inspect::field("callback", crate::codec::string(input.invocation.callback.as_str())),
+        super::inspect::field("generation", crate::codec::u64_value(input.invocation.generation.get())),
+        super::inspect::field("sequence", crate::codec::u64_value(input.invocation.sequence)),
+        super::inspect::field("event-ref", crate::codec::string(&input.invocation.event_ref)),
+        super::inspect::field("decision", crate::codec::string(input.decision.as_str())),
+        super::inspect::field("output-refs", super::inspect::strings_value(output_refs.iter().map(String::as_str))),
+        super::inspect::field("effect-refs", super::inspect::strings_value(effect_refs.iter().map(String::as_str))),
+        super::inspect::checks_value(&[
             "executor-invoked",
             "profile-matched",
             "generation-matched",
@@ -35,27 +35,27 @@ pub(crate) fn callback_receipt(
     let execution_binding_ref = crate::codec::canonical_hash(&execution_binding_value)?;
     let value = crate::codec::record("system-extension-callback-receipt-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
-        super::readback::field("manifest-ref", crate::codec::string(input.manifest_ref)),
-        super::readback::field("extension-id", crate::codec::string(input.extension_id)),
-        super::readback::field("service-id", crate::codec::string(input.service_id)),
-        super::readback::field("callback", crate::codec::string(input.invocation.callback.as_str())),
-        super::readback::field("generation", crate::codec::u64_value(input.invocation.generation.get())),
-        super::readback::field("sequence", crate::codec::u64_value(input.invocation.sequence)),
-        super::readback::field("event-ref", crate::codec::string(&input.invocation.event_ref)),
-        super::readback::field("execution-binding-ref", crate::codec::string(&execution_binding_ref)),
-        super::readback::field("decision", crate::codec::string(input.decision.as_str())),
-        super::readback::field("output-refs", super::readback::strings_value(output_refs.iter().map(String::as_str))),
-        super::readback::field("effect-refs", super::readback::strings_value(effect_refs.iter().map(String::as_str))),
-        super::readback::field(
+        super::inspect::field("manifest-ref", crate::codec::string(input.manifest_ref)),
+        super::inspect::field("extension-id", crate::codec::string(input.extension_id)),
+        super::inspect::field("service-id", crate::codec::string(input.service_id)),
+        super::inspect::field("callback", crate::codec::string(input.invocation.callback.as_str())),
+        super::inspect::field("generation", crate::codec::u64_value(input.invocation.generation.get())),
+        super::inspect::field("sequence", crate::codec::u64_value(input.invocation.sequence)),
+        super::inspect::field("event-ref", crate::codec::string(&input.invocation.event_ref)),
+        super::inspect::field("execution-binding-ref", crate::codec::string(&execution_binding_ref)),
+        super::inspect::field("decision", crate::codec::string(input.decision.as_str())),
+        super::inspect::field("output-refs", super::inspect::strings_value(output_refs.iter().map(String::as_str))),
+        super::inspect::field("effect-refs", super::inspect::strings_value(effect_refs.iter().map(String::as_str))),
+        super::inspect::field(
             "state-ref",
-            super::readback::optional_string(input.outcome.and_then(|outcome| outcome.state_ref.as_deref())),
+            super::inspect::optional_string(input.outcome.and_then(|outcome| outcome.state_ref.as_deref())),
         ),
-        super::readback::field(
+        super::inspect::field(
             "checkpoint-ref",
-            super::readback::optional_string(input.outcome.and_then(|outcome| outcome.checkpoint_ref.as_deref())),
+            super::inspect::optional_string(input.outcome.and_then(|outcome| outcome.checkpoint_ref.as_deref())),
         ),
-        super::readback::field("diagnostic", super::readback::optional_string(input.diagnostic)),
-        super::readback::checks_value(&[
+        super::inspect::field("diagnostic", super::inspect::optional_string(input.diagnostic)),
+        super::inspect::checks_value(&[
             "real-callback-execution-bound",
             "typed-effects-only",
             "per-event-evidence-profile",
@@ -117,19 +117,19 @@ pub(crate) fn effect_completion(
     }
     let value = crate::codec::record("system-extension-effect-completion-v2", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA),
-        super::readback::field("callback-receipt-ref", crate::codec::string(callback_receipt_ref)),
-        super::readback::field("binding-ref", crate::codec::string(&binding.binding_ref)),
-        super::readback::field("port-id", crate::codec::string(&binding.binding.key.port_id)),
-        super::readback::field("port-version", crate::codec::string(&binding.binding.key.version)),
-        super::readback::field("request-ref", crate::codec::string(&effect.request_ref)),
-        super::readback::field("generation", crate::codec::u64_value(effect.generation.get())),
-        super::readback::field("output-schema-ref", crate::codec::string(&output.output_schema_ref)),
-        super::readback::field("output-ref", crate::codec::string(&output.output_ref)),
-        super::readback::field(
+        super::inspect::field("callback-receipt-ref", crate::codec::string(callback_receipt_ref)),
+        super::inspect::field("binding-ref", crate::codec::string(&binding.binding_ref)),
+        super::inspect::field("port-id", crate::codec::string(&binding.binding.key.port_id)),
+        super::inspect::field("port-version", crate::codec::string(&binding.binding.key.version)),
+        super::inspect::field("request-ref", crate::codec::string(&effect.request_ref)),
+        super::inspect::field("generation", crate::codec::u64_value(effect.generation.get())),
+        super::inspect::field("output-schema-ref", crate::codec::string(&output.output_schema_ref)),
+        super::inspect::field("output-ref", crate::codec::string(&output.output_ref)),
+        super::inspect::field(
             "output-value",
-            super::readback::optional_native_callback_value(output.materialized_output.as_ref()),
+            super::inspect::optional_native_callback_value(output.materialized_output.as_ref()),
         ),
-        super::readback::checks_value(&[
+        super::inspect::checks_value(&[
             "exact-bound-port-routed",
             "generation-correlated",
             "output-schema-matched",
@@ -191,16 +191,16 @@ pub(crate) fn canonical_state_migration_receipt(
 ) -> crate::failures::Result<StateMigrationReceipt> {
     let value = crate::codec::record("system-extension-state-migration-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA),
-        super::readback::field("operation", crate::codec::string(input.operation.as_str())),
-        super::readback::field("extension-id", crate::codec::string(input.extension_id)),
-        super::readback::field("service-id", crate::codec::string(input.service_id)),
-        super::readback::field("previous-manifest-ref", crate::codec::string(input.previous_manifest_ref)),
-        super::readback::field("next-manifest-ref", crate::codec::string(input.next_manifest_ref)),
-        super::readback::field("source-schema", crate::codec::string(input.source_schema)),
-        super::readback::field("target-schema", crate::codec::string(input.target_schema)),
-        super::readback::field("checkpoint-ref", crate::codec::string(input.checkpoint_ref)),
-        super::readback::field("generation", crate::codec::u64_value(input.generation)),
-        super::readback::checks_value(&[
+        super::inspect::field("operation", crate::codec::string(input.operation.as_str())),
+        super::inspect::field("extension-id", crate::codec::string(input.extension_id)),
+        super::inspect::field("service-id", crate::codec::string(input.service_id)),
+        super::inspect::field("previous-manifest-ref", crate::codec::string(input.previous_manifest_ref)),
+        super::inspect::field("next-manifest-ref", crate::codec::string(input.next_manifest_ref)),
+        super::inspect::field("source-schema", crate::codec::string(input.source_schema)),
+        super::inspect::field("target-schema", crate::codec::string(input.target_schema)),
+        super::inspect::field("checkpoint-ref", crate::codec::string(input.checkpoint_ref)),
+        super::inspect::field("generation", crate::codec::u64_value(input.generation)),
+        super::inspect::checks_value(&[
             "state-schema-compatible",
             "generation-created",
             "checkpoint-explicit",
@@ -240,16 +240,16 @@ pub fn service_readiness(
     let action = if is_ready { "publish" } else { "withdraw" };
     let value = crate::codec::record("system-extension-readiness-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_READINESS_SCHEMA),
-        super::readback::field("manifest-ref", crate::codec::string(manifest_ref)),
-        super::readback::field("extension-id", crate::codec::string(extension_id)),
-        super::readback::field("service-id", crate::codec::string(service_id)),
-        super::readback::field("generation", crate::codec::u64_value(state.generation.get())),
-        super::readback::field("phase", crate::codec::string(state.phase.as_str())),
-        super::readback::field("health", crate::codec::string(state.health.as_str())),
-        super::readback::field("ready", crate::codec::bool_value(is_ready)),
-        super::readback::field("action", crate::codec::string(action)),
-        super::readback::field("boundary-ref", crate::codec::string(boundary_ref)),
-        super::readback::checks_value(&[
+        super::inspect::field("manifest-ref", crate::codec::string(manifest_ref)),
+        super::inspect::field("extension-id", crate::codec::string(extension_id)),
+        super::inspect::field("service-id", crate::codec::string(service_id)),
+        super::inspect::field("generation", crate::codec::u64_value(state.generation.get())),
+        super::inspect::field("phase", crate::codec::string(state.phase.as_str())),
+        super::inspect::field("health", crate::codec::string(state.health.as_str())),
+        super::inspect::field("ready", crate::codec::bool_value(is_ready)),
+        super::inspect::field("action", crate::codec::string(action)),
+        super::inspect::field("boundary-ref", crate::codec::string(boundary_ref)),
+        super::inspect::checks_value(&[
             "generation-fenced-readiness",
             "failed-or-stopped-withdrawn",
             "readiness-is-not-authority",

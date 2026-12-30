@@ -1,13 +1,14 @@
 mod analysis;
-mod build;
+#[path = "comparison/build.rs"]
+mod craft;
 
-pub use self::build::BenchmarkRunInput;
-pub use self::build::benchmark_ref;
-pub use self::build::benchmark_run_ref;
-pub use self::build::build_benchmark_run;
-pub use self::build::compare_benchmark_runs;
-pub use self::build::validate_benchmark_run;
-pub use self::build::validate_suite_instance;
+pub use self::craft::BenchmarkRunInput;
+pub use self::craft::benchmark_ref;
+pub use self::craft::benchmark_run_ref;
+pub use self::craft::build_benchmark_run;
+pub use self::craft::compare_benchmark_runs;
+pub use self::craft::validate_benchmark_run;
+pub use self::craft::validate_suite_instance;
 
 const MIN_STATISTICAL_SAMPLES: usize = 2;
 const NORMAL_95_MULTIPLIER_MILLI: u128 = 1_960;

@@ -97,8 +97,8 @@ pub fn bootstrap_reference(
 }
 
 pub(in super::super) fn started(
-    context: &super::super::host::session::Context,
-    admission: &super::super::host::runtime::HostAdmission,
+    context: &super::super::runner::session::Context,
+    admission: &super::super::runner::runtime::HostAdmission,
 ) -> crate::failures::Result<()> {
     context.authorization.require("serve")?;
     publish(context, "running")?;
@@ -113,7 +113,7 @@ pub(in super::super) fn started(
 }
 
 pub(in super::super) fn publish(
-    context: &super::super::host::session::Context,
+    context: &super::super::runner::session::Context,
     state: &str,
 ) -> crate::failures::Result<()> {
     let active = Active {

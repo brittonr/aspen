@@ -55,7 +55,7 @@ impl SuiteFixtures {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite actor registry fixture"));
         }
         self.actors =
-            Some(super::super::preflight::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
+            Some(super::super::vetting::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
         self.has_actor_fixture = true;
         Ok(())
     }
@@ -104,7 +104,7 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super:
     for step in step_values.iter() {
         steps.push(super::super::model::decode::parse_step(step)?);
     }
-    let actors = fixtures.actors.unwrap_or_else(|| super::super::checks::cast::infer_actor_registry(&steps));
+    let actors = fixtures.actors.unwrap_or_else(|| super::super::audit::cast::infer_actor_registry(&steps));
     Ok(super::super::model::Suite {
         name,
         seed,

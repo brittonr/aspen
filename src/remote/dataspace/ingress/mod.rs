@@ -1,6 +1,11 @@
-pub(super) mod admit;
-pub(super) mod deliver;
-pub(super) mod evidence;
+#[path = "admit.rs"]
+pub(super) mod accept;
+#[path = "publish.rs"]
+pub(crate) mod emit;
+#[path = "deliver.rs"]
+pub(super) mod forward;
 pub(super) mod history;
-pub(super) mod live;
-pub(crate) mod publish;
+#[path = "live.rs"]
+pub(super) mod online;
+#[path = "evidence.rs"]
+pub(super) mod proofs;

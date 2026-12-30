@@ -1,7 +1,14 @@
+#[path = "workflow/acking.rs"]
 pub(super) mod acking;
+#[path = "workflow/applying.rs"]
 pub(super) mod applying;
+#[path = "workflow/discrepancies.rs"]
 pub(super) mod discrepancies;
+#[path = "workflow/exporting.rs"]
 pub(super) mod exporting;
+#[path = "workflow/reconciling.rs"]
 pub(super) mod reconciling;
+#[path = "workflow/steps.rs"]
 pub(super) mod steps;
+#[path = "workflow/verifying.rs"]
 pub(super) mod verifying;

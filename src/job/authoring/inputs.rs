@@ -55,7 +55,7 @@ pub(super) fn captured_source_check(source: &str) -> Result<()> {
     Ok(())
 }
 
-#[path = "inputs/literal.rs"]
-pub(super) mod literal;
 #[path = "inputs/parameters.rs"]
-pub(super) mod parameters;
+pub(super) mod args;
+#[path = "inputs/literal.rs"]
+pub(super) mod consts;

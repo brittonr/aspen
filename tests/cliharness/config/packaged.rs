@@ -1,5 +1,4 @@
 use crate::suite::support::*;
-use crate::test_support;
 
 /// The diagnostic a source-gate consumer gave when it looked for a workspace in its working
 /// directory.
@@ -14,7 +13,7 @@ fn packaged_molten_cmd(cwd: &std::path::Path) -> std::process::Command {
 }
 
 /// An empty working directory outside this repository.
-fn outside_repository(label: &str) -> CliResult<(test_support::ProcessWorkspace, std::path::PathBuf)> {
+fn outside_repository(label: &str) -> CliResult<(crate::test_support::ProcessWorkspace, std::path::PathBuf)> {
     let dir = temp_dir(label)?;
     let cwd = dir.join("deployed-cwd");
     std::fs::create_dir(&cwd)?;
@@ -154,7 +153,7 @@ fn packaged_source_gate_validation_outside_repository_binds_built_workspace() ->
 
 /// An empty directory outside the repository that then receives another checkout's root
 /// `Cargo.toml` and `dylint.toml`: well-formed Octet configuration that differs from the built one.
-fn foreign_checkout(label: &str) -> CliResult<(test_support::ProcessWorkspace, std::path::PathBuf)> {
+fn foreign_checkout(label: &str) -> CliResult<(crate::test_support::ProcessWorkspace, std::path::PathBuf)> {
     let (dir, cwd) = outside_repository(label)?;
     for file in ["Cargo.toml", "dylint.toml"] {
         let built = std::fs::read_to_string(manifest_dir().join(file))?;

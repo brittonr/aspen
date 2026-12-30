@@ -1,7 +1,9 @@
 use super::*;
 
 mod core;
-mod drift;
-mod torn;
+#[path = "torn.rs"]
+mod partial;
+#[path = "drift.rs"]
+mod skew;
 
-use self::drift::*;
+use self::skew::*;

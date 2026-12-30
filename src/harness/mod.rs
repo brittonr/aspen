@@ -1,14 +1,21 @@
 #[path = "wasm/executor.rs"]
 mod component;
 pub mod composition;
-pub mod dynamic_evidence;
-mod executor;
-mod gate;
+#[path = "dynamic_evidence/mod.rs"]
+mod runtimeproof;
+pub mod dynamic_evidence {
+    pub use super::runtimeproof::*;
+}
+#[path = "gate.rs"]
+mod barrier;
+#[path = "executor.rs"]
+mod driver;
 #[path = "steel/executor.rs"]
 mod metal;
 #[path = "core.rs"]
 pub mod nucleus;
-mod replay;
+#[path = "replay.rs"]
+mod rerun;
 mod runner;
 mod schema;
 
@@ -24,26 +31,26 @@ mod wasm_executor {
 
 pub type HarnessStep = nucleus::CoreStep;
 
-pub use executor::ActorExecutorDecl;
-pub use executor::ActorExecutorKind;
-pub use executor::actor_executor_registry;
-pub use gate::Check;
-pub use gate::Receipt;
-pub use gate::check_summary;
-pub use gate::check_value;
-pub use gate::parse_receipt;
-pub use gate::parse_repro_verify_receipt;
-pub use gate::receipt_summary;
-pub use gate::receipt_value;
-pub use gate::repro_bundle_value_with_export_profile;
-pub use gate::repro_verify_receipt_summary;
-pub use gate::repro_verify_receipt_value;
-pub use gate::sealed_repro_bundle_value_with_command;
-pub use replay::ReplayOutcome;
-pub use replay::ReportValidation;
-pub use replay::replay_report_value;
-pub use replay::report_summary;
-pub use replay::validate_report_value;
+pub use barrier::Check;
+pub use barrier::Receipt;
+pub use barrier::check_summary;
+pub use barrier::check_value;
+pub use barrier::parse_receipt;
+pub use barrier::parse_repro_verify_receipt;
+pub use barrier::receipt_summary;
+pub use barrier::receipt_value;
+pub use barrier::repro_bundle_value_with_export_profile;
+pub use barrier::repro_verify_receipt_summary;
+pub use barrier::repro_verify_receipt_value;
+pub use barrier::sealed_repro_bundle_value_with_command;
+pub use driver::ActorExecutorDecl;
+pub use driver::ActorExecutorKind;
+pub use driver::actor_executor_registry;
+pub use rerun::ReplayOutcome;
+pub use rerun::ReportValidation;
+pub use rerun::replay_report_value;
+pub use rerun::report_summary;
+pub use rerun::validate_report_value;
 pub use runner::HarnessRun;
 pub use runner::run_suite;
 pub use runner::run_suite_value;

@@ -1,6 +1,10 @@
+#[path = "manifest.rs"]
+pub(super) mod catalog;
 pub(super) mod codec;
-pub(super) mod evidence;
-pub(super) mod fault_checks;
-pub(super) mod manifest;
-pub(super) mod parse;
+#[path = "parse.rs"]
+pub(super) mod decode;
+#[path = "fault_checks.rs"]
+pub(super) mod probes;
+#[path = "evidence.rs"]
+pub(super) mod proofs;
 pub(super) mod types;

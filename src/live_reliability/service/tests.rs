@@ -111,7 +111,7 @@ async fn public_socket_rejects_truncated_or_malformed_frames() {
         let (mut server, _) = listener.accept().await.expect("accept");
         client.write_all(bytes).await.expect("write");
         client.shutdown().await.expect("shutdown");
-        assert!(super::host::runtime::receive(&mut server).await.is_err());
+        assert!(super::runner::runtime::receive(&mut server).await.is_err());
     }
 }
 
@@ -173,10 +173,13 @@ fn public_request(
 #[test]
 fn teardown_is_scoped_to_the_named_host_while_forwarded_operations_stay_admitted() {
     let teardown_a = public_request(super::super::protocol::Phase::Teardown, NODE_A_ENDPOINT, None);
-    assert_eq!(super::host::runtime::admit_scope(&host_admission(NODE_A_ENDPOINT), &teardown_a, OBJECT_KEY), Ok(()));
+    assert_eq!(
+        super::runner::runtime::admit_scope(&host_admission(NODE_A_ENDPOINT), &teardown_a, OBJECT_KEY),
+        Ok(())
+    );
     for replayed_on in [NODE_B_ENDPOINT, NODE_C_ENDPOINT] {
         assert_eq!(
-            super::host::runtime::admit_scope(&host_admission(replayed_on), &teardown_a, OBJECT_KEY),
+            super::runner::runtime::admit_scope(&host_admission(replayed_on), &teardown_a, OBJECT_KEY),
             Err("teardown-outside-local-endpoint".to_string()),
             "node A's signed teardown replayed to {replayed_on}"
         );
@@ -187,7 +190,7 @@ fn teardown_is_scoped_to_the_named_host_while_forwarded_operations_stay_admitted
         NODE_A_ENDPOINT,
         Some(serde_json::json!({"id":"read-1","process":"public-client","object_key":OBJECT_KEY,"function":"read"})),
     );
-    assert_eq!(super::host::runtime::admit_scope(&host_admission(NODE_B_ENDPOINT), &read_a, OBJECT_KEY), Ok(()));
+    assert_eq!(super::runner::runtime::admit_scope(&host_admission(NODE_B_ENDPOINT), &read_a, OBJECT_KEY), Ok(()));
 }
 
 fn failed_outcome(diagnostic: &str) -> crate::fabric_consistency::raft::ReplicaExecutionOutcome {
@@ -217,19 +220,19 @@ fn quarantine_answers_uncertainty_and_latches_fail_stop_while_a_denial_does_not(
         &crate::fabric_consistency::raft::tests::active_group(),
         "node-a",
     );
-    let mut fail_stop = super::host::runtime::FailStop::default();
+    let mut fail_stop = super::runner::runtime::FailStop::default();
     let denial = crate::fabric_consistency::raft::ReplicaExecutionOutcome::Denied {
         retained: state,
         diagnostic: "proposal-denied".into(),
     };
-    let denied =
-        super::host::runtime::operation_response(&mut fail_stop, &request, denial).expect("denial ends the operation");
+    let denied = super::runner::runtime::operation_response(&mut fail_stop, &request, denial)
+        .expect("denial ends the operation");
     assert_eq!(denied.outcome, super::super::protocol::Outcome::Fail);
     assert!(denied.pre_effect_denial);
     assert!(fail_stop.latched().is_none(), "a pre-effect denial keeps the host serving");
 
     let quarantined =
-        super::host::runtime::operation_response(&mut fail_stop, &request, failed_outcome("durable append failed"))
+        super::runner::runtime::operation_response(&mut fail_stop, &request, failed_outcome("durable append failed"))
             .expect("quarantine ends the operation");
     assert_eq!(quarantined.outcome, super::super::protocol::Outcome::Info, "the failed effect may have happened");
     assert!(!quarantined.pre_effect_denial);

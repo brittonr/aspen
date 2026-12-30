@@ -71,7 +71,7 @@ fn local_node_init_run_status_stop_and_restart_recovery_are_receipted() {
     let restart = crate::kernel::node_restart_health_receipt_value(&crate::kernel::RestartHealthReceiptValueInput {
         startup_receipt: &startup,
         shutdown_receipt_ref: Some(&stop.shutdown_ref),
-        index_receipt_refs: &super::super::super::state::storage::index_receipt_refs(&root).expect("index refs"),
+        index_receipt_refs: &super::super::super::store::storage::index_receipt_refs(&root).expect("index refs"),
         head_refs: std::slice::from_ref(&run.startup_ref),
         open_job_refs: &[],
         diagnostics: &[],

@@ -7,9 +7,9 @@ type Packed = molten_preserves_core::model::PackedValue;
 pub fn gate_control_live_workflow_protocol(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowProtocolGate> {
-    super::super::protocol::transcript::validate_live_workflow_protocol_gate_input(input)?;
-    let (evidence, diagnostics) = super::super::protocol::transcript::live_workflow_protocol_evidence(input)?;
-    let manifest_value = super::super::protocol::transcript::live_workflow_protocol_manifest_value()?;
+    super::super::wire::transcript::validate_live_workflow_protocol_gate_input(input)?;
+    let (evidence, diagnostics) = super::super::wire::transcript::live_workflow_protocol_evidence(input)?;
+    let manifest_value = super::super::wire::transcript::live_workflow_protocol_manifest_value()?;
     let install = crate::conversation::install_protocol_manifest_value(&manifest_value)?;
     let authority_refs = vec![evidence.authority_ref.clone()];
     let resource_refs = vec![evidence.resource_ref.clone()];
@@ -140,7 +140,7 @@ fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
 fn run_values(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
     install: &crate::conversation::ProtocolInstallReceipt,
-    evidence: &super::super::protocol::transcript::LiveWorkflowProtocolEvidence,
+    evidence: &super::super::wire::transcript::LiveWorkflowProtocolEvidence,
     authority_refs: &[String],
     resource_refs: &[String],
 ) -> crate::failures::Result<RunValues> {

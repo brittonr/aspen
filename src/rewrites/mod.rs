@@ -10,37 +10,41 @@ type Result<T> = crate::failures::Result<T>;
 
 use preserves::ValueImpl;
 
-mod apply;
 mod codec;
-mod preview;
+#[path = "apply.rs"]
+mod commit;
+#[path = "preview.rs"]
+mod dryrun;
+#[path = "upgrade.rs"]
+mod migrate;
 #[cfg(test)]
 mod tests;
-mod traversal;
-mod upgrade;
 mod values;
+#[path = "traversal.rs"]
+mod walk;
 
-pub use self::apply::RewriteUpgradePlanInput;
-pub use self::apply::apply;
-pub use self::apply::parse_rewrite_receipt;
-pub use self::apply::rewrite_query_value;
-pub use self::apply::rewrite_summary;
-pub use self::preview::RewriteApply;
-pub use self::preview::RewriteBinding;
-pub use self::preview::RewriteDiff;
-pub use self::preview::RewriteInstalledArtifact;
-pub use self::preview::RewriteMatch;
-pub use self::preview::RewritePattern;
-pub use self::preview::RewritePlanInput;
-pub use self::preview::RewritePreview;
-pub use self::preview::RewriteQuery;
-pub use self::preview::RewriteQueryInput;
-pub use self::preview::RewriteReceipt;
-pub use self::preview::RewriteReplacement;
-pub use self::preview::TOOL_VERSION;
-pub use self::preview::default_local_ref;
-pub use self::preview::find;
-pub use self::preview::preview;
-pub use self::upgrade::apply_with_upgrade_plan;
+pub use self::commit::RewriteUpgradePlanInput;
+pub use self::commit::apply;
+pub use self::commit::parse_rewrite_receipt;
+pub use self::commit::rewrite_query_value;
+pub use self::commit::rewrite_summary;
+pub use self::dryrun::RewriteApply;
+pub use self::dryrun::RewriteBinding;
+pub use self::dryrun::RewriteDiff;
+pub use self::dryrun::RewriteInstalledArtifact;
+pub use self::dryrun::RewriteMatch;
+pub use self::dryrun::RewritePattern;
+pub use self::dryrun::RewritePlanInput;
+pub use self::dryrun::RewritePreview;
+pub use self::dryrun::RewriteQuery;
+pub use self::dryrun::RewriteQueryInput;
+pub use self::dryrun::RewriteReceipt;
+pub use self::dryrun::RewriteReplacement;
+pub use self::dryrun::TOOL_VERSION;
+pub use self::dryrun::default_local_ref;
+pub use self::dryrun::find;
+pub use self::dryrun::preview;
+pub use self::migrate::apply_with_upgrade_plan;
 
 fn bool_value(value: bool) -> IoValue {
     crate::codec::bool_value(value)

@@ -23,38 +23,42 @@ type Record<T> = preserves::Record<T>;
 type Result<T, E = MoltenError> = std::result::Result<T, E>;
 type Value<T> = preserves::Value<T>;
 
-mod admission;
-mod analysis;
+#[path = "worker/mod.rs"]
+mod agent;
 mod blobs;
 pub(super) mod bridge;
-mod execution;
 mod facade;
+#[path = "admission/mod.rs"]
+mod gating;
+#[path = "analysis/mod.rs"]
+mod inspect;
+#[path = "execution/mod.rs"]
+mod launch;
 mod registry;
 pub(super) mod runner;
 mod transfer;
-mod worker;
 
-pub use self::admission::gatekeeping::*;
-pub use self::analysis::estimates::*;
-#[cfg(test)]
-use self::analysis::framing::*;
+pub use self::agent::couriers::*;
 pub use self::blobs::handlers::*;
 use self::bridge::fields::*;
 pub use self::bridge::records::*;
-pub use self::execution::launches::*;
 pub use self::facade::delegation::*;
 pub use self::facade::intake::*;
 pub use self::facade::offload::*;
 pub use self::facade::outcomes::*;
 pub use self::facade::summaries::*;
 pub use self::facade::topology::*;
+pub use self::gating::gatekeeping::*;
+pub use self::inspect::estimates::*;
+#[cfg(test)]
+use self::inspect::framing::*;
+pub use self::launch::launches::*;
 pub use self::registry::enrol::*;
 pub use self::registry::lookup::*;
 pub use self::runner::caching::*;
 pub use self::runner::pipeline::*;
 pub use self::transfer::carriage::*;
 pub use self::transfer::landing::*;
-pub use self::worker::couriers::*;
 
 #[cfg(feature = "job-dag-construction")]
 #[path = "../authoring/construction.rs"]
@@ -63,14 +67,14 @@ mod authoring_construction;
 mod authoring_evaluate;
 #[path = "../authoring/inputs.rs"]
 mod authoring_inputs;
-#[path = "../authoring/lower.rs"]
-mod authoring_lower;
 #[path = "../authoring/model.rs"]
 mod authoring_model;
+#[path = "../authoring/lower.rs"]
+mod lowered;
 #[path = "../selected/registry.rs"]
 mod selected_registry;
 #[path = "../selected/routing.rs"]
-mod selected_routing;
+mod steer;
 
 #[cfg(feature = "job-dag-construction")]
 pub use self::authoring_construction::*;

@@ -1,19 +1,21 @@
-mod bundle;
-mod wizer;
+#[path = "materialization/bundle.rs"]
+mod pack;
+#[path = "materialization/wizer.rs"]
+mod preinit;
 
-pub use self::bundle::AdmittedPrecompiledComponent;
-pub use self::bundle::Bundle;
-pub use self::bundle::PERFORMANCE_MANTLE_BUNDLE_SCHEMA;
-pub use self::bundle::PRECOMPILED_ADMISSION_SCHEMA;
-pub use self::bundle::PrecompiledComponentManifest;
-pub use self::bundle::PrecompiledRuntimeExpectation;
-pub use self::bundle::WIZER_ADMISSION_SCHEMA;
-pub use self::bundle::WizerVirtualImport;
-pub use self::bundle::admit_precompiled_component;
-pub use self::bundle::bundle_ref;
-pub use self::bundle::verify;
-pub use self::wizer::WizerTransformManifest;
-pub use self::wizer::admit_wizer_artifact;
+pub use self::pack::AdmittedPrecompiledComponent;
+pub use self::pack::Bundle;
+pub use self::pack::PERFORMANCE_MANTLE_BUNDLE_SCHEMA;
+pub use self::pack::PRECOMPILED_ADMISSION_SCHEMA;
+pub use self::pack::PrecompiledComponentManifest;
+pub use self::pack::PrecompiledRuntimeExpectation;
+pub use self::pack::WIZER_ADMISSION_SCHEMA;
+pub use self::pack::WizerVirtualImport;
+pub use self::pack::admit_precompiled_component;
+pub use self::pack::bundle_ref;
+pub use self::pack::verify;
+pub use self::preinit::WizerTransformManifest;
+pub use self::preinit::admit_wizer_artifact;
 
 const MAX_PERFORMANCE_EVIDENCE_REFS: usize = 128;
 const MINIMUM_REPEATED_WIZER_OUTPUTS: usize = 2;

@@ -116,7 +116,7 @@ fn recompute_execution_closure(
     stage_order: &[String],
 ) -> super::super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::super::OrderedSet<_>>();
-    let roots = super::super::admission::readiness::admission_roots(target_registry, dag, &selected)?;
+    let roots = super::super::gating::readiness::admission_roots(target_registry, dag, &selected)?;
     complete_closure_refs(crate::objects::dependency_closure(target_registry, &roots)?)
 }
 
@@ -126,6 +126,6 @@ fn recompute_execution_closure_with_root(
     stage_order: &[String],
 ) -> super::super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::super::OrderedSet<_>>();
-    let roots = super::super::admission::readiness::admission_roots_with_root(target_registry, dag, &selected)?;
+    let roots = super::super::gating::readiness::admission_roots_with_root(target_registry, dag, &selected)?;
     complete_closure_refs(crate::objects::dependency_closure_with_root(target_registry, &roots)?)
 }

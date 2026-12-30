@@ -6,7 +6,7 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
     type IngressIn<'a> = super::super::super::vocabulary::requests::ControlLiveLoopbackInput<'a>;
     type ServeIn<'a> = super::super::super::vocabulary::requests::ControlServeInput<'a>;
     let topic = super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC;
-    let local_ref = super::super::super::state::storage::local_ref;
+    let local_ref = super::super::super::store::storage::local_ref;
     let root =
         crate::test_support::process_workspace("node_control_live_iroh").expect("create isolated async node workspace");
     super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
@@ -36,7 +36,7 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
     })
     .expect("status request");
 
-    let live = super::super::super::live::publishing::control_live_iroh_loopback(&IngressIn {
+    let live = super::super::super::online::publishing::control_live_iroh_loopback(&IngressIn {
         state_root: &root,
         request_value: &request_value,
         from_peer: "peer:live",
@@ -55,7 +55,7 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
     assert_eq!(crate::journal::artifact_kind(&live.publish_receipt_value), "node-control-live-transport-receipt");
     assert_eq!(crate::journal::artifact_kind(&live.receive_receipt_value), "node-control-live-transport-receipt");
 
-    let served = super::super::super::service::serving::serve_control(&ServeIn {
+    let served = super::super::super::ops::serving::serve_control(&ServeIn {
         state_root: &root,
         topic,
         max_ticks: 1,
@@ -83,7 +83,7 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
     .expect("run node");
     publish_status_ingress(&root);
 
-    let served = super::super::super::service::serving::serve_control(
+    let served = super::super::super::ops::serving::serve_control(
         &super::super::super::vocabulary::requests::ControlServeInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -107,9 +107,9 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
     assert_eq!(served.processed_request_refs.len(), 1);
     assert_eq!(crate::journal::artifact_kind(&served.service_receipt_value), "node-control-service-run-receipt");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
-    let control_value = super::super::super::state::storage::read_preserves(
+    let control_value = super::super::super::store::storage::read_preserves(
         &state_root,
-        &super::super::super::state::paths::control_outbox_receipt_path(&served.processed_request_refs[0])
+        &super::super::super::store::paths::control_outbox_receipt_path(&served.processed_request_refs[0])
             .expect("control receipt path"),
     )
     .expect("read served control receipt");
@@ -119,18 +119,18 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
 
 pub(in super::super) fn publish_status_ingress(root: &std::path::Path) {
     let authority_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-authority", "service-ingress")
+        super::super::super::store::storage::local_ref("node-control-authority", "service-ingress")
             .expect("authority ref"),
     ];
     let policy_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-policy", "service-ingress").expect("policy ref"),
+        super::super::super::store::storage::local_ref("node-control-policy", "service-ingress").expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-resource", "service-ingress")
+        super::super::super::store::storage::local_ref("node-control-resource", "service-ingress")
             .expect("resource ref"),
     ];
     let peer_bootstrap_refs =
-        vec![super::super::super::state::storage::local_ref("peer-bootstrap", "peer:service").expect("bootstrap ref")];
+        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:service").expect("bootstrap ref")];
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
@@ -156,7 +156,7 @@ pub(in super::super) fn publish_status_ingress(root: &std::path::Path) {
         },
     )
     .expect("ingress envelope");
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: root,
             envelope_value: &envelope.value,
@@ -178,9 +178,9 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
     )
     .expect("run node");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
-    let startup = super::super::super::state::leases::current_startup_receipt(&state_root).expect("startup");
+    let startup = super::super::super::store::leases::current_startup_receipt(&state_root).expect("startup");
     let identity = crate::credential::parse_identity(
-        &super::super::super::state::storage::read_preserves(
+        &super::super::super::store::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::super::vocabulary::settings::IDENTITY_FILE)
                 .expect("identity path"),
@@ -188,7 +188,7 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         .expect("identity"),
     )
     .expect("parse identity");
-    let service_run_ref = super::super::super::state::storage::local_ref("node-control-service-run", "already-active")
+    let service_run_ref = super::super::super::store::storage::local_ref("node-control-service-run", "already-active")
         .expect("service run ref");
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
@@ -202,7 +202,7 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         },
     )
     .expect("service lock");
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)
             .expect("service lock path"),
@@ -231,7 +231,7 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
     assert_eq!(clock.now(), interval_ms, "a pending request does not end the denied run's wait");
     assert!(served.processed_request_refs.is_empty());
     assert!(
-        super::super::super::state::leases::next_pending_control_request(&root)
+        super::super::super::store::leases::next_pending_control_request(&root)
             .expect("pending scan")
             .is_some()
     );

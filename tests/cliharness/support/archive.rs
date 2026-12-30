@@ -1,4 +1,4 @@
-use super::command::*;
+use super::runner::*;
 
 pub(crate) fn write_release_export_test_archive(
     output_dir: &std::path::Path,

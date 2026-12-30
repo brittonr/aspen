@@ -3,7 +3,7 @@
 pub fn init_local(
     input: &super::super::vocabulary::requests::InitInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Init> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     init_local_with_root(&root, input)
 }
@@ -12,14 +12,14 @@ pub fn init_local_with_root(
     root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::requests::InitInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Init> {
-    super::super::state::storage::validate_node_id(input.node_id)?;
+    super::super::store::storage::validate_node_id(input.node_id)?;
     verify_init_state(root).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("node init state verification failed: {error}"))
     })?;
-    super::super::state::storage::ensure_state_layout(root).map_err(|error| {
+    super::super::store::storage::ensure_state_layout(root).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("node init layout creation failed: {error}"))
     })?;
-    let policy_refs = vec![super::super::state::storage::local_ref("node-policy", input.node_id)?];
+    let policy_refs = vec![super::super::store::storage::local_ref("node-policy", input.node_id)?];
     let mut identity_config = crate::credential::Config::new(input.node_id, std::path::PathBuf::from("identity"));
     identity_config.policy_refs = policy_refs.clone();
     let identity_root = root.identity().map_err(|error| {
@@ -35,11 +35,11 @@ pub fn init_local_with_root(
     let adapters = default_adapter_bindings(root).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("node init adapter binding failed: {error}"))
     })?;
-    let local_ref = super::super::state::storage::local_ref;
+    let local_ref = super::super::store::storage::local_ref;
     let capability_refs = vec![local_ref("node-capability", input.node_id)?];
     let resource_refs = vec![local_ref("node-resource", input.node_id)?];
     let effect_profile_refs = vec![local_ref("node-effect-profile", input.node_id)?];
-    let state_root_ref = super::super::state::storage::state_root_profile_ref(root)?;
+    let state_root_ref = super::super::store::storage::state_root_profile_ref(root)?;
     let profile_resolution =
         crate::node_profile_config_core::resolve_local_default(&crate::node_profile_config_core::LocalDefaultInput {
             identity_ref: identity.identity_ref.clone(),
@@ -51,9 +51,9 @@ pub fn init_local_with_root(
             effect_profile_refs,
         })?;
     let publish = |file: &str, value: &preserves::IOValue| -> crate::failures::Result<()> {
-        super::super::state::storage::publish_preserves(
+        super::super::store::storage::publish_preserves(
             root,
-            &super::super::state::storage::fixed_node_path(file)?,
+            &super::super::store::storage::fixed_node_path(file)?,
             value,
         )
     };
@@ -75,7 +75,7 @@ pub fn init_local_with_root(
 pub fn init_with_profile(
     input: &super::super::vocabulary::requests::ProfileInitInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Init> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     init_with_profile_and_root(&root, input)
 }
@@ -84,10 +84,10 @@ pub fn init_with_profile_and_root(
     root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::requests::ProfileInitInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::Init> {
-    super::super::state::storage::validate_node_id(input.node_id)?;
+    super::super::store::storage::validate_node_id(input.node_id)?;
     verify_init_state(root)?;
-    super::super::state::storage::ensure_state_layout(root)?;
-    let policy_refs = vec![super::super::state::storage::local_ref("node-policy", input.node_id)?];
+    super::super::store::storage::ensure_state_layout(root)?;
+    let policy_refs = vec![super::super::store::storage::local_ref("node-policy", input.node_id)?];
     let mut identity_config = crate::credential::Config::new(input.node_id, std::path::PathBuf::from("identity"));
     identity_config.policy_refs = policy_refs;
     let identity_root = root.identity()?;
@@ -107,24 +107,24 @@ pub fn init_with_profile_and_root(
             profile_resolution.diagnostics.join("; ")
         )));
     }
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONFIG_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONFIG_FILE)?,
         &profile_resolution.config_value,
     )?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::PROFILE_RESOLUTION_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::PROFILE_RESOLUTION_FILE)?,
         &profile_resolution.resolution_value,
     )?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_RECEIPT_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_RECEIPT_FILE)?,
         &identity_resolution.receipt_value,
     )?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)?,
         &identity.value,
     )?;
     Ok(super::super::vocabulary::outcomes::Init {
@@ -153,9 +153,9 @@ fn default_adapter_bindings(
 ) -> crate::failures::Result<Vec<crate::kernel::NodeAdapterBinding>> {
     let mut adapters = Vec::with_capacity(crate::kernel::REQUIRED_RUNTIME_ADAPTERS.len());
     for name in crate::kernel::REQUIRED_RUNTIME_ADAPTERS {
-        let profile_ref = super::super::state::storage::local_ref(
+        let profile_ref = super::super::store::storage::local_ref(
             "node-adapter-profile",
-            &format!("{}:{name}", super::super::state::storage::state_root_profile_ref(root)?),
+            &format!("{}:{name}", super::super::store::storage::state_root_profile_ref(root)?),
         )?;
         adapters.push(crate::kernel::node_adapter_binding(name, &profile_ref)?);
     }

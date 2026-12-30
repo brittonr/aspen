@@ -33,7 +33,7 @@ pub(in super::super) struct Driver {
     installation: super::super::Installation,
     timeout: std::time::Duration,
     authority: authority::config::Bound,
-    port: super::super::native::callback::CommitPort,
+    port: super::super::native::hook::CommitPort,
     is_uncertain: bool,
 }
 

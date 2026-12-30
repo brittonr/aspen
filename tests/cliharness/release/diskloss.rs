@@ -1,5 +1,4 @@
 use crate::suite::support::*;
-use crate::test_support;
 
 // `molten reliability campaign --dry-run` of a single-member disk loss: the selection is admitted,
 // the in-memory guest cohort loses exactly one member's Raft namespace, and the restarted member
@@ -66,7 +65,7 @@ pub(super) fn disk_loss_selection(fault: serde_json::Value) -> serde_json::Value
 pub(super) fn dry_run_campaign(
     label: &str,
     selection: &serde_json::Value,
-) -> CliResult<(test_support::ProcessWorkspace, std::process::Output)> {
+) -> CliResult<(crate::test_support::ProcessWorkspace, std::process::Output)> {
     let dir = temp_dir(label)?;
     let config = dir.join("selection.json");
     std::fs::write(&config, serde_json::to_vec(selection)?)?;

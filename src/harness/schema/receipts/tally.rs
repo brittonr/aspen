@@ -82,7 +82,7 @@ fn report_has_denied_admission(report: &super::super::model::Report) -> crate::f
     for observation in &report.observations {
         for event in &observation.events {
             if event.collect_simple_record("admission-decision-v1", None).is_some()
-                && !super::super::checks::vetting::parse_admission_decision_event(event)?.decision.is_allowed()
+                && !super::super::audit::vetting::parse_admission_decision_event(event)?.decision.is_allowed()
             {
                 return Ok(true);
             }

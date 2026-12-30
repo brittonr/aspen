@@ -7,10 +7,10 @@ const INTERVAL_MS: u64 = 1_000;
 /// A running node whose control-service lock binds an earlier startup, as an R2-era `node stop`
 /// that stamped a killed serve run clean left it.
 fn foreign_lock_root(label: &str, node_id: &str) -> std::path::PathBuf {
-    let root = super::super::lifecycle::mailbox::initialized_control_root(label, node_id);
+    let root = super::super::stages::mailbox::initialized_control_root(label, node_id);
     let earlier_startup =
-        super::super::super::state::storage::local_ref("node-startup", "an earlier run").expect("startup ref");
-    super::super::shutdown::unclean::write_killed_service_lock(&root, Some(&earlier_startup), false);
+        super::super::super::store::storage::local_ref("node-startup", "an earlier run").expect("startup ref");
+    super::super::halt::unclean::write_killed_service_lock(&root, Some(&earlier_startup), false);
     root
 }
 
@@ -34,15 +34,15 @@ fn lock_bound_to_another_startup_denies_each_run_after_one_interval() {
     assert_denied_after(&first, 0);
     assert!(receipt_text(&first).contains("node control service runner already active"));
     assert_eq!(clock.now(), INTERVAL_MS, "the denied run ends one interval after it began");
-    assert_eq!(clock.sleep_count(), INTERVAL_MS / super::super::super::service::pacing::POLL_MS);
+    assert_eq!(clock.sleep_count(), INTERVAL_MS / super::super::super::ops::pacing::POLL_MS);
 
     let second = super::super::support::clock::serve_paced(&input, &clock).expect("denied again");
     assert_denied_after(&second, 0);
     let receipt_path =
-        super::super::super::state::paths::control_service_run_receipt_path(&first.service_receipt_ref).expect("path");
+        super::super::super::store::paths::control_service_run_receipt_path(&first.service_receipt_ref).expect("path");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("node state root");
     let written =
-        super::super::super::state::storage::read_preserves(&state_root, &receipt_path).expect("deny receipt written");
+        super::super::super::store::storage::read_preserves(&state_root, &receipt_path).expect("deny receipt written");
     assert_eq!(written, second.service_receipt_value);
     assert_eq!(second.service_receipt_ref, first.service_receipt_ref, "a persistent lock denial keeps one receipt");
     assert_eq!(clock.now(), 2 * INTERVAL_MS, "back-to-back denied runs are paced");
@@ -72,7 +72,7 @@ fn pending_ingress_does_not_end_a_denied_run_wait() {
 fn unparsable_ingress_envelope_holds_a_run_that_failed_on_its_first_tick() {
     // r[verify molten.node.control_service_denied_run_pacing]
     let root =
-        super::super::lifecycle::mailbox::initialized_control_root("node-held-bad-envelope", "node:held-bad-envelope");
+        super::super::stages::mailbox::initialized_control_root("node-held-bad-envelope", "node:held-bad-envelope");
     let topic = root
         .join(super::super::super::vocabulary::settings::CONTROL_INGRESS_DIR)
         .join(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC);
@@ -92,7 +92,7 @@ fn unparsable_ingress_envelope_holds_a_run_that_failed_on_its_first_tick() {
 #[test]
 fn a_torn_ingress_envelope_is_named_when_it_ends_the_run() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::lifecycle::mailbox::initialized_control_root("node-torn-envelope", "node:torn-envelope");
+    let root = super::super::stages::mailbox::initialized_control_root("node-torn-envelope", "node:torn-envelope");
     let topic = super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC;
     let directory = root.join(super::super::super::vocabulary::settings::CONTROL_INGRESS_DIR).join(topic);
     std::fs::create_dir_all(&directory).expect("ingress topic");
@@ -110,8 +110,7 @@ fn a_torn_ingress_envelope_is_named_when_it_ends_the_run() {
 #[test]
 fn unreadable_stop_marker_holds_a_run_to_its_interval() {
     // r[verify molten.node.control_service_denied_run_pacing]
-    let root =
-        super::super::lifecycle::mailbox::initialized_control_root("node-held-bad-marker", "node:held-bad-marker");
+    let root = super::super::stages::mailbox::initialized_control_root("node-held-bad-marker", "node:held-bad-marker");
     std::fs::write(root.join("stop"), b"").expect("regular file under the marker path");
     let mut input = super::super::support::clock::serve_input(&root, 3600, INTERVAL_MS);
     input.stop_marker = Some("stop/inner");
@@ -153,7 +152,7 @@ fn denied_run_does_not_wait_when_the_stop_marker_exists_at_start() {
 #[test]
 fn run_that_ran_all_its_ticks_is_not_held_to_an_interval() {
     // r[verify molten.node.control_service_denied_run_pacing]
-    let root = super::super::lifecycle::mailbox::initialized_control_root("node-held-ticked", "node:held-ticked");
+    let root = super::super::stages::mailbox::initialized_control_root("node-held-ticked", "node:held-ticked");
     let clock = super::super::support::clock::ManualWait::new();
     let served = super::super::support::clock::serve_paced(
         &super::super::support::clock::serve_input(&root, 1, INTERVAL_MS),

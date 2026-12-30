@@ -74,8 +74,8 @@ pub(in super::super) fn live_listener_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::preflight::tuning::live_profile_ref_records(None, None),
-        super::super::preflight::tuning::live_effective_transport_optional_record(None, None),
+        super::super::checks::tuning::live_profile_ref_records(None, None),
+        super::super::checks::tuning::live_effective_transport_optional_record(None, None),
     ]))
 }
 
@@ -122,11 +122,8 @@ pub(in super::super) fn live_transport_receipt_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        super::super::preflight::tuning::live_profile_ref_records(
-            input.topology_profile_ref,
-            input.transport_profile_ref,
-        ),
-        super::super::preflight::tuning::live_effective_transport_optional_record(
+        super::super::checks::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
+        super::super::checks::tuning::live_effective_transport_optional_record(
             input.effective_max_attempts,
             input.effective_join_timeout_ms,
         ),

@@ -4,18 +4,18 @@
 fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     type ServeIn<'a> = super::super::super::vocabulary::requests::ControlServeInput<'a>;
     let interval_ms = super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS;
-    let root = super::super::lifecycle::mailbox::initialized_control_root(
+    let root = super::super::stages::mailbox::initialized_control_root(
         "node-control-supervisor-policy",
         "node:supervisor-policy",
     );
     write_active_service_lock(&root, "stale");
     let policy_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-supervisor-policy", "recover")
+        super::super::super::store::storage::local_ref("node-control-supervisor-policy", "recover")
             .expect("policy ref"),
     ];
     let recover_policy = recovering_policy(&policy_refs);
     let serve = |max_ticks: u64, policy: &preserves::IOValue| {
-        super::super::super::service::serving::serve_control(&ServeIn {
+        super::super::super::ops::serving::serve_control(&ServeIn {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             max_ticks,
@@ -71,12 +71,12 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
     let left = crate::node_state::DirectoryRoot::open(&left_path).expect("left root");
     let right = crate::node_state::DirectoryRoot::open(&right_path).expect("right root");
     let startup_ref =
-        super::super::super::state::storage::local_ref("node-startup", "portable-lock").expect("startup ref");
-    let run_ref = super::super::super::state::storage::local_ref("node-run", "portable-lock").expect("run ref");
+        super::super::super::store::storage::local_ref("node-startup", "portable-lock").expect("startup ref");
+    let run_ref = super::super::super::store::storage::local_ref("node-run", "portable-lock").expect("run ref");
     let left_value =
-        super::super::super::state::leases::active_lock_value(&left, &startup_ref, &run_ref).expect("left lock");
+        super::super::super::store::leases::active_lock_value(&left, &startup_ref, &run_ref).expect("left lock");
     let right_value =
-        super::super::super::state::leases::active_lock_value(&right, &startup_ref, &run_ref).expect("right lock");
+        super::super::super::store::leases::active_lock_value(&right, &startup_ref, &run_ref).expect("right lock");
 
     assert_eq!(left_value, right_value);
     let text = crate::codec::to_text(&left_value).expect("lock text");
@@ -86,9 +86,9 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
 
 fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
-    let startup = super::super::super::state::leases::current_startup_receipt(&state_root).expect("startup");
+    let startup = super::super::super::store::leases::current_startup_receipt(&state_root).expect("startup");
     let identity = crate::credential::parse_identity(
-        &super::super::super::state::storage::read_preserves(
+        &super::super::super::store::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::super::vocabulary::settings::IDENTITY_FILE)
                 .expect("identity path"),
@@ -96,7 +96,7 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
         .expect("identity"),
     )
     .expect("parse identity");
-    let service_run_ref = super::super::super::state::storage::local_ref("node-control-service-run", service_suffix)
+    let service_run_ref = super::super::super::store::storage::local_ref("node-control-service-run", service_suffix)
         .expect("service run ref");
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
@@ -110,7 +110,7 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
         },
     )
     .expect("service lock");
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)
             .expect("service lock path"),
@@ -120,17 +120,15 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
 }
 
 fn serve_supervised(root: &std::path::Path, policy: &preserves::IOValue) -> crate::failures::Result<ServeOutcome> {
-    super::super::super::service::serving::serve_control(
-        &super::super::super::vocabulary::requests::ControlServeInput {
-            state_root: root,
-            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-            max_ticks: 1,
-            tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-            max_requests_per_tick: 1,
-            supervisor_policy_value: Some(policy),
-            stop_marker: None,
-        },
-    )
+    super::super::super::ops::serving::serve_control(&super::super::super::vocabulary::requests::ControlServeInput {
+        state_root: root,
+        topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        max_ticks: 1,
+        tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        max_requests_per_tick: 1,
+        supervisor_policy_value: Some(policy),
+        stop_marker: None,
+    })
 }
 
 type ServeOutcome = super::super::super::vocabulary::outcomes::ControlServe;
@@ -149,9 +147,9 @@ fn service_run_receipts(root: &std::path::Path) -> usize {
 fn a_cut_service_run_receipt_leaves_no_receipt_and_supervised_runs_continue() {
     // r[verify molten.node.restart_record_publication]
     let root =
-        super::super::lifecycle::mailbox::initialized_control_root("node-cut-service-run-receipt", "node:cut-receipt");
+        super::super::stages::mailbox::initialized_control_root("node-cut-service-run-receipt", "node:cut-receipt");
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-supervisor-policy", "cut").expect("ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-supervisor-policy", "cut").expect("ref")];
     let policy = recovering_policy(&policy_refs);
     molten_node_host::node_state::publication_seam::set_interrupt(|name| {
         name.ends_with(".service-run-receipt.preserves")
@@ -170,15 +168,13 @@ fn a_cut_service_run_receipt_leaves_no_receipt_and_supervised_runs_continue() {
 #[test]
 fn a_torn_service_run_receipt_is_named_when_it_denies_a_supervised_run() {
     // r[verify molten.node.restart_record_publication]
-    let root = super::super::lifecycle::mailbox::initialized_control_root(
-        "node-torn-service-run-receipt",
-        "node:torn-receipt",
-    );
+    let root =
+        super::super::stages::mailbox::initialized_control_root("node-torn-service-run-receipt", "node:torn-receipt");
     let leaf = "legacy.service-run-receipt.preserves";
     std::fs::write(root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_DIR).join(leaf), b"")
         .expect("tear a receipt");
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-supervisor-policy", "torn").expect("ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-supervisor-policy", "torn").expect("ref")];
     let error = serve_supervised(&root, &recovering_policy(&policy_refs)).expect_err("a torn receipt still denies");
     let torn = format!("torn node-state record control/service/{leaf}: empty (0 bytes)");
     assert!(error.to_string().contains(&torn), "{error}");
@@ -248,7 +244,7 @@ fn control_service_heartbeats_continue_and_shutdown_stops() {
         },
     )
     .expect("submit shutdown");
-    let stopped = super::super::super::service::serving::serve_control(
+    let stopped = super::super::super::ops::serving::serve_control(
         &super::super::super::vocabulary::requests::ControlServeInput {
             state_root: &root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,

@@ -25,7 +25,7 @@ fn receipt(
         health: crate::system_extension::HealthState::Healthy,
     };
     let receipt = crate::system_extension::canonical::receipts::callback_receipt(
-        crate::system_extension::canonical::manifest::CallbackReceiptInput {
+        crate::system_extension::canonical::catalog::CallbackReceiptInput {
             manifest_ref: &reference("manifest"),
             extension_id: "counter",
             service_id: "counter-service",

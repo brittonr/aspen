@@ -79,7 +79,7 @@ fn assert_ledger_contains(root: &std::path::Path, expected: &[&str]) {
 }
 
 fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::kernel::ControlRequest) {
-    let target_ref = super::super::super::state::storage::local_ref("install-target", "fixture").expect("target ref");
+    let target_ref = super::super::super::store::storage::local_ref("install-target", "fixture").expect("target ref");
     let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: Some(&target_ref),

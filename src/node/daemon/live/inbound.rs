@@ -16,7 +16,7 @@ pub(in super::super) async fn receive_first_live_ingress_event(
         };
         let event = event
             .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh receive failed: {error}")))?;
-        if let Some(received) = super::super::live::receiving::receive_control_live_ingress_event_with_root(
+        if let Some(received) = super::super::online::receiving::receive_control_live_ingress_event_with_root(
             state_root,
             &event,
             topic,

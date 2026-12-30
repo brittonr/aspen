@@ -2,12 +2,12 @@ use super::*;
 
 // r[impl molten.audit_f03.no_blind_replay]
 // r[impl molten.audit_f03.uncertainty]
-pub(in crate::daemon_core) fn run(
+pub(in crate::hostd) fn run(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
     store: &mut crate::dedupe::PublicationStore<'_>,
-    action: impl FnOnce() -> crate::failures::Result<super::super::state::tracking::ObservedControlDispatch>,
-) -> crate::failures::Result<super::super::state::tracking::ObservedControlDispatch> {
+    action: impl FnOnce() -> crate::failures::Result<super::super::store::tracking::ObservedControlDispatch>,
+) -> crate::failures::Result<super::super::store::tracking::ObservedControlDispatch> {
     store.require_healthy()?;
     let mut intents = prepare(root, request, store)?;
     let result = (|| {
@@ -58,7 +58,7 @@ fn prepare(
     Ok(intents)
 }
 
-pub(in crate::daemon_core) fn complete(
+pub(in crate::hostd) fn complete(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
     store: &mut crate::dedupe::PublicationStore<'_>,

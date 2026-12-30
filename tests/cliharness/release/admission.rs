@@ -1,8 +1,3 @@
-use super::content::admission_declaration;
-use super::content::evidence_fixtures;
-use super::content::fixture_binding;
-use super::content::fixture_declaration;
-use super::content::run_files;
 use crate::suite::support::*;
 
 // Operator tooling for live Raft production admission, run as the packaged binary: the policy
@@ -116,7 +111,7 @@ fn production_policy_export_writes_the_canonical_policy_and_the_binding_it_admit
 #[test]
 fn verify_production_policy_admits_only_the_startup_source_binding_it_names() -> CliResult<()> {
     let dir = temp_dir("production-policy-verify")?;
-    let declaration = admission_declaration()?;
+    let declaration = super::payload::admission_declaration()?;
     let declaration_ref = molten::fabric_consistency::raft::source::parse_declaration(&declaration)?.declaration_ref;
     std::fs::write(dir.join("environment.json"), serde_json::to_vec(&declaration)?)?;
     let evidenced = admission_ref("evidenced binding.json");
@@ -160,7 +155,7 @@ pub(super) fn assemble_bundle(
     root: &std::path::Path,
     (class, runs): (&str, &[&str]),
 ) -> CliResult<(std::process::Output, std::path::PathBuf)> {
-    assemble_bundle_against(dir, root, (class, runs), &fixture_declaration())
+    assemble_bundle_against(dir, root, (class, runs), &super::payload::fixture_declaration())
 }
 
 /// [`assemble_bundle`] against the environment declaration at `declaration`.
@@ -173,7 +168,7 @@ pub(super) fn assemble_bundle_against(
     let entries = runs
         .iter()
         .map(|run| {
-            let artifacts: Vec<_> = run_files(&root.join(run))?
+            let artifacts: Vec<_> = super::payload::run_files(&root.join(run))?
                 .iter()
                 .map(|path| serde_json::json!({"role": path.replace('/', "."), "path": format!("{run}/{path}")}))
                 .collect();
@@ -186,7 +181,7 @@ pub(super) fn assemble_bundle_against(
         &input,
         serde_json::to_vec(&serde_json::json!({
             "schema": "molten.production-evidence-bundle-input.v1", "class": class, "environment": "cli-harness-lan",
-            "aspen_rev": "0123456789abcdef0123456789abcdef01234567", "binding_ref": fixture_binding(), "entries": entries,
+            "aspen_rev": "0123456789abcdef0123456789abcdef01234567", "binding_ref": super::payload::fixture_binding(), "entries": entries,
         }))?,
     )?;
     let bundle = dir.join(format!("{name}-bundle.json"));
@@ -225,14 +220,15 @@ pub(super) fn check_policy_evidence(
     (bundle, evidence_ref): &(std::path::PathBuf, String),
 ) -> CliResult<(std::process::Output, serde_json::Value)> {
     let evidence = serde_json::Map::from_iter([(class.to_owned(), evidence_ref.as_str().into())]);
-    let failure_model = molten::fabric_consistency::raft::source::parse_declaration(&admission_declaration()?)?;
+    let failure_model =
+        molten::fabric_consistency::raft::source::parse_declaration(&super::payload::admission_declaration()?)?;
     let registration = admission_registration(&failure_model.declaration_ref, policy_binding, evidence);
     assert_success(&export_admission_policy(dir, "evidence-policy", &registration)?, "production policy export");
     let outcome = molten_cmd()
         .args(["reliability", "verify-policy-evidence", "--policy"])
         .arg(dir.join("evidence-policy.preserves"))
         .arg("--environment-declaration")
-        .arg(fixture_declaration())
+        .arg(super::payload::fixture_declaration())
         .arg("--bundle")
         .arg(bundle)
         .arg("--root")
@@ -247,7 +243,7 @@ pub(super) fn check_policy_evidence(
 #[test]
 fn verify_policy_evidence_requires_bundles_assembled_for_the_policy_binding() -> CliResult<()> {
     let dir = temp_dir("production-policy-evidence")?;
-    let (root, evidenced) = (evidence_fixtures(), fixture_binding());
+    let (root, evidenced) = (super::payload::evidence_fixtures(), super::payload::fixture_binding());
     let upgraded = admission_ref("upgraded binding.json");
     let matching = admission_bundle(&dir, &root, ("crash-and-restart", &["fixture-process-restart"]))?;
     let (outcome, printed) = check_policy_evidence((&dir, &root), ("crash-and-restart", &evidenced), &matching)?;
@@ -266,7 +262,7 @@ fn verify_policy_evidence_requires_bundles_assembled_for_the_policy_binding() ->
 #[test]
 fn single_member_disk_loss_runs_bundle_and_verify_as_their_own_evidence_class() -> CliResult<()> {
     let dir = temp_dir("production-disk-loss-evidence")?;
-    let (root, evidenced) = (evidence_fixtures(), fixture_binding());
+    let (root, evidenced) = (super::payload::evidence_fixtures(), super::payload::fixture_binding());
     let class = "single-member-disk-loss";
     let bundle = admission_bundle(&dir, &root, (class, &["fixture-disk-loss"]))?;
     let (outcome, printed) = check_policy_evidence((&dir, &root), (class, &evidenced), &bundle)?;

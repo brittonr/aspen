@@ -2,7 +2,7 @@ use molten::fabric::*;
 use molten::fabric_execution::*;
 use molten::system_extension::*;
 
-use super::cohort::*;
+use super::fixture::*;
 use super::ports::*;
 
 pub(super) fn execution_profile_descriptor() -> ExecutionProfileDescriptor {

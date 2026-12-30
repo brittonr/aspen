@@ -1,7 +1,14 @@
+#[path = "host/diagnostics.rs"]
 pub(super) mod diagnostics;
+#[path = "host/forwarding.rs"]
 pub(super) mod forwarding;
+#[path = "host/leader.rs"]
 pub(super) mod leader;
+#[path = "host/probe.rs"]
 pub(super) mod probe;
+#[path = "host/recovery.rs"]
 pub(super) mod recovery;
+#[path = "host/runtime.rs"]
 pub(super) mod runtime;
+#[path = "host/session.rs"]
 pub(super) mod session;

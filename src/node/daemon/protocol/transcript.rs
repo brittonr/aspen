@@ -147,27 +147,27 @@ pub(in super::super) fn live_workflow_protocol_evidence(
         request: input.expected_request_ref,
     };
     if let Some(gate) = gate.as_ref() {
-        super::super::protocol::notes::note_gate_part(&mut diagnostics, gate, &refs);
+        super::super::wire::notes::note_gate_part(&mut diagnostics, gate, &refs);
     }
     if let Some(apply) = apply.as_ref() {
-        super::super::protocol::notes::note_apply_part(&mut diagnostics, apply, &refs);
+        super::super::wire::notes::note_apply_part(&mut diagnostics, apply, &refs);
     }
     if let Some(reconcile) = reconcile.as_ref() {
-        super::super::protocol::notes::note_reconcile_part(&mut diagnostics, reconcile, &refs);
+        super::super::wire::notes::note_reconcile_part(&mut diagnostics, reconcile, &refs);
     }
     if let Some(ack) = ack.as_ref() {
-        super::super::protocol::notes::note_ack_part(&mut diagnostics, ack, &refs, &expected);
+        super::super::wire::notes::note_ack_part(&mut diagnostics, ack, &refs, &expected);
     }
     let authority_ref = if let Some(bundle) = bundle.as_ref() {
         bundle.authority_grant_ref.clone()
     } else {
-        super::super::state::storage::local_ref("node-control-live-workflow-protocol-authority", &bundle_ref)?
+        super::super::store::storage::local_ref("node-control-live-workflow-protocol-authority", &bundle_ref)?
     };
     let resource_ref = bundle.as_ref().map(|bundle| bundle.bundle_ref.clone()).unwrap_or(bundle_ref.clone());
     let session_id = format!(
         "{}{}",
         super::super::vocabulary::settings::LIVE_WORKFLOW_PROTOCOL_SESSION_PREFIX,
-        super::super::state::paths::ref_file_stem(&bundle_ref),
+        super::super::store::paths::ref_file_stem(&bundle_ref),
     );
     Ok((
         LiveWorkflowProtocolEvidence {
@@ -218,36 +218,36 @@ pub(in super::super) fn live_workflow_protocol_manifest_value()
         payloads: vec![
             crate::conversation::ProtocolPayloadInput {
                 tag: "workflow-bundle".to_string(),
-                schema_ref: super::super::state::storage::local_ref(
+                schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",
                     "workflow-bundle",
                 )?,
             },
             crate::conversation::ProtocolPayloadInput {
                 tag: "apply-receipt".to_string(),
-                schema_ref: super::super::state::storage::local_ref(
+                schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",
                     "apply-receipt",
                 )?,
             },
             crate::conversation::ProtocolPayloadInput {
                 tag: "workflow-ack".to_string(),
-                schema_ref: super::super::state::storage::local_ref(
+                schema_ref: super::super::store::storage::local_ref(
                     "node-control-live-workflow-protocol-schema",
                     "workflow-ack",
                 )?,
             },
         ],
         global,
-        policy_refs: vec![super::super::state::storage::local_ref(
+        policy_refs: vec![super::super::store::storage::local_ref(
             "node-control-live-workflow-protocol-policy",
             "v1",
         )?],
-        capability_refs: vec![super::super::state::storage::local_ref(
+        capability_refs: vec![super::super::store::storage::local_ref(
             "node-control-live-workflow-protocol-capability",
             "v1",
         )?],
-        resource_refs: vec![super::super::state::storage::local_ref(
+        resource_refs: vec![super::super::store::storage::local_ref(
             "node-control-live-workflow-protocol-resource",
             "v1",
         )?],

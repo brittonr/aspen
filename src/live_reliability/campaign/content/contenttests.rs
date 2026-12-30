@@ -144,7 +144,7 @@ fn a_workload_run_on_another_binding_or_environment_is_refused() {
 
 // r[verify molten.fabric_consistency.production_evidence_content]
 #[test]
-fn a_run_whose_content_names_another_run_is_refused() {
+fn a_run_whose_payload_names_another_run_is_refused() {
     let fixture = Site::fixture();
     let other_run = super::super::content::contentfixtures::workload(Scenario::restart(), "run-b", &fixture);
     let other_run = edited(other_run, "summary.json", |summary| summary["run_id"] = "run-a".into());

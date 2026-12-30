@@ -18,10 +18,10 @@ impl Case {
             node_id: "node:recovery",
         })
         .expect("initialize receiver");
-        let authority = [super::super::state::storage::local_ref("authority", "recovery").expect("authority")];
-        let policy = [super::super::state::storage::local_ref("policy", "recovery").expect("policy")];
-        let resource = [super::super::state::storage::local_ref("resource", "recovery").expect("resource")];
-        let bootstrap = [super::super::state::storage::local_ref("bootstrap", "recovery").expect("bootstrap")];
+        let authority = [super::super::store::storage::local_ref("authority", "recovery").expect("authority")];
+        let policy = [super::super::store::storage::local_ref("policy", "recovery").expect("policy")];
+        let resource = [super::super::store::storage::local_ref("resource", "recovery").expect("resource")];
+        let bootstrap = [super::super::store::storage::local_ref("bootstrap", "recovery").expect("bootstrap")];
         let request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
             operation: "status",
             target_ref: None,
@@ -113,9 +113,9 @@ impl Case {
 
     fn write_inbox(&self) {
         let root = self.reopen();
-        super::super::state::storage::write_preserves(
+        super::super::store::storage::write_preserves(
             &root,
-            &super::super::state::paths::control_inbox_path(&self.envelope.request.request_ref).expect("inbox path"),
+            &super::super::store::paths::control_inbox_path(&self.envelope.request.request_ref).expect("inbox path"),
             &self.envelope.request.value,
         )
         .expect("persist exact inbox before receipt");
@@ -133,7 +133,7 @@ impl Case {
     fn dispatch(&self) -> crate::failures::Result<ControlDispatch> {
         dispatch_control_request_with_root(
             &self.reopen(),
-            Some(&super::super::state::paths::control_inbox_entry_name(&self.envelope.request.request_ref)),
+            Some(&super::super::store::paths::control_inbox_entry_name(&self.envelope.request.request_ref)),
         )
     }
 
@@ -149,15 +149,15 @@ impl Case {
     fn facts(&self) -> Vec<Option<Vec<u8>>> {
         let request = &self.envelope.request.request_ref;
         [
-            super::super::state::paths::control_inbox_path(request).expect("inbox"),
-            super::super::state::paths::queue_receipt_path(request).expect("queue"),
-            super::super::state::paths::control_outbox_request_path(request).expect("archive"),
-            super::super::state::paths::control_outbox_receipt_path(request).expect("result"),
-            super::super::state::paths::dispatch_receipt_path(request).expect("dispatch"),
-            super::super::state::paths::control_operation_receipt_path(request).expect("operation result"),
-            super::super::state::storage::fixed_node_path(HEALTH_FILE).expect("health"),
-            super::super::state::storage::fixed_node_path(CONTROL_STATUS_FILE).expect("status effect"),
-            super::super::state::storage::fixed_node_path(CONTROL_LOCK_FILE).expect("active lock"),
+            super::super::store::paths::control_inbox_path(request).expect("inbox"),
+            super::super::store::paths::queue_receipt_path(request).expect("queue"),
+            super::super::store::paths::control_outbox_request_path(request).expect("archive"),
+            super::super::store::paths::control_outbox_receipt_path(request).expect("result"),
+            super::super::store::paths::dispatch_receipt_path(request).expect("dispatch"),
+            super::super::store::paths::control_operation_receipt_path(request).expect("operation result"),
+            super::super::store::storage::fixed_node_path(HEALTH_FILE).expect("health"),
+            super::super::store::storage::fixed_node_path(CONTROL_STATUS_FILE).expect("status effect"),
+            super::super::store::storage::fixed_node_path(CONTROL_LOCK_FILE).expect("active lock"),
         ]
         .iter()
         .map(|path| self.read(path))
@@ -185,16 +185,16 @@ impl Case {
 
     fn assert_no_pending(&self) {
         assert!(
-            super::super::state::leases::next_pending_control_request(&self.reopen())
+            super::super::store::leases::next_pending_control_request(&self.reopen())
                 .expect("pending scan")
                 .is_none()
         );
     }
 
     fn queue(&self) -> ControlQueueReceipt {
-        let value = super::super::state::storage::read_preserves(
+        let value = super::super::store::storage::read_preserves(
             &self.reopen(),
-            &super::super::state::paths::queue_receipt_path(&self.envelope.request.request_ref).expect("queue path"),
+            &super::super::store::paths::queue_receipt_path(&self.envelope.request.request_ref).expect("queue path"),
         )
         .expect("persisted queue receipt");
         parse_control_queue_receipt(&value).expect("queue receipt")

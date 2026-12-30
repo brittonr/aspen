@@ -25,7 +25,7 @@ pub(in super::super) struct TransferStep {
 pub(in super::super) struct FinishInput<'a> {
     pub(in super::super) input: &'a super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput<'a>,
     pub(in super::super) verified: super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify,
-    pub(in super::super) expected: super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a>,
+    pub(in super::super) expected: super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a>,
     pub(in super::super) gate_receipt_ref: Option<String>,
     pub(in super::super) import_receipt_ref: Option<String>,
     pub(in super::super) imported_refs: Vec<String>,
@@ -41,14 +41,14 @@ pub async fn apply_control_live_workflow_bundle(
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply> {
     validate_live_workflow_bundle_apply_input(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
     let verify_input = live_workflow_bundle_verify_input_from_apply(input);
-    let verified = super::super::workflow::verifying::verify_control_live_workflow_bundle(&verify_input)?;
-    let expected = super::super::workflow::verifying::live_workflow_bundle_expected_input_from_verify(&verify_input);
+    let verified = super::super::flows::verifying::verify_control_live_workflow_bundle(&verify_input)?;
+    let expected = super::super::flows::verifying::live_workflow_bundle_expected_input_from_verify(&verify_input);
     let Check {
         receipt_ref: gate_receipt_ref,
         diagnostics: gate_diagnostics,
-    } = super::super::workflow::steps::apply_gate_check(input, &verified)?;
+    } = super::super::flows::steps::apply_gate_check(input, &verified)?;
     let mut diagnostics = verified.diagnostics.clone();
     diagnostics.extend(gate_diagnostics);
     if input.should_send && input.request_value.is_none() {
@@ -59,7 +59,7 @@ pub async fn apply_control_live_workflow_bundle(
         imported_refs,
         diagnostics: import_diagnostics,
     } = if diagnostics.is_empty() {
-        super::super::workflow::steps::apply_import_step(&state_root, input)?
+        super::super::flows::steps::apply_import_step(&state_root, input)?
     } else {
         ImportStep::default()
     };
@@ -71,12 +71,12 @@ pub async fn apply_control_live_workflow_bundle(
         send_receipt_value,
         diagnostics: transfer_diagnostics,
     } = if diagnostics.is_empty() {
-        super::super::workflow::steps::apply_transfer_step(&state_root, input).await?
+        super::super::flows::steps::apply_transfer_step(&state_root, input).await?
     } else {
         TransferStep::default()
     };
     diagnostics.extend(transfer_diagnostics);
-    super::super::workflow::steps::finish_apply(&state_root, FinishInput {
+    super::super::flows::steps::finish_apply(&state_root, FinishInput {
         input,
         verified,
         expected,
@@ -94,12 +94,12 @@ pub async fn apply_control_live_workflow_bundle(
 fn validate_live_workflow_bundle_apply_input(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
 ) -> crate::failures::Result<()> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::workflow::verifying::validate_live_workflow_bundle_verify_input(
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::flows::verifying::validate_live_workflow_bundle_verify_input(
         &live_workflow_bundle_verify_input_from_apply(input),
     )?;
     if let Some(from_peer) = input.from_peer {
-        super::super::state::storage::validate_node_id(from_peer)?;
+        super::super::store::storage::validate_node_id(from_peer)?;
     }
     if let Some(operation_ref) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(
@@ -132,10 +132,10 @@ fn validate_live_workflow_bundle_apply_input(
         super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
     }
     if let Some(profile) = input.topology_profile {
-        super::super::preflight::shaping::validate_live_topology_profile(profile)?;
+        super::super::checks::shaping::validate_live_topology_profile(profile)?;
     }
     if let Some(profile) = input.transport_profile {
-        super::super::preflight::shaping::validate_live_transport_profile_shape(profile)?;
+        super::super::checks::shaping::validate_live_transport_profile_shape(profile)?;
     }
     Ok(())
 }
@@ -177,8 +177,8 @@ pub(in super::super) fn live_workflow_bundle_import_input_from_apply<'a>(
 
 fn live_workflow_bundle_expected_input_from_import<'a>(
     input: &'a super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'a>,
-) -> super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a> {
-    super::super::protocol::intake::LiveWorkflowBundleExpectedInput {
+) -> super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a> {
+    super::super::wire::intake::LiveWorkflowBundleExpectedInput {
         expected_node: input.expected_node,
         expected_topic: input.expected_topic,
         expected_endpoint: input.expected_endpoint,
@@ -197,7 +197,7 @@ pub(in super::super) fn live_workflow_bundle_import_diagnostics(
     admission: &super::super::access::entitlements::ControlLivePeerAdmission,
     authority: &super::super::access::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
-    super::super::workflow::verifying::live_workflow_bundle_expected_diagnostics(
+    super::super::flows::verifying::live_workflow_bundle_expected_diagnostics(
         &live_workflow_bundle_expected_input_from_import(input),
         ticket,
         admission,

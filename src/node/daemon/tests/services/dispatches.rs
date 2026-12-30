@@ -30,13 +30,13 @@ fn op_case() -> OpCase {
     OpCase {
         root,
         authority_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-authority", "ops").expect("authority ref"),
+            super::super::super::store::storage::local_ref("node-control-authority", "ops").expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-policy", "ops").expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", "ops").expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-resource", "ops").expect("resource ref"),
+            super::super::super::store::storage::local_ref("node-control-resource", "ops").expect("resource ref"),
         ],
     }
 }
@@ -66,9 +66,9 @@ fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::C
 fn assert_install(case: &OpCase) {
     let payload_value = crate::codec::record("node-control-install-payload", vec![crate::codec::string("payload")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(&case.root, &payload_value).expect("import payload");
+        super::super::super::store::storage::import_artifact(&case.root, &payload_value).expect("import payload");
     let payload_provenance = crate::lineage_meta::synthetic_reviewed_record(&payload_ref).expect("payload provenance");
-    let payload_provenance_ref = super::super::super::state::storage::import_artifact(&case.root, &payload_provenance)
+    let payload_provenance_ref = super::super::super::store::storage::import_artifact(&case.root, &payload_provenance)
         .expect("import payload provenance");
     let install_evidence_refs = vec![payload_provenance_ref];
     let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
@@ -90,9 +90,9 @@ fn assert_install(case: &OpCase) {
 
 fn assert_gate(case: &OpCase) {
     let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("gate receipt");
-    let gate_ref = super::super::super::state::storage::import_artifact(&case.root, &gate_value).expect("import gate");
+    let gate_ref = super::super::super::store::storage::import_artifact(&case.root, &gate_value).expect("import gate");
     let gate_target =
-        super::super::super::state::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
+        super::super::super::store::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
     let gate_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(&gate_target),
@@ -116,13 +116,13 @@ fn assert_gate(case: &OpCase) {
 fn assert_run(case: &OpCase) {
     let job_fixture = super::super::services::fixtures::install_job_fixture(&case.root);
     let execution_request_ref =
-        super::super::super::state::storage::import_artifact(&case.root, &job_fixture.execution_request)
+        super::super::super::store::storage::import_artifact(&case.root, &job_fixture.execution_request)
             .expect("import execution request");
     let admission_ref =
-        super::super::super::state::storage::import_artifact(&case.root, &job_fixture.admission_receipt)
+        super::super::super::store::storage::import_artifact(&case.root, &job_fixture.admission_receipt)
             .expect("import admission receipt");
     let job_provenance = crate::lineage_meta::synthetic_reviewed_record(&job_fixture.job_ref).expect("job provenance");
-    let job_provenance_ref = super::super::super::state::storage::import_artifact(&case.root, &job_provenance)
+    let job_provenance_ref = super::super::super::store::storage::import_artifact(&case.root, &job_provenance)
         .expect("import job provenance");
     let run_evidence_refs = vec![job_provenance_ref];
     let run_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {

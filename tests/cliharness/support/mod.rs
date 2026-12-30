@@ -1,11 +1,15 @@
-pub(crate) mod archive;
-pub(crate) mod command;
-pub(crate) mod loopback;
+#[path = "octet.rs"]
+pub(crate) mod lints;
 pub(crate) mod nodeops;
-pub(crate) mod octet;
+#[path = "loopback.rs"]
+pub(crate) mod relay;
+#[path = "command.rs"]
+pub(crate) mod runner;
+#[path = "archive.rs"]
+pub(crate) mod tarballs;
 
-pub(crate) use archive::*;
-pub(crate) use command::*;
-pub(crate) use loopback::*;
+pub(crate) use lints::*;
 pub(crate) use nodeops::*;
-pub(crate) use octet::*;
+pub(crate) use relay::*;
+pub(crate) use runner::*;
+pub(crate) use tarballs::*;

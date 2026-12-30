@@ -27,7 +27,7 @@ pub(in super::super) struct LiveWorkflowBundleVerifyReceiptValueInput<'a> {
     pub(in super::super) peer_admission_ref: Option<&'a str>,
     pub(in super::super) authority_grant_ref: Option<&'a str>,
     pub(in super::super) receipt_refs: &'a [String],
-    pub(in super::super) expected: &'a super::super::protocol::intake::LiveWorkflowBundleExpectedInput<'a>,
+    pub(in super::super) expected: &'a super::super::wire::intake::LiveWorkflowBundleExpectedInput<'a>,
     pub(in super::super) diagnostics: &'a [String],
 }
 
@@ -35,7 +35,7 @@ pub(in super::super) fn live_workflow_bundle_value(
     input: &LiveWorkflowBundleValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     let binding_status = if input.diagnostics.is_empty() { "pass" } else { "fail" };
-    let receipt_refs = super::super::workflow::exporting::live_workflow_bundle_receipt_refs(input.receipt_values)?;
+    let receipt_refs = super::super::flows::exporting::live_workflow_bundle_receipt_refs(input.receipt_values)?;
     Ok(crate::codec::record("node-control-live-workflow-bundle-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
         crate::codec::record("ticket", vec![(*input.ticket_value).clone()]),

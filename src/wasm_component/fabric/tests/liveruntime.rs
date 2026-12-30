@@ -35,8 +35,8 @@ fn reference_aspen_actor_sdk_example_is_under_50_loc_and_covers_all_six_interfac
 }
 
 #[tokio::test]
-async fn live_compiled_six_interface_component_replays_offline_and_pinpoints_tampered_divergence() {
-    let fixture = super::support::Fixture::new(super::livefixtures::all_six_interfaces_component_bytes());
+async fn live_compiled_six_interface_guest_replays_offline_and_pinpoints_tampered_divergence() {
+    let fixture = super::support::Fixture::new(super::livefixtures::all_six_interfaces_module_bytes());
     let runtime = super::super::runtime::Executor::build(fixture.profile.clone()).expect("runtime");
     let fence = molten_wasm_policy_core::fabric::session::Fence {
         generation: 7,
@@ -128,7 +128,7 @@ async fn assert_offline_replay_and_divergence(ctx: ReplayCheckCtx<'_>) {
 
 #[tokio::test]
 async fn live_planted_negatives_fuel_exhaustion_hostcall_cap_wasi_and_loose_bytes() {
-    let burn_fixture = super::support::Fixture::new(super::livefixtures::fuel_burning_component_bytes());
+    let burn_fixture = super::support::Fixture::new(super::livefixtures::fuel_burning_module_bytes());
     let runtime = super::super::runtime::Executor::build(burn_fixture.profile.clone()).expect("runtime");
     let fence = molten_wasm_policy_core::fabric::session::Fence {
         generation: 9,
@@ -189,7 +189,7 @@ async fn assert_hostcall_cap_and_admission_denials(
             .class,
         molten_wasm_policy_core::fabric::DenialClass::AmbientWasiDenied
     );
-    let loose_bytes = super::livefixtures::all_six_interfaces_component_bytes();
+    let loose_bytes = super::livefixtures::all_six_interfaces_module_bytes();
     assert_eq!(
         super::super::admission::admit_artifact(&profile, super::super::admission::ArtifactSource::LooseBytes {
             component_bytes: &loose_bytes,

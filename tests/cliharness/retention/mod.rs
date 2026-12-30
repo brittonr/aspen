@@ -1,4 +1,7 @@
-mod catalog;
+#[path = "verify.rs"]
+mod check;
 mod fixture;
-mod gc;
-mod verify;
+#[path = "catalog.rs"]
+mod index;
+#[path = "gc.rs"]
+mod sweep;

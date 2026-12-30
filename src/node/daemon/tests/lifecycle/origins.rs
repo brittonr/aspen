@@ -2,7 +2,7 @@
 
 #[test]
 fn control_provenance_gate_denies_missing_and_tampered_evidence_before_side_effects() {
-    let root = super::super::lifecycle::mailbox::initialized_control_root("node-control-provenance", "node:provenance");
+    let root = super::super::stages::mailbox::initialized_control_root("node-control-provenance", "node:provenance");
     let refs = case_refs("provenance");
 
     assert_missing_case(&root, &refs);
@@ -19,13 +19,13 @@ struct CaseRefs {
 fn case_refs(label: &str) -> CaseRefs {
     CaseRefs {
         authority_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-authority", label).expect("authority ref"),
+            super::super::super::store::storage::local_ref("node-control-authority", label).expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-policy", label).expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", label).expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-resource", label).expect("resource ref"),
+            super::super::super::store::storage::local_ref("node-control-resource", label).expect("resource ref"),
         ],
     }
 }
@@ -55,9 +55,9 @@ fn assert_missing_case(root: &std::path::Path, refs: &CaseRefs) {
     let payload_value =
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("missing-provenance")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(root, &payload_value).expect("import payload");
+        super::super::super::store::storage::import_artifact(root, &payload_value).expect("import payload");
     let request = request_value(&payload_ref, refs, &[]);
-    let dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(root, &request);
+    let dispatch = super::super::stages::mailbox::submit_and_dispatch(root, &request);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("control receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(
@@ -74,7 +74,7 @@ fn assert_queued_case(root: &std::path::Path, refs: &CaseRefs) {
     let payload =
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("queued-missing-provenance")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(root, &payload).expect("import queued payload");
+        super::super::super::store::storage::import_artifact(root, &payload).expect("import queued payload");
     let request = request_value(&payload_ref, refs, &[]);
     let queued = crate::kernel::parse_control_request(&request).expect("queued request parse");
     super::super::super::lifecycle::submission::submit_control_request(
@@ -93,9 +93,9 @@ fn assert_queued_case(root: &std::path::Path, refs: &CaseRefs) {
     .expect("process queued missing provenance");
     assert_eq!(loop_result.processed_request_refs, vec![queued.request_ref.clone()]);
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
-    let value = super::super::super::state::storage::read_preserves(
+    let value = super::super::super::store::storage::read_preserves(
         &state_root,
-        &super::super::super::state::paths::control_outbox_receipt_path(&queued.request_ref)
+        &super::super::super::store::paths::control_outbox_receipt_path(&queued.request_ref)
             .expect("outbox receipt path"),
     )
     .expect("queued receipt value");
@@ -108,17 +108,17 @@ fn assert_tampered_case(root: &std::path::Path, refs: &CaseRefs) {
     let payload =
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("tampered-provenance")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(root, &payload).expect("import tampered payload");
+        super::super::super::store::storage::import_artifact(root, &payload).expect("import tampered payload");
     let wrong_artifact_ref =
-        super::super::super::state::storage::local_ref("node-control-wrong-provenance-artifact", "tampered")
+        super::super::super::store::storage::local_ref("node-control-wrong-provenance-artifact", "tampered")
             .expect("wrong ref");
     let wrong_provenance =
         crate::lineage_meta::synthetic_reviewed_record(&wrong_artifact_ref).expect("wrong provenance");
     let wrong_ref =
-        super::super::super::state::storage::import_artifact(root, &wrong_provenance).expect("import wrong provenance");
+        super::super::super::store::storage::import_artifact(root, &wrong_provenance).expect("import wrong provenance");
     let evidence_refs = vec![wrong_ref];
     let request = request_value(&payload_ref, refs, &evidence_refs);
-    let dispatch = super::super::lifecycle::mailbox::submit_and_dispatch(root, &request);
+    let dispatch = super::super::stages::mailbox::submit_and_dispatch(root, &request);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("tampered receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("no provenance record matches")));

@@ -44,9 +44,11 @@ fn parse_executor_preflight(
     }
     let actor_id =
         super::super::model::fields::required_record_string(&preflight[1], "actor", "executor preflight actor")?;
-    let kind = super::super::preflight::roster::parse_actor_kind(
-        &super::super::model::fields::required_record_string(&preflight[2], "kind", "executor preflight kind")?,
-    )?;
+    let kind = super::super::vetting::roster::parse_actor_kind(&super::super::model::fields::required_record_string(
+        &preflight[2],
+        "kind",
+        "executor preflight kind",
+    )?)?;
     let artifact_ref = optional_executor_hash(&preflight[3], "artifact-ref", "executor artifact ref")?;
     let sandbox_ref =
         super::super::model::fields::required_record_hash(&preflight[4], "sandbox-ref", "executor sandbox ref")?;

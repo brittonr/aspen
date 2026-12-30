@@ -46,7 +46,7 @@ fn incoming_introduction_message(root: &Path, reference: &str) -> Delivery {
         evidence_refs: Vec::new(),
     })
     .expect("incoming untrusted message wire");
-    super::ingress::publish::incoming_publish_fixture(root, &envelope, "peer:a").expect("publish incoming fixture");
+    super::ingress::emit::incoming_publish_fixture(root, &envelope, "peer:a").expect("publish incoming fixture");
     deliver_local_gossip(root, session_fixture_topic(), &envelope.envelope_ref, session_fixture_peer())
         .expect("receive incoming fixture")
 }

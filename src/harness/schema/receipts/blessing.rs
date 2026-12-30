@@ -92,7 +92,7 @@ pub fn validate_golden_trace_update_receipt(
     let reviewer_ref =
         super::super::model::fields::required_record_hash(&receipt[9], "reviewer-ref", "golden trace reviewer ref")?;
     crate::codec::validate_content_ref(&reviewer_ref)?;
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[10])?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[10])?;
     for expected in [
         "reviewed-update-receipt",
         "canonical-trace-ref",
@@ -100,7 +100,7 @@ pub fn validate_golden_trace_update_receipt(
         "canonical-state-ref",
         "reason-classification",
     ] {
-        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }

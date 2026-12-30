@@ -1,9 +1,11 @@
-mod bridge;
+#[path = "bridge.rs"]
+mod link;
+#[path = "workspace.rs"]
+mod sandbox;
 #[cfg(test)]
 mod tests;
-mod workspace;
 
 #[allow(unused_imports)]
-pub(crate) use self::bridge::*;
+pub(crate) use self::link::*;
 #[allow(unused_imports)]
-pub(crate) use self::workspace::*;
+pub(crate) use self::sandbox::*;

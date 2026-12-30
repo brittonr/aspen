@@ -1,4 +1,3 @@
-use super::remotefixture::RecordedCliFixture;
 use crate::suite::support::*;
 
 fn recorded_cli_generation(path: &std::path::Path) -> CliResult<u64> {
@@ -33,7 +32,7 @@ fn recorded_cli_build_denial(path: &std::path::Path, reference: &str) -> CliResu
     Ok(())
 }
 
-fn recorded_cli_snapshot_ref(fixture: &RecordedCliFixture, generation: u64) -> CliResult<String> {
+fn recorded_cli_snapshot_ref(fixture: &super::remotefixture::RecordedCliFixture, generation: u64) -> CliResult<String> {
     let sender = molten::node_state::DirectoryRoot::open_existing(&fixture.sender)?;
     let receiver = molten::node_state::DirectoryRoot::open_existing(&fixture.receiver)?;
     let owner = molten::meshspace::RecordedSessionStore::open(&receiver)?;
@@ -43,7 +42,7 @@ fn recorded_cli_snapshot_ref(fixture: &RecordedCliFixture, generation: u64) -> C
 }
 
 fn recorded_cli_reject_late_receive(
-    fixture: &RecordedCliFixture,
+    fixture: &super::remotefixture::RecordedCliFixture,
     generation: u64,
     envelope: &std::path::Path,
 ) -> CliResult<()> {
@@ -80,7 +79,10 @@ fn recorded_cli_reject_late_receive(
     Ok(())
 }
 
-fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64) -> CliResult<std::path::PathBuf> {
+fn recorded_cli_positive_delivery(
+    fixture: &super::remotefixture::RecordedCliFixture,
+    generation: u64,
+) -> CliResult<std::path::PathBuf> {
     let introduced = fixture.receiver.with_extension("assert-commit.preserves");
     let output = fixture
         .session("commit", &introduced)
@@ -153,7 +155,7 @@ fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64)
 fn cli_recorded_remote_session_refuses_unknown_and_revoked_references() -> CliResult<()> {
     // r[verify molten.remote_dataspace.recorded_session_source]
     // r[verify molten.runtime_spine.reference_introduction_rule]
-    let fixture = RecordedCliFixture::new()?;
+    let fixture = super::remotefixture::RecordedCliFixture::new()?;
     let admitted = fixture.receiver.with_extension("admitted.preserves");
     assert_success(&fixture.session("admit", &admitted).output()?, "admit actual local recorded session");
     let generation = recorded_cli_generation(&admitted)?;

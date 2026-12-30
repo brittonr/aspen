@@ -1,4 +1,4 @@
-use super::admission::*;
+use super::gating::*;
 use crate::suite::support::*;
 
 /// Small retained campaign runs (`tests/fixtures/production-evidence`, generated and checked by the

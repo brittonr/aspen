@@ -1,6 +1,9 @@
 pub(super) mod checkpoints;
-pub(super) mod delete;
 pub(super) mod diagnostics;
+#[path = "links.rs"]
+pub(super) mod edges;
 pub(super) mod fixtures;
-pub(super) mod gc;
-pub(super) mod links;
+#[path = "delete.rs"]
+pub(super) mod remove;
+#[path = "gc.rs"]
+pub(super) mod sweep;

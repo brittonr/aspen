@@ -23,8 +23,8 @@ pub async fn control_live_serve_listener_loopback(
     input: &super::super::vocabulary::requests::ControlLiveServeLoopbackInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveServeLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
     let envelope = super::super::stamping::ingresses::control_live_ingress_envelope(&loopback_envelope_input(input))?;
     let LoopbackPair {
         ticket_ref,
@@ -37,7 +37,7 @@ pub async fn control_live_serve_listener_loopback(
         node_id,
         endpoint_id,
     } = loopback_pair(&state_root, input.topic).await?;
-    let published = super::super::live::publishing::publish_control_live_ingress(
+    let published = super::super::online::publishing::publish_control_live_ingress(
         &super::super::vocabulary::requests::ControlLiveIngressPublishInput {
             sender: &sender,
             envelope_value: &envelope.value,
@@ -117,7 +117,7 @@ async fn loopback_pair(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
 ) -> crate::failures::Result<LoopbackPair> {
-    let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
@@ -224,7 +224,7 @@ pub(in super::super) async fn scan_events(
                 // Authenticate QUIC `delivered_from` + envelope in memory with ZERO disk writes.
                 // Only authenticated, admitted deliveries push to `transport_receipt_refs` and
                 // terminate the receive loop — spoofed/denied packets NEVER terminate `scan_events`.
-                if let Some(received) = super::super::live::receiving::try_receive_admitted_live_ingress_event(
+                if let Some(received) = super::super::online::receiving::try_receive_admitted_live_ingress_event(
                     state_root,
                     &event,
                     input.topic,

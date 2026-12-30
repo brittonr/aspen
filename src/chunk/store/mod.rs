@@ -20,7 +20,8 @@
 //! let _: Option<molten::blocks::RemoteRangeReadbackReceipt> = None;
 //! ```
 
-pub(super) mod blob_store;
+#[path = "blob_store.rs"]
+pub(super) mod depot;
 pub(super) mod exchange;
 pub(super) mod history;
 pub(super) mod integrity;
@@ -36,12 +37,12 @@ pub(super) mod retire;
 mod tests;
 pub(super) mod wire;
 
-pub use blob_store::BlobPutOutcome;
-pub use blob_store::DEFAULT_MAX_BLOB_BYTES;
-pub use blob_store::PersistentBlobStore;
-pub use blob_store::iroh_hash_from_ref;
-pub use blob_store::ref_from_iroh_hash;
-pub use blob_store::validate_blob_ref;
+pub use depot::BlobPutOutcome;
+pub use depot::DEFAULT_MAX_BLOB_BYTES;
+pub use depot::PersistentBlobStore;
+pub use depot::iroh_hash_from_ref;
+pub use depot::ref_from_iroh_hash;
+pub use depot::validate_blob_ref;
 pub use exchange::announce::publish_iroh_blobs;
 pub use exchange::announce::publish_iroh_blobs_with_roots;
 pub use exchange::landing::fetch_iroh_blobs;

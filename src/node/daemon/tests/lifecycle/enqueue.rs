@@ -13,19 +13,19 @@ fn control_ingress_enqueues_once_and_preserves_provenance_gate() {
     )
     .expect("run node");
     let authority_refs = vec![
-        super::super::super::state::storage::local_ref("node-control-authority", "ingress").expect("authority ref"),
+        super::super::super::store::storage::local_ref("node-control-authority", "ingress").expect("authority ref"),
     ];
     let policy_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-policy", "ingress").expect("policy ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-policy", "ingress").expect("policy ref")];
     let resource_refs =
-        vec![super::super::super::state::storage::local_ref("node-control-resource", "ingress").expect("resource ref")];
+        vec![super::super::super::store::storage::local_ref("node-control-resource", "ingress").expect("resource ref")];
     let peer_bootstrap_refs =
-        vec![super::super::super::state::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
+        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
 
     let payload_value =
         crate::codec::record("node-control-ingress-payload", vec![crate::codec::string("missing-provenance")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(&root, &payload_value).expect("import payload");
+        super::super::super::store::storage::import_artifact(&root, &payload_value).expect("import payload");
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,
@@ -58,7 +58,7 @@ fn assert_enqueued_then_denied(
     root: &std::path::Path,
     envelope: &super::super::super::vocabulary::transits::ControlIngressEnvelope,
 ) {
-    let published = super::super::super::preflight::delivery::publish_control_ingress(
+    let published = super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: root,
             envelope_value: &envelope.value,
@@ -66,7 +66,7 @@ fn assert_enqueued_then_denied(
     )
     .expect("publish ingress");
     assert_eq!(crate::journal::artifact_kind(&published.receipt_value), "node-control-ingress-receipt");
-    let delivered = super::super::super::preflight::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -77,7 +77,7 @@ fn assert_enqueued_then_denied(
     assert!(delivered.has_enqueued);
     assert!(delivered.queue_receipt_ref.is_some());
 
-    let duplicate = super::super::super::preflight::delivery::deliver_control_ingress(
+    let duplicate = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -97,9 +97,9 @@ fn assert_enqueued_then_denied(
     .expect("dispatch ingress request");
     assert_eq!(loop_result.processed_request_refs.len(), 1);
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
-    let control_value = super::super::super::state::storage::read_preserves(
+    let control_value = super::super::super::store::storage::read_preserves(
         &state_root,
-        &super::super::super::state::paths::control_outbox_receipt_path(&delivered.request_ref)
+        &super::super::super::store::paths::control_outbox_receipt_path(&delivered.request_ref)
             .expect("outbox receipt path"),
     )
     .expect("read ingress dispatch receipt");
@@ -113,7 +113,7 @@ fn control_ingress_denies_tampered_materialized_envelope_ref() {
     // r[verify molten.runtime_spine.canonical_content_refs.node_control]
     // r[verify molten.runtime_spine.canonical_content_refs.negative_tests]
     let pair = materialized_ingress_pair();
-    super::super::super::preflight::delivery::publish_control_ingress(
+    super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: &pair.root,
             envelope_value: &pair.first.value,
@@ -121,9 +121,9 @@ fn control_ingress_denies_tampered_materialized_envelope_ref() {
     )
     .expect("publish first");
     let state_root = crate::node_state::DirectoryRoot::open(&pair.root).expect("open node state root");
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &state_root,
-        &super::super::super::state::paths::control_ingress_envelope_path(
+        &super::super::super::store::paths::control_ingress_envelope_path(
             super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             &pair.first.envelope_ref,
         )
@@ -131,7 +131,7 @@ fn control_ingress_denies_tampered_materialized_envelope_ref() {
         &pair.second.value,
     )
     .expect("tamper materialized envelope");
-    let denied = super::super::super::preflight::delivery::deliver_control_ingress(
+    let denied = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: &pair.root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
@@ -187,18 +187,18 @@ fn initialized_materialized_ingress_root() -> std::path::PathBuf {
 fn materialized_ingress_refs() -> MaterializedIngressRefs {
     MaterializedIngressRefs {
         authority_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-authority", "materialized")
+            super::super::super::store::storage::local_ref("node-control-authority", "materialized")
                 .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-policy", "materialized").expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", "materialized").expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-resource", "materialized")
+            super::super::super::store::storage::local_ref("node-control-resource", "materialized")
                 .expect("resource ref"),
         ],
         peer_bootstrap_refs: vec![
-            super::super::super::state::storage::local_ref("peer-bootstrap", "peer:materialized")
+            super::super::super::store::storage::local_ref("peer-bootstrap", "peer:materialized")
                 .expect("bootstrap ref"),
         ],
     }
@@ -208,7 +208,7 @@ fn materialized_request_value(root: &std::path::Path, refs: &MaterializedIngress
     let payload_value =
         crate::codec::record("node-control-ingress-payload", vec![crate::codec::string("materialized")]);
     let payload_ref =
-        super::super::super::state::storage::import_artifact(root, &payload_value).expect("import payload");
+        super::super::super::store::storage::import_artifact(root, &payload_value).expect("import payload");
     crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,

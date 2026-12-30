@@ -102,9 +102,9 @@ pub(in super::super) fn classify_unclean_run_v2(
     let reference = crate::codec::canonical_hash(&value)?;
 
     if let Some(quarantine_record) = quarantine {
-        super::super::state::storage::write_preserves(
+        super::super::store::storage::write_preserves(
             root,
-            &super::super::state::storage::fixed_node_path(
+            &super::super::store::storage::fixed_node_path(
                 super::super::vocabulary::settings::UNCLEAN_RUN_DENIAL_FILE,
             )?,
             &value,
@@ -120,9 +120,9 @@ pub(in super::super) fn classify_unclean_run_v2(
         .startup
         .as_ref()
         .ok_or_else(|| crate::failures::Failure::invalid_harness("missing startup receipt after classify-v2 checks"))?;
-    super::super::state::tracking::write_node_run_classification_observation(root, &value)?;
+    super::super::store::tracking::write_node_run_classification_observation(root, &value)?;
     if let Some(lock_ref) = evidence.service_lock_ref.as_deref() {
-        super::super::service::draining::remove_service_lock(root, lock_ref)?;
+        super::super::ops::draining::remove_service_lock(root, lock_ref)?;
     }
     write_classified_v2_restart_health(root, startup, &reference)?;
     Ok(reference)
@@ -164,15 +164,15 @@ fn build_quarantine_if_needed(
 
 fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
     let mut evidence = EvidenceV2::default();
-    if let Ok(path) = super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)
-        && let Ok(val) = super::super::state::storage::read_preserves(root, &path)
+    if let Ok(path) = super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)
+        && let Ok(val) = super::super::store::storage::read_preserves(root, &path)
         && let Ok(identity) = crate::credential::parse_identity(&val)
     {
         evidence.node_id = identity.node_id;
     }
 
-    match super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::STARTUP_FILE)
-        .and_then(|path| super::super::state::storage::read_preserves(root, &path))
+    match super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::STARTUP_FILE)
+        .and_then(|path| super::super::store::storage::read_preserves(root, &path))
         .and_then(|value| crate::kernel::parse_node_startup_receipt(&value))
     {
         Ok(startup) if startup.decision == "pass" => evidence.startup = Some(startup),
@@ -212,7 +212,7 @@ fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
     );
 
     let wal_check = match startup_ref.as_deref() {
-        Some(expected_ref) => match super::wal::reconcile_wal_intents_with_root(root, expected_ref) {
+        Some(expected_ref) => match super::journal::reconcile_wal_intents_with_root(root, expected_ref) {
             Ok(wal) => {
                 evidence.reconciled_intent_refs = wal.reconciled_intent_refs;
                 evidence.uncertain_effects = wal.uncertain_effects;
@@ -245,7 +245,7 @@ fn interrupted_run_v2(
             None,
         ));
     };
-    let observations = super::super::state::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
+    let observations = super::super::store::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
     if observations.classify("shutdown", None, false).lifecycle != crate::kernel::NodeRunLifecycle::Active {
         return Ok(CheckV2::fails(
             molten_playback::quarantine::WalQuarantineReason::StartupBindingMismatch,
@@ -253,9 +253,9 @@ fn interrupted_run_v2(
             None,
         ));
     }
-    let lock = super::super::state::storage::read_preserves(
+    let lock = super::super::store::storage::read_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
     )?;
     Ok(CheckV2::holds(vec![
         startup.receipt_ref.clone(),
@@ -272,7 +272,7 @@ fn service_lock_v2(
     if !root.try_exists(&path)? {
         return Ok(CheckV2::holds(Vec::new()));
     }
-    let value = super::super::state::storage::read_preserves(root, &path)?;
+    let value = super::super::store::storage::read_preserves(root, &path)?;
     let (lock_startup_ref, _) = parse_service_lock_v2(&value)?;
     if Some(lock_startup_ref.as_str()) != startup_ref {
         return Ok(CheckV2::fails(
@@ -310,7 +310,7 @@ fn adapter_classes_v2(
     let lock_path =
         crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)?;
     let has_recorded_hosting = if root.try_exists(&lock_path)? {
-        parse_service_lock_v2(&super::super::state::storage::read_preserves(root, &lock_path)?)?.1
+        parse_service_lock_v2(&super::super::store::storage::read_preserves(root, &lock_path)?)?.1
     } else {
         false
     };
@@ -356,15 +356,15 @@ fn write_classified_v2_restart_health(
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: None,
         adapter_receipts: &startup.adapters,
-        index_receipt_refs: &super::super::state::storage::index_receipt_refs(root)?,
+        index_receipt_refs: &super::super::store::storage::index_receipt_refs(root)?,
         head_refs: &head_refs,
         open_job_refs: &[],
         replay_is_eligible: false,
         diagnostics: &[],
     })?;
-    super::super::state::storage::publish_preserves(
+    super::super::store::storage::publish_preserves(
         root,
-        &super::super::state::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?,
         &value,
     )
 }

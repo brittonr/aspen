@@ -1,8 +1,9 @@
-mod cohort;
+#[path = "cohort.rs"]
+mod fixture;
 mod ports;
 mod templates;
 
-pub use cohort::*;
+pub use fixture::*;
 
 pub const START_TICK: u64 = 10;
 pub const REQUEST_TICK: u64 = 20;

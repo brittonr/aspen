@@ -89,7 +89,7 @@ pub(in super::super) fn live_workflow_bundle_ack_import_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("ack", vec![crate::codec::string(&input.ack.ack_ref)]),
         crate::codec::record("bundle", vec![crate::codec::string(&input.ack.bundle_ref)]),

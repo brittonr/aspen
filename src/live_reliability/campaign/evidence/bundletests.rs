@@ -230,4 +230,5 @@ fn issue_names_are_stable_and_distinct() {
     assert_eq!(Issue::RequestSignature.to_string(), "run-request-signature");
 }
 
+#[path = "bundletests/limits.rs"]
 mod limits;

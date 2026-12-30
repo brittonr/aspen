@@ -1,9 +1,13 @@
 //! Positive and fail-closed negative tests for `molten-node-source-trust-v2-mantle`.
 
-mod mantle_admission;
-mod mantle_npkg;
-mod mantle_pins;
-mod mantle_tamper;
+#[path = "mantle_admission.rs"]
+mod gating;
+#[path = "mantle_tamper.rs"]
+mod mutcases;
+#[path = "mantle_pins.rs"]
+mod pincases;
+#[path = "mantle_npkg.rs"]
+mod pkgcases;
 
 const NIX_BIN_PATH: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-molten-0.1.0/bin/molten";
 const NIX_CA_DIR: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-noble-fleet-tcb-0.1.0";
@@ -17,7 +21,7 @@ struct MappedMantleFs {
     bins: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
 }
 
-impl super::mantle::MantleFs for MappedMantleFs {
+impl super::crown::MantleFs for MappedMantleFs {
     fn open_ca_dir(&self, path: &std::path::Path) -> crate::failures::Result<cap_std::fs::Dir> {
         let actual = self.dirs.get(path).ok_or_else(|| super::invalid("unmapped test CA dir"))?;
         cap_std::fs::Dir::open_ambient_dir(actual, cap_std::ambient_authority()).map_err(crate::failures::Failure::from)
@@ -32,10 +36,10 @@ impl super::mantle::MantleFs for MappedMantleFs {
 
 fn seal_nld1_internal_digest(nld1: &mut [u8]) {
     let mut h = blake3::Hasher::new();
-    h.update(super::mantle::NLD1_DIGEST_DOMAIN);
-    h.update(&nld1[0..super::mantle::NLD1_HEADER_PREFIX_BYTES]);
-    h.update(&nld1[super::mantle::NLD1_HEADER_SIZE..]);
-    nld1[super::mantle::NLD1_HEADER_PREFIX_BYTES..super::mantle::NLD1_HEADER_SIZE]
+    h.update(super::crown::NLD1_DIGEST_DOMAIN);
+    h.update(&nld1[0..super::crown::NLD1_HEADER_PREFIX_BYTES]);
+    h.update(&nld1[super::crown::NLD1_HEADER_SIZE..]);
+    nld1[super::crown::NLD1_HEADER_PREFIX_BYTES..super::crown::NLD1_HEADER_SIZE]
         .copy_from_slice(h.finalize().as_bytes());
 }
 
@@ -86,7 +90,7 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
 
     // Symtab: 2 entries (x86_64-baseline + aarch64-neon).
     let sym_count: u32 = 2;
-    let symtab_entry_size = usize::try_from(super::mantle::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
+    let symtab_entry_size = usize::try_from(super::crown::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
     let mut symtab = vec![0u8; usize::try_from(sym_count).expect("sym_count") * symtab_entry_size];
     {
         let e0 = &mut symtab[0..128];
@@ -108,9 +112,9 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
     // NFAT multi-ISA payload with 2 bound ELF64 slices (EM_X86_64=62, EM_AARCH64=183).
     let x86_elf = build_minimal_elf64(62, &x86_code);
     let arm_elf = build_minimal_elf64(183, &arm_code);
-    let nfat_dir_end = super::mantle::NFAT_HEADER_SIZE + 2 * super::mantle::NFAT_RECORD_SIZE;
+    let nfat_dir_end = super::crown::NFAT_HEADER_SIZE + 2 * super::crown::NFAT_RECORD_SIZE;
     let mut payload = vec![0u8; nfat_dir_end];
-    payload[0..8].copy_from_slice(super::mantle::NFAT_V1_MAGIC);
+    payload[0..8].copy_from_slice(super::crown::NFAT_V1_MAGIC);
     payload[8..12].copy_from_slice(&2u32.to_le_bytes());
     let x86_off = payload.len() as u64;
     payload.extend_from_slice(&x86_elf);
@@ -136,10 +140,10 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
 
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
 
-    let dir_end = super::mantle::NPTB_HEADER_SIZE
-        + usize::try_from(entry_count).expect("entry_count") * super::mantle::NPTB_ENTRY_SIZE;
+    let dir_end = super::crown::NPTB_HEADER_SIZE
+        + usize::try_from(entry_count).expect("entry_count") * super::crown::NPTB_ENTRY_SIZE;
     let mut proof_table = vec![0u8; dir_end];
-    proof_table[0..8].copy_from_slice(super::mantle::NPTB_V1_MAGIC);
+    proof_table[0..8].copy_from_slice(super::crown::NPTB_V1_MAGIC);
     proof_table[8..12].copy_from_slice(&entry_count.to_le_bytes());
 
     for idx in 0..entry_count {
@@ -147,9 +151,9 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
             proof_table.push(0);
         }
         let nld1_off = proof_table.len() as u64;
-        let mut nld1 = vec![0u8; super::mantle::NLD1_HEADER_SIZE + 8];
-        nld1[0..4].copy_from_slice(super::mantle::NLD1_MAGIC);
-        nld1[4..6].copy_from_slice(&super::mantle::NLD1_VERSION_V1.to_le_bytes());
+        let mut nld1 = vec![0u8; super::crown::NLD1_HEADER_SIZE + 8];
+        nld1[0..4].copy_from_slice(super::crown::NLD1_MAGIC);
+        nld1[4..6].copy_from_slice(&super::crown::NLD1_VERSION_V1.to_le_bytes());
         nld1[6..8].copy_from_slice(&0u16.to_le_bytes());
         nld1[8..40].copy_from_slice(&[0xab; 32]);
         nld1[40..44].copy_from_slice(&1u32.to_le_bytes());
@@ -161,16 +165,16 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
         proof_table.extend_from_slice(&nld1);
 
         let rec_off =
-            super::mantle::NPTB_HEADER_SIZE + usize::try_from(idx).expect("idx") * super::mantle::NPTB_ENTRY_SIZE;
-        let rec = &mut proof_table[rec_off..rec_off + super::mantle::NPTB_ENTRY_SIZE];
+            super::crown::NPTB_HEADER_SIZE + usize::try_from(idx).expect("idx") * super::crown::NPTB_ENTRY_SIZE;
+        let rec = &mut proof_table[rec_off..rec_off + super::crown::NPTB_ENTRY_SIZE];
         rec[128..160].copy_from_slice(nld1_b3.as_bytes());
         rec[160..168].copy_from_slice(&nld1_off.to_le_bytes());
         rec[168..176].copy_from_slice(&(nld1.len() as u64).to_le_bytes());
-        rec[184..188].copy_from_slice(&super::mantle::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
+        rec[184..188].copy_from_slice(&super::crown::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
         rec[188..192].copy_from_slice(&0u32.to_le_bytes());
     }
 
-    let mut bytes = vec![0u8; super::mantle::NPKG_V3_HEADER_SIZE];
+    let mut bytes = vec![0u8; super::crown::NPKG_V3_HEADER_SIZE];
     let symtab_off = bytes.len() as u64;
     bytes.extend_from_slice(&symtab);
     while !bytes.len().is_multiple_of(8) {
@@ -195,18 +199,18 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
     let proof_table_len = proof_table.len() as u64;
     bytes.extend_from_slice(&proof_table);
 
-    let flags = super::mantle::NPKG_FLAG_HAS_EXEC_TEXT
-        | super::mantle::NPKG_FLAG_ELF_EXEC
-        | super::mantle::NPKG_FLAG_FAT_MULTI_ISA
-        | super::mantle::NPKG_FLAG_HAS_PROOF_TABLE;
-    bytes[0..8].copy_from_slice(super::mantle::NPKG_V3_MAGIC);
-    bytes[8..12].copy_from_slice(&super::mantle::NPKG_VERSION_V3.to_le_bytes());
+    let flags = super::crown::NPKG_FLAG_HAS_EXEC_TEXT
+        | super::crown::NPKG_FLAG_ELF_EXEC
+        | super::crown::NPKG_FLAG_FAT_MULTI_ISA
+        | super::crown::NPKG_FLAG_HAS_PROOF_TABLE;
+    bytes[0..8].copy_from_slice(super::crown::NPKG_V3_MAGIC);
+    bytes[8..12].copy_from_slice(&super::crown::NPKG_VERSION_V3.to_le_bytes());
     bytes[12..16].copy_from_slice(&flags.to_le_bytes());
     let payload_b3 = blake3::hash(&payload);
     bytes[112..144].copy_from_slice(payload_b3.as_bytes());
     bytes[144..152].copy_from_slice(&symtab_off.to_le_bytes());
     bytes[152..156].copy_from_slice(&sym_count.to_le_bytes());
-    bytes[156..160].copy_from_slice(&super::mantle::NPKG_SYMTAB_ENTRY_SIZE.to_le_bytes());
+    bytes[156..160].copy_from_slice(&super::crown::NPKG_SYMTAB_ENTRY_SIZE.to_le_bytes());
     bytes[160..168].copy_from_slice(&metadata_off.to_le_bytes());
     bytes[168..176].copy_from_slice(&(metadata.len() as u64).to_le_bytes());
     bytes[176..184].copy_from_slice(&payload_off.to_le_bytes());
@@ -224,8 +228,8 @@ fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
     bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
     bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
     bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
-    bytes[532..536].copy_from_slice(&(super::mantle::NPTB_ENTRY_SIZE as u32).to_le_bytes());
-    bytes[536..540].copy_from_slice(&super::mantle::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
+    bytes[532..536].copy_from_slice(&(super::crown::NPTB_ENTRY_SIZE as u32).to_le_bytes());
+    bytes[536..540].copy_from_slice(&super::crown::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
 
     reseal_npkg_v3_headers(&mut bytes);
@@ -242,7 +246,7 @@ fn reseal_npkg_v3_headers(bytes: &mut [u8]) {
         bytes[544..576].copy_from_slice(table_hash.as_bytes());
     }
     let mut ext_hasher = blake3::Hasher::new();
-    ext_hasher.update(super::mantle::NPKG_V3_EXT_HDR_DOMAIN);
+    ext_hasher.update(super::crown::NPKG_V3_EXT_HDR_DOMAIN);
     ext_hasher.update(&bytes[512..576]);
     bytes[448..480].copy_from_slice(ext_hasher.finalize().as_bytes());
     let hdr_hash = blake3::hash(&bytes[0..480]);
@@ -284,9 +288,9 @@ impl MantleFixture {
             }));
         }
 
-        let pins_file = ca_dir.join(super::mantle::FLEET_TCB_PINS_FILE);
+        let pins_file = ca_dir.join(super::crown::FLEET_TCB_PINS_FILE);
         let pins = serde_json::json!({
-            "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
+            "schema": super::crown::FLEET_TCB_PINS_SCHEMA,
             "total_dual_isa_kernels": 36,
             "lms_pubkey_blake3": valid_lms_pubkey_blake3,
             "bundles": bundles_json,
@@ -324,11 +328,11 @@ impl MantleFixture {
         }
     }
 
-    fn seal_for_selected_with_key(&self, key: &ed25519_dalek::SigningKey) -> super::mantle::MantleTrust {
+    fn seal_for_selected_with_key(&self, key: &ed25519_dalek::SigningKey) -> super::crown::MantleTrust {
         let bin_hash = blake3::hash(&std::fs::read(&self.bin_file).expect("read test bin"));
         let pins_hash = blake3::hash(&std::fs::read(&self.pins_file).expect("read pins"));
-        super::mantle::seal_mantle_trust_from_digests(
-            &super::mantle::TrustDigestInputs {
+        super::crown::seal_mantle_trust_from_digests(
+            &super::crown::TrustDigestInputs {
                 host: "britton-mac-pro",
                 molten_bin_path: &self.store_bin_path,
                 molten_bin_hash: bin_hash,
@@ -340,15 +344,15 @@ impl MantleFixture {
         .expect("seal mantle trust")
     }
 
-    fn seal_for_selected(&self) -> super::mantle::MantleTrust {
+    fn seal_for_selected(&self) -> super::crown::MantleTrust {
         self.seal_for_selected_with_key(&self.signing_key)
     }
 
-    fn seal_for_current_process(&self) -> super::mantle::MantleTrust {
+    fn seal_for_current_process(&self) -> super::crown::MantleTrust {
         let bin_hash = super::measure::executing_hash().expect("hash /proc/self/exe");
         let pins_hash = blake3::hash(&std::fs::read(&self.pins_file).expect("read pins"));
-        super::mantle::seal_mantle_trust_from_digests(
-            &super::mantle::TrustDigestInputs {
+        super::crown::seal_mantle_trust_from_digests(
+            &super::crown::TrustDigestInputs {
                 host: "aspen2",
                 molten_bin_path: &self.store_bin_path,
                 molten_bin_hash: bin_hash,

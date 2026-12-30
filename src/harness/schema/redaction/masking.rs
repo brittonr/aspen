@@ -44,8 +44,8 @@ pub(in super::super) fn redacted_report_for_profile(
     state.encrypted_refs.sort();
     state.encrypted_refs.dedup();
     let redacted_report = super::super::trace::reading::parse_report(&redacted_report_value)?;
-    super::super::redaction::audience::validate_profiled_output(&redacted_report_value, profile)?;
-    let manifest_value = super::super::redaction::ledgering::redaction_transform_manifest_value(
+    super::super::filters::audience::validate_profiled_output(&redacted_report_value, profile)?;
+    let manifest_value = super::super::filters::ledgering::redaction_transform_manifest_value(
         report,
         &redacted_report,
         profile,
@@ -53,8 +53,8 @@ pub(in super::super) fn redacted_report_for_profile(
         &state.encrypted_refs,
     );
     let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
-    let receipt_value = super::super::redaction::ledgering::redaction_transform_receipt_value(
-        &super::super::redaction::ledgering::RedactionTransformReceiptInput {
+    let receipt_value = super::super::filters::ledgering::redaction_transform_receipt_value(
+        &super::super::filters::ledgering::RedactionTransformReceiptInput {
             source_report_ref: &report.report_ref,
             source_suite_ref: &report.suite_ref,
             policy_ref,
@@ -101,7 +101,7 @@ fn transform_sensitive_value(
     path: &str,
     state: &mut RedactionTransformState,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::super::redaction::scrub::RedactionTraversal::new(state).run(value, path)
+    super::super::filters::scrub::RedactionTraversal::new(state).run(value, path)
 }
 
 pub(in super::super) fn transform_sensitive_record(
@@ -183,7 +183,7 @@ fn encrypted_ref_for_value(
     let encrypted_value = crate::vault::encrypted_ref_value(&crate::vault::EncryptedRefInput {
         ciphertext_ref,
         commitment_ref: commitment_ref.clone(),
-        encryption_ref: crate::codec::canonical_hash(&super::super::redaction::audience::repro_export_profile_value(
+        encryption_ref: crate::codec::canonical_hash(&super::super::filters::audience::repro_export_profile_value(
             state.profile,
         ))?,
         schema_ref: crate::codec::canonical_hash(&crate::codec::string(label))?,

@@ -60,7 +60,7 @@ pub(in super::super) fn service_lock_value(
     Ok(crate::codec::record("node-control-service-lock-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SERVICE_LOCK_SCHEMA),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("startup", vec![crate::codec::string(input.startup_receipt_ref)]),
         crate::codec::record("node", vec![crate::codec::string(input.node_id)]),

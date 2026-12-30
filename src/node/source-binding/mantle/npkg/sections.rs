@@ -44,27 +44,27 @@ pub(super) fn parse_and_validate_npkg_v3_sections<'a>(
     total_file_len: u64,
     ext: &super::super::types::NpkgV3ExtHeader,
 ) -> crate::failures::Result<NpkgV3Sections<'a>> {
-    let artifact_blake3 = super::super::validate::read_bytes32(bytes, 112, "npkg v3 artifact_blake3")?;
-    let symtab_off = super::super::validate::read_u64_le(bytes, 144, "npkg v3 symtab_offset")?;
-    let symtab_count = super::super::validate::read_u32_le(bytes, 152, "npkg v3 symtab_count")?;
-    let symtab_entry_size = super::super::validate::read_u32_le(bytes, 156, "npkg v3 symtab_entry_size")?;
-    let metadata_off = super::super::validate::read_u64_le(bytes, 160, "npkg v3 metadata_offset")?;
-    let metadata_len = super::super::validate::read_u64_le(bytes, 168, "npkg v3 metadata_len")?;
-    let payload_off = super::super::validate::read_u64_le(bytes, 176, "npkg v3 payload_offset")?;
-    let payload_len = super::super::validate::read_u64_le(bytes, 184, "npkg v3 payload_len")?;
-    let exec_text_off = super::super::validate::read_u64_le(bytes, 192, "npkg v3 exec_text_offset")?;
-    let exec_text_len = super::super::validate::read_u64_le(bytes, 200, "npkg v3 exec_text_len")?;
-    let witness_off = super::super::validate::read_u64_le(bytes, 208, "npkg v3 witness_offset")?;
-    let witness_len = super::super::validate::read_u64_le(bytes, 216, "npkg v3 witness_len")?;
-    let approval_off = super::super::validate::read_u64_le(bytes, 224, "npkg v3 approval_offset")?;
-    let approval_len = super::super::validate::read_u64_le(bytes, 232, "npkg v3 approval_len")?;
+    let artifact_blake3 = super::super::verify::read_bytes32(bytes, 112, "npkg v3 artifact_blake3")?;
+    let symtab_off = super::super::verify::read_u64_le(bytes, 144, "npkg v3 symtab_offset")?;
+    let symtab_count = super::super::verify::read_u32_le(bytes, 152, "npkg v3 symtab_count")?;
+    let symtab_entry_size = super::super::verify::read_u32_le(bytes, 156, "npkg v3 symtab_entry_size")?;
+    let metadata_off = super::super::verify::read_u64_le(bytes, 160, "npkg v3 metadata_offset")?;
+    let metadata_len = super::super::verify::read_u64_le(bytes, 168, "npkg v3 metadata_len")?;
+    let payload_off = super::super::verify::read_u64_le(bytes, 176, "npkg v3 payload_offset")?;
+    let payload_len = super::super::verify::read_u64_le(bytes, 184, "npkg v3 payload_len")?;
+    let exec_text_off = super::super::verify::read_u64_le(bytes, 192, "npkg v3 exec_text_offset")?;
+    let exec_text_len = super::super::verify::read_u64_le(bytes, 200, "npkg v3 exec_text_len")?;
+    let witness_off = super::super::verify::read_u64_le(bytes, 208, "npkg v3 witness_offset")?;
+    let witness_len = super::super::verify::read_u64_le(bytes, 216, "npkg v3 witness_len")?;
+    let approval_off = super::super::verify::read_u64_le(bytes, 224, "npkg v3 approval_offset")?;
+    let approval_len = super::super::verify::read_u64_le(bytes, 232, "npkg v3 approval_len")?;
 
-    let symtab_blake3 = super::super::validate::read_bytes32(bytes, 256, "npkg v3 symtab_blake3")?;
-    let metadata_blake3 = super::super::validate::read_bytes32(bytes, 288, "npkg v3 metadata_blake3")?;
-    let payload_blake3 = super::super::validate::read_bytes32(bytes, 320, "npkg v3 payload_blake3")?;
-    let exec_text_blake3 = super::super::validate::read_bytes32(bytes, 352, "npkg v3 exec_text_blake3")?;
-    let witness_blake3 = super::super::validate::read_bytes32(bytes, 384, "npkg v3 witness_blake3")?;
-    let approval_blake3 = super::super::validate::read_bytes32(bytes, 416, "npkg v3 approval_blake3")?;
+    let symtab_blake3 = super::super::verify::read_bytes32(bytes, 256, "npkg v3 symtab_blake3")?;
+    let metadata_blake3 = super::super::verify::read_bytes32(bytes, 288, "npkg v3 metadata_blake3")?;
+    let payload_blake3 = super::super::verify::read_bytes32(bytes, 320, "npkg v3 payload_blake3")?;
+    let exec_text_blake3 = super::super::verify::read_bytes32(bytes, 352, "npkg v3 exec_text_blake3")?;
+    let witness_blake3 = super::super::verify::read_bytes32(bytes, 384, "npkg v3 witness_blake3")?;
+    let approval_blake3 = super::super::verify::read_bytes32(bytes, 416, "npkg v3 approval_blake3")?;
 
     if symtab_count == 0
         || symtab_count > super::super::types::NPKG_MAX_SYMBOLS

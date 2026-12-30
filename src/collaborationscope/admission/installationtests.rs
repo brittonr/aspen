@@ -26,7 +26,7 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
 }
 
 fn host() -> crate::system_extension::Dispatcher<Executor> {
-    crate::system_extension::Dispatcher::new(super::super::admission::manifesttests::admitted(), Executor)
+    crate::system_extension::Dispatcher::new(super::super::gating::manifesttests::admitted(), Executor)
         .expect("admitted host")
 }
 

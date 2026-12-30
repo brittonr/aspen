@@ -1,7 +1,14 @@
+#[path = "reconcile/acceptance.rs"]
 pub(super) mod acceptance;
+#[path = "reconcile/intakes.rs"]
 pub(super) mod intakes;
+#[path = "reconcile/peers.rs"]
 pub(super) mod peers;
+#[path = "reconcile/refusals.rs"]
 pub(super) mod refusals;
+#[path = "reconcile/rejections.rs"]
 pub(super) mod rejections;
+#[path = "reconcile/seeds.rs"]
 pub(super) mod seeds;
+#[path = "reconcile/verdicts.rs"]
 pub(super) mod verdicts;

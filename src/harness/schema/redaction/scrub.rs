@@ -130,11 +130,11 @@ fn redaction_child_entries(
 pub(in super::super) struct RedactionTraversal<'a> {
     stack: RedactionFrameStack,
     outputs: RedactionOutputStack,
-    state: &'a mut super::super::redaction::masking::RedactionTransformState,
+    state: &'a mut super::super::filters::masking::RedactionTransformState,
 }
 
 impl<'a> RedactionTraversal<'a> {
-    pub(in super::super) fn new(state: &'a mut super::super::redaction::masking::RedactionTransformState) -> Self {
+    pub(in super::super) fn new(state: &'a mut super::super::filters::masking::RedactionTransformState) -> Self {
         Self {
             stack: RedactionFrameStack::new(),
             outputs: RedactionOutputStack::new(),
@@ -173,11 +173,11 @@ impl<'a> RedactionTraversal<'a> {
     }
 
     fn enter(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
-        if let Some(label) = super::super::redaction::masking::record_label_string(&value)
-            && super::super::redaction::disclosure::is_sensitive_record_label(&label)
+        if let Some(label) = super::super::filters::masking::record_label_string(&value)
+            && super::super::filters::disclosure::is_sensitive_record_label(&label)
         {
             let redacted =
-                super::super::redaction::masking::transform_sensitive_record(&value, &label, &path, self.state)?;
+                super::super::filters::masking::transform_sensitive_record(&value, &label, &path, self.state)?;
             return self.outputs.push(redacted);
         }
         match value.value_class() {

@@ -20,7 +20,7 @@ fn health(root: &std::path::Path) -> crate::kernel::NodeHealthReceipt {
 
 fn assert_classify_v2_quarantined(root: &std::path::Path) -> String {
     let before = super::super::support::snapshots::root_files(root);
-    let error = super::super::shutdown::unclean::restart(
+    let error = super::super::halt::unclean::restart(
         root,
         super::super::super::vocabulary::requests::UncleanRestartMode::ClassifyV2,
     )
@@ -67,55 +67,55 @@ fn classify_v2_reconciles_committed_wal_intents_and_projects_uncertain_external_
         "classify-v2"
     );
 
-    let root = super::super::shutdown::unclean::interrupted_root("node-unclean-v2-recover");
-    let lock_ref = super::super::shutdown::unclean::write_killed_service_lock(&root, None, false);
+    let root = super::super::halt::unclean::interrupted_root("node-unclean-v2-recover");
+    let lock_ref = super::super::halt::unclean::write_killed_service_lock(&root, None, false);
     let cap_root = state_root(&root);
-    let startup = super::super::super::state::leases::current_startup_receipt(&cap_root).expect("startup");
+    let startup = super::super::super::store::leases::current_startup_receipt(&cap_root).expect("startup");
 
     // Persist cleanly checksummed committed local intents + one interrupted pre-effect external intent.
-    let meta_ref = super::super::super::lifecycle::wal::write_wal_intent_with_root(
+    let meta_ref = super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap_root,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-01-meta".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::NodeMetadata,
-            state: super::super::super::lifecycle::wal::WalIntentState::CommittedLocal,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::NodeMetadata,
+            state: super::super::super::lifecycle::journal::WalIntentState::CommittedLocal,
             startup_receipt_ref: startup.receipt_ref.clone(),
-            payload_ref: super::super::super::state::storage::local_ref("wal-meta", "v1").expect("meta payload"),
+            payload_ref: super::super::super::store::storage::local_ref("wal-meta", "v1").expect("meta payload"),
             completion_receipt_ref: None,
         },
     )
     .expect("write metadata intent");
-    let raft_ref = super::super::super::lifecycle::wal::write_wal_intent_with_root(
+    let raft_ref = super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap_root,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-02-raft".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::RaftLogHardState,
-            state: super::super::super::lifecycle::wal::WalIntentState::CommittedLocal,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::RaftLogHardState,
+            state: super::super::super::lifecycle::journal::WalIntentState::CommittedLocal,
             startup_receipt_ref: startup.receipt_ref.clone(),
-            payload_ref: super::super::super::state::storage::local_ref("wal-raft", "term-4").expect("raft payload"),
+            payload_ref: super::super::super::store::storage::local_ref("wal-raft", "term-4").expect("raft payload"),
             completion_receipt_ref: None,
         },
     )
     .expect("write raft intent");
-    let ds_ref = super::super::super::lifecycle::wal::write_wal_intent_with_root(
+    let ds_ref = super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap_root,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-03-dataspace".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::LocalDataspaceCheckpoint,
-            state: super::super::super::lifecycle::wal::WalIntentState::CommittedLocal,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::LocalDataspaceCheckpoint,
+            state: super::super::super::lifecycle::journal::WalIntentState::CommittedLocal,
             startup_receipt_ref: startup.receipt_ref.clone(),
-            payload_ref: super::super::super::state::storage::local_ref("wal-ds", "cp-9").expect("ds payload"),
+            payload_ref: super::super::super::store::storage::local_ref("wal-ds", "cp-9").expect("ds payload"),
             completion_receipt_ref: None,
         },
     )
     .expect("write dataspace intent");
-    let ext_payload = super::super::super::state::storage::local_ref("ext-rpc", "call-77").expect("ext payload");
-    let ext_pending_ref = super::super::super::lifecycle::wal::write_wal_intent_with_root(
+    let ext_payload = super::super::super::store::storage::local_ref("ext-rpc", "call-77").expect("ext payload");
+    let ext_pending_ref = super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap_root,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-04-external-pending".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::ExternalEffect,
-            state: super::super::super::lifecycle::wal::WalIntentState::PreEffectPending,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::ExternalEffect,
+            state: super::super::super::lifecycle::journal::WalIntentState::PreEffectPending,
             startup_receipt_ref: startup.receipt_ref.clone(),
             payload_ref: ext_payload.clone(),
             completion_receipt_ref: None,
@@ -123,14 +123,14 @@ fn classify_v2_reconciles_committed_wal_intents_and_projects_uncertain_external_
     )
     .expect("write pending external intent");
 
-    let run = super::super::shutdown::unclean::restart(
+    let run = super::super::halt::unclean::restart(
         &root,
         super::super::super::vocabulary::requests::UncleanRestartMode::ClassifyV2,
     )
     .expect("classify-v2 recovery succeeds");
     let classification_ref = run.unclean_classification_ref.clone().expect("classification v2 ref");
 
-    let imported = super::super::super::state::storage::read_ledger_artifact(&root, &classification_ref)
+    let imported = super::super::super::store::storage::read_ledger_artifact(&root, &classification_ref)
         .expect("imported v2 receipt");
     let fields = imported.collect_simple_record(CLASSIFICATION_V2, Some(12)).expect("v2 record");
     assert_eq!(
@@ -167,8 +167,8 @@ fn classify_v2_reconciles_committed_wal_intents_and_projects_uncertain_external_
 fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
     // r[verify molten.node.unclean_run_classification_v2]
     // Case 1: Planted truncated/corrupt WAL intent frame.
-    let corrupt_root = super::super::shutdown::unclean::interrupted_root("node-v2-corrupt-wal");
-    super::super::shutdown::unclean::write_killed_service_lock(&corrupt_root, None, false);
+    let corrupt_root = super::super::halt::unclean::interrupted_root("node-v2-corrupt-wal");
+    super::super::halt::unclean::write_killed_service_lock(&corrupt_root, None, false);
     let wal_dir = corrupt_root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_WAL_INTENTS_DIR);
     std::fs::create_dir_all(&wal_dir).expect("wal dir");
     std::fs::write(wal_dir.join("broken.wal-intent.preserves"), b"<node-wal-intent-v1 \"truncated")
@@ -178,18 +178,18 @@ fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
     assert!(corrupt_root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE).exists());
 
     // Case 2: Planted checksum mismatch on a WAL intent record.
-    let checksum_root = super::super::shutdown::unclean::interrupted_root("node-v2-bad-checksum");
-    super::super::shutdown::unclean::write_killed_service_lock(&checksum_root, None, false);
+    let checksum_root = super::super::halt::unclean::interrupted_root("node-v2-bad-checksum");
+    super::super::halt::unclean::write_killed_service_lock(&checksum_root, None, false);
     let cap = state_root(&checksum_root);
-    let startup = super::super::super::state::leases::current_startup_receipt(&cap).expect("startup");
-    let orig_payload = super::super::super::state::storage::local_ref("wal-meta", "good").expect("good payload");
-    let tampered_payload = super::super::super::state::storage::local_ref("wal-meta", "evil").expect("evil payload");
-    super::super::super::lifecycle::wal::write_wal_intent_with_root(
+    let startup = super::super::super::store::leases::current_startup_receipt(&cap).expect("startup");
+    let orig_payload = super::super::super::store::storage::local_ref("wal-meta", "good").expect("good payload");
+    let tampered_payload = super::super::super::store::storage::local_ref("wal-meta", "evil").expect("evil payload");
+    super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-checksum".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::NodeMetadata,
-            state: super::super::super::lifecycle::wal::WalIntentState::CommittedLocal,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::NodeMetadata,
+            state: super::super::super::lifecycle::journal::WalIntentState::CommittedLocal,
             startup_receipt_ref: startup.receipt_ref.clone(),
             payload_ref: orig_payload.clone(),
             completion_receipt_ref: None,
@@ -205,8 +205,8 @@ fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
     assert!(diag.contains("checksum mismatch"), "{diag}");
 
     // Case 3: Planted corrupt/truncated Redb WAL file.
-    let redb_root = super::super::shutdown::unclean::interrupted_root("node-v2-corrupt-redb");
-    super::super::shutdown::unclean::write_killed_service_lock(&redb_root, None, false);
+    let redb_root = super::super::halt::unclean::interrupted_root("node-v2-corrupt-redb");
+    super::super::halt::unclean::write_killed_service_lock(&redb_root, None, false);
     std::fs::write(
         redb_root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_WAL_REDB_FILE),
         b"not-a-redb-store",
@@ -216,19 +216,19 @@ fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
     assert!(diag.contains("Redb WAL store corrupt or truncated"), "{diag}");
 
     // Case 4: Planted startup/WAL mismatch + unknown adapter crash class.
-    let mismatch_root = super::super::shutdown::unclean::interrupted_root("node-v2-startup-mismatch");
-    super::super::shutdown::unclean::write_killed_service_lock(&mismatch_root, None, false);
+    let mismatch_root = super::super::halt::unclean::interrupted_root("node-v2-startup-mismatch");
+    super::super::halt::unclean::write_killed_service_lock(&mismatch_root, None, false);
     let cap_m = state_root(&mismatch_root);
     let foreign_startup =
-        super::super::super::state::storage::local_ref("node-startup", "foreign").expect("foreign startup");
-    super::super::super::lifecycle::wal::write_wal_intent_with_root(
+        super::super::super::store::storage::local_ref("node-startup", "foreign").expect("foreign startup");
+    super::super::super::lifecycle::journal::write_wal_intent_with_root(
         &cap_m,
-        &super::super::super::lifecycle::wal::WalIntentRecord {
+        &super::super::super::lifecycle::journal::WalIntentRecord {
             intent_id: "intent-foreign".to_owned(),
-            domain: super::super::super::lifecycle::wal::WalIntentDomain::RaftLogHardState,
-            state: super::super::super::lifecycle::wal::WalIntentState::CommittedLocal,
+            domain: super::super::super::lifecycle::journal::WalIntentDomain::RaftLogHardState,
+            state: super::super::super::lifecycle::journal::WalIntentState::CommittedLocal,
             startup_receipt_ref: foreign_startup,
-            payload_ref: super::super::super::state::storage::local_ref("wal-raft", "x").expect("payload"),
+            payload_ref: super::super::super::store::storage::local_ref("wal-raft", "x").expect("payload"),
             completion_receipt_ref: None,
         },
     )
@@ -236,7 +236,7 @@ fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
     let diag = assert_classify_v2_quarantined(&mismatch_root);
     assert!(diag.contains("binds startup"), "{diag}");
 
-    let hosting_root = super::super::shutdown::unclean::interrupted_root("node-v2-unknown-adapter");
+    let hosting_root = super::super::halt::unclean::interrupted_root("node-v2-unknown-adapter");
     std::fs::write(hosting_root.join(super::super::super::vocabulary::settings::NATIVE_HOSTING_SELECTOR), b"selected")
         .expect("native hosting");
     let diag = assert_classify_v2_quarantined(&hosting_root);
@@ -247,9 +247,9 @@ fn classify_v2_quarantines_fail_closed_on_corrupt_or_mismatched_wal_stores() {
 fn legacy_deny_and_classify_v1_and_clean_restart_remain_untouched() {
     // r[verify molten.node.unclean_run_classification_v2]
     // Deny refuses unchanged with zero writes.
-    let deny_root = super::super::shutdown::unclean::interrupted_root("node-v2-legacy-deny");
+    let deny_root = super::super::halt::unclean::interrupted_root("node-v2-legacy-deny");
     let before = super::super::support::snapshots::root_files(&deny_root);
-    let err = super::super::shutdown::unclean::restart(
+    let err = super::super::halt::unclean::restart(
         &deny_root,
         super::super::super::vocabulary::requests::UncleanRestart::Deny,
     )
@@ -258,7 +258,7 @@ fn legacy_deny_and_classify_v1_and_clean_restart_remain_untouched() {
     assert_eq!(super::super::support::snapshots::root_files(&deny_root), before);
 
     // Legacy classify v1 still refuses on pending control work.
-    let pending_root = super::super::shutdown::unclean::interrupted_root("node-v2-legacy-v1-pending");
+    let pending_root = super::super::halt::unclean::interrupted_root("node-v2-legacy-v1-pending");
     let status = super::super::super::lifecycle::running::status_request().expect("status");
     super::super::super::lifecycle::submission::submit_control_request(
         &super::super::super::vocabulary::requests::ControlSubmitInput {
@@ -267,15 +267,13 @@ fn legacy_deny_and_classify_v1_and_clean_restart_remain_untouched() {
         },
     )
     .expect("submit status");
-    assert!(
-        super::super::shutdown::unrecovered::denied_diagnostics(&pending_root).contains("pending control requests")
-    );
+    assert!(super::super::halt::unrecovered::denied_diagnostics(&pending_root).contains("pending control requests"));
 
     // Clean restart after orderly stop binds shutdown receipt with NO classification written.
-    let clean_root = super::super::shutdown::unclean::interrupted_root("node-v2-clean-restart");
+    let clean_root = super::super::halt::unclean::interrupted_root("node-v2-clean-restart");
     let stopped =
         super::super::super::lifecycle::stopping::stop_local_with_root(&state_root(&clean_root)).expect("clean stop");
-    let run = super::super::shutdown::unclean::restart(
+    let run = super::super::halt::unclean::restart(
         &clean_root,
         super::super::super::vocabulary::requests::UncleanRestartMode::ClassifyV2,
     )

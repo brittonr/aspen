@@ -79,9 +79,9 @@ pub(super) fn validate_bundle_identity_fields(bundle: &Bundle, blockers: &mut im
     {
         blockers.push_item("performance Mantle bundle Wasmtime, target, or CPU features are malformed".to_string());
     }
-    super::wizer::validate_ref_set("Mantle stage", &bundle.mantle_stage_receipt_refs, blockers);
-    super::wizer::validate_ref_set("Valence sidecar", &bundle.valence_sidecar_refs, blockers);
-    super::wizer::validate_ref_set("build input", &bundle.build_input_refs, blockers);
+    super::preinit::validate_ref_set("Mantle stage", &bundle.mantle_stage_receipt_refs, blockers);
+    super::preinit::validate_ref_set("Valence sidecar", &bundle.valence_sidecar_refs, blockers);
+    super::preinit::validate_ref_set("build input", &bundle.build_input_refs, blockers);
 }
 
 pub(super) fn validate_artifact_kind(bundle: &Bundle, blockers: &mut impl crate::bounded::VecSink<String>) {

@@ -4,7 +4,7 @@
 fn discovered_request_replacement_denies_without_cleanup() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
-    let root_path = super::super::lifecycle::mailbox::initialized_control_root(
+    let root_path = super::super::stages::mailbox::initialized_control_root(
         "node-control-request-replacement",
         "node:request-replacement",
     );
@@ -17,7 +17,7 @@ fn discovered_request_replacement_denies_without_cleanup() {
     )
     .expect("submit request");
     let root = crate::node_state::DirectoryRoot::open(&root_path).expect("state root");
-    let pending = super::super::super::state::leases::pending_control_request_by_name(&root, &submitted.inbox_entry)
+    let pending = super::super::super::store::leases::pending_control_request_by_name(&root, &submitted.inbox_entry)
         .expect("discover request");
     let replacement = super::super::super::lifecycle::running::shutdown_request().expect("replacement request");
     let replacement_text = crate::codec::to_text(&replacement.value).expect("replacement text");
@@ -41,7 +41,7 @@ fn stale_logical_request_entry_denies_before_dispatch() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
     let root_path =
-        super::super::lifecycle::mailbox::initialized_control_root("node-control-stale-entry", "node:stale-entry");
+        super::super::stages::mailbox::initialized_control_root("node-control-stale-entry", "node:stale-entry");
     let error = super::super::super::lifecycle::submission::dispatch_control_request_entry(
         &super::super::super::vocabulary::requests::ControlDispatchEntryInput {
             state_root: &root_path,
@@ -58,7 +58,7 @@ fn replaced_control_lock_cannot_redirect_cleanup() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
 
-    let root_path = super::super::lifecycle::mailbox::initialized_control_root(
+    let root_path = super::super::stages::mailbox::initialized_control_root(
         "node-control-lock-replacement",
         "node:lock-replacement",
     );
@@ -72,7 +72,7 @@ fn replaced_control_lock_cannot_redirect_cleanup() {
     std::os::unix::fs::symlink(&outside_path, &lock_path).expect("replace lock with symlink");
 
     let error =
-        super::super::super::state::leases::remove_active_lock(&root).expect_err("replacement lock cleanup must deny");
+        super::super::super::store::leases::remove_active_lock(&root).expect_err("replacement lock cleanup must deny");
     assert!(error.to_string().contains("regular file"));
     assert_eq!(std::fs::read(&outside_path).expect("outside bytes"), b"outside");
 }

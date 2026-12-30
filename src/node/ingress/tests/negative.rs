@@ -4,11 +4,11 @@ fn conflicting_queue_case(label: &str, has_wrong_request: bool) {
     case.start_fixture();
     case.deliver();
     let reservation = case.dedup();
-    let wrong_request = super::super::super::state::storage::local_ref("conflicting-control-request", "other")
+    let wrong_request = super::super::super::store::storage::local_ref("conflicting-control-request", "other")
         .expect("wrong request ref");
-    let location = super::super::super::state::storage::local_ref(
+    let location = super::super::super::store::storage::local_ref(
         "node-control-inbox-path",
-        &super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref)
+        &super::super::super::store::paths::control_inbox_path(&case.envelope.request.request_ref)
             .expect("inbox path")
             .display(),
     )
@@ -28,9 +28,9 @@ fn conflicting_queue_case(label: &str, has_wrong_request: bool) {
         },
     )
     .expect("controlled conflicting queue evidence");
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &case.reopen(),
-        &super::super::super::state::paths::queue_receipt_path(&case.envelope.request.request_ref).expect("queue path"),
+        &super::super::super::store::paths::queue_receipt_path(&case.envelope.request.request_ref).expect("queue path"),
         &value,
     )
     .expect("persist conflict");
@@ -60,9 +60,9 @@ fn conflicting_inbox_payload_is_not_overwritten_by_recovery() {
     let reservation = case.reserve();
     let wrong = super::super::super::lifecycle::running::status_request().expect("different canonical status request");
     assert_ne!(wrong.request_ref, case.envelope.request.request_ref);
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &case.reopen(),
-        &super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path"),
+        &super::super::super::store::paths::control_inbox_path(&case.envelope.request.request_ref).expect("inbox path"),
         &wrong.value,
     )
     .expect("persist conflicting payload");
@@ -86,9 +86,9 @@ fn conflicting_control_result_request_ref_preserves_historical_dispatch() {
     let wrong_control =
         crate::kernel::parse_control_receipt(&wrong_status.control_receipt_value).expect("other control result");
     assert_eq!(wrong_control.request_ref, wrong.request_ref);
-    super::super::super::state::storage::write_preserves(
+    super::super::super::store::storage::write_preserves(
         &case.reopen(),
-        &super::super::super::state::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
+        &super::super::super::store::paths::control_outbox_receipt_path(&case.envelope.request.request_ref)
             .expect("result path"),
         &wrong_status.control_receipt_value,
     )
@@ -149,9 +149,9 @@ fn conflicting_submission_does_not_quarantine_other_requests() {
     let case = Case::new("ingress_submission_isolation");
     let other = super::super::super::lifecycle::running::status_request().expect("distinct canonical request");
     assert_ne!(other.request_ref, case.envelope.request.request_ref);
-    let path = super::super::super::state::paths::control_inbox_path(&case.envelope.request.request_ref)
+    let path = super::super::super::store::paths::control_inbox_path(&case.envelope.request.request_ref)
         .expect("conflicting inbox path");
-    super::super::super::state::storage::write_preserves(&case.reopen(), &path, &other.value)
+    super::super::super::store::storage::write_preserves(&case.reopen(), &path, &other.value)
         .expect("controlled inbox conflict");
     let before = case.read(&path);
     let root = case.reopen();

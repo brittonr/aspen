@@ -18,12 +18,12 @@ pub struct Startup {
     pub timer: crate::fabric_consistency::raft::TokioReplicaConfig,
     pub registry: super::super::setup::registry::Registry,
     pub handler_ref: String,
-    pub host: super::super::host::runtime::HostAdmission,
+    pub host: super::super::runner::runtime::HostAdmission,
     pub is_recovery: bool,
     pub source_gate: crate::kernel::ValidatedNodeSourceGate,
     pub authorization: super::super::operator::access::Authorization,
     pub health_path: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::super::host::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::runner::leader::PeerProbe>,
     pub transport_registration: crate::fabric_transport::IrohAdapter,
     /// The production admission this start pinned for its declared environment, if it selects one.
     pub production: Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
@@ -38,7 +38,7 @@ pub struct PortBinding {
     pub binding_ref: String,
 }
 
-pub async fn start(input: Startup) -> crate::failures::Result<super::super::host::runtime::Host> {
+pub async fn start(input: Startup) -> crate::failures::Result<super::super::runner::runtime::Host> {
     input.host.validate()?;
     input.authorization.validate_start(&input)?;
     super::super::setup::snapshot::admit(
@@ -89,12 +89,12 @@ pub async fn start(input: Startup) -> crate::failures::Result<super::super::host
     let (_unused_sender, unused_inbox) = tokio::sync::mpsc::channel(1);
     let replica = crate::fabric_consistency::raft::ScopedLiveReplica::start(plan, ports, unused_inbox).await?;
     let ingress = crate::fabric_consistency::raft::ReplicaIngressPump::spawn(input.listener, input.ingress)?;
-    Ok(super::super::host::runtime::Host::new(
+    Ok(super::super::runner::runtime::Host::new(
         input.host,
         replica,
         ingress,
         (inbox, observations),
-        super::super::host::session::Context {
+        super::super::runner::session::Context {
             authorization: input.authorization,
             source_gate: input.source_gate,
             health_path: input.health_path,

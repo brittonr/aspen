@@ -18,19 +18,17 @@
 // `probes/`, `soaking/`, `evidence/`, `content/` and `simulation/`; the module paths stay flat.
 pub(crate) mod admission;
 pub mod content;
-mod evidence;
 pub(crate) mod execution;
 mod faulting;
 mod probes;
+#[path = "evidence.rs"]
+mod proofs;
 mod simulation;
 mod soaking;
 
 pub use self::admission::actions;
 pub use self::admission::config;
 pub use self::admission::tokens;
-pub use self::evidence::bundle;
-pub use self::evidence::classes;
-pub use self::evidence::coverage;
 pub use self::execution::driver;
 pub use self::execution::effects;
 pub use self::execution::ports;
@@ -42,6 +40,9 @@ pub use self::faulting::verify;
 pub use self::probes::membership;
 pub use self::probes::replay;
 pub use self::probes::runbook;
+pub use self::proofs::bundle;
+pub use self::proofs::classes;
+pub use self::proofs::coverage;
 pub use self::simulation::simulated;
 pub use self::soaking::sampler;
 pub use self::soaking::soak;

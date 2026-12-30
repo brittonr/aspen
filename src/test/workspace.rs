@@ -1,4 +1,4 @@
-use super::bridge::*;
+use super::link::*;
 
 pub(super) const MAX_WORKSPACE_LABEL_BYTES: usize = 64;
 pub(super) const MAX_WORKSPACE_PATH_COMPONENTS: usize = 32;

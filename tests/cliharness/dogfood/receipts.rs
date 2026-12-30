@@ -1,4 +1,4 @@
-use super::base::*;
+use super::core::*;
 use crate::suite::support::*;
 
 pub(super) struct ReleaseReceipts {

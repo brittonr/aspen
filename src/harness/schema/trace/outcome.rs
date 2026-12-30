@@ -13,7 +13,7 @@ pub struct ReportValueInput<'a> {
 }
 
 pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
-    let executor_preflights = match super::super::preflight::readiness::executor_preflights_value(input.suite) {
+    let executor_preflights = match super::super::vetting::readiness::executor_preflights_value(input.suite) {
         Ok(value) => value,
         Err(error) => crate::codec::record("executor-preflights-invalid-v1", vec![
             crate::codec::string(crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
@@ -33,7 +33,7 @@ pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
         input.policy_gate,
         input.capability_gate,
         input.budget_gate,
-        super::super::preflight::roster::actor_registry_value(&input.suite.actors),
+        super::super::vetting::roster::actor_registry_value(&input.suite.actors),
         executor_preflights,
         crate::codec::sequence(input.observations),
         super::super::trace::tape::effect_log_value(&input.effect_log),

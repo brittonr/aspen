@@ -1,8 +1,16 @@
+#[path = "shutdown/carryover.rs"]
 pub(super) mod carryover;
+#[path = "shutdown/unclean_v2.rs"]
+pub(super) mod crash;
+#[path = "shutdown/halts.rs"]
 pub(super) mod halts;
+#[path = "shutdown/leftover.rs"]
 pub(super) mod leftover;
+#[path = "shutdown/succession.rs"]
 pub(super) mod succession;
+#[path = "shutdown/tearing.rs"]
 pub(super) mod tearing;
+#[path = "shutdown/unclean.rs"]
 pub(super) mod unclean;
-pub(super) mod unclean_v2;
+#[path = "shutdown/unrecovered.rs"]
 pub(super) mod unrecovered;

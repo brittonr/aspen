@@ -154,9 +154,11 @@ fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
     assert_eq!(denied.class(), None);
 }
 
-mod clock;
-mod primitives;
+#[path = "tests/clock/mod.rs"]
+mod epoch;
+#[path = "tests/primitives/mod.rs"]
+mod sync;
 
-use self::clock::fencing::*;
-use self::primitives::basics::*;
-use self::primitives::properties::*;
+use self::epoch::fencing::*;
+use self::sync::basics::*;
+use self::sync::properties::*;

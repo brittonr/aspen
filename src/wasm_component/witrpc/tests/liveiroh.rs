@@ -56,7 +56,7 @@ async fn send_over_iroh_bi(
     super::super::framing::decode_response_frame(&raw_resp).expect("decode resp frame")
 }
 
-fn spawn_witrpc_server(
+fn spawn_rpc_server(
     srv_ep: iroh::Endpoint,
     router: std::sync::Arc<super::super::dispatcher::Router>,
     client_ep_id: String,
@@ -138,7 +138,7 @@ async fn run_admitted_iroh_call(
 }
 
 #[tokio::test]
-async fn live_cross_node_iroh_concurrent_witrpc_and_cross_alpn_denial() {
+async fn live_cross_node_iroh_concurrent_rpc_and_cross_alpn_denial() {
     let rpc_alpn = molten_wasm_policy_core::witrpc::ALPN.as_bytes().to_vec();
     let mesh_alpn = molten_wasm_policy_core::witrpc::MESH_POOL_ALPN.as_bytes().to_vec();
 
@@ -148,7 +148,7 @@ async fn live_cross_node_iroh_concurrent_witrpc_and_cross_alpn_denial() {
     let server_addr = iroh::EndpointAddr::from_parts(server_ep.id(), [iroh::TransportAddr::Ip(sock)]);
     let (dispatcher, callee) = super::support::build_wasmtime_dispatcher();
     let server_task =
-        spawn_witrpc_server(server_ep.clone(), std::sync::Arc::clone(&dispatcher), client_ep.id().to_string());
+        spawn_rpc_server(server_ep.clone(), std::sync::Arc::clone(&dispatcher), client_ep.id().to_string());
 
     // Planted negative 1: dialing with `molten/mesh-pool/2` ALPN fails closed at QUIC/TLS handshake.
     let cross_alpn_err =

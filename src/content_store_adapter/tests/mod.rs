@@ -1,8 +1,10 @@
 use super::*;
 
 mod core;
-mod live_and_status;
-mod put_faults;
+#[path = "live_and_status.rs"]
+mod online;
+#[path = "put_faults.rs"]
+mod writeerr;
 
 use self::core::*;
-use self::live_and_status::*;
+use self::online::*;

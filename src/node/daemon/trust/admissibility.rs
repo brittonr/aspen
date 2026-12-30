@@ -83,7 +83,7 @@ pub(in super::super) fn live_send_authority_grant_diagnostics(
         .filter(|authority_ref| envelope.request.authority_refs.contains(*authority_ref))
     {
         has_candidate_authority = true;
-        match super::super::state::storage::read_ledger_artifact(state_root, authority_ref) {
+        match super::super::store::storage::read_ledger_artifact(state_root, authority_ref) {
             Ok(value) => match super::super::access::issuance::parse_control_authority_grant(&value) {
                 Ok(grant) => {
                     let grant_diagnostics =

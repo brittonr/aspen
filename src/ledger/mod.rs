@@ -1,13 +1,16 @@
 mod artifacts;
-mod execution;
-mod import;
-mod review;
+#[path = "import.rs"]
+mod ingest;
+#[path = "review.rs"]
+mod inspect;
+#[path = "execution.rs"]
+mod launch;
 mod store;
 
 use self::artifacts::*;
-pub use self::execution::*;
-pub use self::import::*;
-use self::review::*;
+pub use self::ingest::*;
+use self::inspect::*;
+pub use self::launch::*;
 pub use self::store::*;
 
 #[cfg(test)]

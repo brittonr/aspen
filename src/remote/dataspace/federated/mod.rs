@@ -6,42 +6,46 @@
 //! (`cap-std-store-authority` clean).
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-mod frame;
-mod gossip;
+#[path = "wire_reconcile.rs"]
+mod align;
+#[path = "shell.rs"]
+mod driver;
 mod hints;
-mod shell;
+#[path = "frame.rs"]
+mod packet;
+#[path = "gossip.rs"]
+mod rumor;
 mod sync;
 #[cfg(test)]
 mod tests;
-mod wire_reconcile;
 
-pub use self::frame::FederatedGossipFrame;
-pub use self::frame::FederatedShellError;
-pub use self::frame::MAX_FEDERATED_FRAME_BYTES;
-pub use self::frame::WireAssertion;
-pub use self::frame::WireFacetFence;
-pub use self::frame::WireTombstone;
-pub use self::frame::decode_frame;
-pub use self::frame::encode_frame;
-pub use self::frame::sign_digest;
-pub use self::frame::verify_signed_digest;
-pub use self::gossip::AspenGossipDriver;
-pub use self::gossip::FEDERATED_GOSSIP_ALPN;
-pub use self::gossip::GossipInboundAction;
-pub use self::gossip::GossipOutboundAction;
-pub use self::gossip::GossipPeerKey;
-pub use self::gossip::PeerDataSuppressionStats;
-pub use self::gossip::peer_key_for_node;
+pub use self::align::WireRangeBound;
+pub use self::align::WireRangeBounds;
+pub use self::align::WireRangeSummary;
+pub use self::align::WireSignedDigest;
+pub use self::driver::FederatedDataspaceShell;
+pub use self::driver::FederatedShellAction;
+pub use self::driver::PeerFacetRevocation;
 pub use self::hints::AddressLeakAudit;
 pub use self::hints::RebindHintRequest;
 pub use self::hints::ScopedHintVault;
 pub use self::hints::ScopedRebindHint;
 pub use self::hints::audit_wire_bytes_for_plaintext_leak;
 pub use self::hints::cluster_id;
-pub use self::shell::FederatedDataspaceShell;
-pub use self::shell::FederatedShellAction;
-pub use self::shell::PeerFacetRevocation;
-pub use self::wire_reconcile::WireRangeBound;
-pub use self::wire_reconcile::WireRangeBounds;
-pub use self::wire_reconcile::WireRangeSummary;
-pub use self::wire_reconcile::WireSignedDigest;
+pub use self::packet::FederatedGossipFrame;
+pub use self::packet::FederatedShellError;
+pub use self::packet::MAX_FEDERATED_FRAME_BYTES;
+pub use self::packet::WireAssertion;
+pub use self::packet::WireFacetFence;
+pub use self::packet::WireTombstone;
+pub use self::packet::decode_frame;
+pub use self::packet::encode_frame;
+pub use self::packet::sign_digest;
+pub use self::packet::verify_signed_digest;
+pub use self::rumor::AspenGossipDriver;
+pub use self::rumor::FEDERATED_GOSSIP_ALPN;
+pub use self::rumor::GossipInboundAction;
+pub use self::rumor::GossipOutboundAction;
+pub use self::rumor::GossipPeerKey;
+pub use self::rumor::PeerDataSuppressionStats;
+pub use self::rumor::peer_key_for_node;

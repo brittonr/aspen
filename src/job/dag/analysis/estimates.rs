@@ -12,8 +12,8 @@ pub fn plan_job_dag(
     dag: &super::super::JobDag,
     output_request: Option<&super::super::IoValue>,
 ) -> super::super::Result<super::super::JobPlan> {
-    super::super::selected_routing::validate_selected_current(dag)?;
-    let request = super::super::analysis::framing::request_for_dag(dag, output_request)?;
+    super::super::steer::validate_selected_current(dag)?;
+    let request = super::super::inspect::framing::request_for_dag(dag, output_request)?;
     let analysis = Analysis { dag, request: &request };
     let plan = molten_job_dag_core::estimates::plan_job_dag(analysis, &super::super::bridge::ports::Trellis)
         .map_err(denied)?;
@@ -38,7 +38,7 @@ pub fn profile_job_dag(
     output_request: Option<&super::super::IoValue>,
     cache_root: Option<&super::super::FilePath>,
 ) -> super::super::Result<super::super::JobProfile> {
-    let request = super::super::analysis::framing::request_for_dag(dag, output_request)?;
+    let request = super::super::inspect::framing::request_for_dag(dag, output_request)?;
     // The topology refusal precedes any eval-cache failure, as it did before the kernel existed.
     super::super::facade::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
     let packed = super::super::facade::topology::packed_dag(dag)?;
@@ -57,7 +57,7 @@ pub fn fusion_preview_job_dag(
     dag: &super::super::JobDag,
     output_request: Option<&super::super::IoValue>,
 ) -> super::super::Result<super::super::JobFusionPreview> {
-    let request = super::super::analysis::framing::request_for_dag(dag, output_request)?;
+    let request = super::super::inspect::framing::request_for_dag(dag, output_request)?;
     let analysis = Analysis { dag, request: &request };
     let preview =
         molten_job_dag_core::estimates::fusion_preview_job_dag(analysis, &super::super::bridge::ports::Trellis)

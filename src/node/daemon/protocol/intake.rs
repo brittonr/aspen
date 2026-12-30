@@ -33,7 +33,7 @@ struct LiveWorkflowBundleImportReceiptValueInput<'a> {
 pub fn import_control_live_workflow_bundle(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_live_workflow_bundle_with_root(&state_root, input)
 }
@@ -42,35 +42,34 @@ pub(in super::super) fn import_control_live_workflow_bundle_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport> {
-    super::super::state::storage::ensure_state_layout(state_root)?;
+    super::super::store::storage::ensure_state_layout(state_root)?;
     if let Some(node) = input.expected_node {
-        super::super::state::storage::validate_node_id(node)?;
+        super::super::store::storage::validate_node_id(node)?;
     }
     if let Some(topic) = input.expected_topic {
-        super::super::state::storage::validate_node_id(topic)?;
+        super::super::store::storage::validate_node_id(topic)?;
     }
     if let Some(endpoint) = input.expected_endpoint {
-        super::super::state::storage::validate_node_id(endpoint)?;
+        super::super::store::storage::validate_node_id(endpoint)?;
     }
     if let Some(peer) = input.expected_peer {
-        super::super::state::storage::validate_node_id(peer)?;
+        super::super::store::storage::validate_node_id(peer)?;
     }
     for operation in input.expected_operations {
-        super::super::state::storage::validate_node_id(operation)?;
+        super::super::store::storage::validate_node_id(operation)?;
     }
     if let Some(scope) = input.expected_target_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     if let Some(scope) = input.expected_resource_scope {
-        super::super::state::storage::validate_node_id(scope)?;
+        super::super::store::storage::validate_node_id(scope)?;
     }
     let bundle = super::super::records::manifests::parse_control_live_workflow_bundle(input.bundle_value)?;
     let ticket = super::super::access::issuance::parse_control_live_ticket(&bundle.ticket_value)?;
     let admission = super::super::access::peering::parse_control_live_peer_admission(&bundle.peer_admission_value)?;
     let authority = super::super::access::issuance::parse_control_authority_grant(&bundle.authority_grant_value)?;
-    let mut diagnostics = super::super::workflow::applying::live_workflow_bundle_import_diagnostics(
-        input, &ticket, &admission, &authority,
-    );
+    let mut diagnostics =
+        super::super::flows::applying::live_workflow_bundle_import_diagnostics(input, &ticket, &admission, &authority);
     let mut parts = ImportParts {
         imported_refs: Vec::with_capacity(bundle.receipt_values.len().saturating_add(5)),
         ticket_import_ref: None,
@@ -91,7 +90,7 @@ pub(in super::super) fn import_control_live_workflow_bundle_with_root(
         diagnostics: &diagnostics,
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport {
         bundle_ref: bundle.bundle_ref,
         ticket_import_ref: parts.ticket_import_ref,
@@ -154,9 +153,9 @@ fn import_parts(
         parts.imported_refs.extend(authority_import.imported_refs);
         parts
             .imported_refs
-            .push(super::super::state::storage::import_artifact(state_root, input.bundle_value)?);
+            .push(super::super::store::storage::import_artifact(state_root, input.bundle_value)?);
         for receipt_value in &bundle.receipt_values {
-            parts.imported_refs.push(super::super::state::storage::import_artifact(state_root, receipt_value)?);
+            parts.imported_refs.push(super::super::store::storage::import_artifact(state_root, receipt_value)?);
         }
     }
     Ok((parts, diagnostics))
@@ -171,7 +170,7 @@ fn live_workflow_bundle_import_receipt_value(
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("state-root", vec![crate::codec::string(
-            &super::super::state::storage::state_root_profile_ref(&())?,
+            &super::super::store::storage::state_root_profile_ref(&())?,
         )]),
         crate::codec::record("bundle", vec![crate::codec::string(&input.bundle.bundle_ref)]),
         crate::codec::record("ticket", vec![crate::codec::string(&input.bundle.ticket_ref)]),

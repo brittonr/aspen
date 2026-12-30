@@ -186,7 +186,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     // r[impl molten.system_extension.operator_readback]
     pub fn operator_status(&self) -> crate::failures::Result<super::OperatorStatusRecord> {
         let port_binding_refs = self.admitted.all_binding_refs().map(str::to_string).collect();
-        super::canonical::readback::operator_status(super::OperatorStatus {
+        super::canonical::inspect::operator_status(super::OperatorStatus {
             extension_id: self.admitted.manifest().extension_id.clone(),
             service_id: self.admitted.manifest().service_id.clone(),
             manifest_ref: self.admitted.manifest_ref().to_string(),

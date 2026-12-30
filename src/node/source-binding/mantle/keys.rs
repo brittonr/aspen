@@ -19,7 +19,7 @@ impl PinnedEd25519Allowlist {
         }
         let mut map = std::collections::BTreeMap::new();
         for key_hex in keys {
-            let verifying_key = super::validate::decode_ed25519_verifying_key(key_hex, "trusted_ed25519_public_keys")?;
+            let verifying_key = super::verify::decode_ed25519_verifying_key(key_hex, "trusted_ed25519_public_keys")?;
             if map.insert(key_hex.clone(), verifying_key).is_some() {
                 return Err(super::super::invalid(format!(
                     "mantle source trust pinned allowlist contains duplicate key {key_hex}"
@@ -166,7 +166,7 @@ pub fn parse_trusted_ed25519_public_keys_json(bytes: &[u8]) -> crate::failures::
 /// Loads a pinned operator Ed25519 public-key allowlist from an absolute, traversal-free,
 /// non-symlink regular file on disk (`O_NOFOLLOW`).
 pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> crate::failures::Result<Vec<String>> {
-    super::validate::validate_clean_absolute_file_path(path, "trusted_source_gate_pubkeys_file")?;
+    super::verify::validate_clean_absolute_file_path(path, "trusted_source_gate_pubkeys_file")?;
     let parent = path
         .parent()
         .ok_or_else(|| super::super::invalid("trusted_source_gate_pubkeys_file has no parent directory"))?;
@@ -174,15 +174,14 @@ pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> cra
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(|| super::super::invalid("trusted_source_gate_pubkeys_file has no UTF-8 file name"))?;
-    let dir = super::validate::open_regular_directory(parent, "trusted_source_gate_pubkeys_file parent").map_err(
-        |error| {
+    let dir =
+        super::verify::open_regular_directory(parent, "trusted_source_gate_pubkeys_file parent").map_err(|error| {
             super::super::invalid(format!(
                 "failed to open pinned operator trust roots directory for {} (or set {}): {error}",
                 path.display(),
                 super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
             ))
-        },
-    )?;
+        })?;
     let bytes = super::super::measure::read_regular_nofollow(&dir, leaf, super::types::TRUSTED_PUBKEYS_MAX_BYTES)
         .map_err(|error| {
             super::super::invalid(format!(

@@ -1,6 +1,8 @@
 use super::*;
 
-mod replay;
-mod suite;
+#[path = "suite.rs"]
+mod cases;
+#[path = "replay/mod.rs"]
+mod rerun;
 
-use self::suite::support::*;
+use self::cases::support::*;

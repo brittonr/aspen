@@ -47,28 +47,28 @@ fn build_material(root: &std::path::Path) -> BuildMaterial {
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("reproducible-provenance")]);
     BuildMaterial {
         authority_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-authority", "reproducible")
+            super::super::super::store::storage::local_ref("node-control-authority", "reproducible")
                 .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-policy", "reproducible").expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", "reproducible").expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-resource", "reproducible")
+            super::super::super::store::storage::local_ref("node-control-resource", "reproducible")
                 .expect("resource ref"),
         ],
-        payload_ref: super::super::super::state::storage::import_artifact(root, &payload_value)
+        payload_ref: super::super::super::store::storage::import_artifact(root, &payload_value)
             .expect("import payload"),
         source_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-source", "reproducible").expect("source ref"),
+            super::super::super::store::storage::local_ref("node-control-source", "reproducible").expect("source ref"),
         ],
         toolchain_refs: vec![
-            super::super::super::state::storage::local_ref("node-control-toolchain", "reproducible")
+            super::super::super::store::storage::local_ref("node-control-toolchain", "reproducible")
                 .expect("toolchain ref"),
         ],
-        dependency_ref: super::super::super::state::storage::local_ref("node-control-deps", "reproducible")
+        dependency_ref: super::super::super::store::storage::local_ref("node-control-deps", "reproducible")
             .expect("deps ref"),
-        builder_ref: super::super::super::state::storage::local_ref("node-control-builder", "reproducible")
+        builder_ref: super::super::super::store::storage::local_ref("node-control-builder", "reproducible")
             .expect("builder ref"),
     }
 }
@@ -108,7 +108,7 @@ fn provenance_record_for(material: &BuildMaterial, build_record_refs: &[String])
 fn verified_refs(root: &std::path::Path, material: &BuildMaterial) -> Vec<String> {
     let build_record = build_record_for(material);
     let build_record_ref =
-        super::super::super::state::storage::import_artifact(root, &build_record).expect("import build record");
+        super::super::super::store::storage::import_artifact(root, &build_record).expect("import build record");
     let build_verification = crate::lineage_meta::verify_build(&crate::lineage_meta::BuildVerificationInput {
         build_record_value: &build_record,
         actual_artifact_ref: &material.payload_ref,
@@ -116,12 +116,12 @@ fn verified_refs(root: &std::path::Path, material: &BuildMaterial) -> Vec<String
     })
     .expect("verify build");
     let build_verification_ref =
-        super::super::super::state::storage::import_artifact(root, &build_verification.receipt_value)
+        super::super::super::store::storage::import_artifact(root, &build_verification.receipt_value)
             .expect("import build verification");
     let build_record_refs = vec![build_record_ref];
     let provenance_record = provenance_record_for(material, &build_record_refs);
     let provenance_ref =
-        super::super::super::state::storage::import_artifact(root, &provenance_record).expect("import provenance");
+        super::super::super::store::storage::import_artifact(root, &provenance_record).expect("import provenance");
     vec![provenance_ref, build_verification_ref]
 }
 

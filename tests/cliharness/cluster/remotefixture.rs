@@ -1,8 +1,7 @@
 use crate::suite::support::*;
-use crate::test_support;
 
 pub(super) struct RecordedCliFixture {
-    pub(super) _workspace: test_support::ProcessWorkspace,
+    pub(super) _workspace: crate::test_support::ProcessWorkspace,
     pub(super) sender: std::path::PathBuf,
     pub(super) receiver: std::path::PathBuf,
     pub(super) transport: std::path::PathBuf,

@@ -30,7 +30,7 @@ fn captured_nickel_live_examples_execute_like_direct_graphs() {
     let source = include_str!("../../../../config/job-graphs/diamond.ncl");
     let lowered =
         live_lower(source, &[], &serde_json::json!({"values":[1,2,3,4]}), &workspace).expect("evaluate actual Nickel");
-    let direct = super::super::super::authoring_lower::lower_job_graph_export(
+    let direct = super::super::super::lowered::lower_job_graph_export(
         &exported_fixture().to_string(),
         "direct",
         "evaluator",
@@ -55,12 +55,8 @@ fn captured_nickel_live_examples_execute_like_direct_graphs() {
     let result = run(&parameterized.dag.value, &workspace);
     let values = result.output_value.collect_sequence().expect("output");
     assert_eq!(
-        super::super::super::selected_routing::selected_output_values(
-            &crate::codec::value_to_iovalue(&values[0]),
-            "join",
-            "out"
-        )
-        .expect("values"),
+        super::super::super::steer::selected_output_values(&crate::codec::value_to_iovalue(&values[0]), "join", "out")
+            .expect("values"),
         vec![
             crate::codec::u64_value(1),
             crate::codec::u64_value(2),
@@ -105,7 +101,7 @@ fn captured_nickel_live_negative_controls_fail_without_stage_effects() {
 fn captured_graph_matches_independently_authored_preserves_fixture() {
     let dto = serde_json::json!({"profile":"selected-sequence-v2", "instances":[{"id":"source","operation":"source-u64","values":[1,2]}],
         "connections":[],"outputs":["source"],"origins":[]});
-    let lowered = super::super::super::authoring_lower::lower_job_graph_export(
+    let lowered = super::super::super::lowered::lower_job_graph_export(
         &dto.to_string(),
         "source",
         "evaluator",

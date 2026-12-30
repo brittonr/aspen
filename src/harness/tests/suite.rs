@@ -1,7 +1,14 @@
+#[path = "suite/contracts.rs"]
 pub(super) mod contracts;
+#[path = "suite/coverage.rs"]
 pub(super) mod coverage;
+#[path = "suite/grants.rs"]
 pub(super) mod grants;
+#[path = "suite/isolation.rs"]
 pub(super) mod isolation;
+#[path = "suite/screening.rs"]
 pub(super) mod screening;
+#[path = "suite/support.rs"]
 pub(super) mod support;
+#[path = "suite/variants.rs"]
 pub(super) mod variants;

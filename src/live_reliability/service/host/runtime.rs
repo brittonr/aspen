@@ -45,7 +45,7 @@ pub struct Host {
     pub(in super::super) ingress: crate::fabric_consistency::raft::ReplicaIngressPump,
     pub(in super::super) timers: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaEvent>,
     pub(in super::super) observations: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
-    pub(in super::super) context: super::super::host::session::Context,
+    pub(in super::super) context: super::super::runner::session::Context,
     pub(in super::super) fail_stop: FailStop,
     /// Recoveries this host has run; each takes its quorum-read refs from its own round.
     pub(in super::super) recovery_rounds: u64,
@@ -170,10 +170,10 @@ impl Host {
             tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaEvent>,
             tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
         ),
-        context: super::super::host::session::Context,
+        context: super::super::runner::session::Context,
     ) -> Self {
         Self {
-            rebuild: super::super::host::probe::advance(None, super::super::host::probe::is_rebuilding(&replica)),
+            rebuild: super::super::runner::probe::advance(None, super::super::runner::probe::is_rebuilding(&replica)),
             admission,
             replica,
             ingress,
@@ -184,8 +184,8 @@ impl Host {
             recovery_rounds: 0,
         }
     }
-    pub fn observation(&self) -> crate::failures::Result<super::super::host::diagnostics::HostObservation> {
-        super::super::host::diagnostics::observe(&self.replica, &self.context.source_gate, self.admission.endpoint)
+    pub fn observation(&self) -> crate::failures::Result<super::super::runner::diagnostics::HostObservation> {
+        super::super::runner::diagnostics::observe(&self.replica, &self.context.source_gate, self.admission.endpoint)
     }
 
     fn admit(&self, request: &super::super::super::protocol::Request) -> std::result::Result<(), String> {
@@ -303,8 +303,12 @@ fn io_error(error: std::io::Error) -> crate::failures::Failure {
 /// Simultaneous public connections a host may serve; later connections wait in the listen backlog.
 const MAX_CONCURRENT_CONNECTIONS: u64 = 256;
 
+#[path = "runtime/connections.rs"]
 mod connections;
+#[path = "runtime/listen.rs"]
 mod listen;
+#[path = "runtime/operation.rs"]
 mod operation;
 #[cfg(test)]
+#[path = "runtime/routetests.rs"]
 mod routetests;

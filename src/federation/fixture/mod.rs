@@ -1,13 +1,15 @@
 mod codec;
-mod locator;
+#[path = "pull.rs"]
+mod fetch;
+#[path = "locator.rs"]
+mod finder;
 mod model;
 mod operations;
-mod pull;
 #[cfg(test)]
 mod tests;
 
 use self::codec::*;
-use self::locator::*;
+use self::fetch::*;
+use self::finder::*;
 use self::model::*;
 use self::operations::*;
-use self::pull::*;

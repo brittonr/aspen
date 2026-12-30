@@ -1,15 +1,17 @@
-mod protocol;
-mod world;
+#[path = "composition/world/mod.rs"]
+mod realm;
+#[path = "composition/protocol/mod.rs"]
+mod wire;
 
-use self::protocol::compare::*;
-use self::protocol::helpers::*;
-use self::protocol::journal::*;
-pub use self::protocol::outcome::*;
-pub use self::protocol::spec::*;
-use self::world::execution::*;
-pub use self::world::runner::*;
-pub use self::world::topology::*;
-pub use self::world::types::*;
+use self::realm::execution::*;
+pub use self::realm::runner::*;
+pub use self::realm::topology::*;
+pub use self::realm::types::*;
+use self::wire::compare::*;
+use self::wire::helpers::*;
+use self::wire::journal::*;
+pub use self::wire::outcome::*;
+pub use self::wire::spec::*;
 use super::*;
 #[cfg_attr(
     molten_nightly,

@@ -1,15 +1,19 @@
 use super::canonical::*;
 
-mod capture;
 pub(super) mod entry;
-mod files;
 mod finalize;
-pub(super) mod observe;
-mod process;
+#[path = "runner/files.rs"]
+mod fs;
+#[path = "runner/process.rs"]
+mod proc;
+#[path = "runner/capture.rs"]
+mod record;
+#[path = "runner/observe.rs"]
+pub(super) mod watch;
 
-use self::capture::*;
 pub use self::entry::*;
-use self::files::*;
 use self::finalize::*;
-use self::observe::*;
-pub use self::process::*;
+use self::fs::*;
+pub use self::proc::*;
+use self::record::*;
+use self::watch::*;

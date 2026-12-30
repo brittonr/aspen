@@ -37,9 +37,9 @@ fn live_profile_send_case() -> (
 fn live_profiles_preflight_passes_and_receipt_binds_refs() {
     let (root, ticket, material) = live_profile_send_case();
     let topology_ref =
-        super::super::super::state::storage::local_ref("live-topology-profile", "send").expect("topology ref");
+        super::super::super::store::storage::local_ref("live-topology-profile", "send").expect("topology ref");
     let transport_ref =
-        super::super::super::state::storage::local_ref("live-transport-profile", "send").expect("transport ref");
+        super::super::super::store::storage::local_ref("live-transport-profile", "send").expect("transport ref");
     let admitted_ticket_refs = vec![ticket.ticket_ref.clone()];
     let admitted_peer_refs = vec![material.admission.admission_ref.clone()];
     let allowed_alpns = [super::super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT];
@@ -63,13 +63,13 @@ fn live_profiles_preflight_passes_and_receipt_binds_refs() {
         max_attempts: profiled_attempts,
         join_timeout_ms: profiled_timeout_ms,
         publish_timeout_ms: profiled_timeout_ms,
-        relay_preference: super::super::super::preflight::shaping::LIVE_PROFILE_RELAY_AUTO,
+        relay_preference: super::super::super::checks::shaping::LIVE_PROFILE_RELAY_AUTO,
     };
     let mut input = super::super::flows::transfers::build_send_input(&root, &ticket, &material);
     input.topology_profile = Some(&topology);
     input.transport_profile = Some(&transport);
 
-    let profile = super::super::super::preflight::shaping::preflight_live_profiles(&input).expect("profile preflight");
+    let profile = super::super::super::checks::shaping::preflight_live_profiles(&input).expect("profile preflight");
     assert_eq!(profile.decision, "pass");
     assert_eq!(profile.topology_profile_ref.as_deref(), Some(topology_ref.as_str()));
     assert_eq!(profile.transport_profile_ref.as_deref(), Some(transport_ref.as_str()));
@@ -77,7 +77,7 @@ fn live_profiles_preflight_passes_and_receipt_binds_refs() {
     assert_eq!(profile.effective_join_timeout_ms, profiled_timeout_ms);
     assert!(profile.diagnostics.is_empty());
 
-    let envelope = super::super::super::preflight::vetting::send_envelope(&input, &ticket).expect("send envelope");
+    let envelope = super::super::super::checks::vetting::send_envelope(&input, &ticket).expect("send envelope");
     let receipt = super::super::super::encoding::sends::live_send_receipt_value(
         &super::super::super::encoding::sends::LiveSendReceiptValueInput {
             decision: "pass",
@@ -85,12 +85,10 @@ fn live_profiles_preflight_passes_and_receipt_binds_refs() {
             ticket: &ticket,
             envelope: &envelope,
             transport_receipt_ref: None,
-            topology_profile_ref: super::super::super::preflight::tuning::selected_topology_profile_ref(&input),
-            transport_profile_ref: super::super::super::preflight::tuning::selected_transport_profile_ref(&input),
-            effective_max_attempts: super::super::super::preflight::tuning::effective_live_send_max_attempts(&input),
-            effective_join_timeout_ms: super::super::super::preflight::tuning::effective_live_send_join_timeout_ms(
-                &input,
-            ),
+            topology_profile_ref: super::super::super::checks::tuning::selected_topology_profile_ref(&input),
+            transport_profile_ref: super::super::super::checks::tuning::selected_transport_profile_ref(&input),
+            effective_max_attempts: super::super::super::checks::tuning::effective_live_send_max_attempts(&input),
+            effective_join_timeout_ms: super::super::super::checks::tuning::effective_live_send_join_timeout_ms(&input),
             diagnostics: &[],
         },
     )
@@ -120,14 +118,12 @@ fn assert_transport_receipt_binds_profiles(
             delivered_from: None,
             envelope,
             ingress_receipt_ref: None,
-            topology_profile_ref: super::super::super::preflight::tuning::selected_topology_profile_ref(input),
-            transport_profile_ref: super::super::super::preflight::tuning::selected_transport_profile_ref(input),
-            effective_max_attempts: Some(super::super::super::preflight::tuning::effective_live_send_max_attempts(
+            topology_profile_ref: super::super::super::checks::tuning::selected_topology_profile_ref(input),
+            transport_profile_ref: super::super::super::checks::tuning::selected_transport_profile_ref(input),
+            effective_max_attempts: Some(super::super::super::checks::tuning::effective_live_send_max_attempts(input)),
+            effective_join_timeout_ms: Some(super::super::super::checks::tuning::effective_live_send_join_timeout_ms(
                 input,
             )),
-            effective_join_timeout_ms: Some(
-                super::super::super::preflight::tuning::effective_live_send_join_timeout_ms(input),
-            ),
             diagnostics: &[],
         },
     )
@@ -142,7 +138,7 @@ fn assert_transport_receipt_binds_profiles(
 fn live_profiles_no_profile_receipt_records_explicit_caveat() {
     let (root, ticket, material) = live_profile_send_case();
     let input = super::super::flows::transfers::build_send_input(&root, &ticket, &material);
-    let envelope = super::super::super::preflight::vetting::send_envelope(&input, &ticket).expect("send envelope");
+    let envelope = super::super::super::checks::vetting::send_envelope(&input, &ticket).expect("send envelope");
     let receipt = super::super::super::encoding::sends::live_send_receipt_value(
         &super::super::super::encoding::sends::LiveSendReceiptValueInput {
             decision: "pass",
@@ -150,12 +146,10 @@ fn live_profiles_no_profile_receipt_records_explicit_caveat() {
             ticket: &ticket,
             envelope: &envelope,
             transport_receipt_ref: None,
-            topology_profile_ref: super::super::super::preflight::tuning::selected_topology_profile_ref(&input),
-            transport_profile_ref: super::super::super::preflight::tuning::selected_transport_profile_ref(&input),
-            effective_max_attempts: super::super::super::preflight::tuning::effective_live_send_max_attempts(&input),
-            effective_join_timeout_ms: super::super::super::preflight::tuning::effective_live_send_join_timeout_ms(
-                &input,
-            ),
+            topology_profile_ref: super::super::super::checks::tuning::selected_topology_profile_ref(&input),
+            transport_profile_ref: super::super::super::checks::tuning::selected_transport_profile_ref(&input),
+            effective_max_attempts: super::super::super::checks::tuning::effective_live_send_max_attempts(&input),
+            effective_join_timeout_ms: super::super::super::checks::tuning::effective_live_send_join_timeout_ms(&input),
             diagnostics: &[],
         },
     )
@@ -170,9 +164,9 @@ fn live_profiles_no_profile_receipt_records_explicit_caveat() {
 fn live_profiles_preflight_denies_mismatched_caps_and_non_authority() {
     let (root, ticket, material) = live_profile_send_case();
     let topology_ref =
-        super::super::super::state::storage::local_ref("live-topology-profile", "wrong").expect("topology ref");
+        super::super::super::store::storage::local_ref("live-topology-profile", "wrong").expect("topology ref");
     let transport_ref =
-        super::super::super::state::storage::local_ref("live-transport-profile", "over-cap").expect("transport ref");
+        super::super::super::store::storage::local_ref("live-transport-profile", "over-cap").expect("transport ref");
     let admitted_ticket_refs = vec![ticket.ticket_ref.clone()];
     let admitted_peer_refs = vec![material.admission.admission_ref.clone()];
     let wrong_alpns = ["not-live-gossip"];
@@ -197,7 +191,7 @@ fn live_profiles_preflight_denies_mismatched_caps_and_non_authority() {
         max_attempts: over_attempt_cap,
         join_timeout_ms: over_timeout_cap,
         publish_timeout_ms: over_timeout_cap,
-        relay_preference: super::super::super::preflight::shaping::LIVE_PROFILE_RELAY_AUTO,
+        relay_preference: super::super::super::checks::shaping::LIVE_PROFILE_RELAY_AUTO,
     };
     let empty_refs: Vec<String> = Vec::new();
     let mut input = super::super::flows::transfers::build_send_input(&root, &ticket, &material);
@@ -208,7 +202,7 @@ fn live_profiles_preflight_denies_mismatched_caps_and_non_authority() {
     input.policy_refs = &empty_refs;
     input.resource_refs = &empty_refs;
 
-    let profile = super::super::super::preflight::shaping::preflight_live_profiles(&input).expect("profile preflight");
+    let profile = super::super::super::checks::shaping::preflight_live_profiles(&input).expect("profile preflight");
     assert_eq!(profile.decision, "deny");
     assert!(profile.diagnostics.iter().any(|diagnostic| diagnostic.contains("peer")));
     assert!(profile.diagnostics.iter().any(|diagnostic| diagnostic.contains("topic")));

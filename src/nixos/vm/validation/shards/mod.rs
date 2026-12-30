@@ -1,5 +1,9 @@
-pub(super) mod admission;
+#[path = "storage_denial.rs"]
+pub(super) mod diskdeny;
+#[path = "admission.rs"]
+pub(super) mod gating;
 pub(super) mod observations;
-pub(super) mod state;
-pub(super) mod storage_denial;
-pub(super) mod transport;
+#[path = "state.rs"]
+pub(super) mod store;
+#[path = "transport.rs"]
+pub(super) mod wire;

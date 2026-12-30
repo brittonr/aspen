@@ -41,7 +41,7 @@ pub(in super::super) fn validate_redaction_transform_manifest(
     {
         return Err(crate::failures::Failure::invalid_harness("redaction transform manifest binding mismatch"));
     }
-    super::super::repro::manifest::validate_sequence_record(
+    super::super::bundles::manifest::validate_sequence_record(
         &manifest[6],
         "markers",
         "redaction transform manifest markers",
@@ -56,12 +56,12 @@ pub(in super::super) fn validate_redaction_transform_manifest(
             "encrypted-private repro bundle transform manifest missing encrypted refs",
         ));
     }
-    let checks = super::super::redaction::disclosure::parse_redaction_gate_checks(&manifest[8])?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "source-report-bound")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "output-report-bound")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "marker-coverage-manifest")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "encrypted-ref-inventory")?;
+    let checks = super::super::filters::disclosure::parse_redaction_gate_checks(&manifest[8])?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "source-report-bound")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "output-report-bound")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "marker-coverage-manifest")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "encrypted-ref-inventory")?;
     Ok(())
 }
 
@@ -72,7 +72,7 @@ pub(in super::super) fn collect_redaction_marker_refs(
     let mut stack = vec![value.clone()];
     while let Some(current) = stack.pop() {
         if current.collect_simple_record("redaction-marker-v1", None).is_some() {
-            super::super::redaction::scrub::ensure_redaction_bound(
+            super::super::filters::scrub::ensure_redaction_bound(
                 refs.len() + 1,
                 MAX_REDACTION_MARKER_REFS,
                 "redaction marker refs",
@@ -119,7 +119,7 @@ pub(in super::super) fn repro_export_profile_value(
         crate::codec::record("loss-classification", vec![crate::codec::string(profile.loss_classification())]),
         crate::codec::record("gate-preserving", vec![crate::codec::bool_value(profile.is_gate_preserving())]),
         crate::codec::record("requires-reveal", vec![crate::codec::bool_value(profile.requires_reveal())]),
-        super::super::redaction::ledgering::checks_value_for_names(&[
+        super::super::filters::ledgering::checks_value_for_names(&[
             "explicit-export-profile",
             "loss-classification-bound",
             "gate-preserving-bound",
@@ -168,11 +168,11 @@ pub(in super::super) fn parse_repro_export_profile(
     if is_requires_reveal != profile.requires_reveal() {
         return Err(crate::failures::Failure::invalid_harness("repro export reveal flag is not canonical"));
     }
-    let checks = super::super::redaction::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;
-    super::super::redaction::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
+    let checks = super::super::filters::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;
+    super::super::filters::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
     Ok(ReproExportProfileEvidence {
         profile,
         profile_ref: crate::codec::canonical_hash(value)?,
@@ -237,7 +237,7 @@ pub(in super::super) fn validate_profiled_output(
                         ));
                     }
                     let encrypted = crate::vault::parse_encrypted_ref(&current)?;
-                    super::super::redaction::scrub::ensure_redaction_bound(
+                    super::super::filters::scrub::ensure_redaction_bound(
                         encrypted_refs.len() + 1,
                         MAX_REDACTION_ENCRYPTED_REFS,
                         "redaction encrypted refs",

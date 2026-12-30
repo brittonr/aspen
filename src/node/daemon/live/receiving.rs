@@ -53,7 +53,7 @@ pub(in super::super) fn try_receive_admitted_live_ingress_event(
         message.content.as_ref(),
     ) {
         Ok(received) => {
-            let decision = super::super::service::draining::ingress_receipt_decision(&received.ingress_receipt_value)?;
+            let decision = super::super::ops::draining::ingress_receipt_decision(&received.ingress_receipt_value)?;
             if decision == "pass" {
                 Ok(Some(received))
             } else {
@@ -68,7 +68,7 @@ pub fn receive_control_live_ingress_bytes(
     input: &super::super::vocabulary::requests::ControlLiveIngressReceiveBytesInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     receive_control_live_ingress_bytes_with_root(
         &state_root,
         input.topic,
@@ -89,15 +89,15 @@ fn receive_control_live_ingress_bytes_with_root(
     // Validate QUIC transport identity (`delivered_from`), parse canonical Preserves envelope,
     // verify node target, cryptographically bind `delivered_from` to the admitted peer's pinned
     // `iroh::EndpointId`, and verify authority delegation BEFORE touching disk.
-    super::super::state::storage::validate_node_id(topic)?;
-    super::super::state::storage::validate_node_id(receiver_node)?;
+    super::super::store::storage::validate_node_id(topic)?;
+    super::super::store::storage::validate_node_id(receiver_node)?;
     super::super::listen::endpoints::validate_iroh_endpoint_id(delivered_from)?;
     let value = crate::codec::parse_canonical_bytes(bytes)?;
-    let envelope = super::super::preflight::delivery::parse_control_ingress_envelope(&value)?;
+    let envelope = super::super::checks::delivery::parse_control_ingress_envelope(&value)?;
     let mut diagnostics =
-        super::super::live::inbound::live_receive_diagnostics(topic, receiver_node, delivered_from, &envelope);
+        super::super::online::inbound::live_receive_diagnostics(topic, receiver_node, delivered_from, &envelope);
     if diagnostics.is_empty() {
-        let identity = crate::credential::parse_identity(&super::super::state::storage::read_preserves(
+        let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
             state_root,
             &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
         )?)?;
@@ -131,16 +131,16 @@ fn receive_control_live_ingress_bytes_with_root(
     }
 
     // Phase 2 (post-authentication persistence & delivery):
-    super::super::state::storage::ensure_state_layout(state_root)?;
-    super::super::state::writers::write_ingress_envelope_and_verify(state_root, topic, &envelope)?;
-    super::super::state::storage::import_artifact(state_root, &value)?;
-    let delivered = super::super::preflight::delivery::deliver_control_ingress_with_root(
+    super::super::store::storage::ensure_state_layout(state_root)?;
+    super::super::store::writers::write_ingress_envelope_and_verify(state_root, topic, &envelope)?;
+    super::super::store::storage::import_artifact(state_root, &value)?;
+    let delivered = super::super::checks::delivery::deliver_control_ingress_with_root(
         state_root,
         topic,
         &envelope.envelope_ref,
         Some(delivered_from),
     )?;
-    let ingress_decision = super::super::service::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
+    let ingress_decision = super::super::ops::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
     if ingress_decision != "pass" {
         diagnostics.push(format!("node control live ingress delivery decision {ingress_decision}"));
     }
@@ -161,12 +161,12 @@ fn receive_control_live_ingress_bytes_with_root(
         },
     )?;
     let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::write_preserves(
+    super::super::store::storage::write_preserves(
         state_root,
-        &super::super::state::paths::control_live_transport_receipt_path(&envelope.envelope_ref, "receive")?,
+        &super::super::store::paths::control_live_transport_receipt_path(&envelope.envelope_ref, "receive")?,
         &receipt_value,
     )?;
-    super::super::state::storage::import_artifact(state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::super::vocabulary::transits::ControlLiveIngressReceive {
         envelope_ref: envelope.envelope_ref,
         transport_receipt_ref,

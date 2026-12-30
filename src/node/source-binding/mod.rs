@@ -12,10 +12,8 @@ mod attestation;
 mod closure;
 #[path = "closure-cache.rs"]
 mod closure_cache;
-mod mantle;
-#[cfg(test)]
-#[path = "tests/mantle-tests.rs"]
-mod mantle_tests;
+#[path = "mantle.rs"]
+mod crown;
 mod measure;
 mod process;
 #[cfg(test)]
@@ -26,77 +24,80 @@ mod split_fixture;
 mod split_tests;
 mod store;
 #[cfg(test)]
+#[path = "tests/mantle-tests.rs"]
+mod tcbtests;
+#[cfg(test)]
 #[path = "tests/tests.rs"]
 pub(super) mod tests;
 
 pub use attestation::AttestationInput;
 pub use attestation::AttestationVerification;
 pub use attestation::verify_source_attestation;
-pub use mantle::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
-pub use mantle::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
-pub use mantle::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
-pub use mantle::FLEET_TCB_PINS_FILE;
-pub use mantle::FLEET_TCB_PINS_SCHEMA;
-pub use mantle::FleetTcbBundlePin;
-pub use mantle::FleetTcbPinsManifest;
-pub use mantle::MANTLE_PRODUCER_PROFILE;
-pub use mantle::MANTLE_TRUST_SCHEMA;
-pub use mantle::MantleAdmissionNonClaims;
-pub use mantle::MantleTrust;
-pub use mantle::NFAT_HEADER_SIZE;
-pub use mantle::NFAT_MAX_SLICES;
-pub use mantle::NFAT_RECORD_SIZE;
-pub use mantle::NFAT_V1_MAGIC;
-pub use mantle::NLD1_DIGEST_DOMAIN;
-pub use mantle::NLD1_HEADER_PREFIX_BYTES;
-pub use mantle::NLD1_HEADER_SIZE;
-pub use mantle::NLD1_MAGIC;
-pub use mantle::NLD1_MIN_LEN;
-pub use mantle::NLD1_VERSION_V1;
-pub use mantle::NPKG_FLAG_ELF_DYN;
-pub use mantle::NPKG_FLAG_ELF_EXEC;
-pub use mantle::NPKG_FLAG_FAT_MULTI_ISA;
-pub use mantle::NPKG_FLAG_HAS_APPROVAL;
-pub use mantle::NPKG_FLAG_HAS_EXEC_TEXT;
-pub use mantle::NPKG_FLAG_HAS_PROOF_TABLE;
-pub use mantle::NPKG_FLAG_HAS_WITNESS;
-pub use mantle::NPKG_MAX_SYMBOLS;
-pub use mantle::NPKG_PAGE_SIZE;
-pub use mantle::NPKG_SYM_ISA_MAX;
-pub use mantle::NPKG_SYM_NAME_MAX;
-pub use mantle::NPKG_SYMTAB_ENTRY_SIZE;
-pub use mantle::NPKG_V3_EXT_HDR_DOMAIN;
-pub use mantle::NPKG_V3_HEADER_SIZE;
-pub use mantle::NPKG_V3_MAGIC;
-pub use mantle::NPKG_V3_VERIFICATION_DEPTH;
-pub use mantle::NPKG_VERSION_V3;
-pub use mantle::NPTB_ENTRY_SIZE;
-pub use mantle::NPTB_HEADER_SIZE;
-pub use mantle::NPTB_MAX_ENTRIES;
-pub use mantle::NPTB_V1_MAGIC;
-pub use mantle::NpkgV3Verification;
-pub use mantle::SOURCE_GATE_TRUST_FILE;
-pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
-pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
-pub use mantle::TrustDigestInputs;
-pub use mantle::TrustedSourceGatePubkeysFile;
-pub use mantle::canonical_signing_message;
-pub use mantle::generate_ed25519_seed;
-pub use mantle::generate_ed25519_seed_with;
-pub use mantle::generation_keyed_trust_filename;
-pub use mantle::install_captured_trusted_pubkeys_env;
-pub use mantle::load_operator_trusted_ed25519_public_keys;
-pub use mantle::load_operator_trusted_ed25519_public_keys_from_env_value;
-pub use mantle::load_trusted_ed25519_public_keys_from_file;
-pub use mantle::parse_ed25519_seed;
-pub use mantle::parse_trusted_ed25519_public_keys_env;
-pub use mantle::parse_trusted_ed25519_public_keys_json;
-pub use mantle::random_staging_nonce;
-pub use mantle::random_staging_nonce_with;
-pub use mantle::seal_mantle_trust_from_digests;
-pub use mantle::seal_mantle_trust_paths;
-pub use mantle::validate_fleet_tcb_pins_bytes;
-pub use mantle::validate_npkg_v3_bytes;
+pub use crown::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
+pub use crown::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
+pub use crown::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
+pub use crown::FLEET_TCB_PINS_FILE;
+pub use crown::FLEET_TCB_PINS_SCHEMA;
+pub use crown::FleetTcbBundlePin;
+pub use crown::FleetTcbPinsManifest;
+pub use crown::MANTLE_PRODUCER_PROFILE;
+pub use crown::MANTLE_TRUST_SCHEMA;
+pub use crown::MantleAdmissionNonClaims;
+pub use crown::MantleTrust;
+pub use crown::NFAT_HEADER_SIZE;
+pub use crown::NFAT_MAX_SLICES;
+pub use crown::NFAT_RECORD_SIZE;
+pub use crown::NFAT_V1_MAGIC;
+pub use crown::NLD1_DIGEST_DOMAIN;
+pub use crown::NLD1_HEADER_PREFIX_BYTES;
+pub use crown::NLD1_HEADER_SIZE;
+pub use crown::NLD1_MAGIC;
+pub use crown::NLD1_MIN_LEN;
+pub use crown::NLD1_VERSION_V1;
+pub use crown::NPKG_FLAG_ELF_DYN;
+pub use crown::NPKG_FLAG_ELF_EXEC;
+pub use crown::NPKG_FLAG_FAT_MULTI_ISA;
+pub use crown::NPKG_FLAG_HAS_APPROVAL;
+pub use crown::NPKG_FLAG_HAS_EXEC_TEXT;
+pub use crown::NPKG_FLAG_HAS_PROOF_TABLE;
+pub use crown::NPKG_FLAG_HAS_WITNESS;
+pub use crown::NPKG_MAX_SYMBOLS;
+pub use crown::NPKG_PAGE_SIZE;
+pub use crown::NPKG_SYM_ISA_MAX;
+pub use crown::NPKG_SYM_NAME_MAX;
+pub use crown::NPKG_SYMTAB_ENTRY_SIZE;
+pub use crown::NPKG_V3_EXT_HDR_DOMAIN;
+pub use crown::NPKG_V3_HEADER_SIZE;
+pub use crown::NPKG_V3_MAGIC;
+pub use crown::NPKG_V3_VERIFICATION_DEPTH;
+pub use crown::NPKG_VERSION_V3;
+pub use crown::NPTB_ENTRY_SIZE;
+pub use crown::NPTB_HEADER_SIZE;
+pub use crown::NPTB_MAX_ENTRIES;
+pub use crown::NPTB_V1_MAGIC;
+pub use crown::NpkgV3Verification;
+pub use crown::SOURCE_GATE_TRUST_FILE;
+pub use crown::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
+pub use crown::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+pub use crown::TrustDigestInputs;
+pub use crown::TrustedSourceGatePubkeysFile;
+pub use crown::canonical_signing_message;
+pub use crown::generate_ed25519_seed;
+pub use crown::generate_ed25519_seed_with;
+pub use crown::generation_keyed_trust_filename;
+pub use crown::install_captured_trusted_pubkeys_env;
+pub use crown::load_operator_trusted_ed25519_public_keys;
+pub use crown::load_operator_trusted_ed25519_public_keys_from_env_value;
+pub use crown::load_trusted_ed25519_public_keys_from_file;
+pub use crown::parse_ed25519_seed;
+pub use crown::parse_trusted_ed25519_public_keys_env;
+pub use crown::parse_trusted_ed25519_public_keys_json;
+pub use crown::random_staging_nonce;
+pub use crown::random_staging_nonce_with;
+pub use crown::seal_mantle_trust_from_digests;
+pub use crown::seal_mantle_trust_paths;
+pub use crown::validate_fleet_tcb_pins_bytes;
+pub use crown::validate_npkg_v3_bytes;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -280,8 +281,7 @@ pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::
 
 /// Only one exact immutable store output can carry a binding or an attestation.
 fn validate_output_path(output: &std::path::Path) -> crate::failures::Result<()> {
-    let is_valid = output.to_str().is_some_and(molten_core::store_path::is_canonical_store_root_entry);
-    if !is_valid {
+    if !output.to_str().is_some_and(molten_core::store_path::is_canonical_store_root_entry) {
         return Err(invalid("source binding must name one exact immutable store output (/mantle/store or /nix/store)"));
     }
     Ok(())

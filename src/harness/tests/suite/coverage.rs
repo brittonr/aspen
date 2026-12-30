@@ -253,7 +253,7 @@ fn gate_receipt_is_canonical_pass_decision_artifact() {
     assert_eq!(receipt.artifact_kind, "report");
     assert_eq!(receipt.report_ref, run.report_ref);
     assert_eq!(receipt.suite_ref, check.suite_ref);
-    super::super::suite::variants::assert_expected_gate_checks(&receipt.checks);
+    super::super::cases::variants::assert_expected_gate_checks(&receipt.checks);
     let parsed_report = parse_report(&run.report_value).expect("parse report");
     let runtime_predicates = parsed_report
         .observations

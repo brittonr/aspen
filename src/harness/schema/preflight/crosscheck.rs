@@ -7,7 +7,7 @@ pub fn validate_executor_preflight_evidence(
 ) -> crate::failures::Result<()> {
     let preflights =
         preflights.ok_or_else(|| crate::failures::Failure::invalid_harness("missing executor preflight evidence"))?;
-    let expected = super::super::preflight::readiness::executor_preflights_value(suite)?;
+    let expected = super::super::vetting::readiness::executor_preflights_value(suite)?;
     if preflights.value != expected {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor preflight evidence mismatch: got {}, expected {}",
@@ -86,7 +86,7 @@ fn validate_hostcall_preflight_event(
             "hostcall request at observation {position} must have arity 9, 11, or 15, got {arity}"
         )));
     }
-    let admission_request = super::super::checks::vetting::parse_admission_request(&request[4])?;
+    let admission_request = super::super::audit::vetting::parse_admission_request(&request[4])?;
     let Some(preflight) = by_actor.get(admission_request.actor.as_str()) else {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "hostcall request at observation {position} has no executor preflight for actor {}",
@@ -109,7 +109,7 @@ fn validate_actor_executor_preflight(
     preflight: &super::super::model::observed::ExecutorPreflightEvidence,
 ) -> crate::failures::Result<()> {
     let expected_conformance_refs =
-        super::super::preflight::readiness::executor_conformance_refs(&preflight.allowed_hostcalls)?;
+        super::super::vetting::readiness::executor_conformance_refs(&preflight.allowed_hostcalls)?;
     if preflight.conformance_refs != expected_conformance_refs {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor conformance suite refs mismatch for actor {}",

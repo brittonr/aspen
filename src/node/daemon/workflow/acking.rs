@@ -3,7 +3,7 @@
 pub fn export_control_live_workflow_bundle_ack(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckExport> {
-    let reconciled = super::super::workflow::reconciling::reconcile_control_live_workflow_bundle(
+    let reconciled = super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: input.apply_receipt_value,
             send_receipt_value: input.send_receipt_value,
@@ -68,7 +68,7 @@ pub fn import_control_live_workflow_bundle_ack(
 ) -> crate::failures::Result<super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport> {
     validate_live_workflow_bundle_ack_import_input(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::state::storage::ensure_state_layout(&state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
     let ack = super::super::records::acknowledgements::parse_control_live_workflow_bundle_ack(input.ack_value)?;
     let mut diagnostics = live_workflow_bundle_ack_import_diagnostics(input, &ack)?;
     let mut imported_refs = Vec::with_capacity(8);
@@ -85,7 +85,7 @@ pub fn import_control_live_workflow_bundle_ack(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::state::storage::import_artifact(&state_root, &receipt_value)?;
+    super::super::store::storage::import_artifact(&state_root, &receipt_value)?;
     diagnostics.shrink_to_fit();
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport {
         ack_ref: ack.ack_ref.clone(),
@@ -139,7 +139,7 @@ fn live_workflow_bundle_ack_export_diagnostics(
 fn validate_live_workflow_bundle_ack_import_input(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
 ) -> crate::failures::Result<()> {
-    super::super::state::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
     if let Some(reference) = input.expected_bundle_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
@@ -171,7 +171,7 @@ fn live_workflow_bundle_ack_import_diagnostics(
     input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
     ack: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAck,
 ) -> crate::failures::Result<Vec<String>> {
-    let recomputed = super::super::workflow::reconciling::reconcile_control_live_workflow_bundle(
+    let recomputed = super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &ack.apply_receipt_value,
             send_receipt_value: ack.send_receipt_value.as_ref(),
@@ -245,20 +245,20 @@ fn import_live_workflow_bundle_ack_members(
     ack: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAck,
 ) -> crate::failures::Result<Vec<String>> {
     let mut imported_refs = Vec::with_capacity(8);
-    imported_refs.push(super::super::state::storage::import_artifact(state_root, &ack.apply_receipt_value)?);
+    imported_refs.push(super::super::store::storage::import_artifact(state_root, &ack.apply_receipt_value)?);
     if let Some(value) = ack.send_receipt_value.as_ref() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.ingress_receipt_value.as_ref() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.queue_receipt_value.as_ref() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.control_receipt_value.as_ref() {
-        imported_refs.push(super::super::state::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::store::storage::import_artifact(state_root, value)?);
     }
-    imported_refs.push(super::super::state::storage::import_artifact(state_root, &ack.reconcile_receipt_value)?);
-    imported_refs.push(super::super::state::storage::import_artifact(state_root, &ack.ack_value)?);
+    imported_refs.push(super::super::store::storage::import_artifact(state_root, &ack.reconcile_receipt_value)?);
+    imported_refs.push(super::super::store::storage::import_artifact(state_root, &ack.ack_value)?);
     Ok(imported_refs)
 }

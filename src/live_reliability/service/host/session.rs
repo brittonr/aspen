@@ -6,7 +6,7 @@ pub struct Context {
     pub native_run_ref: String,
     pub native_startup_ref: String,
     pub source_trust_ref: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::super::host::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::runner::leader::PeerProbe>,
     pub transport_registration: crate::fabric_transport::IrohAdapter,
     /// Whether this start pinned a production admission for its declared environment.
     pub is_production_pinned: bool,

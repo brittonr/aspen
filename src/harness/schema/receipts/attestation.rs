@@ -77,7 +77,7 @@ pub fn validate_harness_run_receipt(
     {
         return Err(crate::failures::Failure::invalid_harness("harness run final status must be pass"));
     }
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[10])?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[10])?;
     for expected in [
         "suite-start-bound",
         "step-results-bound",
@@ -87,7 +87,7 @@ pub fn validate_harness_run_receipt(
         "final-status-bound",
         "report-export-bound",
     ] {
-        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }
@@ -188,7 +188,7 @@ pub fn validate_deterministic_multipeer_receipt(
     {
         return Err(crate::failures::Failure::invalid_harness("deterministic multi-peer replay must be stable"));
     }
-    let checks = super::super::preflight::clearance::parse_executor_preflight_checks(&receipt[12])?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[12])?;
     for expected in [
         "seeded-peer-delivery",
         "partition-replay-stable",
@@ -197,7 +197,7 @@ pub fn validate_deterministic_multipeer_receipt(
         "resource-limit-binding",
         "no-live-unrecorded-peer-io",
     ] {
-        super::super::preflight::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }
