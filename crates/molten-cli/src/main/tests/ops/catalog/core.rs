@@ -87,7 +87,7 @@ fn catalog_list_and_view(fixture: &CatalogCliFixture) {
 }
 
 fn catalog_search_and_links(dir: &Path, fixture: &CatalogCliFixture) {
-    crate::cli_catalog::run(crate::cli_catalog::Command::Search(Box::new(crate::cli_catalog::command::SearchArgs {
+    crate::cli_catalog::run(crate::cli_catalog::Command::Search(Box::new(crate::cli_catalog::def::SearchArgs {
         registry: fixture.registry.clone(),
         ledger: Some(fixture.ledger_root.clone()),
         artifact_kind: Some("doc".to_string()),

@@ -1,6 +1,8 @@
 //! Actual node-loop ownership of admitted native supervisors and journal locks.
 
+#[path = "hosting/control.rs"]
 pub(super) mod control;
+#[path = "hosting/linuxobservation.rs"]
 mod linuxobservation;
 
 pub(super) struct Session {

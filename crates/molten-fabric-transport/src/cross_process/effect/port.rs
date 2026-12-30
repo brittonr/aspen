@@ -1,7 +1,9 @@
-mod exchange;
-mod registered;
+#[path = "port/registered.rs"]
+mod bound;
+#[path = "port/exchange.rs"]
+mod flow;
 
-use self::exchange::*;
-pub use self::registered::*;
+pub use self::bound::*;
+use self::flow::*;
 use super::*;
 use crate::*;

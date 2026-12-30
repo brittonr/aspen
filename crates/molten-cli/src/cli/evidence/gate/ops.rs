@@ -12,7 +12,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn run_release_profile(args: super::command::ReleaseProfileArgs) -> Outcome<()> {
+fn run_release_profile(args: super::def::ReleaseProfileArgs) -> Outcome<()> {
     let validation = molten::release_profile_core::validate(&molten::release_profile_core::Input {
         profile_id: args.profile_id,
         tier: args.tier,
@@ -33,7 +33,7 @@ fn run_release_profile(args: super::command::ReleaseProfileArgs) -> Outcome<()> 
         accepted_valence_policy_hashes: args.accepted_valence_policy_hashes,
         caveats: args.caveats,
     })?;
-    crate::cli::shared::io::emit_named_receipt(args.out.as_ref(), "gate receipt", &validation.value)?;
+    crate::app::shared::io::emit_named_receipt(args.out.as_ref(), "gate receipt", &validation.value)?;
     if validation.decision == "deny" {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "release profile denied: {}",
@@ -50,11 +50,11 @@ fn run_check(
     receipt_out: Option<std::path::PathBuf>,
 ) -> Outcome<()> {
     let artifact_value =
-        crate::cli::shared::io::read_preserves_file_with_failure(&artifact, failure_out.as_ref(), "validate")?;
+        crate::app::shared::io::read_preserves_file_with_failure(&artifact, failure_out.as_ref(), "validate")?;
     let check = match molten::testbed::check_value(&artifact_value) {
         Ok(check) => check,
         Err(error) => {
-            crate::cli::shared::io::write_optional_artifact_failure(
+            crate::app::shared::io::write_optional_artifact_failure(
                 failure_out.as_ref(),
                 "validate",
                 &error,
@@ -64,8 +64,8 @@ fn run_check(
         }
     };
     let receipt = molten::testbed::receipt_value(&check);
-    if let Err(error) = crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "gate receipt", &receipt) {
-        crate::cli::shared::io::write_optional_artifact_failure(
+    if let Err(error) = crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "gate receipt", &receipt) {
+        crate::app::shared::io::write_optional_artifact_failure(
             failure_out.as_ref(),
             "export",
             &error,

@@ -13,7 +13,9 @@
 )]
 
 pub mod capacity;
-pub mod durable_schedule;
+pub mod durable_schedule {
+    pub use crate::timers::*;
+}
 
 mod adapters;
 mod canonical;
@@ -21,15 +23,17 @@ mod fixture;
 mod history;
 mod ports;
 mod shell;
+#[path = "durable_schedule.rs"]
+mod timers;
 
 #[cfg(test)]
 mod tests;
 
 pub use adapters::*;
 pub use canonical::*;
-pub use durable_schedule::*;
 pub use fixture::*;
 pub use history::*;
 pub use molten_core::fabric_time::*;
 pub use ports::*;
 pub use shell::*;
+pub use timers::*;

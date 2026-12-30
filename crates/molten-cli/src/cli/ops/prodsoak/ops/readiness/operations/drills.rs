@@ -1,7 +1,7 @@
 pub(in super::super) fn deployment_profile(
-    args: super::super::super::super::command::ops::DeploymentProfileArgs,
+    args: super::super::super::super::def::ops::DeploymentProfileArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::DeploymentProfileArgs {
+    let super::super::super::super::def::ops::DeploymentProfileArgs {
         decision,
         profile_name,
         schema_id,
@@ -48,9 +48,9 @@ pub(in super::super) fn deployment_profile(
 }
 
 pub(in super::super) fn backup_restore_drill(
-    args: super::super::super::super::command::ops::BackupRestoreDrillArgs,
+    args: super::super::super::super::def::ops::BackupRestoreDrillArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::BackupRestoreDrillArgs {
+    let super::super::super::super::def::ops::BackupRestoreDrillArgs {
         decision,
         drill_name,
         ledger_refs,
@@ -86,9 +86,9 @@ pub(in super::super) fn backup_restore_drill(
 }
 
 pub(in super::super) fn upgrade_rollback_drill(
-    args: super::super::super::super::command::ops::UpgradeRollbackDrillArgs,
+    args: super::super::super::super::def::ops::UpgradeRollbackDrillArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::UpgradeRollbackDrillArgs {
+    let super::super::super::super::def::ops::UpgradeRollbackDrillArgs {
         decision,
         plan_name,
         migration_refs,
@@ -118,9 +118,9 @@ pub(in super::super) fn upgrade_rollback_drill(
 }
 
 pub(in super::super) fn observability_slo(
-    args: super::super::super::super::command::ops::ObservabilitySloArgs,
+    args: super::super::super::super::def::ops::ObservabilitySloArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::ObservabilitySloArgs {
+    let super::super::super::super::def::ops::ObservabilitySloArgs {
         decision,
         snapshot_name,
         adapter_health_refs,
@@ -158,9 +158,9 @@ pub(in super::super) fn observability_slo(
 }
 
 pub(in super::super) fn runbook_check(
-    args: super::super::super::super::command::ops::RunbookCheckArgs,
+    args: super::super::super::super::def::ops::RunbookCheckArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::RunbookCheckArgs {
+    let super::super::super::super::def::ops::RunbookCheckArgs {
         decision,
         runbook_name,
         operation,
@@ -188,9 +188,9 @@ pub(in super::super) fn runbook_check(
 }
 
 pub(in super::super) fn pilot_decision(
-    args: super::super::super::super::command::ops::PilotDecisionArgs,
+    args: super::super::super::super::def::ops::PilotDecisionArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::PilotDecisionArgs {
+    let super::super::super::super::def::ops::PilotDecisionArgs {
         decision,
         scope,
         allowed_workloads,

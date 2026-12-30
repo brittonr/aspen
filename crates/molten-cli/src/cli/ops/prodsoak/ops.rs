@@ -1,4 +1,4 @@
-type Command = super::command::Command;
+type Command = super::def::Command;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
@@ -17,17 +17,17 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn evidence_export(args: super::command::soak::EvidenceExportArgs) -> Outcome<()> {
-    let super::command::soak::EvidenceExportArgs {
+fn evidence_export(args: super::def::soak::EvidenceExportArgs) -> Outcome<()> {
+    let super::def::soak::EvidenceExportArgs {
         node,
         node_evidence,
         artifacts,
         logs,
         out,
     } = args;
-    let node_evidence_ref = crate::cli::shared::io::preserves_file_ref(&node_evidence)?;
-    let artifact_refs = crate::cli::shared::io::preserves_file_refs(&artifacts)?;
-    let log_refs = crate::cli::shared::io::raw_file_refs(&logs)?;
+    let node_evidence_ref = crate::app::shared::io::preserves_file_ref(&node_evidence)?;
+    let artifact_refs = crate::app::shared::io::preserves_file_refs(&artifacts)?;
+    let log_refs = crate::app::shared::io::raw_file_refs(&logs)?;
     let value = molten::burnin::evidence_export_value(&molten::burnin::EvidenceExportInput {
         node: &node,
         node_evidence_ref: &node_evidence_ref,
@@ -38,8 +38,8 @@ fn evidence_export(args: super::command::soak::EvidenceExportArgs) -> Outcome<()
     emit_value(out.as_ref(), &value, &format!("prod-soak evidence-export ref={reference} node={node}"))
 }
 
-fn durability(args: super::command::soak::DurabilityArgs) -> Outcome<()> {
-    let super::command::soak::DurabilityArgs {
+fn durability(args: super::def::soak::DurabilityArgs) -> Outcome<()> {
+    let super::def::soak::DurabilityArgs {
         scenario,
         queued_control_refs,
         recovery_refs,
@@ -70,8 +70,8 @@ fn durability(args: super::command::soak::DurabilityArgs) -> Outcome<()> {
     )
 }
 
-fn fault_case(args: super::command::soak::FaultCaseArgs) -> Outcome<()> {
-    let super::command::soak::FaultCaseArgs {
+fn fault_case(args: super::def::soak::FaultCaseArgs) -> Outcome<()> {
+    let super::def::soak::FaultCaseArgs {
         scenario,
         fault_kind,
         injection,
@@ -104,8 +104,8 @@ fn fault_case(args: super::command::soak::FaultCaseArgs) -> Outcome<()> {
     )
 }
 
-fn resource_envelope(args: super::command::soak::ResourceEnvelopeArgs) -> Outcome<()> {
-    let super::command::soak::ResourceEnvelopeArgs {
+fn resource_envelope(args: super::def::soak::ResourceEnvelopeArgs) -> Outcome<()> {
+    let super::def::soak::ResourceEnvelopeArgs {
         scenario,
         queue_depth,
         max_queue_depth,
@@ -152,8 +152,8 @@ fn resource_envelope(args: super::command::soak::ResourceEnvelopeArgs) -> Outcom
     )
 }
 
-fn fault_matrix(args: super::command::soak::FaultMatrixArgs) -> Outcome<()> {
-    let super::command::soak::FaultMatrixArgs {
+fn fault_matrix(args: super::def::soak::FaultMatrixArgs) -> Outcome<()> {
+    let super::def::soak::FaultMatrixArgs {
         scenario,
         fault_cases,
         fault_kinds,
@@ -162,7 +162,7 @@ fn fault_matrix(args: super::command::soak::FaultMatrixArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let fault_case_refs = crate::cli::shared::io::preserves_file_refs(&fault_cases)?;
+    let fault_case_refs = crate::app::shared::io::preserves_file_refs(&fault_cases)?;
     let value = molten::burnin::fault_matrix_value(&molten::burnin::FaultMatrixInput {
         decision: &decision,
         scenario: &scenario,
@@ -179,8 +179,8 @@ fn fault_matrix(args: super::command::soak::FaultMatrixArgs) -> Outcome<()> {
     )
 }
 
-fn run_receipt(args: super::command::soak::RunReceiptArgs) -> Outcome<()> {
-    let super::command::soak::RunReceiptArgs {
+fn run_receipt(args: super::def::soak::RunReceiptArgs) -> Outcome<()> {
+    let super::def::soak::RunReceiptArgs {
         topology,
         node_evidence,
         scenario,
@@ -201,10 +201,10 @@ fn run_receipt(args: super::command::soak::RunReceiptArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let topology_ref = crate::cli::shared::io::preserves_file_ref(&topology)?;
-    let node_evidence_refs = crate::cli::shared::io::preserves_file_refs(&node_evidence)?;
-    let evidence_export_refs = crate::cli::shared::io::preserves_file_refs(&evidence_exports)?;
-    let log_refs = crate::cli::shared::io::raw_file_refs(&logs)?;
+    let topology_ref = crate::app::shared::io::preserves_file_ref(&topology)?;
+    let node_evidence_refs = crate::app::shared::io::preserves_file_refs(&node_evidence)?;
+    let evidence_export_refs = crate::app::shared::io::preserves_file_refs(&evidence_exports)?;
+    let log_refs = crate::app::shared::io::raw_file_refs(&logs)?;
     let value = molten::burnin::run_value(&molten::burnin::RunInput {
         decision: &decision,
         scenario: &scenario,
@@ -234,16 +234,16 @@ fn run_receipt(args: super::command::soak::RunReceiptArgs) -> Outcome<()> {
 }
 
 fn emit_value(out: Option<&FilePath>, value: &preserves::IOValue, summary: &str) -> Outcome<()> {
-    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out, value)?;
-    crate::cli::shared::io::print_or_log_summary(is_written_to_file, summary);
+    let is_written_to_file = crate::app::shared::io::write_optional_preserves(out, value)?;
+    crate::app::shared::io::print_or_log_summary(is_written_to_file, summary);
     Ok(())
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
+    let value = crate::app::shared::io::read_preserves_file(&artifact)?;
     let reference = molten::codec::canonical_hash(&value)?;
     let rendered = molten::codec::to_text(&value)?;
-    let kind = super::command::artifact_kind(&rendered);
+    let kind = super::def::artifact_kind(&rendered);
     println!("prod-soak {kind} ref={reference} path={}", artifact.display());
     Ok(())
 }

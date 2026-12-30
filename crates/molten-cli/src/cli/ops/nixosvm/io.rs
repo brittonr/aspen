@@ -3,7 +3,7 @@ type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn optional_preserves_ref(path: Option<&FilePath>) -> Outcome<Option<String>> {
     match path {
-        Some(value) => crate::cli::shared::io::preserves_file_ref(value).map(Some),
+        Some(value) => crate::app::shared::io::preserves_file_ref(value).map(Some),
         None => Ok(None),
     }
 }

@@ -11,18 +11,18 @@ pub(super) fn write_install(
     install: &molten::conversation::ProtocolInstallReceipt,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(&out.join("manifest.preserves"), &molten::codec::to_text(manifest_value)?)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(&out.join("manifest.preserves"), &molten::codec::to_text(manifest_value)?)?;
+    crate::app::shared::io::write_file(
         &out.join("install-receipt.preserves"),
-        &crate::cli::shared::io::packed_text(&install.value)?,
+        &crate::app::shared::io::packed_text(&install.value)?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("summary.txt"),
         &molten::conversation::protocol_summary(&install.value)?,
     )?;
     let endpoints_dir = out.join("endpoints");
     std::fs::create_dir_all(&endpoints_dir).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_indexed_packed_values(
         &endpoints_dir,
         "endpoint",
         &install.endpoints.iter().map(|endpoint| endpoint.value.clone()).collect::<Vec<_>>(),
@@ -34,7 +34,7 @@ pub(super) fn write_lifecycle(
     lifecycle: &molten::conversation::RequestResponseLifecycle,
 ) -> Outcome<()> {
     write_install(out, &molten::codec::iovalue_from_packed(&lifecycle.manifest_value)?, &lifecycle.install)?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_indexed_packed_values(
         out,
         "initial-state",
         &lifecycle.initial_states.iter().map(|state| state.value.clone()).collect::<Vec<_>>(),
@@ -51,16 +51,16 @@ pub(super) fn write_lifecycle(
             next_states.push(state.value.clone());
         }
     }
-    crate::cli::shared::io::write_indexed_packed_values(out, "message", &messages)?;
-    crate::cli::shared::io::write_indexed_packed_values(out, "operation", &receipts)?;
-    crate::cli::shared::io::write_indexed_packed_values(out, "next-state", &next_states)
+    crate::app::shared::io::write_indexed_packed_values(out, "message", &messages)?;
+    crate::app::shared::io::write_indexed_packed_values(out, "operation", &receipts)?;
+    crate::app::shared::io::write_indexed_packed_values(out, "next-state", &next_states)
 }
 
 pub(super) fn read_lifecycle_gate_input(
     dir: &std::path::Path,
 ) -> Outcome<molten::conversation::ProtocolSessionGateInput> {
     Ok(molten::conversation::ProtocolSessionGateInput {
-        install_receipt: molten::codec::packed_from_iovalue(&crate::cli::shared::io::read_preserves_file(
+        install_receipt: molten::codec::packed_from_iovalue(&crate::app::shared::io::read_preserves_file(
             &dir.join("install-receipt.preserves"),
         )?)?,
         initial_states: read_indexed_values(dir, "initial-state")?,
@@ -71,9 +71,9 @@ pub(super) fn read_lifecycle_gate_input(
 }
 
 pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &Packed) -> Outcome<()> {
-    let receipt_text = crate::cli::shared::io::packed_text(receipt)?;
+    let receipt_text = crate::app::shared::io::packed_text(receipt)?;
     if let Some(path) = path {
-        crate::cli::shared::io::write_file(path, &receipt_text)?;
+        crate::app::shared::io::write_file(path, &receipt_text)?;
         println!("{label} written to {}", path.display());
     } else {
         println!("{receipt_text}");
@@ -88,7 +88,7 @@ fn read_indexed_values(dir: &std::path::Path, prefix: &str) -> Outcome<Vec<Packe
         if !path.exists() {
             return Ok(values);
         }
-        values.push(molten::codec::packed_from_iovalue(&crate::cli::shared::io::read_preserves_file(&path)?)?);
+        values.push(molten::codec::packed_from_iovalue(&crate::app::shared::io::read_preserves_file(&path)?)?);
     }
     let overflow_path = dir.join(format!("{prefix}-{LIFECYCLE_INDEX_LIMIT}.preserves"));
     if overflow_path.exists() {

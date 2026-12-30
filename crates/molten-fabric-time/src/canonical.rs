@@ -1,16 +1,19 @@
-mod entropy;
+#[path = "canonical/readback.rs"]
+mod decode;
 mod envelopes;
 mod events;
 mod parse;
-mod readback;
+#[path = "canonical/runnable.rs"]
+mod ready;
 mod records;
-mod runnable;
+#[path = "canonical/entropy.rs"]
+mod rng;
 
-pub use self::entropy::*;
+pub use self::decode::*;
 pub use self::envelopes::*;
 pub use self::events::*;
 use self::parse::*;
-pub use self::readback::*;
+pub use self::ready::*;
 pub use self::records::*;
-pub use self::runnable::*;
+pub use self::rng::*;
 use super::*;

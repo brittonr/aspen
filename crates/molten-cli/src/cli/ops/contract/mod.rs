@@ -5,24 +5,28 @@
 //! `onixcomputer/onix-core`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-pub(crate) mod args;
-mod check;
-mod schema;
+#[path = "args.rs"]
+pub(crate) mod input;
+#[path = "schema.rs"]
+mod model;
+#[path = "surfaces.rs"]
 mod surfaces;
+#[path = "check.rs"]
+mod verify;
 
-pub use self::args::ContractFormat;
-pub use self::check::check_contract_bytes;
-pub use self::check::check_contract_file;
-pub use self::check::export_contract_json;
-pub use self::schema::CURRENT_JSON_ENVELOPE_ENCODING;
-pub use self::schema::CURRENT_PRESERVES_TEXT_ENCODING;
-pub use self::schema::DEFAULT_CONTRACT_PATH;
-pub use self::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
-pub use self::schema::MOLTEN_CLI_CONTRACT_SCHEMA;
-pub use self::schema::derive_serialized_object_keys;
+pub use self::input::ContractFormat;
+pub use self::model::CURRENT_JSON_ENVELOPE_ENCODING;
+pub use self::model::CURRENT_PRESERVES_TEXT_ENCODING;
+pub use self::model::DEFAULT_CONTRACT_PATH;
+pub use self::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
+pub use self::model::MOLTEN_CLI_CONTRACT_SCHEMA;
+pub use self::model::derive_serialized_object_keys;
+pub use self::verify::check_contract_bytes;
+pub use self::verify::check_contract_file;
+pub use self::verify::export_contract_json;
 
-pub(crate) fn run(command: args::ContractCommand) -> molten::failures::Result<()> {
+pub(crate) fn run(command: input::ContractCommand) -> molten::failures::Result<()> {
     match command {
-        args::ContractCommand::Export(args) => check::run_export(args),
+        input::ContractCommand::Export(args) => verify::run_export(args),
     }
 }

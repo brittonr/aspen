@@ -81,10 +81,10 @@ pub(super) fn execute_serve_loop(
         }
     }
     if let Some(host_id) = args.host_id.as_deref() {
-        super::args::validate_cli_id(host_id, "--host-id")?;
+        super::input::validate_cli_id(host_id, "--host-id")?;
     }
     if let Some(authority_id) = args.authority_id.as_deref() {
-        super::args::validate_cli_id(authority_id, "--authority-id")?;
+        super::input::validate_cli_id(authority_id, "--authority-id")?;
     }
     if let Some(state_root) = args.state_root.as_deref() {
         let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
@@ -144,7 +144,7 @@ pub(super) fn execute_serve_loop(
             let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
             for rec in &live_reservations {
                 if rec.host_id == probed.offer.host_id {
-                    let alloc = super::ledger::persisted_to_allocation(rec, &probed);
+                    let alloc = super::book::persisted_to_allocation(rec, &probed);
                     agent.ledger_mut().record_reservation(alloc)?;
                 }
             }
@@ -258,4 +258,5 @@ async fn wait_for_shutdown_signal(
 }
 
 #[cfg(test)]
+#[path = "serve/tests.rs"]
 mod tests;

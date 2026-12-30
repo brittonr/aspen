@@ -6,7 +6,7 @@ pub(crate) fn write_optional_preserves(
 ) -> molten::failures::Result<bool> {
     let text = molten::codec::to_text(&value.io_value()?)?;
     if let Some(path) = out {
-        crate::cli::shared::io::write_file(path, &text)?;
+        crate::app::shared::io::write_file(path, &text)?;
         Ok(true)
     } else {
         println!("{text}");

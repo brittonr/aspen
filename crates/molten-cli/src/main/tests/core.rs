@@ -1,6 +1,11 @@
 mod basic;
-mod cache;
-mod chunk;
-mod protocol;
-mod retention;
-mod storage;
+#[path = "core/chunk.rs"]
+mod blocks;
+#[path = "core/retention.rs"]
+mod expiry;
+#[path = "core/cache.rs"]
+mod kv;
+#[path = "core/storage.rs"]
+mod vault;
+#[path = "core/protocol.rs"]
+mod wire;

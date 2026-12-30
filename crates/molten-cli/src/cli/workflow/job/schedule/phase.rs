@@ -146,7 +146,7 @@ fn release_once(input: ReleaseInput<'_>) -> molten::failures::Result<molten::orc
 
 fn worker_execution(input: &LocalInput<'_>) -> molten::failures::Result<molten::workload::JobWorkerExecution> {
     let worker_out = input.out.join("worker");
-    super::super::worker::run_local_execution(super::super::worker::RunInput {
+    super::super::agent::run_local_execution(super::super::agent::RunInput {
         request_value: input.request_value,
         target_registry: input.target_registry,
         storage_root: input.storage_root,

@@ -12,7 +12,7 @@ const MAX_REPORTED_DIFFS: usize = 32;
 /// # Errors
 /// Returns a [`molten::failures::Failure`] if serialization fails.
 pub fn export_contract_json() -> molten::failures::Result<(String, String)> {
-    let contract = super::schema::build_contract()?;
+    let contract = super::model::build_contract()?;
     let digest = contract.contract_blake3.clone();
     let mut rendered = serde_json::to_string_pretty(&contract).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("serialize locked CLI contract JSON: {err}"))
@@ -28,13 +28,13 @@ pub fn export_contract_json() -> molten::failures::Result<(String, String)> {
 /// Returns a [`molten::failures::Failure`] reporting exact subcommand, flag, schema, or digest
 /// drift whenever `existing_bytes` diverges from the compiled CLI contract.
 pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<String> {
-    let expected = super::schema::build_contract()?;
+    let expected = super::model::build_contract()?;
     let (expected_json, expected_digest) = export_contract_json()?;
 
     let existing_text = std::str::from_utf8(existing_bytes).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid UTF-8: {err}"))
     })?;
-    let parsed: super::schema::MoltenCliContract = serde_json::from_str(existing_text).map_err(|err| {
+    let parsed: super::model::MoltenCliContract = serde_json::from_str(existing_text).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid contract JSON: {err}"))
     })?;
 
@@ -63,7 +63,7 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
             parsed.contract_blake3
         ));
     }
-    let parsed_recomputed = super::schema::compute_payload_digest(&parsed.payload)?;
+    let parsed_recomputed = super::model::compute_payload_digest(&parsed.payload)?;
     if parsed.contract_blake3 != parsed_recomputed {
         diffs.push(format!(
             "contract_blake3: self-digest mismatch (recorded `{}` != payload digest `{}`)",
@@ -135,16 +135,16 @@ pub fn check_contract_file(path: &std::path::Path) -> molten::failures::Result<S
     check_contract_bytes(&bytes)
 }
 
-pub(super) fn run_export(args: super::args::ContractExportArgs) -> molten::failures::Result<()> {
+pub(super) fn run_export(args: super::input::ContractExportArgs) -> molten::failures::Result<()> {
     match args.format {
-        super::args::ContractFormat::Json => {}
+        super::input::ContractFormat::Json => {}
     }
 
     if args.check {
         let digest = check_contract_file(&args.path)?;
         println!(
             "contract check ok schema={} contract_blake3={} path={}",
-            super::schema::MOLTEN_CLI_CONTRACT_SCHEMA,
+            super::model::MOLTEN_CLI_CONTRACT_SCHEMA,
             digest,
             args.path.display()
         );
@@ -156,7 +156,7 @@ pub(super) fn run_export(args: super::args::ContractExportArgs) -> molten::failu
         write_atomic(&out_path, rendered.as_bytes())?;
         println!(
             "contract export ok schema={} contract_blake3={} out={}",
-            super::schema::MOLTEN_CLI_CONTRACT_SCHEMA,
+            super::model::MOLTEN_CLI_CONTRACT_SCHEMA,
             digest,
             out_path.display()
         );
@@ -193,8 +193,8 @@ impl DiffLog {
 }
 
 fn diff_exit_codes(
-    expected: &std::collections::BTreeMap<String, super::schema::ExitCodeSpec>,
-    actual: &std::collections::BTreeMap<String, super::schema::ExitCodeSpec>,
+    expected: &std::collections::BTreeMap<String, super::model::ExitCodeSpec>,
+    actual: &std::collections::BTreeMap<String, super::model::ExitCodeSpec>,
     diffs: &mut DiffLog,
 ) {
     for (key, spec) in expected {
@@ -214,8 +214,8 @@ fn diff_exit_codes(
 }
 
 fn diff_binaries(
-    expected: &std::collections::BTreeMap<String, super::schema::BinaryContract>,
-    actual: &std::collections::BTreeMap<String, super::schema::BinaryContract>,
+    expected: &std::collections::BTreeMap<String, super::model::BinaryContract>,
+    actual: &std::collections::BTreeMap<String, super::model::BinaryContract>,
     diffs: &mut DiffLog,
 ) {
     for (bin_name, exp_bin) in expected {
@@ -245,27 +245,27 @@ enum DiffSubcommandFrame<'a> {
     ReportMissing(String),
     InspectSubcommand {
         path: String,
-        exp_cmd: &'a super::schema::CommandSpec,
-        act_cmd: &'a super::schema::CommandSpec,
+        exp_cmd: &'a super::model::CommandSpec,
+        act_cmd: &'a super::model::CommandSpec,
         depth: usize,
     },
     CheckRemovals {
         prefix: String,
-        expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
-        actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+        expected: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
+        actual: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
     },
     VisitMap {
         prefix: String,
-        expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
-        actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+        expected: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
+        actual: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
         depth: usize,
     },
 }
 
 struct MapVisit<'a> {
     prefix: String,
-    expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
-    actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+    expected: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
+    actual: &'a std::collections::BTreeMap<String, super::model::CommandSpec>,
     depth: usize,
 }
 
@@ -315,8 +315,8 @@ impl<'a> SubcommandDiffWalker<'a> {
 
 fn diff_subcommand_map(
     prefix: &str,
-    expected: &std::collections::BTreeMap<String, super::schema::CommandSpec>,
-    actual: &std::collections::BTreeMap<String, super::schema::CommandSpec>,
+    expected: &std::collections::BTreeMap<String, super::model::CommandSpec>,
+    actual: &std::collections::BTreeMap<String, super::model::CommandSpec>,
     diffs: &mut DiffLog,
 ) {
     let mut walker = SubcommandDiffWalker {
@@ -386,8 +386,8 @@ fn diff_subcommand_map(
 
 fn diff_args(
     cmd_path: &str,
-    expected: &std::collections::BTreeMap<String, super::schema::ArgSpec>,
-    actual: &std::collections::BTreeMap<String, super::schema::ArgSpec>,
+    expected: &std::collections::BTreeMap<String, super::model::ArgSpec>,
+    actual: &std::collections::BTreeMap<String, super::model::ArgSpec>,
     diffs: &mut DiffLog,
 ) {
     for (key, exp_arg) in expected {
@@ -410,8 +410,8 @@ fn diff_args(
 }
 
 fn diff_surfaces(
-    expected: &std::collections::BTreeMap<String, super::schema::SurfaceContract>,
-    actual: &std::collections::BTreeMap<String, super::schema::SurfaceContract>,
+    expected: &std::collections::BTreeMap<String, super::model::SurfaceContract>,
+    actual: &std::collections::BTreeMap<String, super::model::SurfaceContract>,
     diffs: &mut DiffLog,
 ) {
     for (surface, exp_surface) in expected {

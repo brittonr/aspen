@@ -8,18 +8,20 @@
 
 #![forbid(unsafe_code)]
 
-mod child;
 mod negative;
 mod positive;
-mod relay_controls;
+#[path = "relay_controls.rs"]
+mod routing;
 mod support;
+#[path = "child.rs"]
+mod worker;
 
 /// Distinct OS child process entrypoint launched by parent tests via `current_exe()`.
 /// Returns `Ok(())` immediately when invoked without the explicit child-config env var.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn c1_distinct_process_server_role() -> support::TestResult<()> {
-    let Some(cfg_path) = std::env::var_os(child::CHILD_CONFIG_ENV) else {
+    let Some(cfg_path) = std::env::var_os(worker::CHILD_CONFIG_ENV) else {
         return Ok(());
     };
-    child::run_child_server(&std::path::PathBuf::from(cfg_path)).await
+    worker::run_child_server(&std::path::PathBuf::from(cfg_path)).await
 }

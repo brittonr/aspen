@@ -1,11 +1,11 @@
 //! Generation-fenced Rising-Tide schedule management (`schedule-set` and `schedule-due`).
 
-pub(super) fn run_schedule_set(args: super::args::ScheduleSetArgs) -> molten::failures::Result<()> {
+pub(super) fn run_schedule_set(args: super::input::ScheduleSetArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
     validate_schedule_id_filename(&args.schedule_id)?;
-    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
+    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
     std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
-    super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
+    super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
     let _lock = acquire_schedule_lock(&sched_dir)?;
 
     let schedule_path = sched_dir.join(format!("{}.json", args.schedule_id));
@@ -58,7 +58,7 @@ pub(super) fn run_schedule_set(args: super::args::ScheduleSetArgs) -> molten::fa
     super::io::write_atomic(&schedule_path, rendered_file.as_bytes())?;
 
     if args.json {
-        let output = super::args::ScheduleSetOutput {
+        let output = super::input::ScheduleSetOutput {
             path: schedule_path.display().to_string(),
             schedule,
         };
@@ -78,9 +78,9 @@ pub(super) fn run_schedule_set(args: super::args::ScheduleSetArgs) -> molten::fa
     Ok(())
 }
 
-pub(super) fn run_schedule_due(args: super::args::ScheduleDueArgs) -> molten::failures::Result<()> {
+pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
-    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
+    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => super::io::current_unix_secs()?,
@@ -101,7 +101,7 @@ pub(super) fn run_schedule_due(args: super::args::ScheduleDueArgs) -> molten::fa
 
     let _lock = if args.claim {
         std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
-        super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
+        super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
         Some(acquire_schedule_lock(&sched_dir)?)
     } else {
         None
@@ -129,7 +129,7 @@ pub(super) fn run_schedule_due(args: super::args::ScheduleDueArgs) -> molten::fa
     }
 
     if args.json {
-        let output = super::args::ScheduleDueOutput {
+        let output = super::input::ScheduleDueOutput {
             claimed: args.claim,
             evaluation,
         };
@@ -164,7 +164,7 @@ pub(super) fn run_schedule_due(args: super::args::ScheduleDueArgs) -> molten::fa
 
 #[cfg(test)]
 pub(super) fn schedules_dir(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(super::args::RISING_TIDE_DIR).join(super::args::SCHEDULES_SUBDIR)
+    state_root.join(super::input::RISING_TIDE_DIR).join(super::input::SCHEDULES_SUBDIR)
 }
 
 fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::rising_tide::RisingTideSchedule>> {
@@ -208,7 +208,7 @@ fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten:
 }
 
 fn acquire_schedule_lock(sched_dir: &std::path::Path) -> molten::failures::Result<std::fs::File> {
-    let lock_path = sched_dir.join(super::args::CLAIM_LOCK_FILE);
+    let lock_path = sched_dir.join(super::input::CLAIM_LOCK_FILE);
     let owned_fd = rustix::fs::open(
         &lock_path,
         rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,

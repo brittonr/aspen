@@ -1,14 +1,15 @@
-mod local;
+#[path = "local.rs"]
+mod host;
 mod release;
 
-type Command = super::command::Command;
+type Command = super::def::Command;
 type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
-        command @ Command::LocalNode { .. } => local::local_node(command),
-        command @ Command::NixReleaseExport { .. } => local::nix_release_export(command),
-        command @ Command::NixReleaseVerify { .. } => local::nix_release_verify(command),
+        command @ Command::LocalNode { .. } => host::local_node(command),
+        command @ Command::NixReleaseExport { .. } => host::nix_release_export(command),
+        command @ Command::NixReleaseVerify { .. } => host::nix_release_verify(command),
         command @ Command::ReleaseBundleExport { .. } => release::bundle_export(command),
         command @ Command::ReleaseBundleVerify { .. } => release::bundle_verify(command),
         command @ Command::ReleasePromote { .. } => release::promote(command),

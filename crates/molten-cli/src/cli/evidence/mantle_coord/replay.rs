@@ -1,12 +1,12 @@
 //! Flake-Replay / Debug-Snapshot recording and filtered index listing.
 
-pub(super) fn run_replay_record(args: super::args::ReplayRecordArgs) -> molten::failures::Result<()> {
+pub(super) fn run_replay_record(args: super::input::ReplayRecordArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
     molten::mantle_coord::validate_safe_stem(&args.replay_id, "replay_id")
         .map_err(|error| super::io::invalid(format!("{error}")))?;
 
     let non_claims = if args.non_claims.is_empty() {
-        vec![String::from(super::args::DEFAULT_REPLAY_NON_CLAIM)]
+        vec![String::from(super::input::DEFAULT_REPLAY_NON_CLAIM)]
     } else {
         args.non_claims
     };
@@ -27,9 +27,9 @@ pub(super) fn run_replay_record(args: super::args::ReplayRecordArgs) -> molten::
     let envelope = molten::mantle_coord::encode_flake_replay_record_envelope(&record)
         .map_err(|error| super::io::invalid(format!("invalid flake-replay record: {error}")))?;
 
-    let replays_dir = super::io::validate_state_subdir(&args.state_root, super::args::REPLAYS_SUBDIR)?;
+    let replays_dir = super::io::validate_state_subdir(&args.state_root, super::input::REPLAYS_SUBDIR)?;
     std::fs::create_dir_all(&replays_dir).map_err(molten::failures::Failure::from)?;
-    super::io::validate_state_subdir(&args.state_root, super::args::REPLAYS_SUBDIR)?;
+    super::io::validate_state_subdir(&args.state_root, super::input::REPLAYS_SUBDIR)?;
     let _lock = super::io::acquire_state_lock(&args.state_root)?;
 
     let record_path = replays_dir.join(format!("{}.preserves", record.replay_id));
@@ -37,7 +37,7 @@ pub(super) fn run_replay_record(args: super::args::ReplayRecordArgs) -> molten::
 
     let record_digest_blake3 = record.record_digest_blake3();
     if args.json {
-        let output = super::args::ReplayRecordOutput {
+        let output = super::input::ReplayRecordOutput {
             envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
             envelope_digest_blake3: envelope.envelope_digest().as_hex().to_owned(),
             path: record_path.display().to_string(),
@@ -93,9 +93,9 @@ fn write_replay_if_absent_or_identical(
     }
 }
 
-pub(super) fn run_replay_list(args: super::args::ReplayListArgs) -> molten::failures::Result<()> {
+pub(super) fn run_replay_list(args: super::input::ReplayListArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
-    let replays_dir = super::io::validate_state_subdir(&args.state_root, super::args::REPLAYS_SUBDIR)?;
+    let replays_dir = super::io::validate_state_subdir(&args.state_root, super::input::REPLAYS_SUBDIR)?;
     let loaded = load_replays(&replays_dir)?;
     let index = molten::mantle_coord::FlakeReplayIndex::from_records(loaded)
         .map_err(|error| super::io::invalid(format!("build flake-replay index: {error}")))?;
@@ -106,7 +106,7 @@ pub(super) fn run_replay_list(args: super::args::ReplayListArgs) -> molten::fail
     let index_digest_blake3 = index.index_digest_blake3();
 
     if args.json {
-        let output = super::args::ReplayListOutput {
+        let output = super::input::ReplayListOutput {
             envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
             envelope_digest_blake3: index_envelope.envelope_digest().as_hex().to_owned(),
             schema: index.schema,

@@ -4,11 +4,16 @@
 //! ([`ReservationIsolationPlan`]), exclusive chip/device locking, non-oversubscription accounting,
 //! monotonic lease-expiry reaping, and optional symlink-safe cgroup v2 materialization/teardown.
 
+#[path = "live_actuator/lifecycle.rs"]
 mod lifecycle;
+#[path = "live_actuator/planner.rs"]
 mod planner;
+#[path = "live_actuator/probed.rs"]
 mod probed;
 #[cfg(test)]
+#[path = "live_actuator/tests.rs"]
 mod tests;
+#[path = "live_actuator/types.rs"]
 mod types;
 
 pub use types::ActuatorConfig;

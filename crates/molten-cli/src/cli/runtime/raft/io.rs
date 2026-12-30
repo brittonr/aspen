@@ -9,43 +9,43 @@ pub(super) fn write_fixture(
     recovery: &PackedValue,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("manifest.preserves"),
-        &crate::cli::shared::io::packed_text(&runtime.manifest.value)?,
+        &crate::app::shared::io::packed_text(&runtime.manifest.value)?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("state.preserves"),
-        &crate::cli::shared::io::packed_text(&runtime.state.value)?,
+        &crate::app::shared::io::packed_text(&runtime.state.value)?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("read-receipt.preserves"),
-        &crate::cli::shared::io::packed_text(read_receipt)?,
+        &crate::app::shared::io::packed_text(read_receipt)?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("snapshot.preserves"),
-        &crate::cli::shared::io::packed_text(snapshot)?,
+        &crate::app::shared::io::packed_text(snapshot)?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("recovery-receipt.preserves"),
-        &crate::cli::shared::io::packed_text(recovery)?,
+        &crate::app::shared::io::packed_text(recovery)?,
     )?;
-    crate::cli::shared::io::write_file(&out.join("summary.txt"), &molten::quorum::control_registry_summary(runtime))?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_file(&out.join("summary.txt"), &molten::quorum::control_registry_summary(runtime))?;
+    crate::app::shared::io::write_indexed_packed_values(
         out,
         "log-entry",
         &runtime.log_entries.iter().map(|entry| entry.value.clone()).collect::<Vec<_>>(),
     )?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_indexed_packed_values(
         out,
         "commit-receipt",
         &runtime.commit_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),
     )?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_indexed_packed_values(
         out,
         "registry-receipt",
         &runtime.registry_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),
     )?;
-    crate::cli::shared::io::write_indexed_packed_values(
+    crate::app::shared::io::write_indexed_packed_values(
         out,
         "predicate-receipt",
         &runtime.predicate_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),

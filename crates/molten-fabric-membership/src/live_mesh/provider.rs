@@ -18,7 +18,7 @@ pub const MAX_LIVE_MESH_MEMBERS: usize = 4_096;
 pub struct MeshMembershipProvider {
     pub(super) source_profile: crate::MembershipSourceProfile,
     pub(super) required_compatibility_ref: String,
-    pub(super) auth_registry: super::auth::PeerProbeAuthRegistry,
+    pub(super) auth_registry: super::keyring::PeerProbeAuthRegistry,
     pub(super) liveness: super::types::LivenessWindowConfig,
     pub(super) authoritative_epoch: super::types::AuthoritativeMembershipEpoch,
     pub(super) advisory_observations: std::collections::BTreeMap<String, super::types::AdvisoryProbeObservation>,
@@ -32,7 +32,7 @@ impl MeshMembershipProvider {
     pub fn new(
         source_profile: crate::MembershipSourceProfile,
         required_compatibility_ref: String,
-        auth_registry: super::auth::PeerProbeAuthRegistry,
+        auth_registry: super::keyring::PeerProbeAuthRegistry,
         liveness: super::types::LivenessWindowConfig,
         initial_epoch: super::types::AuthoritativeMembershipEpoch,
     ) -> Result<Self, super::types::LiveMeshError> {
@@ -50,7 +50,7 @@ impl MeshMembershipProvider {
                     .to_owned(),
             });
         }
-        super::epoch_commit::validate_commit_proof(
+        super::quorum::validate_commit_proof(
             &initial_epoch.commit_proof,
             initial_epoch.membership_epoch,
             initial_epoch.placement_epoch,
@@ -100,7 +100,7 @@ impl MeshMembershipProvider {
         self.rejected_probe_count
     }
 
-    pub fn auth_registry_mut(&mut self) -> &mut super::auth::PeerProbeAuthRegistry {
+    pub fn auth_registry_mut(&mut self) -> &mut super::keyring::PeerProbeAuthRegistry {
         &mut self.auth_registry
     }
 
@@ -118,7 +118,7 @@ impl MeshMembershipProvider {
         (super::types::AdvisoryProbeObservation, Option<super::types::EpochTransitionProposal>),
         super::types::LiveMeshError,
     > {
-        let event_ref = match super::auth::verify_peer_probe(&self.auth_registry, probe) {
+        let event_ref = match super::keyring::verify_peer_probe(&self.auth_registry, probe) {
             Ok(event_ref) => event_ref,
             Err(err) => {
                 self.rejected_probe_count = self.rejected_probe_count.saturating_add(1);
@@ -233,7 +233,7 @@ impl MeshMembershipProvider {
         let base_membership_epoch = self.authoritative_epoch.membership_epoch;
         let target_membership_epoch = base_membership_epoch.saturating_add(1);
         let target_placement_epoch = self.authoritative_epoch.placement_epoch.saturating_add(1);
-        let proposal_digest_ref = super::auth::canonical_proposal_digest(
+        let proposal_digest_ref = super::keyring::canonical_proposal_digest(
             base_membership_epoch,
             target_membership_epoch,
             target_placement_epoch,

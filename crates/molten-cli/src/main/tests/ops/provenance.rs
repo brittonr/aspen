@@ -1,3 +1,4 @@
+#[path = "provenance/cases.rs"]
 mod cases;
 
 use crate::tests::*;

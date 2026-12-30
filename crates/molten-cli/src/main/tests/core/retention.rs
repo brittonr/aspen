@@ -1,12 +1,16 @@
-mod audit;
+#[path = "retention/base.rs"]
 mod base;
-mod clearance;
+#[path = "retention/lifecycle.rs"]
 mod lifecycle;
+#[path = "retention/clearance.rs"]
+mod reclaim;
+#[path = "retention/audit.rs"]
+mod verify;
 
-use self::audit::*;
 use self::base::*;
-use self::clearance::*;
 use self::lifecycle::*;
+use self::reclaim::*;
+use self::verify::*;
 use crate::tests::*;
 
 #[test]

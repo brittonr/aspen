@@ -1,12 +1,15 @@
-mod entropy;
+#[path = "fixture/scenarios.rs"]
+mod cases;
+#[path = "fixture/retention.rs"]
+mod expiry;
 mod helpers;
-mod retention;
+#[path = "fixture/entropy.rs"]
+mod rng;
 mod runner;
-mod scenarios;
 
-pub(super) use self::entropy::*;
+use self::cases::*;
+pub(super) use self::expiry::*;
 use self::helpers::*;
-pub(super) use self::retention::*;
+pub(super) use self::rng::*;
 pub use self::runner::*;
-use self::scenarios::*;
 use super::*;

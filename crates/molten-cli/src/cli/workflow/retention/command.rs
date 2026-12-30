@@ -1,5 +1,8 @@
+#[path = "command/base.rs"]
 pub(crate) mod base;
+#[path = "command/live.rs"]
 pub(crate) mod live;
+#[path = "command/ops.rs"]
 pub(crate) mod ops;
 
 #[derive(Debug, clap::Subcommand)]

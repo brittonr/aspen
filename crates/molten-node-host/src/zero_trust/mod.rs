@@ -8,17 +8,22 @@
 //! - Read-only Linux eBPF observation -> quarantine -> redacted forensic capture bridge
 //!   (`ebpf_containment_host`)
 
-pub mod break_glass_host;
-pub mod continuity_gc_holds;
-pub mod ebpf_containment_host;
-pub mod rollout_controller;
-pub mod unix_peercred;
+#[path = "unix_peercred.rs"]
+pub(crate) mod ipc;
+#[path = "rollout_controller.rs"]
+pub(crate) mod phases;
+#[path = "continuity_gc_holds.rs"]
+pub(crate) mod pins;
+#[path = "break_glass_host.rs"]
+pub(crate) mod rescue;
+#[path = "ebpf_containment_host.rs"]
+pub(crate) mod sandbox;
 
 #[cfg(test)]
 mod tests;
 
-pub use break_glass_host::*;
-pub use continuity_gc_holds::*;
-pub use ebpf_containment_host::*;
-pub use rollout_controller::*;
-pub use unix_peercred::*;
+pub use ipc::*;
+pub use phases::*;
+pub use pins::*;
+pub use rescue::*;
+pub use sandbox::*;

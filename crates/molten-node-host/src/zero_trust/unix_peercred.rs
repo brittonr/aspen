@@ -100,20 +100,20 @@ pub fn inspect_linux_procfs_peer_provenance(
     let status_path = std::path::PathBuf::from(format!("/proc/{pid}/status"));
     let cgroup_path = std::path::PathBuf::from(format!("/proc/{pid}/cgroup"));
 
-    let stat_before = crate::compute_agent::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES)
+    let stat_before = crate::scheduler::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", stat_path.display())))?;
     let start_before = parse_proc_stat_starttime(&stat_before)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("malformed {}", stat_path.display())))?;
 
-    let status_text = crate::compute_agent::probe::read_bounded_text(&status_path, MAX_PROC_FILE_BYTES)
+    let status_text = crate::scheduler::probe::read_bounded_text(&status_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", status_path.display())))?;
     verify_proc_status_uid_gid(&status_text, expected_uid, expected_gid, pid)?;
 
-    let cgroup_text = crate::compute_agent::probe::read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES)
+    let cgroup_text = crate::scheduler::probe::read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", cgroup_path.display())))?;
     let (cgroup_class_ref, systemd_unit_ref) = parse_cgroup_v2_and_unit(&cgroup_text)?;
 
-    let stat_after = crate::compute_agent::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or(
+    let stat_after = crate::scheduler::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or(
         LocalUnixHostError::PidReuseRaceDetected {
             pid,
             detail: "process exited during provenance inspection",
@@ -211,7 +211,7 @@ pub fn validate_local_socket_parent_dir(socket_path: &std::path::Path) -> Result
     if let Some(parent) = socket_path.parent()
         && !parent.as_os_str().is_empty()
     {
-        crate::compute_agent::probe::validate_no_symlink_ancestors(parent, "local AF_UNIX socket dir")
+        crate::scheduler::probe::validate_no_symlink_ancestors(parent, "local AF_UNIX socket dir")
             .map_err(|err| LocalUnixHostError::ListenerBindFailed(err.to_string()))?;
     }
     Ok(())

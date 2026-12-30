@@ -15,7 +15,7 @@ impl Listener {
         Ok(1)
     }
 
-    pub(in crate::cross_process::iroh) fn mark_session_in_flight(&mut self) {
+    pub(in crate::cross_process::quic) fn mark_session_in_flight(&mut self) {
         self.in_flight_session = true;
         #[cfg(any(test, feature = "test-fixtures"))]
         self.accepted_sessions_probe
@@ -41,7 +41,7 @@ impl Listener {
         self.close_draining(reason).await
     }
 
-    pub(in crate::cross_process::iroh) async fn close_draining(
+    pub(in crate::cross_process::quic) async fn close_draining(
         mut self,
         reason: ListenerDrainReason,
     ) -> molten_node_host::error::Result<ListenerCleanup> {
@@ -77,7 +77,7 @@ impl Listener {
         })
     }
 
-    pub(in crate::cross_process::iroh) fn finish_listener_session(&mut self) -> molten_node_host::error::Result<()> {
+    pub(in crate::cross_process::quic) fn finish_listener_session(&mut self) -> molten_node_host::error::Result<()> {
         self.state = apply_cross_process_listener_command(&self.state, &CrossProcessListenerCommand::SessionTerminal {
             callback_generation: self.protocol.generation,
         })

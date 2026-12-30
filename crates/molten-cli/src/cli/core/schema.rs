@@ -1,5 +1,8 @@
+#[path = "schema/command.rs"]
 pub(crate) mod command;
+#[path = "schema/io.rs"]
 mod io;
+#[path = "schema/ops.rs"]
 mod ops;
 
 pub(crate) type Command = command::Top;

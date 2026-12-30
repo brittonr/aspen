@@ -1,7 +1,7 @@
 pub(super) fn threat_model(
-    args: super::super::super::command::security::ThreatModelArgs,
+    args: super::super::super::def::hardening::ThreatModelArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::ThreatModelArgs {
+    let super::super::super::def::hardening::ThreatModelArgs {
         decision,
         model_name,
         threat_entries,
@@ -33,9 +33,9 @@ pub(super) fn threat_model(
 }
 
 pub(super) fn drill(
-    args: super::super::super::command::security::SecurityDrillArgs,
+    args: super::super::super::def::hardening::SecurityDrillArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::SecurityDrillArgs {
+    let super::super::super::def::hardening::SecurityDrillArgs {
         decision,
         drill_kind,
         scenario,
@@ -63,9 +63,9 @@ pub(super) fn drill(
 }
 
 pub(super) fn redaction_audit(
-    args: super::super::super::command::security::RedactionAuditArgs,
+    args: super::super::super::def::hardening::RedactionAuditArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::RedactionAuditArgs {
+    let super::super::super::def::hardening::RedactionAuditArgs {
         decision,
         audit_name,
         surface_refs,
@@ -93,9 +93,9 @@ pub(super) fn redaction_audit(
 }
 
 pub(super) fn supply_chain_review(
-    args: super::super::super::command::security::SupplyChainReviewArgs,
+    args: super::super::super::def::hardening::SupplyChainReviewArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::SupplyChainReviewArgs {
+    let super::super::super::def::hardening::SupplyChainReviewArgs {
         decision,
         review_name,
         release_refs,
@@ -129,9 +129,9 @@ pub(super) fn supply_chain_review(
 }
 
 pub(super) fn boundary_negative_suite(
-    args: super::super::super::command::security::BoundaryNegativeSuiteArgs,
+    args: super::super::super::def::hardening::BoundaryNegativeSuiteArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::BoundaryNegativeSuiteArgs {
+    let super::super::super::def::hardening::BoundaryNegativeSuiteArgs {
         decision,
         suite_name,
         preserves_parser_refs,
@@ -167,9 +167,9 @@ pub(super) fn boundary_negative_suite(
 }
 
 pub(super) fn incident_response_drill(
-    args: super::super::super::command::security::IncidentResponseDrillArgs,
+    args: super::super::super::def::hardening::IncidentResponseDrillArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::IncidentResponseDrillArgs {
+    let super::super::super::def::hardening::IncidentResponseDrillArgs {
         decision,
         incident_kind,
         scenario,
@@ -199,9 +199,9 @@ pub(super) fn incident_response_drill(
 }
 
 pub(super) fn report(
-    args: super::super::super::command::security::SecurityReadinessReportArgs,
+    args: super::super::super::def::hardening::SecurityReadinessReportArgs,
 ) -> super::super::Outcome<super::Emission> {
-    let super::super::super::command::security::SecurityReadinessReportArgs {
+    let super::super::super::def::hardening::SecurityReadinessReportArgs {
         decision,
         report_name,
         threat_model_refs,

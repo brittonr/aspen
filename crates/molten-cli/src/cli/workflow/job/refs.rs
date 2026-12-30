@@ -1,9 +1,9 @@
 pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Result<()> {
-    let executable = super::io::content_arg(&args.executable, "executable")?;
+    let executable = super::fmt::content_arg(&args.executable, "executable")?;
     let inputs = args
         .inputs
         .iter()
-        .map(|input| super::io::content_arg(input, "input"))
+        .map(|input| super::fmt::content_arg(input, "input"))
         .collect::<molten::failures::Result<Vec<_>>>()?;
     let value = molten::workload::job_ref_submission_value(molten::workload::BlobRefJobSubmissionValueInput {
         job_id: &args.job_id,
@@ -21,7 +21,7 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Re
         evidence_refs: &args.evidence_refs,
     })?;
     let submission = molten::workload::parse_job_ref_submission_value(&value)?;
-    super::io::emit_job_analysis(&value, args.out.as_ref())?;
+    super::fmt::emit_job_analysis(&value, args.out.as_ref())?;
     eprintln!(
         "job ref-submit ok job={} submission={} inputs={}",
         submission.job_id,
@@ -32,13 +32,13 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Re
 }
 
 pub(crate) fn execute(args: super::command::refs::Execute) -> molten::failures::Result<()> {
-    let submission_value = crate::cli::shared::io::read_preserves_file(&args.submission)?;
+    let submission_value = crate::app::shared::io::read_preserves_file(&args.submission)?;
     let executed = molten::workload::execute_blob_ref_job(molten::workload::BlobRefJobExecuteInput {
         chunk_root: &args.chunks,
         submission_value: &submission_value,
         ledger_root: args.ledger.as_deref(),
     })?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job ref receipt", &executed.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job ref receipt", &executed.receipt_value)?;
     eprintln!(
         "job ref-execute {} job={} receipt={} output={}",
         executed.decision,

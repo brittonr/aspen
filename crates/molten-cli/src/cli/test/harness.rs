@@ -21,7 +21,7 @@ fn to_text(value: &IoValue) -> Result<String> {
 
 pub(crate) fn run_harness_suite_command(suite: PathBuf, report_out: Option<PathBuf>) -> Result<()> {
     let suite_value =
-        crate::cli::shared::io::read_preserves_file_with_failure(&suite, report_out.as_ref(), "preflight")?;
+        crate::app::shared::io::read_preserves_file_with_failure(&suite, report_out.as_ref(), "preflight")?;
     let run = match run_suite_value(&suite_value) {
         Ok(run) => run,
         Err(error) => {
@@ -32,7 +32,7 @@ pub(crate) fn run_harness_suite_command(suite: PathBuf, report_out: Option<PathB
     };
     let report_text = to_text(&run.report_value)?;
     if let Some(path) = report_out {
-        crate::cli::shared::io::write_file(&path, &report_text)?;
+        crate::app::shared::io::write_file(&path, &report_text)?;
         println!("report {} written to {}", run.report_ref, path.display());
     } else {
         println!("{report_text}");
@@ -43,11 +43,11 @@ pub(crate) fn run_harness_suite_command(suite: PathBuf, report_out: Option<PathB
 
 pub(crate) fn run_harness_replay_command(report: PathBuf, failure_out: Option<PathBuf>) -> Result<()> {
     let report_value =
-        crate::cli::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "replay")?;
+        crate::app::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "replay")?;
     let replay = match replay_report_value(&report_value) {
         Ok(replay) => replay,
         Err(error) => {
-            crate::cli::shared::io::write_optional_report_failure(
+            crate::app::shared::io::write_optional_report_failure(
                 failure_out.as_ref(),
                 "replay",
                 &error,
@@ -82,5 +82,5 @@ fn write_optional_suite_failure(
     suite_value: &IoValue,
 ) -> Result<()> {
     let failure = suite_failure_value(phase, error, suite_value)?;
-    crate::cli::shared::io::emit_failure(path, &failure)
+    crate::app::shared::io::emit_failure(path, &failure)
 }

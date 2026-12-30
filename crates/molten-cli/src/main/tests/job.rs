@@ -1,16 +1,22 @@
-mod admission;
-mod run;
-mod setup;
-mod stale;
-mod sync;
-mod worker;
+#[path = "job/worker.rs"]
+mod agent;
+#[path = "job/setup.rs"]
+mod env;
+#[path = "job/run.rs"]
+mod exec;
+#[path = "job/stale.rs"]
+mod expired;
+#[path = "job/admission.rs"]
+mod gate;
+#[path = "job/sync.rs"]
+mod mirror;
 
-use self::admission::*;
-use self::run::*;
-use self::setup::*;
-use self::stale::*;
-use self::sync::*;
-use self::worker::*;
+use self::agent::*;
+use self::env::*;
+use self::exec::*;
+use self::expired::*;
+use self::gate::*;
+use self::mirror::*;
 use crate::tests::*;
 
 pub(super) struct JobSetup {

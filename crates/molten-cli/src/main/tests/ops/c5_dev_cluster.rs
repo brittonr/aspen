@@ -6,14 +6,14 @@ use molten::delegation::isolation::*;
 use molten::delegation::nonce_store::*;
 
 use super::helpers::*;
-use crate::cli_cluster::ops::bound_join::*;
+use crate::cli_cluster::ops::enroll::*;
+use crate::cli_cluster::ops::graph::syntax::*;
+use crate::cli_cluster::ops::graph::*;
 use crate::cli_cluster::ops::lifecycle::*;
-use crate::cli_cluster::ops::topology::parser::*;
-use crate::cli_cluster::ops::topology::*;
 use crate::cli_dev::args::*;
-use crate::cli_dev::build::*;
-use crate::cli_dev::deploy::*;
+use crate::cli_dev::compile::*;
 use crate::cli_dev::lifecycle::*;
+use crate::cli_dev::push::*;
 use crate::cli_dev::receipts::*;
 
 fn assert_parses(argv: &[&str], check: fn(&crate::cli_root::TopCommand) -> bool) {

@@ -26,7 +26,7 @@ fn find(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("find"));
     };
-    let query = rewrite_query(super::input::QueryCliInput {
+    let query = rewrite_query(super::params::QueryCliInput {
         pattern_kind,
         pattern,
         artifact_kinds,
@@ -39,9 +39,9 @@ fn find(command: Command) -> Outcome<()> {
         let value = molten::codec::record("rewrite-matches", vec![molten::codec::sequence(
             found.matches.iter().map(|rewrite_match| rewrite_match.value.clone()).collect(),
         )]);
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &found.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &found.receipt_value)?;
     for rewrite_match in &found.matches {
         println!("{} {} {}", rewrite_match.artifact_ref, rewrite_match.kind, rewrite_match.bindings.len());
     }
@@ -64,7 +64,7 @@ fn preview(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("preview"));
     };
-    let input = rewrite_plan_input(super::input::PlanCliInput {
+    let input = rewrite_plan_input(super::params::PlanCliInput {
         from,
         to,
         artifact_kinds,
@@ -74,9 +74,9 @@ fn preview(command: Command) -> Outcome<()> {
     })?;
     let preview = molten::transforms::preview(&registry, &input)?;
     if let Some(path) = plan_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&preview.plan_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&preview.plan_value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &preview.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &preview.receipt_value)?;
     for diff in &preview.diffs {
         println!("{} {} {}", diff.artifact_ref, diff.old_payload_ref, diff.new_payload_ref);
     }
@@ -111,7 +111,7 @@ fn apply(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("apply"));
     };
-    let input = rewrite_plan_input(super::input::PlanCliInput {
+    let input = rewrite_plan_input(super::params::PlanCliInput {
         from,
         to,
         artifact_kinds,
@@ -163,12 +163,12 @@ fn apply(command: Command) -> Outcome<()> {
         (molten::transforms::apply(&registry, &input)?, None)
     };
     if let Some(path) = plan_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&applied.preview.plan_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&applied.preview.plan_value)?)?;
     }
     if let Some((path, plan)) = upgrade_plan.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(plan)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(plan)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &applied.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "rewrite receipt", &applied.receipt_value)?;
     for installed in &applied.installed {
         println!("{} {} {}", installed.old_artifact_ref, installed.new_artifact_ref, installed.install_receipt_ref);
     }
@@ -253,12 +253,12 @@ fn require_cli_refs(refs: &[String], flag: &str) -> Outcome<()> {
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
+    let value = crate::app::shared::io::read_preserves_file(&artifact)?;
     println!("{}", molten::transforms::rewrite_summary(&value)?);
     Ok(())
 }
 
-fn rewrite_query(input: super::input::QueryCliInput) -> Outcome<molten::transforms::RewriteQueryInput> {
+fn rewrite_query(input: super::params::QueryCliInput) -> Outcome<molten::transforms::RewriteQueryInput> {
     Ok(molten::transforms::RewriteQueryInput {
         artifact_kinds: input.artifact_kinds,
         root_refs: input.root_refs,
@@ -270,9 +270,9 @@ fn rewrite_query(input: super::input::QueryCliInput) -> Outcome<molten::transfor
     })
 }
 
-fn rewrite_plan_input(input: super::input::PlanCliInput) -> Outcome<molten::transforms::RewritePlanInput> {
+fn rewrite_plan_input(input: super::params::PlanCliInput) -> Outcome<molten::transforms::RewritePlanInput> {
     Ok(molten::transforms::RewritePlanInput {
-        query: rewrite_query(super::input::QueryCliInput {
+        query: rewrite_query(super::params::QueryCliInput {
             pattern_kind: "string-equals".to_string(),
             pattern: input.from.clone(),
             artifact_kinds: input.artifact_kinds,

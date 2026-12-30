@@ -30,7 +30,7 @@ pub(crate) enum Top {
     /// Live hardware compute offers, reservations, and strictly read-only capacity dashboard.
     Compute {
         #[command(subcommand)]
-        command: crate::cli_compute::args::ComputeCommand,
+        command: crate::cli_compute::input::ComputeCommand,
     },
     Cluster {
         #[command(subcommand)]
@@ -99,7 +99,7 @@ pub(crate) enum Top {
     },
     Vault {
         #[command(subcommand)]
-        command: crate::cli_vault::command::VaultCommand,
+        command: crate::cli_vault::def::VaultCommand,
     },
     World {
         #[command(subcommand)]
@@ -135,16 +135,16 @@ pub(crate) enum Top {
     },
     RisingTide {
         #[command(subcommand)]
-        command: crate::cli_rising_tide::args::RisingTideCommand,
+        command: crate::cli_rising_tide::input::RisingTideCommand,
     },
     MantleCoord {
         #[command(subcommand)]
-        command: crate::cli_mantle_coord::args::MantleCoordCommand,
+        command: crate::cli_mantle_coord::input::MantleCoordCommand,
     },
     /// Export and verify the locked `molten` & `aspen` CLI and JSON/Preserves envelope contract.
     Contract {
         #[command(subcommand)]
-        command: crate::cli_contract::args::ContractCommand,
+        command: crate::cli_contract::input::ContractCommand,
     },
 }
 
@@ -307,7 +307,7 @@ pub(crate) enum Test {
     },
     Traceability {
         #[command(subcommand)]
-        command: crate::cli_traceability::command::TraceabilityCommand,
+        command: crate::cli_traceability::def::TraceabilityCommand,
     },
     ProdSoak {
         #[command(subcommand)]
@@ -336,4 +336,5 @@ pub(crate) enum Runtime {
 }
 
 #[cfg(test)]
+#[path = "command/tests.rs"]
 mod tests;

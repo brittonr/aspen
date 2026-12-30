@@ -1,14 +1,14 @@
 pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::failures::Result<()> {
     if input.target_endpoint.is_some() || input.config_epoch.is_some() || input.wire_domain.is_some() {
-        let role = super::bound_join::parse_bootstrap_role(&input.role)?;
+        let role = super::enroll::parse_bootstrap_role(&input.role)?;
         let target_endpoint = input.target_endpoint.as_deref().ok_or_else(|| {
             molten::failures::Failure::invalid_harness("bound join token issuance requires `--target-endpoint`")
         })?;
         let config_epoch = input.config_epoch.unwrap_or(1);
         let wire_domain =
             input.wire_domain.as_deref().unwrap_or(molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN);
-        let wire = super::bound_join::issue_bound_join_token_wire(
-            &molten::delegation::nonce_store::BoundJoinTokenIssueInput {
+        let wire =
+            super::enroll::issue_bound_join_token_wire(&molten::delegation::nonce_store::BoundJoinTokenIssueInput {
                 token_id: &input.token_id,
                 audience: &input.cluster_id,
                 target_endpoint,
@@ -19,10 +19,9 @@ pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::fa
                 issuer_ref: &input.issuer_ref,
                 wire_domain,
                 cluster_secret_ref: &input.cluster_secret_ref,
-            },
-        )?;
+            })?;
         if let Some(out) = input.out.as_ref() {
-            crate::cli::shared::io::write_file(out, &wire)?;
+            crate::app::shared::io::write_file(out, &wire)?;
         } else {
             println!("{wire}");
         }
@@ -41,7 +40,7 @@ pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::fa
         cluster_secret_ref: &input.cluster_secret_ref,
     })
     .map_err(molten::delegation::authority_kernel_failure)?;
-    let wire = super::ledger::JoinTokenWire {
+    let wire = super::book::JoinTokenWire {
         token_id: token.token_id,
         cluster_id: token.cluster_id,
         role: String::from(token.role.as_str()),
@@ -53,7 +52,7 @@ pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::fa
     let encoded = serde_json::to_string_pretty(&wire)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     if let Some(out) = input.out.as_ref() {
-        crate::cli::shared::io::write_file(out, &encoded)?;
+        crate::app::shared::io::write_file(out, &encoded)?;
     } else {
         println!("{encoded}");
     }
@@ -78,12 +77,12 @@ pub(super) fn join(input: super::args::Join) -> molten::failures::Result<()> {
     if is_bound_wire {
         let now_epoch = match input.now_epoch {
             Some(epoch) => epoch,
-            None => super::ledger::current_unix_epoch_secs()?,
+            None => super::book::current_unix_epoch_secs()?,
         };
         let target_endpoint = input.target_endpoint.ok_or_else(|| {
             molten::failures::Failure::invalid_harness("bound cluster join requires `--target-endpoint`")
         })?;
-        let receipt = super::bound_join::redeem_bound_cluster_join(&super::bound_join::BoundClusterJoinInput {
+        let receipt = super::enroll::redeem_bound_cluster_join(&super::enroll::BoundClusterJoinInput {
             state_root: input.state_root,
             raw_token: raw,
             node_id: input.node_id,
@@ -141,7 +140,7 @@ fn load_raw_join_token(
         (None, None) => {
             Err(molten::failures::Failure::invalid_harness("cluster join requires `<join-token>` or `--token-file`"))
         }
-        (None, Some(path)) => super::ledger::read_bounded_regular_text(path, super::ledger::MAX_JOIN_TOKEN_BYTES),
+        (None, Some(path)) => super::book::read_bounded_regular_text(path, super::book::MAX_JOIN_TOKEN_BYTES),
         (Some(raw), None) => {
             let trimmed = raw.trim();
             if trimmed.starts_with(molten::delegation::nonce_store::JOIN_TOKEN_WIRE_PREFIX)
@@ -151,7 +150,7 @@ fn load_raw_join_token(
             }
             let as_path = std::path::Path::new(trimmed);
             if as_path.exists() {
-                return super::ledger::read_bounded_regular_text(as_path, super::ledger::MAX_JOIN_TOKEN_BYTES);
+                return super::book::read_bounded_regular_text(as_path, super::book::MAX_JOIN_TOKEN_BYTES);
             }
             Ok(String::from(trimmed))
         }
@@ -159,7 +158,7 @@ fn load_raw_join_token(
 }
 
 fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Result<()> {
-    let wire: super::ledger::JoinTokenWire = serde_json::from_str(raw)
+    let wire: super::book::JoinTokenWire = serde_json::from_str(raw)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join token JSON: {err}")))?;
     let role = molten::delegation::JoinRole::parse(&wire.role).map_err(molten::delegation::authority_kernel_failure)?;
     let token = molten::delegation::ClusterJoinToken {
@@ -173,7 +172,7 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
     };
 
     std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
-    let _ledger_lock = super::ledger::JoinLedgerLock::acquire(&input.state_root)?;
+    let _ledger_lock = super::book::JoinLedgerLock::acquire(&input.state_root)?;
 
     let ledger_path = input.state_root.join("join-ledger.json");
     let mut ledger = molten::delegation::JoinTokenLedger::new(&input.cluster_id, &input.cluster_secret_ref)
@@ -186,9 +185,8 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
                     ledger_path.display()
                 )));
             }
-            let ledger_raw =
-                super::ledger::read_bounded_regular_text(&ledger_path, super::ledger::MAX_JOIN_LEDGER_BYTES)?;
-            let saved: super::ledger::JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
+            let ledger_raw = super::book::read_bounded_regular_text(&ledger_path, super::book::MAX_JOIN_LEDGER_BYTES)?;
+            let saved: super::book::JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
                 molten::failures::Failure::invalid_harness(format!("invalid join-ledger JSON: {err}"))
             })?;
             if saved.cluster_id != input.cluster_id {
@@ -219,18 +217,18 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
 
     let now_epoch = match input.now_epoch {
         Some(epoch) => epoch,
-        None => super::ledger::current_unix_epoch_secs()?,
+        None => super::book::current_unix_epoch_secs()?,
     };
     let receipt = ledger
         .redeem(&token, &input.node_id, now_epoch)
         .map_err(molten::delegation::authority_kernel_failure)?;
 
-    let persisted = super::ledger::JoinLedgerWire {
+    let persisted = super::book::JoinLedgerWire {
         cluster_id: input.cluster_id,
         redemptions: ledger
             .redemptions()
             .into_iter()
-            .map(|r| super::ledger::JoinRedemptionWire {
+            .map(|r| super::book::JoinRedemptionWire {
                 token_id: r.token_id,
                 cluster_id: r.cluster_id,
                 node_id: r.node_id,
@@ -243,7 +241,7 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
     };
     let encoded_ledger = serde_json::to_string_pretty(&persisted)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    super::ledger::write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
+    super::book::write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
 
     let node_root = input.state_root.join("nodes").join(&input.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {

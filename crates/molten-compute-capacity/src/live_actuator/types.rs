@@ -56,7 +56,7 @@ impl ReservationIsolationPlan {
     /// Render deterministic canonical JSON for CLI and audit inspection.
     #[must_use]
     pub fn to_json_string(&self) -> String {
-        let mut out = crate::live_probe::codec::JsonBuffer::with_capacity(512);
+        let mut out = crate::discovery::codec::JsonBuffer::with_capacity(512);
         out.push('{');
         out.push_kv_str("allocation_id", &self.allocation_id, true);
         out.push_kv_str("host_id", &self.host_id, false);

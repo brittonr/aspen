@@ -106,7 +106,7 @@ pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostCapacity)
 pub fn render_compute_top(
     probed: &molten::compute_capacity::ProbedHostCapacity,
     has_store_db: bool,
-    active_reservations: &[super::ledger::PersistedReservation],
+    active_reservations: &[super::book::PersistedReservation],
 ) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);

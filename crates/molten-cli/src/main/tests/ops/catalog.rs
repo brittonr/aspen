@@ -1,2 +1,4 @@
+#[path = "catalog/core.rs"]
 mod core;
-mod dogfood;
+#[path = "catalog/dogfood.rs"]
+mod selfhost;

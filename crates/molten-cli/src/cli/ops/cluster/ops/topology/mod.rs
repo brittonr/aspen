@@ -6,7 +6,8 @@
 //! voter-promotion authority.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
-pub(crate) mod parser;
+#[path = "parser.rs"]
+pub(crate) mod syntax;
 
 pub(crate) const CLUSTER_TOPOLOGY_SCHEMA: &str = "aspen.cluster-topology.v1";
 pub(crate) const CLUSTER_TOPOLOGY_RECEIPT_SCHEMA: &str = "aspen.cluster-topology-init-receipt.v1";
@@ -69,12 +70,12 @@ pub(crate) fn load_bounded_topology(
             path.display()
         )));
     }
-    let effective_limit = max_bytes.min(self::parser::MAX_CLUSTER_TOPOLOGY_BYTES);
+    let effective_limit = max_bytes.min(self::syntax::MAX_CLUSTER_TOPOLOGY_BYTES);
     if effective_limit == 0 {
         return Err(molten::failures::Failure::invalid_harness("max_topology_bytes must be > 0"));
     }
-    let raw = super::ledger::read_bounded_regular_text(path, effective_limit)?;
-    let root = self::parser::parse_bounded_record(&raw)?;
+    let raw = super::book::read_bounded_regular_text(path, effective_limit)?;
+    let root = self::syntax::parse_bounded_record(&raw)?;
     validate_topology_record(&root, raw.as_bytes())
 }
 
@@ -84,11 +85,11 @@ pub(crate) fn write_topology_receipt(
 ) -> molten::failures::Result<()> {
     let encoded = serde_json::to_vec_pretty(receipt)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    super::ledger::write_atomic_0600(&state_root.join("cluster-topology-receipt.json"), &encoded)
+    super::book::write_atomic_0600(&state_root.join("cluster-topology-receipt.json"), &encoded)
 }
 
 fn validate_topology_record(
-    root: &std::collections::BTreeMap<String, self::parser::NclValue>,
+    root: &std::collections::BTreeMap<String, self::syntax::NclValue>,
     raw_bytes: &[u8],
 ) -> molten::failures::Result<ValidatedClusterTopology> {
     let allowed_root_keys = [
@@ -122,7 +123,7 @@ fn validate_topology_record(
     validate_slug("cluster_id", &cluster_id)?;
 
     let config_epoch = match root.get("config_epoch") {
-        Some(self::parser::NclValue::Int(epoch)) if *epoch >= 1 => *epoch,
+        Some(self::syntax::NclValue::Int(epoch)) if *epoch >= 1 => *epoch,
         Some(_) => {
             return Err(molten::failures::Failure::invalid_harness("cluster topology config_epoch must be >= 1"));
         }
@@ -130,7 +131,7 @@ fn validate_topology_record(
     };
 
     let state_root = match root.get("state_root") {
-        Some(self::parser::NclValue::String(path)) if !path.trim().is_empty() => Some(std::path::PathBuf::from(path)),
+        Some(self::syntax::NclValue::String(path)) if !path.trim().is_empty() => Some(std::path::PathBuf::from(path)),
         Some(_) => {
             return Err(molten::failures::Failure::invalid_harness("cluster topology state_root must be non-empty"));
         }
@@ -167,13 +168,13 @@ fn validate_topology_record(
 }
 
 fn parse_consensus(
-    root: &std::collections::BTreeMap<String, self::parser::NclValue>,
+    root: &std::collections::BTreeMap<String, self::syntax::NclValue>,
     node_count: usize,
 ) -> molten::failures::Result<(String, usize)> {
     let Some(value) = root.get("consensus") else {
         return Ok((String::from(molten::quorum::CONSENSUS_PROFILE_RAFT), node_count.clamp(1, 3)));
     };
-    let self::parser::NclValue::Record(map) = value else {
+    let self::syntax::NclValue::Record(map) = value else {
         return Err(molten::failures::Failure::invalid_harness("cluster topology consensus must be a Nickel record"));
     };
     for key in map.keys() {
@@ -189,14 +190,14 @@ fn parse_consensus(
         }
     }
     let algorithm_profile = match map.get("algorithm_profile") {
-        Some(self::parser::NclValue::String(profile)) => profile.clone(),
+        Some(self::syntax::NclValue::String(profile)) => profile.clone(),
         Some(_) => {
             return Err(molten::failures::Failure::invalid_harness("consensus.algorithm_profile must be a string"));
         }
         None => String::from(molten::quorum::CONSENSUS_PROFILE_RAFT),
     };
     let quorum_size = match map.get("quorum_size") {
-        Some(self::parser::NclValue::Int(size)) => usize::try_from(*size).map_err(|_| {
+        Some(self::syntax::NclValue::Int(size)) => usize::try_from(*size).map_err(|_| {
             molten::failures::Failure::invalid_harness(format!(
                 "consensus.quorum_size ({size}) must be within 1..={node_count}"
             ))
@@ -215,9 +216,9 @@ fn parse_consensus(
 }
 
 fn parse_nodes(
-    root: &std::collections::BTreeMap<String, self::parser::NclValue>,
+    root: &std::collections::BTreeMap<String, self::syntax::NclValue>,
 ) -> molten::failures::Result<Vec<TopologyNodeSpec>> {
-    let Some(self::parser::NclValue::List(items)) = root.get("nodes") else {
+    let Some(self::syntax::NclValue::List(items)) = root.get("nodes") else {
         return Err(molten::failures::Failure::invalid_harness("cluster topology requires a `nodes` list"));
     };
     if items.is_empty() || items.len() > MAX_TOPOLOGY_NODES {
@@ -242,14 +243,14 @@ fn parse_nodes(
     Ok(out)
 }
 
-fn parse_single_node(item: &self::parser::NclValue) -> molten::failures::Result<TopologyNodeSpec> {
+fn parse_single_node(item: &self::syntax::NclValue) -> molten::failures::Result<TopologyNodeSpec> {
     match item {
-        self::parser::NclValue::String(id) => Ok(TopologyNodeSpec {
+        self::syntax::NclValue::String(id) => Ok(TopologyNodeSpec {
             id: id.clone(),
             role: String::from("learner"),
             endpoint: None,
         }),
-        self::parser::NclValue::Record(rec) => {
+        self::syntax::NclValue::Record(rec) => {
             for key in rec.keys() {
                 if FORBIDDEN_AUTHORITY_KEYS.contains(&key.as_str()) {
                     return Err(molten::failures::Failure::invalid_harness(format!(
@@ -264,7 +265,7 @@ fn parse_single_node(item: &self::parser::NclValue) -> molten::failures::Result<
             }
             let id = expect_string(rec, "id")?;
             let role = match rec.get("role") {
-                Some(self::parser::NclValue::String(r)) => r.clone(),
+                Some(self::syntax::NclValue::String(r)) => r.clone(),
                 Some(_) => {
                     return Err(molten::failures::Failure::invalid_harness("topology node role must be a string"));
                 }
@@ -276,7 +277,7 @@ fn parse_single_node(item: &self::parser::NclValue) -> molten::failures::Result<
                 )));
             }
             let endpoint = match rec.get("endpoint") {
-                Some(self::parser::NclValue::String(ep)) if !ep.trim().is_empty() => Some(ep.clone()),
+                Some(self::syntax::NclValue::String(ep)) if !ep.trim().is_empty() => Some(ep.clone()),
                 Some(_) => {
                     return Err(molten::failures::Failure::invalid_harness("topology node endpoint must be non-empty"));
                 }
@@ -289,11 +290,11 @@ fn parse_single_node(item: &self::parser::NclValue) -> molten::failures::Result<
 }
 
 fn expect_string(
-    map: &std::collections::BTreeMap<String, self::parser::NclValue>,
+    map: &std::collections::BTreeMap<String, self::syntax::NclValue>,
     key: &str,
 ) -> molten::failures::Result<String> {
     match map.get(key) {
-        Some(self::parser::NclValue::String(value)) => Ok(value.clone()),
+        Some(self::syntax::NclValue::String(value)) => Ok(value.clone()),
         Some(_) => Err(molten::failures::Failure::invalid_harness(format!("topology field `{key}` must be a string"))),
         None => Err(molten::failures::Failure::invalid_harness(format!("topology missing required field `{key}`"))),
     }

@@ -5,93 +5,104 @@
 //! Zero external serialization dependencies: preserves the strict `molten-node-host` crate
 //! boundary while guaranteeing deterministic output and fail-closed authorization.
 
-mod capsule_codec;
-mod ebpf_stream;
-mod flight_recorder;
-mod grant_fence;
-mod metrics_handler;
-mod observe_stream;
-mod otlp;
-mod priority_revocation;
-mod prometheus;
-mod telemetry;
+#[path = "observability/capsule_codec.rs"]
+mod archive;
+#[path = "observability/flight_recorder.rs"]
+mod blackbox;
+#[path = "observability/metrics_handler.rs"]
+mod endpoint;
+#[path = "observability/priority_revocation.rs"]
+mod evict;
+#[path = "observability/prometheus.rs"]
+mod exposition;
+#[path = "observability/observe_stream.rs"]
+mod feed;
+#[path = "observability/grant_fence.rs"]
+mod gate;
+#[path = "observability/telemetry.rs"]
+mod log;
+#[path = "observability/ebpf_stream.rs"]
+mod sensor;
+#[path = "observability/otlp.rs"]
+mod wire;
 
+#[cfg(test)]
+#[path = "observability/tests_c6_observe.rs"]
+mod c6feedtests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_c6_observe;
-#[cfg(test)]
 mod tests_c6_telemetry;
 
-pub use capsule_codec::decode_capsule_text;
-pub use capsule_codec::encode_capsule_text;
-pub use ebpf_stream::EbpfFrameInput;
-pub use ebpf_stream::EbpfGapWatermark;
-pub use ebpf_stream::EbpfIngestOutcome;
-pub use ebpf_stream::EbpfStreamGapReason;
-pub use ebpf_stream::EbpfStreamState;
-pub use ebpf_stream::LinuxHostObservationStream;
-pub use ebpf_stream::MAX_EBPF_GAP_WATERMARKS;
-pub use ebpf_stream::MAX_EBPF_RETAINED_PROJECTIONS;
-pub use flight_recorder::CapsuleCaptureRequest;
-pub use flight_recorder::FlightRecorder;
-pub use flight_recorder::FlightRecorderError;
-pub use flight_recorder::SCOPE_TRACE_CAPTURE_DIAGNOSTIC;
-pub use flight_recorder::SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE;
-pub use flight_recorder::make_capsule_effect;
-pub use flight_recorder::make_complete_capsule_closure;
-pub use flight_recorder::open_offline_time_travel_in_empty_root;
-pub use flight_recorder::parse_capture_scope;
-pub use grant_fence::ObserveGrant;
-pub use grant_fence::ObserveGrantFence;
-pub use grant_fence::ObserveStreamError;
-pub use metrics_handler::MetricsHandlerError;
-pub use metrics_handler::MetricsScrapeHandler;
-pub use metrics_handler::OBSERVE_METRICS_SCRAPE_SCOPE;
-pub use metrics_handler::OPENMETRICS_CONTENT_TYPE;
-pub use metrics_handler::OpenMetricsSample;
-pub use metrics_handler::OpenMetricsScrapeResponse;
-pub use metrics_handler::validate_unicast_bind_addr;
-pub use observe_stream::MAX_WATCHER_QUEUE_FRAMES;
-pub use observe_stream::OBSERVE_PROTOCOL_ALPN;
-pub use observe_stream::ObserveFrame;
-pub use observe_stream::ObserveStreamHub;
-pub use observe_stream::ObserveStreamKind;
-pub use observe_stream::PublishOutcome;
-pub use observe_stream::SCOPE_ACTOR_INSPECT;
-pub use observe_stream::SCOPE_CLUSTER_TOP;
-pub use observe_stream::SCOPE_DATASPACE_WATCH;
-pub use otlp::InMemoryOtlpSink;
-pub use otlp::MAX_OTLP_QUEUE_CAPACITY;
-pub use otlp::NonBlockingOtlpExporter;
-pub use otlp::OtlpDropAccounting;
-pub use otlp::OtlpEnqueueOutcome;
-pub use otlp::OtlpExportError;
-pub use otlp::OtlpFlushReport;
-pub use otlp::OtlpSinkPort;
-pub use otlp::OtlpSpanRecord;
-pub use otlp::UnreachableOtlpSink;
-pub use priority_revocation::HostEnforcementInput;
-pub use priority_revocation::HostRevocationEnforcementOutcome;
-pub use priority_revocation::MAX_TRACKED_REVOKED_CAPABILITIES;
-pub use priority_revocation::ObservePriorityRevocationLane;
-pub use priority_revocation::PRIORITY_REVOCATION_SLO_MS;
-pub use priority_revocation::PriorityRevocationDirective;
-pub use priority_revocation::PriorityRevocationLaneError;
-pub use priority_revocation::RevokedCapabilityRecord;
-pub use priority_revocation::SCOPE_PRIORITY_REVOCATION;
-pub use prometheus::NodeMetricsSnapshot;
-pub use prometheus::RaftRoleMetric;
-pub use prometheus::ScrapeAuthError;
-pub use prometheus::ScrapeAuthPolicy;
-pub use prometheus::ScrapeCapability;
-pub use prometheus::render_prometheus_metrics;
-pub use prometheus::render_prometheus_metrics_with_compute;
-pub use telemetry::BufferedTelemetrySink;
-pub use telemetry::StderrJsonSink;
-pub use telemetry::TelemetryEvent;
-pub use telemetry::TelemetryLevel;
-pub use telemetry::TelemetrySink;
+pub use archive::decode_capsule_text;
+pub use archive::encode_capsule_text;
+pub use blackbox::CapsuleCaptureRequest;
+pub use blackbox::FlightRecorder;
+pub use blackbox::FlightRecorderError;
+pub use blackbox::SCOPE_TRACE_CAPTURE_DIAGNOSTIC;
+pub use blackbox::SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE;
+pub use blackbox::make_capsule_effect;
+pub use blackbox::make_complete_capsule_closure;
+pub use blackbox::open_offline_time_travel_in_empty_root;
+pub use blackbox::parse_capture_scope;
+pub use endpoint::MetricsHandlerError;
+pub use endpoint::MetricsScrapeHandler;
+pub use endpoint::OBSERVE_METRICS_SCRAPE_SCOPE;
+pub use endpoint::OPENMETRICS_CONTENT_TYPE;
+pub use endpoint::OpenMetricsSample;
+pub use endpoint::OpenMetricsScrapeResponse;
+pub use endpoint::validate_unicast_bind_addr;
+pub use evict::HostEnforcementInput;
+pub use evict::HostRevocationEnforcementOutcome;
+pub use evict::MAX_TRACKED_REVOKED_CAPABILITIES;
+pub use evict::ObservePriorityRevocationLane;
+pub use evict::PRIORITY_REVOCATION_SLO_MS;
+pub use evict::PriorityRevocationDirective;
+pub use evict::PriorityRevocationLaneError;
+pub use evict::RevokedCapabilityRecord;
+pub use evict::SCOPE_PRIORITY_REVOCATION;
+pub use exposition::NodeMetricsSnapshot;
+pub use exposition::RaftRoleMetric;
+pub use exposition::ScrapeAuthError;
+pub use exposition::ScrapeAuthPolicy;
+pub use exposition::ScrapeCapability;
+pub use exposition::render_prometheus_metrics;
+pub use exposition::render_prometheus_metrics_with_compute;
+pub use feed::MAX_WATCHER_QUEUE_FRAMES;
+pub use feed::OBSERVE_PROTOCOL_ALPN;
+pub use feed::ObserveFrame;
+pub use feed::ObserveStreamHub;
+pub use feed::ObserveStreamKind;
+pub use feed::PublishOutcome;
+pub use feed::SCOPE_ACTOR_INSPECT;
+pub use feed::SCOPE_CLUSTER_TOP;
+pub use feed::SCOPE_DATASPACE_WATCH;
+pub use gate::ObserveGrant;
+pub use gate::ObserveGrantFence;
+pub use gate::ObserveStreamError;
+pub use log::BufferedTelemetrySink;
+pub use log::StderrJsonSink;
+pub use log::TelemetryEvent;
+pub use log::TelemetryLevel;
+pub use log::TelemetrySink;
+pub use sensor::EbpfFrameInput;
+pub use sensor::EbpfGapWatermark;
+pub use sensor::EbpfIngestOutcome;
+pub use sensor::EbpfStreamGapReason;
+pub use sensor::EbpfStreamState;
+pub use sensor::LinuxHostObservationStream;
+pub use sensor::MAX_EBPF_GAP_WATERMARKS;
+pub use sensor::MAX_EBPF_RETAINED_PROJECTIONS;
+pub use wire::InMemoryOtlpSink;
+pub use wire::MAX_OTLP_QUEUE_CAPACITY;
+pub use wire::NonBlockingOtlpExporter;
+pub use wire::OtlpDropAccounting;
+pub use wire::OtlpEnqueueOutcome;
+pub use wire::OtlpExportError;
+pub use wire::OtlpFlushReport;
+pub use wire::OtlpSinkPort;
+pub use wire::OtlpSpanRecord;
+pub use wire::UnreachableOtlpSink;
 
 /// Strict upper bound on rendered Prometheus exposition text (64 KiB).
 pub const MAX_PROMETHEUS_EXPOSITION_BYTES: usize = 65_536;

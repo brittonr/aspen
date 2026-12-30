@@ -1,7 +1,9 @@
 pub(crate) mod core;
+#[path = "runtime.rs"]
+pub(crate) mod engine;
 pub(crate) mod evidence;
+#[path = "workflow.rs"]
+pub(crate) mod flows;
 pub(crate) mod ops;
-pub(crate) mod runtime;
 pub(crate) mod shared;
 pub(crate) mod test;
-pub(crate) mod workflow;

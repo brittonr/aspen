@@ -113,8 +113,8 @@ struct CompareSummaryInput {
 }
 
 fn run_compare(workflow: String, left: FilePath, right: FilePath, out: Option<FilePath>) -> Outcome<()> {
-    let left_value = crate::cli::shared::io::read_preserves_file(&left)?;
-    let right_value = crate::cli::shared::io::read_preserves_file(&right)?;
+    let left_value = crate::app::shared::io::read_preserves_file(&left)?;
+    let right_value = crate::app::shared::io::read_preserves_file(&right)?;
     let comparison = molten::drift_core::compare(&molten::drift_core::ComparisonInput {
         left: molten::drift_core::artifact_summary(&workflow, &left_value)?,
         right: molten::drift_core::artifact_summary(&workflow, &right_value)?,
@@ -149,7 +149,7 @@ fn run_rerun(input: RerunInput) -> Outcome<()> {
 }
 
 fn finish_comparison(comparison: molten::drift_core::Comparison, out: Option<FilePath>) -> Outcome<()> {
-    let _ = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &comparison.value)?;
+    let _ = crate::app::shared::io::write_optional_preserves(out.as_ref(), &comparison.value)?;
     println!(
         "deterministic-drift ref={} decision={} diagnostics={}",
         comparison.receipt_ref,

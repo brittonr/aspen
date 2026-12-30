@@ -4,8 +4,8 @@
 // r[verify molten.fabric_transport.pooled_multiplexed_mesh]
 // r[verify molten.fabric_transport.bounded_concurrent_ingress]
 
-use super::child::*;
 use super::support::*;
+use super::worker::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_heartbeat() -> TestResult<()> {

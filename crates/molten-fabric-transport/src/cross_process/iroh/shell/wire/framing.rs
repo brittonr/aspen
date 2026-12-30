@@ -39,24 +39,24 @@ pub async fn connect_without_exchange(
     Ok((endpoint, connection))
 }
 
-pub(in crate::cross_process::iroh) struct NetworkFrame {
-    pub(in crate::cross_process::iroh) payload_ref: String,
-    pub(in crate::cross_process::iroh) acknowledgement_ref: String,
-    pub(in crate::cross_process::iroh) payload_bytes: u64,
+pub(in crate::cross_process::quic) struct NetworkFrame {
+    pub(in crate::cross_process::quic) payload_ref: String,
+    pub(in crate::cross_process::quic) acknowledgement_ref: String,
+    pub(in crate::cross_process::quic) payload_bytes: u64,
 }
 
-pub(in crate::cross_process::iroh) struct ClientNetworkFrame {
-    pub(in crate::cross_process::iroh) frame: NetworkFrame,
-    pub(in crate::cross_process::iroh) remote_transport_identity_ref: String,
+pub(in crate::cross_process::quic) struct ClientNetworkFrame {
+    pub(in crate::cross_process::quic) frame: NetworkFrame,
+    pub(in crate::cross_process::quic) remote_transport_identity_ref: String,
 }
 
-pub(in crate::cross_process::iroh) struct ServerNetworkFrame {
-    pub(in crate::cross_process::iroh) frame: NetworkFrame,
-    pub(in crate::cross_process::iroh) request_ref: String,
-    pub(in crate::cross_process::iroh) payload: Vec<u8>,
+pub(in crate::cross_process::quic) struct ServerNetworkFrame {
+    pub(in crate::cross_process::quic) frame: NetworkFrame,
+    pub(in crate::cross_process::quic) request_ref: String,
+    pub(in crate::cross_process::quic) payload: Vec<u8>,
 }
 
-pub(in crate::cross_process::iroh) async fn run_server_exchange<F>(
+pub(in crate::cross_process::quic) async fn run_server_exchange<F>(
     connection: &iroh::endpoint::Connection,
     session: &mut CrossProcessSessionState,
     derive_request_ref: F,
@@ -99,23 +99,23 @@ where
     })
 }
 
-pub(in crate::cross_process::iroh) struct ClientDialInput<'a> {
-    pub(in crate::cross_process::iroh) endpoint: &'a iroh::Endpoint,
-    pub(in crate::cross_process::iroh) endpoint_addr: iroh::EndpointAddr,
-    pub(in crate::cross_process::iroh) alpn: &'a [u8],
-    pub(in crate::cross_process::iroh) session: &'a mut CrossProcessSessionState,
-    pub(in crate::cross_process::iroh) generation: u64,
-    pub(in crate::cross_process::iroh) timeout: std::time::Duration,
+pub(in crate::cross_process::quic) struct ClientDialInput<'a> {
+    pub(in crate::cross_process::quic) endpoint: &'a iroh::Endpoint,
+    pub(in crate::cross_process::quic) endpoint_addr: iroh::EndpointAddr,
+    pub(in crate::cross_process::quic) alpn: &'a [u8],
+    pub(in crate::cross_process::quic) session: &'a mut CrossProcessSessionState,
+    pub(in crate::cross_process::quic) generation: u64,
+    pub(in crate::cross_process::quic) timeout: std::time::Duration,
 }
 
 /// A client connection whose handshake authenticated the admitted descriptor identity.
-pub(in crate::cross_process::iroh) struct ClientConnection {
-    pub(in crate::cross_process::iroh) connection: iroh::endpoint::Connection,
-    pub(in crate::cross_process::iroh) remote_transport_identity_ref: String,
+pub(in crate::cross_process::quic) struct ClientConnection {
+    pub(in crate::cross_process::quic) connection: iroh::endpoint::Connection,
+    pub(in crate::cross_process::quic) remote_transport_identity_ref: String,
 }
 
 /// Dial and authenticate the admitted endpoint, and record the session as established.
-pub(in crate::cross_process::iroh) async fn dial_client_connection(
+pub(in crate::cross_process::quic) async fn dial_client_connection(
     input: ClientDialInput<'_>,
 ) -> molten_node_host::error::Result<ClientConnection> {
     let ClientDialInput {
@@ -152,17 +152,17 @@ pub(in crate::cross_process::iroh) async fn dial_client_connection(
     })
 }
 
-pub(in crate::cross_process::iroh) struct ClientFrameInput<'a> {
-    pub(in crate::cross_process::iroh) connection: ClientConnection,
-    pub(in crate::cross_process::iroh) session: &'a mut CrossProcessSessionState,
-    pub(in crate::cross_process::iroh) request_ref: &'a str,
-    pub(in crate::cross_process::iroh) payload: &'a [u8],
-    pub(in crate::cross_process::iroh) generation: u64,
-    pub(in crate::cross_process::iroh) timeout: std::time::Duration,
+pub(in crate::cross_process::quic) struct ClientFrameInput<'a> {
+    pub(in crate::cross_process::quic) connection: ClientConnection,
+    pub(in crate::cross_process::quic) session: &'a mut CrossProcessSessionState,
+    pub(in crate::cross_process::quic) request_ref: &'a str,
+    pub(in crate::cross_process::quic) payload: &'a [u8],
+    pub(in crate::cross_process::quic) generation: u64,
+    pub(in crate::cross_process::quic) timeout: std::time::Duration,
 }
 
 /// Carry one frame over an established client connection and await its acknowledgement.
-pub(in crate::cross_process::iroh) async fn run_client_frame(
+pub(in crate::cross_process::quic) async fn run_client_frame(
     input: ClientFrameInput<'_>,
 ) -> molten_node_host::error::Result<ClientNetworkFrame> {
     let ClientFrameInput {

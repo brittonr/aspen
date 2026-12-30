@@ -1,10 +1,14 @@
-mod exchange;
+#[path = "validation.rs"]
+mod checks;
+#[path = "session.rs"]
+mod conn;
+#[path = "framing.rs"]
 mod framing;
-mod session;
-mod validation;
+#[path = "exchange.rs"]
+mod transfer;
 
-pub use self::exchange::*;
+pub use self::checks::*;
+pub use self::conn::*;
 pub use self::framing::*;
-pub use self::session::*;
-pub use self::validation::*;
+pub use self::transfer::*;
 use super::*;

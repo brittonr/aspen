@@ -1,19 +1,25 @@
 //! Periodic compute-offer publisher, reservation ledger, and bounded host-inspection / cgroup v2
 //! filesystem primitives for Aspen nodes.
 
-mod agent;
-mod cgroup;
-mod ledger;
-mod offer;
+#[path = "compute_agent/ledger.rs"]
+mod book;
+#[path = "compute_agent/offer.rs"]
+mod emit;
+#[path = "compute_agent/probe.rs"]
 pub(crate) mod probe;
+#[path = "compute_agent/cgroup.rs"]
+mod slice;
 #[cfg(test)]
+#[path = "compute_agent/tests.rs"]
 mod tests;
+#[path = "compute_agent/agent.rs"]
+mod worker;
 
-pub use agent::ComputeAgent;
-pub use ledger::ComputeAgentConfig;
-pub use ledger::ComputeMetricsSnapshot;
-pub use ledger::ComputeOfferPublishOutcome;
-pub use ledger::ComputeReservationLedger;
+pub use book::ComputeAgentConfig;
+pub use book::ComputeMetricsSnapshot;
+pub use book::ComputeOfferPublishOutcome;
+pub use book::ComputeReservationLedger;
+pub use worker::ComputeAgent;
 
 /// Default periodic compute offer publication cadence (2 seconds).
 pub const DEFAULT_OFFER_PUBLISH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
@@ -42,10 +48,7 @@ pub const MAX_LEDGER_RESERVATIONS: usize = molten_core::compute_capacity::MAX_IT
 /// Centralizes OS boundary operations in `molten-node-host` so `molten-compute-capacity` remains
 /// free of ambient unsorted directory reads and ambient wall-clock calls.
 pub mod host_fs {
-    pub use super::cgroup::is_valid_cgroup_leaf;
-    pub use super::cgroup::materialize_cgroup_v2;
-    pub use super::cgroup::teardown_cgroup_v2;
-    pub use super::offer::publish_compute_offer_atomic;
+    pub use super::emit::publish_compute_offer_atomic;
     pub use super::probe::is_device_node_present;
     pub use super::probe::list_dir_names_sorted;
     pub use super::probe::list_dir_names_with_prefix_sorted;
@@ -55,4 +58,7 @@ pub mod host_fs {
     pub use super::probe::read_bounded_text;
     pub use super::probe::read_hostname;
     pub use super::probe::read_symlink_basename;
+    pub use super::slice::is_valid_cgroup_leaf;
+    pub use super::slice::materialize_cgroup_v2;
+    pub use super::slice::teardown_cgroup_v2;
 }

@@ -45,12 +45,12 @@ impl<T: PartialEq> Items<T> {
 }
 
 pub(crate) fn install(args: super::command::base::Install) -> Result<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&args.dag)?;
+    let value = crate::app::shared::io::read_preserves_file(&args.dag)?;
     let installed = molten::workload::install_job_dag(&args.registry, &value)?;
     if let Some(path) = args.artifact_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &installed.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &installed.receipt_value)?;
     println!(
         "job install {} job={} artifact={} registry={}",
         installed.decision,
@@ -73,7 +73,7 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
     let request = args
         .output_request
         .as_ref()
-        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.registry.join("job-chunks"));
     let run = molten::workload::run_job_dag(&dag, &molten::workload::JobRunOptions {
@@ -85,8 +85,8 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
         output_request: request,
     })?;
     let output_text = molten::codec::to_text(&run.output_value)?;
-    super::io::write_optional_output(args.out.as_ref(), &output_text)?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &run.receipt_value)?;
+    super::fmt::write_optional_output(args.out.as_ref(), &output_text)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &run.receipt_value)?;
     eprintln!(
         "job run ok job={} request={} outputs={} stages={}",
         run.job_ref,
@@ -102,11 +102,11 @@ pub(crate) fn plan(args: super::command::base::Plan) -> Result<()> {
     let request = args
         .output_request
         .as_ref()
-        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     let plan = molten::workload::plan_job_dag(&dag, request.as_ref())?;
-    super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job plan receipt", &plan.receipt_value)?;
+    super::fmt::emit_job_analysis(&plan.value, args.out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job plan receipt", &plan.receipt_value)?;
     eprintln!("job plan ok job={} plan={} stages={}", plan.job_ref, plan.plan_ref, plan.stage_order.len());
     Ok(())
 }
@@ -116,11 +116,11 @@ pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
     let request = args
         .output_request
         .as_ref()
-        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     let profile = molten::workload::profile_job_dag(&dag, request.as_ref(), args.cache.as_deref())?;
-    super::io::emit_job_analysis(&profile.value, args.out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(
+    super::fmt::emit_job_analysis(&profile.value, args.out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
         "job profile receipt",
         &profile.receipt_value,
@@ -137,11 +137,11 @@ pub(crate) fn fusion_preview(args: super::command::base::FusionPreview) -> Resul
     let request = args
         .output_request
         .as_ref()
-        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     let fusion = molten::workload::fusion_preview_job_dag(&dag, request.as_ref())?;
-    super::io::emit_job_analysis(&fusion.value, args.out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job fusion receipt", &fusion.receipt_value)?;
+    super::fmt::emit_job_analysis(&fusion.value, args.out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job fusion receipt", &fusion.receipt_value)?;
     eprintln!(
         "job fusion-preview ok job={} fusion={} chains={}",
         fusion.job_ref,

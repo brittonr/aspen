@@ -250,4 +250,4 @@ fn authored_two_host_is_core_eligible_and_projected() {
 }
 
 #[path = "overlap.rs"]
-mod overlap;
+mod shared;

@@ -2,33 +2,39 @@
 //! serving, and strictly read-only compute capacity inspection (`molten compute offers`,
 //! `molten compute reserve`, `molten compute serve`, `molten compute top`).
 
-pub(crate) mod args;
-mod ledger;
-mod render;
-mod reserve;
-mod serve;
+#[path = "compute/ledger.rs"]
+mod book;
+#[path = "compute/reserve.rs"]
+mod claim;
+#[path = "compute/serve.rs"]
+mod daemon;
+#[path = "compute/render.rs"]
+mod format;
+#[path = "compute/args.rs"]
+pub(crate) mod input;
 #[cfg(test)]
+#[path = "compute/tests.rs"]
 mod tests;
 
-pub use self::ledger::PersistedReservation;
-pub use self::ledger::load_live_reservations_readonly;
-pub use self::render::MAX_COMPUTE_TOP_RENDER_BYTES;
-pub use self::render::render_compute_top;
-pub use self::render::render_offers_json;
-pub use self::render::render_offers_text;
-pub use self::serve::ComputeServeSummary;
+pub use self::book::PersistedReservation;
+pub use self::book::load_live_reservations_readonly;
+pub use self::daemon::ComputeServeSummary;
+pub use self::format::MAX_COMPUTE_TOP_RENDER_BYTES;
+pub use self::format::render_compute_top;
+pub use self::format::render_offers_json;
+pub use self::format::render_offers_text;
 
 /// Maximum allowed reservation lease TTL via operator CLI (24 hours).
 pub const MAX_RESERVATION_TTL_SECS: u64 = 86_400;
 /// Durable compute reservation ledger filename stored under `--state-root`.
 pub const COMPUTE_LEDGER_FILENAME: &str = "compute-reservations.json";
 
-pub(crate) fn run(command: args::ComputeCommand) -> molten::failures::Result<()> {
+pub(crate) fn run(command: input::ComputeCommand) -> molten::failures::Result<()> {
     match command {
-        args::ComputeCommand::Offers(args) => run_offers(&args),
-        args::ComputeCommand::Reserve(args) => self::reserve::run_reserve(&args),
-        args::ComputeCommand::Serve(args) => serve::run_serve(&args),
-        args::ComputeCommand::Top(args) => run_top(&args),
+        input::ComputeCommand::Offers(args) => run_offers(&args),
+        input::ComputeCommand::Reserve(args) => self::claim::run_reserve(&args),
+        input::ComputeCommand::Serve(args) => daemon::run_serve(&args),
+        input::ComputeCommand::Top(args) => run_top(&args),
     }
 }
 
@@ -52,10 +58,10 @@ pub fn probe_live_host_readonly(
     probe.probe_now().map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))
 }
 
-fn run_offers(args: &self::args::ComputeOffersArgs) -> molten::failures::Result<()> {
+fn run_offers(args: &self::input::ComputeOffersArgs) -> molten::failures::Result<()> {
     let probed = probe_live_host_readonly(args.host_id.as_deref(), args.authority_id.as_deref())?;
     match args.format {
-        self::args::ComputeOffersFormat::FleetGres => {
+        self::input::ComputeOffersFormat::FleetGres => {
             let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
             let rendered = molten::compute_capacity::to_fleet_gres_offer_json(
                 &probed.inventory,
@@ -65,7 +71,7 @@ fn run_offers(args: &self::args::ComputeOffersArgs) -> molten::failures::Result<
             )?;
             println!("{rendered}");
         }
-        self::args::ComputeOffersFormat::Default => {
+        self::input::ComputeOffersFormat::Default => {
             if args.json {
                 println!("{}", render_offers_json(&probed)?);
             } else {
@@ -76,7 +82,7 @@ fn run_offers(args: &self::args::ComputeOffersArgs) -> molten::failures::Result<
     Ok(())
 }
 
-fn run_top(args: &self::args::ComputeTopArgs) -> molten::failures::Result<()> {
+fn run_top(args: &self::input::ComputeTopArgs) -> molten::failures::Result<()> {
     if let Some(root) = args.state_root.as_deref()
         && !root.is_dir()
     {

@@ -1,8 +1,14 @@
+#[path = "command/authority.rs"]
 pub(crate) mod authority;
+#[path = "command/base.rs"]
 pub(crate) mod base;
+#[path = "command/control.rs"]
 pub(crate) mod control;
+#[path = "command/health.rs"]
 pub(crate) mod health;
+#[path = "command/iroh.rs"]
 pub(crate) mod iroh;
+#[path = "command/live.rs"]
 pub(crate) mod live;
 
 #[derive(Debug, clap::Subcommand)]

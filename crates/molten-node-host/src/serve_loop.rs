@@ -5,23 +5,27 @@
 //! `--max-ticks` exhaustion; [`ServeLoopMode::MaxTicks`] is retained strictly for deterministic
 //! tests and backwards compatibility.
 
-mod controller;
-mod shutdown;
-mod wal;
+#[path = "serve_loop/controller.rs"]
+mod driver;
+#[path = "serve_loop/shutdown.rs"]
+mod halt;
+#[path = "serve_loop/wal.rs"]
+mod journal;
 
 #[cfg(test)]
+#[path = "serve_loop/tests.rs"]
 mod tests;
 
-pub use controller::ServeExitReason;
-pub use controller::ServeLoopConfig;
-pub use controller::ServeLoopController;
-pub use controller::ServeLoopSummary;
-pub use controller::ServeTickOutcome;
-pub use shutdown::ServeLoopMode;
-pub use shutdown::ShutdownHandle;
-pub use shutdown::ShutdownSignal;
-pub use wal::WalRecoveryStatus;
-pub use wal::verify_state_root_wal;
+pub use driver::ServeExitReason;
+pub use driver::ServeLoopConfig;
+pub use driver::ServeLoopController;
+pub use driver::ServeLoopSummary;
+pub use driver::ServeTickOutcome;
+pub use halt::ServeLoopMode;
+pub use halt::ShutdownHandle;
+pub use halt::ShutdownSignal;
+pub use journal::WalRecoveryStatus;
+pub use journal::verify_state_root_wal;
 
 /// Maximum WAL size scanned during startup verification (16 MiB).
 pub const MAX_WAL_VERIFY_BYTES: u64 = crate::node_state::MAX_NODE_STATE_FILE_BYTES;

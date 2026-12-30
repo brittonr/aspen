@@ -1,16 +1,16 @@
 use molten::compute_capacity::ComputeBackendPort as _;
 
-pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::failures::Result<()> {
+pub(super) fn run_reserve(args: &super::input::ComputeReserveArgs) -> molten::failures::Result<()> {
     if args.ttl_secs == 0 || args.ttl_secs > super::MAX_RESERVATION_TTL_SECS {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "reserve --ttl-secs must be within 1..={}",
             super::MAX_RESERVATION_TTL_SECS
         )));
     }
-    super::args::validate_cli_id(&args.view, "--view")?;
-    super::args::validate_cli_id(&args.consumer, "--consumer")?;
+    super::input::validate_cli_id(&args.view, "--view")?;
+    super::input::validate_cli_id(&args.consumer, "--consumer")?;
     if let Some(op) = args.operation_id.as_deref() {
-        super::args::validate_cli_id(op, "--operation-id")?;
+        super::input::validate_cli_id(op, "--operation-id")?;
     }
 
     let probed = super::probe_live_host_readonly(args.host_id.as_deref(), None)?;
@@ -50,9 +50,9 @@ pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::fai
         .checked_add(args.ttl_secs)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("reservation valid_until timestamp overflow"))?;
     let operation_id = args.operation_id.clone().unwrap_or_else(|| format!("op-{}-{}", args.consumer, now_epoch));
-    super::args::validate_cli_id(&operation_id, "operation_id")?;
+    super::input::validate_cli_id(&operation_id, "operation_id")?;
     let allocation_id = format!("alloc-{operation_id}");
-    super::args::validate_cli_id(&allocation_id, "allocation_id")?;
+    super::input::validate_cli_id(&allocation_id, "allocation_id")?;
 
     let mut authority_ids = Vec::with_capacity(claims.len());
     for claim in &claims {
@@ -93,7 +93,7 @@ pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::fai
     // Load durable active reservations from --state-root (reaping expired leases first) so
     // repeated CLI invocations enforce cross-invocation exclusion and capacity ceilings.
     let mut existing_live = if let Some(state_root) = args.state_root.as_deref() {
-        super::ledger::load_live_reservations_readonly(state_root, now_epoch)?
+        super::book::load_live_reservations_readonly(state_root, now_epoch)?
     } else {
         Vec::new()
     };
@@ -105,7 +105,7 @@ pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::fai
         if prior.host_id != probed.offer.host_id {
             continue;
         }
-        let prior_alloc = super::ledger::persisted_to_allocation(prior, &probed);
+        let prior_alloc = super::book::persisted_to_allocation(prior, &probed);
         actuator.activate(&prior_alloc).map_err(|issue| {
             molten::failures::Failure::invalid_harness(format!(
                 "failed to replay active reservation {}: {}",
@@ -141,7 +141,7 @@ pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::fai
                     "compute reservation ledger reached maximum capacity",
                 ));
             }
-            existing_live.push(super::ledger::PersistedReservation {
+            existing_live.push(super::book::PersistedReservation {
                 allocation_id: allocation_id.clone(),
                 host_id: probed.offer.host_id.clone(),
                 view_id: view.id.clone(),
@@ -151,14 +151,14 @@ pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::fai
                 backend_ref: evidence.backend_ref.clone(),
                 claims: claims
                     .iter()
-                    .map(|c| super::ledger::PersistedClaim {
+                    .map(|c| super::book::PersistedClaim {
                         pool_id: c.pool_id.clone(),
                         quantity: c.quantity,
                     })
                     .collect(),
             });
         }
-        super::ledger::persist_live_reservations(state_root, existing_live)?;
+        super::book::persist_live_reservations(state_root, existing_live)?;
     }
 
     if args.json {
@@ -223,7 +223,7 @@ pub(super) fn parse_pool_claims(
                 "invalid empty pool id or zero quantity in '{spec}'"
             )));
         }
-        super::args::validate_cli_id(pool_id, "pool_id")?;
+        super::input::validate_cli_id(pool_id, "pool_id")?;
         if !seen.insert(pool_id.to_string()) {
             return Err(molten::failures::Failure::invalid_harness(format!("duplicate --pool claim for {pool_id}")));
         }

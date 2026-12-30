@@ -7,7 +7,7 @@ const SAMPLE_HEX: &str = "000000000000000000000000000000000000000000000000000000
 const SAMPLE_REF: &str = "blake3:0000000000000000000000000000000000000000000000000000000000000000";
 
 pub(super) fn build_surface_contracts()
--> molten::failures::Result<std::collections::BTreeMap<String, super::schema::SurfaceContract>> {
+-> molten::failures::Result<std::collections::BTreeMap<String, super::model::SurfaceContract>> {
     let mut surfaces = std::collections::BTreeMap::new();
     surfaces.insert(String::from("rising-tide"), build_rising_tide_surface()?);
     surfaces.insert(String::from("mantle-coord"), build_mantle_coord_surface()?);
@@ -21,11 +21,11 @@ fn json_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
     trust_boundary: &str,
-) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
-    Ok(super::schema::EnvelopeSchemaSpec {
+) -> molten::failures::Result<super::model::EnvelopeSchemaSpec> {
+    Ok(super::model::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
-        format: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
-        required_fields: super::schema::derive_serialized_object_keys(sample)?,
+        format: String::from(super::model::CURRENT_JSON_ENVELOPE_ENCODING),
+        required_fields: super::model::derive_serialized_object_keys(sample)?,
         trust_boundary: String::from(trust_boundary),
     })
 }
@@ -34,11 +34,11 @@ fn kamacite_v2_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
     trust_boundary: &str,
-) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
-    Ok(super::schema::EnvelopeSchemaSpec {
+) -> molten::failures::Result<super::model::EnvelopeSchemaSpec> {
+    Ok(super::model::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
-        format: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        required_fields: super::schema::derive_serialized_object_keys(sample)?,
+        format: String::from(super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        required_fields: super::model::derive_serialized_object_keys(sample)?,
         trust_boundary: String::from(trust_boundary),
     })
 }
@@ -46,7 +46,7 @@ fn kamacite_v2_env_schema<T: serde::Serialize>(
 fn preserves_record_schema(
     value: &preserves::IOValue,
     trust_boundary: &str,
-) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
+) -> molten::failures::Result<super::model::EnvelopeSchemaSpec> {
     if !value.is_record() {
         return Err(molten::failures::Failure::invalid_harness(
             "fabric-time contract sample must be a Preserves record",
@@ -66,15 +66,15 @@ fn preserves_record_schema(
             }
         }
     }
-    Ok(super::schema::EnvelopeSchemaSpec {
+    Ok(super::model::EnvelopeSchemaSpec {
         schema_id,
-        format: String::from(super::schema::CURRENT_PRESERVES_TEXT_ENCODING),
+        format: String::from(super::model::CURRENT_PRESERVES_TEXT_ENCODING),
         required_fields: fields.into_iter().collect(),
         trust_boundary: String::from(trust_boundary),
     })
 }
 
-fn build_rising_tide_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+fn build_rising_tide_surface() -> molten::failures::Result<super::model::SurfaceContract> {
     let receipt = molten::rising_tide::RisingTideReceipt {
         schema: String::from(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
         repo: String::from("Aspen"),
@@ -194,7 +194,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<super::schema::Surfac
         )?,
     );
 
-    Ok(super::schema::SurfaceContract {
+    Ok(super::model::SurfaceContract {
         cli_roots: vec![String::from("molten rising-tide")],
         subcommands: vec![
             String::from("emit"),
@@ -203,7 +203,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<super::schema::Surfac
             String::from("schedule-due"),
             String::from("schedule-set"),
         ],
-        envelope_encoding: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "rising-tide receipts persist as canonical kamacite-preserves-packed-canonical-v2 vein_envelope \
              records (.preserves); schedules, matrix/verdict stdout projections, and hardware break-glass records \
@@ -213,7 +213,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<super::schema::Surfac
     })
 }
 
-fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+fn build_mantle_coord_surface() -> molten::failures::Result<super::model::SurfaceContract> {
     let lease = molten::mantle_coord::MantleGcLease {
         schema: String::from(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA),
         lease_id: String::from("sample"),
@@ -244,8 +244,8 @@ fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::Surfa
         active_lease_ids: Vec::new(),
         non_claims: Vec::new(),
     };
-    let host_fence = crate::cli_mantle_coord::args::HostGcFenceState {
-        schema: String::from(crate::cli_mantle_coord::args::HOST_GC_FENCE_SCHEMA),
+    let host_fence = crate::cli_mantle_coord::input::HostGcFenceState {
+        schema: String::from(crate::cli_mantle_coord::input::HOST_GC_FENCE_SCHEMA),
         host: String::from("sample"),
         generation_fence: 1,
         last_plan_digest_blake3: String::from(SAMPLE_HEX),
@@ -286,7 +286,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::Surfa
     schemas.insert(
         String::from("gc_host_fence"),
         kamacite_v2_env_schema(
-            crate::cli_mantle_coord::args::HOST_GC_FENCE_SCHEMA,
+            crate::cli_mantle_coord::input::HOST_GC_FENCE_SCHEMA,
             &host_fence,
             "monotonic-generation-fence",
         )?,
@@ -308,7 +308,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::Surfa
         )?,
     );
 
-    Ok(super::schema::SurfaceContract {
+    Ok(super::model::SurfaceContract {
         cli_roots: vec![String::from("molten mantle-coord")],
         subcommands: vec![
             String::from("gc-plan-check"),
@@ -316,7 +316,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::Surfa
             String::from("replay-list"),
             String::from("replay-record"),
         ],
-        envelope_encoding: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "Persisted mantle-coord GC leases, host fences, GC decision receipts, and Flake-Replay entries use \
              canonical kamacite-preserves-packed-canonical-v2 vein_envelope records (.preserves); --json stdout is a \
@@ -326,7 +326,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::Surfa
     })
 }
 
-fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+fn build_source_gate_trust_surface() -> molten::failures::Result<super::model::SurfaceContract> {
     let mantle_trust = molten::daemon_core::MantleTrust {
         schema: String::from(molten::daemon_core::MANTLE_TRUST_SCHEMA),
         host: String::from("sample"),
@@ -349,9 +349,9 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::
     };
 
     let mut schemas = std::collections::BTreeMap::new();
-    schemas.insert(String::from("source_gate_trust_v2"), super::schema::EnvelopeSchemaSpec {
+    schemas.insert(String::from("source_gate_trust_v2"), super::model::EnvelopeSchemaSpec {
         schema_id: String::from(molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
-        format: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        format: String::from(super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         required_fields: vec![
             String::from("claimed_signer_pubkey"),
             String::from("fleet_tcb_ca_dir"),
@@ -376,7 +376,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::
         json_env_schema(molten::daemon_core::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA, &pubkeys, "pinned-tcb-trust-root")?,
     );
 
-    Ok(super::schema::SurfaceContract {
+    Ok(super::model::SurfaceContract {
         cli_roots: vec![
             String::from("aspen node seal-mantle-trust"),
             String::from("aspen verify attestation"),
@@ -389,7 +389,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::
             String::from("verify-attestation"),
             String::from("verify-mantle-trust"),
         ],
-        envelope_encoding: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::model::CURRENT_JSON_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 aspen.source-gate-trust.v2 \
              envelopes alongside legacy-json-v1 source-gate-trust.json for node daemon compatibility; node daemon \
@@ -400,7 +400,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::
     })
 }
 
-fn build_fabric_time_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+fn build_fabric_time_surface() -> molten::failures::Result<super::model::SurfaceContract> {
     let run = molten::fabric_time::run_executable(molten::fabric_time::Selection::DeterministicSimulation)?;
     let mut schemas = std::collections::BTreeMap::new();
     schemas.insert(
@@ -415,10 +415,10 @@ fn build_fabric_time_surface() -> molten::failures::Result<super::schema::Surfac
         schemas.insert(String::from("event"), preserves_record_schema(&sample_event.value, "causal-time-event")?);
     }
 
-    Ok(super::schema::SurfaceContract {
+    Ok(super::model::SurfaceContract {
         cli_roots: vec![String::from("molten fabric-time")],
         subcommands: vec![String::from("run-fixture"), String::from("show")],
-        envelope_encoding: String::from(super::schema::CURRENT_PRESERVES_TEXT_ENCODING),
+        envelope_encoding: String::from(super::model::CURRENT_PRESERVES_TEXT_ENCODING),
         non_claims: vec![String::from(
             "Currently emits preserves-text-v1 records; Kamacite tasks t1 and t2 will migrate fabric-time \
              records onto kamacite-preserves-packed-canonical-v2 envelopes",
@@ -427,7 +427,7 @@ fn build_fabric_time_surface() -> molten::failures::Result<super::schema::Surfac
     })
 }
 
-fn build_node_runtime_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+fn build_node_runtime_surface() -> molten::failures::Result<super::model::SurfaceContract> {
     let dev_startup = crate::cli_dev::receipts::DevClusterStartupReceipt {
         schema: String::from(molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA),
         trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
@@ -478,8 +478,8 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
         anchor_ref: String::from(SAMPLE_REF),
         stopped_nodes: Vec::new(),
     };
-    let topo_init = crate::cli_cluster::ops::topology::ClusterTopologyInitReceipt {
-        schema: String::from(crate::cli_cluster::ops::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
+    let topo_init = crate::cli_cluster::ops::graph::ClusterTopologyInitReceipt {
+        schema: String::from(crate::cli_cluster::ops::graph::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
         cluster_id: String::from("sample"),
         config_epoch: 1,
         algorithm_profile: String::from("raft"),
@@ -489,8 +489,8 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
         initialized_nodes: Vec::new(),
         authority_fabricated: false,
     };
-    let learner_join = crate::cli_cluster::ops::bound_join::LearnerOnboardingReceipt {
-        schema: String::from(crate::cli_cluster::ops::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA),
+    let learner_join = crate::cli_cluster::ops::enroll::LearnerOnboardingReceipt {
+        schema: String::from(crate::cli_cluster::ops::enroll::LEARNER_ONBOARDING_RECEIPT_SCHEMA),
         token_id: String::from("sample"),
         audience: String::from("sample"),
         target_endpoint: String::from("127.0.0.1:7400"),
@@ -548,7 +548,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
     schemas.insert(
         String::from("cluster_topology_init_receipt"),
         json_env_schema(
-            crate::cli_cluster::ops::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA,
+            crate::cli_cluster::ops::graph::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA,
             &topo_init,
             "bounded-nickel-topology-init",
         )?,
@@ -556,7 +556,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
     schemas.insert(
         String::from("cluster_learner_onboarding_receipt"),
         json_env_schema(
-            crate::cli_cluster::ops::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA,
+            crate::cli_cluster::ops::enroll::LEARNER_ONBOARDING_RECEIPT_SCHEMA,
             &learner_join,
             "single-use-durable-nonce-learner-join",
         )?,
@@ -566,7 +566,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
         json_env_schema("aspen.readonly-node-status.v1", &readonly_status, "read-only-node-state-view")?,
     );
 
-    Ok(super::schema::SurfaceContract {
+    Ok(super::model::SurfaceContract {
         cli_roots: vec![
             String::from("aspen cluster"),
             String::from("aspen dev"),
@@ -586,7 +586,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<super::schema::Surfa
             String::from("status"),
             String::from("up"),
         ],
-        envelope_encoding: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::model::CURRENT_JSON_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "Dev receipts are strictly non-production and never satisfy ProductionTrustAnchor admission",
         )],

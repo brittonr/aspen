@@ -110,7 +110,7 @@ impl super::provider::MeshMembershipProvider {
         }
 
         let member_ids: Vec<String> = next_view.members.iter().map(|m| m.node_id.clone()).collect();
-        let epoch_digest_ref = super::auth::canonical_epoch_digest(&super::auth::EpochDigestInput {
+        let epoch_digest_ref = super::keyring::canonical_epoch_digest(&super::keyring::EpochDigestInput {
             membership_epoch: proof.membership_epoch,
             placement_epoch: proof.placement_epoch,
             raft_term: proof.raft_term,
@@ -210,8 +210,8 @@ pub(super) fn validate_commit_proof(
             reason: "raft_term, raft_log_index, and fencing_token must all be positive".to_owned(),
         });
     }
-    if !super::auth::is_valid_blake3_ref(&proof.raft_commit_receipt_ref)
-        || !super::auth::is_valid_blake3_ref(&proof.proposal_digest_ref)
+    if !super::keyring::is_valid_blake3_ref(&proof.raft_commit_receipt_ref)
+        || !super::keyring::is_valid_blake3_ref(&proof.proposal_digest_ref)
     {
         return Err(super::types::LiveMeshError::InvalidCommitProof {
             reason: "raft_commit_receipt_ref and proposal_digest_ref must be valid blake3 digests".to_owned(),

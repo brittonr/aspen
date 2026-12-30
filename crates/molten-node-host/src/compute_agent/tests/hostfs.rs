@@ -148,7 +148,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
     // Publisher starting at seq 0 must skip seq 0 and seq 1 without unlinking either, then
     // succeed on seq 2.
     let mut seq = 0_u64;
-    let written = super::super::offer::publish_compute_offer_atomic_with_seq(&offer_path, payload, || {
+    let written = super::super::emit::publish_compute_offer_atomic_with_seq(&offer_path, payload, || {
         let current = seq;
         seq = seq.saturating_add(1);
         current
@@ -174,7 +174,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
         std::fs::write(&path, format!("KEEP-{idx}")).expect("write collider");
     }
     let mut exhaust_seq = 0_u64;
-    let res = super::super::offer::publish_compute_offer_atomic_with_seq(&exhaust_offer, payload, || {
+    let res = super::super::emit::publish_compute_offer_atomic_with_seq(&exhaust_offer, payload, || {
         let current = exhaust_seq;
         exhaust_seq = exhaust_seq.saturating_add(1);
         current

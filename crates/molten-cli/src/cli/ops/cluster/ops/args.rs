@@ -93,7 +93,7 @@ pub(crate) struct Init {
     #[arg(long = "node")]
     pub(crate) nodes: Vec<String>,
     /// Maximum byte ceiling enforced when loading `<topology.ncl>`.
-    #[arg(long, default_value_t = super::topology::parser::MAX_CLUSTER_TOPOLOGY_BYTES)]
+    #[arg(long, default_value_t = super::graph::syntax::MAX_CLUSTER_TOPOLOGY_BYTES)]
     pub(crate) max_topology_bytes: u64,
     #[arg(long)]
     pub(crate) json: bool,

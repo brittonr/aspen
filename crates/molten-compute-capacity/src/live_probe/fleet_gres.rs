@@ -5,14 +5,18 @@
 //! `#[serde(deny_unknown_fields)]` `ComputeOfferV1` parsers in `kiln-adapter-herdr` and
 //! `kiln-adapter-lattice`.
 
-mod project;
-mod topology;
+#[path = "fleet_gres/topology.rs"]
+mod graph;
+#[path = "fleet_gres/project.rs"]
+mod render;
+#[path = "fleet_gres/types.rs"]
 mod types;
+#[path = "fleet_gres/wire.rs"]
 mod wire;
 
-pub use project::project_fleet_gres_offer;
-pub use project::to_fleet_gres_offer_json;
-pub use topology::compute_topology_digest;
+pub use graph::compute_topology_digest;
+pub use render::project_fleet_gres_offer;
+pub use render::to_fleet_gres_offer_json;
 pub use types::FleetAcceleratorGresDescriptor;
 pub use types::FleetAcceleratorKind;
 pub use types::FleetComputeOfferV1;

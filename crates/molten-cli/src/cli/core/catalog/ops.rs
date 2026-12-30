@@ -31,7 +31,7 @@ fn list(command: Command) -> Outcome<()> {
         kind,
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     eprintln!("catalog list items={} result={}", result.items.len(), result.result_ref);
     Ok(())
@@ -56,13 +56,13 @@ fn view(command: Command) -> Outcome<()> {
         redacted: redaction_enabled,
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
 }
 
-fn search(args: super::command::SearchArgs) -> Outcome<()> {
-    let super::command::SearchArgs {
+fn search(args: super::def::SearchArgs) -> Outcome<()> {
+    let super::def::SearchArgs {
         registry,
         ledger,
         artifact_kind,
@@ -110,7 +110,7 @@ fn search(args: super::command::SearchArgs) -> Outcome<()> {
         filters,
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     eprintln!("catalog search items={} result={}", result.items.len(), result.result_ref);
     Ok(())
@@ -133,7 +133,7 @@ fn deps(command: Command) -> Outcome<()> {
         transitive,
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
 }
@@ -155,7 +155,7 @@ fn dependents(command: Command) -> Outcome<()> {
         transitive,
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
 }
@@ -178,7 +178,7 @@ fn short_id(command: Command) -> Outcome<()> {
             min_length,
             visibility: catalog_visibility(hidden_refs),
         })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &resolution.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &resolution.receipt_value)?;
     println!("{}", molten::codec::to_text(&resolution.value)?);
     if let Some(full_ref) = resolution.full_ref.as_ref() {
         eprintln!("catalog short-id {} -> {}", resolution.prefix, full_ref);
@@ -200,7 +200,7 @@ fn chunks(command: Command) -> Outcome<()> {
     let result = molten::inventory::chunk_store(&chunks, &molten::inventory::ChunkStoreInput {
         visibility: catalog_visibility(hidden_refs),
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     eprintln!("catalog chunks items={} result={}", result.items.len(), result.result_ref);
     Ok(())
@@ -218,21 +218,21 @@ fn mcp_call(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("mcp-call"));
     };
-    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
+    let request_value = crate::app::shared::io::read_preserves_file(&request)?;
     let call =
         molten::inventory_api::call_with_chunk_store(&registry, ledger.as_deref(), chunks.as_deref(), &request_value)?;
     if let Some(path) = out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&call.response_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&call.response_value)?)?;
     } else {
         println!("{}", molten::codec::to_text(&call.response_value)?);
     }
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog MCP receipt", &call.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog MCP receipt", &call.receipt_value)?;
     eprintln!("catalog MCP call decision={} response={}", call.decision, call.response_ref);
     Ok(())
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
+    let value = crate::app::shared::io::read_preserves_file(&artifact)?;
     match molten::inventory::summary(&value) {
         Ok(summary) => println!("{summary}"),
         Err(_) => println!("{}", molten::inventory_api::summary(&value)?),

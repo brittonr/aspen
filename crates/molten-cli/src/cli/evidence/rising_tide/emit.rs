@@ -1,9 +1,9 @@
 //! Signed provenance receipt emission and Ed25519 signing-key management.
 
-pub(super) fn run_emit(args: super::args::EmitArgs) -> molten::failures::Result<()> {
+pub(super) fn run_emit(args: super::input::EmitArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
-    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::args::RECEIPTS_SUBDIR)?;
-    let key_path = args.signing_key.unwrap_or_else(|| args.state_root.join(super::args::DEFAULT_SIGNING_KEY_FILE));
+    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::input::RECEIPTS_SUBDIR)?;
+    let key_path = args.signing_key.unwrap_or_else(|| args.state_root.join(super::input::DEFAULT_SIGNING_KEY_FILE));
     let signing_key = load_or_create_signing_key(&key_path)?;
     let recorded_at_unix_secs = match args.recorded_at_unix {
         Some(ts) => ts,
@@ -43,7 +43,7 @@ pub(super) fn run_emit(args: super::args::EmitArgs) -> molten::failures::Result<
     let receipt_path = receipts_path.join(format!("{receipt_blake3}.preserves"));
     super::io::write_atomic(&receipt_path, envelope.canonical_bytes())?;
 
-    let output = super::args::EmitOutput {
+    let output = super::input::EmitOutput {
         receipt_blake3,
         envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
         envelope_digest_blake3,
@@ -63,9 +63,9 @@ pub(super) fn run_emit(args: super::args::EmitArgs) -> molten::failures::Result<
 fn read_existing_signing_key(path: &std::path::Path) -> molten::failures::Result<ed25519_dalek::SigningKey> {
     let file = super::io::open_regular_nofollow_readonly(path, "signing_key")?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, super::args::MAX_SIGNING_KEY_BYTES + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, super::input::MAX_SIGNING_KEY_BYTES + 1), &mut bytes)
         .map_err(molten::failures::Failure::from)?;
-    if bytes.len() as u64 > super::args::MAX_SIGNING_KEY_BYTES {
+    if bytes.len() as u64 > super::input::MAX_SIGNING_KEY_BYTES {
         return Err(super::io::invalid("signing key file exceeds maximum expected size"));
     }
     let seed = molten::daemon_core::parse_ed25519_seed(&bytes)?;

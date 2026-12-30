@@ -1,7 +1,11 @@
 pub(crate) mod artifact;
-pub(crate) mod cache;
-pub(crate) mod catalog;
 pub(crate) mod chunk;
-pub(crate) mod schema;
+#[path = "core/transcript.rs"]
+pub(crate) mod history;
+#[path = "core/catalog.rs"]
+pub(crate) mod index;
+#[path = "core/cache.rs"]
+pub(crate) mod memo;
 pub(crate) mod storage;
-pub(crate) mod transcript;
+#[path = "core/schema.rs"]
+pub(crate) mod types;

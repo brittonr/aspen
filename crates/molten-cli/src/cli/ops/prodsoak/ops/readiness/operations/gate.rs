@@ -1,7 +1,7 @@
 pub(in super::super) fn release_candidate_gate(
-    args: super::super::super::super::command::ops::ReleaseCandidateGateArgs,
+    args: super::super::super::super::def::ops::ReleaseCandidateGateArgs,
 ) -> super::super::super::Outcome<super::super::Emission> {
-    let super::super::super::super::command::ops::ReleaseCandidateGateArgs {
+    let super::super::super::super::def::ops::ReleaseCandidateGateArgs {
         decision,
         candidate,
         source_ref,

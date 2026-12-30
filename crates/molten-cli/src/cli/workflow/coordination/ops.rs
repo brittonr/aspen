@@ -63,7 +63,7 @@ fn manifest(command: Command) -> Outcome<()> {
     )?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    crate::cli::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
+    crate::app::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
     Ok(())
 }
 
@@ -99,18 +99,18 @@ fn request(command: Command) -> Outcome<()> {
     })?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    crate::cli::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
+    crate::app::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
     Ok(())
 }
 
 fn run_fixture(out: FilePath) -> Outcome<()> {
     let run = molten::orchestration::run_coordination_fixture()?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("report.preserves"),
-        &crate::cli::shared::io::packed_text(&run.report_value)?,
+        &crate::app::shared::io::packed_text(&run.report_value)?,
     )?;
-    crate::cli::shared::io::write_indexed_packed_values(&out, "evidence", &run.evidence_values)?;
+    crate::app::shared::io::write_indexed_packed_values(&out, "evidence", &run.evidence_values)?;
     println!(
         "coordination fixture decision={} manifest={} state={} receipts={} assertions={} out={}",
         run.decision,
@@ -143,12 +143,12 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
     let manifest_ref = runtime.manifest.manifest_ref.clone();
     let mut decision = "pass";
     let mut evidence_values =
-        super::bounded::BoundedItems::new(COORDINATION_CLI_BATCH_EVIDENCE_LIMIT, "coordination apply evidence");
+        super::limit::BoundedItems::new(COORDINATION_CLI_BATCH_EVIDENCE_LIMIT, "coordination apply evidence");
     evidence_values.push(manifest_value)?;
     let mut receipt_refs =
-        super::bounded::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply receipts");
+        super::limit::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply receipts");
     let mut assertion_refs =
-        super::bounded::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply assertions");
+        super::limit::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply assertions");
     for request in requests {
         let request_value = super::io::read_preserves_file(&request)?;
         let result = molten::orchestration::apply_coordination_request(&mut runtime, &request_value)?;
@@ -180,11 +180,11 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             evidence_refs: &evidence_refs,
         })?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &out.join("report.preserves"),
-        &crate::cli::shared::io::packed_text(&report_value)?,
+        &crate::app::shared::io::packed_text(&report_value)?,
     )?;
-    crate::cli::shared::io::write_indexed_packed_values(&out, "evidence", &evidence_values)?;
+    crate::app::shared::io::write_indexed_packed_values(&out, "evidence", &evidence_values)?;
     println!(
         "coordination apply decision={} manifest={} state={} receipts={} assertions={} evidence={} out={}",
         decision,

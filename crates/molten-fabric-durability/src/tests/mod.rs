@@ -3,11 +3,14 @@ use super::*;
 mod faults;
 mod live;
 #[cfg(test)]
-mod publication;
+#[path = "retirement.rs"]
+mod reclaim;
 #[cfg(test)]
-mod restore;
+#[path = "restore.rs"]
+mod recovery;
 #[cfg(test)]
-mod retirement;
+#[path = "publication.rs"]
+mod staging;
 
 pub use self::faults::FaultDisk;
 pub use self::live::descriptor;

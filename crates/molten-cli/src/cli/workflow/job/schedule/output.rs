@@ -105,17 +105,17 @@ fn write_outputs(
     receipt_value: &preserves::IOValue,
 ) -> molten::failures::Result<()> {
     std::fs::create_dir_all(input.input.out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &input.input.out.join("schedule-receipt.preserves"),
         &molten::codec::to_text(receipt_value)?,
     )?;
     let coordination_out = input.input.out.join("coordination");
     std::fs::create_dir_all(&coordination_out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &coordination_out.join("manifest.preserves"),
-        &crate::cli::shared::io::packed_text(&evidence_values[0])?,
+        &crate::app::shared::io::packed_text(&evidence_values[0])?,
     )?;
-    crate::cli::shared::io::write_file(
+    crate::app::shared::io::write_file(
         &coordination_out.join("report.preserves"),
         &molten::codec::to_text(report_value)?,
     )?;
@@ -123,7 +123,7 @@ fn write_outputs(
         .iter()
         .map(molten::codec::iovalue_from_packed)
         .collect::<molten::failures::Result<Vec<_>>>()?;
-    crate::cli_job::io::write_indexed_values(&coordination_out, "evidence", &evidence_values)?;
+    crate::cli_job::fmt::write_indexed_values(&coordination_out, "evidence", &evidence_values)?;
     write_optional_receipts(input, &coordination_out)
 }
 
@@ -132,39 +132,39 @@ fn write_optional_receipts(
     coordination_out: &std::path::Path,
 ) -> molten::failures::Result<()> {
     if let Some(result) = input.enqueue {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &coordination_out.join("enqueue-receipt.preserves"),
-            &crate::cli::shared::io::packed_text(&result.receipt.value)?,
+            &crate::app::shared::io::packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.enqueue_duplicate {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &coordination_out.join("enqueue-duplicate-receipt.preserves"),
-            &crate::cli::shared::io::packed_text(&result.receipt.value)?,
+            &crate::app::shared::io::packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.dequeue {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &coordination_out.join("dequeue-receipt.preserves"),
-            &crate::cli::shared::io::packed_text(&result.receipt.value)?,
+            &crate::app::shared::io::packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.lease {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &coordination_out.join("lease-receipt.preserves"),
-            &crate::cli::shared::io::packed_text(&result.receipt.value)?,
+            &crate::app::shared::io::packed_text(&result.receipt.value)?,
         )?;
         if let Some(token) = &result.token {
-            crate::cli::shared::io::write_file(
+            crate::app::shared::io::write_file(
                 &coordination_out.join("fencing-token.preserves"),
-                &crate::cli::shared::io::packed_text(&token.value)?,
+                &crate::app::shared::io::packed_text(&token.value)?,
             )?;
         }
     }
     if let Some(result) = input.release {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &coordination_out.join("release-receipt.preserves"),
-            &crate::cli::shared::io::packed_text(&result.receipt.value)?,
+            &crate::app::shared::io::packed_text(&result.receipt.value)?,
         )?;
     }
     Ok(())

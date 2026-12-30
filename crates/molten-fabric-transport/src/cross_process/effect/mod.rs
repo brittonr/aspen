@@ -1,7 +1,8 @@
+#[path = "stream.rs"]
+mod channel;
 mod port;
-mod stream;
 
+pub use self::channel::*;
 pub use self::port::*;
-pub use self::stream::*;
 use super::exports::*;
 use crate::*;

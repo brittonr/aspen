@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod admission;
 #[cfg(test)]
-mod direct;
+#[path = "tests/direct.rs"]
+mod cases;
 mod fixtures;
 mod helpers;
 #[cfg(test)]
@@ -13,42 +14,7 @@ use preserves::ValueImpl;
 
 #[cfg(test)]
 use self::admission::*;
-#[cfg(not(test))]
-use self::fixtures::CLIENT_CAPABILITY_REF;
-#[cfg(not(test))]
-use self::fixtures::CLIENT_SECRET_BYTE;
-#[cfg(not(test))]
-use self::fixtures::LISTENER_CAPABILITY_REF;
-#[cfg(not(test))]
-use self::fixtures::LISTENER_REF;
-#[cfg(not(test))]
-use self::fixtures::LISTENER_SECRET_BYTE;
-#[cfg(not(test))]
-use self::fixtures::LOCATOR_COHORT_REF;
-#[cfg(not(test))]
-use self::fixtures::OBSERVED_TICK;
-#[cfg(not(test))]
-use self::fixtures::PEER_CONTEXT_REF;
-#[cfg(not(test))]
-use self::fixtures::REQUEST_REF;
-#[cfg(not(test))]
-use self::fixtures::SESSION_REF;
 pub use self::fixtures::TEST_TIMEOUT_SECONDS;
-#[cfg(not(test))]
-use self::fixtures::bind_addr;
-#[cfg(not(test))]
-use self::fixtures::capability;
-#[cfg(not(test))]
-use self::fixtures::disclosure;
-#[cfg(not(test))]
-use self::fixtures::expected;
-#[cfg(not(test))]
-use self::fixtures::protocol;
-#[cfg(not(test))]
-use self::fixtures::test_profile;
-#[cfg(not(test))]
-use self::fixtures::validity;
-#[cfg(test)]
 use self::fixtures::*;
 pub use self::helpers::CLIENT_PEER_ID;
 pub use self::helpers::TEST_PEER_IDS;

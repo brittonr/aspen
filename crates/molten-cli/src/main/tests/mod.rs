@@ -1,6 +1,7 @@
 mod core;
-mod job;
 mod ops;
+#[path = "job.rs"]
+mod tasks;
 
 pub(in crate::tests) use self::ops::helpers::*;
 pub(in crate::tests) use super::*;

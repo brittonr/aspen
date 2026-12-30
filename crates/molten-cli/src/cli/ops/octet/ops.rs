@@ -1,9 +1,9 @@
-type Artifacts = super::command::Artifacts;
+type Artifacts = super::def::Artifacts;
 type Command = super::OctetCommand;
 type Outcome<T> = molten::failures::Result<T>;
-type Remediation = super::command::Remediation;
-type Review = super::command::Review;
-type SourceGate = super::command::SourceGate;
+type Remediation = super::def::Remediation;
+type Review = super::def::Review;
+type SourceGate = super::def::SourceGate;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -16,7 +16,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
                 artifacts_dir: artifacts.clone(),
                 profile,
             })?;
-            crate::cli::shared::io::emit_named_receipt(
+            crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet gate receipt",
                 &evaluation.receipt_value,
@@ -52,7 +52,7 @@ fn run_remediation(command: Remediation) -> Outcome<()> {
                 lib_artifacts_dir: lib_artifacts,
                 focused_object_corpus,
             })?;
-            crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "octet remediation plan", &plan.value)?;
+            crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "octet remediation plan", &plan.value)?;
             println!("octet remediation plan receipt={}", plan.plan_ref);
             Ok(())
         }
@@ -68,7 +68,7 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
             source_scope,
             receipt_out,
         } => {
-            let receipt_value = crate::cli::shared::io::read_preserves_file(&gate_receipt)?;
+            let receipt_value = crate::app::shared::io::read_preserves_file(&gate_receipt)?;
             let validation =
                 molten::quality::validate_octet_source_gate(&molten::quality::OctetSourceGateValidationInput {
                     consumer,
@@ -76,7 +76,7 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
                     receipt_value: Some(receipt_value),
                     source_scope,
                 })?;
-            crate::cli::shared::io::emit_named_receipt(
+            crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet source gate validation",
                 &validation.value,
@@ -105,7 +105,7 @@ fn run_artifacts(command: Artifacts) -> Outcome<()> {
                     artifacts_dir: artifacts,
                     ledger_root: ledger.clone(),
                 })?;
-            crate::cli::shared::io::emit_named_receipt(
+            crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet artifact ledger receipt",
                 &imported.receipt_value,
@@ -137,7 +137,7 @@ fn run_review(command: Review) -> Outcome<()> {
                 finding_keys,
                 rationale,
             })?;
-            crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&review.review_value)?)?;
+            crate::app::shared::io::write_file(&out, &molten::codec::to_text(&review.review_value)?)?;
             println!("octet review manifest {} written to {}", review.review_ref, out.display());
             Ok(())
         }

@@ -1,10 +1,14 @@
 //! Pure deterministic parser converting [`super::snapshot::HostSysfsSnapshot`] into a canonical
 //! `molten.compute.offer.v1` and extended [`super::HostAcceleratorInventory`].
 
+#[path = "parser/accelerators.rs"]
 mod accelerators;
-mod cpu;
+#[path = "parser/host.rs"]
 mod host;
+#[path = "parser/offer.rs"]
 mod offer;
+#[path = "parser/cpu.rs"]
+mod proc;
 
 /// Deterministically parse a [`HostSysfsSnapshot`] into a validated canonical
 /// `molten.compute.offer.v1` and [`HostAcceleratorInventory`].
@@ -22,7 +26,7 @@ pub fn probe_from_snapshot(
         ));
     }
     let host_id = sanitize_token(&snapshot.host_id, "unknown-host");
-    let cpu = self::cpu::parse_cpu_topology(snapshot);
+    let cpu = self::proc::parse_cpu_topology(snapshot);
     let (mut memory, raw_mem_total) = self::host::parse_meminfo(&snapshot.meminfo)?;
     let (accelerators, mut hardware_encoders) = self::accelerators::parse_accelerators(snapshot, raw_mem_total);
     self::host::update_unified_memory(&mut memory, &accelerators, raw_mem_total);

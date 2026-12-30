@@ -42,8 +42,8 @@ fn build_record(command: Command) -> Outcome<()> {
         evidence_refs: &evidence_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &value)?;
-    crate::cli::shared::io::print_or_log_summary(
+    let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
+    crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("provenance build record ref={reference} expected_artifact={expected_artifact_ref}"),
     );
@@ -60,15 +60,15 @@ fn verify_build(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("verify-build"));
     };
-    let build_record_value = crate::cli::shared::io::read_preserves_file(&build_record)?;
+    let build_record_value = crate::app::shared::io::read_preserves_file(&build_record)?;
     let verification = molten::lineage_meta::verify_build(&molten::lineage_meta::BuildVerificationInput {
         build_record_value: &build_record_value,
         actual_artifact_ref: &actual_artifact_ref,
         prior_diagnostics: &prior_diagnostics,
     })?;
     let is_written_to_file =
-        crate::cli::shared::io::write_optional_preserves(receipt_out.as_ref(), &verification.receipt_value)?;
-    crate::cli::shared::io::print_or_log_summary(
+        crate::app::shared::io::write_optional_preserves(receipt_out.as_ref(), &verification.receipt_value)?;
+    crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "provenance build verification decision={} expected={} actual={} receipt={} record={}",
@@ -114,8 +114,8 @@ fn record(command: Command) -> Outcome<()> {
         build_record_refs: &build_record_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &value)?;
-    crate::cli::shared::io::print_or_log_summary(
+    let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
+    crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("provenance record ref={reference} artifact={artifact_ref} trust_state={trust_state}"),
     );
@@ -125,8 +125,8 @@ fn record(command: Command) -> Outcome<()> {
 fn fixture(artifact_ref: String, out: Option<FilePath>) -> Outcome<()> {
     let value = molten::lineage_meta::synthetic_reviewed_record(&artifact_ref)?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &value)?;
-    crate::cli::shared::io::print_or_log_summary(
+    let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
+    crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("provenance fixture ref={reference} artifact={artifact_ref} trust_state=reviewed"),
     );
@@ -157,8 +157,8 @@ fn evaluate(command: Command) -> Outcome<()> {
         prior_diagnostics: &prior_diagnostics,
     })?;
     let is_written_to_file =
-        crate::cli::shared::io::write_optional_preserves(receipt_out.as_ref(), &evaluation.receipt_value)?;
-    crate::cli::shared::io::print_or_log_summary(
+        crate::app::shared::io::write_optional_preserves(receipt_out.as_ref(), &evaluation.receipt_value)?;
+    crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "provenance decision={} operation={} artifact={} receipt={} matched={}",
@@ -175,13 +175,13 @@ fn evaluate(command: Command) -> Outcome<()> {
 fn bounded_values(paths: Vec<FilePath>, label: &'static str) -> Outcome<Vec<preserves::IOValue>> {
     let mut values = super::input::BoundedItems::new(super::PROVENANCE_CLI_EVIDENCE_LIMIT, label);
     for path in paths {
-        values.push(crate::cli::shared::io::read_preserves_file(&path)?)?;
+        values.push(crate::app::shared::io::read_preserves_file(&path)?)?;
     }
     Ok(values.into_vec())
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
+    let value = crate::app::shared::io::read_preserves_file(&artifact)?;
     println!("{}", molten::lineage_meta::summary(&value)?);
     Ok(())
 }

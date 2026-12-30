@@ -1,9 +1,12 @@
-mod command;
+#[path = "remote/command.rs"]
+mod def;
+#[path = "remote/ops.rs"]
 mod ops;
+#[path = "remote/session.rs"]
 pub(crate) mod session;
 
-pub(crate) type RemoteCommand = command::Command;
-pub(crate) type RemoteEnvelopeCommand = command::EnvelopeCommand;
+pub(crate) type RemoteCommand = def::Command;
+pub(crate) type RemoteEnvelopeCommand = def::EnvelopeCommand;
 
 pub(crate) fn run_remote_command(command: RemoteCommand) -> molten::failures::Result<()> {
     ops::run(command)

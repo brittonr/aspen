@@ -5,7 +5,7 @@ use super::super::*;
 pub struct MeshPoolServer {
     endpoint: iroh::Endpoint,
     local_addr: std::net::SocketAddr,
-    config: super::config::MeshPoolConfig,
+    config: super::options::MeshPoolConfig,
     accepted_connections: std::sync::Arc<std::sync::atomic::AtomicU64>,
     frames_acked: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
@@ -25,7 +25,7 @@ impl MeshPoolServer {
     pub async fn bind(
         bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
-        config: super::config::MeshPoolConfig,
+        config: super::options::MeshPoolConfig,
     ) -> molten_node_host::error::Result<Self> {
         config.validate()?;
         if !capability.permits_listener_bind(bind_addr) {
@@ -33,7 +33,7 @@ impl MeshPoolServer {
                 "mesh pool server requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
-        let endpoint = super::config::bind_pooled_endpoint(bind_addr, capability, &config, true).await?;
+        let endpoint = super::options::bind_pooled_endpoint(bind_addr, capability, &config, true).await?;
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
         Ok(Self {
             endpoint,
@@ -55,8 +55,8 @@ impl MeshPoolServer {
     }
 
     #[must_use]
-    pub fn target(&self) -> super::config::MeshPeerTarget {
-        super::config::MeshPeerTarget {
+    pub fn target(&self) -> super::options::MeshPeerTarget {
+        super::options::MeshPeerTarget {
             endpoint_id: self.endpoint.id(),
             direct_addr: self.local_addr,
             relay_urls: self.config.relay_policy.relay_urls().to_vec(),

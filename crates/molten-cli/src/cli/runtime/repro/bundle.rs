@@ -10,14 +10,14 @@ pub(crate) fn export_report(
     let bundle_value = match molten::testbed::repro_bundle_value_with_export_profile(report_value, command, profile) {
         Ok(bundle_value) => bundle_value,
         Err(error) => {
-            crate::cli::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
+            crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
             return Err(error);
         }
     };
     let bundle = match molten::testbed::parse_repro_bundle(&bundle_value) {
         Ok(bundle) => bundle,
         Err(error) => {
-            crate::cli::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
+            crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
             return Err(error);
         }
     };
@@ -25,7 +25,7 @@ pub(crate) fn export_report(
     let suite_value = match molten::testbed::report_suite_value(exported_report_value) {
         Ok(suite_value) => suite_value,
         Err(error) => {
-            crate::cli::shared::io::write_optional_artifact_failure(
+            crate::app::shared::io::write_optional_artifact_failure(
                 failure_out,
                 "export",
                 &error,
@@ -62,7 +62,7 @@ pub(crate) fn export_report(
         materialize_repro_payloads(out, "repro-report-export-v1", &payloads)
     })();
     if let Err(error) = export {
-        crate::cli::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
+        crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
         return Err(error);
     }
     println!("repro bundle written to {}", out.display());
@@ -87,7 +87,7 @@ pub(crate) fn export_failure(
     let bundle_value = match molten::testbed::failure_repro_bundle_value_with_command(failure_value, command) {
         Ok(bundle_value) => bundle_value,
         Err(error) => {
-            crate::cli::shared::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
+            crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
             return Err(error);
         }
     };
@@ -101,7 +101,7 @@ pub(crate) fn export_failure(
         materialize_repro_payloads(out, "repro-failure-export-v1", &payloads)
     })();
     if let Err(error) = export {
-        crate::cli::shared::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
+        crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
         return Err(error);
     }
     println!("failure repro bundle written to {}", out.display());

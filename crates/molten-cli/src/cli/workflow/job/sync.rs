@@ -6,13 +6,14 @@ type MoltenError = molten::failures::Failure;
 type Plan = super::command::sync::Plan;
 type Result<T> = molten::failures::Result<T>;
 
-mod input;
+#[path = "sync/input.rs"]
+mod spec;
 
 pub(crate) fn plan(args: Plan) -> Result<()> {
-    let request = input::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &[])?;
+    let request = spec::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &[])?;
     let plan = molten::workload::sync_plan_value(&args.source_registry, &args.target_registry, &request)?;
-    super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
+    super::fmt::emit_job_analysis(&plan.value, args.out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
     eprintln!(
         "job sync-plan ok job={} plan={} missing={}",
         plan.request.job_ref,
@@ -23,11 +24,11 @@ pub(crate) fn plan(args: Plan) -> Result<()> {
 }
 
 pub(crate) fn loopback(args: Loopback) -> Result<()> {
-    let provenance_values = super::io::read_preserves_files(&args.provenance_paths)?;
-    let build_verification_values = super::io::read_preserves_files(&args.build_verification_paths)?;
-    let mut evidence_refs = super::io::values_canonical_refs(&provenance_values)?;
-    evidence_refs.extend(super::io::values_canonical_refs(&build_verification_values)?);
-    let request = input::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &evidence_refs)?;
+    let provenance_values = super::fmt::read_preserves_files(&args.provenance_paths)?;
+    let build_verification_values = super::fmt::read_preserves_files(&args.build_verification_paths)?;
+    let mut evidence_refs = super::fmt::values_canonical_refs(&provenance_values)?;
+    evidence_refs.extend(super::fmt::values_canonical_refs(&build_verification_values)?);
+    let request = spec::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &evidence_refs)?;
     let synced = molten::workload::sync_loopback(molten::workload::SyncLoopbackInput {
         source_registry: &args.source_registry,
         target_registry: &args.target_registry,
@@ -35,8 +36,8 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
         provenance_values: &provenance_values,
         build_verification_values: &build_verification_values,
     })?;
-    super::io::emit_job_analysis(&synced.plan.value, args.plan_out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &synced.receipt_value)?;
+    super::fmt::emit_job_analysis(&synced.plan.value, args.plan_out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &synced.receipt_value)?;
     eprintln!(
         "job sync-loopback decision={} job={} installed={} already_present={}",
         synced.decision,
@@ -48,7 +49,7 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
 }
 
 pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
-    let request = input::admission(input::AdmissionInput {
+    let request = spec::admission(spec::AdmissionInput {
         target_registry: &args.target_registry,
         job: &args.job,
         sync_ref: args.sync_ref.as_deref(),
@@ -60,8 +61,8 @@ pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
         resource_refs: args.resource_refs,
     })?;
     let plan = molten::workload::admission_plan_value(&args.target_registry, &request)?;
-    super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(
+    super::fmt::emit_job_analysis(&plan.value, args.out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
         "job admission receipt",
         &plan.receipt_value,
@@ -77,7 +78,7 @@ pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
 }
 
 pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
-    let request = input::admission(input::AdmissionInput {
+    let request = spec::admission(spec::AdmissionInput {
         target_registry: &args.target_registry,
         job: &args.job,
         sync_ref: args.sync_ref.as_deref(),
@@ -89,8 +90,8 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
         resource_refs: args.resource_refs,
     })?;
     let admitted = molten::workload::admission_loopback(&args.target_registry, &request)?;
-    super::io::emit_job_analysis(&admitted.plan.value, args.plan_out.as_ref())?;
-    crate::cli::shared::io::emit_named_receipt(
+    super::fmt::emit_job_analysis(&admitted.plan.value, args.plan_out.as_ref())?;
+    crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
         "job admission receipt",
         &admitted.receipt_value,
@@ -106,11 +107,11 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
 }
 
 pub(crate) fn execute_loopback(args: ExecuteLoopback) -> Result<()> {
-    let admission_value = match crate::cli::shared::io::read_preserves_file(&args.admission_receipt) {
+    let admission_value = match crate::app::shared::io::read_preserves_file(&args.admission_receipt) {
         Ok(value) => value,
         Err(error) => return missing_admission(args, error),
     };
-    let request = input::execution(input::ExecutionInput {
+    let request = spec::execution(spec::ExecutionInput {
         target_registry: &args.target_registry,
         job: &args.job,
         admission_value: &admission_value,
@@ -135,7 +136,7 @@ pub(crate) fn execute_loopback(args: ExecuteLoopback) -> Result<()> {
 }
 
 fn missing_admission(args: ExecuteLoopback, error: MoltenError) -> Result<()> {
-    let request = input::from_admission_ref(input::ExecutionFromAdmissionInput {
+    let request = spec::from_admission_ref(spec::ExecutionFromAdmissionInput {
         target_registry: &args.target_registry,
         job: &args.job,
         admission_ref: None,
@@ -147,20 +148,20 @@ fn missing_admission(args: ExecuteLoopback, error: MoltenError) -> Result<()> {
     })?;
     emit_request(args.request_out.as_ref(), &request)?;
     let receipt = molten::workload::missing_admission_execution_receipt_value(&request, &error.to_string())?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job execution receipt", &receipt)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job execution receipt", &receipt)?;
     Err(error)
 }
 
 fn emit_request(path: Option<&std::path::PathBuf>, request: &preserves::IOValue) -> Result<()> {
     if let Some(path) = path {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(request)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(request)?)?;
     }
     Ok(())
 }
 
 fn emit_optional_run(path: Option<&std::path::PathBuf>, run: Option<&molten::workload::JobRun>) -> Result<()> {
     if let Some(run) = run {
-        super::io::write_optional_output(path, &molten::codec::to_text(&run.output_value)?)?;
+        super::fmt::write_optional_output(path, &molten::codec::to_text(&run.output_value)?)?;
     }
     Ok(())
 }
@@ -169,7 +170,7 @@ fn finish_execution(
     receipt_out: Option<&std::path::PathBuf>,
     executed: molten::workload::JobExecutionLoopback,
 ) -> Result<()> {
-    crate::cli::shared::io::emit_named_receipt(receipt_out, "job execution receipt", &executed.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out, "job execution receipt", &executed.receipt_value)?;
     if executed.decision == "pass" {
         eprintln!(
             "job execute-loopback pass job={} receipt={} outputs={}",

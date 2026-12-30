@@ -91,23 +91,23 @@ pub(crate) enum AspenTop {
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum AspenNodeCommand {
     /// Initialize a node state root with canonical configuration and identity receipts.
-    Init(Box<crate::cli::ops::node::command::base::Init>),
+    Init(Box<crate::app::ops::host::command::base::Init>),
     /// Validate startup source-gate trust and start the node.
-    Run(crate::cli::ops::node::command::base::Run),
+    Run(crate::app::ops::host::command::base::Run),
     /// Run the bounded supervised node control service.
-    Serve(Box<crate::cli::ops::node::command::base::Serve>),
+    Serve(Box<crate::app::ops::host::command::base::Serve>),
     /// Strictly read-only node state-root status via `NodeStateView` (zero filesystem writes).
     Status(crate::cli_status::StatusArgs),
     /// Strictly read-only cluster, Raft, workload, and vault observability view.
     Top(crate::cli_top::TopArgs),
     /// Read-only listing of node control deliveries, pending requests, and processed receipts.
-    ControlHistory(crate::cli::ops::node::command::base::History),
+    ControlHistory(crate::app::ops::host::command::base::History),
     /// Stop an active node cleanly and emit a shutdown receipt.
-    Stop(crate::cli::ops::node::command::base::Stop),
+    Stop(crate::app::ops::host::command::base::Stop),
     /// Read and render a canonical Preserves node artifact.
-    Show(crate::cli::ops::node::command::base::Show),
+    Show(crate::app::ops::host::command::base::Show),
     /// Seal a signed `molten-node-source-trust-v2-mantle` startup trust record.
-    SealMantleTrust(crate::cli::ops::node::command::base::SealMantleTrust),
+    SealMantleTrust(crate::app::ops::host::command::base::SealMantleTrust),
 }
 
 /// Production `aspen cluster` subcommands (excludes internal harness/fixture runners).
@@ -221,11 +221,11 @@ pub(crate) enum AspenPolicyCommand {
     /// Aspen Vault authority secret custody and audit operations.
     Vault {
         #[command(subcommand)]
-        command: crate::cli_vault::command::VaultCommand,
+        command: crate::cli_vault::def::VaultCommand,
     },
     /// Export or check the locked CLI and JSON/Preserves envelope contract manifest.
     Contract {
         #[command(subcommand)]
-        command: crate::cli_contract::args::ContractCommand,
+        command: crate::cli_contract::input::ContractCommand,
     },
 }

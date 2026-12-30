@@ -3,21 +3,23 @@
 //! authoritative membership and placement epochs (`AuthoritativeMembershipEpoch`).
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
-mod auth;
-mod epoch_commit;
+#[path = "auth.rs"]
+mod keyring;
 mod provider;
+#[path = "epoch_commit.rs"]
+mod quorum;
 mod types;
 
 #[cfg(test)]
 mod tests;
 
-pub use auth::EpochDigestInput;
-pub use auth::PeerProbeAuthRegistry;
-pub use auth::PeerProbeSignRequest;
-pub use auth::canonical_epoch_digest;
-pub use auth::canonical_proposal_digest;
-pub use auth::sign_peer_probe;
-pub use auth::verify_peer_probe;
+pub use keyring::EpochDigestInput;
+pub use keyring::PeerProbeAuthRegistry;
+pub use keyring::PeerProbeSignRequest;
+pub use keyring::canonical_epoch_digest;
+pub use keyring::canonical_proposal_digest;
+pub use keyring::sign_peer_probe;
+pub use keyring::verify_peer_probe;
 pub use provider::MeshMembershipProvider;
 pub use types::AdvisoryAuthorityClaim;
 pub use types::AdvisoryProbeObservation;

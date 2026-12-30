@@ -1,6 +1,8 @@
 //! Unit test fixtures and suites for [`super::LiveComputeActuator`].
 
+#[path = "tests/booking.rs"]
 mod booking;
+#[path = "tests/cgroup.rs"]
 mod cgroup;
 
 fn sample_allocation(

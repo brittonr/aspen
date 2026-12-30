@@ -53,7 +53,7 @@ pub(super) fn validate_rising_tide_subdir(
     state_root: &std::path::Path,
     leaf_subdir: &str,
 ) -> molten::failures::Result<std::path::PathBuf> {
-    let rt_dir = state_root.join(super::args::RISING_TIDE_DIR);
+    let rt_dir = state_root.join(super::input::RISING_TIDE_DIR);
     check_optional_regular_dir(&rt_dir, "rising-tide")?;
     let leaf = rt_dir.join(leaf_subdir);
     check_optional_regular_dir(&leaf, leaf_subdir)?;
@@ -177,13 +177,13 @@ pub(super) fn open_regular_nofollow_readonly(
 pub(super) fn read_bounded_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::failures::Result<T> {
     let file = open_regular_nofollow_readonly(path, "JSON artifact")?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, super::args::MAX_JSON_FILE_BYTES + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, super::input::MAX_JSON_FILE_BYTES + 1), &mut bytes)
         .map_err(molten::failures::Failure::from)?;
-    if bytes.len() as u64 > super::args::MAX_JSON_FILE_BYTES {
+    if bytes.len() as u64 > super::input::MAX_JSON_FILE_BYTES {
         return Err(invalid(format!(
             "JSON file {} exceeds {} byte bound",
             path.display(),
-            super::args::MAX_JSON_FILE_BYTES
+            super::input::MAX_JSON_FILE_BYTES
         )));
     }
     serde_json::from_slice(&bytes).map_err(|error| invalid(format!("parse JSON {}: {error}", path.display())))

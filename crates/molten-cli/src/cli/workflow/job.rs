@@ -1,10 +1,17 @@
+#[path = "job/worker.rs"]
+mod agent;
+#[path = "job/command.rs"]
 pub(crate) mod command;
+#[path = "job/core.rs"]
 mod core;
-pub(crate) mod io;
+#[path = "job/io.rs"]
+pub(crate) mod fmt;
+#[path = "job/schedule.rs"]
+mod plan;
+#[path = "job/refs.rs"]
 mod refs;
-mod schedule;
+#[path = "job/sync.rs"]
 mod sync;
-mod worker;
 
 const COORDINATION_CLI_BATCH_REF_LIMIT: usize = 4096;
 const COORDINATION_CLI_BATCH_EVIDENCE_LIMIT: usize = 16384;
@@ -30,9 +37,9 @@ pub(crate) fn run_job_command(command: JobCommand) -> molten::failures::Result<(
         JobCommand::AdmitPlan(args) => sync::admit_plan(args),
         JobCommand::AdmitLoopback(args) => sync::admit_loopback(args),
         JobCommand::ExecuteLoopback(args) => sync::execute_loopback(args),
-        JobCommand::WorkerRequest(args) => worker::request(args),
-        JobCommand::WorkerRunLocal(args) => worker::run_local(args),
-        JobCommand::WorkerScheduleLocal(args) => worker::schedule_local(args),
+        JobCommand::WorkerRequest(args) => agent::request(args),
+        JobCommand::WorkerRunLocal(args) => agent::run_local(args),
+        JobCommand::WorkerScheduleLocal(args) => agent::schedule_local(args),
         JobCommand::RefSubmit(args) => refs::submit(args),
         JobCommand::RefExecute(args) => refs::execute(args),
         JobCommand::Status(args) => refs::status(args),

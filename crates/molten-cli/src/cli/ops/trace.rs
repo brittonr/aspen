@@ -102,7 +102,7 @@ pub fn seal_recorder_capsule_to_file(
         .seal_capsule(request, fence)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     let encoded = molten_node_host::observability::encode_capsule_text(&sealed);
-    crate::cli::shared::io::write_file(out, &encoded)?;
+    crate::app::shared::io::write_file(out, &encoded)?;
     Ok(sealed)
 }
 

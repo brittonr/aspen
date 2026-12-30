@@ -12,11 +12,14 @@
 //! 4. Clean handoff descriptor (`ClusterUpgradeHandoff`) to upgrade onto operator-signed
 //!    `service-host-trust` without changing port descriptors.
 
-mod node;
+#[path = "local_personal/node.rs"]
+mod host;
+#[path = "local_personal/storage.rs"]
 mod storage;
+#[path = "local_personal/types.rs"]
 mod types;
 
-pub use node::LocalPersonalNode;
+pub use host::LocalPersonalNode;
 pub use types::ClusterUpgradeHandoff;
 pub use types::ColdStartMetrics;
 pub use types::LocalPersonalNodeConfig;

@@ -5,8 +5,8 @@
 // r[verify molten.fabric_transport.pooled_multiplexed_mesh]
 // r[verify molten.fabric_transport.bounded_concurrent_ingress]
 
-use super::child::*;
 use super::support::*;
+use super::worker::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> TestResult<()> {

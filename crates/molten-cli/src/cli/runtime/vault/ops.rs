@@ -4,7 +4,7 @@ use std::io::Read;
 
 use base64::Engine;
 
-pub(crate) fn run_vault_command(command: super::command::VaultCommand) -> molten::failures::Result<()> {
+pub(crate) fn run_vault_command(command: super::def::VaultCommand) -> molten::failures::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -12,9 +12,9 @@ pub(crate) fn run_vault_command(command: super::command::VaultCommand) -> molten
     runtime.block_on(run_async(command)).map_err(vault_failure)
 }
 
-async fn run_async(command: super::command::VaultCommand) -> core::result::Result<(), String> {
+async fn run_async(command: super::def::VaultCommand) -> core::result::Result<(), String> {
     match command {
-        super::command::VaultCommand::Serve {
+        super::def::VaultCommand::Serve {
             listen,
             kek_file,
             state_dir,
@@ -32,7 +32,7 @@ async fn run_async(command: super::command::VaultCommand) -> core::result::Resul
             })
             .await
         }
-        super::command::VaultCommand::Put {
+        super::def::VaultCommand::Put {
             id,
             file,
             machines,
@@ -52,15 +52,15 @@ async fn run_async(command: super::command::VaultCommand) -> core::result::Resul
             })
             .await
         }
-        super::command::VaultCommand::List { server, json } => list_secrets(&server, json).await,
-        super::command::VaultCommand::Rotate { id, file, server } => rotate_secret(&id, &file, &server).await,
-        super::command::VaultCommand::RevokeMachine {
+        super::def::VaultCommand::List { server, json } => list_secrets(&server, json).await,
+        super::def::VaultCommand::Rotate { id, file, server } => rotate_secret(&id, &file, &server).await,
+        super::def::VaultCommand::RevokeMachine {
             machine,
             reason,
             server,
         } => revoke_machine(&machine, reason.as_deref(), &server).await,
-        super::command::VaultCommand::RestoreMachine { machine, server } => restore_machine(&machine, &server).await,
-        super::command::VaultCommand::Audit { limit, server, json } => audit_log(limit, &server, json).await,
+        super::def::VaultCommand::RestoreMachine { machine, server } => restore_machine(&machine, &server).await,
+        super::def::VaultCommand::Audit { limit, server, json } => audit_log(limit, &server, json).await,
     }
 }
 

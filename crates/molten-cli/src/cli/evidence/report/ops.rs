@@ -4,17 +4,17 @@ type Outcome<T> = molten::failures::Result<T>;
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         Command::Show { report } => {
-            let report_value = crate::cli::shared::io::read_preserves_file(&report)?;
+            let report_value = crate::app::shared::io::read_preserves_file(&report)?;
             println!("{}", report_show_summary(&report_value)?);
             Ok(())
         }
         Command::Validate { report, failure_out } => {
             let report_value =
-                crate::cli::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "validate")?;
+                crate::app::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "validate")?;
             let validation = match molten::testbed::validate_report_value(&report_value) {
                 Ok(validation) => validation,
                 Err(error) => {
-                    crate::cli::shared::io::write_optional_report_failure(
+                    crate::app::shared::io::write_optional_report_failure(
                         failure_out.as_ref(),
                         "validate",
                         &error,
@@ -26,7 +26,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             let replay = match molten::testbed::replay_report_value(&report_value) {
                 Ok(replay) => replay,
                 Err(error) => {
-                    crate::cli::shared::io::write_optional_report_failure(
+                    crate::app::shared::io::write_optional_report_failure(
                         failure_out.as_ref(),
                         "validate",
                         &error,

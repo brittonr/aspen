@@ -11,6 +11,6 @@ pub(crate) fn write_file_replace(path: &std::path::Path, contents: &str) -> molt
     staging_name.push(name);
     staging_name.push(".staging");
     let staging = path.with_file_name(staging_name);
-    crate::cli::shared::io::write_file(&staging, contents)?;
+    crate::app::shared::io::write_file(&staging, contents)?;
     std::fs::rename(&staging, path).map_err(molten::failures::Failure::from)
 }

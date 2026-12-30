@@ -13,16 +13,19 @@
 //! - Implements deterministic catch-up policies (`CatchUpPolicy::SkipMissed` vs
 //!   `CatchUpPolicy::RunLatestOnce`).
 
-mod cadence;
+#[path = "durable_schedule/claims.rs"]
 mod claims;
-mod error;
+#[path = "durable_schedule/error.rs"]
+mod fault;
+#[path = "durable_schedule/model.rs"]
 mod model;
+#[path = "durable_schedule/cadence.rs"]
+mod period;
+#[path = "durable_schedule/registry.rs"]
 mod registry;
 
-pub use self::cadence::CatchUpPolicy;
-pub use self::cadence::ScheduleCadence;
 pub use self::claims::SlotLeaseRequest;
-pub use self::error::DurableScheduleError;
+pub use self::fault::DurableScheduleError;
 pub use self::model::CalendarSlotSpec;
 pub use self::model::CompletedSlotReceipt;
 pub use self::model::DURABLE_SCHEDULE_SCHEMA;
@@ -32,4 +35,6 @@ pub use self::model::IntervalSpec;
 pub use self::model::MAX_DURABLE_SCHEDULES;
 pub use self::model::ScheduleTickOutcome;
 pub use self::model::ScheduleTriggerClaim;
+pub use self::period::CatchUpPolicy;
+pub use self::period::ScheduleCadence;
 pub use self::registry::DurableScheduleRegistry;

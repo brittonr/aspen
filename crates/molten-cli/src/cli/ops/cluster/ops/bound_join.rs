@@ -149,7 +149,7 @@ fn onboard_non_voting_learner(
     };
     let encoded = serde_json::to_vec_pretty(&onboarding)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    super::ledger::write_atomic_0600(&node_root.join("learner-onboarding-receipt.json"), &encoded)
+    super::book::write_atomic_0600(&node_root.join("learner-onboarding-receipt.json"), &encoded)
 }
 
 struct BoundJoinFlockGuard {

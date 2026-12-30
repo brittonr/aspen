@@ -99,7 +99,7 @@ fn export(input: ExportInput) -> Outcome<()> {
     let value = molten::journal::read_artifact(&input.ledger, &input.receipt_ref)?;
     validate_value(&value)?;
     let exported = molten::journal::export_artifact(&input.ledger, &input.receipt_ref, &input.out)?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts export receipt",
         &exported.receipt_value,

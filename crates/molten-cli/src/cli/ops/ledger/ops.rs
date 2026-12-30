@@ -1,5 +1,5 @@
-type Chain = super::command::Chain;
-type Command = super::command::Command;
+type Chain = super::def::Chain;
+type Command = super::def::Command;
 type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run_ledger(command: Command) -> Outcome<()> {
@@ -9,9 +9,9 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             ledger,
             receipt_out,
         } => {
-            let artifact_value = crate::cli::shared::io::read_preserves_file(&artifact)?;
+            let artifact_value = crate::app::shared::io::read_preserves_file(&artifact)?;
             let imported = molten::journal::import_artifact(&ledger, &artifact_value)?;
-            crate::cli::shared::io::emit_named_receipt(
+            crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "ledger import receipt",
                 &imported.receipt_value,
@@ -31,7 +31,7 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             receipt_out,
         } => {
             let exported = molten::journal::export_artifact(&ledger, &artifact_ref, &out)?;
-            crate::cli::shared::io::emit_named_receipt(
+            crate::app::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "ledger export receipt",
                 &exported.receipt_value,
@@ -56,7 +56,7 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             Ok(())
         }
         Command::Gc(args) => {
-            let super::command::GcArgs {
+            let super::def::GcArgs {
                 ledger,
                 dry_run,
                 apply_refs,
@@ -81,7 +81,7 @@ fn run_gc(
         retention_evidence: &retention_evidence,
         apply_refs,
     })?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out, "ledger gc receipt", &gc.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out, "ledger gc receipt", &gc.receipt_value)?;
     println!(
         "ledger gc ok decision={} dry_run={} removed={} retention_receipts={}",
         gc.decision,
@@ -157,7 +157,7 @@ pub(super) fn run_chain(command: Chain) -> Outcome<()> {
 }
 
 fn emit_chain_exchange_receipt(receipt_out: Option<&std::path::PathBuf>, receipt: &preserves::IOValue) -> Outcome<()> {
-    crate::cli::shared::io::emit_named_receipt(receipt_out, "iroh chain exchange receipt", receipt)
+    crate::app::shared::io::emit_named_receipt(receipt_out, "iroh chain exchange receipt", receipt)
 }
 
 fn parse_policy(value: &str) -> Outcome<molten::lineage::ChainForkPolicy> {

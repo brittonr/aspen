@@ -53,9 +53,9 @@ pub(super) fn serve_live(
         return Ok(());
     };
     if let Some(path) = service_receipt_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&served.service.service_receipt_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&served.service.service_receipt_value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live listener receipt",
         &served.listener_receipt_value,
@@ -116,9 +116,9 @@ pub(crate) fn status(input: super::super::command::base::Status) -> molten::fail
         }
     };
     if let Some(path) = health_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&status.health_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&status.health_value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control receipt",
         &status.control_receipt_value,
@@ -221,9 +221,9 @@ pub(crate) fn stop(input: super::super::command::base::Stop) -> molten::failures
         state_root: &state_root,
     })?;
     if let Some(path) = shutdown_out.as_ref() {
-        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&stop.shutdown_value)?)?;
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&stop.shutdown_value)?)?;
     }
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control receipt",
         &stop.control_receipt_value,
@@ -233,7 +233,7 @@ pub(crate) fn stop(input: super::super::command::base::Stop) -> molten::failures
 }
 
 pub(crate) fn show(input: super::super::command::base::Show) -> molten::failures::Result<()> {
-    let value = crate::cli::shared::io::read_preserves_file(&input.artifact)?;
+    let value = crate::app::shared::io::read_preserves_file(&input.artifact)?;
     println!("{}", molten::daemon_core::summary(&value)?);
     Ok(())
 }

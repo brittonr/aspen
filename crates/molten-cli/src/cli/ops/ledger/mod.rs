@@ -1,8 +1,9 @@
-mod command;
+#[path = "command.rs"]
+mod def;
 mod ops;
 
-pub(crate) type LedgerCommand = command::Command;
-pub(crate) type ChainCommand = command::Chain;
+pub(crate) type LedgerCommand = def::Command;
+pub(crate) type ChainCommand = def::Chain;
 
 pub(crate) fn run_ledger_command(command: LedgerCommand) -> molten::failures::Result<()> {
     ops::run_ledger(command)

@@ -11,7 +11,7 @@ struct ObservationSource {
     executable_ref: String,
 }
 
-pub(super) fn run_state_observe(input: super::super::command::StateObserveInput) -> Outcome<()> {
+pub(super) fn run_state_observe(input: super::super::def::StateObserveInput) -> Outcome<()> {
     use cap_std::fs::MetadataExt;
     if !matches!(input.phase.as_str(), "pre" | "post") || input.target != "health-receipt.preserves" {
         return Err(molten::failures::Failure::invalid_harness("unsupported VM state observation phase or target"));
@@ -397,7 +397,7 @@ mod tests {
         )
         .expect("write legacy json");
         let obs_out = workspace.join("observation.preserves");
-        let err = run_state_observe(super::super::super::command::StateObserveInput {
+        let err = run_state_observe(super::super::super::def::StateObserveInput {
             phase: String::from("pre"),
             target_node: String::from("vm-node-1"),
             state_root: state_root.clone(),

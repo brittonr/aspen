@@ -1,6 +1,9 @@
-mod coordination;
-mod schema;
-mod upgrade;
+#[path = "misc/coordination.rs"]
+mod quorum;
+#[path = "misc/upgrade.rs"]
+mod rollout;
+#[path = "misc/schema.rs"]
+mod types;
 
 use crate::tests::*;
 

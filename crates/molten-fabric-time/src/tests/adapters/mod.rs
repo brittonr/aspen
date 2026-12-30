@@ -1,13 +1,15 @@
 mod capacity;
+#[path = "harness.rs"]
+mod driver;
 mod fencing;
-mod harness;
-mod receiver;
 mod retention;
+#[path = "receiver.rs"]
+mod sink;
 
 use preserves::ValueImpl;
 
-use self::harness::*;
-use self::receiver::*;
+use self::driver::*;
+use self::sink::*;
 use super::*;
 
 const SINGLE_SLOT: u64 = 1;

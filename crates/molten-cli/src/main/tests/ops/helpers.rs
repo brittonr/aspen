@@ -237,8 +237,8 @@ pub(super) fn c5_join_args(
     node: &str,
     now: u64,
     promote_voter: bool,
-) -> crate::cli_cluster::ops::bound_join::BoundClusterJoinInput {
-    crate::cli_cluster::ops::bound_join::BoundClusterJoinInput {
+) -> crate::cli_cluster::ops::enroll::BoundClusterJoinInput {
+    crate::cli_cluster::ops::enroll::BoundClusterJoinInput {
         state_root: root.to_path_buf(),
         raw_token: String::from(raw),
         node_id: String::from(node),
@@ -268,7 +268,7 @@ pub(super) fn c5_topo_args(
 }
 
 pub(super) fn c5_issue_test_token(token_id: &str, nonce: &str) -> String {
-    crate::cli_cluster::ops::bound_join::issue_bound_join_token_wire(
+    crate::cli_cluster::ops::enroll::issue_bound_join_token_wire(
         &molten::delegation::nonce_store::BoundJoinTokenIssueInput {
             token_id,
             audience: "aspen-prod",

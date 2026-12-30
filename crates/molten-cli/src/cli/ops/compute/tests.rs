@@ -4,16 +4,16 @@ fn compute_offers_and_top_are_strictly_readonly_on_live_host() {
     assert!(std::fs::read_dir(dir.path()).expect("read_dir").next().is_none());
 
     let probed = super::probe_live_host_readonly(None, None).expect("live probe");
-    let json = super::render::render_offers_json(&probed).expect("offers json");
+    let json = super::format::render_offers_json(&probed).expect("offers json");
     let parsed: serde_json::Value = serde_json::from_str(&json).expect("parse offers json");
     assert_eq!(parsed["offer"]["schema"], "molten.compute.offer.v1");
 
-    let top_text = super::render::render_compute_top(&probed, false, &[]);
+    let top_text = super::format::render_compute_top(&probed, false, &[]);
     assert!(top_text.contains("ASPEN COMPUTE TOP"));
-    assert!(top_text.len() <= super::render::MAX_COMPUTE_TOP_RENDER_BYTES);
+    assert!(top_text.len() <= super::format::MAX_COMPUTE_TOP_RENDER_BYTES);
 
     // Run top command against empty state_root and prove zero mutation.
-    super::run_top(&super::args::ComputeTopArgs {
+    super::run_top(&super::input::ComputeTopArgs {
         state_root: Some(dir.path().to_path_buf()),
         host_id: None,
         json: false,
@@ -33,7 +33,7 @@ fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() 
     let over_half = (ram_pool.allocatable / 2).saturating_add(1024);
 
     // First durable reservation claiming >50% of host RAM succeeds and persists to state_root.
-    super::reserve::run_reserve(&super::args::ComputeReserveArgs {
+    super::claim::run_reserve(&super::input::ComputeReserveArgs {
         view: String::from("view:host-cpu-ram"),
         pools: vec![format!("pool:host-ram={over_half}")],
         consumer: String::from("test-op"),
@@ -48,16 +48,16 @@ fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() 
 
     // Strictly read-only top sees the active reservation from state_root.
     let loaded =
-        super::ledger::load_live_reservations_readonly(state_dir.path(), probed.offer.observed_at).expect("load");
+        super::book::load_live_reservations_readonly(state_dir.path(), probed.offer.observed_at).expect("load");
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].allocation_id, "alloc-op-cli-durable-1");
-    let rendered = super::render::render_compute_top(&probed, true, &loaded);
+    let rendered = super::format::render_compute_top(&probed, true, &loaded);
     assert!(rendered.contains("RESERVATIONS      | active=1"));
     assert!(rendered.contains("alloc-op-cli-durable-1"));
 
     // Second invocation attempting to reserve >50% again MUST fail closed (cross-invocation
     // accounting!).
-    let oversub = super::reserve::run_reserve(&super::args::ComputeReserveArgs {
+    let oversub = super::claim::run_reserve(&super::input::ComputeReserveArgs {
         view: String::from("view:host-cpu-ram"),
         pools: vec![format!("pool:host-ram={over_half}")],
         consumer: String::from("test-op-2"),
@@ -72,12 +72,12 @@ fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() 
 
     // B1: Duplicate pool claims rejected.
     assert!(
-        super::reserve::parse_pool_claims(&[String::from("pool:host-ram=1024"), String::from("pool:host-ram=1024")])
+        super::claim::parse_pool_claims(&[String::from("pool:host-ram=1024"), String::from("pool:host-ram=1024")])
             .is_err()
     );
 
     // B6: Pool not belonging to target view rejected fail-closed.
-    let wrong_pool = super::reserve::run_reserve(&super::args::ComputeReserveArgs {
+    let wrong_pool = super::claim::run_reserve(&super::input::ComputeReserveArgs {
         view: String::from("view:host-cpu-ram"),
         pools: vec![String::from("pool:nonexistent-gpu=1")],
         consumer: String::from("test-op"),
@@ -92,7 +92,7 @@ fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() 
 
     // B6: Zero TTL, >86400 TTL, and control-character consumer rejected fail-closed.
     for bad_ttl in [0_u64, super::MAX_RESERVATION_TTL_SECS + 1] {
-        let err = super::reserve::run_reserve(&super::args::ComputeReserveArgs {
+        let err = super::claim::run_reserve(&super::input::ComputeReserveArgs {
             view: String::from("view:host-cpu-ram"),
             pools: vec![String::from("pool:host-ram=1048576")],
             consumer: String::from("test-op"),
@@ -105,6 +105,6 @@ fn compute_reserve_persists_across_invocations_and_validates_views_and_bounds() 
         });
         assert!(err.is_err());
     }
-    assert!(super::args::validate_cli_id("bad\nconsumer", "--consumer").is_err());
-    assert!(super::reserve::parse_pool_claims(&[String::from("missing_equals")]).is_err());
+    assert!(super::input::validate_cli_id("bad\nconsumer", "--consumer").is_err());
+    assert!(super::claim::parse_pool_claims(&[String::from("missing_equals")]).is_err());
 }

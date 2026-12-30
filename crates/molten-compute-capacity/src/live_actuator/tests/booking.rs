@@ -1,7 +1,7 @@
 use crate::ports::ComputeBackendPort;
 
 #[test]
-fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
+fn actuator_rejects_exclusive_chip_double_claim_and_sets_device_env_vars() {
     let probed = super::probed_hybrid_host();
     let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
 

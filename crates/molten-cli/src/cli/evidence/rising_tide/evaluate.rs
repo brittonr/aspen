@@ -1,9 +1,9 @@
 //! Fleet capability matrix projection (`matrix`) and fail-closed world promotion checks
 //! (`promote-check`).
 
-pub(super) fn run_matrix(args: super::args::MatrixArgs) -> molten::failures::Result<()> {
+pub(super) fn run_matrix(args: super::input::MatrixArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
-    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::args::RECEIPTS_SUBDIR)?;
+    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::input::RECEIPTS_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => super::io::current_unix_secs()?,
@@ -53,9 +53,9 @@ pub(super) fn run_matrix(args: super::args::MatrixArgs) -> molten::failures::Res
     Ok(())
 }
 
-pub(super) fn run_promote_check(args: super::args::PromoteCheckArgs) -> molten::failures::Result<()> {
+pub(super) fn run_promote_check(args: super::input::PromoteCheckArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
-    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::args::RECEIPTS_SUBDIR)?;
+    let receipts_path = super::io::validate_rising_tide_subdir(&args.state_root, super::input::RECEIPTS_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => super::io::current_unix_secs()?,

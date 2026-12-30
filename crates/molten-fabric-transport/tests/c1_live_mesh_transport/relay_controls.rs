@@ -4,8 +4,8 @@
 
 // r[verify molten.fabric_transport.mesh_relay_and_signed_hints]
 
-use super::child::*;
 use super::support::*;
+use super::worker::*;
 
 fn relay_descriptor() -> TestResult<molten_fabric_transport::MeshRelayProfileDescriptor> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();

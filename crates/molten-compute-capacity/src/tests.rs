@@ -241,4 +241,5 @@ fn observed_store(root: &molten_local_materialization::local_store::DurableStore
 
 mod authority;
 mod reconciliation;
-mod reopen;
+#[path = "tests/reopen.rs"]
+mod restart;

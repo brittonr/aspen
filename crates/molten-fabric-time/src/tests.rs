@@ -1,14 +1,17 @@
 mod adapters;
-mod capacity;
 mod deadlines;
-mod durable_schedule;
 mod entropyevidence;
-mod envelopes;
 mod fixtures;
+#[path = "tests/envelopes.rs"]
+mod frames;
 mod properties;
+#[path = "tests/capacity.rs"]
+mod quota;
 mod replay;
 mod scheduler;
+#[path = "tests/durable_schedule.rs"]
+mod timers;
 
-use self::capacity::*;
 use self::fixtures::*;
+use self::quota::*;
 use super::*;

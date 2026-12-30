@@ -23,5 +23,5 @@ pub(super) fn receive(
 
 fn write_receipt(out: &std::path::Path, leaf: &str, value: &preserves::IOValue) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    crate::cli::shared::io::write_file(&out.join(leaf), &molten::codec::to_text(value)?)
+    crate::app::shared::io::write_file(&out.join(leaf), &molten::codec::to_text(value)?)
 }

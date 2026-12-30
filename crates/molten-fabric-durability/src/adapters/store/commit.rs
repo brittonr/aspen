@@ -8,12 +8,17 @@
 
 // r[impl molten.consensus.raft_group_commit_and_pipelined_fanout]
 
+#[path = "commit/apply.rs"]
 mod apply;
 #[cfg(test)]
+#[path = "commit/batchtests.rs"]
 mod batchtests;
+#[path = "commit/bounds.rs"]
 mod bounds;
+#[path = "commit/group.rs"]
 mod group;
 #[cfg(test)]
+#[path = "commit/tests.rs"]
 mod tests;
 
 pub use self::bounds::MAX_DURABLE_STEP_APPENDS;

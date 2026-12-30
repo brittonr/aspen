@@ -1,7 +1,9 @@
 //! Unit test fixtures and suites for [`super::ComputeAgent`] and [`super::host_fs`].
 
-mod agent;
+#[path = "tests/hostfs.rs"]
 mod hostfs;
+#[path = "tests/agent.rs"]
+mod worker;
 
 fn sample_offer(host_id: &str, revision: u64, observed_at: u64) -> molten_core::compute_capacity::Offer {
     molten_core::compute_capacity::Offer {

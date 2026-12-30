@@ -1,6 +1,6 @@
 //! Mantle GC lease pinning and lease-directory loading.
 
-pub(super) fn run_lease_pin(args: super::args::LeasePinArgs) -> molten::failures::Result<()> {
+pub(super) fn run_lease_pin(args: super::input::LeasePinArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
     molten::mantle_coord::validate_safe_stem(&args.lease_id, "lease_id")
         .map_err(|error| super::io::invalid(format!("{error}")))?;
@@ -23,9 +23,9 @@ pub(super) fn run_lease_pin(args: super::args::LeasePinArgs) -> molten::failures
     let envelope = molten::mantle_coord::encode_gc_lease_envelope(&lease)
         .map_err(|error| super::io::invalid(format!("invalid GC lease: {error}")))?;
 
-    let leases_dir = super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
+    let leases_dir = super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
     std::fs::create_dir_all(&leases_dir).map_err(molten::failures::Failure::from)?;
-    super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
+    super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
     let _lock = super::io::acquire_state_lock(&args.state_root)?;
 
     let lease_path = leases_dir.join(format!("{}.preserves", lease.lease_id));
@@ -33,7 +33,7 @@ pub(super) fn run_lease_pin(args: super::args::LeasePinArgs) -> molten::failures
     super::io::write_atomic(&lease_path, envelope.canonical_bytes())?;
 
     if args.json {
-        let output = super::args::LeasePinOutput {
+        let output = super::input::LeasePinOutput {
             envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
             envelope_digest_blake3: envelope.envelope_digest().as_hex().to_owned(),
             path: lease_path.display().to_string(),

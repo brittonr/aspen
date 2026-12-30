@@ -4,26 +4,35 @@
 //! via [`probe_from_snapshot`] into canonical `molten.compute.offer.v1` offers plus extended
 //! [`HostAcceleratorInventory`] records (canonical JSON and Preserves).
 
+#[path = "live_probe/fleet_gres.rs"]
+mod catalog;
+#[path = "live_probe/codec.rs"]
 pub(crate) mod codec;
-mod fleet_gres;
+#[path = "live_probe/parser.rs"]
 mod parser;
-pub mod snapshot;
+#[path = "live_probe/snapshot.rs"]
+mod raw;
+
+pub mod snapshot {
+    pub use super::raw::*;
+}
 
 #[cfg(test)]
+#[path = "live_probe/tests.rs"]
 mod tests;
 
-pub use self::fleet_gres::*;
+pub use self::catalog::*;
 pub use self::parser::probe_from_snapshot;
-pub use self::snapshot::AccelDeviceSnapshot;
-pub use self::snapshot::CpuSysfsEntry;
-pub use self::snapshot::DrmCardSnapshot;
-pub use self::snapshot::HostSysfsSnapshot;
-pub use self::snapshot::InfinibandDeviceSnapshot;
-pub use self::snapshot::NetLinkSnapshot;
-pub use self::snapshot::NvidiaGpuSnapshot;
-pub use self::snapshot::TenstorrentChipSnapshot;
-pub use self::snapshot::VideoDeviceSnapshot;
-pub use self::snapshot::collect_live_host_snapshot;
+pub use self::raw::AccelDeviceSnapshot;
+pub use self::raw::CpuSysfsEntry;
+pub use self::raw::DrmCardSnapshot;
+pub use self::raw::HostSysfsSnapshot;
+pub use self::raw::InfinibandDeviceSnapshot;
+pub use self::raw::NetLinkSnapshot;
+pub use self::raw::NvidiaGpuSnapshot;
+pub use self::raw::TenstorrentChipSnapshot;
+pub use self::raw::VideoDeviceSnapshot;
+pub use self::raw::collect_live_host_snapshot;
 
 /// Canonical schema identifier for extended host hardware inventory records.
 pub const INVENTORY_SCHEMA: &str = "molten.compute.inventory.v1";

@@ -1,3 +1,4 @@
+#[path = "ops/write.rs"]
 mod write;
 
 pub(super) fn put(args: super::command::Put) -> molten::failures::Result<()> {
@@ -22,14 +23,14 @@ pub(super) fn get(args: super::command::Get) -> molten::failures::Result<()> {
     if let Some(output) = get.output.as_ref() {
         let text = molten::codec::to_text(output)?;
         if let Some(path) = args.out.as_ref() {
-            crate::cli::shared::io::write_file(path, &text)?;
+            crate::app::shared::io::write_file(path, &text)?;
         } else {
             println!("{text}");
         }
     } else if args.out.is_none() {
         println!("<none>");
     }
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "eval cache receipt", &get.receipt_value)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "eval cache receipt", &get.receipt_value)?;
     eprintln!(
         "cache get ok key={} value={} status={} tier={} cache={}",
         get.key.key_ref,
@@ -118,7 +119,7 @@ pub(super) fn invalidate(args: super::command::Invalidate) -> molten::failures::
         retention_evidence: args.retention.into_retention_evidence(),
         apply_refs: args.apply_refs,
     })?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
         "eval cache receipt",
         &invalidated.receipt_value,
@@ -138,7 +139,7 @@ pub(super) fn invalidate(args: super::command::Invalidate) -> molten::failures::
 
 pub(super) fn index_rebuild(args: super::command::IndexRebuild) -> molten::failures::Result<()> {
     let receipt = molten::memo::rebuild_index(&args.cache)?;
-    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "eval cache receipt", &receipt)?;
+    crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "eval cache receipt", &receipt)?;
     println!("cache index-rebuild ok cache={}", args.cache.display());
     Ok(())
 }

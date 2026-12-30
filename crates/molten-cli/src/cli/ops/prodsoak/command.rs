@@ -1,5 +1,8 @@
+#[path = "command/security.rs"]
+pub(crate) mod hardening;
+#[path = "command/ops.rs"]
 pub(crate) mod ops;
-pub(crate) mod security;
+#[path = "command/soak.rs"]
 pub(crate) mod soak;
 
 #[derive(Debug, clap::Subcommand)]
@@ -15,13 +18,13 @@ pub(crate) enum Command {
     UpgradeRollbackDrill(Box<ops::UpgradeRollbackDrillArgs>),
     ObservabilitySlo(Box<ops::ObservabilitySloArgs>),
     RunbookCheck(Box<ops::RunbookCheckArgs>),
-    ThreatModel(Box<security::ThreatModelArgs>),
-    SecurityDrill(Box<security::SecurityDrillArgs>),
-    RedactionAudit(Box<security::RedactionAuditArgs>),
-    SupplyChainReview(Box<security::SupplyChainReviewArgs>),
-    BoundaryNegativeSuite(Box<security::BoundaryNegativeSuiteArgs>),
-    IncidentResponseDrill(Box<security::IncidentResponseDrillArgs>),
-    SecurityReadinessReport(Box<security::SecurityReadinessReportArgs>),
+    ThreatModel(Box<hardening::ThreatModelArgs>),
+    SecurityDrill(Box<hardening::SecurityDrillArgs>),
+    RedactionAudit(Box<hardening::RedactionAuditArgs>),
+    SupplyChainReview(Box<hardening::SupplyChainReviewArgs>),
+    BoundaryNegativeSuite(Box<hardening::BoundaryNegativeSuiteArgs>),
+    IncidentResponseDrill(Box<hardening::IncidentResponseDrillArgs>),
+    SecurityReadinessReport(Box<hardening::SecurityReadinessReportArgs>),
     PilotDecision(Box<ops::PilotDecisionArgs>),
     ReleaseCandidateGate(Box<ops::ReleaseCandidateGateArgs>),
     Show { artifact: std::path::PathBuf },

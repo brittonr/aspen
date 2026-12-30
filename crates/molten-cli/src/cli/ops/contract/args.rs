@@ -24,7 +24,7 @@ pub(crate) struct ContractExportArgs {
     pub(crate) check: bool,
     /// Path to the locked contract manifest inspected by `--check` (default:
     /// `contracts/molten-cli-contract.v1.json`).
-    #[arg(long, default_value = super::schema::DEFAULT_CONTRACT_PATH)]
+    #[arg(long, default_value = super::model::DEFAULT_CONTRACT_PATH)]
     pub(crate) path: std::path::PathBuf,
     /// Write the exported contract atomically to this path instead of stdout.
     #[arg(long, conflicts_with = "check")]

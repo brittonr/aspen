@@ -1,3 +1,4 @@
+#[path = "root/command.rs"]
 mod command;
 
 #[cfg(test)]
@@ -176,7 +177,7 @@ pub(crate) fn run_test_command(command: command::Test) -> molten::failures::Resu
         command::Test::Service { command } => crate::cli_service::run_service_command(command),
         command::Test::Vat { command } => crate::cli_vat::run_vat_command(command),
         command::Test::NixosVm { command } => crate::cli_nixos_vm::run_nixos_vm_command(command),
-        command::Test::Traceability { command } => crate::cli_traceability::command::run_traceability_command(command),
+        command::Test::Traceability { command } => crate::cli_traceability::def::run_traceability_command(command),
         command::Test::ProdSoak { command } => crate::cli_prod_soak::run_prod_soak_command(command),
         command::Test::Octet { command } => crate::cli_octet::run_octet_command(command),
         command::Test::Node { command } => crate::cli_node::run(command),

@@ -1,3 +1,4 @@
+#[path = "control/ingress.rs"]
 pub(crate) mod ingress;
 
 const CONTROL_INBOX_RELATIVE: &str = "control/inbox";
@@ -8,12 +9,12 @@ pub(crate) fn submit(input: super::command::control::Submit) -> molten::failures
         request,
         receipt_out,
     } = input;
-    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
+    let request_value = crate::app::shared::io::read_preserves_file(&request)?;
     let submitted = molten::daemon_core::submit_control_request(&molten::daemon_core::ControlSubmitInput {
         state_root: &state_root,
         request_value: &request_value,
     })?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control queue receipt",
         &submitted.queue_receipt_value,
@@ -38,7 +39,7 @@ pub(crate) fn dispatch(input: super::command::control::Dispatch) -> molten::fail
         state_root: &state_root,
         request_path: request.as_deref(),
     })?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control receipt",
         &dispatched.control_receipt_value,
@@ -60,10 +61,10 @@ pub(crate) fn deny(input: super::command::control::Deny) -> molten::failures::Re
         diagnostic,
         receipt_out,
     } = input;
-    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
+    let request_value = crate::app::shared::io::read_preserves_file(&request)?;
     let request = molten::kernel::parse_control_request(&request_value)?;
     let receipt = molten::kernel::control_deny_receipt_value(&request, &startup, &diagnostic)?;
-    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "node control receipt", &receipt)?;
+    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "node control receipt", &receipt)?;
     println!("node control deny receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())
 }

@@ -50,7 +50,7 @@ pub(super) fn init(input: super::args::Init) -> molten::failures::Result<()> {
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 pub(crate) fn init_from_topology(
     input: &super::args::Init,
-) -> molten::failures::Result<super::topology::ClusterTopologyInitReceipt> {
+) -> molten::failures::Result<super::graph::ClusterTopologyInitReceipt> {
     let topology_path = input.topology.as_deref().ok_or_else(|| {
         molten::failures::Failure::invalid_harness("init_from_topology requires a `<topology.ncl>` path")
     })?;
@@ -59,7 +59,7 @@ pub(crate) fn init_from_topology(
             "cluster init `<topology.ncl>` cannot be combined with explicit `--node` flags",
         ));
     }
-    let validated = super::topology::load_bounded_topology(topology_path, input.max_topology_bytes)?;
+    let validated = super::graph::load_bounded_topology(topology_path, input.max_topology_bytes)?;
     let state_root = input.state_root.clone().or(validated.state_root.clone()).ok_or_else(|| {
         molten::failures::Failure::invalid_harness(
             "cluster init `<topology.ncl>` requires `--state-root <dir>` or a `state_root` field in the topology",
@@ -79,8 +79,8 @@ pub(crate) fn init_from_topology(
     }
     super::super::write_manifest(&plan)?;
 
-    let receipt = super::topology::ClusterTopologyInitReceipt {
-        schema: String::from(super::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
+    let receipt = super::graph::ClusterTopologyInitReceipt {
+        schema: String::from(super::graph::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
         cluster_id: validated.cluster_id,
         config_epoch: validated.config_epoch,
         algorithm_profile: validated.algorithm_profile,
@@ -90,7 +90,7 @@ pub(crate) fn init_from_topology(
         initialized_nodes,
         authority_fabricated: false,
     };
-    super::topology::write_topology_receipt(&plan.state_root, &receipt)?;
+    super::graph::write_topology_receipt(&plan.state_root, &receipt)?;
     Ok(receipt)
 }
 

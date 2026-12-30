@@ -15,7 +15,7 @@ pub(crate) fn emit_job_analysis(value: &IoValue, out: Option<&FsPathBuf>) -> Res
 pub(crate) fn read_preserves_files(paths: &[FsPathBuf]) -> Result<Vec<IoValue>, CliError> {
     let mut values = super::core::Items::new(super::JOB_CLI_EVIDENCE_LIMIT, "Preserves input files");
     for path in paths {
-        values.push(crate::cli::shared::io::read_preserves_file(path)?)?;
+        values.push(crate::app::shared::io::read_preserves_file(path)?)?;
     }
     Ok(values.into_vec())
 }
@@ -30,7 +30,7 @@ pub(crate) fn values_canonical_refs(values: &[IoValue]) -> Result<Vec<String>, C
 
 pub(crate) fn write_indexed_values(out: &FsPath, prefix: &str, values: &[IoValue]) -> Result<(), CliError> {
     for (index, value) in values.iter().enumerate() {
-        crate::cli::shared::io::write_file(
+        crate::app::shared::io::write_file(
             &out.join(format!("{prefix}-{index:02}.preserves")),
             &molten::codec::to_text(value)?,
         )?;
@@ -40,7 +40,7 @@ pub(crate) fn write_indexed_values(out: &FsPath, prefix: &str, values: &[IoValue
 
 pub(crate) fn write_optional_output(out: Option<&FsPathBuf>, contents: &str) -> Result<(), CliError> {
     if let Some(path) = out {
-        crate::cli::shared::io::write_file(path, contents)?;
+        crate::app::shared::io::write_file(path, contents)?;
     } else {
         println!("{contents}");
     }

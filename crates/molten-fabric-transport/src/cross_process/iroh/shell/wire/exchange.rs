@@ -3,8 +3,8 @@ use super::*;
 /// A client endpoint whose local socket [`ClientEndpoint::bind`] has bound, ready to dial peers.
 #[derive(Debug, Clone)]
 pub struct BoundClient {
-    pub(in crate::cross_process::iroh) client: ClientEndpoint,
-    pub(in crate::cross_process::iroh) endpoint: iroh::Endpoint,
+    pub(in crate::cross_process::quic) client: ClientEndpoint,
+    pub(in crate::cross_process::quic) endpoint: iroh::Endpoint,
 }
 
 impl BoundClient {

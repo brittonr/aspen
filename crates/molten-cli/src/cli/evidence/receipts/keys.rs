@@ -85,7 +85,7 @@ fn import(input: ImportInput) -> Outcome<()> {
         predecessor_ref: None,
     })?;
     let imported = molten::journal::import_artifact(&input.ledger, &key_value)?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts key import receipt",
         &imported.receipt_value,
@@ -151,7 +151,7 @@ fn revoke(input: RevokeInput) -> Outcome<()> {
             superseded_by: None,
         })?;
     let imported = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts key revoke receipt",
         &imported.receipt_value,
@@ -193,7 +193,7 @@ fn rotate(input: RotateInput) -> Outcome<()> {
             superseded_by: Some(&new_import.artifact_ref),
         })?;
     let revocation_import = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
-    crate::cli::shared::io::emit_named_receipt(
+    crate::app::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts key rotate receipt",
         &revocation_import.receipt_value,

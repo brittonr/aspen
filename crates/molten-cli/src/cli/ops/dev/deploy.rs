@@ -60,7 +60,7 @@ pub(crate) fn deploy_bundle_to_dev_cluster(
     )
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev deploy token denied: {err}")))?;
 
-    let build_receipt = super::build::inspect_mantle_bundle(Some(&input.bundle), None)?;
+    let build_receipt = super::compile::inspect_mantle_bundle(Some(&input.bundle), None)?;
     let actor_name = input.actor.as_deref().unwrap_or(&build_receipt.bundle_name);
     validate_actor_slug(actor_name)?;
 

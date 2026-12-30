@@ -3,7 +3,7 @@
 #[derive(clap::Parser)]
 struct Harness {
     #[command(subcommand)]
-    command: super::args::MantleCoordCommand,
+    command: super::input::MantleCoordCommand,
 }
 
 fn plan_hex(label: &str) -> String {
@@ -77,8 +77,8 @@ fn clap_parses_all_mantle_coord_subcommands_and_roundtrips() {
     ])
     .expect("parse gc-plan-check allowed");
     super::run_mantle_coord_command(allowed.command).expect("expired lease allows GC claim");
-    let fence = super::gc::load_host_fence(
-        &state_root.join(super::args::MANTLE_COORD_DIR).join(super::args::GC_FENCES_SUBDIR),
+    let fence = super::reclaim::load_host_fence(
+        &state_root.join(super::input::MANTLE_COORD_DIR).join(super::input::GC_FENCES_SUBDIR),
         "britton-desktop",
     )
     .expect("load fence");

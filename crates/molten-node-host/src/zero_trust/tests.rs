@@ -456,11 +456,9 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
 
     // Context parity check: RECOVERY_CAP_KEY_CONTEXT derives the exact key molten-vault-core uses,
     // and any single-byte context drift immediately fails capability MAC verification.
-    let exact_derived =
-        molten_vault_core::CapabilityAuthorityKey::from_bytes(molten_preserves_core::kamacite_v2::domain_blake3_bytes(
-            break_glass_host::RECOVERY_CAP_KEY_CONTEXT,
-            kek.as_bytes(),
-        ));
+    let exact_derived = molten_vault_core::CapabilityAuthorityKey::from_bytes(
+        molten_preserves_core::kamacite_v2::domain_blake3_bytes(rescue::RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes()),
+    );
     assert!(
         HostBreakGlassLocalAdapter::verify_audit_chain_and_mint_witness_for_test(
             "cohort-home",

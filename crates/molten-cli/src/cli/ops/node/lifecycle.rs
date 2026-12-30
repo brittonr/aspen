@@ -1,9 +1,15 @@
+#[path = "lifecycle/evidence.rs"]
 mod evidence;
+#[path = "lifecycle/run.rs"]
+pub(crate) mod exec;
+#[path = "lifecycle/status.rs"]
+pub(crate) mod health;
+#[path = "lifecycle/hosting.rs"]
 mod hosting;
-pub(crate) mod mantle;
-pub(crate) mod run;
-pub(crate) mod status;
+#[path = "lifecycle/mantle.rs"]
+pub(crate) mod rootkey;
+#[path = "lifecycle/stdio.rs"]
 mod stdio;
 
 use self::evidence::*;
-pub use self::mantle::verify_mantle_trust_file_with_roots;
+pub use self::rootkey::verify_mantle_trust_file_with_roots;

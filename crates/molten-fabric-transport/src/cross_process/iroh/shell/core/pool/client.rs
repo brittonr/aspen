@@ -4,10 +4,10 @@ use super::super::*;
 pub struct MeshPoolClient {
     endpoint: iroh::Endpoint,
     local_addr: std::net::SocketAddr,
-    config: super::config::MeshPoolConfig,
-    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh::EndpointId, super::config::CachedPeerConnection>>,
+    config: super::options::MeshPoolConfig,
+    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh::EndpointId, super::options::CachedPeerConnection>>,
     touch_seq: std::sync::atomic::AtomicU64,
-    counters: std::sync::Arc<super::config::PoolCounters>,
+    counters: std::sync::Arc<super::options::PoolCounters>,
 }
 
 impl std::fmt::Debug for MeshPoolClient {
@@ -27,7 +27,7 @@ impl MeshPoolClient {
     pub async fn bind(
         bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
-        config: super::config::MeshPoolConfig,
+        config: super::options::MeshPoolConfig,
     ) -> molten_node_host::error::Result<Self> {
         config.validate()?;
         if !capability.permits_client_bind(bind_addr) {
@@ -35,7 +35,7 @@ impl MeshPoolClient {
                 "mesh pool client requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
-        let endpoint = super::config::bind_pooled_endpoint(bind_addr, capability, &config, false).await?;
+        let endpoint = super::options::bind_pooled_endpoint(bind_addr, capability, &config, false).await?;
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
         Ok(Self {
             endpoint,
@@ -43,7 +43,7 @@ impl MeshPoolClient {
             config,
             cache: tokio::sync::Mutex::new(std::collections::BTreeMap::new()),
             touch_seq: std::sync::atomic::AtomicU64::new(0),
-            counters: std::sync::Arc::new(super::config::PoolCounters::default()),
+            counters: std::sync::Arc::new(super::options::PoolCounters::default()),
         })
     }
 
@@ -60,9 +60,9 @@ impl MeshPoolClient {
     }
 
     /// Snapshot of pool reuse, eviction, and digest ACK metrics.
-    pub async fn stats(&self) -> super::config::MeshPoolStats {
+    pub async fn stats(&self) -> super::options::MeshPoolStats {
         let cached_connections = self.cache.lock().await.len();
-        super::config::MeshPoolStats {
+        super::options::MeshPoolStats {
             cached_connections,
             pool_hits: self.counters.pool_hits.load(std::sync::atomic::Ordering::Relaxed),
             pool_misses: self.counters.pool_misses.load(std::sync::atomic::Ordering::Relaxed),
@@ -95,7 +95,7 @@ impl MeshPoolClient {
     /// and a single fresh connection is dialed before failing.
     pub async fn send_frame_with_digest_ack(
         &self,
-        target: &super::config::MeshPeerTarget,
+        target: &super::options::MeshPeerTarget,
         payload: &[u8],
     ) -> molten_node_host::error::Result<[u8; COMPACT_DIGEST_ACK_BYTES]> {
         let payload_len = u64::try_from(payload.len()).map_err(|_| {
@@ -132,7 +132,7 @@ impl MeshPoolClient {
 
     /// Gracefully close all cached peer connections and the underlying Iroh endpoint.
     pub async fn close(self) {
-        let drained: Vec<super::config::CachedPeerConnection> = {
+        let drained: Vec<super::options::CachedPeerConnection> = {
             let mut cache = self.cache.lock().await;
             std::mem::take(&mut *cache).into_values().collect()
         };
@@ -144,7 +144,7 @@ impl MeshPoolClient {
 
     async fn acquire_connection(
         &self,
-        target: &super::config::MeshPeerTarget,
+        target: &super::options::MeshPeerTarget,
     ) -> molten_node_host::error::Result<(iroh::endpoint::Connection, bool)> {
         let mut was_replaced_stale = false;
         {
@@ -171,7 +171,7 @@ impl MeshPoolClient {
         let endpoint_addr = target.to_endpoint_addr()?;
         let connection = tokio::time::timeout(
             self.config.connect_timeout,
-            self.endpoint.connect(endpoint_addr, super::config::MESH_POOL_ALPN),
+            self.endpoint.connect(endpoint_addr, super::options::MESH_POOL_ALPN),
         )
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("mesh pool connect timed out"))?
@@ -207,7 +207,7 @@ impl MeshPoolClient {
                     }
                 }
             }
-            if let Some(previous) = cache.insert(target.endpoint_id, super::config::CachedPeerConnection {
+            if let Some(previous) = cache.insert(target.endpoint_id, super::options::CachedPeerConnection {
                 connection: connection.clone(),
                 streams_used: 1,
                 last_touch_seq: seq,

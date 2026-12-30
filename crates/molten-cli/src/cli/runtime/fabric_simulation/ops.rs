@@ -1,5 +1,6 @@
+#[path = "ops/run.rs"]
+pub(super) mod exec;
 mod io;
-pub(super) mod run;
 
+use self::exec::*;
 use self::io::*;
-use self::run::*;

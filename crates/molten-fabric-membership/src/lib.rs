@@ -13,15 +13,19 @@
 
 mod adapters;
 mod canonical;
-pub mod live_mesh;
+#[path = "live_mesh/mod.rs"]
+mod overlay;
 pub mod persistence;
 mod ports;
 mod shell;
 
 pub use adapters::*;
 pub use canonical::*;
-pub use live_mesh::*;
+pub mod live_mesh {
+    pub use crate::overlay::*;
+}
 pub use molten_core::fabric_membership::*;
+pub use overlay::*;
 pub use ports::*;
 pub use shell::*;
 

@@ -191,5 +191,5 @@ fn invalid(message: &str) -> Error {
 }
 
 fn failure(failure_out: Option<&PathBuf>, error: &Error, value: &Value) -> Outcome<()> {
-    crate::cli::shared::io::write_optional_artifact_failure(failure_out, "unpack", error, value)
+    crate::app::shared::io::write_optional_artifact_failure(failure_out, "unpack", error, value)
 }

@@ -7,16 +7,18 @@
 // r[impl molten.authority.trust_domain_isolation]
 
 pub(crate) mod args;
-pub(crate) mod build;
-pub(crate) mod deploy;
+#[path = "build.rs"]
+pub(crate) mod compile;
 pub(crate) mod lifecycle;
+#[path = "deploy.rs"]
+pub(crate) mod push;
 pub(crate) mod receipts;
 
 pub(crate) fn run(command: args::DevCommand) -> molten::failures::Result<()> {
     match command {
         args::DevCommand::Up(input) => lifecycle::run_up(*input),
         args::DevCommand::Down(input) => lifecycle::run_down(input),
-        args::DevCommand::Deploy(input) => deploy::run_deploy(*input),
-        args::DevCommand::Build(input) => build::run_build(*input),
+        args::DevCommand::Deploy(input) => push::run_deploy(*input),
+        args::DevCommand::Build(input) => compile::run_build(*input),
     }
 }

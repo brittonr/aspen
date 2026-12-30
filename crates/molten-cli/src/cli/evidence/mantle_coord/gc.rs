@@ -1,26 +1,26 @@
 //! Fail-closed GC plan safety checks, host generation-fence tracking, and claim receipt
 //! persistence.
 
-pub(super) fn run_gc_plan_check(args: super::args::GcPlanCheckArgs) -> molten::failures::Result<()> {
+pub(super) fn run_gc_plan_check(args: super::input::GcPlanCheckArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;
     molten::mantle_coord::validate_safe_stem(&args.host, "host")
         .map_err(|error| super::io::invalid(format!("{error}")))?;
-    let leases_dir = super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
-    let fences_dir = super::io::validate_state_subdir(&args.state_root, super::args::GC_FENCES_SUBDIR)?;
-    let receipts_dir = super::io::validate_state_subdir(&args.state_root, super::args::GC_RECEIPTS_SUBDIR)?;
+    let leases_dir = super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
+    let fences_dir = super::io::validate_state_subdir(&args.state_root, super::input::GC_FENCES_SUBDIR)?;
+    let receipts_dir = super::io::validate_state_subdir(&args.state_root, super::input::GC_RECEIPTS_SUBDIR)?;
 
     let _lock = if args.claim {
-        let coord_dir = args.state_root.join(super::args::MANTLE_COORD_DIR);
+        let coord_dir = args.state_root.join(super::input::MANTLE_COORD_DIR);
         std::fs::create_dir_all(&coord_dir).map_err(molten::failures::Failure::from)?;
-        super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
-        super::io::validate_state_subdir(&args.state_root, super::args::GC_FENCES_SUBDIR)?;
-        super::io::validate_state_subdir(&args.state_root, super::args::GC_RECEIPTS_SUBDIR)?;
+        super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
+        super::io::validate_state_subdir(&args.state_root, super::input::GC_FENCES_SUBDIR)?;
+        super::io::validate_state_subdir(&args.state_root, super::input::GC_RECEIPTS_SUBDIR)?;
         Some(super::io::acquire_state_lock(&args.state_root)?)
     } else {
         None
     };
 
-    let lease_envelopes = super::lease::load_lease_envelopes(&leases_dir)?;
+    let lease_envelopes = super::hold::load_lease_envelopes(&leases_dir)?;
     let current_fence = load_host_fence(&fences_dir, &args.host)?;
     let submitted_fence = args.generation_fence.unwrap_or(current_fence);
 
@@ -67,7 +67,7 @@ pub(super) fn run_gc_plan_check(args: super::args::GcPlanCheckArgs) -> molten::f
         (false, None, None)
     };
 
-    let output = super::args::GcPlanCheckOutput {
+    let output = super::input::GcPlanCheckOutput {
         envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
         envelope_digest_blake3: envelope_receipt.decision_envelope.envelope_digest().as_hex().to_owned(),
         claimed,
@@ -109,8 +109,8 @@ fn persist_gc_claim(
 
     std::fs::create_dir_all(ctx.receipts_dir).map_err(molten::failures::Failure::from)?;
     std::fs::create_dir_all(ctx.fences_dir).map_err(molten::failures::Failure::from)?;
-    super::io::validate_state_subdir(ctx.state_root, super::args::GC_RECEIPTS_SUBDIR)?;
-    super::io::validate_state_subdir(ctx.state_root, super::args::GC_FENCES_SUBDIR)?;
+    super::io::validate_state_subdir(ctx.state_root, super::input::GC_RECEIPTS_SUBDIR)?;
+    super::io::validate_state_subdir(ctx.state_root, super::input::GC_FENCES_SUBDIR)?;
 
     // Validate both target paths and persist the immutable GC decision receipt BEFORE bumping the
     // host fence so a bad or symlinked receipt target can never advance `generation_fence`.
@@ -121,8 +121,8 @@ fn persist_gc_claim(
 
     super::io::write_atomic(&decision_receipt_path, receipt.decision_envelope.canonical_bytes())?;
 
-    let fence_state = super::args::HostGcFenceState {
-        schema: String::from(super::args::HOST_GC_FENCE_SCHEMA),
+    let fence_state = super::input::HostGcFenceState {
+        schema: String::from(super::input::HOST_GC_FENCE_SCHEMA),
         host: ctx.host.to_owned(),
         generation_fence: *generation_fence,
         last_plan_digest_blake3: plan_digest_blake3.clone(),
@@ -135,7 +135,7 @@ fn persist_gc_claim(
     Ok((true, Some(host_fence_path.display().to_string()), Some(decision_receipt_path.display().to_string())))
 }
 
-fn print_gc_decision(output: &super::args::GcPlanCheckOutput, as_json: bool) -> molten::failures::Result<()> {
+fn print_gc_decision(output: &super::input::GcPlanCheckOutput, as_json: bool) -> molten::failures::Result<()> {
     if as_json {
         let rendered = serde_json::to_string_pretty(output)
             .map_err(|error| super::io::invalid(format!("serialize gc-plan-check output: {error}")))?;
@@ -185,7 +185,7 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
             }
             let raw_bytes = super::io::read_bounded_bytes(&fence_path, "host GC fence envelope")?;
             let (state, _envelope) = super::io::decode_host_gc_fence_envelope(&raw_bytes)?;
-            if state.schema != super::args::HOST_GC_FENCE_SCHEMA {
+            if state.schema != super::input::HOST_GC_FENCE_SCHEMA {
                 return Err(super::io::invalid(format!(
                     "host GC fence `{}` has invalid schema `{}`",
                     fence_path.display(),

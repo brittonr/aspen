@@ -3,8 +3,11 @@ type Path = std::path::Path;
 type Result<T> = molten::failures::Result<T>;
 type ScheduleLocal = super::command::worker::ScheduleLocal;
 
+#[path = "schedule/output.rs"]
 mod output;
+#[path = "schedule/phase.rs"]
 mod phase;
+#[path = "schedule/run.rs"]
 mod run;
 
 type Apply = molten::orchestration::CoordinationApplyResult;
@@ -94,9 +97,9 @@ struct FinalizeInput<'a> {
 }
 
 pub(crate) fn local(args: ScheduleLocal) -> Result<()> {
-    let request_value = crate::cli::shared::io::read_preserves_file(&args.request)?;
-    let admission_value = crate::cli::shared::io::read_preserves_file(&args.admission_receipt)?;
-    let execution_request_value = crate::cli::shared::io::read_preserves_file(&args.execution_request)?;
+    let request_value = crate::app::shared::io::read_preserves_file(&args.request)?;
+    let admission_value = crate::app::shared::io::read_preserves_file(&args.admission_receipt)?;
+    let execution_request_value = crate::app::shared::io::read_preserves_file(&args.execution_request)?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.target_registry.join("job-chunks"));
     let result = run::execute(LocalInput {
         request_value: &request_value,
@@ -145,7 +148,7 @@ fn coordination_refs(input: &LocalInput<'_>, request: &Request, request_ref: &st
         authority_refs: select(input.coordination_authority_refs.clone(), request.authority_refs.clone()),
         resource_refs: select(input.coordination_resource_refs.clone(), request.resource_refs.clone()),
         policy_refs: if input.coordination_policy_refs.is_empty() {
-            vec![super::io::synthetic_ref("worker-schedule-policy", request_ref)?]
+            vec![super::fmt::synthetic_ref("worker-schedule-policy", request_ref)?]
         } else {
             input.coordination_policy_refs.clone()
         },
@@ -162,7 +165,7 @@ fn coordination_request(input: RequestInput<'_>) -> Result<Packed> {
         operation: input.operation.to_string(),
         key: input.key.to_string(),
         client_session: input.client_session.to_string(),
-        operation_id_ref: super::io::synthetic_ref(input.operation_label, input.request_ref)?,
+        operation_id_ref: super::fmt::synthetic_ref(input.operation_label, input.request_ref)?,
         read_consistency_mode: molten::orchestration::READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
         payload: input.payload,
         authority_refs: input.refs.authority_refs.clone(),

@@ -6,7 +6,7 @@ pub(crate) enum ComputeCommand {
     /// Reserve host compute capacity and compute a fail-closed isolation plan.
     Reserve(ComputeReserveArgs),
     /// Periodically probe live host hardware and atomically emit Kiln-compatible offer JSON.
-    Serve(super::serve::ComputeServeArgs),
+    Serve(super::daemon::ComputeServeArgs),
     /// Strictly read-only live compute capacity and accelerator dashboard.
     Top(ComputeTopArgs),
 }
