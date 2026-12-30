@@ -294,4 +294,4 @@ mod open_seam {
 }
 
 #[cfg(all(test, unix))]
-mod open_existing_tests;
+mod existingtests;

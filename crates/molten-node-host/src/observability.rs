@@ -5,7 +5,7 @@
 //! Zero external serialization dependencies: preserves the strict `molten-node-host` crate
 //! boundary while guaranteeing deterministic output and fail-closed authorization.
 
-#[path = "observability/capsule_codec.rs"]
+#[path = "observability/codec/capsule.rs"]
 mod archive;
 #[path = "observability/flight_recorder.rs"]
 mod blackbox;
@@ -13,13 +13,13 @@ mod blackbox;
 mod endpoint;
 #[path = "observability/priority_revocation.rs"]
 mod evict;
-#[path = "observability/prometheus.rs"]
+#[path = "observability/export/prometheus.rs"]
 mod exposition;
 #[path = "observability/observe_stream.rs"]
 mod feed;
-#[path = "observability/grant_fence.rs"]
+#[path = "observability/fence/grant.rs"]
 mod gate;
-#[path = "observability/telemetry.rs"]
+#[path = "observability/export/telemetry.rs"]
 mod log;
 #[path = "observability/ebpf_stream.rs"]
 mod sensor;
@@ -27,9 +27,10 @@ mod sensor;
 mod wire;
 
 #[cfg(test)]
-#[path = "observability/tests_c6_observe.rs"]
+#[path = "observability/suite/observe.rs"]
 mod c6feedtests;
 #[cfg(test)]
+#[path = "observability/suite/core.rs"]
 mod tests;
 #[cfg(test)]
 mod tests_c6_telemetry;

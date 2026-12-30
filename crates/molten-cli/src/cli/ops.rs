@@ -4,7 +4,7 @@ pub(crate) mod audit;
 pub(crate) mod blackbox;
 #[path = "ops/ledger/mod.rs"]
 pub(crate) mod book;
-#[path = "ops/compute.rs"]
+#[path = "ops/compute/mod.rs"]
 pub(crate) mod capacity;
 #[path = "ops/cluster/mod.rs"]
 pub(crate) mod cohort;
@@ -20,11 +20,11 @@ pub(crate) mod host;
 pub(crate) mod lint;
 #[path = "ops/contract/mod.rs"]
 pub(crate) mod manifest;
-#[path = "ops/top.rs"]
+#[path = "ops/top/mod.rs"]
 pub(crate) mod monitor;
 pub(crate) mod nixosvm;
 pub(crate) mod peer;
-#[path = "ops/verify.rs"]
+#[path = "ops/verify/mod.rs"]
 pub(crate) mod probe;
 pub(crate) mod prodsoak;
 pub(crate) mod reliability;

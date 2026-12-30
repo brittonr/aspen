@@ -10,7 +10,6 @@
 
 mod negative;
 mod positive;
-#[path = "relay_controls.rs"]
 mod routing;
 mod support;
 #[path = "child.rs"]

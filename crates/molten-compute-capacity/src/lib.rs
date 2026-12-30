@@ -5,23 +5,20 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod canonical;
-#[path = "live_probe.rs"]
-mod discovery;
-#[path = "live_actuator.rs"]
-mod enforcer;
+mod native;
 pub mod live_actuator {
-    pub use crate::enforcer::*;
+    pub use crate::native::enforcer::*;
 }
 pub mod live_probe {
-    pub use crate::discovery::*;
+    pub use crate::native::discovery::*;
 }
 pub mod persistence;
 mod ports;
 mod shell;
 
-pub use discovery::*;
-pub use enforcer::*;
 pub use molten_core::compute_capacity::*;
+pub use native::discovery::*;
+pub use native::enforcer::*;
 pub use ports::*;
 pub use shell::*;
 

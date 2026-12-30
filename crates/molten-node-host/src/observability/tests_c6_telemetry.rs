@@ -1,21 +1,7 @@
+#[path = "suite/fixtures.rs"]
+mod fixtures;
+
 use super::*;
-
-fn b3(seed: u8) -> String {
-    format!("blake3:{seed:064x}")
-}
-
-fn sample_budget(max_series: u32, max_values: u32) -> molten_core::fabric_observability::CardinalityBudget {
-    molten_core::fabric_observability::CardinalityBudget::new(
-        molten_core::fabric_observability::CardinalityBudgetConfig {
-            max_series,
-            max_labels_per_series: 4,
-            max_label_name_bytes: 32,
-            max_label_value_bytes: 64,
-            max_values_per_label_key: max_values,
-        },
-    )
-    .expect("valid cardinality budget")
-}
 
 // r[verify molten.fabric_observability.live_telemetry_and_causal_propagation]
 #[test]
@@ -25,28 +11,7 @@ fn metrics_handler_enforces_scope_unicast_cardinality_and_zero_secret_leakage() 
     let zero_port: std::net::SocketAddr = "127.0.0.1:0".parse().expect("addr");
     assert!(matches!(validate_unicast_bind_addr(zero_port), Err(MetricsHandlerError::ZeroPortForbidden(_))));
 
-    let bind: std::net::SocketAddr = "127.0.0.1:9191".parse().expect("addr");
-    let mut allowed_tokens = std::collections::BTreeSet::new();
-    allowed_tokens.insert(String::from("scrape-tok-1"));
-    let policy = ScrapeAuthPolicy {
-        required_scope: String::from(OBSERVE_METRICS_SCRAPE_SCOPE),
-        allowed_tokens,
-        revoked_tokens: std::collections::BTreeSet::new(),
-    };
-    let mut handler = MetricsScrapeHandler::new(
-        bind,
-        policy,
-        sample_budget(2, 2),
-        molten_core::fabric_observability::RedactionPolicy::strict_default(),
-    )
-    .expect("handler");
-    let valid_cap = ScrapeCapability {
-        token_id: String::from("scrape-tok-1"),
-        scope: String::from(OBSERVE_METRICS_SCRAPE_SCOPE),
-        expires_at_ms: 20_000,
-        revoked: false,
-    };
-
+    let (mut handler, valid_cap) = fixtures::sample_metrics_handler();
     assert!(matches!(
         handler.handle_scrape(&[], None, 10_000, &[]),
         Err(MetricsHandlerError::Auth(ScrapeAuthError::MissingCapability))
@@ -63,32 +28,7 @@ fn metrics_handler_enforces_scope_unicast_cardinality_and_zero_secret_leakage() 
     ));
 
     let secret_ucan = b"ucan:super-secret-bearer-token";
-    let samples = vec![
-        OpenMetricsSample {
-            metric_name: String::from("aspen_actor_turns_total"),
-            help: String::from("Actor turns."),
-            metric_type: "counter",
-            labels: vec![
-                (String::from("actor"), String::from("a1")),
-                (String::from("authorization"), String::from("ucan:super-secret-bearer-token")),
-            ],
-            value: 1,
-        },
-        OpenMetricsSample {
-            metric_name: String::from("aspen_actor_turns_total"),
-            help: String::from("Actor turns."),
-            metric_type: "counter",
-            labels: vec![(String::from("actor"), String::from("a2"))],
-            value: 2,
-        },
-        OpenMetricsSample {
-            metric_name: String::from("aspen_actor_turns_total"),
-            help: String::from("Actor turns."),
-            metric_type: "counter",
-            labels: vec![(String::from("actor"), String::from("a3"))],
-            value: 3,
-        },
-    ];
+    let samples = fixtures::sample_actor_turn_samples();
     let resp = handler
         .handle_scrape(&samples, Some(&valid_cap), 10_000, &[secret_ucan])
         .expect("authorized scrape");
@@ -166,115 +106,10 @@ fn otlp_exporter_propagates_causal_parent_scrubs_secrets_and_accounts_drops_non_
     assert_eq!(acc.exported_total, 2);
 }
 
-fn ebpf_fixtures() -> (
-    molten_core::fabric_observability::ObservationProfile,
-    molten_core::fabric_observability::EbpfProfile,
-    molten_core::fabric_observability::EbpfWindow,
-    molten_core::fabric_observability::ObservationContext,
-) {
-    let obs = molten_core::fabric_observability::ObservationProfile {
-        schema: String::from(molten_core::fabric_observability::OBSERVATION_PROFILE_SCHEMA),
-        profile_id: String::from("ebpf-live"),
-        profile_ref: b3(1),
-        bounds: molten_core::fabric_observability::ObservationBounds {
-            max_descriptors: 6,
-            max_labels_per_sample: 1,
-            max_label_name_bytes: 32,
-            max_label_value_bytes: 64,
-            max_series: 6,
-            max_events: 1,
-            max_event_detail_bytes: 128,
-            max_queued_bytes: 4096,
-            max_snapshots: 1,
-            max_scan_items: 1,
-            max_findings: 1,
-            max_diagnostics: 1,
-            min_export_interval_ticks: 1,
-        },
-        redaction_rules: Vec::new(),
-        non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
-    };
-    let binding = molten_core::fabric_observability::EbpfBinding {
-        machine: String::from("aspen1"),
-        generation: String::from("gen-1"),
-        pack: format!("onix:blake3:bpf-pack:{:064x}", 20),
-        program: b3(21),
-        object: b3(22),
-        kernel: format!("onix:blake3:kernel-build:{:064x}", 23),
-        btf: b3(24),
-        schema: String::from(molten_core::fabric_observability::EBPF_WINDOW_SCHEMA),
-        scope: b3(3),
-        accounting: b3(26),
-        adapter: b3(27),
-    };
-    let ebpf_profile = molten_core::fabric_observability::EbpfProfile {
-        binding: binding.clone(),
-        mappings: vec![molten_core::fabric_observability::EbpfMapping {
-            signal: molten_core::fabric_observability::EbpfSignal::Process,
-            descriptor: molten_core::fabric_observability::MetricDescriptor {
-                schema: String::from(molten_core::fabric_observability::METRIC_DESCRIPTOR_SCHEMA),
-                descriptor_id: String::from("proc-0"),
-                descriptor_ref: b3(10),
-                profile_ref: b3(1),
-                name: String::from("host_process_events"),
-                unit: String::from("count"),
-                kind: molten_core::fabric_observability::MetricKind::Counter,
-                aggregation: molten_core::fabric_observability::MetricAggregation::Sum,
-                allowed_label_names: Vec::new(),
-                description: String::from("Bounded host process counter"),
-            },
-        }],
-        max_records: 32,
-        max_bytes: 4096,
-        max_streams: 4,
-        window_ticks: 10,
-        freshness_ticks: 5,
-        required: true,
-    };
-    let window = molten_core::fabric_observability::EbpfWindow {
-        schema: String::from(molten_core::fabric_observability::EBPF_WINDOW_SCHEMA),
-        binding,
-        generation: 1,
-        start: 0,
-        end: 10,
-        records: vec![molten_core::fabric_observability::EbpfRecord {
-            stream: 0,
-            sequence: 0,
-            tick: 5,
-            signal: molten_core::fabric_observability::EbpfSignal::Process,
-            value: 7,
-        }],
-        encoded_bytes: 128,
-        accounting: Some(molten_core::fabric_observability::EbpfAccounting {
-            attempts: 1,
-            submitted: 1,
-            producer_dropped: 0,
-            consumer_dropped: 0,
-            pending: 0,
-        }),
-        final_close_succeeded: true,
-        cancelled: false,
-        cross_stream_total_order_claimed: false,
-    };
-    let context = molten_core::fabric_observability::ObservationContext {
-        source_id: String::from("ebpf-live"),
-        source_ref: b3(2),
-        profile_ref: b3(1),
-        scope: molten_core::fabric_observability::ClaimScope::LocalComponent,
-        generation: 1,
-        observed_tick: 10,
-        valid_until_tick: 15,
-        resource_ref: b3(3),
-        evidence_refs: vec![b3(4)],
-        non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
-    };
-    (obs, ebpf_profile, window, context)
-}
-
 // r[verify molten.linux_ebpf_observability.continuous_bounded_stream]
 #[test]
 fn linux_ebpf_stream_handles_ingestion_disconnect_truncation_and_restart_without_fabricating() {
-    let (obs, ebpf, window1, ctx1) = ebpf_fixtures();
+    let (obs, ebpf, window1, ctx1) = fixtures::sample_ebpf_inputs();
     let mut stream = LinuxHostObservationStream::new(obs, ebpf, 4, 8);
 
     let first = stream.ingest(EbpfFrameInput::Window {

@@ -23,7 +23,6 @@ mod fixture;
 mod history;
 mod ports;
 mod shell;
-#[path = "durable_schedule.rs"]
 mod timers;
 
 #[cfg(test)]

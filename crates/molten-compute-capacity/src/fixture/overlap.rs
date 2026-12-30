@@ -4,6 +4,59 @@
 // r[verify molten.compute_capacity.durable_reconciliation]
 use super::*;
 
+fn assert_pre_charge_eligibility(
+    state: &molten_core::compute_capacity::CapacityState,
+    base: &molten_core::compute_capacity::ReservationInput,
+    authored: &molten_core::compute_capacity::Offer,
+) {
+    let tray = request_for_view(base, authored, "tt-tray-0-1");
+    let mesh = request_for_view(base, authored, "tt-mesh-0-1");
+    let unsupported = request_for_view(base, authored, "tt-mesh-1-2");
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(state, &tray),
+        molten_core::compute_capacity::Eligibility::Eligible
+    );
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(state, &mesh),
+        molten_core::compute_capacity::Eligibility::Eligible
+    );
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(state, &unsupported),
+        molten_core::compute_capacity::Eligibility::Rejected(molten_core::compute_capacity::CapacityIssue::Unsupported)
+    );
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(state, base),
+        molten_core::compute_capacity::Eligibility::Eligible
+    );
+}
+
+fn assert_post_charge_eligibility(
+    charged: &molten_core::compute_capacity::CapacityState,
+    base: &molten_core::compute_capacity::ReservationInput,
+    authored: &molten_core::compute_capacity::Offer,
+) {
+    let tray = request_for_view(base, authored, "tt-tray-0-1");
+    let mesh = request_for_view(base, authored, "tt-mesh-0-1");
+    let unsupported = request_for_view(base, authored, "tt-mesh-1-2");
+    assert_eq!(charged.allocations["serving-b"].claims, base.claims);
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(charged, &tray),
+        molten_core::compute_capacity::Eligibility::Rejected(
+            molten_core::compute_capacity::CapacityIssue::InsufficientCapacity
+        )
+    );
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(charged, &mesh),
+        molten_core::compute_capacity::Eligibility::Rejected(
+            molten_core::compute_capacity::CapacityIssue::InsufficientCapacity
+        )
+    );
+    assert_eq!(
+        molten_core::compute_capacity::eligibility(charged, &unsupported),
+        molten_core::compute_capacity::Eligibility::Rejected(molten_core::compute_capacity::CapacityIssue::Unsupported)
+    );
+}
+
 #[test]
 fn authored_tt_overlap_uses_one_durable_physical_charge_per_chip() {
     let fixture = export_authored("tt-overlap.ncl");
@@ -26,49 +79,19 @@ fn authored_tt_overlap_uses_one_durable_physical_charge_per_chip() {
     store.compare_and_store(&initial, &observed).expect("canonical offer persistence");
     let state = store.load().expect("canonical offer readback");
     assert_eq!(state.offers["host-b"], authored);
-    let tray = request_for_view(&base, &authored, "tt-tray-0-1");
-    let mesh = request_for_view(&base, &authored, "tt-mesh-0-1");
-    let unsupported = request_for_view(&base, &authored, "tt-mesh-1-2");
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&state, &tray),
-        molten_core::compute_capacity::Eligibility::Eligible
-    );
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&state, &mesh),
-        molten_core::compute_capacity::Eligibility::Eligible
-    );
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&state, &unsupported),
-        molten_core::compute_capacity::Eligibility::Rejected(molten_core::compute_capacity::CapacityIssue::Unsupported)
-    );
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&state, &base),
-        molten_core::compute_capacity::Eligibility::Eligible
-    );
+    assert_pre_charge_eligibility(&state, &base, &authored);
+
     let reserved = molten_core::compute_capacity::reserve(&state, &base);
     assert!(matches!(reserved.decision, molten_core::compute_capacity::ReservationOutcome::Reserved { .. }));
     store.compare_and_store(&state, &reserved.state).expect("canonical MMIO charge persistence");
     drop(store);
+
     let mut reopened = super::super::persistence::Redb::open(&root, owner).expect("reopen selected TT owner");
     let charged = reopened.load().expect("canonical MMIO charge readback");
-    assert_eq!(charged.allocations["serving-b"].claims, base.claims);
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&charged, &tray),
-        molten_core::compute_capacity::Eligibility::Rejected(
-            molten_core::compute_capacity::CapacityIssue::InsufficientCapacity
-        )
-    );
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&charged, &mesh),
-        molten_core::compute_capacity::Eligibility::Rejected(
-            molten_core::compute_capacity::CapacityIssue::InsufficientCapacity
-        )
-    );
-    assert_eq!(
-        molten_core::compute_capacity::eligibility(&charged, &unsupported),
-        molten_core::compute_capacity::Eligibility::Rejected(molten_core::compute_capacity::CapacityIssue::Unsupported)
-    );
+    assert_post_charge_eligibility(&charged, &base, &authored);
+
     let remote = request_for_view(&base, &authored, "tt-remote-1");
+    let mesh = request_for_view(&base, &authored, "tt-mesh-0-1");
     assert_eq!(
         molten_core::compute_capacity::eligibility(&charged, &remote),
         molten_core::compute_capacity::Eligibility::Eligible

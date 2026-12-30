@@ -9,12 +9,12 @@ pub(super) struct ScenarioCounters {
     pub(super) fault_events: u64,
 }
 
-pub(super) fn run_simulation_scenarios(
+fn run_periodic_and_delayed_timers(
     profile: &Profile,
     clock: &mut VirtualClockAdapter,
     events: &mut impl molten_preserves_core::bounded::VecSink<Event>,
-) -> molten_node_host::error::Result<ScenarioCounters> {
-    let mut counters = ScenarioCounters::default();
+    counters: &mut ScenarioCounters,
+) -> molten_node_host::error::Result<[TimerState; 2]> {
     let periodic = schedule_timer(
         &profile.profile,
         FIXTURE_GENERATION,
@@ -64,10 +64,19 @@ pub(super) fn run_simulation_scenarios(
     })?);
     counters.timer_events = checked_increment(counters.timer_events, "timer event count")?;
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
+    Ok([periodic_transition.next, delayed_transition.next])
+}
 
+pub(super) fn run_simulation_scenarios(
+    profile: &Profile,
+    clock: &mut VirtualClockAdapter,
+    events: &mut impl molten_preserves_core::bounded::VecSink<Event>,
+) -> molten_node_host::error::Result<ScenarioCounters> {
+    let mut counters = ScenarioCounters::default();
+    let timer_states = run_periodic_and_delayed_timers(profile, clock, events, &mut counters)?;
     run_timer_drop_and_cancel_faults(profile, events, &mut counters)?;
 
-    let cleaned = cleanup_generation(&[periodic_transition.next, delayed_transition.next], FIXTURE_GENERATION);
+    let cleaned = cleanup_generation(&timer_states, FIXTURE_GENERATION);
     if cleaned.iter().any(|timer| timer.phase != TimerPhase::Cancelled) {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "fixture generation cleanup leaked an active timer",

@@ -157,27 +157,14 @@ fn load_raw_join_token(
     }
 }
 
-fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Result<()> {
-    let wire: super::book::JoinTokenWire = serde_json::from_str(raw)
-        .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join token JSON: {err}")))?;
-    let role = molten::delegation::JoinRole::parse(&wire.role).map_err(molten::delegation::authority_kernel_failure)?;
-    let token = molten::delegation::ClusterJoinToken {
-        token_id: wire.token_id,
-        cluster_id: wire.cluster_id,
-        role,
-        expires_at_epoch: wire.expires_at_epoch,
-        nonce_blake3: wire.nonce_blake3,
-        issuer_ref: wire.issuer_ref,
-        digest_blake3: wire.digest_blake3,
-    };
-
-    std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
-    let _ledger_lock = super::book::JoinLedgerLock::acquire(&input.state_root)?;
-
-    let ledger_path = input.state_root.join("join-ledger.json");
-    let mut ledger = molten::delegation::JoinTokenLedger::new(&input.cluster_id, &input.cluster_secret_ref)
+fn load_legacy_join_ledger(
+    ledger_path: &std::path::Path,
+    cluster_id: &str,
+    cluster_secret_ref: &str,
+) -> molten::failures::Result<molten::delegation::JoinTokenLedger> {
+    let mut ledger = molten::delegation::JoinTokenLedger::new(cluster_id, cluster_secret_ref)
         .map_err(molten::delegation::authority_kernel_failure)?;
-    match std::fs::symlink_metadata(&ledger_path) {
+    match std::fs::symlink_metadata(ledger_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() {
                 return Err(molten::failures::Failure::invalid_harness(format!(
@@ -185,14 +172,14 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
                     ledger_path.display()
                 )));
             }
-            let ledger_raw = super::book::read_bounded_regular_text(&ledger_path, super::book::MAX_JOIN_LEDGER_BYTES)?;
+            let ledger_raw = super::book::read_bounded_regular_text(ledger_path, super::book::MAX_JOIN_LEDGER_BYTES)?;
             let saved: super::book::JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
                 molten::failures::Failure::invalid_harness(format!("invalid join-ledger JSON: {err}"))
             })?;
-            if saved.cluster_id != input.cluster_id {
+            if saved.cluster_id != cluster_id {
                 return Err(molten::failures::Failure::invalid_harness(format!(
-                    "join-ledger cluster_id `{}` does not match expected cluster `{}`",
-                    saved.cluster_id, input.cluster_id
+                    "join-ledger cluster_id `{}` does not match expected cluster `{cluster_id}`",
+                    saved.cluster_id
                 )));
             }
             for rec in saved.redemptions {
@@ -214,17 +201,16 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(molten::failures::Failure::from(err)),
     }
+    Ok(ledger)
+}
 
-    let now_epoch = match input.now_epoch {
-        Some(epoch) => epoch,
-        None => super::book::current_unix_epoch_secs()?,
-    };
-    let receipt = ledger
-        .redeem(&token, &input.node_id, now_epoch)
-        .map_err(molten::delegation::authority_kernel_failure)?;
-
+fn persist_legacy_join_ledger(
+    ledger_path: &std::path::Path,
+    cluster_id: String,
+    ledger: &molten::delegation::JoinTokenLedger,
+) -> molten::failures::Result<()> {
     let persisted = super::book::JoinLedgerWire {
-        cluster_id: input.cluster_id,
+        cluster_id,
         redemptions: ledger
             .redemptions()
             .into_iter()
@@ -241,7 +227,35 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
     };
     let encoded_ledger = serde_json::to_string_pretty(&persisted)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    super::book::write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
+    super::book::write_atomic_0600(ledger_path, encoded_ledger.as_bytes())
+}
+
+fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Result<()> {
+    let wire: super::book::JoinTokenWire = serde_json::from_str(raw)
+        .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join token JSON: {err}")))?;
+    let role = molten::delegation::JoinRole::parse(&wire.role).map_err(molten::delegation::authority_kernel_failure)?;
+    let token = molten::delegation::ClusterJoinToken {
+        token_id: wire.token_id,
+        cluster_id: wire.cluster_id,
+        role,
+        expires_at_epoch: wire.expires_at_epoch,
+        nonce_blake3: wire.nonce_blake3,
+        issuer_ref: wire.issuer_ref,
+        digest_blake3: wire.digest_blake3,
+    };
+
+    std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
+    let _ledger_lock = super::book::JoinLedgerLock::acquire(&input.state_root)?;
+    let ledger_path = input.state_root.join("join-ledger.json");
+    let mut ledger = load_legacy_join_ledger(&ledger_path, &input.cluster_id, &input.cluster_secret_ref)?;
+    let now_epoch = match input.now_epoch {
+        Some(epoch) => epoch,
+        None => super::book::current_unix_epoch_secs()?,
+    };
+    let receipt = ledger
+        .redeem(&token, &input.node_id, now_epoch)
+        .map_err(molten::delegation::authority_kernel_failure)?;
+    persist_legacy_join_ledger(&ledger_path, input.cluster_id, &ledger)?;
 
     let node_root = input.state_root.join("nodes").join(&input.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {

@@ -7,31 +7,13 @@
 use super::support::*;
 use super::worker::*;
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_heartbeat() -> TestResult<()> {
-    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-mux")?;
-    let child_cfg = default_child_cfg(dir.path(), 0x11, "mux-srv", vec![0x12], ChildFaultSpec::Normal);
-    let server = spawn_child_server(dir.path(), child_cfg).await?;
-    let client =
-        std::sync::Arc::new(bind_client_mesh(0x12, "mux-cli", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
-    client.admit_peer(admit_entry(server.endpoint_id, "mux-srv")).map_err(|e| e.to_string())?;
-    let target = server.target();
-
-    let warm = client
-        .send_request(
-            &target,
-            molten_fabric_transport::MeshFrameSequence::new(0),
-            b"warm-frame",
-            molten_fabric_transport::MeshTickMs::new(10),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    assert_eq!(warm.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
-    assert!(!warm.is_connection_reused);
-
+async fn run_concurrent_multiplexed_streams(
+    client: &std::sync::Arc<molten_fabric_transport::mesh_shell::IrohPeerMesh>,
+    target: &molten_fabric_transport::mesh_shell::PeerTargetAddr,
+) -> TestResult<u64> {
     let mut tasks = tokio::task::JoinSet::new();
     for seq in 1..=16u64 {
-        let cli = std::sync::Arc::clone(&client);
+        let cli = std::sync::Arc::clone(client);
         let tgt = target.clone();
         tasks.spawn(async move {
             let body = format!("distinct-proc-mux-frame-{seq}").into_bytes();
@@ -55,6 +37,32 @@ async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_he
             reused_count = reused_count.saturating_add(1);
         }
     }
+    Ok(reused_count)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_heartbeat() -> TestResult<()> {
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-mux")?;
+    let child_cfg = default_child_cfg(dir.path(), 0x11, "mux-srv", vec![0x12], ChildFaultSpec::Normal);
+    let server = spawn_child_server(dir.path(), child_cfg).await?;
+    let client =
+        std::sync::Arc::new(bind_client_mesh(0x12, "mux-cli", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
+    client.admit_peer(admit_entry(server.endpoint_id, "mux-srv")).map_err(|e| e.to_string())?;
+    let target = server.target();
+
+    let warm = client
+        .send_request(
+            &target,
+            molten_fabric_transport::MeshFrameSequence::new(0),
+            b"warm-frame",
+            molten_fabric_transport::MeshTickMs::new(10),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(warm.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
+    assert!(!warm.is_connection_reused);
+
+    let reused_count = run_concurrent_multiplexed_streams(&client, &target).await?;
     let hb = client
         .send_heartbeat(
             &target,
@@ -105,21 +113,13 @@ async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_he
     Ok(())
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolation() -> TestResult<()> {
-    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-iso")?;
-    let mut cfg =
-        default_child_cfg(dir.path(), 0x15, "iso-srv", vec![0x16, 0x17, 0x18], ChildFaultSpec::DelayBeforeAckMs(160));
-    cfg.max_ingress_connections = 2;
-    let server = spawn_child_server(dir.path(), cfg).await?;
-    let target = server.target();
-
-    let client =
-        std::sync::Arc::new(bind_client_mesh(0x16, "iso-cli-a", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
-    client.admit_peer(admit_entry(server.endpoint_id, "iso-srv")).map_err(|e| e.to_string())?;
+async fn verify_sibling_stream_cancellation(
+    client: &std::sync::Arc<molten_fabric_transport::mesh_shell::IrohPeerMesh>,
+    target: &molten_fabric_transport::mesh_shell::PeerTargetAddr,
+) -> TestResult<molten_fabric_transport::DeliveryOutcome> {
     let warm = client
         .send_request(
-            &target,
+            target,
             molten_fabric_transport::MeshFrameSequence::new(0),
             b"warm",
             molten_fabric_transport::MeshTickMs::new(1),
@@ -128,7 +128,7 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
         .map_err(|e| e.to_string())?;
     assert_eq!(warm.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
 
-    let (c1, t1) = (std::sync::Arc::clone(&client), target.clone());
+    let (c1, t1) = (std::sync::Arc::clone(client), target.clone());
     let s1 = tokio::spawn(async move {
         c1.send_request(
             &t1,
@@ -138,7 +138,7 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
         )
         .await
     });
-    let (c2, t2) = (std::sync::Arc::clone(&client), target.clone());
+    let (c2, t2) = (std::sync::Arc::clone(client), target.clone());
     let s2 = tokio::spawn(async move {
         c2.send_request(
             &t2,
@@ -160,9 +160,14 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
     let outcomes = [r1.verdict.outcome, r2.verdict.outcome];
     assert_eq!(outcomes.iter().filter(|&&o| o == molten_fabric_transport::DeliveryOutcome::Delivered).count(), 1);
     assert_eq!(outcomes.iter().filter(|&&o| o == molten_fabric_transport::DeliveryOutcome::Uncertain).count(), 1);
+    Ok(cancel_verdict.outcome)
+}
 
-    // Slot 2 occupied by slow stalled peer; healthy slot-1 client remains unblocked; slot-3 peer
-    // refused!
+async fn verify_slow_peer_and_saturation(
+    server: &SpawnedChildServer,
+    client: &molten_fabric_transport::mesh_shell::IrohPeerMesh,
+    target: &molten_fabric_transport::mesh_shell::PeerTargetAddr,
+) -> TestResult<(bool, bool)> {
     let slow_ep = bind_raw_endpoint(0x17).await?;
     let slow_conn = slow_ep
         .connect(server.endpoint_addr(), molten_fabric_transport::MESH_POOL_V2_ALPN.as_bytes())
@@ -172,7 +177,7 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
 
     let healthy_after = client
         .send_request(
-            &target,
+            target,
             molten_fabric_transport::MeshFrameSequence::new(3),
             b"unblocked",
             molten_fabric_transport::MeshTickMs::new(4),
@@ -185,7 +190,7 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
     excess_peer.admit_peer(admit_entry(server.endpoint_id, "iso-srv")).map_err(|e| e.to_string())?;
     let sat_res = excess_peer
         .send_request(
-            &target,
+            target,
             molten_fabric_transport::MeshFrameSequence::new(1),
             b"saturated",
             molten_fabric_transport::MeshTickMs::new(5),
@@ -207,6 +212,28 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
     slow_conn.close(0u32.into(), b"done");
     slow_ep.close().await;
     excess_peer.close().await;
+    Ok((
+        healthy_after.verdict.outcome == molten_fabric_transport::DeliveryOutcome::Delivered,
+        is_excess_refused,
+    ))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolation() -> TestResult<()> {
+    let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-pos-iso")?;
+    let mut cfg =
+        default_child_cfg(dir.path(), 0x15, "iso-srv", vec![0x16, 0x17, 0x18], ChildFaultSpec::DelayBeforeAckMs(160));
+    cfg.max_ingress_connections = 2;
+    let server = spawn_child_server(dir.path(), cfg).await?;
+    let target = server.target();
+
+    let client =
+        std::sync::Arc::new(bind_client_mesh(0x16, "iso-cli-a", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
+    client.admit_peer(admit_entry(server.endpoint_id, "iso-srv")).map_err(|e| e.to_string())?;
+
+    let cancel_outcome = verify_sibling_stream_cancellation(&client, &target).await?;
+    let (healthy_unblocked, is_excess_refused) = verify_slow_peer_and_saturation(&server, &client, &target).await?;
+
     let stats = server.stop_and_collect_stats().await?;
     assert!(stats.rejected_saturated_connections >= 1);
 
@@ -216,8 +243,8 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
         initial_state: serde_json::json!({"max_ingress_connections": 2, "delay_ms": 160}),
         planted_fault: "sibling_stream_cancel + slow_peer_stall + excess_connection_saturation",
         observed_outcome: serde_json::json!({
-            "cancelled_outcome": format!("{:?}", cancel_verdict.outcome),
-            "healthy_unblocked": healthy_after.verdict.outcome == molten_fabric_transport::DeliveryOutcome::Delivered,
+            "cancelled_outcome": format!("{cancel_outcome:?}"),
+            "healthy_unblocked": healthy_unblocked,
             "excess_refused": is_excess_refused,
             "rejected_saturated_connections": stats.rejected_saturated_connections,
         }),

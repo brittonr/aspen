@@ -1,6 +1,6 @@
 #[path = "evidence/receipts.rs"]
 pub(crate) mod attest;
-#[path = "evidence/rising_tide.rs"]
+#[path = "evidence/risingtide/mod.rs"]
 pub(crate) mod canary;
 #[cfg(feature = "chaoscontrol-conformance")]
 pub(crate) mod chaoscontrol;
@@ -9,5 +9,5 @@ pub(crate) mod digest;
 pub(crate) mod qualification;
 #[path = "evidence/gate.rs"]
 pub(crate) mod qualify;
-#[path = "evidence/mantle_coord.rs"]
+#[path = "evidence/mantlecoord/mod.rs"]
 pub(crate) mod raftops;

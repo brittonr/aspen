@@ -1,5 +1,4 @@
-mod c5_c6;
-#[path = "ops/c5_dev_cluster.rs"]
+mod c5c6;
 mod c5local;
 pub(super) mod helpers;
 #[path = "ops/catalog.rs"]

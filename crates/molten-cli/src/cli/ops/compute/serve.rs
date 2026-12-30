@@ -57,10 +57,7 @@ pub(super) fn run_serve(args: &ComputeServeArgs) -> molten::failures::Result<()>
     Ok(())
 }
 
-pub(super) fn execute_serve_loop(
-    args: &ComputeServeArgs,
-    shutdown_signal: &molten_node_host::serve_loop::ShutdownSignal,
-) -> molten::failures::Result<ComputeServeSummary> {
+fn validate_serve_args(args: &ComputeServeArgs) -> molten::failures::Result<()> {
     if args.interval_secs < molten_node_host::compute_agent::MIN_SERVE_INTERVAL_SECS
         || args.interval_secs > molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS
     {
@@ -89,66 +86,81 @@ pub(super) fn execute_serve_loop(
     if let Some(state_root) = args.state_root.as_deref() {
         let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     }
+    Ok(())
+}
 
-    let resolved_host = args
-        .host_id
-        .as_deref()
-        .filter(|id| !id.is_empty())
-        .map(String::from)
-        .unwrap_or_else(molten_node_host::compute_agent::host_fs::read_hostname);
-    let resolved_authority = args
-        .authority_id
-        .as_deref()
-        .filter(|id| !id.is_empty())
-        .map(String::from)
-        .unwrap_or_else(|| format!("authority:{resolved_host}"));
+struct ServeRuntime {
+    probe: molten::compute_capacity::LiveHostComputeProbe,
+    agent: molten_node_host::compute_agent::ComputeAgent,
+    sink: molten_node_host::observability::BufferedTelemetrySink,
+    interval_ms: u64,
+    last_agent_ms: Option<u64>,
+    ticks_completed: u64,
+}
 
-    let interval_ms = args.interval_secs.saturating_mul(1_000);
-    let offer_ttl_secs =
-        molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
-    let mut probe_config = molten::compute_capacity::ProbeConfig::new(resolved_authority);
-    probe_config.offer_ttl_ticks = offer_ttl_secs;
-    let mut probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
-    let mut agent =
-        molten_node_host::compute_agent::ComputeAgent::new(molten_node_host::compute_agent::ComputeAgentConfig {
-            host_id: resolved_host,
-            publish_interval_ms: interval_ms,
-            offer_ttl_secs,
-        })?;
-    let sink = molten_node_host::observability::BufferedTelemetrySink::new(64);
-    let max_ticks = if args.once { Some(1) } else { args.max_ticks };
+impl ServeRuntime {
+    fn new(args: &ComputeServeArgs) -> molten::failures::Result<Self> {
+        let resolved_host = args
+            .host_id
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .map(String::from)
+            .unwrap_or_else(molten_node_host::compute_agent::host_fs::read_hostname);
+        let resolved_authority = args
+            .authority_id
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .map(String::from)
+            .unwrap_or_else(|| format!("authority:{resolved_host}"));
+        let interval_ms = args.interval_secs.saturating_mul(1_000);
+        let offer_ttl_secs =
+            molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
+        let mut probe_config = molten::compute_capacity::ProbeConfig::new(resolved_authority);
+        probe_config.offer_ttl_ticks = offer_ttl_secs;
+        let probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
+        let agent =
+            molten_node_host::compute_agent::ComputeAgent::new(molten_node_host::compute_agent::ComputeAgentConfig {
+                host_id: resolved_host,
+                publish_interval_ms: interval_ms,
+                offer_ttl_secs,
+            })?;
+        Ok(Self {
+            probe,
+            agent,
+            sink: molten_node_host::observability::BufferedTelemetrySink::new(64),
+            interval_ms,
+            last_agent_ms: None,
+            ticks_completed: 0,
+        })
+    }
 
-    let mut ticks_completed = 0_u64;
-    let mut last_agent_ms: Option<u64> = None;
-
-    loop {
+    fn run_tick(&mut self, args: &ComputeServeArgs) -> molten::failures::Result<ComputeServeSummary> {
         let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
-        let agent_now_ms =
-            last_agent_ms.map_or(observed_at_ms, |prev| observed_at_ms.max(prev.saturating_add(interval_ms)));
-
+        let agent_now_ms = self
+            .last_agent_ms
+            .map_or(observed_at_ms, |prev| observed_at_ms.max(prev.saturating_add(self.interval_ms)));
         let mut probed_slot: Option<molten::compute_capacity::ProbedHostCapacity> = None;
-        let _outcome = agent.tick_publish(agent_now_ms, &sink, |_now_secs| {
+        let _outcome = self.agent.tick_publish(agent_now_ms, &self.sink, |_now_secs| {
             let probed =
-                probe.probe_now().map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+                self.probe.probe_now().map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
             let offer = probed.offer.clone();
             probed_slot = Some(probed);
             Ok(offer)
         })?;
-        last_agent_ms = Some(agent_now_ms);
+        self.last_agent_ms = Some(agent_now_ms);
 
         let probed = probed_slot.ok_or_else(|| {
             molten::failures::Failure::invalid_harness("compute serve tick did not produce a probed host offer")
         })?;
-
         if let Some(state_root) = args.state_root.as_deref() {
             let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
             for rec in &live_reservations {
                 if rec.host_id == probed.offer.host_id {
                     let alloc = super::book::persisted_to_allocation(rec, &probed);
-                    agent.ledger_mut().record_reservation(alloc)?;
+                    self.agent.ledger_mut().record_reservation(alloc)?;
                 }
             }
-            let _ = agent.ledger_mut().reap_expired(probed.offer.observed_at);
+            let _ = self.agent.ledger_mut().reap_expired(probed.offer.observed_at);
         }
 
         let fleet_offer = molten::compute_capacity::project_fleet_gres_offer(
@@ -160,14 +172,13 @@ pub(super) fn execute_serve_loop(
         let offer_bytes = fleet_offer.to_bounded_json_bytes()?;
         let bytes_written =
             molten_node_host::compute_agent::host_fs::publish_compute_offer_atomic(&args.offer_path, &offer_bytes)?;
-
-        ticks_completed = ticks_completed.saturating_add(1);
-        let metrics = agent.metrics();
-        let summary = ComputeServeSummary {
+        self.ticks_completed = self.ticks_completed.saturating_add(1);
+        let metrics = self.agent.metrics();
+        Ok(ComputeServeSummary {
             schema: fleet_offer.schema,
             host_id: fleet_offer.host_id,
             offer_path: args.offer_path.display().to_string(),
-            ticks_completed,
+            ticks_completed: self.ticks_completed,
             revision: fleet_offer.revision,
             topology_generation: fleet_offer.topology_generation,
             observed_at_ms: fleet_offer.observed_at_ms,
@@ -175,9 +186,21 @@ pub(super) fn execute_serve_loop(
             peer_links_count: fleet_offer.peer_links.len(),
             bytes_written,
             active_reservations: metrics.reservations_active,
-        };
+        })
+    }
+}
 
-        if max_ticks.is_some_and(|limit| ticks_completed >= limit) {
+pub(super) fn execute_serve_loop(
+    args: &ComputeServeArgs,
+    shutdown_signal: &molten_node_host::serve_loop::ShutdownSignal,
+) -> molten::failures::Result<ComputeServeSummary> {
+    validate_serve_args(args)?;
+    let mut runtime = ServeRuntime::new(args)?;
+    let max_ticks = if args.once { Some(1) } else { args.max_ticks };
+
+    loop {
+        let summary = runtime.run_tick(args)?;
+        if max_ticks.is_some_and(|limit| summary.ticks_completed >= limit) {
             return Ok(summary);
         }
         if shutdown_signal.wait_timeout(std::time::Duration::from_secs(args.interval_secs)) {

@@ -18,11 +18,7 @@ use std::path::PathBuf;
 
 use molten::failures::Failure;
 use molten::failures::Result;
-use molten::world_promotion::LocalPromotionReceipts;
 use molten::world_promotion::LocalWorldPromotionStore;
-use molten::world_promotion::WorldPromotionBookkeepingPort;
-use molten::world_promotion::canonical_promotion_plan;
-use molten::world_promotion::recover_interrupted_attempts;
 use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_head::WorldBranchClass;
 use molten_core::world_head::WorldBranchId;
@@ -38,6 +34,8 @@ mod execute;
 mod material;
 #[path = "worldpromotion/mutations.rs"]
 mod mutations;
+#[path = "worldpromotion/ops.rs"]
+mod ops;
 #[path = "worldpromotion/retry.rs"]
 mod retry;
 
@@ -139,7 +137,7 @@ struct PromotionDocument {
 
 pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Result<()> {
     match command {
-        WorldPromotionCommand::Plan { request, out } => plan(&request, &out),
+        WorldPromotionCommand::Plan { request, out } => ops::plan(&request, &out),
         WorldPromotionCommand::Promote {
             state_root,
             request,
@@ -147,7 +145,7 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Res
             closure,
             trusted_signer,
         } => execute::promote(&state_root, &request, &authority, &closure, &trusted_signer),
-        WorldPromotionCommand::OutboxInspect { state_root } => inspect_outbox(&state_root),
+        WorldPromotionCommand::OutboxInspect { state_root } => ops::inspect_outbox(&state_root),
         WorldPromotionCommand::PublishIntent { state_root, intent } => material::publish_intent(&state_root, &intent),
         WorldPromotionCommand::RetryPlan {
             state_root,
@@ -168,7 +166,7 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Res
             next_attempt_ref: &next_attempt_ref,
             is_acknowledged: acknowledge_duplicate_risk,
         }),
-        WorldPromotionCommand::Reconcile { state_root } => reconcile(&state_root),
+        WorldPromotionCommand::Reconcile { state_root } => ops::reconcile(&state_root),
         WorldPromotionCommand::Deny {
             state_root,
             request,
@@ -203,57 +201,6 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Res
             })
         }
     }
-}
-
-fn plan(request_path: &Path, out: &Path) -> Result<()> {
-    let request = read_request(request_path)?;
-    let plan = plan_world_promotion(&request)
-        .map_err(|issues| Failure::invalid_harness(format!("world promotion planning denied: {issues:?}")))?;
-    let canonical = canonical_promotion_plan(&plan)?;
-    std::fs::write(out, &canonical.bytes)?;
-    println!("plan_ref={}", plan.plan_ref);
-    println!("candidate_head={}", plan.after.head);
-    println!("reservation_count={}", plan.reservations.len());
-    println!("external_effects_completed=false");
-    println!("plan_out={}", out.display());
-    Ok(())
-}
-
-fn inspect_outbox(state_root: &Path) -> Result<()> {
-    let store = open_store(state_root)?;
-    let reservations = store.list_reservations()?;
-    println!("reservation_count={}", reservations.len());
-    for reservation in reservations {
-        println!("reservation.{}={}", reservation.state.as_str(), reservation.reservation_ref);
-    }
-    println!("dispatch_authorized=false");
-    Ok(())
-}
-
-fn reconcile(state_root: &Path) -> Result<()> {
-    let mut store = open_store(state_root)?;
-    // This process holds the store, so an attempt still marked attempting was interrupted.
-    let mut receipts = LocalPromotionReceipts::open(state_root)?;
-    let recovered = recover_interrupted_attempts(&mut store, &mut receipts)?;
-    let reservations = store.list_reservations()?;
-    let unresolved = reservations
-        .iter()
-        .filter(|reservation| {
-            matches!(
-                reservation.state,
-                WorldReleaseState::Uncertain | WorldReleaseState::Conflict | WorldReleaseState::Attempting
-            )
-        })
-        .count();
-    println!("recovered_interrupted_attempts={}", recovered.len());
-    for attempt in &recovered {
-        println!("recovered_attempt={}", attempt.attempt_ref);
-    }
-    println!("reservation_count={}", reservations.len());
-    println!("unresolved_count={unresolved}");
-    println!("observation_first=true");
-    println!("automatic_retry=false");
-    Ok(())
 }
 
 pub(super) fn read_request(path: &Path) -> Result<WorldPromotionRequest> {

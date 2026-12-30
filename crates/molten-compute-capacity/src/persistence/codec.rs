@@ -1,9 +1,9 @@
 // r[impl molten.compute_capacity.durable_reconciliation]
 use super::*;
 
-pub(super) fn encode_state(
+fn validate_encode_invariants(
     state: &molten_core::compute_capacity::CapacityState,
-) -> molten_transport_fabric::fabric::FabricPortResult<Vec<u8>> {
+) -> molten_transport_fabric::fabric::FabricPortResult<()> {
     if state.offers.len() > molten_core::compute_capacity::MAX_ITEMS
         || state.allocations.len() > molten_core::compute_capacity::MAX_ITEMS
         || state.retired_allocations.len() > molten_core::compute_capacity::MAX_ITEMS
@@ -31,6 +31,13 @@ pub(super) fn encode_state(
             "duplicate retired compute allocation",
         ));
     }
+    Ok(())
+}
+
+pub(super) fn encode_state(
+    state: &molten_core::compute_capacity::CapacityState,
+) -> molten_transport_fabric::fabric::FabricPortResult<Vec<u8>> {
+    validate_encode_invariants(state)?;
     let offers = state
         .offers
         .iter()

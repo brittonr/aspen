@@ -9,7 +9,6 @@ mod properties;
 mod quota;
 mod replay;
 mod scheduler;
-#[path = "tests/durable_schedule.rs"]
 mod timers;
 
 use self::fixtures::*;

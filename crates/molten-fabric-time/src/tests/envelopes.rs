@@ -5,8 +5,7 @@
 
 use super::*;
 
-#[test]
-fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelopes() {
+fn verify_profile_event_and_run_envelopes(valid_ref: &str) {
     let profile = simulation_profile();
     let profile_env = canonical::encode_profile_envelope(&profile).expect("encode profile envelope");
     let decoded_profile = canonical::decode_profile_envelope(&profile_env.canonical_bytes).expect("decode profile");
@@ -30,16 +29,15 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
     assert_eq!(decoded_event.envelope_digest, event_env.envelope_digest);
     assert_eq!(decoded_event.canonical_bytes, event_env.canonical_bytes);
 
-    let valid_ref = molten_preserves_shell::content_ref_from_bytes(b"trace-placeholder");
     let run = canonical::run(canonical::RunReport {
         profile_ref: profile.profile_ref.clone(),
         profile_kind: "deterministic-simulation".to_owned(),
         generation: 1,
-        initial_state_ref: valid_ref.clone(),
-        scheduler_trace_ref: valid_ref.clone(),
-        entropy_trace_ref: valid_ref.clone(),
-        fault_plan_ref: valid_ref.clone(),
-        terminal_outcome_ref: valid_ref.clone(),
+        initial_state_ref: valid_ref.to_owned(),
+        scheduler_trace_ref: valid_ref.to_owned(),
+        entropy_trace_ref: valid_ref.to_owned(),
+        fault_plan_ref: valid_ref.to_owned(),
+        terminal_outcome_ref: valid_ref.to_owned(),
         final_time_ticks: 100,
         timer_events: 1,
         scheduler_events: 2,
@@ -57,6 +55,12 @@ fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelop
     assert_eq!(readback.report_ref, run.report_ref);
     assert_eq!(readback.final_time_ticks, 100);
     assert_eq!(decoded_run_env.envelope_digest, run_env.envelope_digest);
+}
+
+#[test]
+fn fabric_time_profile_event_run_and_schedule_round_trip_in_canonical_v2_envelopes() {
+    let valid_ref = molten_preserves_shell::content_ref_from_bytes(b"trace-placeholder");
+    verify_profile_event_and_run_envelopes(&valid_ref);
 
     let schedule = crate::DurableScheduleV1::new_interval(crate::IntervalSpec {
         schedule_id: "mantle-gc-hourly".to_owned(),

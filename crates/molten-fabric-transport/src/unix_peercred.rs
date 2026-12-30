@@ -9,15 +9,13 @@
 //! dispatch.
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 
-use molten_node_host::zero_trust::unix_peercred::PeerPidfdVerifierPort;
-#[cfg(unix)]
-use tokio::io::AsyncReadExt as _;
-#[cfg(unix)]
-use tokio::io::AsyncWriteExt as _;
+#[path = "unix_peercred/framing.rs"]
+mod framing;
 
-const MAX_RESPONSE_FRAME_BYTES: usize = 16_384;
-const STATUS_ADMIT: u8 = 0x01;
-const STATUS_DENY: u8 = 0x00;
+use molten_node_host::zero_trust::unix_peercred::PeerPidfdVerifierPort;
+
+#[cfg(unix)]
+pub use self::framing::LocalUnixPeerCredClient;
 
 /// Typed fail-closed error returned by the async local `AF_UNIX` server/client adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,14 +151,14 @@ impl LocalUnixPeerCredServer {
 
         let max_bytes =
             usize::try_from(molten_transport_fabric::unix_peercred::MAX_LOCAL_UNIX_HANDSHAKE_BYTES).unwrap_or(8_192);
-        let raw_handshake = match read_bounded_frame(&mut stream, max_bytes).await {
+        let raw_handshake = match framing::read_bounded_frame(&mut stream, max_bytes).await {
             Ok(bytes) => bytes,
             Err(_) => {
                 let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(
                     molten_core::fabric_transport::LocalPeerCredIssue::MissingCapabilityProof,
                     "missing or malformed capability proofset frame",
                 ));
-                send_denial_reply_best_effort(&mut stream, &denial).await;
+                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
@@ -170,7 +168,7 @@ impl LocalUnixPeerCredServer {
             Err(issue) => {
                 let denial =
                     Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
-                send_denial_reply_best_effort(&mut stream, &denial).await;
+                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
@@ -193,7 +191,7 @@ impl LocalUnixPeerCredServer {
             Err(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError::Policy(issue)) => {
                 let denial =
                     Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
-                send_denial_reply_best_effort(&mut stream, &denial).await;
+                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
             Err(host_err) => {
@@ -201,7 +199,7 @@ impl LocalUnixPeerCredServer {
                     molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
                     &host_err.to_string(),
                 ));
-                send_denial_reply_best_effort(&mut stream, &denial).await;
+                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::Host(host_err));
             }
         };
@@ -223,7 +221,7 @@ impl LocalUnixPeerCredServer {
                 molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
                 &err.to_string(),
             ));
-            send_denial_reply_best_effort(&mut stream, &denial).await;
+            framing::send_denial_reply_best_effort(&mut stream, &denial).await;
             return Err(LocalUnixTransportError::Host(err));
         }
 
@@ -234,128 +232,12 @@ impl LocalUnixPeerCredServer {
         ) {
             Ok(admitted) => admitted,
             Err(denial) => {
-                send_denial_reply_best_effort(&mut stream, &denial).await;
+                framing::send_denial_reply_best_effort(&mut stream, &denial).await;
                 return Err(LocalUnixTransportError::PolicyDenied(denial));
             }
         };
 
-        write_admit_reply(&mut stream, &admission.receipt).await?;
+        framing::write_admit_reply(&mut stream, &admission.receipt).await?;
         Ok(AdmittedLocalUnixStream { stream, admission })
     }
-}
-
-/// Async Tokio Linux `AF_UNIX` client connecting with a canonical packed Preserves capability
-/// proofset frame.
-#[cfg(unix)]
-#[derive(Debug)]
-pub struct LocalUnixPeerCredClient;
-
-#[cfg(unix)]
-impl LocalUnixPeerCredClient {
-    /// Connect to `socket_path`, transmit `handshake` as a length-prefixed canonical packed
-    /// Preserves frame, and await the server's admission receipt digest.
-    ///
-    /// # Errors
-    /// Returns [`LocalUnixTransportError`] if the server denies admission or I/O fails.
-    // r[impl molten.fabric_transport.local_unix_peercred_transport]
-    pub async fn connect_and_handshake(
-        socket_path: &std::path::Path,
-        handshake: &molten_transport_fabric::unix_peercred::LocalUnixHandshakeFrame,
-    ) -> Result<(tokio::net::UnixStream, String), LocalUnixTransportError> {
-        let mut stream = tokio::net::UnixStream::connect(socket_path)
-            .await
-            .map_err(|err| LocalUnixTransportError::Io(format!("connect {}: {err}", socket_path.display())))?;
-        let encoded =
-            molten_transport_fabric::unix_peercred::encode_local_unix_handshake(handshake).map_err(|issue| {
-                LocalUnixTransportError::PolicyDenied(Box::new(
-                    molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()),
-                ))
-            })?;
-        write_framed_bytes(&mut stream, &encoded).await?;
-        let reply = read_bounded_frame(&mut stream, MAX_RESPONSE_FRAME_BYTES).await?;
-        let Some((&status, rest)) = reply.split_first() else {
-            return Err(LocalUnixTransportError::Io(String::from("empty handshake response")));
-        };
-        let text = String::from_utf8(rest.to_vec())
-            .map_err(|err| LocalUnixTransportError::Io(format!("non-UTF8 handshake reply: {err}")))?;
-        match status {
-            STATUS_ADMIT => Ok((stream, text)),
-            STATUS_DENY => Err(LocalUnixTransportError::Io(format!("server denied local AF_UNIX peer: {text}"))),
-            other => Err(LocalUnixTransportError::UnexpectedStatusByte(other)),
-        }
-    }
-}
-
-#[cfg(unix)]
-async fn write_framed_bytes(
-    stream: &mut tokio::net::UnixStream,
-    payload: &[u8],
-) -> Result<(), LocalUnixTransportError> {
-    let len = u32::try_from(payload.len()).map_err(|_| LocalUnixTransportError::FrameTooLarge {
-        len: payload.len(),
-        max: usize::try_from(molten_transport_fabric::unix_peercred::MAX_LOCAL_UNIX_HANDSHAKE_BYTES).unwrap_or(8_192),
-    })?;
-    stream
-        .write_all(&len.to_be_bytes())
-        .await
-        .map_err(|err| LocalUnixTransportError::Io(err.to_string()))?;
-    stream.write_all(payload).await.map_err(|err| LocalUnixTransportError::Io(err.to_string()))?;
-    stream.flush().await.map_err(|err| LocalUnixTransportError::Io(err.to_string()))
-}
-
-#[cfg(unix)]
-async fn read_bounded_frame(
-    stream: &mut tokio::net::UnixStream,
-    max_bytes: usize,
-) -> Result<Vec<u8>, LocalUnixTransportError> {
-    let mut header = [0_u8; 4];
-    stream.read_exact(&mut header).await.map_err(|err| LocalUnixTransportError::Io(err.to_string()))?;
-    let raw_len = u32::from_be_bytes(header);
-    let len = usize::try_from(raw_len)
-        .map_err(|_| LocalUnixTransportError::Io(format!("frame length {raw_len} exceeds platform address space")))?;
-    if len > max_bytes {
-        return Err(LocalUnixTransportError::FrameTooLarge { len, max: max_bytes });
-    }
-    let mut buf = vec![0_u8; len];
-    if len > 0 {
-        stream.read_exact(&mut buf).await.map_err(|err| LocalUnixTransportError::Io(err.to_string()))?;
-    }
-    Ok(buf)
-}
-
-#[cfg(unix)]
-async fn write_admit_reply(
-    stream: &mut tokio::net::UnixStream,
-    receipt: &molten_core::fabric_transport::LocalPeerAdmissionReceipt,
-) -> Result<(), LocalUnixTransportError> {
-    let mut payload = Vec::with_capacity(1 + receipt.receipt_ref.len());
-    payload.push(STATUS_ADMIT);
-    payload.extend_from_slice(receipt.receipt_ref.as_bytes());
-    write_framed_bytes(stream, &payload).await
-}
-
-#[cfg(unix)]
-async fn send_denial_reply_best_effort(
-    stream: &mut tokio::net::UnixStream,
-    denial: &molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial,
-) {
-    match write_denial_reply(stream, denial).await {
-        Ok(()) => {}
-        Err(_reply_err) => {
-            // Peer closed or rejected the denial frame; caller returns the primary policy/host
-            // denial error without masking it behind a secondary write failure.
-        }
-    }
-}
-
-#[cfg(unix)]
-async fn write_denial_reply(
-    stream: &mut tokio::net::UnixStream,
-    denial: &molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial,
-) -> Result<(), LocalUnixTransportError> {
-    let summary = format!("{}:{}", denial.issue.code(), denial.receipt_ref);
-    let mut payload = Vec::with_capacity(1 + summary.len());
-    payload.push(STATUS_DENY);
-    payload.extend_from_slice(summary.as_bytes());
-    write_framed_bytes(stream, &payload).await
 }

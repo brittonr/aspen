@@ -15,6 +15,7 @@ use molten_transport_fabric::fabric::FabricPortKey;
 
 use super::*;
 
+mod helpers;
 mod owned;
 mod reservation;
 
@@ -22,6 +23,8 @@ pub use owned::SchedulerChoice;
 pub use owned::SchedulerRuntime;
 pub use owned::SchedulerRuntimeError;
 pub use reservation::*;
+
+use self::helpers::*;
 
 // r[impl molten.modularity.fabric_boundary.shell]
 
@@ -262,43 +265,4 @@ impl ExtensionTimeContext {
     pub fn cleanup_retired_timers(&self, states: &[TimerState], retired_generation: u64) -> Vec<TimerState> {
         cleanup_generation(states, retired_generation)
     }
-}
-
-fn bound_port_profile<H: TimeHostDescriptor>(host: &H, port_id: &str) -> Option<String> {
-    host.bound_port_profile(&FabricPortKey {
-        port_id: port_id.to_string(),
-        version: if port_id == FABRIC_SCHEDULER_PORT_ID {
-            FABRIC_SCHEDULER_PORT_VERSION
-        } else {
-            FABRIC_TIME_PORT_VERSION
-        }
-        .to_string(),
-    })
-}
-
-fn ensure_bound_profile(bound_profile: &Option<String>, profile: &AdmittedTimeProfile, port: &str) -> Result<()> {
-    let Some(bound_profile) = bound_profile else {
-        return Err(Failure::invalid_harness(format!("system extension has no admitted {port} fabric port binding")));
-    };
-    if bound_profile != &profile.profile_id {
-        return Err(Failure::invalid_harness(format!(
-            "system extension {port} profile {bound_profile} does not admit requested profile {}",
-            profile.profile_id
-        )));
-    }
-    Ok(())
-}
-
-fn scheduler_command_key(command: &SchedulerCommand) -> &RunnableKey {
-    match command {
-        SchedulerCommand::Wake { key, .. }
-        | SchedulerCommand::Cancel { key }
-        | SchedulerCommand::Block { key }
-        | SchedulerCommand::Yield { key }
-        | SchedulerCommand::Complete { key } => key,
-    }
-}
-
-fn core_error(label: &str, error: impl std::fmt::Debug) -> Failure {
-    Failure::invalid_harness(format!("{label} failed: {error:?}"))
 }

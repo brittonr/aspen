@@ -13,6 +13,16 @@
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 
+#[path = "containment/model.rs"]
+mod model;
+
+pub use model::HostContainmentError;
+pub use model::HostContainmentOutcome;
+pub use model::HostContainmentRevocationPort;
+pub use model::HostContainmentRevocationReceipt;
+pub use model::HostQuarantinedReport;
+pub use model::HostUnitQuarantinePort;
+pub use model::HostUnitQuarantineReceipt;
 pub use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
 pub use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
 pub use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
@@ -26,102 +36,6 @@ pub use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SL
 pub use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
 
 const RESCUE_ALERT_DOMAIN: &str = "molten.host.protected-rescue-alert.v1";
-
-/// Receipt emitted by a host unit quarantine port (freeze/network-isolate ONLY; zero BPF loader
-/// mutation methods).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostUnitQuarantineReceipt {
-    pub unit_name: String,
-    pub cgroup_path: String,
-    pub authority_ref: String,
-    pub is_frozen_and_isolated: bool,
-    pub mutated_bpf_loader_state: bool,
-    pub quarantine_receipt_ref: String,
-}
-
-/// Receipt emitted by the host priority revocation dispatcher (`molten/observe/1`, `<100 ms`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostContainmentRevocationReceipt {
-    pub plan_ref: String,
-    pub revoked_capability_count: u64,
-    pub fenced_stream_count: u64,
-    pub retracted_assertion_count: u64,
-    pub observed_propagation_ms: u64,
-    pub revocation_receipt_ref: String,
-}
-
-/// Capability-gated host quarantine port (zero BPF program load/attach/detach/mutate methods).
-pub trait HostUnitQuarantinePort {
-    fn quarantine_unit(
-        &mut self,
-        unit_name: &str,
-        cgroup_path: &str,
-        authority_ref: &str,
-    ) -> Result<HostUnitQuarantineReceipt, HostContainmentError>;
-}
-
-/// Priority revocation fan-out port invoked when a non-protected unit is quarantined.
-pub trait HostContainmentRevocationPort {
-    fn revoke_unit_capabilities(
-        &mut self,
-        plan: &ContainmentActionPlan,
-    ) -> Result<HostContainmentRevocationReceipt, HostContainmentError>;
-}
-
-/// Typed fail-closed errors for host eBPF auto-containment wiring.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HostContainmentError {
-    Policy(ContainmentPolicyError),
-    BpfLoaderMutationForbidden,
-    RevocationSloExceeded { observed_ms: u64, limit_ms: u64 },
-    QuarantinePortFailed(String),
-    RevocationPortFailed(String),
-}
-
-impl core::fmt::Display for HostContainmentError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Policy(err) => write!(f, "eBPF auto-containment policy error: {}", err.code()),
-            Self::BpfLoaderMutationForbidden => {
-                f.write_str("read-only eBPF boundary violated: BPF loader mutation is strictly forbidden")
-            }
-            Self::RevocationSloExceeded { observed_ms, limit_ms } => {
-                write!(f, "containment revocation latency {observed_ms}ms exceeded <={limit_ms}ms SLO")
-            }
-            Self::QuarantinePortFailed(msg) => write!(f, "unit quarantine port failed: {msg}"),
-            Self::RevocationPortFailed(msg) => write!(f, "containment revocation port failed: {msg}"),
-        }
-    }
-}
-
-impl core::error::Error for HostContainmentError {}
-
-/// Bundled execution receipts emitted when a non-protected offending unit is quarantined and
-/// revoked, ready to hand directly into `molten_world_replay::forensic_capsule`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostQuarantinedReport {
-    pub plan: ContainmentActionPlan,
-    pub quarantine_receipt: HostUnitQuarantineReceipt,
-    pub revocation_receipt: HostContainmentRevocationReceipt,
-}
-
-/// Outcome of evaluating a read-only eBPF observation through [`HostEbpfContainmentBridge`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HostContainmentOutcome {
-    BenignNoAction,
-    ProtectedRescueExempt {
-        rescue_id: &'static str,
-        critical_alert_code: &'static str,
-        readonly_alert_ref: String,
-        quarantine_executed: bool,
-    },
-    AuditOnly {
-        reason: ContainmentAuditReason,
-        trigger_kind: Option<EbpfContainmentTriggerKind>,
-        quarantine_executed: bool,
-    },
-    QuarantinedAndReadyForReplayCapture(Box<HostQuarantinedReport>),
-}
 
 /// Materialize an [`AdmittedAutoContainmentPolicy`] strictly from a non-constructible
 /// `molten-capability-authority-core` [`AutoContainmentPolicyAuthorityWitness`] (validating all 7

@@ -2,7 +2,6 @@
 mod addr;
 #[path = "client.rs"]
 mod dial;
-#[path = "listener.rs"]
 mod listener;
 #[path = "pool.rs"]
 mod mux;

@@ -10,7 +10,6 @@
 pub mod compute_agent {
     pub use crate::scheduler::*;
 }
-#[path = "serve_loop.rs"]
 mod daemon;
 pub mod error;
 #[path = "zero_trust/mod.rs"]
@@ -22,12 +21,10 @@ pub mod local_store;
 #[path = "node/state/mod.rs"]
 pub mod node_state;
 pub mod observability;
-#[path = "compute_agent.rs"]
 mod scheduler;
 pub mod serve_loop {
     pub use crate::daemon::*;
 }
-#[path = "local_personal.rs"]
 mod standalone;
 pub mod zero_trust {
     pub mod break_glass_host {

@@ -9,7 +9,7 @@ mod test_support;
 #[path = "cli/mod.rs"]
 mod app;
 #[path = "main/mod.rs"]
-mod entrypoint;
+mod launch;
 
 mod cli_artifact {
     pub(crate) use crate::app::core::artifact::*;
@@ -183,7 +183,7 @@ mod cli_rewrite {
     pub(crate) use crate::app::engine::transform::*;
 }
 mod cli_root {
-    pub(crate) use crate::entrypoint::entry::*;
+    pub(crate) use crate::launch::entry::*;
 }
 mod cli_schema {
     pub(crate) use crate::app::core::types::*;
@@ -252,54 +252,22 @@ pub(crate) type RuntimeCommand = cli_root::RuntimeCommand;
 #[cfg(test)]
 pub(crate) type TestCommand = cli_root::TestCommand;
 
+pub use crate::launch::aspen_command;
+pub use crate::launch::front::ASPEN_TOP_LEVEL_NOUNS;
+pub use crate::launch::molten_command;
+pub use crate::launch::run;
+pub use crate::launch::run_aspen;
+pub use crate::launch::run_aspen_entrypoint;
+pub use crate::launch::run_entrypoint;
+
 #[cfg(test)]
 pub(crate) fn run_runtime_command(command: RuntimeCommand) -> molten::failures::Result<()> {
-    cli_root::run_runtime_command(command)
+    launch::run_runtime_command(command)
 }
 
 #[cfg(test)]
 pub(crate) fn run_test_command(command: TestCommand) -> molten::failures::Result<()> {
-    cli_root::run_test_command(command)
-}
-
-pub use crate::entrypoint::front::ASPEN_TOP_LEVEL_NOUNS;
-
-#[must_use]
-pub fn aspen_command() -> clap::Command {
-    crate::entrypoint::front::command()
-}
-
-#[must_use]
-pub fn molten_command() -> clap::Command {
-    cli_root::command()
-}
-
-pub fn run() -> molten::failures::Result<()> {
-    cli_root::run()
-}
-
-pub fn run_entrypoint() -> std::process::ExitCode {
-    // r[impl dev_profiling.placement]
-    molten::profiling::enable_development_profiler();
-    if let Err(error) = run() {
-        eprintln!("error: {error}");
-        return std::process::ExitCode::FAILURE;
-    }
-    std::process::ExitCode::SUCCESS
-}
-
-pub fn run_aspen() -> molten::failures::Result<()> {
-    crate::entrypoint::front::run()
-}
-
-pub fn run_aspen_entrypoint() -> std::process::ExitCode {
-    // r[impl dev_profiling.placement]
-    molten::profiling::enable_development_profiler();
-    if let Err(error) = run_aspen() {
-        eprintln!("error: {error}");
-        return std::process::ExitCode::FAILURE;
-    }
-    std::process::ExitCode::SUCCESS
+    launch::run_test_command(command)
 }
 
 #[cfg(test)]

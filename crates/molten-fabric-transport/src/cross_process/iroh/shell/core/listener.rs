@@ -1,3 +1,5 @@
+mod poll;
+
 use super::*;
 
 impl Listener {
@@ -206,112 +208,5 @@ impl Listener {
         // Reached only when the poll completes; a dropped poll leaves its counted session marked.
         self.in_flight_session = false;
         polled
-    }
-
-    async fn poll_counted_frame<F>(
-        &mut self,
-        session_ref: &str,
-        timeout: std::time::Duration,
-        derive_request_ref: F,
-    ) -> molten_node_host::error::Result<ListenerPoll>
-    where
-        F: FnOnce(&str, &[u8]) -> molten_node_host::error::Result<String>,
-    {
-        molten_preserves_shell::validate_content_ref(session_ref)?;
-        if !self.state.is_ready() {
-            return Err(molten_node_host::error::Failure::invalid_harness("cross-process listener is not ready"));
-        }
-        let incoming = match tokio::time::timeout(timeout, self.endpoint.accept()).await {
-            Err(_) => return Ok(ListenerPoll::Idle),
-            Ok(incoming) => incoming.ok_or_else(|| {
-                molten_node_host::error::Failure::invalid_harness("cross-process listener closed before accept")
-            })?,
-        };
-        let connection = match tokio::time::timeout(timeout, incoming).await {
-            Err(_) => {
-                return Ok(rejected(
-                    ConnectionRejectionKind::Handshake,
-                    molten_node_host::error::Failure::invalid_harness("cross-process listener handshake timed out"),
-                ));
-            }
-            Ok(Err(failure)) => return Ok(rejected(ConnectionRejectionKind::Handshake, error(failure))),
-            Ok(Ok(connection)) => connection,
-        };
-        let remote_endpoint_identity = format!("iroh:{}", connection.remote_id());
-        let Some((peer_id, observed_peer_context_ref)) = self
-            .admitted_peers
-            .iter()
-            .find(|(_, peer)| peer.public_endpoint_identity == remote_endpoint_identity)
-            .map(|(peer_id, peer)| (peer_id.clone(), peer.peer_context_ref.clone()))
-        else {
-            connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
-            return Ok(rejected(
-                ConnectionRejectionKind::UnadmittedPeer,
-                molten_node_host::error::Failure::invalid_harness(
-                    "cross-process listener refused an unadmitted remote endpoint",
-                ),
-            ));
-        };
-        let remote_transport_identity_ref = blake3_ref(connection.remote_id().to_string().as_bytes());
-        self.state = apply_cross_process_listener_command(&self.state, &CrossProcessListenerCommand::AcceptSession {
-            callback_generation: self.protocol.generation,
-        })
-        .map_err(|issues| validation_error("cross-process listener accept", &issues))?
-        .next;
-        self.mark_session_in_flight();
-
-        let dial_plan = dial_plan_from_descriptor(&self.endpoint_artifact.descriptor);
-        let mut session = plan_cross_process_session(&dial_plan, session_ref, EndpointParticipantRole::Listener)
-            .map_err(|issues| validation_error("cross-process inbound session plan", &issues))?;
-        session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::BeginAccept {
-            observed_descriptor_ref: self.endpoint_artifact.descriptor_ref.clone(),
-            callback_generation: self.protocol.generation,
-        })
-        .map_err(|issues| validation_error("cross-process inbound accept", &issues))?
-        .next;
-        let established = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::Established {
-            observed_peer_context_ref,
-            callback_generation: self.protocol.generation,
-        });
-        session = match established {
-            Ok(transition) => transition.next,
-            Err(issues) => {
-                connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
-                let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
-                self.finish_listener_session()?;
-                return Ok(rejected(
-                    ConnectionRejectionKind::UnadmittedPeer,
-                    validation_error("cross-process inbound establishment", &issues),
-                ));
-            }
-        };
-
-        let derive = |payload: &[u8]| derive_request_ref(&peer_id, payload);
-        let exchange = run_server_exchange(&connection, &mut session, derive, self.protocol.generation, timeout).await;
-        let received = match exchange {
-            Ok(exchange) => {
-                let evidence = finalize_successful_session(SessionCloseInput {
-                    session,
-                    role: EndpointParticipantRole::Listener,
-                    descriptor_ref: &self.endpoint_artifact.descriptor_ref,
-                    session_ref,
-                    request_ref: &exchange.request_ref,
-                    remote_transport_identity_ref: &remote_transport_identity_ref,
-                    frame: exchange.frame,
-                })?;
-                ReceivedFrame {
-                    payload: exchange.payload,
-                    evidence,
-                    peer_id,
-                }
-            }
-            Err(failure) => {
-                let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
-                self.finish_listener_session()?;
-                return Ok(rejected(ConnectionRejectionKind::Session, failure));
-            }
-        };
-        self.finish_listener_session()?;
-        Ok(ListenerPoll::Received(received))
     }
 }
