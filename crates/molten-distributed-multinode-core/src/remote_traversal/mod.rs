@@ -2,7 +2,6 @@ mod helpers;
 #[cfg(test)]
 mod tests;
 
-use molten_node_host::error::Failure as MoltenError;
 use molten_node_host::error::Result;
 use molten_preserves_shell::canonical_hash;
 use molten_preserves_shell::content_ref_from_bytes;
@@ -10,7 +9,6 @@ use molten_preserves_shell::record;
 use molten_preserves_shell::sequence;
 use molten_preserves_shell::string;
 use molten_preserves_shell::validate_content_ref;
-use preserves::IOValue as IoValue;
 
 use self::helpers::*;
 
@@ -64,7 +62,7 @@ pub struct TraversalPlan {
     pub fetch_refs: Vec<String>,
     pub diagnostics: Vec<String>,
     pub replayable: bool,
-    pub receipt_value: IoValue,
+    pub receipt_value: preserves::IOValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,7 +76,7 @@ pub struct TraversalResponseInput<'a> {
 pub struct TraversalResponseReceipt {
     pub decision: String,
     pub diagnostics: Vec<String>,
-    pub receipt_value: IoValue,
+    pub receipt_value: preserves::IOValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,10 +94,10 @@ pub struct ExternalDigestMappingReceipt {
     pub content_ref: String,
     pub external_digest: String,
     pub diagnostics: Vec<String>,
-    pub receipt_value: IoValue,
+    pub receipt_value: preserves::IOValue,
 }
 
-pub fn traversal_descriptor_value(descriptor: &TraversalDescriptor) -> Result<IoValue> {
+pub fn traversal_descriptor_value(descriptor: &TraversalDescriptor) -> Result<preserves::IOValue> {
     validate_traversal_descriptor(descriptor)?;
     Ok(record("remote-sync-traversal-descriptor-v1", vec![
         string(TRAVERSAL_DESCRIPTOR_SCHEMA),

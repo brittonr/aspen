@@ -11,6 +11,16 @@ use super::WasmtimeHostLimits;
 use crate::guest_sdk::EffectBackend;
 use crate::guest_sdk::EffectCapability;
 
+/// Explicit snapshot restoration specification for [`WasmtimeEffectHost::restore_from_snapshot`].
+#[derive(Clone, Copy, Debug)]
+pub struct RestoreSpec<'a> {
+    pub target_arch: PortableArch,
+    pub wasm_bytes: &'a [u8],
+    pub snapshot: &'a PortableActorSnapshotV1,
+    pub allowed_capabilities: &'a [EffectCapability],
+    pub limits: WasmtimeHostLimits,
+}
+
 impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     /// Captures an architecture-neutral [`PortableActorSnapshotV1`] sealed with BLAKE3 digests.
     pub fn snapshot(&mut self) -> Result<PortableActorSnapshotV1, WasmtimeHostError> {
@@ -35,10 +45,14 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         let mut globals_canonical = Vec::with_capacity(global_names.len());
         for name in global_names {
             if let Some(global) = self.instance.get_global(&mut self.store, &name) {
-                let mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
+                let is_mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
                 let raw_val = global.get(&mut self.store);
                 let value = CanonicalGlobalValue::from_wasmtime_val(raw_val)?;
-                globals_canonical.push(CanonicalGlobalEntry { name, mutable, value });
+                globals_canonical.push(CanonicalGlobalEntry {
+                    name,
+                    mutable: is_mutable,
+                    value,
+                });
             }
         }
         globals_canonical.sort_by(|a, b| a.name.cmp(&b.name));
@@ -63,20 +77,28 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
 
     /// Verifies `snapshot` fail-closed and restores it into a brand-new Wasmtime 49
     /// [`wasmtime::Engine`] and [`wasmtime::Store`] tagged with `target_arch`.
-    pub fn restore_from_snapshot(
-        target_arch: PortableArch,
-        wasm_bytes: &[u8],
-        snapshot: &PortableActorSnapshotV1,
-        allowed_capabilities: &[EffectCapability],
-        limits: WasmtimeHostLimits,
-        backend: B,
-    ) -> Result<Self, WasmtimeHostError> {
+    pub fn restore_from_snapshot(spec: RestoreSpec<'_>, backend: B) -> Result<Self, WasmtimeHostError> {
+        let RestoreSpec {
+            target_arch,
+            wasm_bytes,
+            snapshot,
+            allowed_capabilities,
+            limits,
+        } = spec;
         limits.validate()?;
         let module_blake3 = molten_preserves_shell::content_ref_from_bytes(wasm_bytes);
         snapshot.verify(Some(&module_blake3), limits.max_memory_pages)?;
 
-        let mut host =
-            Self::new(snapshot.actor_id.clone(), target_arch, wasm_bytes, allowed_capabilities, limits, backend)?;
+        let mut host = Self::new(
+            super::ActorInstanceSpec {
+                actor_id: &snapshot.actor_id,
+                host_arch: target_arch,
+                wasm_bytes,
+                allowed_capabilities,
+                limits,
+            },
+            backend,
+        )?;
         let memory =
             host.instance.get_memory(&mut host.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
         let current_pages = u32::try_from(memory.size(&host.store))
@@ -122,8 +144,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
                     detail: "missing exported global in target module".into(),
                 });
             };
-            let target_mutable = matches!(global.ty(&host.store).mutability(), wasmtime::Mutability::Var);
-            if target_mutable != entry.mutable {
+            let is_target_mutable = matches!(global.ty(&host.store).mutability(), wasmtime::Mutability::Var);
+            if is_target_mutable != entry.mutable {
                 return Err(WasmtimeHostError::GlobalRestoreFailed {
                     name: entry.name.clone(),
                     detail: "mutability mismatch between snapshot and target module".into(),

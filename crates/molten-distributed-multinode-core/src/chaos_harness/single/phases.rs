@@ -80,8 +80,8 @@ impl ChaosSim {
         self.network.clear_links_for(1);
         self.nodes[1].restart(false);
         self.catch_up_node_from_quorum(1);
-        let stale_ok = self.commit_on_owner(1, 1, "stale-b-cmd".into(), 999);
-        let _ = stale_ok;
+        let is_stale_ok = self.commit_on_owner(1, 1, "stale-b-cmd".into(), 999);
+        let _ = is_stale_ok;
 
         let victim_idx = if self.nodes.len() == 5 {
             if self.rng.next_range(2) == 0 { 3 } else { 4 } // node-d or node-e
@@ -106,9 +106,9 @@ impl ChaosSim {
         self.nodes[victim_idx].durable.install_snapshot_and_log(&donor);
         let rebuilt_val = self.nodes[victim_idx].durable.current_value(Self::actor_id());
         let expected_val = self.nodes[2].durable.current_value(Self::actor_id());
-        let disk_loss_recovered =
+        let is_disk_loss_recovered =
             rebuilt_val == expected_val && self.nodes[victim_idx].durable.last_seq() == self.next_seq;
-        if disk_loss_recovered {
+        if is_disk_loss_recovered {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
         self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
@@ -152,16 +152,16 @@ impl ChaosSim {
 
         // Phase 5: Capability gate check (undeclared effect must be rejected).
         let requested_effect = "ambient.raw_exec";
-        let permitted = self.nodes[1].allowed_effects.contains(requested_effect)
+        let is_permitted = self.nodes[1].allowed_effects.contains(requested_effect)
             || self.config.probe == ChaosFaultProbe::InjectUnauthorizedEffectBypass;
-        if permitted {
+        if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
             self.record_trace("unauthorized-effect-denied", 1, 3, self.next_seq, 0);
         }
 
-        let b_to_c_to_b_completed = self.lease.owner == 1 && self.lease.epoch == 3;
-        (disk_loss_recovered, b_to_c_to_b_completed)
+        let is_b_to_c_to_b_completed = self.lease.owner == 1 && self.lease.epoch == 3;
+        (is_disk_loss_recovered, is_b_to_c_to_b_completed)
     }
 }
 
@@ -216,16 +216,17 @@ pub fn verify_seed_determinism(config: ChaosRunConfig) -> Result<ChaosSeedReport
 pub fn run_qualification_campaign(
     cluster_size: ClusterSize,
     seed_start: u64,
-    seed_count: usize,
+    seed_count: u64,
 ) -> Result<ChaosCampaignReport, ChaosHarnessError> {
     let mut total_writes = 0usize;
     let mut total_disk_loss = 0u64;
     let mut total_b_c_b = 0usize;
-    let mut digest_accumulator = Vec::with_capacity(seed_count.saturating_mul(72));
+    let seed_cap = usize::try_from(seed_count).map_err(|_| ChaosHarnessError::InvalidSeedCount(seed_count))?;
+    let mut digest_accumulator = Vec::with_capacity(seed_cap.saturating_mul(72));
     digest_accumulator.extend_from_slice(b"aspen.chaos-campaign.v1\0");
 
     for offset in 0..seed_count {
-        let seed = seed_start.wrapping_add(offset as u64);
+        let seed = seed_start.wrapping_add(offset);
         let report = run_chaos_seed(ChaosRunConfig::standard(seed, cluster_size))?;
         total_writes = total_writes.saturating_add(report.committed_writes);
         total_disk_loss = total_disk_loss.saturating_add(report.stats.disk_loss_recoveries);

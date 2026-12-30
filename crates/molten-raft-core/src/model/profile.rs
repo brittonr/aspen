@@ -97,20 +97,25 @@ impl RaftEngineProfile {
     }
 
     /// Whether `voting_members` is an admitted voting-cohort size for this profile.
-    pub const fn admits_voting_count(self, voting_members: usize) -> bool {
+    pub const fn admits_voting_count(self, voting_members: u32) -> bool {
         match self {
-            Self::Static(count) => voting_members == count.voter_total(),
+            Self::Static(count) => voting_members == count.voters(),
             Self::Dynamic => voting_members >= ABSOLUTE_MIN_VOTERS && voting_members <= MAX_DYNAMIC_VOTERS,
         }
     }
 
     /// Minimum effect bound per replica step for this profile and voting-cohort size.
-    pub(crate) const fn minimum_step_effects(self, voting_members: usize) -> usize {
+    pub(crate) const fn minimum_step_effects(self, voting_members: u32) -> usize {
         match self {
             Self::Static(count) => count.minimum_step_effects(),
             Self::Dynamic => {
-                let extra_peers = voting_members.saturating_sub(super::THREE_STATIC_VOTERS);
-                crate::admission::MINIMUM_LIVE_REPLICA_STEP_EFFECTS.saturating_add(extra_peers)
+                let mut effects = crate::admission::MINIMUM_LIVE_REPLICA_STEP_EFFECTS;
+                let mut extra_peers = voting_members.saturating_sub(StaticVoterCount::Three.voters());
+                while extra_peers > 0 {
+                    effects = effects.saturating_add(1);
+                    extra_peers -= 1;
+                }
+                effects
             }
         }
     }

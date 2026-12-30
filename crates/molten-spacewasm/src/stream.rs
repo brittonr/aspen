@@ -21,11 +21,12 @@ pub struct BorrowedStream<'a> {
 }
 
 impl<'a> BorrowedStream<'a> {
-    pub fn new(input: &'a [u8], chunk_size: usize) -> Result<Self, StreamError> {
-        if chunk_size == 0 || u32::try_from(chunk_size).is_err() {
+    pub fn new(input: &'a [u8], chunk_size: u32) -> Result<Self, StreamError> {
+        if chunk_size == 0 {
             return Err(StreamError::InvalidChunkSize);
         }
-        let capacity_bytes = chunk_size.min(input.len());
+        let chunk_bytes = usize::try_from(chunk_size).map_err(|_| StreamError::InvalidChunkSize)?;
+        let capacity_bytes = chunk_bytes.min(input.len());
         let capacity = u32::try_from(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
         let (pointer, layout) = if capacity == 0 {
             (ptr::NonNull::dangling(), None)

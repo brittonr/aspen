@@ -21,7 +21,7 @@ pub(super) struct ReceiptBuildInput<'a> {
     pub(super) request_ref: String,
     pub(super) response_ref: Option<String>,
     pub(super) fuel_charged: u64,
-    pub(super) payload_bytes: usize,
+    pub(super) payload_bytes: u64,
     pub(super) outcome: EffectAuditOutcome,
 }
 
@@ -37,7 +37,7 @@ pub(super) fn build_audit_receipt(input: ReceiptBuildInput<'_>) -> Result<Effect
         molten_preserves_shell::string(&input.request_ref),
         molten_preserves_shell::string(input.response_ref.as_deref().unwrap_or("none")),
         molten_preserves_shell::u64_value(input.fuel_charged),
-        molten_preserves_shell::u64_value(input.payload_bytes as u64),
+        molten_preserves_shell::u64_value(input.payload_bytes),
         molten_preserves_shell::string(input.outcome.as_str()),
     ]);
     let receipt_ref =

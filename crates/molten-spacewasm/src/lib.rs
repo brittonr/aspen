@@ -51,3 +51,9 @@ pub mod store_path;
 pub mod stream;
 #[forbid(unsafe_code)]
 pub mod wasmtime_host;
+
+/// Losslessly widen `usize` to `u64`, statically enforced at compile time (`usize::BITS <= 64`).
+pub(crate) const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
+}

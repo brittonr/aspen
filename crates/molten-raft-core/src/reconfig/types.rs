@@ -8,7 +8,8 @@ use crate::denial::IdentityError;
 use crate::model::ClusterMemberConfig;
 use crate::model::MemberRole;
 use crate::model::StaticMembership;
-use crate::model::majority_quorum;
+use crate::model::count_u32;
+use crate::model::majority_quorum_u32;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -17,11 +18,11 @@ use crate::prelude::*;
 pub type NodeId = String;
 
 /// Minimum absolute voting cohort size required by Raft safety (at least one full voter).
-pub const ABSOLUTE_MIN_VOTERS: usize = 1;
+pub const ABSOLUTE_MIN_VOTERS: u32 = 1;
 /// Default high-availability minimum safe voting cohort size (3 voting members, quorum = 2).
-pub const DEFAULT_MIN_SAFE_VOTERS: usize = 3;
+pub const DEFAULT_MIN_SAFE_VOTERS: u32 = 3;
 /// Hard upper bound on voting members in a single dynamic consensus group.
-pub const MAX_DYNAMIC_VOTERS: usize = 9;
+pub const MAX_DYNAMIC_VOTERS: u32 = 9;
 /// Default initial canonical `config_ref` used by convenience constructors
 /// (`blake3("molten.raft.initial-dynamic-config-ref.v1")`).
 pub const INITIAL_DYNAMIC_CONFIG_REF: &str = "blake3:576eff5d93d31f20a4142b3771aa9f4adb446a3d540d9b0406b5954f030dc35f";
@@ -92,13 +93,13 @@ pub struct MembershipConfig {
 
 impl MembershipConfig {
     /// Total voting members (`voters + witnesses`); learners never inflate quorum.
-    pub fn voting_count(&self) -> usize {
-        self.voters.len().saturating_add(self.witnesses.len())
+    pub fn voting_count(&self) -> u32 {
+        count_u32(&self.voters).saturating_add(count_u32(&self.witnesses))
     }
 
     /// Strict-majority quorum over the voting cohort (`voters + witnesses`).
-    pub fn quorum_count(&self) -> usize {
-        majority_quorum(self.voting_count())
+    pub fn quorum_count(&self) -> u32 {
+        majority_quorum_u32(self.voting_count())
     }
 
     /// Canonical sorted voting members (`voters` union `witnesses`).
@@ -200,12 +201,12 @@ pub struct MembershipSnapshot {
 }
 
 impl MembershipSnapshot {
-    pub fn voting_count(&self) -> usize {
-        self.voters.len().saturating_add(self.witnesses.len())
+    pub fn voting_count(&self) -> u32 {
+        count_u32(&self.voters).saturating_add(count_u32(&self.witnesses))
     }
 
-    pub fn quorum_count(&self) -> usize {
-        majority_quorum(self.voting_count())
+    pub fn quorum_count(&self) -> u32 {
+        majority_quorum_u32(self.voting_count())
     }
 
     pub fn voting_members(&self) -> BTreeSet<NodeId> {
@@ -231,8 +232,8 @@ pub struct MembershipTransition {
     pub new_epoch: u64,
     pub previous_config_ref: String,
     pub new_config_ref: String,
-    pub previous_quorum: usize,
-    pub new_quorum: usize,
-    pub previous_voting_count: usize,
-    pub new_voting_count: usize,
+    pub previous_quorum: u32,
+    pub new_quorum: u32,
+    pub previous_voting_count: u32,
+    pub new_voting_count: u32,
 }

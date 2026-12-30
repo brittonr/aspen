@@ -190,10 +190,10 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
         .ok_or("missing A")?
         .deliver_scoped_frame(stale_frame)
         .map_err(|e| e.to_string())?;
-    let rejected_stale = stale_reply.outbound_frames.iter().any(
+    let is_rejected_stale = stale_reply.outbound_frames.iter().any(
         |f| matches!(f.envelope.message, Message::AppendResponse { success: false, term, .. } if term == term_before),
     );
-    assert!(rejected_stale, "stale-term AppendEntries must receive success=false at current term");
+    assert!(is_rejected_stale, "stale-term AppendEntries must receive success=false at current term");
     let after_stale = hosts.get(NODE_A).and_then(|h| h.group_state(group_id)).ok_or("missing A state")?;
     assert_eq!(after_stale.log.len(), log_len_before);
     assert_eq!(after_stale.current_term, term_before);
@@ -379,7 +379,7 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
             "premature_barrier_denied": is_premature_denied,
             "unauthorized_denied": is_unauth_denied,
             "zero_term_denied": is_zero_term_denied,
-            "stale_term_rejected": rejected_stale,
+            "stale_term_rejected": is_rejected_stale,
             "overlap_denied": is_overlap_denied,
             "early_promote_denied": is_early_promote_denied,
             "lease_denied": is_lease_denied,
@@ -390,7 +390,7 @@ fn dynamic_3_4_5_4_3_reconfig_restart_stale_term_and_negative_controls() -> Test
             && is_premature_denied
             && is_unauth_denied
             && is_zero_term_denied
-            && rejected_stale
+            && is_rejected_stale
             && is_overlap_denied
             && is_early_promote_denied
             && is_lease_denied,

@@ -45,6 +45,7 @@ pub enum InvariantViolation {
 pub enum ChaosHarnessError {
     InvalidReproToken(String),
     InvalidLeaseTicks,
+    InvalidSeedCount(u64),
     InvariantFailed {
         repro_token: String,
         violation: Box<InvariantViolation>,
@@ -61,6 +62,7 @@ impl fmt::Display for ChaosHarnessError {
         match self {
             Self::InvalidReproToken(tok) => write!(f, "invalid chaos repro token '{tok}'"),
             Self::InvalidLeaseTicks => f.write_str("lease_ticks must be strictly positive"),
+            Self::InvalidSeedCount(count) => write!(f, "seed_count {count} exceeds platform allocation capacity"),
             Self::InvariantFailed { repro_token, violation } => {
                 write!(f, "chaos invariant failed ({repro_token}): {violation:?}")
             }

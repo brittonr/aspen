@@ -138,11 +138,13 @@ fn b2_restore_rejects_truncated_globals_canonical() {
     )
     .unwrap();
     let mut host = WasmtimeEffectHost::new(
-        "actor-b2",
-        PortableArch::X86_64Linux,
-        &wasm,
-        &[],
-        WasmtimeHostLimits::default(),
+        super::super::ActorInstanceSpec {
+            actor_id: "actor-b2",
+            host_arch: PortableArch::X86_64Linux,
+            wasm_bytes: &wasm,
+            allowed_capabilities: &[],
+            limits: WasmtimeHostLimits::default(),
+        },
         TestBackend::default(),
     )
     .unwrap();
@@ -152,11 +154,13 @@ fn b2_restore_rejects_truncated_globals_canonical() {
     truncated.snapshot_digest = truncated.compute_digest();
 
     let err = WasmtimeEffectHost::restore_from_snapshot(
-        PortableArch::Aarch64Linux,
-        &wasm,
-        &truncated,
-        &[],
-        WasmtimeHostLimits::default(),
+        super::super::RestoreSpec {
+            target_arch: PortableArch::Aarch64Linux,
+            wasm_bytes: &wasm,
+            snapshot: &truncated,
+            allowed_capabilities: &[],
+            limits: WasmtimeHostLimits::default(),
+        },
         TestBackend::default(),
     );
     assert!(matches!(err, Err(WasmtimeHostError::GlobalRestoreFailed { .. })));
@@ -193,11 +197,13 @@ fn b3_n2_oob_effect_buffers_prevent_backend_side_effects_and_oob_read_never_allo
     .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let mut host = WasmtimeEffectHost::new(
-        "actor-b3",
-        PortableArch::X86_64Linux,
-        &wasm,
-        &[EffectCapability::KvWrite],
-        WasmtimeHostLimits::default(),
+        super::super::ActorInstanceSpec {
+            actor_id: "actor-b3",
+            host_arch: PortableArch::X86_64Linux,
+            wasm_bytes: &wasm,
+            allowed_capabilities: &[EffectCapability::KvWrite],
+            limits: WasmtimeHostLimits::default(),
+        },
         CountingBackend { calls: calls.clone() },
     )
     .unwrap();
@@ -220,6 +226,6 @@ fn b3_n2_oob_effect_buffers_prevent_backend_side_effects_and_oob_read_never_allo
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 
     // N2: Huge or OOB read_linear_memory fails closed before allocating.
-    assert!(matches!(host.read_linear_memory(0, usize::MAX), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
+    assert!(matches!(host.read_linear_memory(0, u64::MAX), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
     assert!(matches!(host.read_linear_memory(65_530, 16), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
 }

@@ -114,7 +114,7 @@ impl PeerConnectionPool {
         alpn: &[u8],
         connect_timeout: Duration,
     ) -> Result<(iroh::endpoint::Connection, bool), RuntimeError> {
-        let mut replaced_stale = false;
+        let mut has_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
             if let Some(entry) = cache.get_mut(&peer_addr.id) {
@@ -130,7 +130,7 @@ impl PeerConnectionPool {
                     stale.connection.close(0u8.into(), b"mesh-pool-rotated");
                 }
                 self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
-                replaced_stale = true;
+                has_replaced_stale = true;
             }
         }
 
@@ -143,7 +143,7 @@ impl PeerConnectionPool {
 
         self.counters.pool_misses.fetch_add(1, Ordering::Relaxed);
         self.counters.handshakes_completed.fetch_add(1, Ordering::Relaxed);
-        if replaced_stale {
+        if has_replaced_stale {
             self.counters.pool_reconnects.fetch_add(1, Ordering::Relaxed);
         }
 

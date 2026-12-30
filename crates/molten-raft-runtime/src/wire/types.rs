@@ -224,14 +224,18 @@ pub(super) struct WireFrameBody {
     pub(super) to: String,
     pub(super) message: WireMessage,
     pub(super) command_payloads: BTreeMap<String, Vec<u8>>,
-    #[serde(default)]
+    #[serde(default = "default_none")]
     pub(super) snapshot_byte_len: Option<usize>,
     #[serde(default = "default_true")]
     pub(super) sender_seeded: bool,
     #[serde(default)]
     pub(super) bootstrap_seed: bool,
-    #[serde(default)]
+    #[serde(default = "default_none")]
     pub(super) genesis_seed: Option<WireGenesisSeedMeta>,
+}
+
+const fn default_none<T>() -> Option<T> {
+    None
 }
 
 const fn default_true() -> bool {

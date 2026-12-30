@@ -37,6 +37,13 @@ impl ucan::HolderInvocationReplayAdmission for Replay {
     }
 }
 
+const FIXTURE_MAX_PROOF_DEPTH: usize = 16;
+const FIXTURE_MAX_PROOF_COUNT: usize = 64;
+const FIXTURE_MAX_COMPACT_TOKEN_BYTES: usize = 64 * 1024;
+const FIXTURE_MAX_AUDIENCE_BYTES: usize = 512;
+const FIXTURE_MAX_RESOURCE_BYTES: usize = 4 * 1024;
+const FIXTURE_MAX_ABILITY_BYTES: usize = 256;
+
 pub(crate) struct Authority {
     current: cell::RefCell<continuation::Binding>,
     holder: ucan::Ed25519InMemorySigner,
@@ -46,6 +53,8 @@ pub(crate) struct Authority {
     keys: ucan::KeyResolutionContext,
     nonce: cell::Cell<u8>,
     replay: Replay,
+    verification_limits: ucan::VerificationLimits,
+    holder_limits: ucan::HolderInvocationLimits,
 }
 
 impl Authority {
@@ -78,6 +87,17 @@ impl Authority {
         )
         .map_err(|e| e.to_string())?;
         binding.authority = admission::authority_ref(&issuer_id, audience.as_str(), POLICY, &resource)?;
+        let verification_limits = ucan::VerificationLimits::new(
+            FIXTURE_MAX_PROOF_DEPTH,
+            FIXTURE_MAX_PROOF_COUNT,
+            FIXTURE_MAX_COMPACT_TOKEN_BYTES,
+        );
+        let holder_limits = ucan::HolderInvocationLimits::try_new(
+            FIXTURE_MAX_AUDIENCE_BYTES,
+            FIXTURE_MAX_RESOURCE_BYTES,
+            FIXTURE_MAX_ABILITY_BYTES,
+        )
+        .map_err(|e| e.to_string())?;
         Ok(Self {
             current: cell::RefCell::new(binding),
             holder,
@@ -87,6 +107,8 @@ impl Authority {
             keys,
             nonce: cell::Cell::new(0),
             replay: Replay(cell::RefCell::new(collections::BTreeSet::new())),
+            verification_limits,
+            holder_limits,
         })
     }
 
@@ -136,13 +158,9 @@ impl authority::AuthoritySource for Authority {
         let resource = format!("molten://spacewasm/{}/{}", current.actor, current.generation);
         let request =
             ucan::HolderInvocationSigningRequest::new(&self.token, &self.audience, &resource, name, *operation, nonce);
-        let signature = ucan::sign_holder_invocation(
-            &request,
-            &self.holder,
-            ucan::VerificationLimits::default(),
-            ucan::HolderInvocationLimits::default(),
-        )
-        .map_err(|e| e.to_string())?;
+        let signature =
+            ucan::sign_holder_invocation(&request, &self.holder, self.verification_limits, self.holder_limits)
+                .map_err(|e| e.to_string())?;
         Ok(authority::Credential {
             token: self.token.clone(),
             policy_json: POLICY.into(),
@@ -159,8 +177,8 @@ impl authority::AuthoritySource for Authority {
             revocations: &ucan::NoRevocations,
             caveat_policies: &Caveats,
             replay: &self.replay,
-            verification_limits: ucan::VerificationLimits::default(),
-            holder_limits: ucan::HolderInvocationLimits::default(),
+            verification_limits: self.verification_limits,
+            holder_limits: self.holder_limits,
         }
     }
     fn trusted_issuer(&self) -> &str {

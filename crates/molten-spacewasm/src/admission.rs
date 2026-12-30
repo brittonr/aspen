@@ -118,7 +118,7 @@ pub fn admit(request: Request<'_>) -> Result<Plan, Vec<Blocker>> {
     if observed.as_ref().is_some_and(|facts| facts.artifact_ref != request.artifact_ref) {
         blockers.push(Blocker::ArtifactMismatch);
     }
-    check_current(&request, &mut blockers);
+    blockers.extend(check_current(&request));
     if let Some(facts) = &observed {
         for name in &facts.hostcalls {
             if !request.current.allowed_hostcalls.contains(name) {
@@ -157,7 +157,8 @@ pub fn admit(request: Request<'_>) -> Result<Plan, Vec<Blocker>> {
     })
 }
 
-fn check_current(request: &Request<'_>, blockers: &mut Vec<Blocker>) {
+fn check_current(request: &Request<'_>) -> Vec<Blocker> {
+    let mut blockers = Vec::new();
     if !is_nominal_actor(request.actor)
         || request.actor != request.current.actor
         || request.generation != request.current.generation
@@ -169,6 +170,7 @@ fn check_current(request: &Request<'_>, blockers: &mut Vec<Blocker>) {
     if !is_ref(request.resource_ref) || request.resource_ref != request.current.resource_ref {
         blockers.push(Blocker::StaleResources);
     }
+    blockers
 }
 
 fn is_ref(value: &str) -> bool {

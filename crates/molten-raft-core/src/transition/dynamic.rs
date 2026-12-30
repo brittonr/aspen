@@ -238,8 +238,8 @@ pub(super) fn reconfig_to_replica_error(error: crate::reconfig::ReconfigError) -
         | ReconfigError::DuplicateInitialMember(_)
         | ReconfigError::AlreadyMember { .. }
         | ReconfigError::UnknownMember(_)
-        | ReconfigError::NotALearner { .. }
-        | ReconfigError::NotAVoter { .. }
+        | ReconfigError::NotLearner { .. }
+        | ReconfigError::NotVoter { .. }
         | ReconfigError::VoterLimitExceeded { .. }
         | ReconfigError::LearnerLimitExceeded { .. }
         | ReconfigError::CommitIndexBeforePending { .. } => "dynamic Raft membership reconfiguration denied",

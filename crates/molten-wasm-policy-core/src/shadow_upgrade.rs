@@ -265,9 +265,9 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
 }
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowWasmPolicyError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(ShadowWasmPolicyError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -277,10 +277,10 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowWasmPol
 }
 
 fn validate_identifier(field: &'static str, value: &str) -> Result<(), ShadowWasmPolicyError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_SHADOW_WASM_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(ShadowWasmPolicyError::InvalidIdentifier {
             field,
             value: value.to_string(),

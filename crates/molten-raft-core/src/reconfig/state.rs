@@ -45,7 +45,7 @@ pub struct ProposeConfigRequest {
 /// Pure `#![no_std]` dynamic single-server Raft membership state machine (Raft §4.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicMembershipState {
-    pub(super) min_safe_voters: usize,
+    pub(super) min_safe_voters: u32,
     pub(super) require_learner_caught_up: bool,
     pub(super) snapshot_boundary: SnapshotConfigBoundary,
     pub(super) config_log: BTreeMap<u64, ConfigLogEntry>,
@@ -60,7 +60,7 @@ pub struct DynamicMembershipState {
 
 impl DynamicMembershipState {
     /// Construct a dynamic membership state from a validated initial [`MembershipConfig`].
-    pub fn from_config(initial: MembershipConfig, min_safe_voters: usize) -> Result<Self, ReconfigError> {
+    pub fn from_config(initial: MembershipConfig, min_safe_voters: u32) -> Result<Self, ReconfigError> {
         validate_membership_config(&initial, min_safe_voters)?;
         let learner_vec: Vec<NodeId> = initial.learners.iter().cloned().collect();
         let rounds = QuorumRoundTracker::new(initial.config_epoch, initial.config_ref.clone());
@@ -89,7 +89,7 @@ impl DynamicMembershipState {
         voters: impl IntoIterator<Item = NodeId>,
         witnesses: impl IntoIterator<Item = NodeId>,
         learners: impl IntoIterator<Item = NodeId>,
-        min_safe_voters: usize,
+        min_safe_voters: u32,
     ) -> Result<Self, ReconfigError> {
         let validated = validate_initial_members(voters, witnesses, learners, min_safe_voters)?;
         let initial = MembershipConfig {
@@ -117,7 +117,7 @@ impl DynamicMembershipState {
         snapshot_boundary: SnapshotConfigBoundary,
         retained_suffix_configs: Vec<ConfigLogEntry>,
         commit_index: u64,
-        min_safe_voters: usize,
+        min_safe_voters: u32,
     ) -> Result<Self, ReconfigError> {
         let reconstructed = reconstruct_from_snapshot_and_suffix(
             &snapshot_boundary,

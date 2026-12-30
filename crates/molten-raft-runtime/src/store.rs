@@ -64,11 +64,14 @@ impl std::fmt::Debug for RedbRaftStore {
 impl RedbRaftStore {
     /// Open or create the Redb database at `dir/raft.redb` with the default bounded page cache.
     pub fn open(dir: &Path) -> Result<Self, RuntimeError> {
-        Self::open_with_cache_bytes(dir, DEFAULT_REDB_CACHE_BYTES)
+        const { assert!(usize::BITS <= u64::BITS) };
+        Self::open_with_cache_bytes(dir, DEFAULT_REDB_CACHE_BYTES as u64)
     }
 
     /// Open or create the Redb database at `dir/raft.redb` with an explicit page cache size.
-    pub fn open_with_cache_bytes(dir: &Path, cache_bytes: usize) -> Result<Self, RuntimeError> {
+    pub fn open_with_cache_bytes(dir: &Path, cache_bytes: u64) -> Result<Self, RuntimeError> {
+        let cache_bytes = usize::try_from(cache_bytes)
+            .map_err(|_| RuntimeError::Config("redb cache_bytes exceeds platform usize".to_owned()))?;
         std::fs::create_dir_all(dir).map_err(|error| RuntimeError::Storage(format!("create state dir: {error}")))?;
         let db_path = dir.join("raft.redb");
         let db = Database::builder()

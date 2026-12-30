@@ -118,7 +118,7 @@ impl EffectRequest {
     }
 
     /// Decodes a canonical packed Preserves wire request subject to `max_bytes`.
-    pub fn decode_canonical(bytes: &[u8], max_bytes: usize) -> Result<Self, super::EffectCodecError> {
+    pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, super::EffectCodecError> {
         let value = super::reply::decode_bounded(bytes, max_bytes)?;
         let fields = super::reply::expect_record(&value, REQUEST_RECORD_LABEL, 3)?;
         let schema = super::reply::expect_string(&fields[0], "request.schema")?;

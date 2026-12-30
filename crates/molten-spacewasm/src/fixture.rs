@@ -171,13 +171,13 @@ fn assess(report: &mut Report, expected: &Expectation) {
         report.blockers.push("terminal outcome does not match exact fixture expectation".into());
     }
     if let Some(observation) = &report.observation {
-        let output_matches = match (&expected.output, &observation.output) {
+        let is_output_match = match (&expected.output, &observation.output) {
             (ExpectedOutput::Absent, receipt::Output::Absent) => true,
             (ExpectedOutput::Canonical(left), receipt::Output::Canonical(right))
             | (ExpectedOutput::Rejected(left), receipt::Output::Rejected { bytes: right, .. }) => left == right,
             _ => false,
         };
-        if !output_matches || observation.validate().is_err() {
+        if !is_output_match || observation.validate().is_err() {
             report.blockers.push("exact typed output or actual terminal state mismatched".into());
         }
         if observation.hostcalls != expected.hostcalls {

@@ -138,7 +138,7 @@ fn exhausting_the_turn_budget_terminates_without_a_resumable_fuel_yield() {
         assert_eq!(terminal, Terminal::Failed(Failure::TotalFuel));
         assert_eq!(engine.instructions(), 100);
         let events = engine.cleanup();
-        let fuel_yield = events.iter().any(|event| event.phase() == "yield" && event.detail() == "out-of-fuel");
-        assert_eq!(fuel_yield, expect_fuel_yield, "segment fuel {segment_fuel}");
+        let has_fuel_yield = events.iter().any(|event| event.phase() == "yield" && event.detail() == "out-of-fuel");
+        assert_eq!(has_fuel_yield, expect_fuel_yield, "segment fuel {segment_fuel}");
     }
 }

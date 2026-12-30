@@ -93,8 +93,8 @@ impl QuorumRoundTracker {
         &self.active_config_ref
     }
 
-    pub fn open_round_count(&self) -> usize {
-        self.rounds.len()
+    pub fn open_round_count(&self) -> u32 {
+        crate::model::count_u32(self.rounds.keys())
     }
 
     pub fn get(&self, kind: QuorumRoundKind, round_id: &str) -> Option<&QuorumRound> {
@@ -165,7 +165,7 @@ impl QuorumRoundTracker {
             return false;
         }
         round.grants.insert(grant.voter_id.to_owned());
-        round.grants.len() >= active_config.quorum_count()
+        crate::model::count_u32(&round.grants) >= active_config.quorum_count()
     }
 
     /// Close and remove a specific open round (for example, once a read or election completes).

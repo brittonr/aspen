@@ -64,7 +64,7 @@ impl EffectResponse {
     }
 
     /// Decodes a canonical packed Preserves wire response subject to `max_bytes`.
-    pub fn decode_canonical(bytes: &[u8], max_bytes: usize) -> Result<Self, super::EffectCodecError> {
+    pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, super::EffectCodecError> {
         let value = decode_bounded(bytes, max_bytes)?;
         let fields = expect_record(&value, RESPONSE_RECORD_LABEL, 3)?;
         let schema = expect_string(&fields[0], "response.schema")?;
@@ -116,16 +116,17 @@ impl EffectResponse {
 
 pub(super) fn decode_bounded(
     bytes: &[u8],
-    max_bytes: usize,
+    max_bytes: u64,
 ) -> Result<molten_preserves_core::model::PackedValue, super::EffectCodecError> {
-    if bytes.len() > max_bytes {
+    let observed = super::usize_to_u64(bytes.len());
+    if observed > max_bytes {
         return Err(super::EffectCodecError::PayloadTooLarge {
-            observed: bytes.len(),
+            observed,
             limit: max_bytes,
         });
     }
     let limits = molten_preserves_core::reader::DecodeLimits {
-        max_bytes: max_bytes as u64,
+        max_bytes,
         max_depth: MAX_DECODE_DEPTH,
         max_nodes: MAX_DECODE_NODES,
         max_container_items: MAX_DECODE_ITEMS,

@@ -42,7 +42,7 @@ pub const EFFECT_RESPONSE_SCHEMA: &str = "molten.component-effect-response.v1";
 pub const EFFECT_AUDIT_RECEIPT_SCHEMA: &str = "molten.component-effect-audit-receipt.v1";
 
 /// Default maximum encoded request/response envelope size in bytes (64 KiB).
-pub const DEFAULT_MAX_EFFECT_PAYLOAD_BYTES: usize = 65_536;
+pub const DEFAULT_MAX_EFFECT_PAYLOAD_BYTES: u64 = 65_536;
 /// Default fuel ceiling per actor turn.
 pub const DEFAULT_TURN_FUEL_BUDGET: u64 = 100_000;
 /// Default fuel cost charged per effect invocation.
@@ -50,4 +50,10 @@ pub const DEFAULT_FUEL_PER_EFFECT: u64 = 250;
 /// Default maximum effect calls permitted in one actor turn.
 pub const DEFAULT_MAX_EFFECTS_PER_TURN: u32 = 64;
 /// Default guest scratch memory budget in bytes (256 KiB).
-pub const DEFAULT_GUEST_MEMORY_LIMIT_BYTES: usize = 262_144;
+pub const DEFAULT_GUEST_MEMORY_LIMIT_BYTES: u64 = 262_144;
+
+/// Losslessly widen `usize` to `u64`, statically enforced at compile time (`usize::BITS <= 64`).
+pub(super) const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
+}

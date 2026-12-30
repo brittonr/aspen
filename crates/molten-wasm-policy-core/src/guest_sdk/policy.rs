@@ -108,8 +108,12 @@ impl ActorCapabilityAllowlist {
     }
 
     /// Returns the number of granted capabilities.
-    pub fn len(&self) -> usize {
-        self.allowed.len()
+    pub fn len(&self) -> u32 {
+        let mut count: u32 = 0;
+        for _ in &self.allowed {
+            count = count.saturating_add(1);
+        }
+        count
     }
 
     /// Returns `true` when no capabilities are granted.
@@ -128,9 +132,9 @@ impl ActorCapabilityAllowlist {
 pub struct EffectBudget {
     pub max_fuel: u64,
     pub fuel_per_effect: u64,
-    pub max_payload_bytes: usize,
+    pub max_payload_bytes: u64,
     pub max_effects_per_turn: u32,
-    pub max_memory_bytes: usize,
+    pub max_memory_bytes: u64,
 }
 
 impl Default for EffectBudget {
@@ -172,8 +176,8 @@ impl EffectBudget {
 pub struct BoundedGuestGuard {
     fuel_limit: u64,
     fuel_spent: u64,
-    memory_limit_bytes: usize,
-    memory_used_bytes: usize,
+    memory_limit_bytes: u64,
+    memory_used_bytes: u64,
     max_effects: u32,
     effects_used: u32,
 }
@@ -211,7 +215,7 @@ impl BoundedGuestGuard {
     }
 
     /// Reserves bounded scratch memory in the guest turn accounting, failing closed on overflow.
-    pub fn reserve_memory(&mut self, bytes: usize) -> Result<(), super::GuestGuardError> {
+    pub fn reserve_memory(&mut self, bytes: u64) -> Result<(), super::GuestGuardError> {
         let remaining = self.memory_remaining();
         let Some(next) = self.memory_used_bytes.checked_add(bytes) else {
             return Err(super::GuestGuardError::MemoryExceeded {
@@ -256,11 +260,11 @@ impl BoundedGuestGuard {
         }
     }
 
-    pub const fn memory_used(&self) -> usize {
+    pub const fn memory_used(&self) -> u64 {
         self.memory_used_bytes
     }
 
-    pub const fn memory_remaining(&self) -> usize {
+    pub const fn memory_remaining(&self) -> u64 {
         match self.memory_limit_bytes.checked_sub(self.memory_used_bytes) {
             Some(rem) => rem,
             None => 0,

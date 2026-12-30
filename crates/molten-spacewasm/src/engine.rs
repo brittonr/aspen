@@ -81,14 +81,10 @@ impl Engine {
         if molten_preserves_shell::content_ref_from_bytes(bytes) != start.plan.artifact_ref {
             return Err(continuation::Failure::Denied("artifact changed after admission".into()));
         }
-        let allocation_bytes = usize::try_from(limits.allocation_bytes)
-            .map_err(|_| continuation::Failure::Allocation("allocation-limit-overflow".into()))?;
-        let budget = allocation::Budget::enter(allocation_bytes)
+        let budget = allocation::Budget::enter(limits.allocation_bytes)
             .map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
-        let ir_bytes = usize::try_from(limits.ir_bytes)
-            .map_err(|_| continuation::Failure::Allocation("IR-allocation-bound".into()))?;
         budget
-            .limit_ir(ir_bytes)
+            .limit_ir(limits.ir_bytes)
             .map_err(|_| continuation::Failure::Allocation("IR-allocation-bound".into()))?;
         let hostcall_bytes = usize::try_from(limits.hostcall_bytes)
             .map_err(|_| continuation::Failure::Allocation("hostcall-limit-overflow".into()))?;
@@ -105,9 +101,8 @@ impl Engine {
         let mut store =
             ::spacewasm::Store::new(1, [host]).map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?;
         let mut builder = ::spacewasm::CodeBuilder::<128>::new();
-        let memory_bytes = usize::try_from(limits.memory_pages)
-            .ok()
-            .and_then(|pages| pages.checked_mul(65536))
+        let memory_bytes = u64::from(limits.memory_pages)
+            .checked_mul(65536)
             .ok_or_else(|| continuation::Failure::Allocation("guest-memory-limit-overflow".into()))?;
         let allocator = ::spacewasm::Rc::new(allocation::GuestAllocator::new(memory_bytes))
             .map_err(|e| continuation::Failure::Allocation(format!("{e:?}")))?
@@ -262,11 +257,11 @@ impl Engine {
                 Err(continuation::Failure::TotalFuel)
             }
             ::spacewasm::InterpreterResult::OutOfFuel | ::spacewasm::InterpreterResult::Pause => {
-                let host_pause = result == ::spacewasm::InterpreterResult::Pause;
-                self.event("yield", if host_pause { "host-pause" } else { "out-of-fuel" });
+                let is_host_pause = result == ::spacewasm::InterpreterResult::Pause;
+                self.event("yield", if is_host_pause { "host-pause" } else { "out-of-fuel" });
                 self.check_retention()?;
                 Ok(continuation::Progress::Yield {
-                    host_pause,
+                    host_pause: is_host_pause,
                     continuation: self.binding_ref.clone(),
                 })
             }
@@ -361,16 +356,22 @@ impl Engine {
     fn check_retention(&mut self) -> Result<(), continuation::Failure> {
         let memory = self.store.get_memory(::spacewasm::ModuleRef(0)).size() as u128 * 65536;
         let calls = self.shared.calls.borrow();
-        let call_bytes: usize = calls
+        let call_bytes: u128 = calls
             .iter()
             .map(|call| {
-                call.name.capacity() + call.request.capacity() + call.response.capacity() + call.authority.capacity()
+                u128::from(crate::usize_to_u64(call.name.capacity()))
+                    + u128::from(crate::usize_to_u64(call.request.capacity()))
+                    + u128::from(call.response.capacity())
+                    + u128::from(crate::usize_to_u64(call.authority.capacity()))
             })
             .sum();
-        let event_bytes: usize = self.events.iter().map(receipt::Event::retained_bytes).sum();
-        let retained = self.budget.usage().allocated as u128
+        let event_bytes: u128 = self.events.iter().map(|e| u128::from(crate::usize_to_u64(e.retained_bytes()))).sum();
+        let retained = u128::from(crate::usize_to_u64(self.budget.usage().allocated))
             + memory
-            + (self.input.capacity() + self.output.capacity() + call_bytes + event_bytes) as u128
+            + u128::from(crate::usize_to_u64(self.input.capacity()))
+            + u128::from(self.output.capacity())
+            + call_bytes
+            + event_bytes
             + (calls.capacity() * std::mem::size_of::<receipt::Hostcall>()) as u128
             + (self.events.capacity() * std::mem::size_of::<receipt::Event>()) as u128
             + std::mem::size_of::<Self>() as u128;

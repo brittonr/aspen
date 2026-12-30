@@ -37,10 +37,7 @@ pub(super) fn check_config_ref(config_ref: &str) -> Result<(), ReconfigError> {
     })
 }
 
-pub(super) fn validate_membership_config(
-    config: &MembershipConfig,
-    min_safe_voters: usize,
-) -> Result<(), ReconfigError> {
+pub(super) fn validate_membership_config(config: &MembershipConfig, min_safe_voters: u32) -> Result<(), ReconfigError> {
     if config.config_epoch == 0 {
         return Err(ReconfigError::NonMonotonicConfigEpoch { expected: 1, actual: 0 });
     }
@@ -58,7 +55,7 @@ pub(super) fn validate_initial_members(
     voters: impl IntoIterator<Item = NodeId>,
     witnesses: impl IntoIterator<Item = NodeId>,
     learners: impl IntoIterator<Item = NodeId>,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<ValidatedInitialMembers, ReconfigError> {
     let voter_set = collect_unique_members(voters, &BTreeSet::new())?;
     let witness_set = collect_unique_members(witnesses, &voter_set)?;
@@ -68,7 +65,7 @@ pub(super) fn validate_initial_members(
     if voter_set.is_empty() {
         return Err(ReconfigError::NoEligibleLeaderWouldRemain);
     }
-    let voting_total = voter_set.len().saturating_add(witness_set.len());
+    let voting_total = crate::model::count_u32(&voter_set).saturating_add(crate::model::count_u32(&witness_set));
     if min_safe_voters < ABSOLUTE_MIN_VOTERS || voting_total < min_safe_voters {
         return Err(ReconfigError::InvalidMinimumVoters {
             min_safe_voters,
@@ -110,7 +107,7 @@ fn collect_unique_members(
 /// Validate applying one single-server [`ConfigChange`] to `config`.
 pub(super) fn validate_change_against_config(
     config: &MembershipConfig,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     learner_tracker: Option<&LearnerReplicationTracker>,
     change: &ConfigChange,
 ) -> Result<(), ReconfigError> {
@@ -157,7 +154,7 @@ fn validate_promote_voter(
             }
             Ok(())
         }
-        Some(role) => Err(ReconfigError::NotALearner {
+        Some(role) => Err(ReconfigError::NotLearner {
             node_id: node_id.clone(),
             role,
         }),
@@ -166,7 +163,7 @@ fn validate_promote_voter(
 
 fn validate_remove_voter(
     config: &MembershipConfig,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     node_id: &NodeId,
 ) -> Result<(), ReconfigError> {
     match config.role_of(node_id) {
@@ -178,7 +175,7 @@ fn validate_remove_voter(
             check_shrink_floor(config, min_safe_voters)
         }
         Some(MemberRole::Witness) => check_shrink_floor(config, min_safe_voters),
-        Some(MemberRole::Learner) => Err(ReconfigError::NotAVoter {
+        Some(MemberRole::Learner) => Err(ReconfigError::NotVoter {
             node_id: node_id.clone(),
             role: MemberRole::Learner,
         }),
@@ -187,7 +184,7 @@ fn validate_remove_voter(
 
 fn validate_demote_to_learner(
     config: &MembershipConfig,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     node_id: &NodeId,
 ) -> Result<(), ReconfigError> {
     match config.role_of(node_id) {
@@ -204,7 +201,7 @@ fn validate_demote_to_learner(
             }
             Ok(())
         }
-        Some(role) => Err(ReconfigError::NotAVoter {
+        Some(role) => Err(ReconfigError::NotVoter {
             node_id: node_id.clone(),
             role,
         }),
@@ -213,7 +210,7 @@ fn validate_demote_to_learner(
 
 fn validate_remove_member(
     config: &MembershipConfig,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     node_id: &NodeId,
 ) -> Result<(), ReconfigError> {
     match config.role_of(node_id) {
@@ -229,7 +226,7 @@ fn validate_remove_member(
     }
 }
 
-fn check_shrink_floor(config: &MembershipConfig, min_safe_voters: usize) -> Result<(), ReconfigError> {
+fn check_shrink_floor(config: &MembershipConfig, min_safe_voters: u32) -> Result<(), ReconfigError> {
     if config.voting_count().saturating_sub(1) < min_safe_voters {
         return Err(ReconfigError::QuorumWouldDropBelowMinimum {
             current_voters: config.voting_count(),

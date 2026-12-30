@@ -30,7 +30,7 @@ pub struct MultiRaftGroupConfig {
     pub command_schema: String,
     pub initial_voters: BTreeSet<String>,
     pub initial_learners: BTreeSet<String>,
-    pub min_safe_voters: usize,
+    pub min_safe_voters: u32,
     pub snapshot_threshold: usize,
     pub fencing_epoch: u64,
 }
@@ -50,10 +50,10 @@ impl ReconfigAuthorization {
                 reason: "reconfiguration actor_id must be non-empty".to_owned(),
             });
         }
-        let valid_ref = self.capability_ref.strip_prefix("blake3:").is_some_and(|hex| {
+        let is_valid_ref = self.capability_ref.strip_prefix("blake3:").is_some_and(|hex| {
             hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         });
-        if !valid_ref {
+        if !is_valid_ref {
             return Err(MultiRaftRuntimeError::UnauthorizedReconfig {
                 reason: "reconfiguration capability_ref must be a valid blake3 digest".to_owned(),
             });

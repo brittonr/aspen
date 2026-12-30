@@ -21,8 +21,8 @@ pub enum ReconfigError {
         config_ref: String,
     },
     InvalidMinimumVoters {
-        min_safe_voters: usize,
-        initial_voting_count: usize,
+        min_safe_voters: u32,
+        initial_voting_count: u32,
     },
     DuplicateInitialMember(NodeId),
     CurrentTermCommitRequired {
@@ -46,22 +46,22 @@ pub enum ReconfigError {
         role: MemberRole,
     },
     UnknownMember(NodeId),
-    NotALearner {
+    NotLearner {
         node_id: NodeId,
         role: MemberRole,
     },
-    NotAVoter {
+    NotVoter {
         node_id: NodeId,
         role: MemberRole,
     },
     LearnerNotCaughtUp(NodeId),
     QuorumWouldDropBelowMinimum {
-        current_voters: usize,
-        min_voters: usize,
+        current_voters: u32,
+        min_voters: u32,
     },
     NoEligibleLeaderWouldRemain,
     VoterLimitExceeded {
-        max_voters: usize,
+        max_voters: u32,
     },
     LearnerLimitExceeded {
         max_learners: usize,
@@ -78,8 +78,8 @@ pub enum ReconfigError {
     },
     UnprovenCommittedRemoval {
         removed_voter: NodeId,
-        required_quorum: usize,
-        attestations: usize,
+        required_quorum: u32,
+        attestations: u32,
     },
     RemovedVoterStillPresent {
         removed_voter: NodeId,
@@ -132,10 +132,10 @@ impl core::fmt::Display for ReconfigError {
                 write!(formatter, "node `{node_id}` is already a member with role {}", role.as_str())
             }
             Self::UnknownMember(node_id) => write!(formatter, "node `{node_id}` is not a member of the group"),
-            Self::NotALearner { node_id, role } => {
+            Self::NotLearner { node_id, role } => {
                 write!(formatter, "cannot promote `{node_id}`: current role is {}, expected learner", role.as_str())
             }
-            Self::NotAVoter { node_id, role } => {
+            Self::NotVoter { node_id, role } => {
                 write!(formatter, "cannot demote or remove voter `{node_id}`: current role is {}", role.as_str())
             }
             Self::LearnerNotCaughtUp(node_id) => {

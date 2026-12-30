@@ -62,7 +62,7 @@ pub enum CommittedRemovalProof {
 pub struct RemovalProofContext<'a> {
     pub group_binding_ref: &'a str,
     pub fencing_epoch: u64,
-    pub min_safe_voters: usize,
+    pub min_safe_voters: u32,
 }
 
 /// Verify `proof` against `current_c_auth` and return the advanced authoritative configuration
@@ -111,7 +111,7 @@ fn verify_quorum_removal(
     removed_voter: &str,
     removal_entry: &ConfigLogEntry,
     attestations: &[CommittedRemovalAttestation],
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<MembershipConfig, ReconfigError> {
     let auth_voters = current_c_auth.voting_members();
     if !auth_voters.contains(removed_voter) {
@@ -166,11 +166,12 @@ fn verify_quorum_removal(
     }
 
     let required_quorum = current_c_auth.quorum_count();
-    if distinct_attesters.len() < required_quorum {
+    let attestation_count = crate::model::count_u32(&distinct_attesters);
+    if attestation_count < required_quorum {
         return Err(ReconfigError::UnprovenCommittedRemoval {
             removed_voter: removed_voter.to_owned(),
             required_quorum,
-            attestations: distinct_attesters.len(),
+            attestations: attestation_count,
         });
     }
     Ok(removal_entry.config.clone())

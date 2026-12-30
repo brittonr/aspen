@@ -21,9 +21,9 @@ impl Response {
             Self::Failed(failure) => molten_preserves_shell::record("reply-failed", vec![failure.value()]),
         }
     }
-    pub fn capacity(&self) -> usize {
+    pub fn capacity(&self) -> u64 {
         match self {
-            Self::Returned(reference) => reference.capacity(),
+            Self::Returned(reference) => crate::usize_to_u64(reference.capacity()),
             Self::Failed(failure) => failure.retained_bytes(),
         }
     }
@@ -77,8 +77,8 @@ impl Observation {
         } else if !matches!(self.output, Output::Canonical(_)) || self.resource_class != "within-exact-profile" {
             return Err("successful terminal requires canonical output and admitted resources".into());
         }
-        let malformed = self.terminal == Terminal::Failed(super::continuation::Failure::InvalidOutput);
-        if malformed != matches!(self.output, Output::Rejected { .. }) {
+        let is_malformed = self.terminal == Terminal::Failed(super::continuation::Failure::InvalidOutput);
+        if is_malformed != matches!(self.output, Output::Rejected { .. }) {
             return Err("malformed-output terminal must retain the actual rejected bytes".into());
         }
         for (index, call) in self.hostcalls.iter().enumerate() {
@@ -259,11 +259,13 @@ impl Output {
             Self::Canonical(bytes) | Self::Rejected { bytes, .. } => Some(bytes),
         }
     }
-    pub fn capacity(&self) -> usize {
+    pub fn capacity(&self) -> u64 {
         match self {
             Self::Absent => 0,
-            Self::Canonical(bytes) => bytes.capacity(),
-            Self::Rejected { bytes, issue } => bytes.capacity() + issue.capacity(),
+            Self::Canonical(bytes) => crate::usize_to_u64(bytes.capacity()),
+            Self::Rejected { bytes, issue } => {
+                crate::usize_to_u64(bytes.capacity()).saturating_add(crate::usize_to_u64(issue.capacity()))
+            }
         }
     }
     pub fn value(&self) -> preserves::IOValue {

@@ -149,8 +149,8 @@ impl ClusterMemberConfig {
 
     /// The strict-majority quorum derived strictly from voting members (`voters + witnesses`),
     /// never inflated by non-voting learners.
-    pub fn quorum_count(&self) -> usize {
-        majority_quorum(self.voters.len().saturating_add(self.witnesses.len()))
+    pub fn quorum_count(&self) -> u32 {
+        majority_quorum_u32(count_u32(&self.voters).saturating_add(count_u32(&self.witnesses)))
     }
 
     /// The admitted odd-parity [`StaticVoterCount`] of the voting cohort (`voters + witnesses`).
@@ -324,6 +324,17 @@ impl StaticVoterCount {
 /// The strict-majority quorum of `voters` members.
 pub(crate) const fn majority_quorum(voters: usize) -> usize {
     voters / 2 + 1
+}
+
+/// The strict-majority quorum of `voters` members as a fixed-width `u32`.
+pub(crate) const fn majority_quorum_u32(voters: u32) -> u32 {
+    voters / 2 + 1
+}
+
+/// Count elements of a small bounded collection as a fixed-width `u32` without integer casts.
+pub(crate) fn count_u32<I>(items: I) -> u32
+where I: IntoIterator {
+    items.into_iter().fold(0u32, |acc, _| acc.saturating_add(1))
 }
 
 impl StaticMembership {

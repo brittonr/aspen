@@ -46,7 +46,7 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
                     return Err(wasmtime::format_err!("hostcall response offset out of guest linear memory bounds"));
                 }
                 let max_resp = caller.data().dispatcher.budget().max_payload_bytes;
-                let available = mem_len.saturating_sub(HOSTCALL_RESPONSE_OFFSET);
+                let available = crate::usize_to_u64(mem_len.saturating_sub(HOSTCALL_RESPONSE_OFFSET));
                 let clamped_cap = max_resp.min(available);
                 let resp_cap = i32::try_from(clamped_cap)
                     .map_err(|_| wasmtime::format_err!("hostcall response capacity exceeds i32"))?;
@@ -78,9 +78,10 @@ fn handle_effect_import<B: EffectBackend + 'static>(
         .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
 
     let max_payload = caller.data().dispatcher.budget().max_payload_bytes;
-    if req_size > max_payload {
+    let req_size_u64 = crate::usize_to_u64(req_size);
+    if req_size_u64 > max_payload {
         caller.data_mut().last_effect_error = Some(EffectDispatchError::PayloadLimitExceeded {
-            observed: req_size,
+            observed: req_size_u64,
             limit: max_payload,
         });
         return Err(wasmtime::format_err!("typed effect request exceeds max_payload_bytes"));
@@ -92,15 +93,15 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     let mem_len = memory.data_size(&*caller);
     if req_offset.checked_add(req_size).is_none_or(|end| end > mem_len) {
         caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
-            requested: req_size,
-            remaining: mem_len.saturating_sub(req_offset),
+            requested: req_size_u64,
+            remaining: crate::usize_to_u64(mem_len.saturating_sub(req_offset)),
         });
         return Err(wasmtime::format_err!("effect request buffer out of guest linear memory bounds"));
     }
     if resp_offset.checked_add(resp_capacity).is_none_or(|end| end > mem_len) {
         caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
-            requested: resp_capacity,
-            remaining: mem_len.saturating_sub(resp_offset),
+            requested: crate::usize_to_u64(resp_capacity),
+            remaining: crate::usize_to_u64(mem_len.saturating_sub(resp_offset)),
         });
         return Err(wasmtime::format_err!("effect response buffer out of guest linear memory bounds"));
     }
@@ -121,8 +122,8 @@ fn handle_effect_import<B: EffectBackend + 'static>(
 
     if reply_bytes.len() > resp_capacity {
         caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
-            requested: reply_bytes.len(),
-            remaining: resp_capacity,
+            requested: crate::usize_to_u64(reply_bytes.len()),
+            remaining: crate::usize_to_u64(resp_capacity),
         });
         return Err(wasmtime::format_err!("typed effect response exceeds guest buffer capacity"));
     }

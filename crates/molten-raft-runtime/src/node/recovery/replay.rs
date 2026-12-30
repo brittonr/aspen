@@ -15,15 +15,26 @@ use crate::node::TermFence;
 use crate::node::compute_fencing_token;
 use crate::store::RedbRaftStore;
 
+pub(super) struct StateMachineRestoreInput<'a> {
+    pub(super) identity: &'a MoltenRaftIdentity,
+    pub(super) replica: &'a ReplicaState,
+    pub(super) store: &'a RedbRaftStore,
+    pub(super) payloads: &'a BTreeMap<String, Vec<u8>>,
+    pub(super) state_machine: &'a Arc<dyn RaftStateMachine>,
+}
+
 pub(super) fn replay_recovered_state_machine(
-    identity: &MoltenRaftIdentity,
-    replica: &ReplicaState,
-    store: &RedbRaftStore,
-    payloads: &BTreeMap<String, Vec<u8>>,
-    state_machine: &Arc<dyn RaftStateMachine>,
+    input: &StateMachineRestoreInput<'_>,
     term_fence: &mut Option<TermFence>,
     highest_fencing_token: &mut u64,
 ) -> Result<(), RuntimeError> {
+    let StateMachineRestoreInput {
+        identity,
+        replica,
+        store,
+        payloads,
+        state_machine,
+    } = *input;
     // Restore recovered snapshot on demand (dropping bytes immediately) and replay
     // any committed log suffix above it into the state machine.
     let mut restored_through = 0_u64;

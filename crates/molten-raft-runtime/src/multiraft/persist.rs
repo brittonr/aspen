@@ -200,7 +200,7 @@ pub(super) fn apply_loaded_group_state(
     mut replica: ReplicaState,
     loaded: LoadedGroupState,
     initial_config: Option<&MembershipConfig>,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     identity: &MoltenRaftIdentity,
 ) -> Result<RecoveredGroupRuntime, MultiRaftRuntimeError> {
     let Some(hard) = loaded.hard_state else {

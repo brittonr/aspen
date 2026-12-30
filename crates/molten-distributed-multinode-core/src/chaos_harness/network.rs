@@ -121,7 +121,7 @@ pub(super) struct ReplicationContext<'a> {
 
 /// Replicates entries from `owner_idx` across the unreliable deterministic network until `quorum`
 /// alive peers durably persist `seq`, healing temporary partitions if retries are exhausted.
-pub(super) fn replicate_to_quorum(ctx: &mut ReplicationContext<'_>, owner_idx: usize, seq: u64, quorum: usize) {
+pub(super) fn replicate_to_quorum(ctx: &mut ReplicationContext<'_>, owner_idx: usize, seq: u64, quorum: u32) {
     for _attempt in 0..8 {
         for peer in 0..ctx.nodes.len() {
             if peer != owner_idx {
@@ -154,7 +154,12 @@ pub(super) fn replicate_to_quorum(ctx: &mut ReplicationContext<'_>, owner_idx: u
         for _ in 0..5 {
             *ctx.tick = ctx.tick.saturating_add(1);
             deliver_due_packets(ctx.network, ctx.nodes, *ctx.tick);
-            let replicated = ctx.nodes.iter().filter(|n| n.alive && n.durable.last_seq() >= seq).count();
+            let mut replicated: u32 = 0;
+            for node in ctx.nodes.iter() {
+                if node.alive && node.durable.last_seq() >= seq {
+                    replicated = replicated.saturating_add(1);
+                }
+            }
             if replicated >= quorum {
                 return;
             }

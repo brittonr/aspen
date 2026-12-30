@@ -43,7 +43,14 @@ pub struct MembershipBinding<'a> {
 pub struct DynamicMembershipBinding<'a> {
     pub config_ref: &'a str,
     pub config_epoch: u64,
-    pub min_safe_voters: usize,
+    pub min_safe_voters: u32,
+}
+
+/// Initial role and learner-progress configuration for [`initial_state_with_role`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InitialRoleConfig {
+    pub member_role: MemberRole,
+    pub learners: alloc::collections::BTreeMap<String, LearnerProgress>,
 }
 
 const PROFILE_REFS: usize = 11;
@@ -67,12 +74,12 @@ fn profile_refs(profile: &ReplicaProfile) -> [(&str, &'static str); PROFILE_REFS
 /// Admit a replica profile for a group of `voter_count` static voters.
 // r[impl molten.consensus.live_raft_static_voter_counts]
 pub fn validate_profile(profile: &ReplicaProfile, voter_count: StaticVoterCount) -> crate::denial::Result<()> {
-    validate_profile_for_engine(profile, RaftEngineProfile::Static(voter_count), voter_count.voter_total())
+    validate_profile_for_engine(profile, RaftEngineProfile::Static(voter_count), voter_count.voters())
 }
 
 /// Admit a replica profile for `live-raft-dynamic-v1` with `initial_voting_count` voting members.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
-pub fn validate_dynamic_profile(profile: &ReplicaProfile, initial_voting_count: usize) -> crate::denial::Result<()> {
+pub fn validate_dynamic_profile(profile: &ReplicaProfile, initial_voting_count: u32) -> crate::denial::Result<()> {
     if !RaftEngineProfile::Dynamic.admits_voting_count(initial_voting_count) {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft voting count is outside the admitted range"));
     }
@@ -82,7 +89,7 @@ pub fn validate_dynamic_profile(profile: &ReplicaProfile, initial_voting_count: 
 fn validate_profile_for_engine(
     profile: &ReplicaProfile,
     engine_profile: RaftEngineProfile,
-    voting_count: usize,
+    voting_count: u32,
 ) -> crate::denial::Result<()> {
     for (reference, label) in profile_refs(profile) {
         crate::denial::refs::validate_labelled_content_ref(reference, label)?;
@@ -180,8 +187,10 @@ pub fn initial_state(
         node_id,
         membership,
         profile,
-        MemberRole::Voter,
-        alloc::collections::BTreeMap::new(),
+        InitialRoleConfig {
+            member_role: MemberRole::Voter,
+            learners: alloc::collections::BTreeMap::new(),
+        },
         identity,
     )
 }
@@ -192,10 +201,10 @@ pub fn initial_state_with_role(
     node_id: String,
     membership: StaticMembership,
     profile: ReplicaProfile,
-    member_role: MemberRole,
-    learners: alloc::collections::BTreeMap<String, LearnerProgress>,
+    role_config: InitialRoleConfig,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaState> {
+    let InitialRoleConfig { member_role, learners } = role_config;
     let active_election_timer_ref = identity.election_timer_ref(&crate::identity::ElectionTimer {
         group_binding_ref: &profile.group_binding_ref,
         node_id: &node_id,
@@ -281,7 +290,7 @@ pub fn validate_dynamic_membership(
 pub fn initial_dynamic_state(
     node_id: String,
     config: crate::reconfig::MembershipConfig,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
     profile: ReplicaProfile,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaState> {
@@ -292,7 +301,8 @@ pub fn initial_dynamic_state(
         .ok_or(crate::denial::ReplicaError::Denied("live Raft node is absent from the admitted dynamic membership"))?;
     let membership = dynamic.active_config().to_static_membership();
     let learners = dynamic.learner_tracker().progress.clone();
-    let mut state = initial_state_with_role(node_id, membership, profile, member_role, learners, identity)?;
+    let mut state =
+        initial_state_with_role(node_id, membership, profile, InitialRoleConfig { member_role, learners }, identity)?;
     state.engine_profile = RaftEngineProfile::Dynamic;
     state.dynamic_membership = Some(dynamic);
     Ok(state)

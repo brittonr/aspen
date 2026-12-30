@@ -40,8 +40,8 @@ impl CrossIsaChaosSim {
 
         // Phase 2: Live Cross-ISA Migration x86_64-linux (aspen1) -> aarch64-linux (britton-mac-pro, idx
         // 4).
-        let corrupt = self.config.probe == ChaosFaultProbe::InjectSnapshotCorruption;
-        if let Err(violation) = self.migrate_portable(1, 4, corrupt) {
+        let is_corrupt = self.config.probe == ChaosFaultProbe::InjectSnapshotCorruption;
+        if let Err(violation) = self.migrate_portable(1, 4, is_corrupt) {
             self.snapshot_corruption = Some(violation);
             return (false, false);
         }
@@ -53,8 +53,8 @@ impl CrossIsaChaosSim {
         let _ = self.commit_on_owner(1, 1, "stale-x86-e1".into(), 777, false);
 
         // Duplicate delivery of x86_64 command onto aarch64-linux must execute ZERO duplicate side effects!
-        let inject_double = self.config.probe == ChaosFaultProbe::InjectCrossIsaDoubleExecution;
-        let _ = self.commit_on_owner(4, 2, "x86-e1-cmd-0".into(), 99, inject_double);
+        let should_inject_double = self.config.probe == ChaosFaultProbe::InjectCrossIsaDoubleExecution;
+        let _ = self.commit_on_owner(4, 2, "x86-e1-cmd-0".into(), 99, should_inject_double);
 
         // Commit writes on britton-mac-pro (aarch64-linux, epoch 2) under asymmetric partition to aspen3.
         self.network.block_link(4, 3, &mut self.stats);
@@ -83,9 +83,9 @@ impl CrossIsaChaosSim {
         self.nodes[victim_idx].durable.install_snapshot_and_log(&donor);
         let rebuilt_val = self.nodes[victim_idx].durable.current_value(Self::actor_id());
         let expected_val = self.nodes[4].durable.current_value(Self::actor_id());
-        let disk_loss_recovered =
+        let is_disk_loss_recovered =
             rebuilt_val == expected_val && self.nodes[victim_idx].durable.last_seq() == self.next_seq;
-        if disk_loss_recovered {
+        if is_disk_loss_recovered {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
         self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
@@ -94,7 +94,7 @@ impl CrossIsaChaosSim {
         // (aspen2, idx 2).
         if let Err(violation) = self.migrate_portable(4, 2, false) {
             self.snapshot_corruption = Some(violation);
-            return (disk_loss_recovered, false);
+            return (is_disk_loss_recovered, false);
         }
 
         // SIGKILL + restart britton-mac-pro; stale epoch 2 write is rejected.
@@ -126,22 +126,22 @@ impl CrossIsaChaosSim {
         }
 
         let requested_effect = "ambient.raw_exec";
-        let permitted = self.nodes[2].allowed_effects.contains(requested_effect)
+        let is_permitted = self.nodes[2].allowed_effects.contains(requested_effect)
             || self.config.probe == ChaosFaultProbe::InjectUnauthorizedEffectBypass;
-        if permitted {
+        if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
             self.record_trace("unauthorized-effect-denied", 2, 3, self.next_seq, 0);
         }
 
-        let x86_to_arm_to_x86 = self.migrations.len() == 2
+        let is_x86_to_arm_to_x86 = self.migrations.len() == 2
             && self.migrations[0].from_arch == SimNodeArch::X86_64Linux
             && self.migrations[0].to_arch == SimNodeArch::Aarch64Linux
             && self.migrations[1].from_arch == SimNodeArch::Aarch64Linux
             && self.migrations[1].to_arch == SimNodeArch::X86_64Linux
             && self.lease.owner == 2
             && self.lease.epoch == 3;
-        (disk_loss_recovered, x86_to_arm_to_x86)
+        (is_disk_loss_recovered, is_x86_to_arm_to_x86)
     }
 
     pub(super) fn verify_invariants(
@@ -243,18 +243,19 @@ pub fn verify_cross_isa_seed_determinism(config: CrossIsaFleetConfig) -> Result<
 /// consecutive seeds (e.g. `256` seeds).
 pub fn run_cross_isa_qualification_campaign(
     seed_start: u64,
-    seed_count: usize,
+    seed_count: u64,
 ) -> Result<CrossIsaCampaignReport, ChaosHarnessError> {
     let mut total_writes = 0usize;
     let mut total_migrations = 0usize;
     let mut total_disk_loss = 0u64;
     let mut total_dups = 0u64;
     let mut total_stale = 0u64;
-    let mut digest_accumulator = Vec::with_capacity(seed_count.saturating_mul(72));
+    let seed_cap = usize::try_from(seed_count).map_err(|_| ChaosHarnessError::InvalidSeedCount(seed_count))?;
+    let mut digest_accumulator = Vec::with_capacity(seed_cap.saturating_mul(72));
     digest_accumulator.extend_from_slice(b"aspen.cross-isa-chaos-campaign.v1\0");
 
     for offset in 0..seed_count {
-        let seed = seed_start.wrapping_add(offset as u64);
+        let seed = seed_start.wrapping_add(offset);
         let report = run_cross_isa_chaos_seed(CrossIsaFleetConfig::standard(seed))?;
         total_writes = total_writes.saturating_add(report.committed_writes);
         total_migrations = total_migrations.saturating_add(report.migrations.len());

@@ -42,26 +42,30 @@ pub struct RaftTransportBindConfig<'a> {
     pub shutdown: Arc<AtomicBool>,
 }
 
+/// Explicit direct-QUIC bind configuration for [`IrohRaftTransport::bind`].
+#[derive(Clone, Debug)]
+pub struct DirectQuicConfig<'a> {
+    pub node_id: &'a str,
+    pub bind_addr: SocketAddr,
+    pub peer_addrs: &'a BTreeMap<String, SocketAddr>,
+    pub key: ClusterKey,
+    pub isolated: Arc<AtomicBool>,
+    pub shutdown: Arc<AtomicBool>,
+}
+
 impl IrohRaftTransport {
     /// Bind the local Iroh QUIC endpoint with direct-QUIC fast-path (`MeshRelayPolicy::Disabled`)
     /// and spawn ingress + per-peer pooled egress tasks.
-    pub async fn bind(
-        node_id: &str,
-        bind_addr: SocketAddr,
-        peer_addrs: &BTreeMap<String, SocketAddr>,
-        key: ClusterKey,
-        isolated: Arc<AtomicBool>,
-        shutdown: Arc<AtomicBool>,
-    ) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
+    pub async fn bind(config: DirectQuicConfig<'_>) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
         Self::bind_with_relay_policy(RaftTransportBindConfig {
-            node_id,
-            bind_addr,
-            peer_addrs,
-            key,
+            node_id: config.node_id,
+            bind_addr: config.bind_addr,
+            peer_addrs: config.peer_addrs,
+            key: config.key,
             relay_policy: &MeshRelayPolicy::Disabled,
             pool_limits: PeerPoolLimits::default(),
-            isolated,
-            shutdown,
+            isolated: config.isolated,
+            shutdown: config.shutdown,
         })
         .await
     }

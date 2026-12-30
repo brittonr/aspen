@@ -38,8 +38,8 @@ impl MultiRaftRouter {
         Self::default()
     }
 
-    pub fn group_count(&self) -> usize {
-        self.groups.len()
+    pub fn group_count(&self) -> u32 {
+        crate::model::count_u32(self.groups.keys())
     }
 
     pub fn group_ids(&self) -> Vec<MultiRaftGroupId> {

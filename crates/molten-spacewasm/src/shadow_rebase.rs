@@ -135,11 +135,13 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
         .map_err(map_host_err)?;
 
     let mut shadow_host = WasmtimeEffectHost::new(
-        request.shadow_actor_id,
-        request.target_arch,
-        request.candidate_wasm_bytes,
-        request.allowed_capabilities,
-        request.limits,
+        crate::wasmtime_host::ActorInstanceSpec {
+            actor_id: request.shadow_actor_id,
+            host_arch: request.target_arch,
+            wasm_bytes: request.candidate_wasm_bytes,
+            allowed_capabilities: request.allowed_capabilities,
+            limits: request.limits,
+        },
         shadow_backend,
     )
     .map_err(map_host_err)?;
@@ -238,9 +240,9 @@ fn map_host_err(err: WasmtimeHostError) -> ShadowRebaseError {
 }
 
 fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowRebaseError> {
-    let valid =
+    let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    if !valid {
+    if !is_valid {
         return Err(ShadowRebaseError::InvalidDigest {
             field,
             value: value.to_string(),
@@ -250,10 +252,10 @@ fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowRebaseE
 }
 
 fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowRebaseError> {
-    let valid = !value.is_empty()
+    let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
-    if !valid {
+    if !is_valid {
         return Err(ShadowRebaseError::InvalidIdentifier {
             field,
             value: value.to_string(),
@@ -316,11 +318,13 @@ mod tests {
 
         // Run active v1 actor and capture live snapshot.
         let mut active_host = WasmtimeEffectHost::new(
-            "actor-live-1",
-            PortableArch::X86_64Linux,
-            &v1_wasm,
-            &[EffectCapability::KvRead],
-            limits,
+            crate::wasmtime_host::ActorInstanceSpec {
+                actor_id: "actor-live-1",
+                host_arch: PortableArch::X86_64Linux,
+                wasm_bytes: &v1_wasm,
+                allowed_capabilities: &[EffectCapability::KvRead],
+                limits,
+            },
             NoopBackend,
         )?;
         let (bal, _) = active_host.call_export_i64("write_balance", 150)?;

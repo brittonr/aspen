@@ -85,8 +85,9 @@ impl RaftNode {
         let local_addr = transport.local_addr();
         let counters = Arc::clone(transport.counters());
 
-        let deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
-        let initial_election_ticks = deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr), deprioritized);
+        let is_deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
+        let initial_election_ticks =
+            deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr), is_deprioritized);
 
         let tick_ms = u64::try_from(config.tick.as_millis())
             .map_err(|_| RuntimeError::Config("raft tick duration exceeds u64 milliseconds".to_owned()))?;

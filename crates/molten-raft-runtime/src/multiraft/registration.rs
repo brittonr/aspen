@@ -72,7 +72,9 @@ pub(super) fn build_initial_group_state(
             Ok((state, None))
         }
         RaftEngineProfile::Dynamic => {
-            validate_dynamic_profile(&profile, cfg.initial_voters.len())?;
+            let initial_voter_count = u32::try_from(cfg.initial_voters.len())
+                .map_err(|_| MultiRaftRuntimeError::InvalidGroupConfig("initial voter count exceeds u32".to_owned()))?;
+            validate_dynamic_profile(&profile, initial_voter_count)?;
             let mut config = MembershipConfig {
                 config_epoch: 1,
                 config_ref: String::new(),

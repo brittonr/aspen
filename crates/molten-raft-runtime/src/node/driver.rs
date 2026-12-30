@@ -254,9 +254,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
             .election_timer_sequence
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(cmd_tx_seed(self.local_addr));
-        let deprioritized = self.config.preferred_leader.as_deref().is_some_and(|pref| pref != self.replica.node_id);
+        let is_deprioritized = self.config.preferred_leader.as_deref().is_some_and(|pref| pref != self.replica.node_id);
         self.election_timeout_ticks =
-            deterministic_election_ticks(&self.replica.membership.voters, salt, deprioritized);
+            deterministic_election_ticks(&self.replica.membership.voters, salt, is_deprioritized);
     }
 
     pub(super) fn send_reply<V>(&mut self, reply: oneshot::Sender<V>, value: V) {

@@ -400,7 +400,8 @@ async fn live_raft_leader_kill_failover_advances_term_and_denies_local_only_line
     );
     let is_local_lease_denied =
         matches!(local.read_with_raft_mode(ReadMode::Lease), Err(CoordinationBackendError::LeaseReadDenied { .. }));
-    assert!(is_local_linear_denied && is_local_lease_denied);
+    assert!(is_local_linear_denied);
+    assert!(is_local_lease_denied);
 
     for slot in &mut cluster {
         if let Some(node) = slot.take() {

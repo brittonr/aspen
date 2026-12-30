@@ -30,14 +30,14 @@ pub struct TypedEffectDispatcher<B: EffectBackend> {
 struct DispatchContext {
     effect_id: String,
     request_ref: String,
-    payload_bytes: usize,
+    payload_bytes: u64,
 }
 
 struct ReceiptDetails {
     capability: Option<EffectCapability>,
     response_ref: Option<String>,
     fuel_charged: u64,
-    payload_bytes: usize,
+    payload_bytes: u64,
     outcome: EffectAuditOutcome,
 }
 
@@ -69,7 +69,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         let ctx = DispatchContext {
             effect_id: request.effect_id().to_string(),
             request_ref: molten_preserves_shell::content_ref_from_bytes(&encoded_request),
-            payload_bytes: encoded_request.len(),
+            payload_bytes: crate::usize_to_u64(encoded_request.len()),
         };
 
         let Some(capability) = request.required_capability() else {
@@ -102,16 +102,17 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         match self.backend.execute_effect(&self.actor_id, &request) {
             Ok(response) => {
                 let encoded_resp = response.encode_canonical()?;
-                if encoded_resp.len() > self.budget.max_payload_bytes {
+                let resp_bytes = crate::usize_to_u64(encoded_resp.len());
+                if resp_bytes > self.budget.max_payload_bytes {
                     self.record_receipt(&ctx, ReceiptDetails {
                         capability: Some(capability),
                         response_ref: None,
                         fuel_charged: fuel_cost,
-                        payload_bytes: encoded_resp.len(),
+                        payload_bytes: resp_bytes,
                         outcome: EffectAuditOutcome::DeniedPayloadLimit,
                     })?;
                     return Err(EffectDispatchError::PayloadLimitExceeded {
-                        observed: encoded_resp.len(),
+                        observed: resp_bytes,
                         limit: self.budget.max_payload_bytes,
                     });
                 }
@@ -161,7 +162,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             });
         }
 
-        let payload_fuel = (ctx.payload_bytes as u64).div_ceil(64);
+        let payload_fuel = ctx.payload_bytes.div_ceil(64);
         let fuel_remaining = self.fuel_remaining();
         let Some(fuel_cost) = self.budget.fuel_per_effect.checked_add(payload_fuel) else {
             self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedFuelExhausted)?;

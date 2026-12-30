@@ -158,16 +158,16 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
         .await
         .map_err(|e| e.to_string())?;
 
-    let mut voter_b_led = false;
+    let mut is_voter_b_led = false;
     for _ in 0..80 {
         let t = nodes.get(1).ok_or("missing voter-b")?.telemetry();
         if t.role == "leader" && t.leadership_transfers_accepted >= 1 {
-            voter_b_led = true;
+            is_voter_b_led = true;
             break;
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(voter_b_led, "voter-b did not accept §3.10 TimeoutNow transfer");
+    assert!(is_voter_b_led, "voter-b did not accept §3.10 TimeoutNow transfer");
 
     for node in &nodes {
         node.shutdown().await;
@@ -294,16 +294,16 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
     let sm_c_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sms.get(2).ok_or("sm c")?) as Arc<dyn RaftStateMachine>;
     let node_c = RaftNode::start(cfg_c.clone(), sm_c_dyn).await.map_err(|e| e.to_string())?;
 
-    let mut caught_up = false;
+    let mut is_caught_up = false;
     for _ in 0..160 {
         let t = node_c.telemetry();
         if t.snapshots_installed >= 1 && sms.get(2).ok_or("sm c")?.get("k7").as_deref() == Some("v7") {
-            caught_up = true;
+            is_caught_up = true;
             break;
         }
         tokio::time::sleep(Duration::from_millis(40)).await;
     }
-    assert!(caught_up, "voter-c did not install snapshot and catch up to k7=v7");
+    assert!(is_caught_up, "voter-c did not install snapshot and catch up to k7=v7");
 
     // Shut down voter-c and restart it against the same Redb directory with a fresh state machine.
     node_c.shutdown().await;
@@ -382,19 +382,19 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
         .await
         .map_err(|e| e.to_string())?;
 
-    let mut ready = false;
+    let mut is_ready = false;
     for _ in 0..160 {
         let ta = node_a.telemetry();
         if ta.leader_ready
             && sm_b.get("pre").as_deref() == Some("seeded")
             && sm_c.get("pre").as_deref() == Some("seeded")
         {
-            ready = true;
+            is_ready = true;
             break;
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(ready, "seed-a did not elect and seed followers b & c with pre=seeded");
+    assert!(is_ready, "seed-a did not elect and seed followers b & c with pre=seeded");
 
     let ta = node_a.telemetry();
     let active_fence = ta.fencing_token.ok_or("missing active fencing token")?;
@@ -472,16 +472,16 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
         .await
         .map_err(|e| e.to_string())?;
 
-    let mut leader_ready = false;
+    let mut is_leader_ready = false;
     for _ in 0..160 {
         let ta = node_a.telemetry();
         if ta.leader_ready && sm_b.get("pre").as_deref() == Some("seeded") {
-            leader_ready = true;
+            is_leader_ready = true;
             break;
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(leader_ready, "seed-a did not become ready leader with genesis snapshot");
+    assert!(is_leader_ready, "seed-a did not become ready leader with genesis snapshot");
 
     let ta = node_a.telemetry();
     assert_eq!(ta.commit_index, 1);
@@ -498,16 +498,16 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
         .await
         .map_err(|e| e.to_string())?;
 
-    let mut follower_c_restored = false;
+    let mut is_follower_c_restored = false;
     for _ in 0..160 {
         let tc = node_c.telemetry();
         if tc.seeded && tc.snapshots_installed >= 1 && sm_c.get("pre").as_deref() == Some("seeded") {
-            follower_c_restored = true;
+            is_follower_c_restored = true;
             break;
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(follower_c_restored, "follower-c did not restore genesis snapshot");
+    assert!(is_follower_c_restored, "follower-c did not restore genesis snapshot");
 
     let tc = node_c.telemetry();
     assert_eq!(tc.term, ta.term);

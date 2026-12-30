@@ -37,7 +37,7 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> RaftTelemetry {
     let local_addr = input.local_addr;
     let preferred_leader = input.preferred_leader;
     let tick_ms = input.tick_ms;
-    let seeded = input.seeded;
+    let is_seeded = input.seeded;
     let needs_genesis_snapshot = input.needs_genesis_snapshot;
     let term_fence = input.term_fence;
     let highest_fencing_token = input.highest_fencing_token;
@@ -70,8 +70,8 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> RaftTelemetry {
         ReplicaRole::Candidate => false,
     };
     let active_fence = term_fence.filter(|f| f.term == replica.current_term);
-    let leader_ready = replica.role == ReplicaRole::Leader
-        && seeded
+    let is_leader_ready = replica.role == ReplicaRole::Leader
+        && is_seeded
         && !needs_genesis_snapshot
         && has_quorum
         && replica.quorum_confirmed_term == Some(replica.current_term)
@@ -92,8 +92,8 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> RaftTelemetry {
         commit_index: replica.commit_index,
         last_log_index,
         has_quorum,
-        leader_ready,
-        seeded,
+        leader_ready: is_leader_ready,
+        seeded: is_seeded,
         fencing_token: active_fence.map(|f| f.token),
         term_start_index: active_fence.map(|f| f.term_start_index),
         term_start_entry_ref: active_fence.map(|f| f.commit_receipt_ref.clone()),

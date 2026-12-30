@@ -222,14 +222,14 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::Join
                             counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
                             continue;
                         };
-                        if handle_inbound_raw_frame(
-                            &key,
-                            &expected_peer_id,
-                            &local_node_id,
-                            &raw,
-                            &ingress_tx,
-                            &counters,
-                        ) {
+                        let frame_ctx = InboundFrameContext {
+                            key: &key,
+                            expected_peer_id: &expected_peer_id,
+                            local_node_id: &local_node_id,
+                            ingress_tx: &ingress_tx,
+                            counters: &counters,
+                        };
+                        if handle_inbound_raw_frame(&frame_ctx, &raw) {
                             let compact_ack = compute_compact_digest_ack(&raw);
                             if write_framed(&mut send, &compact_ack, IO_TIMEOUT).await.is_err() {
                                 counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
@@ -250,14 +250,14 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::Join
                             counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
                             continue;
                         };
-                        let _ = handle_inbound_raw_frame(
-                            &key,
-                            &expected_peer_id,
-                            &local_node_id,
-                            &raw,
-                            &ingress_tx,
-                            &counters,
-                        );
+                        let frame_ctx = InboundFrameContext {
+                            key: &key,
+                            expected_peer_id: &expected_peer_id,
+                            local_node_id: &local_node_id,
+                            ingress_tx: &ingress_tx,
+                            counters: &counters,
+                        };
+                        let _ = handle_inbound_raw_frame(&frame_ctx, &raw);
                     }
                 };
 
@@ -275,33 +275,34 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::Join
     })
 }
 
-fn handle_inbound_raw_frame(
-    key: &ClusterKey,
-    expected_peer_id: &str,
-    local_node_id: &str,
-    raw: &[u8],
-    ingress_tx: &mpsc::Sender<RuntimeFrame>,
-    counters: &TransportCounters,
-) -> bool {
-    match decode_frame(key, raw) {
+struct InboundFrameContext<'a> {
+    key: &'a ClusterKey,
+    expected_peer_id: &'a str,
+    local_node_id: &'a str,
+    ingress_tx: &'a mpsc::Sender<RuntimeFrame>,
+    counters: &'a TransportCounters,
+}
+
+fn handle_inbound_raw_frame(ctx: &InboundFrameContext<'_>, raw: &[u8]) -> bool {
+    match decode_frame(ctx.key, raw) {
         Ok(frame) => {
-            if frame.envelope.from != expected_peer_id || frame.envelope.to != local_node_id {
-                counters.frames_unauthenticated.fetch_add(1, Ordering::Relaxed);
+            if frame.envelope.from != ctx.expected_peer_id || frame.envelope.to != ctx.local_node_id {
+                ctx.counters.frames_unauthenticated.fetch_add(1, Ordering::Relaxed);
                 return false;
             }
-            counters.frames_received.fetch_add(1, Ordering::Relaxed);
-            if ingress_tx.try_send(frame).is_err() {
-                counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
+            ctx.counters.frames_received.fetch_add(1, Ordering::Relaxed);
+            if ctx.ingress_tx.try_send(frame).is_err() {
+                ctx.counters.frames_dropped.fetch_add(1, Ordering::Relaxed);
                 return false;
             }
             true
         }
         Err(RuntimeError::Unauthenticated(_)) => {
-            counters.frames_unauthenticated.fetch_add(1, Ordering::Relaxed);
+            ctx.counters.frames_unauthenticated.fetch_add(1, Ordering::Relaxed);
             false
         }
         Err(_) => {
-            counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
+            ctx.counters.frames_rejected.fetch_add(1, Ordering::Relaxed);
             false
         }
     }

@@ -85,9 +85,9 @@ impl fmt::Display for EffectCapability {
 pub struct EffectBudget {
     pub max_fuel: u64,
     pub fuel_per_effect: u64,
-    pub max_payload_bytes: usize,
+    pub max_payload_bytes: u64,
     pub max_effects_per_turn: u32,
-    pub max_memory_bytes: usize,
+    pub max_memory_bytes: u64,
 }
 
 impl Default for EffectBudget {
@@ -157,7 +157,7 @@ pub struct EffectAuditReceipt {
     pub request_ref: String,
     pub response_ref: Option<String>,
     pub fuel_charged: u64,
-    pub payload_bytes: usize,
+    pub payload_bytes: u64,
     pub outcome: EffectAuditOutcome,
     pub receipt_ref: String,
 }
@@ -175,8 +175,8 @@ pub enum EffectDispatchError {
         capability: EffectCapability,
     },
     PayloadLimitExceeded {
-        observed: usize,
-        limit: usize,
+        observed: u64,
+        limit: u64,
     },
     EffectCountExceeded {
         observed: u32,
@@ -187,8 +187,8 @@ pub enum EffectDispatchError {
         remaining: u64,
     },
     MemoryExceeded {
-        requested: usize,
-        remaining: usize,
+        requested: u64,
+        remaining: u64,
     },
     BackendFailure {
         effect_id: String,

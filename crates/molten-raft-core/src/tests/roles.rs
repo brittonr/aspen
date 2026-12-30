@@ -146,8 +146,10 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
         "node-b".into(),
         mem.clone(),
         prof.clone(),
-        MemberRole::Learner,
-        alloc::collections::BTreeMap::new(),
+        crate::admission::InitialRoleConfig {
+            member_role: MemberRole::Learner,
+            learners: alloc::collections::BTreeMap::new(),
+        },
         &TestIdentity,
     )
     .expect("learner initial state");
@@ -215,8 +217,10 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
         "node-c".into(),
         mem,
         prof,
-        MemberRole::Witness,
-        alloc::collections::BTreeMap::new(),
+        crate::admission::InitialRoleConfig {
+            member_role: MemberRole::Witness,
+            learners: alloc::collections::BTreeMap::new(),
+        },
         &TestIdentity,
     )
     .expect("witness initial state");
@@ -300,8 +304,10 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
         "node-c".into(),
         mem.clone(),
         prof.clone(),
-        MemberRole::Learner,
-        alloc::collections::BTreeMap::new(),
+        crate::admission::InitialRoleConfig {
+            member_role: MemberRole::Learner,
+            learners: alloc::collections::BTreeMap::new(),
+        },
         &TestIdentity,
     )
     .expect("learner initial state");
@@ -309,8 +315,10 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
         "node-c".into(),
         mem,
         prof,
-        MemberRole::Witness,
-        alloc::collections::BTreeMap::new(),
+        crate::admission::InitialRoleConfig {
+            member_role: MemberRole::Witness,
+            learners: alloc::collections::BTreeMap::new(),
+        },
         &TestIdentity,
     )
     .expect("witness initial state");

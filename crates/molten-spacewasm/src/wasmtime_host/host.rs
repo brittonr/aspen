@@ -37,18 +37,28 @@ pub struct WasmtimeEffectHost<B: EffectBackend + 'static> {
     pub(super) idempotency_keys: BTreeSet<String>,
 }
 
+/// Explicit actor instantiation specification for [`WasmtimeEffectHost::new`].
+#[derive(Clone, Copy, Debug)]
+pub struct ActorInstanceSpec<'a> {
+    pub actor_id: &'a str,
+    pub host_arch: PortableArch,
+    pub wasm_bytes: &'a [u8],
+    pub allowed_capabilities: &'a [EffectCapability],
+    pub limits: WasmtimeHostLimits,
+}
+
 impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     /// Compiles and instantiates a real Wasm module on a fresh Wasmtime 49 [`wasmtime::Engine`]
     /// and [`wasmtime::Store`] with fuel metering, memory bounds, and typed effect host imports.
-    pub fn new(
-        actor_id: impl Into<String>,
-        host_arch: PortableArch,
-        wasm_bytes: &[u8],
-        allowed_capabilities: &[EffectCapability],
-        limits: WasmtimeHostLimits,
-        backend: B,
-    ) -> Result<Self, WasmtimeHostError> {
-        let actor_id = actor_id.into();
+    pub fn new(spec: ActorInstanceSpec<'_>, backend: B) -> Result<Self, WasmtimeHostError> {
+        let ActorInstanceSpec {
+            actor_id,
+            host_arch,
+            wasm_bytes,
+            allowed_capabilities,
+            limits,
+        } = spec;
+        let actor_id = actor_id.to_owned();
         if actor_id.is_empty() {
             return Err(WasmtimeHostError::InvalidLimits("actor_id must not be empty".into()));
         }
@@ -173,7 +183,9 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     }
 
     /// Writes bytes directly into guest linear memory with strict bounds checking.
-    pub fn write_linear_memory(&mut self, offset: usize, bytes: &[u8]) -> Result<(), WasmtimeHostError> {
+    pub fn write_linear_memory(&mut self, offset: u64, bytes: &[u8]) -> Result<(), WasmtimeHostError> {
+        let offset = usize::try_from(offset)
+            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("write offset exceeds platform usize".into()))?;
         let memory =
             self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
         memory
@@ -182,7 +194,11 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     }
 
     /// Reads bytes directly from guest linear memory with strict bounds checking before allocation.
-    pub fn read_linear_memory(&mut self, offset: usize, len: usize) -> Result<Vec<u8>, WasmtimeHostError> {
+    pub fn read_linear_memory(&mut self, offset: u64, len: u64) -> Result<Vec<u8>, WasmtimeHostError> {
+        let offset = usize::try_from(offset)
+            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("read offset exceeds platform usize".into()))?;
+        let len = usize::try_from(len)
+            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("read length exceeds platform usize".into()))?;
         let memory =
             self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
         let mem_len = memory.data_size(&self.store);

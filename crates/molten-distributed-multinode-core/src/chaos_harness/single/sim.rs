@@ -169,7 +169,10 @@ impl ChaosSim {
         let mut prefix = Vec::with_capacity(32);
         prefix.extend_from_slice(b"aspen.chaos-trace.v1\0");
         prefix.extend_from_slice(&self.config.seed.to_le_bytes());
-        prefix.push(self.config.cluster_size.node_count() as u8);
+        prefix.push(match self.config.cluster_size {
+            super::super::types::ClusterSize::ThreeNode => 3,
+            super::super::types::ClusterSize::FiveNode => 5,
+        });
         hash_trace_with_prefix(&prefix, &self.trace)
     }
 }

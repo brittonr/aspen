@@ -36,7 +36,7 @@ struct DispatchContext {
     effect_id: alloc::string::String,
     capability: Option<super::EffectCapability>,
     request_ref: alloc::string::String,
-    payload_bytes: usize,
+    payload_bytes: u64,
 }
 
 impl<B: EffectBackend> TypedEffectDispatcher<B> {
@@ -73,7 +73,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             effect_id: request.effect_id().to_string(),
             capability: request.required_capability(),
             request_ref: crate::refs::content_ref(&encoded_request),
-            payload_bytes: encoded_request.len(),
+            payload_bytes: super::usize_to_u64(encoded_request.len()),
         };
         let Some(capability) = ctx.capability else {
             let effect_id = ctx.effect_id.clone();
@@ -114,14 +114,15 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         match self.backend.execute_effect(&self.actor_id, &request) {
             Ok(response) => {
                 let encoded_response = response.encode_canonical();
-                if encoded_response.len() > self.budget.max_payload_bytes {
-                    ctx.payload_bytes = encoded_response.len();
+                let response_bytes = super::usize_to_u64(encoded_response.len());
+                if response_bytes > self.budget.max_payload_bytes {
+                    ctx.payload_bytes = response_bytes;
                     return self.deny(
                         ctx,
                         fuel_cost,
                         super::EffectAuditOutcome::DeniedPayloadLimit,
                         super::EffectDispatchError::PayloadLimitExceeded {
-                            observed: encoded_response.len(),
+                            observed: response_bytes,
                             limit: self.budget.max_payload_bytes,
                         },
                     );
@@ -144,7 +145,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
 
     fn check_turn_limits(
         &self,
-        payload_bytes: usize,
+        payload_bytes: u64,
     ) -> Result<(u32, u64, u64), (super::EffectAuditOutcome, super::EffectDispatchError)> {
         let Some(next_effects) = self.effects_dispatched.checked_add(1) else {
             return Err((
@@ -164,7 +165,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 },
             ));
         }
-        let payload_fuel = (payload_bytes as u64).div_ceil(64);
+        let payload_fuel = payload_bytes.div_ceil(64);
         let fuel_remaining = self.fuel_remaining();
         let Some(fuel_cost) = self.budget.fuel_per_effect.checked_add(payload_fuel) else {
             return Err((super::EffectAuditOutcome::DeniedFuelExhausted, super::EffectDispatchError::FuelExhausted {

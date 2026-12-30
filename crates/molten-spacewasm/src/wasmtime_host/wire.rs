@@ -99,7 +99,7 @@ impl PortableActorSnapshotV1 {
         for _ in 0..globals_len {
             let name = cursor.read_string()?;
             let mut_byte = cursor.read_u8()?;
-            let mutable = match mut_byte {
+            let is_mutable = match mut_byte {
                 0 => false,
                 1 => true,
                 other => {
@@ -112,7 +112,11 @@ impl PortableActorSnapshotV1 {
                     "decoded globals count exceeds ceiling {MAX_PORTABLE_GLOBALS}"
                 )));
             }
-            globals_canonical.push(CanonicalGlobalEntry { name, mutable, value });
+            globals_canonical.push(CanonicalGlobalEntry {
+                name,
+                mutable: is_mutable,
+                value,
+            });
         }
         let committed_seq = cursor.read_u64()?;
         let keys_len = usize::try_from(cursor.read_u32()?)
@@ -158,15 +162,15 @@ impl PortableActorSnapshotV1 {
     }
 }
 
-pub(super) fn write_len_bytes(out: &mut Vec<u8>, bytes: &[u8]) -> Result<(), WasmtimeHostError> {
+pub(super) fn write_len_bytes(out: &mut impl Extend<u8>, bytes: &[u8]) -> Result<(), WasmtimeHostError> {
     let len = u32::try_from(bytes.len())
         .map_err(|_| WasmtimeHostError::InvalidSnapshot("field length exceeds u32".into()))?;
-    out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(bytes);
+    out.extend(len.to_le_bytes());
+    out.extend(bytes.iter().copied());
     Ok(())
 }
 
-pub(super) fn write_len_str(out: &mut Vec<u8>, text: &str) -> Result<(), WasmtimeHostError> {
+pub(super) fn write_len_str(out: &mut impl Extend<u8>, text: &str) -> Result<(), WasmtimeHostError> {
     write_len_bytes(out, text.as_bytes())
 }
 

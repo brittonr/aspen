@@ -46,7 +46,8 @@ pub struct Budget {
 }
 
 impl Budget {
-    pub fn enter(limit: usize) -> Result<Self, BudgetError> {
+    pub fn enter(limit: u64) -> Result<Self, BudgetError> {
+        let limit = usize::try_from(limit).map_err(|_| BudgetError::LimitTooLarge)?;
         STATE.with(|state| {
             let previous = state.get();
             if previous.active {
@@ -77,7 +78,8 @@ impl Budget {
         STATE.with(|state| state.get().usage)
     }
 
-    pub fn limit_ir(&self, bytes: usize) -> Result<(), BudgetError> {
+    pub fn limit_ir(&self, bytes: u64) -> Result<(), BudgetError> {
+        let bytes = usize::try_from(bytes).map_err(|_| BudgetError::LimitTooLarge)?;
         STATE.with(|state| {
             let mut current = state.get();
             if bytes < current.usage.ir_allocated {
@@ -196,7 +198,7 @@ fn allocate(layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::Allo
 /// # Safety
 /// `err`, when nonnull, must be writable for one u32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32) -> *mut u8 {
+unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32) -> *mut u8 {
     let result = alloc::Layout::from_size_align(size, align)
         .ok()
         .filter(|layout| layout.size() != 0)
@@ -216,7 +218,7 @@ pub unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut 
 /// # Safety
 /// The pointer and layout must match a live allocation on this thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: usize) {
+unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: usize) {
     if pointer.is_null() || size == 0 {
         return;
     }
@@ -231,7 +233,7 @@ pub unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, alig
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatistics {
+extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatistics {
     STATE.with(|state| ::spacewasm::MemoryStatistics {
         total_bytes: state.get().usage.allocated as i32,
         pad_bytes: 0,
@@ -240,26 +242,27 @@ pub extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatisti
 
 /// Linear memory has its own cap and is not charged to the metadata budget.
 pub struct GuestAllocator {
-    max_bytes: usize,
-    allocated: cell::Cell<usize>,
+    max_bytes: u64,
+    allocated: cell::Cell<u64>,
 }
 
 impl GuestAllocator {
-    pub fn new(max_bytes: usize) -> Self {
+    pub fn new(max_bytes: u64) -> Self {
         Self {
             max_bytes,
             allocated: cell::Cell::new(0),
         }
     }
 
-    pub fn usage(&self) -> usize {
+    pub fn usage(&self) -> u64 {
         self.allocated.get()
     }
 }
 
 impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
     fn allocate(&self, layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::AllocError> {
-        if layout.size() > self.max_bytes - self.allocated.get() {
+        let size = crate::usize_to_u64(layout.size());
+        if size > self.max_bytes.saturating_sub(self.allocated.get()) {
             return Err(::spacewasm::AllocError::OutOfMemory);
         }
         if layout.size() == 0 {
@@ -267,7 +270,7 @@ impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
         }
         let pointer =
             ptr::NonNull::new(unsafe { alloc::alloc(layout) }).ok_or(::spacewasm::AllocError::AllocationFailed)?;
-        self.allocated.set(self.allocated.get() + layout.size());
+        self.allocated.set(self.allocated.get().saturating_add(size));
         Ok(pointer)
     }
 
@@ -283,7 +286,8 @@ impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
     fn deallocate(&self, pointer: ptr::NonNull<u8>, layout: alloc::Layout) {
         if layout.size() != 0 {
             unsafe { alloc::dealloc(pointer.as_ptr(), layout) };
-            self.allocated.set(self.allocated.get() - layout.size());
+            let size = crate::usize_to_u64(layout.size());
+            self.allocated.set(self.allocated.get().saturating_sub(size));
         }
     }
 }

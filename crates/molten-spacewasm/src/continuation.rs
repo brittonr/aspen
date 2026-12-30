@@ -196,7 +196,7 @@ impl Failure {
         matches!(self, Self::Harness(_) | Self::Proof(_))
     }
 
-    pub fn retained_bytes(&self) -> usize {
+    pub fn retained_bytes(&self) -> u64 {
         match self {
             Self::Denied(reason)
             | Self::Allocation(reason)
@@ -204,7 +204,7 @@ impl Failure {
             | Self::Harness(reason)
             | Self::Uncertain(reason)
             | Self::Cancelled(reason)
-            | Self::Proof(reason) => reason.capacity(),
+            | Self::Proof(reason) => crate::usize_to_u64(reason.capacity()),
             Self::Memory | Self::InvalidOutput | Self::Stack | Self::TotalFuel => 0,
         }
     }

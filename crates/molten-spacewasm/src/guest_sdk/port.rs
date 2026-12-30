@@ -57,7 +57,7 @@ impl<B: EffectBackend> authority::EffectPort for SpaceWasmEffectPort<B> {
 /// Bounded turn context exposing ergonomic typed effects to SpaceWasm guest actors.
 pub struct GuestContext<'a, B: EffectBackend> {
     dispatcher: &'a mut TypedEffectDispatcher<B>,
-    memory_used: usize,
+    memory_used: u64,
 }
 
 impl<'a, B: EffectBackend> GuestContext<'a, B> {
@@ -68,7 +68,7 @@ impl<'a, B: EffectBackend> GuestContext<'a, B> {
         }
     }
 
-    pub fn reserve_memory(&mut self, bytes: usize) -> Result<(), EffectDispatchError> {
+    pub fn reserve_memory(&mut self, bytes: u64) -> Result<(), EffectDispatchError> {
         let max_mem = self.dispatcher.budget().max_memory_bytes;
         let Some(remaining) = max_mem.checked_sub(self.memory_used) else {
             return Err(EffectDispatchError::MemoryExceeded {

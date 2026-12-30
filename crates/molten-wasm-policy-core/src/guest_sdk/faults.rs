@@ -5,7 +5,7 @@ const AUDIT_RECEIPT_RECORD_LABEL: &str = "component-effect-audit-receipt-v1";
 /// Errors produced when encoding or decoding canonical Preserves effect envelopes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EffectCodecError {
-    PayloadTooLarge { observed: usize, limit: usize },
+    PayloadTooLarge { observed: u64, limit: u64 },
     DecodeFailed(alloc::string::String),
     InvalidEnvelope(alloc::string::String),
 }
@@ -26,7 +26,7 @@ impl core::fmt::Display for EffectCodecError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuestGuardError {
     FuelExhausted { requested: u64, remaining: u64 },
-    MemoryExceeded { requested: usize, remaining: usize },
+    MemoryExceeded { requested: u64, remaining: u64 },
     EffectLimitExceeded { max_effects: u32 },
 }
 
@@ -86,7 +86,7 @@ pub struct EffectAuditReceipt {
     pub request_ref: alloc::string::String,
     pub response_ref: Option<alloc::string::String>,
     pub fuel_charged: u64,
-    pub payload_bytes: usize,
+    pub payload_bytes: u64,
     pub outcome: EffectAuditOutcome,
     pub receipt_ref: alloc::string::String,
 }
@@ -105,7 +105,7 @@ impl EffectAuditReceipt {
             molten_preserves_core::build::string(&self.request_ref),
             molten_preserves_core::build::string(self.response_ref.as_deref().unwrap_or("none")),
             molten_preserves_core::build::u64_value(self.fuel_charged),
-            molten_preserves_core::build::u64_value(self.payload_bytes as u64),
+            molten_preserves_core::build::u64_value(self.payload_bytes),
             molten_preserves_core::build::string(self.outcome.as_str()),
         ])
     }
@@ -124,8 +124,8 @@ pub enum EffectDispatchError {
         capability: super::EffectCapability,
     },
     PayloadLimitExceeded {
-        observed: usize,
-        limit: usize,
+        observed: u64,
+        limit: u64,
     },
     EffectCountExceeded {
         observed: u32,

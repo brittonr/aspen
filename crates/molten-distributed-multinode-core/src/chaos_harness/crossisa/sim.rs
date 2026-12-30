@@ -120,8 +120,8 @@ impl CrossIsaChaosSim {
         if self.tick >= self.lease.expires_at {
             self.lease.expires_at = self.tick.saturating_add(self.config.lease_ticks);
         }
-        let already_applied = self.nodes[owner_idx].durable.applied_commands.contains(&command_id);
-        if already_applied && !allow_dup_probe {
+        let is_already_applied = self.nodes[owner_idx].durable.applied_commands.contains(&command_id);
+        if is_already_applied && !allow_dup_probe {
             self.stats.duplicate_commands_suppressed = self.stats.duplicate_commands_suppressed.saturating_add(1);
             let cur = self.nodes[owner_idx].durable.current_value(Self::actor_id());
             self.record_trace("duplicate-suppressed", owner_idx, presented_epoch, self.next_seq, cur);

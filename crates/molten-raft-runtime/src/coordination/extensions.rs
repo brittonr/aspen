@@ -31,6 +31,15 @@ pub(super) struct JobClaimInput {
     pub(super) now_tick: u64,
 }
 
+pub(super) struct AdvanceJobStageInput<'a> {
+    pub(super) log_index: u64,
+    pub(super) term: u64,
+    pub(super) job_id: &'a str,
+    pub(super) owner_id: &'a str,
+    pub(super) fence: WireFenceToken,
+    pub(super) stage_ref: String,
+}
+
 impl ReplicatedCoordinationMachine {
     pub(super) fn apply_barrier(
         &mut self,
@@ -162,15 +171,15 @@ impl ReplicatedCoordinationMachine {
         AppliedCoordinationResult::Applied(CoordinationOutcome::JobOwnershipClaimed(entry))
     }
 
-    pub(super) fn apply_advance_job_stage(
-        &mut self,
-        log_index: u64,
-        term: u64,
-        job_id: &str,
-        owner_id: &str,
-        fence: WireFenceToken,
-        stage_ref: String,
-    ) -> AppliedCoordinationResult {
+    pub(super) fn apply_advance_job_stage(&mut self, input: AdvanceJobStageInput<'_>) -> AppliedCoordinationResult {
+        let AdvanceJobStageInput {
+            log_index,
+            term,
+            job_id,
+            owner_id,
+            fence,
+            stage_ref,
+        } = input;
         self.advance_applied_markers(log_index, term);
         let resource = format!("job:{job_id}");
         if let Err(denial) = self.check_extra_fence(&resource, fence) {

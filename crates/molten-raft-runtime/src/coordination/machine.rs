@@ -161,7 +161,14 @@ impl ReplicatedCoordinationMachine {
                 owner_id,
                 fence,
                 stage_ref,
-            } => self.apply_advance_job_stage(log_index, term, &job_id, &owner_id, fence, stage_ref),
+            } => self.apply_advance_job_stage(super::extensions::AdvanceJobStageInput {
+                log_index,
+                term,
+                job_id: &job_id,
+                owner_id: &owner_id,
+                fence,
+                stage_ref,
+            }),
             CoordinationCommand::ReleaseJobOwnership {
                 job_id,
                 owner_id,

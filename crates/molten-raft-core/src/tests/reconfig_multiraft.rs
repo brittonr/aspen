@@ -87,7 +87,7 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
     );
     assert_eq!(
         mem.propose(1, 1, ConfigChange::PromoteVoter("aspen1".into())),
-        Err(ReconfigError::NotALearner {
+        Err(ReconfigError::NotLearner {
             node_id: "aspen1".into(),
             role: MemberRole::Voter,
         })
@@ -116,7 +116,7 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
     );
     assert_eq!(
         single_voter_with_witnesses.propose(1, 1, ConfigChange::DemoteToLearner("witness1".into())),
-        Err(ReconfigError::NotAVoter {
+        Err(ReconfigError::NotVoter {
             node_id: "witness1".into(),
             role: MemberRole::Witness,
         })

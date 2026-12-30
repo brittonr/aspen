@@ -148,11 +148,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
 
     // 1. Instantiate on source X86_64Linux host and execute stateful turns + capability-gated effects.
     let mut source_host = WasmtimeEffectHost::new(
-        "actor-liquid-e2e",
-        PortableArch::X86_64Linux,
-        &wasm_bytes,
-        &allowed,
-        limits,
+        molten_spacewasm::wasmtime_host::ActorInstanceSpec {
+            actor_id: "actor-liquid-e2e",
+            host_arch: PortableArch::X86_64Linux,
+            wasm_bytes: &wasm_bytes,
+            allowed_capabilities: &allowed,
+            limits,
+        },
         shared_backend.clone(),
     )
     .expect("instantiate source wasmtime 49 host");
@@ -231,11 +233,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     // 4. Restore into a brand-new Wasmtime 49 Engine/Store tagged Aarch64Linux and measure latency.
     let restore_start = Instant::now();
     let mut target_host = WasmtimeEffectHost::restore_from_snapshot(
-        PortableArch::Aarch64Linux,
-        &wasm_bytes,
-        &decoded_snapshot,
-        &allowed,
-        limits,
+        molten_spacewasm::wasmtime_host::RestoreSpec {
+            target_arch: PortableArch::Aarch64Linux,
+            wasm_bytes: &wasm_bytes,
+            snapshot: &decoded_snapshot,
+            allowed_capabilities: &allowed,
+            limits,
+        },
         shared_backend.clone(),
     )
     .expect("restore into fresh Aarch64Linux wasmtime 49 host");
@@ -288,11 +292,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     tampered_mem.linear_memory[0] ^= 0xff;
     assert!(matches!(
         WasmtimeEffectHost::restore_from_snapshot(
-            PortableArch::Aarch64Linux,
-            &wasm_bytes,
-            &tampered_mem,
-            &allowed,
-            limits,
+            molten_spacewasm::wasmtime_host::RestoreSpec {
+                target_arch: PortableArch::Aarch64Linux,
+                wasm_bytes: &wasm_bytes,
+                snapshot: &tampered_mem,
+                allowed_capabilities: &allowed,
+                limits,
+            },
             shared_backend.clone(),
         ),
         Err(WasmtimeHostError::LinearMemoryDigestMismatch { .. })
@@ -302,11 +308,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     tampered_global.committed_seq += 1;
     assert!(matches!(
         WasmtimeEffectHost::restore_from_snapshot(
-            PortableArch::Aarch64Linux,
-            &wasm_bytes,
-            &tampered_global,
-            &allowed,
-            limits,
+            molten_spacewasm::wasmtime_host::RestoreSpec {
+                target_arch: PortableArch::Aarch64Linux,
+                wasm_bytes: &wasm_bytes,
+                snapshot: &tampered_global,
+                allowed_capabilities: &allowed,
+                limits,
+            },
             shared_backend.clone(),
         ),
         Err(WasmtimeHostError::SnapshotDigestMismatch { .. })
@@ -315,11 +323,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     let other_wasm = wat::parse_str(r#"(module (memory (export "memory") 1))"#).unwrap();
     assert!(matches!(
         WasmtimeEffectHost::restore_from_snapshot(
-            PortableArch::Aarch64Linux,
-            &other_wasm,
-            &decoded_snapshot,
-            &allowed,
-            limits,
+            molten_spacewasm::wasmtime_host::RestoreSpec {
+                target_arch: PortableArch::Aarch64Linux,
+                wasm_bytes: &other_wasm,
+                snapshot: &decoded_snapshot,
+                allowed_capabilities: &allowed,
+                limits,
+            },
             shared_backend.clone(),
         ),
         Err(WasmtimeHostError::ModuleDigestMismatch { .. })
@@ -331,11 +341,13 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     };
     assert!(matches!(
         WasmtimeEffectHost::restore_from_snapshot(
-            PortableArch::Aarch64Linux,
-            &wasm_bytes,
-            &decoded_snapshot,
-            &allowed,
-            tight_limits,
+            molten_spacewasm::wasmtime_host::RestoreSpec {
+                target_arch: PortableArch::Aarch64Linux,
+                wasm_bytes: &wasm_bytes,
+                snapshot: &decoded_snapshot,
+                allowed_capabilities: &allowed,
+                limits: tight_limits,
+            },
             shared_backend.clone(),
         ),
         Err(WasmtimeHostError::MemoryPagesExceeded { observed: 2, limit: 1 })

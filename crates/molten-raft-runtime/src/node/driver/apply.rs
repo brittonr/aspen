@@ -130,17 +130,17 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
     }
 
     pub(super) fn maybe_create_snapshot(&mut self) {
-        let genesis_due = self.needs_genesis_snapshot
+        let is_genesis_due = self.needs_genesis_snapshot
             && self.replica.role == ReplicaRole::Leader
             && self.replica.quorum_confirmed_term == Some(self.replica.current_term)
             && self.replica.last_applied >= 1;
-        if !genesis_due && !is_snapshot_due(&self.replica) {
+        if !is_genesis_due && !is_snapshot_due(&self.replica) {
             return;
         }
         match self.state_machine.create_snapshot() {
             Ok(bytes) => {
                 let application_state_ref = content_ref_bytes(&bytes);
-                if genesis_due {
+                if is_genesis_due {
                     let hard = self.hard_state_snapshot(
                         self.replica.current_term,
                         self.replica.voted_for.clone(),

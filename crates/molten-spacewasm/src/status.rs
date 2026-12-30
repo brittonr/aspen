@@ -247,8 +247,8 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
     if !fixture::NAMES.contains(&name.as_str()) {
         return Err("unknown fixture identity".into());
     }
-    let passed = fields[passed_index].as_boolean().ok_or("status outcome must be boolean")?;
-    Ok((name, passed))
+    let is_passed = fields[passed_index].as_boolean().ok_or("status outcome must be boolean")?;
+    Ok((name, is_passed))
 }
 
 #[cfg(test)]

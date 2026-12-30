@@ -42,7 +42,7 @@ impl<'a> GuestContext<'a> {
         self.guard.charge_fuel(fuel).map_err(super::EffectDispatchError::GuestGuard)
     }
 
-    pub fn reserve_scratch(&mut self, bytes: usize) -> Result<(), super::EffectDispatchError> {
+    pub fn reserve_scratch(&mut self, bytes: u64) -> Result<(), super::EffectDispatchError> {
         self.guard.reserve_memory(bytes).map_err(super::EffectDispatchError::GuestGuard)
     }
 
@@ -196,7 +196,7 @@ pub struct ActorTurnOutcome<O> {
     pub output: O,
     pub guest_fuel_spent: u64,
     pub host_fuel_spent: u64,
-    pub guest_memory_used: usize,
+    pub guest_memory_used: u64,
     pub effects_dispatched: u32,
 }
 

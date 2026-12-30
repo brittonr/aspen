@@ -139,8 +139,8 @@ pub(in crate::node) fn recover_startup_state(
         BootstrapMode::Immediate => (true, false),
         BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
     };
-    let mut seeded = initial_seeded;
-    let mut bootstrap_seed = is_bootstrap_seed;
+    let mut is_seeded = initial_seeded;
+    let mut has_bootstrap_seed = is_bootstrap_seed;
     let mut needs_genesis_snapshot = is_bootstrap_seed;
 
     if let Some(hard) = loaded.hard_state {
@@ -154,14 +154,14 @@ pub(in crate::node) fn recover_startup_state(
         if let Some(snap) = loaded.snapshot {
             replica.snapshot = Some(snap);
         }
-        seeded = match config.bootstrap_mode {
+        is_seeded = match config.bootstrap_mode {
             BootstrapMode::Immediate => true,
             BootstrapMode::GenesisSeed { is_seed } => {
                 hard.seeded || is_seed || replica.snapshot.is_some() || has_genesis_seed
             }
         };
-        bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
-        needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none() && !has_genesis_seed;
+        has_bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
+        needs_genesis_snapshot = has_bootstrap_seed && replica.snapshot.is_none() && !has_genesis_seed;
         if let (Some(start_index), Some(entry_ref), Some(token)) =
             (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
         {
@@ -216,11 +216,13 @@ pub(in crate::node) fn recover_startup_state(
     }
 
     replay_recovered_state_machine(
-        &identity,
-        &replica,
-        &store,
-        &payloads,
-        state_machine,
+        &super::replay::StateMachineRestoreInput {
+            identity: &identity,
+            replica: &replica,
+            store: &store,
+            payloads: &payloads,
+            state_machine,
+        },
         &mut term_fence,
         &mut highest_fencing_token,
     )?;
@@ -233,8 +235,8 @@ pub(in crate::node) fn recover_startup_state(
         store,
         payloads,
         has_genesis_seed,
-        seeded,
-        is_bootstrap_seed: bootstrap_seed,
+        seeded: is_seeded,
+        is_bootstrap_seed: has_bootstrap_seed,
         needs_genesis_snapshot,
         term_fence,
         highest_fencing_token,

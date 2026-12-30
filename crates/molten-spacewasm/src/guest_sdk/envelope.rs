@@ -84,10 +84,11 @@ impl EffectRequest {
             .map_err(|e| EffectDispatchError::Codec(e.to_string()))
     }
 
-    pub fn decode_canonical(bytes: &[u8], max_bytes: usize) -> Result<Self, EffectDispatchError> {
-        if bytes.len() > max_bytes {
+    pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, EffectDispatchError> {
+        let observed = crate::usize_to_u64(bytes.len());
+        if observed > max_bytes {
             return Err(EffectDispatchError::PayloadLimitExceeded {
-                observed: bytes.len(),
+                observed,
                 limit: max_bytes,
             });
         }
@@ -144,10 +145,11 @@ impl EffectResponse {
             .map_err(|e| EffectDispatchError::Codec(e.to_string()))
     }
 
-    pub fn decode_canonical(bytes: &[u8], max_bytes: usize) -> Result<Self, EffectDispatchError> {
-        if bytes.len() > max_bytes {
+    pub fn decode_canonical(bytes: &[u8], max_bytes: u64) -> Result<Self, EffectDispatchError> {
+        let observed = crate::usize_to_u64(bytes.len());
+        if observed > max_bytes {
             return Err(EffectDispatchError::PayloadLimitExceeded {
-                observed: bytes.len(),
+                observed,
                 limit: max_bytes,
             });
         }

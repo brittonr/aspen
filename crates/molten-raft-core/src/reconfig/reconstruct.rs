@@ -37,7 +37,7 @@ pub fn reconstruct_from_snapshot_and_suffix(
     snapshot_boundary: &SnapshotConfigBoundary,
     retained_suffix_configs: &[ConfigLogEntry],
     commit_index: u64,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<ReconstructedMembership, ReconfigError> {
     validate_membership_config(&snapshot_boundary.config, min_safe_voters)?;
     let mut committed_config = snapshot_boundary.config.clone();
@@ -92,7 +92,7 @@ fn verify_bootstrap_suffix_entry(
     snapshot_boundary: &SnapshotConfigBoundary,
     entry: &ConfigLogEntry,
     commit_index: u64,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<Option<PendingConfigChange>, ReconfigError> {
     validate_membership_config(&entry.config, min_safe_voters)?;
     if entry.config.config_epoch == snapshot_boundary.config.config_epoch && entry.config != snapshot_boundary.config {
@@ -115,7 +115,7 @@ fn verify_bootstrap_suffix_entry(
 fn verify_suffix_step(
     active_config: &MembershipConfig,
     entry: &ConfigLogEntry,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<MembershipConfig, ReconfigError> {
     check_config_ref(&entry.config.config_ref)?;
     if entry.config.config_ref == active_config.config_ref {
@@ -148,7 +148,7 @@ pub fn config_at_index(
     snapshot_boundary: &SnapshotConfigBoundary,
     retained_suffix_configs: &[ConfigLogEntry],
     target_index: u64,
-    min_safe_voters: usize,
+    min_safe_voters: u32,
 ) -> Result<MembershipConfig, ReconfigError> {
     if target_index < snapshot_boundary.last_included_index {
         return Err(ReconfigError::SnapshotBoundaryMismatch {

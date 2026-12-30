@@ -68,14 +68,14 @@ pub enum ClusterSize {
 }
 
 impl ClusterSize {
-    pub const fn node_count(self) -> usize {
+    pub const fn node_count(self) -> u32 {
         match self {
             Self::ThreeNode => 3,
             Self::FiveNode => 5,
         }
     }
 
-    pub const fn quorum(self) -> usize {
+    pub const fn quorum(self) -> u32 {
         (self.node_count() / 2) + 1
     }
 
@@ -198,7 +198,7 @@ pub struct ChaosSeedReport {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChaosCampaignReport {
     pub cluster_size: ClusterSize,
-    pub seeds_executed: usize,
+    pub seeds_executed: u64,
     pub total_committed_writes: usize,
     pub total_disk_loss_recoveries: u64,
     pub total_failovers_b_c_b: usize,
@@ -256,7 +256,7 @@ pub struct CrossIsaSeedReport {
 /// Summary report across a heterogeneous 5-node cross-ISA qualification campaign (`256+` seeds).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CrossIsaCampaignReport {
-    pub seeds_executed: usize,
+    pub seeds_executed: u64,
     pub total_committed_writes: usize,
     pub total_cross_isa_migrations: usize,
     pub total_disk_loss_recoveries: u64,

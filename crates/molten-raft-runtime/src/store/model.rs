@@ -26,12 +26,16 @@ pub struct PersistedHardState {
     pub is_bootstrap_seed: bool,
     #[serde(default)]
     pub applied_commits: u64,
-    #[serde(default)]
+    #[serde(default = "default_none")]
     pub term_start_index: Option<u64>,
-    #[serde(default)]
+    #[serde(default = "default_none")]
     pub term_start_entry_ref: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_none")]
     pub term_fencing_token: Option<u64>,
+}
+
+const fn default_none<T>() -> Option<T> {
+    None
 }
 
 /// Serializable mirror of `molten_raft_core::model::RebuildCause`.

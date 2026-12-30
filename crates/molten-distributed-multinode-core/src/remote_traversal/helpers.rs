@@ -35,7 +35,7 @@ pub(super) struct TraversalPlanReceiptInput<'a> {
     pub(super) replayable: bool,
 }
 
-pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>) -> IoValue {
+pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>) -> preserves::IOValue {
     let TraversalPlanReceiptInput {
         decision,
         descriptor_ref,
@@ -66,7 +66,7 @@ pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>)
 pub(super) fn validate_traversal_refs(refs: &[String], label: &str) -> Result<()> {
     for reference in refs {
         validate_content_ref(reference).map_err(|error| {
-            MoltenError::invalid_harness(format!(
+            molten_node_host::error::Failure::invalid_harness(format!(
                 "expected canonical content ref for {label}, got {reference}: {error}"
             ))
         })?;
@@ -77,14 +77,16 @@ pub(super) fn validate_traversal_refs(refs: &[String], label: &str) -> Result<()
 pub(super) fn validate_external_digest_algorithm(algorithm: &str) -> Result<()> {
     match algorithm {
         EXTERNAL_DIGEST_CID_SHA2_256 | EXTERNAL_DIGEST_CID_SHA2_512 | EXTERNAL_DIGEST_BLAKE3 => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported external digest algorithm {algorithm}"))),
+        _ => Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "unsupported external digest algorithm {algorithm}"
+        ))),
     }
 }
 
-pub(super) fn string_sequence(values: &[String]) -> IoValue {
+pub(super) fn string_sequence(values: &[String]) -> preserves::IOValue {
     sequence(values.iter().map(string).collect())
 }
 
-pub(super) fn check_record(name: &str, status: &str) -> IoValue {
+pub(super) fn check_record(name: &str, status: &str) -> preserves::IOValue {
     record("check", vec![string(name), string(status)])
 }

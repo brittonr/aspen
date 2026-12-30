@@ -42,7 +42,7 @@ impl DynamicMembershipState {
         &self.committed_config.config_ref
     }
 
-    pub const fn min_safe_voters(&self) -> usize {
+    pub const fn min_safe_voters(&self) -> u32 {
         self.min_safe_voters
     }
 
@@ -99,12 +99,12 @@ impl DynamicMembershipState {
     }
 
     /// Total voting members (`voters + witnesses`); learners never inflate quorum.
-    pub fn voting_count(&self) -> usize {
+    pub fn voting_count(&self) -> u32 {
         self.active_config.voting_count()
     }
 
     /// Strict-majority quorum for the active configuration.
-    pub fn quorum_count(&self) -> usize {
+    pub fn quorum_count(&self) -> u32 {
         self.active_config.quorum_count()
     }
 
@@ -143,7 +143,7 @@ impl DynamicMembershipState {
     pub fn quorum_intersects_committed(&self) -> bool {
         let old_voting = self.committed_config.voting_members();
         let new_voting = self.active_config.voting_members();
-        let union_len = old_voting.union(&new_voting).count();
+        let union_len = crate::model::count_u32(old_voting.union(&new_voting));
         self.committed_config.quorum_count().saturating_add(self.active_config.quorum_count()) > union_len
     }
 
@@ -165,7 +165,7 @@ impl DynamicMembershipState {
         match self.role_of(from_voter) {
             Some(MemberRole::Voter) => {}
             Some(role) => {
-                return Err(ReconfigError::NotAVoter {
+                return Err(ReconfigError::NotVoter {
                     node_id: from_voter.to_owned(),
                     role,
                 });

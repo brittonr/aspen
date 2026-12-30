@@ -22,11 +22,11 @@ pub enum RecordedResponse {
 pub struct Recording {
     inner: rc::Rc<dyn host::HostPort>,
     entries: cell::RefCell<Vec<Entry>>,
-    maximum: usize,
+    maximum: u64,
 }
 
 impl Recording {
-    pub fn new(inner: rc::Rc<dyn host::HostPort>, maximum: usize) -> Self {
+    pub fn new(inner: rc::Rc<dyn host::HostPort>, maximum: u64) -> Self {
         Self {
             inner,
             entries: cell::RefCell::new(Vec::new()),
@@ -46,7 +46,7 @@ impl host::HostPort for Recording {
         bytes: &[u8],
     ) -> Result<host::Reply, continuation::Failure> {
         let mut entries = self.entries.borrow_mut();
-        if entries.len() >= self.maximum {
+        if crate::usize_to_u64(entries.len()) >= self.maximum {
             return Err(continuation::Failure::Denied("effect-record-bound".into()));
         }
         entries.try_reserve(1).map_err(|_| continuation::Failure::Allocation("effect-record".into()))?;

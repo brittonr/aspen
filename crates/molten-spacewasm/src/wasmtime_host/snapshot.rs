@@ -46,23 +46,23 @@ impl CanonicalGlobalValue {
         }
     }
 
-    pub(super) fn encode_le(&self, out: &mut Vec<u8>) {
+    pub(super) fn encode_le(&self, out: &mut impl Extend<u8>) {
         match self {
             Self::I32(v) => {
-                out.push(1);
-                out.extend_from_slice(&v.to_le_bytes());
+                out.extend([1]);
+                out.extend(v.to_le_bytes());
             }
             Self::I64(v) => {
-                out.push(2);
-                out.extend_from_slice(&v.to_le_bytes());
+                out.extend([2]);
+                out.extend(v.to_le_bytes());
             }
             Self::F32Bits(bits) => {
-                out.push(3);
-                out.extend_from_slice(&bits.to_le_bytes());
+                out.extend([3]);
+                out.extend(bits.to_le_bytes());
             }
             Self::F64Bits(bits) => {
-                out.push(4);
-                out.extend_from_slice(&bits.to_le_bytes());
+                out.extend([4]);
+                out.extend(bits.to_le_bytes());
             }
         }
     }
