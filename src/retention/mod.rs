@@ -8,7 +8,6 @@
 //! `IOValue`.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 
-#[path = "erasure_barrier.rs"]
 mod purge;
 pub mod erasure_barrier {
     pub use super::purge::*;

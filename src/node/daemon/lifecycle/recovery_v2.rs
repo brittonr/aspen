@@ -7,35 +7,10 @@
 
 // r[impl molten.node.unclean_run_classification_v2]
 
+#[path = "v2/probes.rs"]
+mod probes;
+
 const RESTART_DENIED: &str = "node daemon restart denied: previous startup has no clean shutdown receipt";
-
-struct CheckV2 {
-    failures: Vec<String>,
-    refs: Vec<String>,
-    quarantine_reason: Option<(molten_playback::quarantine::WalQuarantineReason, Option<String>)>,
-}
-
-impl CheckV2 {
-    fn holds(refs: Vec<String>) -> Self {
-        Self {
-            failures: Vec::new(),
-            refs,
-            quarantine_reason: None,
-        }
-    }
-
-    fn fails(
-        reason: molten_playback::quarantine::WalQuarantineReason,
-        failure: impl Into<String>,
-        failed_record_id: Option<String>,
-    ) -> Self {
-        Self {
-            failures: vec![failure.into()],
-            refs: Vec::new(),
-            quarantine_reason: Some((reason, failed_record_id)),
-        }
-    }
-}
 
 #[derive(Default)]
 struct EvidenceV2 {
@@ -56,10 +31,10 @@ impl EvidenceV2 {
     fn note(
         &mut self,
         name: &'static str,
-        outcome: crate::failures::Result<CheckV2>,
+        outcome: crate::failures::Result<probes::CheckV2>,
         fallback: molten_playback::quarantine::WalQuarantineReason,
     ) {
-        let check = outcome.unwrap_or_else(|error| CheckV2::fails(fallback, error.to_string(), None));
+        let check = outcome.unwrap_or_else(|error| probes::CheckV2::fails(fallback, error.to_string(), None));
         self.checks.push((name, check.failures.is_empty()));
         if self.quarantine_reason.is_none()
             && let Some(reason) = check.quarantine_reason
@@ -124,7 +99,7 @@ pub(in super::super) fn classify_unclean_run_v2(
     if let Some(lock_ref) = evidence.service_lock_ref.as_deref() {
         super::super::ops::draining::remove_service_lock(root, lock_ref)?;
     }
-    write_classified_v2_restart_health(root, startup, &reference)?;
+    probes::write_classified_v2_restart_health(root, startup, &reference)?;
     Ok(reference)
 }
 
@@ -162,8 +137,7 @@ fn build_quarantine_if_needed(
     .map(Some)
 }
 
-fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
-    let mut evidence = EvidenceV2::default();
+fn load_identity_and_startup(root: &crate::node_state::DirectoryRoot, evidence: &mut EvidenceV2) {
     if let Ok(path) = super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)
         && let Ok(val) = super::super::store::storage::read_preserves(root, &path)
         && let Ok(identity) = crate::credential::parse_identity(&val)
@@ -189,13 +163,18 @@ fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
                 Some((molten_playback::quarantine::WalQuarantineReason::TamperedStartupReceipt, None));
         }
     }
+}
+
+fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
+    let mut evidence = EvidenceV2::default();
+    load_identity_and_startup(root, &mut evidence);
 
     let startup_ref = evidence.startup.as_ref().map(|startup| startup.receipt_ref.clone());
-    let run = interrupted_run_v2(root, evidence.startup.as_ref());
+    let run = probes::interrupted_run_v2(root, evidence.startup.as_ref());
     evidence.run_ref = run.as_ref().ok().and_then(|check| check.refs.get(1).cloned());
     evidence.note("startup-run-bound", run, molten_playback::quarantine::WalQuarantineReason::StartupBindingMismatch);
 
-    let service_lock = service_lock_v2(root, startup_ref.as_deref());
+    let service_lock = probes::service_lock_v2(root, startup_ref.as_deref());
     evidence.service_lock_ref = service_lock.as_ref().ok().and_then(|check| check.refs.first().cloned());
     evidence.note(
         "service-lock-bound",
@@ -203,29 +182,15 @@ fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
         molten_playback::quarantine::WalQuarantineReason::ServiceLockBindingMismatch,
     );
 
-    let adapters = adapter_classes_v2(root, evidence.startup.as_ref());
+    let adapters = probes::adapter_classes_v2(root, evidence.startup.as_ref());
     evidence.adapters = adapters.as_ref().cloned().unwrap_or_default();
     evidence.note(
         "adapter-crash-classes-known",
-        adapters.and_then(|classes| adapter_check_v2(&classes)),
+        adapters.and_then(|classes| probes::adapter_check_v2(&classes)),
         molten_playback::quarantine::WalQuarantineReason::UnknownAdapterCrashClass,
     );
 
-    let wal_check = match startup_ref.as_deref() {
-        Some(expected_ref) => match super::journal::reconcile_wal_intents_with_root(root, expected_ref) {
-            Ok(wal) => {
-                evidence.reconciled_intent_refs = wal.reconciled_intent_refs;
-                evidence.uncertain_effects = wal.uncertain_effects;
-                Ok(CheckV2::holds(wal.evidence_refs))
-            }
-            Err(err) => Ok(CheckV2::fails(err.reason, err.detail, err.failed_record_id)),
-        },
-        None => Ok(CheckV2::fails(
-            molten_playback::quarantine::WalQuarantineReason::TamperedStartupReceipt,
-            "cannot verify WAL intents without a valid startup receipt",
-            None,
-        )),
-    };
+    let wal_check = evaluate_wal_intents_v2(root, startup_ref.as_deref(), &mut evidence);
     evidence.note(
         "wal-intents-verified",
         wal_check,
@@ -234,137 +199,24 @@ fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
     evidence
 }
 
-fn interrupted_run_v2(
-    root: &crate::node_state::DirectoryRoot,
-    startup: Option<&crate::kernel::NodeStartupReceipt>,
-) -> crate::failures::Result<CheckV2> {
-    let Some(startup) = startup else {
-        return Ok(CheckV2::fails(
-            molten_playback::quarantine::WalQuarantineReason::TamperedStartupReceipt,
-            "previous startup receipt is unreadable or tampered",
-            None,
-        ));
-    };
-    let observations = super::super::store::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
-    if observations.classify("shutdown", None, false).lifecycle != crate::kernel::NodeRunLifecycle::Active {
-        return Ok(CheckV2::fails(
-            molten_playback::quarantine::WalQuarantineReason::StartupBindingMismatch,
-            "previous run is not an active run interrupted before shutdown",
-            None,
-        ));
-    }
-    let lock = super::super::store::storage::read_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
-    )?;
-    Ok(CheckV2::holds(vec![
-        startup.receipt_ref.clone(),
-        observations.run_ref().to_owned(),
-        crate::codec::canonical_hash(&lock)?,
-    ]))
-}
-
-fn service_lock_v2(
+fn evaluate_wal_intents_v2(
     root: &crate::node_state::DirectoryRoot,
     startup_ref: Option<&str>,
-) -> crate::failures::Result<CheckV2> {
-    let path = crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)?;
-    if !root.try_exists(&path)? {
-        return Ok(CheckV2::holds(Vec::new()));
-    }
-    let value = super::super::store::storage::read_preserves(root, &path)?;
-    let (lock_startup_ref, _) = parse_service_lock_v2(&value)?;
-    if Some(lock_startup_ref.as_str()) != startup_ref {
-        return Ok(CheckV2::fails(
-            molten_playback::quarantine::WalQuarantineReason::ServiceLockBindingMismatch,
-            "control-service lock binds another startup",
+    evidence: &mut EvidenceV2,
+) -> crate::failures::Result<probes::CheckV2> {
+    let Some(expected_ref) = startup_ref else {
+        return Ok(probes::CheckV2::fails(
+            molten_playback::quarantine::WalQuarantineReason::TamperedStartupReceipt,
+            "cannot verify WAL intents without a valid startup receipt",
             None,
         ));
-    }
-    Ok(CheckV2::holds(vec![crate::codec::canonical_hash(&value)?]))
-}
-
-fn parse_service_lock_v2(value: &preserves::IOValue) -> crate::failures::Result<(String, bool)> {
-    let fields = value
-        .collect_simple_record("node-control-service-lock-v1", Some(11))
-        .or_else(|| value.collect_simple_record("node-control-service-lock-v1", Some(10)))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-service-lock-v1 ...>"))?;
-    super::super::records::guards::require_schema(
-        &fields[0],
-        crate::codec::NODE_CONTROL_SERVICE_LOCK_SCHEMA,
-        "node control service lock",
-    )?;
-    let startup_ref = super::super::records::fields::record_string(&fields[2], "startup")?;
-    let has_hosting = value.collect_simple_record("node-control-service-lock-v1", Some(11)).is_some();
-    let is_hosting =
-        has_hosting && super::super::records::fields::record_string(&fields[10], "native-hosting")? == "true";
-    Ok((startup_ref, is_hosting))
-}
-
-fn adapter_classes_v2(
-    root: &crate::node_state::DirectoryRoot,
-    startup: Option<&crate::kernel::NodeStartupReceipt>,
-) -> crate::failures::Result<Vec<(String, super::super::records::crashes::AdapterCrashClass)>> {
-    let startup =
-        startup.ok_or_else(|| crate::failures::Failure::invalid_harness("previous startup receipt is unreadable"))?;
-    let lock_path =
-        crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE)?;
-    let has_recorded_hosting = if root.try_exists(&lock_path)? {
-        parse_service_lock_v2(&super::super::store::storage::read_preserves(root, &lock_path)?)?.1
-    } else {
-        false
     };
-    let is_hosting = has_recorded_hosting
-        || root.try_exists(&crate::node_state::RelativePath::parse(
-            super::super::vocabulary::settings::NATIVE_HOSTING_SELECTOR,
-        )?)?;
-    Ok(startup
-        .adapters
-        .iter()
-        .map(|adapter| {
-            (adapter.name.clone(), super::super::records::crashes::adapter_crash_class(&adapter.name, is_hosting))
-        })
-        .collect())
-}
-
-fn adapter_check_v2(
-    classes: &[(String, super::super::records::crashes::AdapterCrashClass)],
-) -> crate::failures::Result<CheckV2> {
-    let unknown = classes
-        .iter()
-        .filter(|(_, class)| !class.is_recoverable())
-        .map(|(name, class)| format!("adapter {name} has crash class {}", class.label()))
-        .collect::<Vec<_>>();
-    if unknown.is_empty() {
-        return Ok(CheckV2::holds(Vec::new()));
+    match super::journal::reconcile_wal_intents_with_root(root, expected_ref) {
+        Ok(wal) => {
+            evidence.reconciled_intent_refs = wal.reconciled_intent_refs;
+            evidence.uncertain_effects = wal.uncertain_effects;
+            Ok(probes::CheckV2::holds(wal.evidence_refs))
+        }
+        Err(err) => Ok(probes::CheckV2::fails(err.reason, err.detail, err.failed_record_id)),
     }
-    Ok(CheckV2 {
-        failures: unknown,
-        refs: Vec::new(),
-        quarantine_reason: Some((molten_playback::quarantine::WalQuarantineReason::UnknownAdapterCrashClass, None)),
-    })
-}
-
-fn write_classified_v2_restart_health(
-    root: &crate::node_state::DirectoryRoot,
-    startup: &crate::kernel::NodeStartupReceipt,
-    classification_ref: &str,
-) -> crate::failures::Result<()> {
-    let head_refs = vec![startup.receipt_ref.clone(), classification_ref.to_owned()];
-    let value = crate::kernel::node_health_receipt_value(&crate::kernel::HealthReceiptValueInput {
-        decision: "pass",
-        startup_receipt_ref: &startup.receipt_ref,
-        shutdown_receipt_ref: None,
-        adapter_receipts: &startup.adapters,
-        index_receipt_refs: &super::super::store::storage::index_receipt_refs(root)?,
-        head_refs: &head_refs,
-        open_job_refs: &[],
-        replay_is_eligible: false,
-        diagnostics: &[],
-    })?;
-    super::super::store::storage::publish_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::HEALTH_FILE)?,
-        &value,
-    )
 }

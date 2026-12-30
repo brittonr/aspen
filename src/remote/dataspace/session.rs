@@ -177,15 +177,7 @@ pub fn admit_and_apply_delivered_envelope_for_session(
 ) -> Result<SessionAdmission> {
     let transport_receipt_ref = canonical_hash(&delivery.receipt_value)?;
     if let Some(diagnostics) = declared_owner_diagnostics(sessions, session_ref) {
-        return Ok(SessionAdmission::Denied(SessionDenial {
-            session_ref: session_ref.to_owned(),
-            admission_receipt_value: deny_admission_receipt_value(
-                &delivery.envelope,
-                &transport_receipt_ref,
-                diagnostics.clone(),
-            ),
-            diagnostics,
-        }));
+        return Ok(deny_session_admission(session_ref, &delivery.envelope, &transport_receipt_ref, diagnostics));
     }
     let session = sessions
         .session(session_ref)
@@ -202,20 +194,11 @@ pub fn admit_and_apply_delivered_envelope_for_session(
             .iter()
             .map(|reference| format!("message carries unintroduced reference {reference}"))
             .collect();
-        return Ok(SessionAdmission::Denied(SessionDenial {
-            session_ref: session_ref.to_owned(),
-            admission_receipt_value: deny_admission_receipt_value(
-                &delivery.envelope,
-                &transport_receipt_ref,
-                diagnostics.clone(),
-            ),
-            diagnostics,
-        }));
+        return Ok(deny_session_admission(session_ref, &delivery.envelope, &transport_receipt_ref, diagnostics));
     }
     validate_delivery_evidence(&delivery.envelope, evidence)?;
     let turn_journal_context_ref_value = turn_journal_context_ref(delivery)?;
-    let mut turn_context_refs = vec![turn_journal_context_ref_value.clone()];
-    turn_context_refs.push(transport_receipt_ref.clone());
+    let turn_context_refs = vec![turn_journal_context_ref_value.clone(), transport_receipt_ref.clone()];
     let admission_receipt_value = remote_admission_receipt_value(AdmissionReceiptInput {
         decision: "pass",
         envelope: &delivery.envelope,
@@ -244,6 +227,19 @@ pub fn admit_and_apply_delivered_envelope_for_session(
         applied_assertion_value,
         turn_journal_context_ref: turn_journal_context_ref_value,
     }))
+}
+
+fn deny_session_admission(
+    session_ref: &str,
+    envelope: &Envelope,
+    transport_receipt_ref: &str,
+    diagnostics: Vec<String>,
+) -> SessionAdmission {
+    SessionAdmission::Denied(SessionDenial {
+        session_ref: session_ref.to_owned(),
+        admission_receipt_value: deny_admission_receipt_value(envelope, transport_receipt_ref, diagnostics.clone()),
+        diagnostics,
+    })
 }
 
 fn declared_owner_diagnostics(sessions: &RemoteSessionRegistry, session_ref: &str) -> Option<Vec<String>> {

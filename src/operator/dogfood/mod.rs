@@ -41,6 +41,7 @@ use self::wire::framing::*;
 use self::wire::packing::*;
 use self::wire::parsing::*;
 use self::wire::records::*;
+use self::wire::sweep::*;
 
 #[cfg(test)]
 mod tests;

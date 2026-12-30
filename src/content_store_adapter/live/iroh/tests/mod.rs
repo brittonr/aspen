@@ -202,74 +202,20 @@ async fn tampered_chunk_stream_unauthorized_fetch_and_direct_path_loss_fail_clos
     .expect("neg store B");
 
     // 1. Unauthorized peer MUST abort with PermissionDenied BEFORE any chunk byte is written.
-    let unauth_err = fetch_and_commit_durable_blob(DurableBlobFetchInput {
-        client: &unauthorized_client,
-        provider_addr: provider_a.endpoint_addr().clone(),
-        expected_blob_ref: &published.blob_ref,
-        expected_len: Some(published.byte_len),
-        destination_store: &store_b,
-        max_blob_bytes: crate::blocks::DEFAULT_MAX_BLOB_BYTES,
-        timeout: std::time::Duration::from_secs(TEST_TIMEOUT_SECS),
-    })
-    .await
-    .expect_err("unauthorized peer must be denied");
+    let unauth_err = expect_fetch_err(&unauthorized_client, &provider_a, &published, &store_b).await;
     assert_eq!(unauth_err, BlobTransferError::PermissionDenied);
     assert_eq!(provider_a.metrics().permission_denials(), 1);
     assert_eq!(provider_a.metrics().bytes_written_on_wire(), 0);
     assert!(!store_b.contains_verified(&expected_ref).expect("no commit on denial"));
 
-    // 2. Direct-path loss on DirectOnly bulk affinity MUST fail closed with zero wire bytes.
-    provider_a.set_fault(ProviderFault::SimulateDirectPathLost);
-    let direct_err = fetch_and_commit_durable_blob(DurableBlobFetchInput {
-        client: &authorized_client,
-        provider_addr: provider_a.endpoint_addr().clone(),
-        expected_blob_ref: &published.blob_ref,
-        expected_len: Some(published.byte_len),
-        destination_store: &store_b,
-        max_blob_bytes: crate::blocks::DEFAULT_MAX_BLOB_BYTES,
-        timeout: std::time::Duration::from_secs(TEST_TIMEOUT_SECS),
-    })
-    .await
-    .expect_err("direct-path loss must refuse bulk stream");
-    assert_eq!(direct_err, BlobTransferError::DirectPathRequired);
-    assert_eq!(provider_a.metrics().path_policy_denials(), 1);
-    assert_eq!(provider_a.metrics().bytes_written_on_wire(), 0);
-    assert!(!store_b.contains_verified(&expected_ref).expect("no commit on direct-path loss"));
-
-    // 3. Planted tampered Bao chunk stream MUST fail with IntegrityViolation without durable commit.
-    provider_a.set_fault(ProviderFault::CorruptEncodedByteAt(256));
-    let corrupt_err = fetch_and_commit_durable_blob(DurableBlobFetchInput {
-        client: &authorized_client,
-        provider_addr: provider_a.endpoint_addr().clone(),
-        expected_blob_ref: &published.blob_ref,
-        expected_len: Some(published.byte_len),
-        destination_store: &store_b,
-        max_blob_bytes: crate::blocks::DEFAULT_MAX_BLOB_BYTES,
-        timeout: std::time::Duration::from_secs(TEST_TIMEOUT_SECS),
-    })
-    .await
-    .expect_err("tampered Bao stream must fail closed");
-    assert!(
-        matches!(corrupt_err, BlobTransferError::IntegrityViolation(_)),
-        "expected IntegrityViolation, got {corrupt_err:?}"
-    );
-    assert!(!store_b.contains_verified(&expected_ref).expect("no durable commit on Bao tamper"));
+    // 2 & 3. Direct-path loss and planted Bao tampering both fail closed without durable commit.
+    assert_direct_loss_and_tamper_fail_closed(&authorized_client, &provider_a, &published, &store_b).await;
 
     // 4. Dynamic peer revocation denies subsequent fetches with PermissionDenied and zero new bytes.
     provider_a.set_fault(ProviderFault::None);
     let bytes_before_revoke = provider_a.metrics().bytes_written_on_wire();
     assert!(auth_lock.write().expect("auth write lock").revoke_peer(&authorized_client.id()));
-    let revoked_err = fetch_and_commit_durable_blob(DurableBlobFetchInput {
-        client: &authorized_client,
-        provider_addr: provider_a.endpoint_addr().clone(),
-        expected_blob_ref: &published.blob_ref,
-        expected_len: Some(published.byte_len),
-        destination_store: &store_b,
-        max_blob_bytes: crate::blocks::DEFAULT_MAX_BLOB_BYTES,
-        timeout: std::time::Duration::from_secs(TEST_TIMEOUT_SECS),
-    })
-    .await
-    .expect_err("revoked peer must be denied");
+    let revoked_err = expect_fetch_err(&authorized_client, &provider_a, &published, &store_b).await;
     assert_eq!(revoked_err, BlobTransferError::PermissionDenied);
     assert_eq!(provider_a.metrics().permission_denials(), 2);
     assert_eq!(provider_a.metrics().bytes_written_on_wire(), bytes_before_revoke);
@@ -279,4 +225,45 @@ async fn tampered_chunk_stream_unauthorized_fetch_and_direct_path_loss_fail_clos
     unauthorized_client.close().await;
     std::fs::remove_dir_all(&root_a_path).expect("remove neg A");
     std::fs::remove_dir_all(&root_b_path).expect("remove neg B");
+}
+
+async fn assert_direct_loss_and_tamper_fail_closed(
+    client: &iroh::Endpoint,
+    provider: &DurableBlobNode,
+    published: &super::serve::DurableBlobRef,
+    store_b: &crate::blocks::PersistentBlobStore,
+) {
+    provider.set_fault(ProviderFault::SimulateDirectPathLost);
+    let direct_err = expect_fetch_err(client, provider, published, store_b).await;
+    assert_eq!(direct_err, BlobTransferError::DirectPathRequired);
+    assert_eq!(provider.metrics().path_policy_denials(), 1);
+    assert_eq!(provider.metrics().bytes_written_on_wire(), 0);
+    assert!(!store_b.contains_verified(&published.blob_ref).expect("no commit on direct-path loss"));
+
+    provider.set_fault(ProviderFault::CorruptEncodedByteAt(256));
+    let corrupt_err = expect_fetch_err(client, provider, published, store_b).await;
+    assert!(
+        matches!(corrupt_err, BlobTransferError::IntegrityViolation(_)),
+        "expected IntegrityViolation, got {corrupt_err:?}"
+    );
+    assert!(!store_b.contains_verified(&published.blob_ref).expect("no durable commit on Bao tamper"));
+}
+
+async fn expect_fetch_err(
+    client: &iroh::Endpoint,
+    provider: &DurableBlobNode,
+    published: &super::serve::DurableBlobRef,
+    destination_store: &crate::blocks::PersistentBlobStore,
+) -> BlobTransferError {
+    fetch_and_commit_durable_blob(DurableBlobFetchInput {
+        client,
+        provider_addr: provider.endpoint_addr().clone(),
+        expected_blob_ref: &published.blob_ref,
+        expected_len: Some(published.byte_len),
+        destination_store,
+        max_blob_bytes: crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+        timeout: std::time::Duration::from_secs(TEST_TIMEOUT_SECS),
+    })
+    .await
+    .expect_err("fetch must fail closed")
 }

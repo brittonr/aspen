@@ -27,7 +27,7 @@
 // fixtures under `shell/supervised/`; the fixtures (`cluster`, `solo`) and the wire, ALPN,
 // evidence, harness, and cap tests stay in `shell/`. The module paths stay flat.
 mod alpn;
-mod caps;
+mod checks;
 mod cluster;
 mod risks;
 mod supervised;
@@ -36,7 +36,6 @@ use self::risks::durable;
 use self::supervised::gauges;
 use self::supervised::mesh;
 use self::supervised::rig;
-mod evidence;
 mod harness;
 mod solo;
 mod wire;

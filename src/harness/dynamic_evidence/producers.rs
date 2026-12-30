@@ -164,6 +164,37 @@ fn judge_family_payload(
     read: &mut super::bundle::DynamicReader<'_>,
 ) -> Result<(), super::issue::DynamicIssue> {
     match &artifact.payload {
+        FamilyEvidencePayload::DurableRestart { .. } | FamilyEvidencePayload::PostEffectUncertainty { .. } => {
+            judge_durability_or_uncertainty(&artifact.payload)
+        }
+        FamilyEvidencePayload::TransportFrameAndFencing { .. } => judge_transport_payload(&artifact.payload),
+        FamilyEvidencePayload::WorldRestoreCurrentAdmission {
+            pre_restart_admission_ref,
+            restored_admission_ref,
+            stale_admission_denied,
+            deterministic_continuation_verified,
+        } => {
+            if !crate::live_reliability::profile::is_ref(pre_restart_admission_ref)
+                || pre_restart_admission_ref != restored_admission_ref
+                || !*stale_admission_denied
+                || !*deterministic_continuation_verified
+            {
+                return Err(super::issue::DynamicIssue::ContentMalformed);
+            }
+            Ok(())
+        }
+        FamilyEvidencePayload::ControlPlaneRaftDynamic { dynamic_bundle } => {
+            if dynamic_bundle.binding_ref != expected_binding_ref {
+                return Err(super::issue::DynamicIssue::BindingRef);
+            }
+            super::bundle::verify_dynamic_evidence_bundle(dynamic_bundle, declaration, read)?;
+            Ok(())
+        }
+    }
+}
+
+fn judge_durability_or_uncertainty(payload: &FamilyEvidencePayload) -> Result<(), super::issue::DynamicIssue> {
+    match payload {
         FamilyEvidencePayload::DurableRestart {
             pre_restart_store_ref,
             post_restart_store_ref,
@@ -195,55 +226,39 @@ fn judge_family_payload(
             }
             Ok(())
         }
-        FamilyEvidencePayload::TransportFrameAndFencing {
-            sender_endpoint,
-            receiver_endpoint,
-            transport_path,
-            authenticated_frames_verified,
-            wrong_peer_denied,
-            stale_generation_denied,
-            clean_teardown_verified,
-        } => {
-            if super::placement::is_loopback_endpoint(sender_endpoint)
-                || super::placement::is_loopback_endpoint(receiver_endpoint)
-                || transport_path == "loopback"
-            {
-                return Err(super::issue::DynamicIssue::LoopbackPathDenied);
-            }
-            if super::classes::is_rejected_simulated_backend(transport_path) {
-                return Err(super::issue::DynamicIssue::SimulatedBackendDenied);
-            }
-            if sender_endpoint == receiver_endpoint
-                || *authenticated_frames_verified == 0
-                || !*wrong_peer_denied
-                || !*stale_generation_denied
-                || !*clean_teardown_verified
-            {
-                return Err(super::issue::DynamicIssue::ContentMalformed);
-            }
-            Ok(())
-        }
-        FamilyEvidencePayload::WorldRestoreCurrentAdmission {
-            pre_restart_admission_ref,
-            restored_admission_ref,
-            stale_admission_denied,
-            deterministic_continuation_verified,
-        } => {
-            if !crate::live_reliability::profile::is_ref(pre_restart_admission_ref)
-                || pre_restart_admission_ref != restored_admission_ref
-                || !*stale_admission_denied
-                || !*deterministic_continuation_verified
-            {
-                return Err(super::issue::DynamicIssue::ContentMalformed);
-            }
-            Ok(())
-        }
-        FamilyEvidencePayload::ControlPlaneRaftDynamic { dynamic_bundle } => {
-            if dynamic_bundle.binding_ref != expected_binding_ref {
-                return Err(super::issue::DynamicIssue::BindingRef);
-            }
-            super::bundle::verify_dynamic_evidence_bundle(dynamic_bundle, declaration, read)?;
-            Ok(())
-        }
+        _ => Err(super::issue::DynamicIssue::ContentMalformed),
     }
+}
+
+fn judge_transport_payload(payload: &FamilyEvidencePayload) -> Result<(), super::issue::DynamicIssue> {
+    let FamilyEvidencePayload::TransportFrameAndFencing {
+        sender_endpoint,
+        receiver_endpoint,
+        transport_path,
+        authenticated_frames_verified,
+        wrong_peer_denied,
+        stale_generation_denied,
+        clean_teardown_verified,
+    } = payload
+    else {
+        return Err(super::issue::DynamicIssue::ContentMalformed);
+    };
+    if super::placement::is_loopback_endpoint(sender_endpoint)
+        || super::placement::is_loopback_endpoint(receiver_endpoint)
+        || transport_path == "loopback"
+    {
+        return Err(super::issue::DynamicIssue::LoopbackPathDenied);
+    }
+    if super::classes::is_rejected_simulated_backend(transport_path) {
+        return Err(super::issue::DynamicIssue::SimulatedBackendDenied);
+    }
+    if sender_endpoint == receiver_endpoint
+        || *authenticated_frames_verified == 0
+        || !*wrong_peer_denied
+        || !*stale_generation_denied
+        || !*clean_teardown_verified
+    {
+        return Err(super::issue::DynamicIssue::ContentMalformed);
+    }
+    Ok(())
 }

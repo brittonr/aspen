@@ -65,9 +65,7 @@ fn run(value: &IoValue, workspace: &FilePath) -> JobRun {
 
 #[path = "../authoring/tests.rs"]
 mod authoring;
-#[path = "cases.rs"]
-mod cases;
-#[path = "contracts.rs"]
-mod contracts;
 #[path = "oracle.rs"]
 mod oracle;
+#[path = "spec/mod.rs"]
+mod spec;

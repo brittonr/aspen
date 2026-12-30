@@ -6,7 +6,7 @@
 //! (`cap-std-store-authority` clean).
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-#[path = "wire_reconcile.rs"]
+#[path = "reconcile.rs"]
 mod align;
 #[path = "shell.rs"]
 mod driver;

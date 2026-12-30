@@ -1,5 +1,7 @@
 use preserves::ValueImpl;
 
+mod decode;
+
 pub fn validate_admission_evidence(
     suite: &super::super::model::Suite,
     observations: &[super::super::model::observed::Observation],
@@ -141,11 +143,11 @@ pub fn parse_admission_decision_event(
     }
     let request = parse_admission_request(&admission[1])?;
     let (authority, decision_index) = if arity == 4 {
-        (Some(parse_admission_authority(&admission[2])?), 3)
+        (Some(self::decode::parse_admission_authority(&admission[2])?), 3)
     } else {
         (None, 2)
     };
-    let decision = parse_admission_decision(&admission[decision_index])?;
+    let decision = self::decode::parse_admission_decision(&admission[decision_index])?;
     Ok(super::super::model::observed::AdmissionDecisionEvent {
         value: value.clone(),
         request,
@@ -226,87 +228,4 @@ pub(in super::super) fn parse_admission_request(
         value: super::super::model::fields::optional_request_runtime_value(&request[3], "admission request value")?,
         upper: super::super::model::fields::optional_request_u64(&request[4], "admission request upper")?,
     })
-}
-
-fn parse_admission_authority(
-    value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<super::super::model::observed::AdmissionAuthorityEvidence> {
-    let authority_value = crate::codec::value_to_iovalue(value);
-    let authority = super::super::model::fields::simple_record(&authority_value, "authority", 10)?;
-    let source =
-        super::super::model::fields::required_record_string(&authority[0], "source", "admission authority source")?;
-    let capability_ref = super::super::model::fields::required_record_hash(
-        &authority[1],
-        "capability-ref",
-        "admission authority capability ref",
-    )?;
-    let is_authorized = super::super::model::fields::required_record_bool(
-        &authority[2],
-        "authorized",
-        "admission authority authorized",
-    )?;
-    let grant_ref =
-        super::super::model::fields::optional_request_string(&authority[3], "admission authority grant ref")?;
-    let request_ref = super::super::model::fields::required_record_hash(
-        &authority[4],
-        "request-ref",
-        "admission authority request ref",
-    )?;
-    let proofset_ref = super::super::model::fields::required_record_hash(
-        &authority[5],
-        "ucan-proofset-ref",
-        "admission authority UCAN proofset ref",
-    )?;
-    let ucan_verification_receipt_refs = super::super::model::fields::required_record_hash_sequence(
-        &authority[6],
-        "ucan-verification-receipt-refs",
-        "admission authority UCAN verification receipt refs",
-    )?;
-    let derived_grant_refs = super::super::model::fields::required_record_hash_sequence(
-        &authority[7],
-        "derived-grant-refs",
-        "admission authority derived grant refs",
-    )?;
-    let basalt_enforcement_receipt_ref = super::super::model::fields::required_record_hash(
-        &authority[8],
-        "basalt-enforcement-receipt-ref",
-        "admission authority Basalt enforcement receipt ref",
-    )?;
-    let basalt_enforcement_receipt_value = super::super::model::fields::required_record_iovalue(
-        &authority[9],
-        "basalt-enforcement-receipt",
-        "admission authority Basalt enforcement receipt",
-    )?;
-    let actual_receipt_ref = crate::codec::canonical_hash(&basalt_enforcement_receipt_value)?;
-    if actual_receipt_ref != basalt_enforcement_receipt_ref {
-        return Err(crate::failures::Failure::invalid_harness(
-            "admission authority Basalt enforcement receipt ref does not match embedded receipt",
-        ));
-    }
-    Ok(super::super::model::observed::AdmissionAuthorityEvidence {
-        source,
-        capability_ref,
-        authorized: is_authorized,
-        grant_ref,
-        request_ref,
-        proofset_ref,
-        ucan_verification_receipt_refs,
-        derived_grant_refs,
-        basalt_enforcement_receipt_ref,
-        basalt_enforcement_receipt_value,
-    })
-}
-
-fn parse_admission_decision(
-    value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<crate::engine::AdmissionDecision> {
-    let decision_value = crate::codec::value_to_iovalue(value);
-    let decision = super::super::model::fields::simple_record(&decision_value, "decision", 2)?;
-    let status = super::super::model::fields::required_string(&decision[0], "admission decision status")?;
-    let reason = super::super::model::fields::required_string(&decision[1], "admission decision reason")?;
-    match status.as_str() {
-        "allow" => Ok(crate::engine::AdmissionDecision::Allow { reason }),
-        "deny" => Ok(crate::engine::AdmissionDecision::Deny { reason }),
-        other => Err(crate::failures::Failure::invalid_harness(format!("unknown admission decision status {other}"))),
-    }
 }

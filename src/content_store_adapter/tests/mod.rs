@@ -1,9 +1,9 @@
 use super::*;
 
 mod core;
-#[path = "live_and_status.rs"]
+#[path = "status.rs"]
 mod online;
-#[path = "put_faults.rs"]
+#[path = "faults.rs"]
 mod writeerr;
 
 use self::core::*;

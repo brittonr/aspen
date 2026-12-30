@@ -1,13 +1,11 @@
 pub(super) mod adapters;
+mod cases;
 mod cleanup;
 #[cfg(unix)]
 #[path = "conformance/tests.rs"]
 mod conformance_tests;
 mod content;
-mod deficits;
-mod erasure_barrier;
 mod live_mesh;
-mod repair;
 pub(super) mod support;
 
 use adapters::*;

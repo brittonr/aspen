@@ -1,4 +1,3 @@
-#[path = "storage_denial.rs"]
 pub(super) mod diskdeny;
 #[path = "admission.rs"]
 pub(super) mod gating;

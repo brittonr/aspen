@@ -78,24 +78,32 @@ pub fn receive_control_live_ingress_bytes(
     )
 }
 
-fn receive_control_live_ingress_bytes_with_root(
+struct IncomingLiveBytes<'a> {
+    topic: &'a str,
+    receiver_node: &'a str,
+    delivered_from: &'a str,
+    bytes: &'a [u8],
+}
+
+fn authenticate_live_ingress_bytes(
     state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    receiver_node: &str,
-    delivered_from: &str,
-    bytes: &[u8],
-) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
+    incoming: &IncomingLiveBytes<'_>,
+) -> crate::failures::Result<(preserves::IOValue, super::super::vocabulary::transits::ControlIngressEnvelope)> {
     // Phase 1 (strictly in-memory / read-only, ZERO disk writes):
     // Validate QUIC transport identity (`delivered_from`), parse canonical Preserves envelope,
     // verify node target, cryptographically bind `delivered_from` to the admitted peer's pinned
     // `iroh::EndpointId`, and verify authority delegation BEFORE touching disk.
-    super::super::store::storage::validate_node_id(topic)?;
-    super::super::store::storage::validate_node_id(receiver_node)?;
-    super::super::listen::endpoints::validate_iroh_endpoint_id(delivered_from)?;
-    let value = crate::codec::parse_canonical_bytes(bytes)?;
+    super::super::store::storage::validate_node_id(incoming.topic)?;
+    super::super::store::storage::validate_node_id(incoming.receiver_node)?;
+    super::super::listen::endpoints::validate_iroh_endpoint_id(incoming.delivered_from)?;
+    let value = crate::codec::parse_canonical_bytes(incoming.bytes)?;
     let envelope = super::super::checks::delivery::parse_control_ingress_envelope(&value)?;
-    let mut diagnostics =
-        super::super::online::inbound::live_receive_diagnostics(topic, receiver_node, delivered_from, &envelope);
+    let mut diagnostics = super::super::online::inbound::live_receive_diagnostics(
+        incoming.topic,
+        incoming.receiver_node,
+        incoming.delivered_from,
+        &envelope,
+    );
     if diagnostics.is_empty() {
         let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
             state_root,
@@ -112,33 +120,43 @@ fn receive_control_live_ingress_bytes_with_root(
         diagnostics.extend(super::super::trust::newcomers::evaluate_live_peer_bootstrap(
             state_root,
             &envelope,
-            Some(delivered_from),
+            Some(incoming.delivered_from),
         )?);
     }
     if diagnostics.is_empty() {
         let (_grant_ref, authority_diagnostics) = super::super::trust::mandates::check_live_authority_delegation(
             state_root,
             &envelope,
-            Some(delivered_from),
+            Some(incoming.delivered_from),
         )?;
         diagnostics.extend(authority_diagnostics);
     }
     if !diagnostics.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "node control live ingress rejected in memory before disk write (delivered_from={delivered_from}): {}",
+            "node control live ingress rejected in memory before disk write (delivered_from={}): {}",
+            incoming.delivered_from,
             diagnostics.join("; ")
         )));
     }
+    Ok((value, envelope))
+}
 
+fn persist_and_deliver_live_ingress(
+    state_root: &crate::node_state::DirectoryRoot,
+    incoming: &IncomingLiveBytes<'_>,
+    value: &preserves::IOValue,
+    envelope: super::super::vocabulary::transits::ControlIngressEnvelope,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
     // Phase 2 (post-authentication persistence & delivery):
+    let mut diagnostics = Vec::new();
     super::super::store::storage::ensure_state_layout(state_root)?;
-    super::super::store::writers::write_ingress_envelope_and_verify(state_root, topic, &envelope)?;
-    super::super::store::storage::import_artifact(state_root, &value)?;
+    super::super::store::writers::write_ingress_envelope_and_verify(state_root, incoming.topic, &envelope)?;
+    super::super::store::storage::import_artifact(state_root, value)?;
     let delivered = super::super::checks::delivery::deliver_control_ingress_with_root(
         state_root,
-        topic,
+        incoming.topic,
         &envelope.envelope_ref,
-        Some(delivered_from),
+        Some(incoming.delivered_from),
     )?;
     let ingress_decision = super::super::ops::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
     if ingress_decision != "pass" {
@@ -149,8 +167,8 @@ fn receive_control_live_ingress_bytes_with_root(
         &super::super::encoding::transports::LiveTransportReceiptValueInput {
             operation: "receive",
             decision,
-            node_id: receiver_node,
-            delivered_from: Some(delivered_from),
+            node_id: incoming.receiver_node,
+            delivered_from: Some(incoming.delivered_from),
             envelope: &envelope,
             ingress_receipt_ref: Some(&delivered.ingress_receipt_ref),
             topology_profile_ref: None,
@@ -175,4 +193,21 @@ fn receive_control_live_ingress_bytes_with_root(
         ingress_receipt_value: delivered.ingress_receipt_value,
         has_enqueued: delivered.has_enqueued,
     })
+}
+
+fn receive_control_live_ingress_bytes_with_root(
+    state_root: &crate::node_state::DirectoryRoot,
+    topic: &str,
+    receiver_node: &str,
+    delivered_from: &str,
+    bytes: &[u8],
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
+    let incoming = IncomingLiveBytes {
+        topic,
+        receiver_node,
+        delivered_from,
+        bytes,
+    };
+    let (value, envelope) = authenticate_live_ingress_bytes(state_root, &incoming)?;
+    persist_and_deliver_live_ingress(state_root, &incoming, &value, envelope)
 }

@@ -129,6 +129,36 @@ mod tests {
         assert_eq!(crate::codec::parse_canonical_bytes(&raw.bytes).expect("parse chunk payload"), large);
     }
 
+    fn release_snapshot_input(artifact_refs: Vec<String>) -> molten_artifacts::ReleaseSnapshotInstallInput {
+        molten_artifacts::ReleaseSnapshotInstallInput {
+            snapshot: molten_artifacts::ReleaseSnapshotDraftInput {
+                namespace_scope: "internal/pilot".to_string(),
+                snapshot_id: "snapshot-2026-07-09".to_string(),
+                artifact_refs,
+                artifact_set_ref: Some(test_ref("artifact-set-snapshot")),
+                doc_refs: vec![test_ref("doc-snapshot")],
+                transcript_refs: vec![test_ref("transcript-snapshot")],
+                expected_receipt_refs: vec![test_ref("receipt-snapshot")],
+                policy_refs: vec![test_ref("policy-snapshot")],
+                provenance_refs: vec![test_ref("provenance-snapshot")],
+                source_gate_refs: vec![test_ref("source-gate-snapshot")],
+                resource_refs: vec![test_ref("resource-snapshot")],
+                compatibility_refs: vec![test_ref("compatibility-snapshot")],
+                migration_refs: vec![test_ref("migration-snapshot")],
+                upgrade_session_refs: vec![test_ref("upgrade-snapshot")],
+                rollback_refs: vec![test_ref("rollback-snapshot")],
+                cutover_refs: vec![test_ref("cutover-snapshot")],
+                caveats: vec!["pilot-scope".to_string(), "redaction: internal-only".to_string()],
+                non_claims: vec!["channel names do not grant authority, deployment, or execution".to_string()],
+                redaction_profile_ref: Some(test_ref("redaction-snapshot")),
+                signature_refs: vec![test_ref("signature-snapshot")],
+                stale_evidence_refs: Vec::new(),
+            },
+            installer_ref: test_ref("release-installer"),
+            capability_refs: vec![test_ref("release-install-capability")],
+        }
+    }
+
     #[test]
     fn release_snapshot_caveat_is_searchable_in_inventory() {
         let dir = tempfile::tempdir().expect("temp dir");
@@ -156,33 +186,10 @@ mod tests {
             capability_refs: vec![test_ref("capability-app")],
         })
         .expect("app artifact");
-        let installed = super::install_release_snapshot(dir.path(), &molten_artifacts::ReleaseSnapshotInstallInput {
-            snapshot: molten_artifacts::ReleaseSnapshotDraftInput {
-                namespace_scope: "internal/pilot".to_string(),
-                snapshot_id: "snapshot-2026-07-09".to_string(),
-                artifact_refs: vec![base.artifact_ref, app.artifact_ref],
-                artifact_set_ref: Some(test_ref("artifact-set-snapshot")),
-                doc_refs: vec![test_ref("doc-snapshot")],
-                transcript_refs: vec![test_ref("transcript-snapshot")],
-                expected_receipt_refs: vec![test_ref("receipt-snapshot")],
-                policy_refs: vec![test_ref("policy-snapshot")],
-                provenance_refs: vec![test_ref("provenance-snapshot")],
-                source_gate_refs: vec![test_ref("source-gate-snapshot")],
-                resource_refs: vec![test_ref("resource-snapshot")],
-                compatibility_refs: vec![test_ref("compatibility-snapshot")],
-                migration_refs: vec![test_ref("migration-snapshot")],
-                upgrade_session_refs: vec![test_ref("upgrade-snapshot")],
-                rollback_refs: vec![test_ref("rollback-snapshot")],
-                cutover_refs: vec![test_ref("cutover-snapshot")],
-                caveats: vec!["pilot-scope".to_string(), "redaction: internal-only".to_string()],
-                non_claims: vec!["channel names do not grant authority, deployment, or execution".to_string()],
-                redaction_profile_ref: Some(test_ref("redaction-snapshot")),
-                signature_refs: vec![test_ref("signature-snapshot")],
-                stale_evidence_refs: Vec::new(),
-            },
-            installer_ref: test_ref("release-installer"),
-            capability_refs: vec![test_ref("release-install-capability")],
-        })
+        let installed = super::install_release_snapshot(
+            dir.path(),
+            &release_snapshot_input(vec![base.artifact_ref, app.artifact_ref]),
+        )
         .expect("install release snapshot");
         let verified = super::verify_release_snapshot(dir.path(), &molten_artifacts::ReleaseSnapshotVerifyInput {
             snapshot_ref: installed.artifact_ref.clone(),

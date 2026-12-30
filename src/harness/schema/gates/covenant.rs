@@ -1,3 +1,7 @@
+mod verify;
+
+pub(in super::super) use self::verify::*;
+
 pub struct PolicyPreflightMaterial {
     pub(in super::super) policy_ref: String,
     pub(in super::super) nickel_source_value: preserves::IOValue,
@@ -266,73 +270,4 @@ fn expect_envelope_field(
 
 fn parse_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
     parse_expected_contract_envelope(value, &POLICY_ENVELOPE_EXPECTATION)
-}
-
-pub(in super::super) fn parse_basalt_policy_preflight_evidence(
-    value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<BasaltPolicyPreflightEvidence> {
-    let value = crate::codec::value_to_iovalue(value);
-    let receipt = super::super::model::fields::simple_record(&value, "basalt-preflight", 8)?;
-    let schema = super::super::model::fields::required_string(&receipt[0], "Basalt policy preflight schema")?;
-    if schema != crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported Basalt policy preflight schema {schema}; expected {}",
-            crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA
-        )));
-    }
-    let decision = super::super::model::fields::required_record_string(
-        &receipt[1],
-        "decision",
-        "Basalt policy preflight decision",
-    )?;
-    if decision != "pass" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported Basalt policy preflight decision {decision}"
-        )));
-    }
-    let backend =
-        super::super::model::fields::required_record_string(&receipt[2], "backend", "Basalt policy preflight backend")?;
-    if backend != "nickel" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "Basalt policy preflight requires Nickel backend, got {backend}"
-        )));
-    }
-    let contract_id = super::super::model::fields::required_record_string(
-        &receipt[3],
-        "contract-id",
-        "Basalt policy preflight contract id",
-    )?;
-    if contract_id != POLICY_CONTRACT_ID {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported Basalt policy preflight contract id {contract_id}; expected {POLICY_CONTRACT_ID}"
-        )));
-    }
-    let envelope_ref = super::super::model::fields::required_record_hash(
-        &receipt[4],
-        "envelope-ref",
-        "Basalt policy preflight envelope ref",
-    )?;
-    let policy_ref = super::super::model::fields::required_record_hash(
-        &receipt[5],
-        "policy-ref",
-        "Basalt policy preflight policy ref",
-    )?;
-    let normalized_source_ref = super::super::model::fields::required_record_hash(
-        &receipt[6],
-        "normalized-source-ref",
-        "Basalt policy preflight source ref",
-    )?;
-    let reason =
-        super::super::model::fields::required_record_string(&receipt[7], "reason", "Basalt policy preflight reason")?;
-    if reason != "accepted" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported Basalt policy preflight reason {reason}"
-        )));
-    }
-    Ok(BasaltPolicyPreflightEvidence {
-        receipt_ref: crate::codec::canonical_hash(&value)?,
-        envelope_ref,
-        policy_ref,
-        normalized_source_ref,
-    })
 }

@@ -7,24 +7,20 @@
 )]
 
 mod conformance;
+mod contract;
 mod coordinator;
 mod erasure;
 mod live_mesh;
-mod model;
 mod multiprocess;
-mod operator;
-mod ports;
 mod records;
 mod service;
 
 pub use conformance::*;
+pub use contract::*;
 pub use coordinator::*;
 pub use erasure::*;
 pub use live_mesh::*;
-pub use model::*;
 pub use multiprocess::*;
-pub use operator::*;
-pub use ports::*;
 pub use records::*;
 pub use service::*;
 

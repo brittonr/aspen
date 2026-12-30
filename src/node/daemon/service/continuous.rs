@@ -7,6 +7,9 @@
 
 // r[impl molten.node_runtime.event_driven_daemon_and_wal_recovery]
 
+#[path = "continuous/driver.rs"]
+mod driver;
+
 /// Inputs for starting the continuous event-driven `molten node serve` daemon.
 pub struct ContinuousServeInput<'a> {
     pub state_root: &'a std::path::Path,
@@ -62,13 +65,13 @@ pub async fn serve_control_live_continuous_with_root<F>(
 where
     F: std::future::Future<Output = ()>,
 {
-    let stop_marker = validate_continuous_start(
-        state_root,
-        input.topic,
-        input.liveness_interval_ms,
-        input.max_requests_per_tick,
-        input.stop_marker,
-    )?;
+    let params = driver::ContinuousStartParams {
+        topic: input.topic,
+        liveness_interval_ms: input.liveness_interval_ms,
+        max_requests_per_tick: input.max_requests_per_tick,
+        stop_marker: input.stop_marker,
+    };
+    let _stop_marker = driver::validate_continuous_start(state_root, &params)?;
     let supervisor_policy = input
         .supervisor_policy_value
         .map(|value| {
@@ -77,7 +80,7 @@ where
         .transpose()?;
     let startup = super::super::store::leases::current_startup_receipt(state_root)?;
 
-    let lock_input = lock_bridge_input(&input);
+    let lock_input = driver::lock_bridge_input(&input);
     let existing_lock = super::super::ops::restarts::handle_existing_service_lock(
         state_root,
         &lock_input,
@@ -86,7 +89,7 @@ where
         Vec::new(),
     )?;
     if let Some(denied) = existing_lock.denied {
-        return Ok(denied_continuous_outcome(denied.decision, denied.service_lock_ref));
+        return Ok(driver::denied_continuous_outcome(denied.decision, denied.service_lock_ref));
     }
 
     let router = super::super::listen::mux::ContinuousDaemonRouter::bind_with_root(
@@ -95,10 +98,11 @@ where
         input.router_config,
     )
     .await?;
-    let bound_endpoint_id = router.bound_endpoint_id().to_owned();
-    let mounted_alpns = router.mounted_alpns().to_vec();
-    let is_gossip_suppressed = router.gossip_plaintext_peer_data_suppressed();
-
+    let snapshot = driver::RouterSnapshot {
+        bound_endpoint_id: router.bound_endpoint_id().to_owned(),
+        mounted_alpns: router.mounted_alpns().to_vec(),
+        is_gossip_suppressed: router.gossip_plaintext_peer_data_suppressed(),
+    };
     let start = super::super::ops::restarts::start_service_run(
         state_root,
         &lock_input,
@@ -107,41 +111,9 @@ where
         existing_lock.supervisor_receipt_refs,
     )?;
 
-    let mut state = ContinuousLoopState::default();
-    let interval = std::time::Duration::from_millis(input.liveness_interval_ms);
-    tokio::pin!(shutdown);
-
-    loop {
-        if stop_marker_exists(state_root, stop_marker.as_ref())? {
-            state.has_stopped = true;
-            state.diagnostics.push(super::super::ops::ticking::STOP_MARKER_OBSERVED.to_owned());
-            break;
-        }
-        if run_continuous_turn(state_root, input.topic, input.max_requests_per_tick, &mut state)? {
-            break;
-        }
-        tokio::select! {
-            biased;
-            () = &mut shutdown => {
-                state.has_stopped = true;
-                break;
-            }
-            () = work_notify.notified() => {}
-            () = tokio::time::sleep(interval) => {}
-        }
-    }
-
+    let state = driver::run_event_loop(state_root, &params, &work_notify, shutdown).await?;
     router.shutdown().await?;
-    finish_continuous_run(
-        state_root,
-        start.service_lock_ref,
-        RouterSnapshot {
-            bound_endpoint_id,
-            mounted_alpns,
-            is_gossip_suppressed,
-        },
-        state,
-    )
+    driver::finish_continuous_run(state_root, start.service_lock_ref, snapshot, state)
 }
 
 #[cfg(test)]
@@ -160,13 +132,13 @@ pub(in super::super) fn serve_continuous_with_wait(
     config: &PacedLoopConfig<'_>,
     wait: &dyn super::super::ops::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<ContinuousServeOutcome> {
-    let stop_marker_path = validate_continuous_start(
-        state_root,
-        config.topic,
-        config.liveness_interval_ms,
-        config.max_requests_per_tick,
-        config.stop_marker,
-    )?;
+    let params = driver::ContinuousStartParams {
+        topic: config.topic,
+        liveness_interval_ms: config.liveness_interval_ms,
+        max_requests_per_tick: config.max_requests_per_tick,
+        stop_marker: config.stop_marker,
+    };
+    let stop_marker_path = driver::validate_continuous_start(state_root, &params)?;
     let startup = super::super::store::leases::current_startup_receipt(state_root)?;
     let lock_input = super::super::vocabulary::requests::ControlServeInput {
         state_root: std::path::Path::new("continuous"),
@@ -179,198 +151,27 @@ pub(in super::super) fn serve_continuous_with_wait(
     };
     let start = super::super::ops::restarts::start_service_run(state_root, &lock_input, &startup, None, Vec::new())?;
 
-    let mut state = ContinuousLoopState::default();
+    let mut state = driver::ContinuousLoopState::default();
     loop {
-        if config.stop_marker.is_some() && stop_marker_exists(state_root, stop_marker_path.as_ref())? {
+        if config.stop_marker.is_some() && driver::stop_marker_exists(state_root, stop_marker_path.as_ref())? {
             state.has_stopped = true;
             state.diagnostics.push(super::super::ops::ticking::STOP_MARKER_OBSERVED.to_owned());
             break;
         }
-        if run_continuous_turn(state_root, config.topic, config.max_requests_per_tick, &mut state)? {
+        if driver::run_continuous_turn(state_root, config.topic, config.max_requests_per_tick, &mut state)? {
             break;
         }
         wait.sleep_ms(config.liveness_interval_ms);
     }
 
-    finish_continuous_run(
+    driver::finish_continuous_run(
         state_root,
         start.service_lock_ref,
-        RouterSnapshot {
+        driver::RouterSnapshot {
             bound_endpoint_id: String::new(),
             mounted_alpns: Vec::new(),
             is_gossip_suppressed: true,
         },
         state,
     )
-}
-
-struct RouterSnapshot {
-    bound_endpoint_id: String,
-    mounted_alpns: Vec<Vec<u8>>,
-    is_gossip_suppressed: bool,
-}
-
-#[derive(Default)]
-struct ContinuousLoopState {
-    liveness_cycles: u64,
-    active_work_turns: u64,
-    idle_cycles: u64,
-    ingress_receipt_refs: Vec<String>,
-    processed_request_refs: Vec<String>,
-    undelivered_ingress_refs: Vec<String>,
-    has_stopped: bool,
-    diagnostics: Vec<String>,
-}
-
-fn validate_continuous_start(
-    state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    liveness_interval_ms: u64,
-    max_requests_per_tick: u64,
-    stop_marker: Option<&str>,
-) -> crate::failures::Result<Option<crate::node_state::RelativePath>> {
-    super::super::records::guards::validate_service_tick_interval(liveness_interval_ms)?;
-    let marker = stop_marker.map(crate::node_state::RelativePath::parse).transpose()?;
-    super::super::store::storage::validate_node_id(topic)?;
-    super::super::store::storage::ensure_state_layout(state_root)?;
-    super::super::records::guards::validate_loop_request_limit(max_requests_per_tick)?;
-    super::super::store::leases::require_active_lock(state_root)?;
-    Ok(marker)
-}
-
-fn finish_continuous_run(
-    state_root: &crate::node_state::DirectoryRoot,
-    service_lock_ref: String,
-    router: RouterSnapshot,
-    state: ContinuousLoopState,
-) -> crate::failures::Result<ContinuousServeOutcome> {
-    super::super::ops::draining::remove_service_lock(state_root, &service_lock_ref)?;
-    let is_denied = state
-        .diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic != super::super::ops::ticking::STOP_MARKER_OBSERVED);
-    Ok(ContinuousServeOutcome {
-        decision: if is_denied { "deny" } else { "pass" }.to_owned(),
-        service_lock_ref: Some(service_lock_ref),
-        bound_endpoint_id: router.bound_endpoint_id,
-        mounted_alpns: router.mounted_alpns,
-        gossip_plaintext_peer_data_suppressed: router.is_gossip_suppressed,
-        liveness_cycles: state.liveness_cycles,
-        active_work_turns: state.active_work_turns,
-        idle_cycles: state.idle_cycles,
-        ingress_receipt_refs: state.ingress_receipt_refs,
-        processed_request_refs: state.processed_request_refs,
-        has_stopped: state.has_stopped,
-        diagnostics: state.diagnostics,
-    })
-}
-
-fn denied_continuous_outcome(decision: String, service_lock_ref: Option<String>) -> ContinuousServeOutcome {
-    ContinuousServeOutcome {
-        decision,
-        service_lock_ref,
-        diagnostics: vec!["node continuous service runner already active".to_owned()],
-        ..ContinuousServeOutcome::default()
-    }
-}
-
-/// Runs one event-driven cycle: performs ZERO disk writes when idle, and drains pending ingress
-/// and control requests only when actual work is present. Returns `true` when the loop should stop.
-fn run_continuous_turn(
-    state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    max_requests_per_tick: u64,
-    state: &mut ContinuousLoopState,
-) -> crate::failures::Result<bool> {
-    state.liveness_cycles = state.liveness_cycles.saturating_add(1);
-    let lock_path = crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?;
-    if !state_root.try_exists(&lock_path)? {
-        state.has_stopped = true;
-        return Ok(true);
-    }
-    if !super::super::ops::ticking::has_pending_service_work(state_root, topic, &state.undelivered_ingress_refs)? {
-        state.idle_cycles = state.idle_cycles.saturating_add(1);
-        return Ok(false);
-    }
-    state.active_work_turns = state.active_work_turns.saturating_add(1);
-    drain_pending_ingress(state_root, topic, state)?;
-    let loop_run = super::super::lifecycle::submission::run_control_loop_with_root(state_root, max_requests_per_tick)?;
-    state.processed_request_refs.extend(loop_run.processed_request_refs);
-    if loop_run.is_denied {
-        state
-            .diagnostics
-            .push(format!("node continuous service loop denied receipt={}", loop_run.loop_receipt_ref));
-        return Ok(true);
-    }
-    if loop_run.has_stopped {
-        state.has_stopped = true;
-        return Ok(true);
-    }
-    Ok(false)
-}
-
-fn drain_pending_ingress(
-    state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    state: &mut ContinuousLoopState,
-) -> crate::failures::Result<()> {
-    let topic_scope = state_root.control_ingress()?.open_subdir(&crate::node_state::RelativePath::parse(topic)?)?;
-    let entries = topic_scope.list_entries()?;
-    let mut undelivered = Vec::with_capacity(entries.len());
-    for entry in entries {
-        if entry.kind != crate::node_state::EntryKind::RegularFile {
-            continue;
-        }
-        let bytes = topic_scope.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let envelope = super::super::checks::delivery::parse_control_ingress_envelope(
-            &super::super::store::storage::decode_preserves(&entry.name, bytes)?,
-        )?;
-        if state_root
-            .try_exists(&super::super::store::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?)?
-        {
-            continue;
-        }
-        match super::super::checks::delivery::deliver_control_ingress_with_root(
-            state_root,
-            topic,
-            &envelope.envelope_ref,
-            None,
-        ) {
-            Ok(delivered) => state.ingress_receipt_refs.push(delivered.ingress_receipt_ref),
-            Err(error) => {
-                if !state.undelivered_ingress_refs.contains(&envelope.envelope_ref) {
-                    state
-                        .diagnostics
-                        .push(format!("node continuous ingress delivery {} failed: {error}", envelope.envelope_ref));
-                }
-                undelivered.push(envelope.envelope_ref);
-            }
-        }
-    }
-    state.undelivered_ingress_refs = undelivered;
-    Ok(())
-}
-
-fn stop_marker_exists(
-    state_root: &crate::node_state::DirectoryRoot,
-    stop_marker: Option<&crate::node_state::RelativePath>,
-) -> crate::failures::Result<bool> {
-    match stop_marker {
-        Some(path) => state_root.try_exists(path),
-        None => Ok(false),
-    }
-}
-
-fn lock_bridge_input<'a>(
-    input: &ContinuousServeInput<'a>,
-) -> super::super::vocabulary::requests::ControlServeInput<'a> {
-    super::super::vocabulary::requests::ControlServeInput {
-        state_root: input.state_root,
-        topic: input.topic,
-        max_ticks: 1,
-        tick_interval_ms: input.liveness_interval_ms,
-        max_requests_per_tick: input.max_requests_per_tick,
-        supervisor_policy_value: input.supervisor_policy_value,
-        stop_marker: input.stop_marker,
-    }
 }

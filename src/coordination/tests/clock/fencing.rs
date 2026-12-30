@@ -1,77 +1,5 @@
 use super::super::*;
-
-/// Moves coordination time the only way it moves: the shell installs a later reading of its clock.
-pub(in super::super) fn set_clock(runtime: &mut CoordinationRuntime, ticks: u64) {
-    runtime.install_clock_for_test(CoordinationClock::fixture(ticks));
-}
-
-/// Moves time on an explicit basis, for runtimes that went through a clock basis transition.
-pub(in super::super) fn set_clock_on(runtime: &mut CoordinationRuntime, time_basis_ref: &str, ticks: u64) {
-    runtime.install_clock_for_test(CoordinationClock::fixture_on_basis(time_basis_ref, ticks).expect("fixture clock"));
-}
-
-/// A clock port whose reads fail, as a live adapter does when its capability is unavailable.
-#[derive(Debug)]
-pub(in super::super) struct FailingClockAdapter;
-
-impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
-    fn profile_ref(&self) -> &str {
-        "failing-clock"
-    }
-
-    fn timer_domain(&self) -> crate::fabric_time::TimeDomain {
-        crate::fabric_time::TimeDomain::Monotonic
-    }
-
-    fn now_ticks(&mut self) -> crate::fabric::FabricPortResult<u64> {
-        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
-    }
-
-    fn await_ticks(&mut self, _target_ticks: u64) -> crate::fabric::FabricPortResult<u64> {
-        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
-    }
-}
-
-/// Commits `count` unrelated registry updates, the hostile stream a non-holder can produce.
-pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence: u64, count: u64) {
-    let endpoint = record("endpoint", vec![
-        string(fixture_ref("clock-endpoint")),
-        string(fixture_ref("clock-evidence")),
-    ]);
-    for sequence in first_sequence..first_sequence + count {
-        apply_generated_request(
-            runtime,
-            &request(SERVICE_REGISTRY, OP_REGISTER, "svc:clock", "hostile", sequence, Some(endpoint.clone())),
-            COORDINATION_DECISION_PASS,
-        );
-    }
-}
-
-pub(in super::super) fn token_payload(token: u64) -> PackedValue {
-    record("token", vec![u64_value(token)])
-}
-
-pub(in super::super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
-    result
-        .evidence_values
-        .iter()
-        .find(|value| artifact_kind(value) == "coordination-commit-intent")
-        .expect("commit intent evidence")
-}
-
-pub(in super::super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
-    let (auth, resources, _policies) = refs();
-    crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
-        runtime: &runtime.raft,
-        read_consistency_mode: READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
-        namespace: coordination_namespace(service),
-        name: key.to_string(),
-        authority_refs: auth,
-        resource_refs: resources,
-    })
-    .expect("registry read")
-    .target_ref
-}
+pub(in super::super) use super::helpers::*;
 
 #[test]
 fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref() {
@@ -104,12 +32,31 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
     .expect("pending token");
     assert_ne!(committed.token_ref, pending.token_ref);
 
-    // The control plane commits a token-free intent; the committed state adds the commit-bound entry.
-    let intent = commit_intent(&lock);
+    assert_commit_intent_rebinds_cleanly(&runtime, &lock, token, committed.lease_expires_at);
+
+    let election = apply_generated_request(
+        &mut runtime,
+        &request(SERVICE_ELECTION, OP_ELECT, "election:parity", "leader", 2, None),
+        COORDINATION_DECISION_PASS,
+    );
+    let election_token = election.token.as_ref().expect("election token");
+    let leader = runtime.state.elections.get("election:parity").expect("committed election");
+    assert_eq!(leader.token_ref, election_token.token_ref);
+    assert_eq!(Some(&election_token.commit_receipt_ref), election.raft_commit_ref.as_ref());
+    assert!(election_token.token > token.token);
+}
+
+fn assert_commit_intent_rebinds_cleanly(
+    runtime: &CoordinationRuntime,
+    lock: &CoordinationApplyResult,
+    token: &FencingToken,
+    lease_expires_at: u64,
+) {
+    let intent = commit_intent(lock);
     let intent_text = to_text(intent).expect("intent text");
     assert!(!intent_text.contains(&token.token_ref));
     assert_eq!(
-        registry_target_ref(&runtime, SERVICE_LOCK, "resource:parity"),
+        registry_target_ref(runtime, SERVICE_LOCK, "resource:parity"),
         Some(canonical_hash(intent).expect("intent ref"))
     );
     let mut rebuilt = runtime.state.clone();
@@ -120,7 +67,7 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
         owner: "holder".to_string(),
         token: token.token,
         lease_epoch: token.lease_epoch,
-        lease_expires_at: committed.lease_expires_at,
+        lease_expires_at,
     };
     let recomputed_intent = coordination_commit_intent_value(CommitIntentValueInput {
         request_ref: &lock.request.request_ref,
@@ -140,17 +87,6 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
             .to_string()
             .contains("would displace a current holder")
     );
-
-    let election = apply_generated_request(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, "election:parity", "leader", 2, None),
-        COORDINATION_DECISION_PASS,
-    );
-    let election_token = election.token.as_ref().expect("election token");
-    let leader = runtime.state.elections.get("election:parity").expect("committed election");
-    assert_eq!(leader.token_ref, election_token.token_ref);
-    assert_eq!(Some(&election_token.commit_receipt_ref), election.raft_commit_ref.as_ref());
-    assert!(election_token.token > token.token);
 }
 
 #[test]
@@ -221,38 +157,7 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
     assert_eq!(runtime.state.time_ticks, 100);
     assert_eq!(runtime.state.locks.get(key).expect("lock").lease_expires_at, 150);
 
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 2, None),
-        "already held by crashed",
-    );
-    apply_generated_denial(&mut runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 3, None), "is unexpired");
-    // A request cannot present time to expire the live lease early.
-    for (sequence, presented) in [(4, 150), (5, u64::MAX)] {
-        apply_generated_denial(
-            &mut runtime,
-            &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", sequence, Some(presented_time(presented))),
-            "takes no payload",
-        );
-    }
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:free", "successor", 6, None),
-        "not held",
-    );
-
-    // A hostile stream of committed unrelated mutations does not age the lease.
-    commit_unrelated(&mut runtime, 1_000, 200);
-    assert_eq!(runtime.state.time_ticks, 100);
-    apply_generated_denial(&mut runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 7, None), "is unexpired");
-    set_clock(&mut runtime, 149);
-    commit_unrelated(&mut runtime, 2_000, 50);
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 8, None),
-        "coordination clock reads 149",
-    );
-    assert!(runtime.state.locks.contains_key(key));
+    assert_live_lock_rejects_early_expiry(&mut runtime, key);
 
     // The crashed holder stays idle; only the clock passing its expiry makes the lease expirable.
     set_clock(&mut runtime, 150);
@@ -290,4 +195,38 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
         &request(SERVICE_LOCK, OP_RELEASE, key, "crashed", 13, Some(token_payload(first_token))),
         "stale fencing token",
     );
+}
+
+fn assert_live_lock_rejects_early_expiry(runtime: &mut CoordinationRuntime, key: &str) {
+    apply_generated_denial(
+        runtime,
+        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 2, None),
+        "already held by crashed",
+    );
+    apply_generated_denial(runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 3, None), "is unexpired");
+    for (sequence, presented) in [(4, 150), (5, u64::MAX)] {
+        apply_generated_denial(
+            runtime,
+            &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", sequence, Some(presented_time(presented))),
+            "takes no payload",
+        );
+    }
+    apply_generated_denial(
+        runtime,
+        &request(SERVICE_LOCK, OP_EXPIRE, "resource:free", "successor", 6, None),
+        "not held",
+    );
+
+    // A hostile stream of committed unrelated mutations does not age the lease.
+    commit_unrelated(runtime, 1_000, 200);
+    assert_eq!(runtime.state.time_ticks, 100);
+    apply_generated_denial(runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 7, None), "is unexpired");
+    set_clock(runtime, 149);
+    commit_unrelated(runtime, 2_000, 50);
+    apply_generated_denial(
+        runtime,
+        &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 8, None),
+        "coordination clock reads 149",
+    );
+    assert!(runtime.state.locks.contains_key(key));
 }

@@ -3,6 +3,13 @@
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
+#[path = "admission/compat.rs"]
+mod compat;
+#[path = "admission/receipts.rs"]
+mod receipts;
+
+pub(in super::super) use compat::*;
+
 use super::types::MantleFs;
 
 /// Compile-time TCB trust anchor table for canonical `kamacite-preserves-packed-canonical-v2`
@@ -124,17 +131,10 @@ pub fn seal_mantle_trust_paths(
     )
 }
 
-fn looks_like_json_object(bytes: &[u8]) -> bool {
-    bytes.iter().find(|byte| !byte.is_ascii_whitespace()) == Some(&b'{')
-}
-
 /// Admits a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust` envelope
 /// strictly through `noble-admit-core` + `&PinnedTrustRootSet` (`Ed25519TrustSignatureVerifier`),
 /// then measures the executing/selected binary and verifies every pinned `.npkg v3` bundle inside
 /// `fleet_tcb_ca_dir`.
-///
-/// Security invariant: NEVER trusts a public key deserialized from the envelope; cryptographic
-/// verification executes strictly against the externally pinned `&PinnedTrustRootSet`.
 pub fn admit_v2_envelope(
     envelope_bytes: &[u8],
     measurement: super::super::Measurement,
@@ -186,7 +186,7 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
         return Err(super::super::invalid("mantle source trust v2 fleet-tcb-pins.json BLAKE3 digest mismatch"));
     }
     let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
-    build_accepted_evidence_v2(envelope_bytes, &admitted, &executing_ref, &verified_ca)
+    receipts::build_accepted_evidence_v2(envelope_bytes, &admitted, &executing_ref, &verified_ca)
 }
 
 pub(in super::super) struct V2FallbackContext<'a> {
@@ -198,12 +198,7 @@ pub(in super::super) struct V2FallbackContext<'a> {
 
 /// Attempts daemon startup admission against canonical `source-gate-trust.v2.preserves` verified
 /// through `noble-admit-core` + `&PinnedTrustRootSet`, falling back to generation-keyed
-/// `source-gate-trust.<molten_b3_prefix16>.v2.preserves` when `current_bin_hash` is known (e.g.
-/// `$PREV_GEN` rollback).
-///
-/// Legacy `.json` rollback compatibility is executed ONLY when `legacy_rollback_keys` is
-/// explicitly `Some(...)`; when `None`, legacy `.json` is NEVER consulted and admission fails
-/// closed.
+/// `source-gate-trust.<molten_b3_prefix16>.v2.preserves` when `current_bin_hash` is known.
 pub(in super::super) fn admit_root_v2_with_generation_fallback(
     root: &crate::node_state::DirectoryRoot,
     context: &V2FallbackContext<'_>,
@@ -231,7 +226,7 @@ pub(in super::super) fn admit_root_v2_with_generation_fallback(
     }
 
     if let Some(trusted_legacy_keys) = context.legacy_rollback_keys {
-        return admit_root_legacy_json_with_generation_fallback(
+        return compat::admit_root_legacy_json_with_generation_fallback(
             root,
             context.current_bin_hash,
             context.measurement,
@@ -249,279 +244,6 @@ pub(in super::super) fn admit_root_v2_with_generation_fallback(
     }
 }
 
-pub(in super::super) fn admit_measured(
-    trust_bytes: &[u8],
-    measurement: super::super::Measurement,
-) -> crate::failures::Result<super::super::Accepted> {
-    if !looks_like_json_object(trust_bytes) {
-        let compiled_roots = load_compiled_pinned_trust_root_set()?;
-        return admit_v2_envelope(trust_bytes, measurement, &compiled_roots);
-    }
-    let _parsed = parse_and_validate_mantle_trust(trust_bytes)?;
-    let trusted_pubkeys = super::signers::load_operator_trusted_ed25519_public_keys()?;
-    admit_measured_with_fs(trust_bytes, measurement, &trusted_pubkeys, &super::types::LiveMantleFs)
-}
-
-/// Attempts admission against `source-gate-trust.v2.preserves` (when compiled TCB anchors are
-/// present) or legacy `source-gate-trust.json` for `$PREV_GEN` rollback compatibility, falling
-/// back to the companion generation-keyed seal when `current_bin_hash` is known.
-pub(in super::super) fn admit_root_with_generation_fallback(
-    root: &crate::node_state::DirectoryRoot,
-    current_bin_hash: Option<blake3::Hash>,
-    measurement: super::super::Measurement,
-    trusted_ed25519_public_keys: &[String],
-    fs: &dyn MantleFs,
-) -> crate::failures::Result<super::super::Accepted> {
-    if !COMPILED_TCB_TRUST_ANCHORS.is_empty() {
-        let compiled_roots = load_compiled_pinned_trust_root_set()?;
-        return admit_root_v2_with_generation_fallback(
-            root,
-            &V2FallbackContext {
-                current_bin_hash,
-                measurement,
-                pinned_roots: &compiled_roots,
-                legacy_rollback_keys: Some(trusted_ed25519_public_keys),
-            },
-            fs,
-        );
-    }
-    admit_root_legacy_json_with_generation_fallback(
-        root,
-        current_bin_hash,
-        measurement,
-        trusted_ed25519_public_keys,
-        fs,
-    )
-}
-
-fn admit_root_legacy_json_with_generation_fallback(
-    root: &crate::node_state::DirectoryRoot,
-    current_bin_hash: Option<blake3::Hash>,
-    measurement: super::super::Measurement,
-    trusted_ed25519_public_keys: &[String],
-    fs: &dyn MantleFs,
-) -> crate::failures::Result<super::super::Accepted> {
-    let default_path = crate::node_state::RelativePath::parse(super::types::SOURCE_GATE_TRUST_FILE)?;
-    let primary_err = if root.try_exists(&default_path)? {
-        let primary_bytes = root.read(&default_path, super::types::SOURCE_GATE_TRUST_MAX_BYTES)?;
-        match admit_measured_with_fs(&primary_bytes, measurement, trusted_ed25519_public_keys, fs) {
-            Ok(accepted) => return Ok(accepted),
-            Err(err) => Some(err),
-        }
-    } else {
-        None
-    };
-
-    if let Some(bin_hash) = current_bin_hash {
-        let gen_file = generation_keyed_trust_filename(bin_hash);
-        let gen_path = crate::node_state::RelativePath::parse(&gen_file)?;
-        if root.try_exists(&gen_path)? {
-            let gen_bytes = root.read(&gen_path, super::types::SOURCE_GATE_TRUST_MAX_BYTES)?;
-            return admit_measured_with_fs(&gen_bytes, measurement, trusted_ed25519_public_keys, fs);
-        }
-    }
-
-    match primary_err {
-        Some(err) => Err(err),
-        None => Err(super::super::invalid(format!(
-            "missing {} and no matching generation-keyed source-gate-trust.<prefix16>.json found",
-            super::types::SOURCE_GATE_TRUST_FILE
-        ))),
-    }
-}
-
-pub(in super::super) fn admit_measured_with_fs(
-    trust_bytes: &[u8],
-    measurement: super::super::Measurement,
-    trusted_ed25519_public_keys: &[String],
-    fs: &dyn MantleFs,
-) -> crate::failures::Result<super::super::Accepted> {
-    let parsed = parse_and_validate_mantle_trust(trust_bytes)?;
-    let allowlist = super::signers::PinnedEd25519Allowlist::from_hex_keys(trusted_ed25519_public_keys)?;
-    let pinned_verifying_key = allowlist.lookup(&parsed.trust.ed25519_public_key)?;
-    let message = super::signers::canonical_signing_message(
-        &parsed.trust.host,
-        &parsed.trust.molten_bin_path,
-        &parsed.trust.molten_bin_blake3,
-        &parsed.trust.fleet_tcb_ca_dir,
-        &parsed.trust.fleet_tcb_pins_blake3,
-    );
-    pinned_verifying_key
-        .verify_strict(message.as_bytes(), &parsed.signature)
-        .map_err(|_| super::super::invalid("mantle source trust Ed25519 signature verification failed"))?;
-
-    let actual_bin_hash = match measurement {
-        super::super::Measurement::CurrentProcess => super::super::measure::executing_hash()?,
-        super::super::Measurement::SelectedOutput => {
-            fs.measure_selected_binary(std::path::Path::new(&parsed.trust.molten_bin_path))?
-        }
-    };
-    if actual_bin_hash != parsed.expected_bin_hash {
-        return Err(super::super::invalid("mantle source trust binary BLAKE3 digest mismatch"));
-    }
-    let executing_ref = crate::codec::content_ref_from_blake3_hash(actual_bin_hash);
-
-    let ca_dir = fs.open_ca_dir(std::path::Path::new(&parsed.trust.fleet_tcb_ca_dir))?;
-    let pins_bytes = super::super::measure::read_regular_nofollow(
-        &ca_dir,
-        super::types::FLEET_TCB_PINS_FILE,
-        super::types::FLEET_TCB_PINS_MAX_BYTES,
-    )?;
-    let actual_pins_hash = blake3::hash(&pins_bytes);
-    if actual_pins_hash != parsed.expected_pins_hash {
-        return Err(super::super::invalid("mantle source trust fleet-tcb-pins.json BLAKE3 digest mismatch"));
-    }
-    let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
-    build_accepted_evidence(trust_bytes, &parsed.trust, &executing_ref, &verified_ca)
-}
-
-fn parse_and_validate_mantle_trust(trust_bytes: &[u8]) -> crate::failures::Result<super::types::ParsedMantleTrust> {
-    let trust: super::types::MantleTrust = serde_json::from_slice(trust_bytes)
-        .map_err(|error| super::super::invalid(format!("mantle source trust parse failed: {error}")))?;
-    if trust.schema != super::types::MANTLE_TRUST_SCHEMA {
-        return Err(super::super::invalid("unsupported mantle source trust schema"));
-    }
-    super::verify::validate_host(&trust.host)?;
-    super::verify::validate_store_path(&trust.molten_bin_path, "molten_bin_path")?;
-    super::verify::validate_store_path(&trust.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
-
-    let expected_bin_bytes = super::verify::decode_lower_hex::<32>(&trust.molten_bin_blake3, "molten_bin_blake3")?;
-    let expected_pins_bytes =
-        super::verify::decode_lower_hex::<32>(&trust.fleet_tcb_pins_blake3, "fleet_tcb_pins_blake3")?;
-    let _parsed_key = super::verify::decode_ed25519_verifying_key(&trust.ed25519_public_key, "ed25519_public_key")?;
-    let signature_bytes = super::verify::decode_lower_hex::<64>(&trust.signature_hex, "signature_hex")?;
-
-    Ok(super::types::ParsedMantleTrust {
-        trust,
-        expected_bin_hash: blake3::Hash::from_bytes(expected_bin_bytes),
-        expected_pins_hash: blake3::Hash::from_bytes(expected_pins_bytes),
-        signature: ed25519_dalek::Signature::from_bytes(&signature_bytes),
-    })
-}
-
-fn build_accepted_evidence(
-    trust_bytes: &[u8],
-    trust: &super::types::MantleTrust,
-    executing_ref: &str,
-    verified_ca: &super::types::VerifiedFleetTcbCaDir,
-) -> crate::failures::Result<super::super::Accepted> {
-    let pins_ref = crate::codec::content_ref_from_blake3_hash(verified_ca.pins_hash);
-    let binding_ref = crate::codec::content_ref_from_bytes(trust_bytes);
-    let mut bundle_records = Vec::with_capacity(verified_ca.verified_bundles.len());
-    for bundle in &verified_ca.verified_bundles {
-        let nld1_count_u64 =
-            u64::try_from(bundle.nld1_entry_count).map_err(|_| super::super::invalid("npkg nld1 count overflow"))?;
-        bundle_records.push(crate::codec::record("fleet-tcb-npkg-v3-bundle", vec![
-            crate::codec::string(&bundle.filename),
-            crate::codec::string(&bundle.blake3_ref),
-            crate::codec::u64_value(bundle.size_bytes),
-            crate::codec::u64_value(nld1_count_u64),
-        ]));
-    }
-    let non_claims_record = crate::codec::record("mantle-source-gate-non-claims-v1", vec![
-        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(
-            verified_ca.non_claims.nld1_cic_replayed,
-        )]),
-        crate::codec::record("lms_signature_verified", vec![crate::codec::bool_value(
-            verified_ca.non_claims.lms_signature_verified,
-        )]),
-    ]);
-    let gate_value = crate::codec::record("node-mantle-source-gate-v2", vec![
-        crate::codec::string(super::types::MANTLE_TRUST_SCHEMA),
-        crate::codec::string(super::types::MANTLE_PRODUCER_PROFILE),
-        crate::codec::string(&trust.host),
-        crate::codec::string(&trust.molten_bin_path),
-        crate::codec::string(executing_ref),
-        crate::codec::string(&trust.fleet_tcb_ca_dir),
-        crate::codec::string(&pins_ref),
-        crate::codec::string(&trust.ed25519_public_key),
-        crate::codec::sequence(bundle_records),
-        non_claims_record,
-    ]);
-    let gate_ref = crate::codec::canonical_hash(&gate_value)?;
-    let validation_value = crate::codec::record("node-source-binding-validation-v2", vec![
-        crate::codec::string(super::types::MANTLE_TRUST_SCHEMA),
-        crate::codec::string(super::types::MANTLE_PRODUCER_PROFILE),
-        crate::codec::string(&binding_ref),
-        crate::codec::string(executing_ref),
-        crate::codec::string(&gate_ref),
-        crate::codec::string(&pins_ref),
-    ]);
-    let validation_ref = crate::codec::canonical_hash(&validation_value)?;
-    Ok(super::super::Accepted {
-        binding_ref,
-        gate_ref,
-        gate_value,
-        validation_ref,
-        validation_value,
-    })
-}
-
-fn build_accepted_evidence_v2(
-    envelope_bytes: &[u8],
-    admitted: &molten_authority_shell::noble_admit::AdmittedSourceGateTrust,
-    executing_ref: &str,
-    verified_ca: &super::types::VerifiedFleetTcbCaDir,
-) -> crate::failures::Result<super::super::Accepted> {
-    let pins_ref = crate::codec::content_ref_from_blake3_hash(verified_ca.pins_hash);
-    let binding_ref = crate::codec::content_ref_from_bytes(envelope_bytes);
-    let mut bundle_records = Vec::with_capacity(verified_ca.verified_bundles.len());
-    for bundle in &verified_ca.verified_bundles {
-        let nld1_count_u64 =
-            u64::try_from(bundle.nld1_entry_count).map_err(|_| super::super::invalid("npkg nld1 count overflow"))?;
-        bundle_records.push(crate::codec::record("fleet-tcb-npkg-v3-bundle", vec![
-            crate::codec::string(&bundle.filename),
-            crate::codec::string(&bundle.blake3_ref),
-            crate::codec::u64_value(bundle.size_bytes),
-            crate::codec::u64_value(nld1_count_u64),
-        ]));
-    }
-    let non_claims_record = crate::codec::record("mantle-source-gate-non-claims-v2", vec![
-        crate::codec::record("nld1_cic_replayed", vec![crate::codec::bool_value(
-            verified_ca.non_claims.nld1_cic_replayed,
-        )]),
-        crate::codec::record("lms_signature_verified", vec![crate::codec::bool_value(
-            verified_ca.non_claims.lms_signature_verified,
-        )]),
-        crate::codec::record("asymmetric_signature_verified", vec![crate::codec::bool_value(
-            admitted.non_claims.is_asymmetric_signature_verified,
-        )]),
-        crate::codec::record("legacy_json_fallback_used", vec![crate::codec::bool_value(
-            admitted.non_claims.is_legacy_json_fallback_used,
-        )]),
-    ]);
-    let gate_value = crate::codec::record("node-mantle-source-gate-v2-preserves", vec![
-        crate::codec::string(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
-        crate::codec::string(super::types::MANTLE_PRODUCER_PROFILE),
-        crate::codec::string(&admitted.claims.host),
-        crate::codec::string(&admitted.claims.molten_bin_path),
-        crate::codec::string(executing_ref),
-        crate::codec::string(&admitted.claims.fleet_tcb_ca_dir),
-        crate::codec::string(&pins_ref),
-        crate::codec::string(admitted.root_fingerprint.as_hex()),
-        crate::codec::string(admitted.envelope_digest.as_hex()),
-        crate::codec::sequence(bundle_records),
-        non_claims_record,
-    ]);
-    let gate_ref = crate::codec::canonical_hash(&gate_value)?;
-    let validation_value = crate::codec::record("node-source-binding-validation-v2", vec![
-        crate::codec::string(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
-        crate::codec::string(super::types::MANTLE_PRODUCER_PROFILE),
-        crate::codec::string(&binding_ref),
-        crate::codec::string(executing_ref),
-        crate::codec::string(&gate_ref),
-        crate::codec::string(&pins_ref),
-    ]);
-    let validation_ref = crate::codec::canonical_hash(&validation_value)?;
-    Ok(super::super::Accepted {
-        binding_ref,
-        gate_ref,
-        gate_value,
-        validation_ref,
-        validation_value,
-    })
-}
-
 #[cfg(test)]
-#[path = "v2tests.rs"]
+#[path = "v2tests/mod.rs"]
 mod v2tests;

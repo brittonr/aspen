@@ -1,7 +1,9 @@
 pub(super) mod dispatches;
 pub(super) mod fixtures;
 pub(super) mod loopbacks;
+#[path = "services/extra/paced.rs"]
 pub(super) mod paced;
+#[path = "services/extra/profiling.rs"]
 pub(super) mod profiling;
 pub(super) mod redirects;
 #[path = "services/continuous.rs"]

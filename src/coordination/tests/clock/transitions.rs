@@ -59,30 +59,7 @@ fn resigned_or_expired_election_admits_a_successor_and_non_holder_resignation_is
 
     // A crashed leader that never resigns is stepped down once the clock passes its term; neither a
     // presented time nor unrelated commits do it.
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 8, Some(presented_time(30))),
-        "takes no payload",
-    );
-    commit_unrelated(&mut runtime, 1_000, 100);
-    set_clock(&mut runtime, 29);
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 9, None),
-        "is unexpired",
-    );
-    set_clock(&mut runtime, 30);
-    apply_generated_request(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 10, None),
-        COORDINATION_DECISION_PASS,
-    );
-    let third = apply_generated_request(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, key, "leader-c", 11, Some(lease(10))),
-        COORDINATION_DECISION_PASS,
-    );
-    assert!(third.token.expect("third token").token > successor_token.token);
+    super::helpers::assert_crashed_leader_expires_on_clock_and_admits_third(&mut runtime, key, successor_token.token);
 }
 
 #[test]

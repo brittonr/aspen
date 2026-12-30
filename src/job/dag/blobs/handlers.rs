@@ -34,22 +34,27 @@ pub struct BlobRefJobExecuteInput<'a> {
 
 /// The chunk-store receipt refs a run collects: verification, reads, and retention pins.
 #[derive(Default)]
-struct ContentReceipts {
-    verify_refs: Vec<String>,
-    fetch_refs: Vec<String>,
-    pin_refs: Vec<String>,
+pub(super) struct ContentReceipts {
+    pub(super) verify_refs: Vec<String>,
+    pub(super) fetch_refs: Vec<String>,
+    pub(super) pin_refs: Vec<String>,
 }
 
 /// What a run has recorded so far: its statuses, content receipts and diagnostics.
-struct Progress {
-    submission: super::super::BlobRefJobSubmission,
-    status_values: Vec<super::super::IoValue>,
-    receipts: ContentReceipts,
-    diagnostics: Vec<String>,
+pub(super) struct Progress {
+    pub(super) submission: super::super::BlobRefJobSubmission,
+    pub(super) status_values: Vec<super::super::IoValue>,
+    pub(super) receipts: ContentReceipts,
+    pub(super) diagnostics: Vec<String>,
 }
 
 impl Progress {
-    fn record(&mut self, state: &str, output_refs: &[String], checks: &[(&str, &str)]) -> super::super::Result<()> {
+    pub(super) fn record(
+        &mut self,
+        state: &str,
+        output_refs: &[String],
+        checks: &[(&str, &str)],
+    ) -> super::super::Result<()> {
         let value =
             molten_job_dag_core::outcomes::blob_ref_job_status_value(&self.submission, state, output_refs, checks)
                 .map_err(super::super::bridge::convert::denied)?;
@@ -64,18 +69,18 @@ struct FetchOutcome {
     is_content_verified: bool,
 }
 
-struct StoredOutput {
-    manifest_ref: String,
-    put_ref: String,
+pub(super) struct StoredOutput {
+    pub(super) manifest_ref: String,
+    pub(super) put_ref: String,
 }
 
-struct FinishInput<'a> {
-    ledger_root: Option<&'a super::super::FilePath>,
-    output: Option<StoredOutput>,
-    cleanup_refs: Vec<String>,
-    preflight: Preflight,
-    is_content_verified: bool,
-    has_preliminary_pass: bool,
+pub(super) struct FinishInput<'a> {
+    pub(super) ledger_root: Option<&'a super::super::FilePath>,
+    pub(super) output: Option<StoredOutput>,
+    pub(super) cleanup_refs: Vec<String>,
+    pub(super) preflight: Preflight,
+    pub(super) is_content_verified: bool,
+    pub(super) has_preliminary_pass: bool,
 }
 
 // r[impl molten.blob_ref_jobs.local_worker]
@@ -105,7 +110,7 @@ pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::
         None
     };
     let cleanup_refs = cleanup_content(input.chunk_root, &fetched.content_refs)?;
-    finish_run(progress, FinishInput {
+    super::settle::finish_run(progress, FinishInput {
         ledger_root: input.ledger_root,
         output,
         cleanup_refs,
@@ -237,72 +242,4 @@ fn cleanup_content(
         push_ref(&mut cleanup_refs, crate::codec::canonical_hash(&unpin.receipt_value)?, "job ref cleanup refs")?;
     }
     Ok(cleanup_refs)
-}
-
-fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::super::Result<BlobRefJobExecution> {
-    let (decision, state) = if input.has_preliminary_pass {
-        ("pass", "complete")
-    } else {
-        ("deny", "failed")
-    };
-    let output_refs = match &input.output {
-        Some(output) => std::slice::from_ref(&output.manifest_ref),
-        None => &[],
-    };
-    progress.record(state, output_refs, &[("terminal-status", "pass")])?;
-    let status_refs = progress
-        .status_values
-        .iter()
-        .map(crate::codec::canonical_hash)
-        .collect::<super::super::Result<Vec<_>>>()?;
-    let checks = molten_job_dag_core::outcomes::blob_ref_job_final_checks(
-        input.preflight,
-        input.is_content_verified,
-        input.output.is_some(),
-        !progress.receipts.pin_refs.is_empty(),
-        !input.cleanup_refs.is_empty(),
-    );
-    let receipt = molten_job_dag_core::outcomes::blob_ref_job_receipt_value(
-        molten_job_dag_core::outcomes::BlobRefReceiptValueInput {
-            decision,
-            submission: &progress.submission,
-            status_refs: &status_refs,
-            verify_refs: &progress.receipts.verify_refs,
-            fetch_refs: &progress.receipts.fetch_refs,
-            pin_refs: &progress.receipts.pin_refs,
-            cleanup_refs: &input.cleanup_refs,
-            output_manifest_ref: input.output.as_ref().map(|output| output.manifest_ref.as_str()),
-            output_put_ref: input.output.as_ref().map(|output| output.put_ref.as_str()),
-            diagnostics: &progress.diagnostics,
-            checks: &checks,
-        },
-    )
-    .map_err(super::super::bridge::convert::denied)?;
-    let receipt_value = super::super::bridge::convert::shell(receipt)?;
-    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    if let Some(ledger_root) = input.ledger_root {
-        import_artifacts(ledger_root, &progress.status_values, &receipt_value)?;
-    }
-    Ok(BlobRefJobExecution {
-        submission: progress.submission,
-        decision: decision.to_string(),
-        status_values: progress.status_values,
-        output_manifest_ref: input.output.map(|output| output.manifest_ref),
-        receipt_ref,
-        receipt_value,
-        diagnostics: progress.diagnostics,
-    })
-}
-
-/// Imports every status and then the receipt into the ledger.
-fn import_artifacts(
-    ledger_root: &super::super::FilePath,
-    statuses: &[super::super::IoValue],
-    receipt_value: &super::super::IoValue,
-) -> super::super::Result<()> {
-    for status_value in statuses {
-        crate::journal::import_artifact(ledger_root, status_value)?;
-    }
-    crate::journal::import_artifact(ledger_root, receipt_value)?;
-    Ok(())
 }

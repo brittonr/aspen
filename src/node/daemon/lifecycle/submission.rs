@@ -139,22 +139,18 @@ pub fn run_control_loop(
     run_control_loop_with_root(&root, input.max_requests)
 }
 
-pub fn run_control_loop_with_root(
-    root: &crate::node_state::DirectoryRoot,
-    maximum_requests: u64,
-) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlLoop> {
-    super::super::store::storage::ensure_state_layout(root)?;
-    let max_requests = super::super::records::guards::validate_loop_request_limit(maximum_requests)?;
-    let binding = super::super::store::leases::require_active_lock(root)?;
-    let startup = super::super::store::leases::current_startup_receipt(root)?;
-    let lock_value = super::super::store::storage::read_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
-    )?;
-    let lock_ref = crate::codec::canonical_hash(&lock_value)?;
-    let (heartbeat_receipt_ref, heartbeat_value) =
-        super::super::store::tracking::write_control_loop_heartbeat(root, &startup.receipt_ref, &lock_ref)?;
+struct ControlLoopDrain {
+    processed_request_refs: Vec<String>,
+    dispatch_receipt_refs: Vec<String>,
+    diagnostics: Vec<String>,
+    has_stopped: bool,
+}
 
+fn drain_control_loop_requests(
+    root: &crate::node_state::DirectoryRoot,
+    binding: &crate::kernel::NodeRunBinding,
+    max_requests: usize,
+) -> crate::failures::Result<ControlLoopDrain> {
     let mut processed_request_refs = Vec::with_capacity(max_requests);
     let mut dispatch_receipt_refs = Vec::with_capacity(max_requests);
     let mut diagnostics = Vec::new();
@@ -164,7 +160,7 @@ pub fn run_control_loop_with_root(
             break;
         };
         let observed = dispatch_pending_control_request(root, pending)?;
-        let lifecycle = super::super::store::tracking::classify_control_dispatch_run(root, &binding, &observed)?;
+        let lifecycle = super::super::store::tracking::classify_control_dispatch_run(root, binding, &observed)?;
         processed_request_refs.push(observed.dispatch.request_ref);
         dispatch_receipt_refs.push(observed.dispatch.control_receipt_ref);
         match lifecycle {
@@ -189,7 +185,32 @@ pub fn run_control_loop_with_root(
     {
         diagnostics.push("node control loop reached max requests with pending inbox entries".to_string());
     }
-    let is_denied = !diagnostics.is_empty();
+    Ok(ControlLoopDrain {
+        processed_request_refs,
+        dispatch_receipt_refs,
+        diagnostics,
+        has_stopped,
+    })
+}
+
+pub fn run_control_loop_with_root(
+    root: &crate::node_state::DirectoryRoot,
+    maximum_requests: u64,
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlLoop> {
+    super::super::store::storage::ensure_state_layout(root)?;
+    let max_requests = super::super::records::guards::validate_loop_request_limit(maximum_requests)?;
+    let binding = super::super::store::leases::require_active_lock(root)?;
+    let startup = super::super::store::leases::current_startup_receipt(root)?;
+    let lock_value = super::super::store::storage::read_preserves(
+        root,
+        &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
+    )?;
+    let lock_ref = crate::codec::canonical_hash(&lock_value)?;
+    let (heartbeat_receipt_ref, heartbeat_value) =
+        super::super::store::tracking::write_control_loop_heartbeat(root, &startup.receipt_ref, &lock_ref)?;
+
+    let drain = drain_control_loop_requests(root, &binding, max_requests)?;
+    let is_denied = !drain.diagnostics.is_empty();
     let decision = if is_denied { "deny" } else { "pass" };
     let loop_value = super::super::stamping::operations::loop_receipt_value(
         &super::super::stamping::operations::LoopReceiptValueInput {
@@ -197,10 +218,10 @@ pub fn run_control_loop_with_root(
             startup_receipt_ref: &startup.receipt_ref,
             heartbeat_receipt_ref: &heartbeat_receipt_ref,
             max_requests: maximum_requests,
-            processed_request_refs: &processed_request_refs,
-            dispatch_receipt_refs: &dispatch_receipt_refs,
-            has_stopped,
-            diagnostics: &diagnostics,
+            processed_request_refs: &drain.processed_request_refs,
+            dispatch_receipt_refs: &drain.dispatch_receipt_refs,
+            has_stopped: drain.has_stopped,
+            diagnostics: &drain.diagnostics,
         },
     )?;
     let loop_receipt_ref = crate::codec::canonical_hash(&loop_value)?;
@@ -215,9 +236,9 @@ pub fn run_control_loop_with_root(
         loop_receipt_value: loop_value,
         heartbeat_receipt_ref,
         heartbeat_receipt_value: heartbeat_value,
-        processed_request_refs,
-        dispatch_receipt_refs,
-        has_stopped,
+        processed_request_refs: drain.processed_request_refs,
+        dispatch_receipt_refs: drain.dispatch_receipt_refs,
+        has_stopped: drain.has_stopped,
         is_denied,
     })
 }

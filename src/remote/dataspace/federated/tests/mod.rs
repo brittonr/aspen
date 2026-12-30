@@ -5,7 +5,8 @@
 mod onlineproof;
 #[path = "harness.rs"]
 mod rig;
-#[path = "anti_entropy_and_confidentiality.rs"]
+mod stages;
+#[path = "confidentiality.rs"]
 mod syncsec;
-#[path = "sync_and_cleanup.rs"]
+#[path = "cleanup.rs"]
 mod tidy;

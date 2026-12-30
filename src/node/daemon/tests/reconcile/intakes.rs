@@ -56,44 +56,14 @@ fn import_case() -> ImportCase {
     }
 }
 
-fn assert_ticket_imports(case: &ImportCase) {
-    let import_input = super::super::super::vocabulary::offers::ControlLiveTicketImportInput {
-        state_root: &case.sender,
-        ticket_value: &case.ticket.value,
-        peer_admission_value: Some(&case.admission.value),
-        expected_node: Some("node:live-import"),
-        expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
-        expected_endpoint: Some(&case.ticket.live_endpoint_id),
-        expected_peer: Some("peer:live-import"),
-        as_of_sequence: 2,
-    };
-    let imported_ticket =
-        super::super::super::access::importing::import_control_live_ticket(&import_input).expect("import ticket");
-    assert_eq!(imported_ticket.decision, "pass");
-    assert_eq!(imported_ticket.imported_refs.len(), 2);
-    assert_eq!(
-        crate::journal::artifact_kind(&imported_ticket.receipt_value),
-        "node-control-live-ticket-import-receipt"
-    );
-    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.ticket.ticket_ref)
-        .expect("ticket imported");
-    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.admission.admission_ref)
-        .expect("admission imported");
-    assert!(super::super::super::access::issuance::parse_control_live_ticket(&imported_ticket.receipt_value).is_err());
-    assert!(
-        super::super::super::access::peering::parse_control_live_peer_admission(&imported_ticket.receipt_value)
-            .is_err()
-    );
-    assert!(
-        crate::codec::to_text(&imported_ticket.receipt_value)
-            .expect("ticket import receipt text")
-            .contains("import-receipt-is-not-authority")
-    );
-
+fn assert_ticket_import_denials(
+    case: &ImportCase,
+    import_input: &super::super::super::vocabulary::offers::ControlLiveTicketImportInput<'_>,
+) {
     let stale_ticket = super::super::super::access::importing::import_control_live_ticket(
         &super::super::super::vocabulary::offers::ControlLiveTicketImportInput {
             as_of_sequence: 8,
-            ..import_input
+            ..*import_input
         },
     )
     .expect("stale ticket import receipt");
@@ -104,7 +74,7 @@ fn assert_ticket_imports(case: &ImportCase) {
     let wrong_topic = super::super::super::access::importing::import_control_live_ticket(
         &super::super::super::vocabulary::offers::ControlLiveTicketImportInput {
             expected_topic: Some("wrong-topic"),
-            ..import_input
+            ..*import_input
         },
     )
     .expect("wrong topic ticket import receipt");
@@ -139,6 +109,42 @@ fn assert_ticket_imports(case: &ImportCase) {
     );
     assert_eq!(policy_denied.decision, "deny");
     assert!(policy_denied.diagnostics.iter().any(|value| value.contains("missing required policy")));
+}
+
+fn assert_ticket_imports(case: &ImportCase) {
+    let import_input = super::super::super::vocabulary::offers::ControlLiveTicketImportInput {
+        state_root: &case.sender,
+        ticket_value: &case.ticket.value,
+        peer_admission_value: Some(&case.admission.value),
+        expected_node: Some("node:live-import"),
+        expected_topic: Some(super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+        expected_endpoint: Some(&case.ticket.live_endpoint_id),
+        expected_peer: Some("peer:live-import"),
+        as_of_sequence: 2,
+    };
+    let imported_ticket =
+        super::super::super::access::importing::import_control_live_ticket(&import_input).expect("import ticket");
+    assert_eq!(imported_ticket.decision, "pass");
+    assert_eq!(imported_ticket.imported_refs.len(), 2);
+    assert_eq!(
+        crate::journal::artifact_kind(&imported_ticket.receipt_value),
+        "node-control-live-ticket-import-receipt"
+    );
+    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.ticket.ticket_ref)
+        .expect("ticket imported");
+    super::super::super::store::storage::read_ledger_artifact(&case.sender, &case.admission.admission_ref)
+        .expect("admission imported");
+    assert!(super::super::super::access::issuance::parse_control_live_ticket(&imported_ticket.receipt_value).is_err());
+    assert!(
+        super::super::super::access::peering::parse_control_live_peer_admission(&imported_ticket.receipt_value)
+            .is_err()
+    );
+    assert!(
+        crate::codec::to_text(&imported_ticket.receipt_value)
+            .expect("ticket import receipt text")
+            .contains("import-receipt-is-not-authority")
+    );
+    assert_ticket_import_denials(case, &import_input);
 }
 
 fn assert_grant_imports(case: &ImportCase) {

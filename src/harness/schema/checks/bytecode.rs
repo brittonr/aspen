@@ -37,14 +37,12 @@ pub(in super::super) fn validate_wasm_execution_evidence(
             input.position
         )));
     };
-    validate_wasm_execution_receipt(decl, input.step, input.position, input.actor_input, receipt)
+    validate_wasm_execution_receipt(decl, input, receipt)
 }
 
 fn validate_wasm_execution_receipt(
     actor: &super::super::model::ActorDecl,
-    step: &crate::testbed::nucleus::CoreStep,
-    position: usize,
-    actor_input: &preserves::IOValue,
+    input: &WasmExecutionEvidenceInput<'_>,
     value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
     let receipt_value = value
@@ -56,7 +54,18 @@ fn validate_wasm_execution_receipt(
             "expected <wasm-execution-receipt-v1 ...> with arity 9 or 13, got {arity}"
         )));
     }
-    let receipt = &receipt_value;
+    validate_wasm_receipt_identity(actor, input.position, &receipt_value)?;
+    validate_wasm_receipt_operation(actor, input.step, input.position, &receipt_value)?;
+    let checks_index = wasm_execution_checks_index(actor, input, &receipt_value, arity)?;
+    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt_value[checks_index])?;
+    require_wasm_execution_checks(&checks, arity)
+}
+
+fn validate_wasm_receipt_identity(
+    actor: &super::super::model::ActorDecl,
+    position: usize,
+    receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
+) -> crate::failures::Result<()> {
     let schema = super::super::model::fields::required_string(&receipt[0], "Wasm execution receipt schema")?;
     if schema != crate::codec::RUNTIME_WASM_EXECUTION_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -88,6 +97,15 @@ fn validate_wasm_execution_receipt(
             actor.id
         )));
     }
+    Ok(())
+}
+
+fn validate_wasm_receipt_operation(
+    actor: &super::super::model::ActorDecl,
+    step: &crate::testbed::nucleus::CoreStep,
+    position: usize,
+    receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
+) -> crate::failures::Result<()> {
     let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string();
     let expected_export = super::super::executors::introspect::wasm_executor_export_name(&operation);
     let export = super::super::model::fields::required_record_string(&receipt[3], "export", "Wasm execution export")?;
@@ -116,21 +134,18 @@ fn validate_wasm_execution_receipt(
             actor.id
         )));
     }
-    let checks_index = wasm_execution_checks_index(actor, position, actor_input, receipt, arity)?;
-    let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
-    require_wasm_execution_checks(&checks, arity)
+    Ok(())
 }
 
 fn wasm_execution_checks_index(
     actor: &super::super::model::ActorDecl,
-    position: usize,
-    actor_input: &preserves::IOValue,
+    input: &WasmExecutionEvidenceInput<'_>,
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
     arity: usize,
 ) -> crate::failures::Result<usize> {
     validate_wasm_execution_resources(receipt)?;
     if arity == 13 {
-        validate_wasm_abi_fields(actor, position, actor_input, receipt)?;
+        validate_wasm_abi_fields(actor, input.position, input.actor_input, receipt)?;
         Ok(12)
     } else {
         Ok(8)

@@ -3,7 +3,6 @@ pub(super) mod catalog;
 pub(super) mod codec;
 #[path = "parse.rs"]
 pub(super) mod decode;
-#[path = "fault_checks.rs"]
 pub(super) mod probes;
 #[path = "evidence.rs"]
 pub(super) mod proofs;

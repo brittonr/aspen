@@ -21,32 +21,25 @@ pub(super) fn act(
     let Some(member) = state.members.get_mut(node) else {
         return super::output(255, "", "ssh: unknown host");
     };
-    match action {
-        super::super::super::actions::Action::MainPid => super::output(0, &pid(member).to_string(), ""),
-        super::super::super::actions::Action::KillStop | super::super::super::actions::Action::Stop => {
-            member.running = false;
-            super::output(0, "", "")
+    if let super::super::super::actions::Action::Start = action {
+        if !member.running {
+            (member.running, member.pid, member.observes) = (true, next_pid, false);
+            member.rebuild_until = start_over_namespace(member, rebuild_until);
+            state.next_pid += 1;
         }
-        super::super::super::actions::Action::Vanished { pid: before } => status(!member.running && *before != 0),
-        super::super::super::actions::Action::Start => {
-            if !member.running {
-                (member.running, member.pid, member.observes) = (true, next_pid, false);
-                member.rebuild_until = start_over_namespace(member, rebuild_until);
-                state.next_pid += 1;
-            }
-            super::output(0, "", "")
-        }
-        super::super::super::actions::Action::ActivePid if member.running => {
-            super::output(0, &member.pid.to_string(), "")
-        }
-        super::super::super::actions::Action::ActivePid => super::output(3, "", "inactive"),
-        super::super::super::actions::Action::BootId => {
-            super::output(0, &format!("00000000-0000-4000-8000-{:012x}", member.boot), "")
-        }
-        super::super::super::actions::Action::Reboot => {
-            (member.running, member.rebooting_until) = (false, Some(reboot_until));
-            super::output(255, "", "Connection to host closed by remote host.")
-        }
+        return super::output(0, "", "");
+    }
+    if let Some(result) = partition_action(member, action) {
+        return result;
+    }
+    member_action(member, action, reboot_until)
+}
+
+fn partition_action(
+    member: &mut super::Member,
+    action: &super::super::super::actions::Action,
+) -> Option<super::super::super::ports::Output> {
+    let output = match action {
         super::super::super::actions::Action::PartitionApply { drops } if member.drops.is_none() => {
             member.drops = Some(drops.clone());
             super::output(0, "", "")
@@ -63,6 +56,34 @@ pub(super) fn act(
             None => super::output(1, "", "Error: No such file or directory"),
         },
         super::super::super::actions::Action::Residual => status(member.drops.is_none()),
+        _ => return None,
+    };
+    Some(output)
+}
+
+fn member_action(
+    member: &mut super::Member,
+    action: &super::super::super::actions::Action,
+    reboot_until: u64,
+) -> super::super::super::ports::Output {
+    match action {
+        super::super::super::actions::Action::MainPid => super::output(0, &pid(member).to_string(), ""),
+        super::super::super::actions::Action::KillStop | super::super::super::actions::Action::Stop => {
+            member.running = false;
+            super::output(0, "", "")
+        }
+        super::super::super::actions::Action::Vanished { pid: before } => status(!member.running && *before != 0),
+        super::super::super::actions::Action::ActivePid if member.running => {
+            super::output(0, &member.pid.to_string(), "")
+        }
+        super::super::super::actions::Action::ActivePid => super::output(3, "", "inactive"),
+        super::super::super::actions::Action::BootId => {
+            super::output(0, &format!("00000000-0000-4000-8000-{:012x}", member.boot), "")
+        }
+        super::super::super::actions::Action::Reboot => {
+            (member.running, member.rebooting_until) = (false, Some(reboot_until));
+            super::output(255, "", "Connection to host closed by remote host.")
+        }
         super::super::super::actions::Action::ReadinessAdmission
         | super::super::super::actions::Action::VerifyReadiness { .. } => {
             super::output(1, "", "dry-run: no member readiness material")
@@ -84,6 +105,11 @@ pub(super) fn act(
         super::super::super::actions::Action::VmActive => status(member.powered),
         super::super::super::actions::Action::Identify => identify(member),
         super::super::super::actions::Action::Wipe { pid, paths } => wipe(member, *pid, paths),
+        super::super::super::actions::Action::Start
+        | super::super::super::actions::Action::PartitionApply { .. }
+        | super::super::super::actions::Action::PartitionCounters
+        | super::super::super::actions::Action::PartitionHeal
+        | super::super::super::actions::Action::Residual => super::output(1, "", "handled before member_action"),
     }
 }
 

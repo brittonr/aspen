@@ -64,46 +64,37 @@ pub(in super::super) async fn publish_with_retries(
     })
 }
 
-async fn attempt_control_live_send(
-    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+fn resolve_live_sender_secret(
     state_root: Option<&crate::node_state::DirectoryRoot>,
     receiver_addr: &iroh::EndpointAddr,
-    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<std::result::Result<super::super::vocabulary::transits::ControlLiveIngressPublish, String>>
-{
-    let lookup = iroh::address_lookup::memory::MemoryLookup::new();
-    lookup.add_endpoint_info(receiver_addr.clone());
-    let sender_secret = match state_root {
-        Some(root) => {
-            let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
-                root,
-                &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
-            )?)?;
-            let own_secret = super::super::listen::endpoints::stable_live_endpoint_secret(root, &identity)?;
-            if own_secret.public() != receiver_addr.id {
-                Some(own_secret)
-            } else {
-                Some(super::super::listen::endpoints::loopback_sender_endpoint_secret(root, &identity)?)
-            }
-        }
-        None => None,
+) -> crate::failures::Result<Option<iroh::SecretKey>> {
+    let Some(root) = state_root else {
+        return Ok(None);
     };
-    let sender_endpoint =
-        match super::super::listen::endpoints::live_gossip_endpoint(&lookup, sender_secret, input.bind_addr).await {
-            Ok(endpoint) => endpoint,
-            Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
-        };
-    lookup.add_endpoint_info(sender_endpoint.addr());
-    let sender_gossip = iroh_gossip::Gossip::builder().spawn(sender_endpoint.clone());
-    let sender_router = iroh::protocol::Router::builder(sender_endpoint)
-        .accept(iroh_gossip::ALPN, sender_gossip.clone())
-        .spawn();
+    let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
+        root,
+        &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
+    )?)?;
+    let own_secret = super::super::listen::endpoints::stable_live_endpoint_secret(root, &identity)?;
+    if own_secret.public() != receiver_addr.id {
+        Ok(Some(own_secret))
+    } else {
+        Ok(Some(super::super::listen::endpoints::loopback_sender_endpoint_secret(root, &identity)?))
+    }
+}
+
+async fn publish_over_joined_topic(
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    sender_gossip: &iroh_gossip::Gossip,
+    receiver_addr: &iroh::EndpointAddr,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
+) -> std::result::Result<super::super::vocabulary::transits::ControlLiveIngressPublish, String> {
     let topic_id = super::super::listen::endpoints::control_live_topic_id(&envelope.topic);
     let join_timeout =
         std::time::Duration::from_millis(super::super::checks::tuning::effective_live_send_join_timeout_ms(input));
     let join_result =
         tokio::time::timeout(join_timeout, sender_gossip.subscribe_and_join(topic_id, vec![receiver_addr.id])).await;
-    let mut result = match join_result {
+    match join_result {
         Err(_) => Err(format!(
             "live Iroh node control send timed out joining topic {} at endpoint {}",
             envelope.topic, receiver_addr.id
@@ -133,7 +124,30 @@ async fn attempt_control_live_send(
             }
             published.map_err(|error| format!("live Iroh node control send publish failed: {error}"))
         }
-    };
+    }
+}
+
+async fn attempt_control_live_send(
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    state_root: Option<&crate::node_state::DirectoryRoot>,
+    receiver_addr: &iroh::EndpointAddr,
+    envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
+) -> crate::failures::Result<std::result::Result<super::super::vocabulary::transits::ControlLiveIngressPublish, String>>
+{
+    let lookup = iroh::address_lookup::memory::MemoryLookup::new();
+    lookup.add_endpoint_info(receiver_addr.clone());
+    let sender_secret = resolve_live_sender_secret(state_root, receiver_addr)?;
+    let sender_endpoint =
+        match super::super::listen::endpoints::live_gossip_endpoint(&lookup, sender_secret, input.bind_addr).await {
+            Ok(endpoint) => endpoint,
+            Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
+        };
+    lookup.add_endpoint_info(sender_endpoint.addr());
+    let sender_gossip = iroh_gossip::Gossip::builder().spawn(sender_endpoint.clone());
+    let sender_router = iroh::protocol::Router::builder(sender_endpoint)
+        .accept(iroh_gossip::ALPN, sender_gossip.clone())
+        .spawn();
+    let mut result = publish_over_joined_topic(input, &sender_gossip, receiver_addr, envelope).await;
     if let Err(error) = sender_router.shutdown().await {
         let diagnostic = format!("live Iroh sender router shutdown failed: {error}");
         if result.is_ok() {

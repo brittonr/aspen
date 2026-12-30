@@ -5,9 +5,12 @@
 //! bounded, and both writes and reads verify constant-time BLAKE3 digests, rejecting digest
 //! mismatches, truncated reads, path traversal, and symlink escapes fail-closed.
 
-use std::io::Read;
+#[path = "depot/access.rs"]
+mod access;
 
-use cap_fs_ext::OpenOptionsFollowExt;
+pub use self::access::iroh_hash_from_ref;
+pub use self::access::ref_from_iroh_hash;
+pub use self::access::validate_blob_ref;
 
 /// Default maximum payload size (16 MiB) for one blob in [`PersistentBlobStore`].
 pub const DEFAULT_MAX_BLOB_BYTES: usize = 16 * 1024 * 1024;
@@ -22,39 +25,6 @@ pub struct BlobPutOutcome {
     pub iroh_hash: iroh_blobs::Hash,
     pub byte_len: u64,
     pub deduplicated: bool,
-}
-
-/// Strictly validate a canonical `blake3:<64-lowercase-hex>` blob reference and decode its
-/// 32-byte digest. Rejects path traversal (`..`, `/`, `\`), NUL bytes, uppercase hex, and
-/// malformed lengths fail-closed.
-pub fn validate_blob_ref(blob_ref: &str) -> crate::failures::Result<[u8; blake3::OUT_LEN]> {
-    if blob_ref.contains('/') || blob_ref.contains('\\') || blob_ref.contains("..") || blob_ref.contains('\0') {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "blob ref contains forbidden path traversal or separator characters: {blob_ref}"
-        )));
-    }
-    let hex_str = crate::codec::content_ref_hex(blob_ref).map_err(|error| {
-        crate::failures::Failure::invalid_harness(format!("invalid canonical blob ref {blob_ref}: {error}"))
-    })?;
-    let decoded = hex::decode(hex_str).map_err(|error| {
-        crate::failures::Failure::invalid_harness(format!("invalid hex digest in blob ref {blob_ref}: {error}"))
-    })?;
-    let digest: [u8; blake3::OUT_LEN] = decoded.try_into().map_err(|_| {
-        crate::failures::Failure::invalid_harness(format!("blob ref digest must be 32 bytes: {blob_ref}"))
-    })?;
-    Ok(digest)
-}
-
-/// Convert a canonical `blake3:<hex>` reference into an [`iroh_blobs::Hash`].
-pub fn iroh_hash_from_ref(blob_ref: &str) -> crate::failures::Result<iroh_blobs::Hash> {
-    let digest = validate_blob_ref(blob_ref)?;
-    Ok(iroh_blobs::Hash::from_bytes(digest))
-}
-
-/// Format an [`iroh_blobs::Hash`] as a canonical `blake3:<64-lowercase-hex>` content reference.
-#[must_use]
-pub fn ref_from_iroh_hash(hash: iroh_blobs::Hash) -> String {
-    format!("blake3:{}", hex::encode(hash.as_bytes()))
 }
 
 /// Persistent disk-backed content-addressed BLAKE3 blob store rooted at a
@@ -247,65 +217,13 @@ impl PersistentBlobStore {
         blob_ref: &str,
         expected_len: Option<u64>,
     ) -> crate::failures::Result<Vec<u8>> {
-        let max_u64 = self.max_blob_bytes;
-        let dir = self.root.root().try_clone_dir()?;
-        let mut options = cap_std::fs::OpenOptions::new();
-        options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
-        let file = dir.open_with(blob_path.as_path(), &options).map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("open persistent blob {blob_ref}: {error}"))
-        })?;
-        let metadata = file.metadata().map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("stat persistent blob {blob_ref}: {error}"))
-        })?;
-        if !metadata.is_file() {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} is not a regular file"
-            )));
-        }
-        let on_disk_len = metadata.len();
-        if on_disk_len == 0 || on_disk_len > max_u64 {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} on-disk length {on_disk_len} outside bound 1..={max_u64}"
-            )));
-        }
-        if let Some(exp) = expected_len
-            && on_disk_len != exp
-        {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} truncated or length mismatch: on-disk {on_disk_len}, expected {exp}"
-            )));
-        }
-        let capacity = usize::try_from(on_disk_len).map_err(|_| {
-            crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} length {on_disk_len} does not fit usize"
-            ))
-        })?;
-        let mut bytes = Vec::with_capacity(capacity);
-        let mut bounded = file.take(max_u64.saturating_add(1));
-        bounded.read_to_end(&mut bytes).map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("read persistent blob {blob_ref}: {error}"))
-        })?;
-        let actual_len = u64::try_from(bytes.len())
-            .map_err(|_| crate::failures::Failure::invalid_harness("read blob length does not fit u64"))?;
-        if actual_len > self.max_blob_bytes {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} grew beyond bound {} during read",
-                self.max_blob_bytes
-            )));
-        }
-        if actual_len == 0 || actual_len != on_disk_len {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} truncated read: read {actual_len} bytes, expected {on_disk_len}"
-            )));
-        }
-        if let Some(exp) = expected_len
-            && actual_len != exp
-        {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "persistent blob {blob_ref} length mismatch: read {actual_len}, expected {exp}"
-            )));
-        }
-        Ok(bytes)
+        access::read_regular_file_bounded(&access::BoundedReadSpec {
+            root: &self.root,
+            max_blob_bytes: self.max_blob_bytes,
+            blob_path,
+            blob_ref,
+            expected_len,
+        })
     }
 
     /// Return `Ok(true)` if `blob_ref` exists on disk AND passes full BLAKE3 integrity checks,

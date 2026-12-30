@@ -89,14 +89,18 @@ pub mod fabric_consistency;
 pub mod fabric_crypto_identity {
     pub use molten_fabric_crypto_identity::*;
 }
+#[path = "fabric/durability.rs"]
 pub mod fabric_durability;
 pub mod fabric_execution {
     pub use molten_fabric_execution::*;
 }
+#[path = "fabric/membership.rs"]
 pub mod fabric_membership;
 pub mod fabric_observability;
 pub mod fabric_simulation;
+#[path = "fabric/time.rs"]
 pub mod fabric_time;
+#[path = "fabric/transport.rs"]
 pub mod fabric_transport;
 pub mod failures;
 pub use molten_service_hardening_shell::hardening_core;
@@ -199,7 +203,7 @@ pub mod world_promotion {
     pub use molten_world_promotion::*;
 }
 pub use molten_world_verification::world_faults;
-#[path = "world_replay.rs"]
+#[path = "capsule/mod.rs"]
 mod capsule;
 pub mod world_replay {
     pub use super::capsule::*;
@@ -222,16 +226,19 @@ mod lineage_meta_tests;
 #[path = "node_profile_config_core/tests.rs"]
 mod node_profile_config_core_tests;
 #[cfg(test)]
+#[path = "suite/quorum.rs"]
 mod quorum_tests;
 #[cfg(test)]
-#[path = "service/records_tests.rs"]
+#[path = "service/records.rs"]
 mod registry_tests;
 #[cfg(test)]
+#[path = "suite/remediator.rs"]
 mod remediator_tests;
 #[cfg(test)]
 #[path = "test/support.rs"]
 pub(crate) mod test_support;
 #[cfg(test)]
+#[path = "suite/watchdog.rs"]
 mod watchdog_tests;
 // Loopback port claims for the library's tests: Linux abstract Unix sockets and the kernel's
 // ephemeral range. Mounted here, not in `test_support`, which the integration test crates share.

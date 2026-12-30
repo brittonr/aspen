@@ -65,28 +65,31 @@ fn envelope_for_loopback(
     )
 }
 
-pub async fn control_live_iroh_loopback(
-    input: &super::super::vocabulary::requests::ControlLiveLoopbackInput<'_>,
-) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveLoopback> {
-    let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::store::storage::validate_state_root(input.state_root)?;
-    super::super::store::storage::ensure_state_layout(&state_root)?;
-    let envelope = envelope_for_loopback(input)?;
-    let topic_id = super::super::listen::endpoints::control_live_topic_id(input.topic);
+struct LoopbackPair {
+    receiver_router: iroh::protocol::Router,
+    sender_router: iroh::protocol::Router,
+    receiver_topic: iroh_gossip::api::GossipTopic,
+    sender: iroh_gossip::api::GossipSender,
+}
+
+async fn start_loopback_pair(
+    state_root: &crate::node_state::DirectoryRoot,
+    topic_id: iroh_gossip::TopicId,
+) -> crate::failures::Result<LoopbackPair> {
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     let identity = crate::credential::parse_identity(&super::super::store::storage::read_preserves(
-        &state_root,
+        state_root,
         &crate::node_state::RelativePath::parse(super::super::vocabulary::settings::IDENTITY_FILE)?,
     )?)?;
     let receiver_endpoint = super::super::listen::endpoints::live_gossip_endpoint(
         &lookup,
-        Some(super::super::listen::endpoints::stable_live_endpoint_secret(&state_root, &identity)?),
+        Some(super::super::listen::endpoints::stable_live_endpoint_secret(state_root, &identity)?),
         None,
     )
     .await?;
     let sender_endpoint = super::super::listen::endpoints::live_gossip_endpoint(
         &lookup,
-        Some(super::super::listen::endpoints::loopback_sender_endpoint_secret(&state_root, &identity)?),
+        Some(super::super::listen::endpoints::loopback_sender_endpoint_secret(state_root, &identity)?),
         None,
     )
     .await?;
@@ -113,8 +116,25 @@ pub async fn control_live_iroh_loopback(
     receiver_topic.joined().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh receiver join failed: {error}"))
     })?;
+    Ok(LoopbackPair {
+        receiver_router,
+        sender_router,
+        receiver_topic,
+        sender,
+    })
+}
+
+pub async fn control_live_iroh_loopback(
+    input: &super::super::vocabulary::requests::ControlLiveLoopbackInput<'_>,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveLoopback> {
+    let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
+    super::super::store::storage::validate_state_root(input.state_root)?;
+    super::super::store::storage::ensure_state_layout(&state_root)?;
+    let envelope = envelope_for_loopback(input)?;
+    let topic_id = super::super::listen::endpoints::control_live_topic_id(input.topic);
+    let mut pair = start_loopback_pair(&state_root, topic_id).await?;
     let published = publish_control_live_ingress(&super::super::vocabulary::requests::ControlLiveIngressPublishInput {
-        sender: &sender,
+        sender: &pair.sender,
         envelope_value: &envelope.value,
         node_id: input.from_peer,
         topology_profile_ref: None,
@@ -127,7 +147,7 @@ pub async fn control_live_iroh_loopback(
         std::time::Duration::from_secs(10),
         super::super::online::inbound::receive_first_live_ingress_event(
             &state_root,
-            &mut receiver_topic,
+            &mut pair.receiver_topic,
             input.topic,
             input.to_node,
         ),
@@ -136,10 +156,10 @@ pub async fn control_live_iroh_loopback(
     .map_err(|_| {
         crate::failures::Failure::invalid_harness("live Iroh node control loopback timed out waiting for envelope")
     })??;
-    receiver_router.shutdown().await.map_err(|error| {
+    pair.receiver_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh receiver router shutdown failed: {error}"))
     })?;
-    sender_router.shutdown().await.map_err(|error| {
+    pair.sender_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh sender router shutdown failed: {error}"))
     })?;
     Ok(super::super::vocabulary::transits::ControlLiveLoopback {

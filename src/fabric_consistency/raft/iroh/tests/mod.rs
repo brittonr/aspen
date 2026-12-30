@@ -1,8 +1,6 @@
-mod auth;
-mod budget;
+mod cases;
 mod egress;
 pub(super) mod heartbeat;
-mod malformed;
 mod teardown;
 
 use super::*;
@@ -35,14 +33,14 @@ fn ingress_config_admits_bounded_values_and_denies_zero_capacity() {
         delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     };
-    assert!(super::iroh::validate_ingress_config(&valid).is_ok());
+    assert!(super::iroh::pump::validate_ingress_config(&valid).is_ok());
     let mut invalid = valid.clone();
     invalid.event_capacity = 0;
-    let error = super::iroh::validate_ingress_config(&invalid).expect_err("zero ingress capacity must deny");
+    let error = super::iroh::pump::validate_ingress_config(&invalid).expect_err("zero ingress capacity must deny");
     assert!(error.to_string().contains("capacity"));
     let mut no_window = valid;
     no_window.delivery_window = std::time::Duration::ZERO;
-    let error = super::iroh::validate_ingress_config(&no_window).expect_err("zero delivery window must deny");
+    let error = super::iroh::pump::validate_ingress_config(&no_window).expect_err("zero delivery window must deny");
     assert!(error.to_string().contains("window"));
 }
 

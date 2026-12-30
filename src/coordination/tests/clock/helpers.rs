@@ -1,0 +1,101 @@
+use super::super::*;
+
+/// Moves coordination time the only way it moves: the shell installs a later reading of its clock.
+pub(in super::super) fn set_clock(runtime: &mut CoordinationRuntime, ticks: u64) {
+    runtime.install_clock_for_test(CoordinationClock::fixture(ticks));
+}
+
+/// Moves time on an explicit basis, for runtimes that went through a clock basis transition.
+pub(in super::super) fn set_clock_on(runtime: &mut CoordinationRuntime, time_basis_ref: &str, ticks: u64) {
+    runtime.install_clock_for_test(CoordinationClock::fixture_on_basis(time_basis_ref, ticks).expect("fixture clock"));
+}
+
+/// A clock port whose reads fail, as a live adapter does when its capability is unavailable.
+#[derive(Debug)]
+pub(in super::super) struct FailingClockAdapter;
+
+impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
+    fn profile_ref(&self) -> &str {
+        "failing-clock"
+    }
+
+    fn timer_domain(&self) -> crate::fabric_time::TimeDomain {
+        crate::fabric_time::TimeDomain::Monotonic
+    }
+
+    fn now_ticks(&mut self) -> crate::fabric::FabricPortResult<u64> {
+        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
+    }
+
+    fn await_ticks(&mut self, _target_ticks: u64) -> crate::fabric::FabricPortResult<u64> {
+        Err(crate::fabric::FabricPortError::capability("coordination test clock unavailable"))
+    }
+}
+
+/// Commits `count` unrelated registry updates, the hostile stream a non-holder can produce.
+pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence: u64, count: u64) {
+    let endpoint = record("endpoint", vec![
+        string(fixture_ref("clock-endpoint")),
+        string(fixture_ref("clock-evidence")),
+    ]);
+    for sequence in first_sequence..first_sequence + count {
+        apply_generated_request(
+            runtime,
+            &request(SERVICE_REGISTRY, OP_REGISTER, "svc:clock", "hostile", sequence, Some(endpoint.clone())),
+            COORDINATION_DECISION_PASS,
+        );
+    }
+}
+
+pub(in super::super) fn token_payload(token: u64) -> PackedValue {
+    record("token", vec![u64_value(token)])
+}
+
+pub(in super::super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
+    result
+        .evidence_values
+        .iter()
+        .find(|value| artifact_kind(value) == "coordination-commit-intent")
+        .expect("commit intent evidence")
+}
+
+pub(in super::super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
+    let (auth, resources, _policies) = refs();
+    crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
+        runtime: &runtime.raft,
+        read_consistency_mode: READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
+        namespace: coordination_namespace(service),
+        name: key.to_string(),
+        authority_refs: auth,
+        resource_refs: resources,
+    })
+    .expect("registry read")
+    .target_ref
+}
+
+pub(super) fn assert_crashed_leader_expires_on_clock_and_admits_third(
+    runtime: &mut CoordinationRuntime,
+    key: &str,
+    successor_token: u64,
+) {
+    apply_generated_denial(
+        runtime,
+        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 8, Some(presented_time(30))),
+        "takes no payload",
+    );
+    commit_unrelated(runtime, 1_000, 100);
+    set_clock(runtime, 29);
+    apply_generated_denial(runtime, &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 9, None), "is unexpired");
+    set_clock(runtime, 30);
+    apply_generated_request(
+        runtime,
+        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 10, None),
+        COORDINATION_DECISION_PASS,
+    );
+    let third = apply_generated_request(
+        runtime,
+        &request(SERVICE_ELECTION, OP_ELECT, key, "leader-c", 11, Some(lease(10))),
+        COORDINATION_DECISION_PASS,
+    );
+    assert!(third.token.expect("third token").token > successor_token);
+}

@@ -1,6 +1,6 @@
-#[path = "shutdown/carryover.rs"]
+#[path = "shutdown/extra/carryover.rs"]
 pub(super) mod carryover;
-#[path = "shutdown/unclean_v2.rs"]
+#[path = "shutdown/extra/v2.rs"]
 pub(super) mod crash;
 #[path = "shutdown/halts.rs"]
 pub(super) mod halts;

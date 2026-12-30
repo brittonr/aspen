@@ -1,6 +1,8 @@
 //! Executing one stage: the bounded built-in map, filter, and reduce operations, sources and
 //! materializations through the run's node state, and the stage receipt.
 
+mod builtins;
+
 const LOCAL_STAGE_CHECKS: &[(&str, &str)] = &[
     ("deterministic-stage", "pass"),
     ("explicit-effect-boundary", "pass"),
@@ -150,9 +152,9 @@ fn stage_outputs(
     }
     match node.kind.as_str() {
         "source" => state.source(node, effects),
-        "map" => execute_map(node, inputs),
-        "filter" => execute_filter(node, inputs),
-        "reduce" => execute_reduce(node, inputs),
+        "map" => self::builtins::execute_map(node, inputs),
+        "filter" => self::builtins::execute_filter(node, inputs),
+        "reduce" => self::builtins::execute_reduce(node, inputs),
         "materialize" => state.materialize(node, inputs, effects),
         _ => Err(super::super::MoltenError::invalid_harness(format!("unsupported job stage kind {}", node.kind))),
     }
@@ -184,129 +186,4 @@ fn label_argument(op: &StageOperation, missing: &str, not_string: &str) -> super
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| super::super::MoltenError::invalid_harness(not_string))
-}
-
-fn execute_map(
-    node: &super::super::JobNode,
-    inputs: &[super::super::IoValue],
-) -> super::super::Result<Vec<super::super::IoValue>> {
-    let op = stage_operation(&node.config)?;
-    super::super::bridge::fields::ensure_count_at_most(
-        inputs.len(),
-        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
-        "map input values",
-    )?;
-    let mut output = Vec::with_capacity(inputs.len());
-    for value in inputs {
-        super::super::bridge::fields::push_bounded(
-            &mut output,
-            apply_map_op(&op, value)?,
-            super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
-            "map output values",
-        )?;
-    }
-    Ok(output)
-}
-
-fn apply_map_op(op: &StageOperation, value: &super::super::IoValue) -> super::super::Result<super::super::IoValue> {
-    match op.name.as_str() {
-        "identity" => Ok(value.clone()),
-        "wrap" | "tag-record" => {
-            let label =
-                label_argument(op, "wrap operation requires label argument", "wrap operation label must be a string")?;
-            Ok(crate::codec::record("wrapped", vec![crate::codec::string(&label), value.clone()]))
-        }
-        "project-field" => {
-            let label = label_argument(
-                op,
-                "project-field operation requires label argument",
-                "project-field label must be a string",
-            )?;
-            let fields = value.collect_simple_record(&label, Some(1)).ok_or_else(|| {
-                super::super::MoltenError::invalid_harness(format!("project-field did not match record label {label}"))
-            })?;
-            Ok(crate::codec::value_to_iovalue(&fields[0]))
-        }
-        other => Err(super::super::MoltenError::invalid_harness(format!("unsupported map operation {other}"))),
-    }
-}
-
-fn apply_filter_op(op: &StageOperation, value: &super::super::IoValue) -> super::super::Result<bool> {
-    match op.name.as_str() {
-        "keep-all" => Ok(true),
-        "drop-all" => Ok(false),
-        "equals" => Ok(op.argument.as_ref().is_some_and(|expected| expected == value)),
-        "match-record" => {
-            let label = label_argument(
-                op,
-                "match-record operation requires label argument",
-                "match-record label must be a string",
-            )?;
-            Ok(value.collect_simple_record(&label, None).is_some())
-        }
-        other => Err(super::super::MoltenError::invalid_harness(format!("unsupported filter operation {other}"))),
-    }
-}
-
-fn execute_filter(
-    node: &super::super::JobNode,
-    inputs: &[super::super::IoValue],
-) -> super::super::Result<Vec<super::super::IoValue>> {
-    let op = stage_operation(&node.config)?;
-    let mut output = Vec::new();
-    for value in inputs {
-        if apply_filter_op(&op, value)? {
-            super::super::bridge::fields::push_bounded(
-                &mut output,
-                value.clone(),
-                super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
-                "filter output values",
-            )?;
-        }
-    }
-    Ok(output)
-}
-
-fn execute_reduce(
-    node: &super::super::JobNode,
-    inputs: &[super::super::IoValue],
-) -> super::super::Result<Vec<super::super::IoValue>> {
-    let op = stage_operation(&node.config)?;
-    match op.name.as_str() {
-        "count" => {
-            let count = super::super::bridge::fields::usize_to_u64(inputs.len(), "count reducer input count")?;
-            Ok(vec![crate::codec::u64_value(count)])
-        }
-        "sum-u64" | "sum-integers" => sum_u64(inputs),
-        "concat-lists" => concat_lists(inputs),
-        other => Err(super::super::MoltenError::invalid_harness(format!("unsupported reduce operation {other}"))),
-    }
-}
-
-fn sum_u64(inputs: &[super::super::IoValue]) -> super::super::Result<Vec<super::super::IoValue>> {
-    let mut sum = 0_u64;
-    for value in inputs {
-        sum = sum
-            .checked_add(super::super::bridge::fields::required_u64_value(value, "sum-u64 input")?)
-            .ok_or_else(|| super::super::MoltenError::invalid_harness("sum-u64 reducer overflowed u64"))?;
-    }
-    Ok(vec![crate::codec::u64_value(sum)])
-}
-
-fn concat_lists(inputs: &[super::super::IoValue]) -> super::super::Result<Vec<super::super::IoValue>> {
-    let mut values = Vec::new();
-    for value in inputs {
-        let Some(items) = value.collect_sequence() else {
-            return Err(super::super::MoltenError::invalid_harness("concat-lists reducer requires sequence inputs"));
-        };
-        for item in items.iter() {
-            super::super::bridge::fields::push_bounded(
-                &mut values,
-                crate::codec::value_to_iovalue(item),
-                super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
-                "concat-list output values",
-            )?;
-        }
-    }
-    Ok(vec![crate::codec::sequence(values)])
 }

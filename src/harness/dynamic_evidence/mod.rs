@@ -6,36 +6,35 @@
 //! `molten.production-evidence-bundle.v1`): static bundles offered here are denied fail-closed,
 //! and dynamic bundles offered to the static verifier are denied fail-closed.
 
-#[path = "bundle.rs"]
+mod audit;
+pub mod classes;
+mod envdecl;
+pub mod issue;
 mod pack;
+pub mod producers;
+mod spec;
+
 pub mod bundle {
     pub use super::pack::*;
 }
-pub mod classes;
-pub mod content;
-pub mod content_model;
-#[path = "declaration.rs"]
-mod envdecl;
+pub mod content {
+    pub use super::audit::content::*;
+}
+pub mod content_model {
+    pub use super::spec::wire::*;
+}
 pub mod declaration {
     pub use super::envdecl::*;
 }
-#[path = "family_model.rs"]
-mod taxonomy;
 pub mod family_model {
-    pub use super::taxonomy::*;
+    pub use super::spec::taxonomy::*;
 }
-pub mod issue;
-#[path = "placement.rs"]
-mod layout;
 pub mod placement {
-    pub use super::layout::*;
+    pub use super::audit::layout::*;
 }
-#[path = "preflight.rs"]
-mod netcheck;
 pub mod preflight {
-    pub use super::netcheck::*;
+    pub use super::audit::netcheck::*;
 }
-pub mod producers;
 
 #[cfg(test)]
 mod tests;

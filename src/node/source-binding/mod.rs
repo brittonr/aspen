@@ -9,12 +9,16 @@
 mod admission;
 #[path = "approval/attestation.rs"]
 mod attestation;
+#[path = "exec/closure.rs"]
 mod closure;
-#[path = "closure-cache.rs"]
+#[path = "exec/closure-cache.rs"]
 mod closure_cache;
 #[path = "mantle.rs"]
 mod crown;
 mod measure;
+#[path = "exec/nixadmit.rs"]
+mod nixadmit;
+#[path = "exec/process.rs"]
 mod process;
 #[cfg(test)]
 #[path = "tests/split-fixture.rs"]
@@ -98,42 +102,7 @@ pub use crown::seal_mantle_trust_from_digests;
 pub use crown::seal_mantle_trust_paths;
 pub use crown::validate_fleet_tcb_pins_bytes;
 pub use crown::validate_npkg_v3_bytes;
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub(super) enum StoreMode {
-    /// Use `--store daemon` when the Nix daemon socket exists; otherwise fall back to
-    /// `--store local?read-only=true` with `read-only-local-store` for read-only verification.
-    #[default]
-    Auto,
-    /// Strictly require the Nix daemon (`--store daemon`).
-    Daemon,
-    /// Strictly use the daemon-free read-only local store (`--store local?read-only=true`).
-    ReadOnlyLocal,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Trust {
-    schema: String,
-    nix: std::path::PathBuf,
-    output: std::path::PathBuf,
-    public_key: String,
-    selection: molten_core::startup_binding::Selection,
-    #[serde(default)]
-    store_mode: StoreMode,
-}
-
-impl Trust {
-    fn verifier(&self) -> process::Verifier<'_> {
-        process::Verifier {
-            nix: &self.nix,
-            public_key: &self.public_key,
-            store_mode: self.store_mode,
-            daemon_socket: std::path::Path::new(process::DEFAULT_DAEMON_SOCKET),
-        }
-    }
-}
+pub(super) use nixadmit::*;
 
 /// Evidence from actual source admission, not an activation or authority credential.
 pub struct GateValidation {
@@ -277,22 +246,6 @@ pub fn start_runtime_with_root(
 
 pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Accepted> {
     admission::load_measured(root, Measurement::CurrentProcess)
-}
-
-/// Only one exact immutable store output can carry a binding or an attestation.
-fn validate_output_path(output: &std::path::Path) -> crate::failures::Result<()> {
-    if !output.to_str().is_some_and(molten_core::store_path::is_canonical_store_root_entry) {
-        return Err(invalid("source binding must name one exact immutable store output (/mantle/store or /nix/store)"));
-    }
-    Ok(())
-}
-
-/// One independently selected full public key, never a list or a bare key name.
-fn validate_public_key(public_key: &str) -> crate::failures::Result<()> {
-    if public_key.split_whitespace().count() != 1 || !public_key.contains(':') {
-        return Err(invalid("source trust requires one independently selected full public key"));
-    }
-    Ok(())
 }
 
 fn invalid(message: impl Into<String>) -> crate::failures::Failure {

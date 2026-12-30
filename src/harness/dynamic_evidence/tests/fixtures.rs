@@ -28,8 +28,8 @@ pub fn reader_for(
     move |path: &str| files.get(path).cloned().ok_or(crate::testbed::dynamic_evidence::issue::DynamicIssue::Read)
 }
 
-pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
-    let hosts = [
+fn multi_host_entries() -> Vec<serde_json::Value> {
+    [
         (
             "molten-vm-bd1",
             "voter",
@@ -87,7 +87,40 @@ pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration
             "probe_public_key": member_key(idx as u8).public().to_string(),
         })
     })
-    .collect::<Vec<_>>();
+    .collect()
+}
+
+fn nixos_vm_entries() -> Vec<serde_json::Value> {
+    [
+        ("vm-node-1", "voter", "nixos-vm-domain-1", "192.168.100.11"),
+        ("vm-node-2", "voter", "nixos-vm-domain-2", "192.168.100.12"),
+        ("vm-node-3", "voter", "nixos-vm-domain-3", "192.168.100.13"),
+        ("vm-node-4", "joining-voter", "nixos-vm-domain-4", "192.168.100.14"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(idx, (member, role, domain, addr))| {
+        serde_json::json!({
+            "member": member,
+            "node_id": format!("node:{member}"),
+            "initial_role": role,
+            "fault_domain": domain,
+            "address": addr,
+            "vm_subnet": "192.168.100.0/24",
+            "hypervisor": "qemu-nixos-vm",
+            "physical_host": "nix-sandbox-builder",
+            "physical_address": "192.168.100.1",
+            "physical_interface": "eth0",
+            "peer_port": 7400,
+            "client_port": 7600,
+            "public_port": 7500,
+            "probe_public_key": member_key(idx as u8).public().to_string(),
+        })
+    })
+    .collect()
+}
+
+pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
     let doc = serde_json::json!({
         "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-home-lan-4vm-dynamic-v1",
@@ -102,7 +135,7 @@ pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration
             "max_voters": 4,
             "reconfiguration_sequence": [3, 4, 3],
         },
-        "hosts": hosts,
+        "hosts": multi_host_entries(),
         "topology": {
             "segment": "routed-l3-vm-subnets-over-one-l2-lan",
             "nat": "none",
@@ -139,33 +172,6 @@ pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration
 }
 
 pub fn nixos_vm_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
-    let hosts = [
-        ("vm-node-1", "voter", "nixos-vm-domain-1", "192.168.100.11"),
-        ("vm-node-2", "voter", "nixos-vm-domain-2", "192.168.100.12"),
-        ("vm-node-3", "voter", "nixos-vm-domain-3", "192.168.100.13"),
-        ("vm-node-4", "joining-voter", "nixos-vm-domain-4", "192.168.100.14"),
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(idx, (member, role, domain, addr))| {
-        serde_json::json!({
-            "member": member,
-            "node_id": format!("node:{member}"),
-            "initial_role": role,
-            "fault_domain": domain,
-            "address": addr,
-            "vm_subnet": "192.168.100.0/24",
-            "hypervisor": "qemu-nixos-vm",
-            "physical_host": "nix-sandbox-builder",
-            "physical_address": "192.168.100.1",
-            "physical_interface": "eth0",
-            "peer_port": 7400,
-            "client_port": 7600,
-            "public_port": 7500,
-            "probe_public_key": member_key(idx as u8).public().to_string(),
-        })
-    })
-    .collect::<Vec<_>>();
     let doc = serde_json::json!({
         "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-local-nixos-vm-dynamic-v1",
@@ -180,7 +186,7 @@ pub fn nixos_vm_declaration() -> crate::testbed::dynamic_evidence::declaration::
             "max_voters": 4,
             "reconfiguration_sequence": [3, 4, 3],
         },
-        "hosts": hosts,
+        "hosts": nixos_vm_entries(),
         "topology": {
             "segment": "hermetic-nixos-vm-vlan",
             "nat": "none",

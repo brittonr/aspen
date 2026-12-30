@@ -33,27 +33,23 @@ async fn test_dial_endpoint(
     }
 }
 
-#[tokio::test]
-async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemented_alpns() {
-    // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-continuous-router", "node:continuous-router");
-    let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
+async fn assert_bi_ack(target: &iroh::EndpointAddr, alpn: &[u8], payload: &[u8], expected_ack: &[u8]) {
+    let (client, conn) = test_dial_endpoint(target, alpn).await.expect("dial enabled ALPN");
+    let (mut send, mut recv) = conn.open_bi().await.expect("open bi");
+    send.write_all(payload).await.expect("write ping");
+    send.finish().expect("finish ping");
+    let ack = recv.read_to_end(1024).await.expect("read ack");
+    assert_eq!(ack, expected_ack);
+    client.close().await;
+}
 
-    // Planted negative: requesting an unimplemented protocol fails closed before binding.
-    let mut bad_config = super::super::super::listen::mux::ContinuousRouterConfig::new();
-    bad_config
-        .mount_mesh_pool(super::super::super::listen::mux::MeshPoolRouterHandler::new(None, None))
-        .expect("mount mesh pool");
-    bad_config.request_unimplemented_protocol(super::super::super::listen::mux::DaemonProtocolKind::Observe);
-    let err = super::super::super::listen::mux::ContinuousDaemonRouter::bind_with_root(&state_root, None, bad_config)
-        .await
-        .err()
-        .expect("unimplemented protocol refused");
-    assert!(err.to_string().contains("molten/observe/1"), "{err}");
-
-    // Positive: mount ONLY the 3 implemented C3 protocols (mesh-pool/2, /iroh-bytes/4, suppressed
-    // /iroh-gossip/1).
+fn build_c3_router_config(
+    state_root: &crate::node_state::DirectoryRoot,
+) -> (
+    super::super::super::listen::mux::ContinuousRouterConfig,
+    super::super::super::listen::mux::MeshPoolRouterHandler,
+    super::super::super::listen::mux::AspenSuppressedGossipHandler,
+) {
     let wakeup = std::sync::Arc::new(tokio::sync::Notify::new());
     let mesh_handler =
         super::super::super::listen::mux::MeshPoolRouterHandler::new(None, Some(std::sync::Arc::clone(&wakeup)));
@@ -70,12 +66,32 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
         crate::content_store_adapter::ProviderAccessGate::scoped_hashes(std::collections::BTreeSet::new()),
         crate::content_store_adapter::BulkStreamPathPolicy::AnyAdmittedPath,
     );
-
     let mut config = super::super::super::listen::mux::ContinuousRouterConfig::new();
     config.mount_mesh_pool(mesh_handler.clone()).expect("mount mesh pool");
     config.mount_iroh_bytes(blob_handler).expect("mount iroh bytes");
     config.mount_suppressed_gossip(gossip_handler.clone()).expect("mount suppressed gossip");
+    (config, mesh_handler, gossip_handler)
+}
 
+#[tokio::test]
+async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemented_alpns() {
+    // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
+    let root =
+        super::super::stages::mailbox::initialized_control_root("node-continuous-router", "node:continuous-router");
+    let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
+
+    let mut bad_config = super::super::super::listen::mux::ContinuousRouterConfig::new();
+    bad_config
+        .mount_mesh_pool(super::super::super::listen::mux::MeshPoolRouterHandler::new(None, None))
+        .expect("mount mesh pool");
+    bad_config.request_unimplemented_protocol(super::super::super::listen::mux::DaemonProtocolKind::Observe);
+    let err = super::super::super::listen::mux::ContinuousDaemonRouter::bind_with_root(&state_root, None, bad_config)
+        .await
+        .err()
+        .expect("unimplemented protocol refused");
+    assert!(err.to_string().contains("molten/observe/1"), "{err}");
+
+    let (config, mesh_handler, gossip_handler) = build_c3_router_config(&state_root);
     let router = super::super::super::listen::mux::ContinuousDaemonRouter::bind_with_root(&state_root, None, config)
         .await
         .expect("bind shared router");
@@ -83,41 +99,30 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
     assert_eq!(gossip_handler.suppression_stats().expect("stats").local_peer_data_bytes_configured, 0);
     assert!(gossip_handler.reject_plaintext_peer_data(b"127.0.0.1:4433").is_err());
 
-    let alpns = router.mounted_alpns();
-    assert_eq!(alpns.len(), 3);
+    assert_eq!(router.mounted_alpns().len(), 3);
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::MeshPool));
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::IrohBytes));
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::IrohGossip));
     assert!(!router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::FabricWitRpc));
     assert!(!router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::Observe));
 
-    // Positive: live QUIC dial to enabled molten/mesh-pool/2 succeeds and returns ack.
-    let (mesh_client, mesh_conn) =
-        test_dial_endpoint(router.endpoint_addr(), super::super::super::listen::mux::CONTINUOUS_MESH_POOL_ALPN)
-            .await
-            .expect("dial enabled mesh-pool ALPN");
-    let (mut send, mut recv) = mesh_conn.open_bi().await.expect("open bi");
-    send.write_all(b"ping").await.expect("write ping");
-    send.finish().expect("finish ping");
-    let ack = recv.read_to_end(1024).await.expect("read ack");
-    assert_eq!(ack, b"molten-mesh-pool-v2-ack");
+    assert_bi_ack(
+        router.endpoint_addr(),
+        super::super::super::listen::mux::CONTINUOUS_MESH_POOL_ALPN,
+        b"ping",
+        b"molten-mesh-pool-v2-ack",
+    )
+    .await;
     assert_eq!(mesh_handler.accepted_connections(), 1);
-    mesh_client.close().await;
-
-    // Positive: live QUIC dial to enabled suppressed /iroh-gossip/1 succeeds.
-    let (gossip_client, gossip_conn) =
-        test_dial_endpoint(router.endpoint_addr(), super::super::super::listen::mux::CONTINUOUS_IROH_GOSSIP_ALPN)
-            .await
-            .expect("dial enabled gossip ALPN");
-    let (mut g_send, mut g_recv) = gossip_conn.open_bi().await.expect("open gossip bi");
-    g_send.write_all(b"gossip-ping").await.expect("write gossip ping");
-    g_send.finish().expect("finish gossip ping");
-    let g_ack = g_recv.read_to_end(1024).await.expect("read gossip ack");
-    assert_eq!(g_ack, b"aspen-suppressed-gossip-v1-ack");
+    assert_bi_ack(
+        router.endpoint_addr(),
+        super::super::super::listen::mux::CONTINUOUS_IROH_GOSSIP_ALPN,
+        b"gossip-ping",
+        b"aspen-suppressed-gossip-v1-ack",
+    )
+    .await;
     assert_eq!(gossip_handler.accepted_connections(), 1);
-    gossip_client.close().await;
 
-    // Planted negative: dialing unenabled/unimplemented ALPNs fails closed at QUIC ALPN negotiation.
     let wit_err =
         test_dial_endpoint(router.endpoint_addr(), super::super::super::listen::mux::CONTINUOUS_FABRIC_WIT_RPC_ALPN)
             .await
@@ -139,7 +144,6 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
     let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
     let clock = super::super::support::clock::ManualWait::new();
 
-    // Run 600 virtual seconds (120 cycles at 5_000 ms interval — far past bounded tick windows).
     let interval_ms = 5_000_u64;
     let total_virtual_ms = 600_000_u64;
     let stop_root = root.clone();
@@ -147,7 +151,6 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
         std::fs::write(stop_root.join("stop"), b"").expect("write stop marker");
     });
 
-    // Measure changed/new bytes across every idle sleep after initial service lock creation.
     let started = std::rc::Rc::new(std::cell::Cell::new(false));
     let previous = std::rc::Rc::new(std::cell::RefCell::new(std::collections::BTreeMap::new()));
     let idle_bytes = std::rc::Rc::new(std::cell::Cell::new(0_u64));
@@ -179,14 +182,34 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
     assert!(outcome.has_stopped);
     assert_eq!(outcome.active_work_turns, 0);
     assert!(outcome.idle_cycles >= 100, "expected >=100 idle cycles, got {}", outcome.idle_cycles);
-    let total_virtual_secs = total_virtual_ms / 1_000;
-    let bytes_per_sec = idle_bytes.get().checked_div(total_virtual_secs).expect("non-zero virtual duration");
+    let bytes_per_sec = idle_bytes.get().checked_div(total_virtual_ms / 1_000).expect("non-zero virtual duration");
     assert_eq!(idle_bytes.get(), 0, "continuous idle liveness must write zero steady-state bytes");
     assert!(
         bytes_per_sec <= super::super::super::vocabulary::settings::CONTINUOUS_DAEMON_IDLE_WRITE_BUDGET_BYTES_PER_SEC,
         "steady-state write rate {bytes_per_sec} B/s exceeded 0.5 KiB/s budget"
     );
     assert!(!root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE).exists());
+}
+
+fn spawn_outbox_shutdown_trigger(outbox_dir: std::path::PathBuf) -> tokio::sync::oneshot::Receiver<()> {
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        while tokio::time::Instant::now() < deadline {
+            let is_processed = std::fs::read_dir(&outbox_dir).ok().is_some_and(|entries| {
+                entries
+                    .flatten()
+                    .any(|entry| entry.file_name().to_string_lossy().ends_with(".control-receipt.preserves"))
+            });
+            if is_processed {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+        shutdown_tx.send(()).expect("continuous daemon still awaiting shutdown signal");
+    });
+    shutdown_rx
 }
 
 #[tokio::test]
@@ -217,26 +240,8 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
         ))
         .expect("mount suppressed gossip");
 
-    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
-    let outbox_dir = root.join(super::super::super::vocabulary::settings::CONTROL_OUTBOX_DIR);
-    tokio::spawn(async move {
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-        while tokio::time::Instant::now() < deadline {
-            let is_processed = std::fs::read_dir(&outbox_dir).ok().is_some_and(|entries| {
-                entries
-                    .flatten()
-                    .any(|entry| entry.file_name().to_string_lossy().ends_with(".control-receipt.preserves"))
-            });
-            if is_processed {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        // Allow at least one paced idle liveness cycle after the active work turn completes.
-        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-        shutdown_tx.send(()).expect("continuous daemon still awaiting shutdown signal");
-    });
-
+    let shutdown_rx =
+        spawn_outbox_shutdown_trigger(root.join(super::super::super::vocabulary::settings::CONTROL_OUTBOX_DIR));
     let outcome = super::super::super::ops::steady::serve_control_live_continuous(
         super::super::super::ops::steady::ContinuousServeInput {
             state_root: &root,

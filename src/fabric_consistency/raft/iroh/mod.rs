@@ -1,6 +1,6 @@
 mod egress;
 mod fastpath;
-mod pump;
+pub(super) mod pump;
 mod round;
 
 pub use fastpath::*;
@@ -275,27 +275,4 @@ pub fn replica_transport_refs(envelope: &ReplicaMessageEnvelope) -> crate::failu
     Ok(ReplicaTransportRefs {
         request_ref: replica_message(envelope)?.envelope_ref,
     })
-}
-
-pub(super) fn validate_ingress_config(config: &ReplicaIngressConfig) -> crate::failures::Result<()> {
-    crate::codec::validate_content_ref(&config.session_ref)?;
-    if config.accept_timeout.is_zero() {
-        return Err(crate::failures::Failure::invalid_harness("live Raft ingress timeout must be positive"));
-    }
-    if config.event_capacity == 0 || config.event_capacity > MAX_REPLICA_INGRESS_EVENTS {
-        return Err(crate::failures::Failure::invalid_harness(
-            "live Raft ingress capacity is outside its static bound",
-        ));
-    }
-    if config.delivery_limit == 0 || config.delivery_limit > MAX_REPLICA_INGRESS_DELIVERIES {
-        return Err(crate::failures::Failure::invalid_harness(
-            "live Raft ingress delivery limit is outside its static bound",
-        ));
-    }
-    if config.delivery_window.is_zero() || config.delivery_window > MAX_REPLICA_INGRESS_DELIVERY_WINDOW {
-        return Err(crate::failures::Failure::invalid_harness(
-            "live Raft ingress delivery window is outside its static bound",
-        ));
-    }
-    Ok(())
 }

@@ -47,9 +47,11 @@ use self::codec::decode;
 use self::codec::script;
 use self::codec::state;
 use self::scenarios::steps;
-mod profile;
+mod support;
 mod turn;
-mod wire;
+
+use self::support::profile;
+use self::support::wire;
 
 
 const REPLICA_CHILD_TEST_FILTER: &str = "fabric_consistency::raft::live_process::fastpath::replica_child";

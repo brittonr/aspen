@@ -5,6 +5,8 @@ pub(super) mod recovery;
 #[path = "recovery_v2.rs"]
 pub(super) mod restore;
 pub(super) mod running;
+#[path = "manage/stopping.rs"]
 pub(super) mod stopping;
 pub(super) mod submission;
+#[path = "manage/supervision.rs"]
 pub(super) mod supervision;

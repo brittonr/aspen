@@ -23,13 +23,12 @@
 #[path = "blob_store.rs"]
 pub(super) mod depot;
 pub(super) mod exchange;
+pub(super) mod guard;
 pub(super) mod history;
-pub(super) mod integrity;
 pub(super) mod layout;
 pub(super) mod limits;
 pub(super) mod local;
 pub(super) mod model;
-pub(super) mod outboard;
 pub(super) mod planner;
 pub(super) mod registry;
 pub(super) mod retire;
@@ -135,6 +134,8 @@ pub use retire::sweep::gc_with_root;
 pub use wire::decode::parse_chunk_ref_value;
 pub use wire::decode::parse_manifest_value;
 pub use wire::outcome::parse_receipt_value;
+
+pub(super) use self::guard::*;
 
 /// Reads one chunk file and verifies its domain-separated content ref and recorded length.
 pub(crate) fn read_verified_chunk(

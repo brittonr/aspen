@@ -49,6 +49,45 @@ pub(in super::super) fn evaluate_live_peer_bootstrap(
     Ok(diagnostics)
 }
 
+fn check_pinned_endpoint_binding(
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
+    delivered_from: Option<&str>,
+) -> Option<String> {
+    let transport_peer = delivered_from?;
+    match admission.pinned_endpoint_id() {
+        Some(pinned) if pinned == transport_peer => None,
+        Some(pinned) => Some(format!(
+            "node control live peer admission {} pinned endpoint {pinned} does not match QUIC transport identity {transport_peer}",
+            admission.admission_ref
+        )),
+        None => Some(format!(
+            "node control live peer admission {} does not pin a QUIC iroh::EndpointId (rejecting unpinned transport identity {transport_peer})",
+            admission.admission_ref
+        )),
+    }
+}
+
+fn check_admission_ticket_binding(
+    state_root: &crate::node_state::DirectoryRoot,
+    admission: &super::super::access::entitlements::ControlLivePeerAdmission,
+) -> Option<String> {
+    match super::super::store::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
+        Ok(value) => match super::super::access::issuance::parse_control_live_ticket(&value) {
+            Ok(ticket) => (ticket.node_id != admission.node_id || ticket.topic != admission.topic).then(|| {
+                format!("node control live peer admission {} ticket binding mismatch", admission.admission_ref)
+            }),
+            Err(error) => Some(format!(
+                "node control live peer admission {} ticket is not a live ticket: {error}",
+                admission.admission_ref
+            )),
+        },
+        Err(error) => Some(format!(
+            "node control live peer admission {} ticket {} not found: {error}",
+            admission.admission_ref, admission.ticket_ref
+        )),
+    }
+}
+
 fn live_peer_admission_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
@@ -68,22 +107,8 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref, admission.peer_id, envelope.from_peer
         ));
     }
-    if let Some(transport_peer) = delivered_from {
-        match admission.pinned_endpoint_id() {
-            Some(pinned) if pinned == transport_peer => {}
-            Some(pinned) => {
-                diagnostics.push(format!(
-                    "node control live peer admission {} pinned endpoint {pinned} does not match QUIC transport identity {transport_peer}",
-                    admission.admission_ref
-                ));
-            }
-            None => {
-                diagnostics.push(format!(
-                    "node control live peer admission {} does not pin a QUIC iroh::EndpointId (rejecting unpinned transport identity {transport_peer})",
-                    admission.admission_ref
-                ));
-            }
-        }
+    if let Some(diagnostic) = check_pinned_endpoint_binding(admission, delivered_from) {
+        diagnostics.push(diagnostic);
     }
     if admission.node_id != envelope.to_node {
         diagnostics.push(format!(
@@ -97,25 +122,8 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref, admission.topic, envelope.topic
         ));
     }
-    match super::super::store::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
-        Ok(value) => match super::super::access::issuance::parse_control_live_ticket(&value) {
-            Ok(ticket) => {
-                if ticket.node_id != admission.node_id || ticket.topic != admission.topic {
-                    diagnostics.push(format!(
-                        "node control live peer admission {} ticket binding mismatch",
-                        admission.admission_ref
-                    ));
-                }
-            }
-            Err(error) => diagnostics.push(format!(
-                "node control live peer admission {} ticket is not a live ticket: {error}",
-                admission.admission_ref
-            )),
-        },
-        Err(error) => diagnostics.push(format!(
-            "node control live peer admission {} ticket {} not found: {error}",
-            admission.admission_ref, admission.ticket_ref
-        )),
+    if let Some(diagnostic) = check_admission_ticket_binding(state_root, admission) {
+        diagnostics.push(diagnostic);
     }
     if admission.sequence > envelope.sequence {
         diagnostics.push(format!(

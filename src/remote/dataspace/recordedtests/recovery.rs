@@ -11,6 +11,15 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
     let store = RecordedSessionStore::open(&receiver).expect("store");
     let opened = store.admit_local(&sender, "recorded-services").expect("admission");
     let view = store.sender_view(&sender, "recorded-services", opened.generation).expect("view");
+    assert_protocol_builder_requires_introduced_fields(&store, &view, opened.generation);
+    assert_job_builder_requires_introduced_fields(&store, &view, opened.generation);
+}
+
+fn assert_protocol_builder_requires_introduced_fields(
+    store: &RecordedSessionStore,
+    view: &SenderSessionView<'_>,
+    generation: u64,
+) {
     let protocol_ref = content_ref_from_bytes(b"protocol artifact");
     let body_ref = content_ref_from_bytes(b"protocol body");
     let protocol_message = |body_or_ref: IoValue| {
@@ -46,7 +55,7 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         EnvelopeBuild::Built(_)
     ));
     let diagnostics = assert_build_denied(
-        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
+        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(view))
             .expect("protocol sender decision"),
         Some(&body_ref),
     );
@@ -55,19 +64,25 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         "schema identity must not be diagnosed as an unknown capability"
     );
     store
-        .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, &protocol)
+        .commit("node:recorded-sender", "recorded-services", generation, Operation::Assert, &protocol)
         .expect("receiver commits typed introducing assertion");
     assert!(matches!(
-        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
+        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(view))
             .expect("introduced protocol sender decision"),
         EnvelopeBuild::Built(_)
     ));
     assert_denied(
         input(Operation::Message, record("schema-as-object", vec![string(&protocol_ref)])),
-        Some(&view),
+        Some(view),
         &protocol_ref,
     );
+}
 
+fn assert_job_builder_requires_introduced_fields(
+    store: &RecordedSessionStore,
+    view: &SenderSessionView<'_>,
+    generation: u64,
+) {
     let job_ref = content_ref_from_bytes(b"job artifact");
     let sync_ref = content_ref_from_bytes(b"sync artifact");
     let admission_ref = content_ref_from_bytes(b"admission artifact");
@@ -94,24 +109,23 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         request_value: &request,
     };
     let diagnostics = assert_build_denied(
-        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(&view))
-            .expect("worker sender decision"),
+        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(view)).expect("worker sender decision"),
         Some(&job_ref),
     );
     assert!(diagnostics.iter().any(|diagnostic| diagnostic.contains(&execution_ref)));
     assert!(!diagnostics.iter().any(|diagnostic| diagnostic.contains(&sync_ref)));
     assert!(!diagnostics.iter().any(|diagnostic| diagnostic.contains(&admission_ref)));
     store
-        .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, &request)
+        .commit("node:recorded-sender", "recorded-services", generation, Operation::Assert, &request)
         .expect("receiver commits worker introduction");
     assert!(matches!(
-        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(&view))
+        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(view))
             .expect("introduced worker sender decision"),
         EnvelopeBuild::Built(_)
     ));
     assert_denied(
         input(Operation::Message, record("receipt-as-object", vec![string(&sync_ref)])),
-        Some(&view),
+        Some(view),
         &sync_ref,
     );
 }

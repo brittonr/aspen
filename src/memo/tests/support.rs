@@ -145,3 +145,62 @@ pub(super) fn temp_dir(name: &str) -> PathBuf {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }
+
+pub(super) type AtomicU64 = std::sync::atomic::AtomicU64;
+pub(super) type Ordering = std::sync::atomic::Ordering;
+pub(super) type TestCase = hegel::TestCase;
+
+/// A normative-validation key bound to one ref for each policy, capability, resource, provenance,
+/// retention, and evidence context.
+pub(super) fn policy_aware_key() -> KeyInput {
+    let mut key = key_input("normative-validation", "input", &[]);
+    key.policy_refs = vec![test_ref("policy-v1")];
+    key.policy_export_refs = vec![test_ref("policy-export-v1")];
+    key.capability_refs = vec![test_ref("capability-context-v1")];
+    key.revocation_refs = vec![test_ref("revocation-epoch-v1")];
+    key.resource_refs = vec![test_ref("resource-profile-v1")];
+    key.handler_profile_ref = Some(test_ref("handler-profile-v1"));
+    key.provenance_refs = vec![test_ref("provenance-v1")];
+    key.source_gate_refs = vec![test_ref("source-gate-v1")];
+    key.retention_refs = vec![test_ref("retention-v1")];
+    key.evidence_refs = vec![test_ref("supporting-evidence-v1")];
+    key
+}
+
+/// A get whose current admission context equals the context `key` was cached under.
+pub(super) fn current_get_input(key: &KeyInput) -> GetInput {
+    GetInput {
+        current_policy_refs: key.policy_refs.clone(),
+        current_policy_export_refs: key.policy_export_refs.clone(),
+        current_capability_refs: key.capability_refs.clone(),
+        current_revocation_refs: key.revocation_refs.clone(),
+        current_resource_refs: key.resource_refs.clone(),
+        current_handler_profile_ref: key.handler_profile_ref.clone(),
+        current_provenance_refs: key.provenance_refs.clone(),
+        current_source_gate_refs: key.source_gate_refs.clone(),
+        current_retention_refs: key.retention_refs.clone(),
+        current_evidence_refs: key.evidence_refs.clone(),
+        ..GetInput::default()
+    }
+}
+
+/// A hit-validity input whose current admission context equals the context `key` was cached under.
+pub(super) fn current_validity_input<'a>(
+    key: &'a KeyInput,
+    cached: &'a Key,
+    value: &'a Value,
+) -> CacheHitValidityInput<'a> {
+    CacheHitValidityInput {
+        current_policy_refs: &key.policy_refs,
+        current_policy_export_refs: &key.policy_export_refs,
+        current_capability_refs: &key.capability_refs,
+        current_revocation_refs: &key.revocation_refs,
+        current_resource_refs: &key.resource_refs,
+        current_handler_profile_ref: key.handler_profile_ref.as_deref(),
+        current_provenance_refs: &key.provenance_refs,
+        current_source_gate_refs: &key.source_gate_refs,
+        current_retention_refs: &key.retention_refs,
+        current_evidence_refs: &key.evidence_refs,
+        ..cache_hit_validity_input(cached, value)
+    }
+}

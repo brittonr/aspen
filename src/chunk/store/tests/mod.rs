@@ -1,10 +1,8 @@
 mod basics;
-#[path = "blob_store.rs"]
 mod depot;
 mod fanout;
 mod indexing;
 mod sealing;
-mod sweeping;
 mod transfer;
 
 fn test_chunk_path(root: &std::path::Path, chunk_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
