@@ -9,9 +9,11 @@ use redb::ReadableTable;
 
 mod codec;
 mod decisions;
+#[path = "store.rs"]
 mod ledger;
 mod model;
 mod outbox;
+#[path = "check.rs"]
 mod probe;
 mod sync;
 

@@ -3,6 +3,7 @@
 
 mod assertions;
 mod runner;
+#[path = "syndicate/harness.rs"]
 mod spec;
 
 pub use self::runner::run_reference_harness;

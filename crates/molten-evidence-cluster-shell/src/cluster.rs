@@ -1,5 +1,6 @@
 mod encoding;
 mod issues;
+#[path = "cluster/plan.rs"]
 mod layout;
 #[cfg(test)]
 mod tests;

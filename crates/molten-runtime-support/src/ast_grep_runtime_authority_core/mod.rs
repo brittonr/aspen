@@ -1,5 +1,6 @@
 mod catalog;
 mod identity;
+#[path = "profile.rs"]
 mod spec;
 mod verify;
 

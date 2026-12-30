@@ -1,3 +1,4 @@
+#[path = "validate.rs"]
 mod check;
 mod helpers;
 

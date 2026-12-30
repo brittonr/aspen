@@ -1,5 +1,6 @@
 mod fixtures;
 mod helpers;
+#[path = "distributed.rs"]
 mod remote;
 mod replay;
 mod timetravel;

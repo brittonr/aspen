@@ -37,6 +37,7 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+#[path = "continuity_holds/mod.rs"]
 mod custody;
 
 pub mod codec;

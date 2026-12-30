@@ -5,6 +5,7 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+#[path = "payload.rs"]
 mod body;
 mod codec;
 mod effects;
@@ -15,7 +16,9 @@ mod receipts;
 mod recipes;
 mod staging;
 mod types;
+#[path = "migrate.rs"]
 mod upgrade;
+#[path = "put.rs"]
 mod write;
 
 pub mod floating_migration {

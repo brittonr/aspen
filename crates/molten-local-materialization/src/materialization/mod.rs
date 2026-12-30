@@ -2,7 +2,9 @@ mod attest;
 mod bundle;
 mod codec;
 mod fs;
+#[path = "plan.rs"]
 mod layout;
+#[path = "root.rs"]
 mod target;
 #[cfg(test)]
 mod tests;

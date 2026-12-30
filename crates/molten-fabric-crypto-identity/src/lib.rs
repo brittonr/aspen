@@ -8,6 +8,7 @@ mod artifact_auth;
 mod canonical;
 #[path = "file/adapter/mod.rs"]
 mod file_adapter;
+#[path = "hybrid_pq.rs"]
 mod kex;
 
 pub mod hybrid_pq {

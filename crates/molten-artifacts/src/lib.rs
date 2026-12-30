@@ -7,6 +7,7 @@
 
 mod bounds;
 mod core;
+#[path = "release/mod.rs"]
 mod publish;
 mod registry;
 
