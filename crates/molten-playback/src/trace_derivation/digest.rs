@@ -1,19 +1,8 @@
-use std::collections::BTreeSet;
-
-use molten_preserves_core::identity::BLAKE3_HEX_LEN;
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::identity::ref_digest;
-
-use super::COMMIT_DERIVATION_DOMAIN_V1;
-use super::MAX_TRACE_PARENT_TREES;
-use super::MOLTEN_TRACE_RECIPE_DOMAIN_V1;
-use super::MOLTEN_TRACE_TOOL_CLOSURE_DOMAIN_V1;
-use super::error::TraceDerivationError;
-
 /// Returns `true` iff `value` is an exact 64-character lowercase hexadecimal BLAKE3 digest.
 #[must_use]
 pub fn is_canonical_blake3_hex(value: &str) -> bool {
-    value.len() == BLAKE3_HEX_LEN && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == molten_preserves_core::identity::BLAKE3_HEX_LEN
+        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Compute the deterministic BLAKE3 recipe digest pinning initial state, policy tree,
@@ -25,7 +14,7 @@ pub fn compute_trace_recipe_digest(
     handler_profile_hash: &str,
     effect_log_hash: &str,
 ) -> String {
-    let mut frame = CanonicalFrame::new(MOLTEN_TRACE_RECIPE_DOMAIN_V1);
+    let mut frame = CanonicalFrame::new(super::MOLTEN_TRACE_RECIPE_DOMAIN_V1);
     frame.text("initial_state_hash", initial_state_hash);
     frame.text("policy_tree_hash", policy_tree_hash);
     frame.text("handler_profile_hash", handler_profile_hash);
@@ -36,7 +25,7 @@ pub fn compute_trace_recipe_digest(
 /// Compute the deterministic BLAKE3 tool-closure digest pinning the handler profile hash.
 #[must_use]
 pub fn compute_tool_closure_digest(handler_profile_hash: &str) -> String {
-    let mut frame = CanonicalFrame::new(MOLTEN_TRACE_TOOL_CLOSURE_DOMAIN_V1);
+    let mut frame = CanonicalFrame::new(super::MOLTEN_TRACE_TOOL_CLOSURE_DOMAIN_V1);
     frame.text("handler_profile_hash", handler_profile_hash);
     frame.finish_hex()
 }
@@ -51,7 +40,7 @@ pub fn compute_mantle_commit_derivation_id(
     recipe_digest: &str,
     tool_closure_digest: &str,
 ) -> String {
-    let mut frame = CanonicalFrame::new(COMMIT_DERIVATION_DOMAIN_V1);
+    let mut frame = CanonicalFrame::new(super::COMMIT_DERIVATION_DOMAIN_V1);
     frame.text("schema_version", schema_version);
     frame.count("parent_tree_id_count", parent_tree_ids.len());
     for parent in parent_tree_ids {
@@ -64,42 +53,47 @@ pub fn compute_mantle_commit_derivation_id(
     frame.finish_hex()
 }
 
-pub(super) fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), TraceDerivationError> {
+pub(super) fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), super::error::TraceDerivationError> {
     if is_canonical_blake3_hex(value) {
         Ok(())
     } else {
-        Err(TraceDerivationError::InvalidDigest {
+        Err(super::error::TraceDerivationError::InvalidDigest {
             field,
             value: value.to_string(),
         })
     }
 }
 
-pub(super) fn strip_content_ref(field: &'static str, reference: &str) -> Result<String, TraceDerivationError> {
-    ref_digest(reference).map(ToString::to_string).map_err(|_| TraceDerivationError::InvalidDigest {
-        field,
-        value: reference.to_string(),
+pub(super) fn strip_content_ref(
+    field: &'static str,
+    reference: &str,
+) -> Result<String, super::error::TraceDerivationError> {
+    molten_preserves_core::identity::ref_digest(reference).map(ToString::to_string).map_err(|_| {
+        super::error::TraceDerivationError::InvalidDigest {
+            field,
+            value: reference.to_string(),
+        }
     })
 }
 
-pub(super) fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(), TraceDerivationError> {
-    if parent_tree_ids.len() > MAX_TRACE_PARENT_TREES {
-        return Err(TraceDerivationError::ParentLimitExceeded {
+pub(super) fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(), super::error::TraceDerivationError> {
+    if parent_tree_ids.len() > super::MAX_TRACE_PARENT_TREES {
+        return Err(super::error::TraceDerivationError::ParentLimitExceeded {
             count: parent_tree_ids.len(),
-            max: MAX_TRACE_PARENT_TREES,
+            max: super::MAX_TRACE_PARENT_TREES,
         });
     }
-    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for parent in parent_tree_ids {
         validate_blake3_hex("parent_tree_ids", parent)?;
         if !seen.insert(parent.as_str()) {
-            return Err(TraceDerivationError::DuplicateParentTreeId { digest: parent.clone() });
+            return Err(super::error::TraceDerivationError::DuplicateParentTreeId { digest: parent.clone() });
         }
     }
     let mut previous: Option<&str> = None;
     for parent in parent_tree_ids {
         if previous.is_some_and(|prev| prev >= parent.as_str()) {
-            return Err(TraceDerivationError::UnsortedParentTreeIds);
+            return Err(super::error::TraceDerivationError::UnsortedParentTreeIds);
         }
         previous = Some(parent.as_str());
     }
@@ -139,7 +133,7 @@ impl CanonicalFrame {
     }
 
     fn finish_hex(self) -> String {
-        ContentRef::of_bytes(&self.bytes).hex().to_string()
+        molten_preserves_core::identity::ContentRef::of_bytes(&self.bytes).hex().to_string()
     }
 }
 

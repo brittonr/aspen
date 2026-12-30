@@ -2,8 +2,6 @@ use std::os::unix::fs::PermissionsExt;
 
 use base64::Engine;
 
-use super::decode_b64;
-
 #[tokio::test]
 async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_safety() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -99,7 +97,7 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     .await
     .expect("unix allowed fetch");
     assert_eq!(ok_reply.status, 200);
-    assert_eq!(decode_b64(&ok_reply.body, "plaintext_b64"), b"KERNEL_VERIFIED_SECRET");
+    assert_eq!(super::decode_b64(&ok_reply.body, "plaintext_b64"), b"KERNEL_VERIFIED_SECRET");
 
     // Attempting to spoof another machine fails closed against SO_PEERCRED identity.
     let spoof_reply = crate::send_unix_http_request(

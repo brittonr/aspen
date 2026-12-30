@@ -1,44 +1,33 @@
-use super::super::IoValue;
-use super::super::record;
-use super::super::record_string_value;
-use super::super::require_schema_value;
-use super::super::sequence;
-use super::super::string;
-use super::super::value_to_iovalue;
-use super::COMMIT_DERIVATION_SCHEMA_V1;
-use super::MAX_TRACE_PARENT_TREES;
-use super::error::TraceDerivationError;
-use super::model::MoltenTraceDerivationV1;
-
-impl MoltenTraceDerivationV1 {
+impl super::model::MoltenTraceDerivationV1 {
     /// Encode this derivation as a canonical Preserves record.
-    pub fn to_preserves(&self) -> IoValue {
-        record("molten-trace-derivation-v1", vec![
-            string(&self.schema_version),
-            record("parent-tree-ids", vec![sequence(self.parent_tree_ids.iter().map(string).collect())]),
-            record("mode", vec![string(&self.mode)]),
-            record("initial-state-hash", vec![string(&self.initial_state_hash)]),
-            record("policy-tree-hash", vec![string(&self.policy_tree_hash)]),
-            record("handler-profile-hash", vec![string(&self.handler_profile_hash)]),
-            record("effect-log-hash", vec![string(&self.effect_log_hash)]),
-            record("recipe-digest", vec![string(&self.recipe_digest)]),
-            record("tool-closure-digest", vec![string(&self.tool_closure_digest)]),
-            record("derivation-id", vec![string(&self.derivation_id)]),
+    pub fn to_preserves(&self) -> super::super::IoValue {
+        super::super::record("molten-trace-derivation-v1", vec![
+            super::super::string(&self.schema_version),
+            super::super::record("parent-tree-ids", vec![super::super::sequence(
+                self.parent_tree_ids.iter().map(super::super::string).collect(),
+            )]),
+            super::super::record("mode", vec![super::super::string(&self.mode)]),
+            super::super::record("initial-state-hash", vec![super::super::string(&self.initial_state_hash)]),
+            super::super::record("policy-tree-hash", vec![super::super::string(&self.policy_tree_hash)]),
+            super::super::record("handler-profile-hash", vec![super::super::string(&self.handler_profile_hash)]),
+            super::super::record("effect-log-hash", vec![super::super::string(&self.effect_log_hash)]),
+            super::super::record("recipe-digest", vec![super::super::string(&self.recipe_digest)]),
+            super::super::record("tool-closure-digest", vec![super::super::string(&self.tool_closure_digest)]),
+            super::super::record("derivation-id", vec![super::super::string(&self.derivation_id)]),
         ])
     }
 
     /// Decode a Preserves record into [`MoltenTraceDerivationV1`] and validate fail-closed.
-    pub fn from_preserves(value: &IoValue) -> Result<Self, TraceDerivationError> {
+    pub fn from_preserves(value: &super::super::IoValue) -> Result<Self, super::error::TraceDerivationError> {
         let fields = value.collect_simple_record("molten-trace-derivation-v1", Some(10)).ok_or_else(|| {
-            TraceDerivationError::InvalidPreservesEncoding {
+            super::error::TraceDerivationError::InvalidPreservesEncoding {
                 message: "expected <molten-trace-derivation-v1 ...> with 10 fields".to_string(),
             }
         })?;
 
-        require_schema_value(&fields[0], COMMIT_DERIVATION_SCHEMA_V1, "molten trace derivation").map_err(|err| {
-            TraceDerivationError::InvalidPreservesEncoding {
-                message: err.to_string(),
-            }
+        super::super::require_schema_value(&fields[0], super::COMMIT_DERIVATION_SCHEMA_V1, "molten trace derivation")
+            .map_err(|err| super::error::TraceDerivationError::InvalidPreservesEncoding {
+            message: err.to_string(),
         })?;
 
         let parent_tree_ids = decode_parent_tree_ids(&fields[1])?;
@@ -52,7 +41,7 @@ impl MoltenTraceDerivationV1 {
         let derivation_id = decode_record_string(&fields[9], "derivation-id")?;
 
         let derivation = Self {
-            schema_version: COMMIT_DERIVATION_SCHEMA_V1.to_string(),
+            schema_version: super::COMMIT_DERIVATION_SCHEMA_V1.to_string(),
             parent_tree_ids,
             mode,
             initial_state_hash,
@@ -71,7 +60,7 @@ impl MoltenTraceDerivationV1 {
     ///
     /// All fields are canonical ASCII identifiers or lowercase 64-hex digests, so no
     /// string escaping is required after validation.
-    pub fn to_mantle_wire_json(&self) -> Result<String, TraceDerivationError> {
+    pub fn to_mantle_wire_json(&self) -> Result<String, super::error::TraceDerivationError> {
         self.validate()?;
         let mut json = String::from("{\"schema_version\":\"");
         json.push_str(&self.schema_version);
@@ -96,38 +85,44 @@ impl MoltenTraceDerivationV1 {
 }
 
 fn decode_record_string(
-    value: &preserves::Value<IoValue>,
+    value: &preserves::Value<super::super::IoValue>,
     label: &'static str,
-) -> Result<String, TraceDerivationError> {
-    record_string_value(value, label).map_err(|err| TraceDerivationError::InvalidPreservesEncoding {
-        message: err.to_string(),
+) -> Result<String, super::error::TraceDerivationError> {
+    super::super::record_string_value(value, label).map_err(|err| {
+        super::error::TraceDerivationError::InvalidPreservesEncoding {
+            message: err.to_string(),
+        }
     })
 }
 
-fn decode_parent_tree_ids(value: &preserves::Value<IoValue>) -> Result<Vec<String>, TraceDerivationError> {
-    let io = value_to_iovalue(value);
+fn decode_parent_tree_ids(
+    value: &preserves::Value<super::super::IoValue>,
+) -> Result<Vec<String>, super::error::TraceDerivationError> {
+    let io = super::super::value_to_iovalue(value);
     let fields = io.collect_simple_record("parent-tree-ids", Some(1)).ok_or_else(|| {
-        TraceDerivationError::InvalidPreservesEncoding {
+        super::error::TraceDerivationError::InvalidPreservesEncoding {
             message: "expected <parent-tree-ids ...>".to_string(),
         }
     })?;
-    let items = fields[0].collect_sequence().ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
-        message: "parent-tree-ids must be a sequence".to_string(),
-    })?;
-    if items.len() > MAX_TRACE_PARENT_TREES {
-        return Err(TraceDerivationError::ParentLimitExceeded {
+    let items =
+        fields[0]
+            .collect_sequence()
+            .ok_or_else(|| super::error::TraceDerivationError::InvalidPreservesEncoding {
+                message: "parent-tree-ids must be a sequence".to_string(),
+            })?;
+    if items.len() > super::MAX_TRACE_PARENT_TREES {
+        return Err(super::error::TraceDerivationError::ParentLimitExceeded {
             count: items.len(),
-            max: MAX_TRACE_PARENT_TREES,
+            max: super::MAX_TRACE_PARENT_TREES,
         });
     }
     let mut parents = Vec::with_capacity(items.len());
     for item in items.iter() {
-        let digest =
-            item.as_string()
-                .map(|s| s.into_owned())
-                .ok_or_else(|| TraceDerivationError::InvalidPreservesEncoding {
-                    message: "parent-tree-id entry must be a string".to_string(),
-                })?;
+        let digest = item.as_string().map(|s| s.into_owned()).ok_or_else(|| {
+            super::error::TraceDerivationError::InvalidPreservesEncoding {
+                message: "parent-tree-id entry must be a string".to_string(),
+            }
+        })?;
         parents.push(digest);
     }
     Ok(parents)

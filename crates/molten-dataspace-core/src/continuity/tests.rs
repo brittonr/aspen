@@ -1,25 +1,21 @@
-use molten_preserves_core::build;
-use molten_preserves_core::writer::encode_canonical;
-
 use super::*;
-use crate::federated::FederatedNotification;
-use crate::predicates::RecordPatternEntry;
-use crate::predicates::RuntimePattern;
 
 const NS_PERSONAL: &str = "continuity.personal.alice";
 const NS_WORK: &str = "continuity.workspace.team";
 const AUTHORITY_NODE: &str = "aspen-authority";
 
 fn packed_record(label: &str, payload: &str) -> Vec<u8> {
-    encode_canonical(&build::record(label, vec![build::string(payload)]))
+    molten_preserves_core::writer::encode_canonical(&molten_preserves_core::build::record(label, vec![
+        molten_preserves_core::build::string(payload),
+    ]))
 }
 
 fn record_pattern(label: &str) -> Vec<u8> {
-    let pattern = RuntimePattern::record(label, vec![RecordPatternEntry {
+    let pattern = crate::predicates::RuntimePattern::record(label, vec![crate::predicates::RecordPatternEntry {
         position: 0,
-        pattern: Box::new(RuntimePattern::wildcard("payload")),
+        pattern: Box::new(crate::predicates::RuntimePattern::wildcard("payload")),
     }]);
-    encode_canonical(&pattern.to_value())
+    molten_preserves_core::writer::encode_canonical(&pattern.to_value())
 }
 
 fn setup_replica() -> ContinuityDataspaceReplica {
@@ -99,7 +95,7 @@ fn admitted_continuity_assertions_replicate_across_heterogeneous_peers_and_answe
         if label == "ClipboardAssertion" {
             assert!(outcome.notifications.iter().any(|n| matches!(
                 n,
-                FederatedNotification::Asserted { observer_node, .. } if observer_node == "onix-darwin"
+                crate::federated::FederatedNotification::Asserted { observer_node, .. } if observer_node == "onix-darwin"
             )));
         }
     }
@@ -166,7 +162,9 @@ fn cross_namespace_undeclared_schema_and_noncanonical_assertions_deny_without_mu
     assert_eq!(label_err.reason_code, "undeclared-record-kind");
 
     let mut annotated = vec![0x85];
-    annotated.extend_from_slice(&encode_canonical(&build::string("ann")));
+    annotated.extend_from_slice(&molten_preserves_core::writer::encode_canonical(
+        &molten_preserves_core::build::string("ann"),
+    ));
     annotated.extend_from_slice(&packed_record("ClipboardAssertion", "annotated"));
     let ann_env = envelope(NS_PERSONAL, "tile-desktop", "sess-tile", "cap-tile", 1, 1, 500, annotated);
     let ann_err = replica.admit_assertion("tile-desktop", &ann_env, 10).expect_err("annotated bytes must deny");
@@ -226,7 +224,11 @@ fn disconnect_rotation_authority_loss_and_lease_expiry_retract_and_reject_stale_
         .expect("disconnect retracts");
     assert_eq!(disc.receipt.trigger, ContinuityRetractionTrigger::OwnerDisconnect);
     assert_eq!(disc.receipt.retracted_assertion_refs.len(), 1);
-    assert!(disc.notifications.iter().any(|n| matches!(n, FederatedNotification::Retracted { .. })));
+    assert!(
+        disc.notifications
+            .iter()
+            .any(|n| matches!(n, crate::federated::FederatedNotification::Retracted { .. }))
+    );
     let stale_err = replica.admit_assertion("tile-desktop", &clip, 25).expect_err("delayed stale frame must reject");
     assert_eq!(stale_err.reason_code, "stale-generation");
 

@@ -1,29 +1,20 @@
-use std::cell;
-use std::rc;
-
-use super::super::continuation;
-use super::super::evidence;
-use super::super::fixture;
-use super::super::fixtureauthority;
-use super::super::profile;
-
 pub(super) struct Ready {
     pub bytes: Vec<u8>,
     pub input: Vec<u8>,
-    pub source: rc::Rc<fixtureauthority::Authority>,
-    pub binding: continuation::Binding,
-    pub verified: evidence::Verified,
-    pub contexts: Vec<continuation::ResumeContext>,
+    pub source: std::rc::Rc<super::super::fixtureauthority::Authority>,
+    pub binding: super::super::continuation::Binding,
+    pub verified: super::super::evidence::Verified,
+    pub contexts: Vec<super::super::continuation::ResumeContext>,
 }
 
 pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
     validate_scenario(request.name, &request.scenario)?;
     request.profile.validate()?;
-    let verified = evidence::verify(request.trust, &request.sources)?;
+    let verified = super::super::evidence::verify(request.trust, &request.sources)?;
     let bytes = super::read(request.sources.root, request.sources.module, 65536)?;
     let input = super::read(request.sources.root, request.sources.input, 64512)?;
     let input_value = molten_preserves_shell::parse_canonical_bytes(&input).map_err(|e| e.to_string())?;
-    let binding = continuation::Binding {
+    let binding = super::super::continuation::Binding {
         actor: "fixture".into(),
         generation: 1,
         artifact: molten_preserves_shell::content_ref_from_bytes(&bytes),
@@ -33,8 +24,8 @@ pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
         resource: resource(&request.profile)?,
         effects: effects(request.name, &request.scenario)?,
     };
-    let source = rc::Rc::new(fixtureauthority::Authority::new(binding)?);
-    let binding = continuation::CurrentAdmission::current(&*source)?;
+    let source = std::rc::Rc::new(super::super::fixtureauthority::Authority::new(binding)?);
+    let binding = super::super::continuation::CurrentAdmission::current(&*source)?;
     let count = request
         .profile
         .limits
@@ -45,17 +36,17 @@ pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
     if count > 1_100_000 {
         return Err("fixture harness context bound".into());
     }
-    let resolver: rc::Rc<dyn continuation::CurrentAdmission> = if request.scenario == fixture::Scenario::StaleGeneration
-    {
-        rc::Rc::new(super::Stale {
-            source: source.clone(),
-            advanced: cell::Cell::new(false),
-        })
-    } else {
-        source.clone()
-    };
+    let resolver: std::rc::Rc<dyn super::super::continuation::CurrentAdmission> =
+        if request.scenario == super::super::fixture::Scenario::StaleGeneration {
+            std::rc::Rc::new(super::Stale {
+                source: source.clone(),
+                advanced: std::cell::Cell::new(false),
+            })
+        } else {
+            source.clone()
+        };
     let contexts = (0..count)
-        .map(|_| continuation::ResumeContext {
+        .map(|_| super::super::continuation::ResumeContext {
             current: resolver.clone(),
             logical_turn: 1,
         })
@@ -70,13 +61,15 @@ pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
     })
 }
 
-fn validate_scenario(name: &str, scenario: &fixture::Scenario) -> Result<(), String> {
-    if !fixture::NAMES.contains(&name) {
+fn validate_scenario(name: &str, scenario: &super::super::fixture::Scenario) -> Result<(), String> {
+    if !super::super::fixture::NAMES.contains(&name) {
         return Err("unknown materialized fixture".into());
     }
     if matches!(
         scenario,
-        fixture::Scenario::HostPause | fixture::Scenario::HostTrap { .. } | fixture::Scenario::HostUncertain { .. }
+        super::super::fixture::Scenario::HostPause
+            | super::super::fixture::Scenario::HostTrap { .. }
+            | super::super::fixture::Scenario::HostUncertain { .. }
     ) && name != "molten-abi-hostcall"
     {
         return Err("host scenario requires declared-hostcall fixture".into());
@@ -84,7 +77,7 @@ fn validate_scenario(name: &str, scenario: &fixture::Scenario) -> Result<(), Str
     Ok(())
 }
 
-fn resource(profile: &profile::Profile) -> Result<String, String> {
+fn resource(profile: &super::super::profile::Profile) -> Result<String, String> {
     let l = &profile.limits;
     let bounds = [
         l.allocation_bytes,
@@ -106,21 +99,25 @@ fn resource(profile: &profile::Profile) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
-fn effects(name: &str, scenario: &fixture::Scenario) -> Result<String, String> {
+fn effects(name: &str, scenario: &super::super::fixture::Scenario) -> Result<String, String> {
     let scenario = match scenario {
-        fixture::Scenario::Standard => molten_preserves_shell::record("standard", Vec::new()),
-        fixture::Scenario::StaleGeneration => molten_preserves_shell::record("stale-generation", Vec::new()),
-        fixture::Scenario::HostPause => molten_preserves_shell::record("host-pause", Vec::new()),
-        fixture::Scenario::HostTrap { reason } => {
+        super::super::fixture::Scenario::Standard => molten_preserves_shell::record("standard", Vec::new()),
+        super::super::fixture::Scenario::StaleGeneration => {
+            molten_preserves_shell::record("stale-generation", Vec::new())
+        }
+        super::super::fixture::Scenario::HostPause => molten_preserves_shell::record("host-pause", Vec::new()),
+        super::super::fixture::Scenario::HostTrap { reason } => {
             molten_preserves_shell::record("host-trap", vec![molten_preserves_shell::string(reason)])
         }
-        fixture::Scenario::HostUncertain { reason } => {
+        super::super::fixture::Scenario::HostUncertain { reason } => {
             molten_preserves_shell::record("host-uncertain", vec![molten_preserves_shell::string(reason)])
         }
-        fixture::Scenario::Cancel { after_segments, reason } => molten_preserves_shell::record("cancel", vec![
-            molten_preserves_shell::u64_value(*after_segments as u64),
-            molten_preserves_shell::string(reason),
-        ]),
+        super::super::fixture::Scenario::Cancel { after_segments, reason } => {
+            molten_preserves_shell::record("cancel", vec![
+                molten_preserves_shell::u64_value(*after_segments as u64),
+                molten_preserves_shell::string(reason),
+            ])
+        }
     };
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-fixture-effect-plan-v1", vec![
         molten_preserves_shell::string(name),
@@ -129,12 +126,20 @@ fn effects(name: &str, scenario: &fixture::Scenario) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
-pub(super) fn expected_output(request: &super::Request<'_>, ready: &Ready) -> Result<fixture::ExpectedOutput, String> {
-    if !matches!(request.scenario, fixture::Scenario::Standard | fixture::Scenario::HostPause) {
-        return Ok(fixture::ExpectedOutput::Absent);
+pub(super) fn expected_output(
+    request: &super::Request<'_>,
+    ready: &Ready,
+) -> Result<super::super::fixture::ExpectedOutput, String> {
+    if !matches!(
+        request.scenario,
+        super::super::fixture::Scenario::Standard | super::super::fixture::Scenario::HostPause
+    ) {
+        return Ok(super::super::fixture::ExpectedOutput::Absent);
     }
     match request.name {
-        "molten-abi-roundtrip" | "molten-abi-hostcall" => Ok(fixture::ExpectedOutput::Canonical(ready.input.clone())),
+        "molten-abi-roundtrip" | "molten-abi-hostcall" => {
+            Ok(super::super::fixture::ExpectedOutput::Canonical(ready.input.clone()))
+        }
         "molten-abi-invalid-output" => {
             // The same report has passed pinned external verification and exact module/input binding.
             let report: serde_json::Value =
@@ -147,9 +152,9 @@ pub(super) fn expected_output(request: &super::Request<'_>, ready: &Ready) -> Re
                 .pointer("/reference/output_hex")
                 .and_then(serde_json::Value::as_str)
                 .ok_or("verified rejected bytes missing")?;
-            Ok(fixture::ExpectedOutput::Rejected(rejected_bytes(hex)?))
+            Ok(super::super::fixture::ExpectedOutput::Rejected(rejected_bytes(hex)?))
         }
-        _ => Ok(fixture::ExpectedOutput::Absent),
+        _ => Ok(super::super::fixture::ExpectedOutput::Absent),
     }
 }
 
@@ -174,12 +179,10 @@ fn rejected_bytes(hex: &str) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::fixture;
-    use super::super::super::profile;
 
     #[test]
     fn replay_resource_ignores_slicing_but_not_total_budget() {
-        let left = profile::Profile::default();
+        let left = super::super::super::profile::Profile::default();
         let mut right = left.clone();
         right.limits.segment_fuel = 1;
         assert_eq!(super::resource(&left).unwrap(), super::resource(&right).unwrap());
@@ -189,11 +192,11 @@ mod tests {
 
     #[test]
     fn cancellation_and_uncertainty_reasons_bind_effect_plan() {
-        let left = fixture::Scenario::Cancel {
+        let left = super::super::super::fixture::Scenario::Cancel {
             after_segments: 1,
             reason: "stop".into(),
         };
-        let right = fixture::Scenario::Cancel {
+        let right = super::super::super::fixture::Scenario::Cancel {
             after_segments: 2,
             reason: "stop".into(),
         };
@@ -201,10 +204,10 @@ mod tests {
             super::effects("molten-abi-out-of-fuel", &left).unwrap(),
             super::effects("molten-abi-out-of-fuel", &right).unwrap()
         );
-        let left = fixture::Scenario::HostUncertain {
+        let left = super::super::super::fixture::Scenario::HostUncertain {
             reason: "committed".into(),
         };
-        let right = fixture::Scenario::HostUncertain { reason: "other".into() };
+        let right = super::super::super::fixture::Scenario::HostUncertain { reason: "other".into() };
         assert_ne!(
             super::effects("molten-abi-hostcall", &left).unwrap(),
             super::effects("molten-abi-hostcall", &right).unwrap()

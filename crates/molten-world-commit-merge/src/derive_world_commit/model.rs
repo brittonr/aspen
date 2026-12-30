@@ -1,14 +1,5 @@
 //! Core data model, witness port seam, and validators for witnessed functional world commits.
 
-use molten_core::world_commit::WorldCommitRef;
-use molten_node_host::error::Failure;
-use molten_node_host::error::Result;
-use preserves::IOValue;
-
-use super::MANTLE_DERIVATION_SCHEMA_V1;
-use super::REQUIRED_UKI_THRESHOLD_STATUS_LINE;
-use crate::world_commit::CanonicalWorldCommit;
-
 const MANTLE_DERIVATION_DOMAIN_V1: &str = "mantle.vcs.commit-derivation.v1";
 const BLAKE3_HEX_LEN: usize = 64;
 const MAX_BRANCH_ID_BYTES: usize = 256;
@@ -39,9 +30,9 @@ impl MantleCodePolicyDerivation {
         recipe_digest: impl Into<String>,
         tool_closure_digest: impl Into<String>,
         uki_threshold_status: impl Into<String>,
-    ) -> Result<Self> {
+    ) -> molten_node_host::error::Result<Self> {
         let mut derivation = Self {
-            schema_version: MANTLE_DERIVATION_SCHEMA_V1.to_string(),
+            schema_version: super::MANTLE_DERIVATION_SCHEMA_V1.to_string(),
             code_tree_hash: code_tree_hash.into(),
             policy_tree_hash: policy_tree_hash.into(),
             recipe_digest: recipe_digest.into(),
@@ -62,16 +53,17 @@ impl MantleCodePolicyDerivation {
     ///
     /// # Errors
     /// Fails closed on any schema drift, unattested UKI status, malformed digest, or tampering.
-    pub fn validate(&self) -> Result<()> {
-        if self.schema_version != MANTLE_DERIVATION_SCHEMA_V1 {
-            return Err(Failure::invalid_harness(format!(
+    pub fn validate(&self) -> molten_node_host::error::Result<()> {
+        if self.schema_version != super::MANTLE_DERIVATION_SCHEMA_V1 {
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "unsupported mantle derivation schema `{}`",
                 self.schema_version
             )));
         }
-        if self.uki_threshold_status != REQUIRED_UKI_THRESHOLD_STATUS_LINE {
-            return Err(Failure::invalid_harness(format!(
-                "world promotion requires `{REQUIRED_UKI_THRESHOLD_STATUS_LINE}`, got `{}`",
+        if self.uki_threshold_status != super::REQUIRED_UKI_THRESHOLD_STATUS_LINE {
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
+                "world promotion requires `{}`, got `{}`",
+                super::REQUIRED_UKI_THRESHOLD_STATUS_LINE,
                 self.uki_threshold_status
             )));
         }
@@ -82,7 +74,7 @@ impl MantleCodePolicyDerivation {
         validate_hex_64("derivation_id", &self.derivation_id)?;
         let expected = compute_derivation_id(self);
         if self.derivation_id != expected {
-            return Err(Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "mantle derivation_id mismatch: expected {expected}, got {}",
                 self.derivation_id
             )));
@@ -104,7 +96,7 @@ pub struct FreshAdmissionWitness {
     pub witness_policy_ref: String,
     pub authority_ref: String,
     pub authentication_ref: String,
-    pub observed_head_commit: Option<WorldCommitRef>,
+    pub observed_head_commit: Option<molten_core::world_commit::WorldCommitRef>,
     pub rechecked_independently: bool,
     pub witnessed_at_tick: u64,
 }
@@ -115,10 +107,10 @@ impl FreshAdmissionWitness {
     /// # Errors
     /// Fails closed if `rechecked_independently` is `false`, `branch_id` is invalid, or any
     /// witness/authority content ref is malformed.
-    pub fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> molten_node_host::error::Result<()> {
         validate_branch_id(&self.branch_id)?;
         if !self.rechecked_independently {
-            return Err(Failure::invalid_harness(
+            return Err(molten_node_host::error::Failure::invalid_harness(
                 "FreshAdmission witness denied: provider response is never trusted without independent recheck",
             ));
         }
@@ -126,7 +118,9 @@ impl FreshAdmissionWitness {
         molten_preserves_shell::require_content_ref_field(&self.authority_ref, "authority_ref")?;
         molten_preserves_shell::require_content_ref_field(&self.authentication_ref, "authentication_ref")?;
         if self.witnessed_at_tick == 0 {
-            return Err(Failure::invalid_harness("FreshAdmission witness requires witnessed_at_tick > 0"));
+            return Err(molten_node_host::error::Failure::invalid_harness(
+                "FreshAdmission witness requires witnessed_at_tick > 0",
+            ));
         }
         Ok(())
     }
@@ -140,14 +134,14 @@ pub trait FreshAdmissionPort {
     /// Returns [`Failure`] if live branch authority denies admission.
     fn recheck_fresh_admission(
         &mut self,
-        commit: &CanonicalWorldCommit,
+        commit: &crate::world_commit::CanonicalWorldCommit,
         derivation: &MantleCodePolicyDerivation,
-    ) -> Result<FreshAdmissionWitness>;
+    ) -> molten_node_host::error::Result<FreshAdmissionWitness>;
 }
 
 /// Input bundle for building a [`WitnessedFunctionalWorldCommit`].
 pub struct WitnessedWorldPromotionInput<'a> {
-    pub commit: &'a CanonicalWorldCommit,
+    pub commit: &'a crate::world_commit::CanonicalWorldCommit,
     pub derivation: &'a MantleCodePolicyDerivation,
     pub witness: &'a FreshAdmissionWitness,
     pub prolly_cutoff_digest: &'a str,
@@ -162,8 +156,8 @@ pub struct WitnessedWorldPromotionInput<'a> {
 #[derive(Eq)]
 pub struct WitnessedFunctionalWorldCommit {
     pub schema: String,
-    pub commit_ref: WorldCommitRef,
-    pub parent_commits: Vec<WorldCommitRef>,
+    pub commit_ref: molten_core::world_commit::WorldCommitRef,
+    pub parent_commits: Vec<molten_core::world_commit::WorldCommitRef>,
     pub derivation_id: String,
     pub code_tree_hash: String,
     pub policy_tree_hash: String,
@@ -176,7 +170,7 @@ pub struct WitnessedFunctionalWorldCommit {
     pub witnessed_at_tick: u64,
     pub promotion_digest: String,
     pub record_ref: String,
-    pub value: IOValue,
+    pub value: preserves::IOValue,
     pub bytes: Vec<u8>,
 }
 
@@ -206,24 +200,28 @@ pub(super) fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8
     hasher.update(value);
 }
 
-pub(super) fn validate_hex_64(field: &str, value: &str) -> Result<()> {
+pub(super) fn validate_hex_64(field: &str, value: &str) -> molten_node_host::error::Result<()> {
     let is_valid = value.len() == BLAKE3_HEX_LEN
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if is_valid {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{field} must be a 64-char lowercase hex BLAKE3 digest")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "{field} must be a 64-char lowercase hex BLAKE3 digest"
+        )))
     }
 }
 
-fn validate_branch_id(branch_id: &str) -> Result<()> {
+fn validate_branch_id(branch_id: &str) -> molten_node_host::error::Result<()> {
     if branch_id.is_empty()
         || branch_id.len() > MAX_BRANCH_ID_BYTES
         || !branch_id.is_ascii()
         || branch_id.trim() != branch_id
         || branch_id.bytes().any(|b| b.is_ascii_control())
     {
-        return Err(Failure::invalid_harness("FreshAdmission branch_id must be bounded non-empty ASCII"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "FreshAdmission branch_id must be bounded non-empty ASCII",
+        ));
     }
     Ok(())
 }

@@ -2,13 +2,10 @@
 //! (`#![no_std]` + `alloc`).
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use alloc::collections::BTreeSet;
-
 use super::faults::*;
 use super::machine::*;
 use super::model::*;
 use super::session::*;
-use crate::journal::causality::RuntimeTurnCause;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -16,7 +13,7 @@ use crate::prelude::*;
 /// Deterministic outcome of a reconnect-before-expiry session generation handoff.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacetHandoffReport {
-    pub turn_cause: RuntimeTurnCause,
+    pub turn_cause: crate::journal::causality::RuntimeTurnCause,
     pub origin_node: String,
     pub facet_id: String,
     pub previous_generation: u64,
@@ -83,7 +80,7 @@ impl FederatedDataspaceState {
             self.check_tombstones(candidate)?;
         }
 
-        let replacement_value_refs: BTreeSet<String> =
+        let replacement_value_refs: alloc::collections::BTreeSet<String> =
             replacement_assertions.iter().map(|a| a.value.value_ref().to_owned()).collect();
         let stale_keys: Vec<FederatedAssertionKey> = self
             .assertions
@@ -116,7 +113,7 @@ impl FederatedDataspaceState {
         }
 
         Ok(FacetHandoffReport {
-            turn_cause: RuntimeTurnCause::Cleanup,
+            turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node: origin_node.to_owned(),
             facet_id: facet_id.to_owned(),
             previous_generation: existing_fence.active_generation,

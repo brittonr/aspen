@@ -1,14 +1,11 @@
 //! Unit tests for the SpaceWasm Guest Actor SDK and typed effect dispatcher.
 
-use std::collections::BTreeMap;
-
 use super::*;
 use crate::authority::EffectPort;
-use crate::continuation;
 
 #[derive(Default)]
 struct MockBackend {
-    kv: BTreeMap<String, Vec<u8>>,
+    kv: std::collections::BTreeMap<String, Vec<u8>>,
     telemetry: Vec<(String, u64)>,
 }
 
@@ -93,11 +90,11 @@ fn spacewasm_effect_port_gates_capabilities_and_emits_audit_receipts() {
     let read_wire = EffectRequest::KvRead { key: "k".into() }.encode_canonical().unwrap();
     assert!(matches!(
         port.perform(EFFECT_HOSTCALL_NAME, &read_wire),
-        Err(continuation::Failure::Denied(msg)) if msg.contains("kv.read")
+        Err(crate::continuation::Failure::Denied(msg)) if msg.contains("kv.read")
     ));
 
     // Undeclared hostcall name fails closed.
-    assert!(matches!(port.perform("ambient-fs", &write_wire), Err(continuation::Failure::Denied(_))));
+    assert!(matches!(port.perform("ambient-fs", &write_wire), Err(crate::continuation::Failure::Denied(_))));
 
     let receipts = port.receipts().unwrap();
     assert_eq!(receipts.len(), 2);
@@ -119,7 +116,10 @@ fn spacewasm_fuel_cost_overflow_fails_closed() {
             .unwrap();
     let port = SpaceWasmEffectPort::new(dispatcher);
     let read_wire = EffectRequest::KvRead { key: "k".into() }.encode_canonical().unwrap();
-    assert!(matches!(port.perform(EFFECT_HOSTCALL_NAME, &read_wire), Err(continuation::Failure::TotalFuel)));
+    assert!(matches!(
+        port.perform(EFFECT_HOSTCALL_NAME, &read_wire),
+        Err(crate::continuation::Failure::TotalFuel)
+    ));
     let receipts = port.receipts().unwrap();
     assert_eq!(receipts.len(), 1);
     assert_eq!(receipts[0].outcome, EffectAuditOutcome::DeniedFuelExhausted);

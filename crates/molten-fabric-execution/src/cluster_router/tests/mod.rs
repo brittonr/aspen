@@ -5,7 +5,6 @@ mod mesh;
 mod migration;
 mod negative;
 
-use super::digest::blake3_ref;
 use super::*;
 
 #[derive(Default)]
@@ -52,9 +51,9 @@ impl ClusterActorHandler for AccumulatorHandler {
         self.side_effects.push(command_id.to_string());
         let new_state = next.to_le_bytes().to_vec();
         Ok(ActorStepResult {
-            effect_request_ref: blake3_ref(command_id.as_bytes()),
-            effect_response_ref: blake3_ref(&new_state),
-            output_ref: blake3_ref(&new_state),
+            effect_request_ref: super::digest::blake3_ref(command_id.as_bytes()),
+            effect_response_ref: super::digest::blake3_ref(&new_state),
+            output_ref: super::digest::blake3_ref(&new_state),
             new_state,
         })
     }

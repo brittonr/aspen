@@ -2,38 +2,41 @@
 
 mod security;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use super::imports::HOSTCALL_RESPONSE_OFFSET;
 use super::*;
 use crate::guest_sdk::EffectBackend;
-use crate::guest_sdk::EffectCapability;
-use crate::guest_sdk::EffectRequest;
-use crate::guest_sdk::EffectResponse;
 
 #[derive(Default)]
 struct TestBackend {
-    kv: BTreeMap<String, Vec<u8>>,
+    kv: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl EffectBackend for TestBackend {
-    fn execute_effect(&mut self, _actor_id: &str, request: &EffectRequest) -> Result<EffectResponse, String> {
+    fn execute_effect(
+        &mut self,
+        _actor_id: &str,
+        request: &crate::guest_sdk::EffectRequest,
+    ) -> Result<crate::guest_sdk::EffectResponse, String> {
         match request {
-            EffectRequest::KvRead { key } => Ok(EffectResponse::KvValue(self.kv.get(key).cloned())),
-            EffectRequest::KvWrite { key, value } => {
-                self.kv.insert(key.clone(), value.clone());
-                Ok(EffectResponse::Ack)
+            crate::guest_sdk::EffectRequest::KvRead { key } => {
+                Ok(crate::guest_sdk::EffectResponse::KvValue(self.kv.get(key).cloned()))
             }
-            EffectRequest::EmitTelemetry { .. }
-            | EffectRequest::DataspaceRetract { .. }
-            | EffectRequest::TimerSchedule { .. } => Ok(EffectResponse::Ack),
-            EffectRequest::DataspaceAssert { .. } => Ok(EffectResponse::DataspaceHandle("h1".into())),
-            EffectRequest::BlobGet { .. } => Ok(EffectResponse::BlobBytes(Vec::new())),
-            EffectRequest::BlobPut { payload } => Ok(EffectResponse::BlobStored {
+            crate::guest_sdk::EffectRequest::KvWrite { key, value } => {
+                self.kv.insert(key.clone(), value.clone());
+                Ok(crate::guest_sdk::EffectResponse::Ack)
+            }
+            crate::guest_sdk::EffectRequest::EmitTelemetry { .. }
+            | crate::guest_sdk::EffectRequest::DataspaceRetract { .. }
+            | crate::guest_sdk::EffectRequest::TimerSchedule { .. } => Ok(crate::guest_sdk::EffectResponse::Ack),
+            crate::guest_sdk::EffectRequest::DataspaceAssert { .. } => {
+                Ok(crate::guest_sdk::EffectResponse::DataspaceHandle("h1".into()))
+            }
+            crate::guest_sdk::EffectRequest::BlobGet { .. } => {
+                Ok(crate::guest_sdk::EffectResponse::BlobBytes(Vec::new()))
+            }
+            crate::guest_sdk::EffectRequest::BlobPut { payload } => Ok(crate::guest_sdk::EffectResponse::BlobStored {
                 content_ref: molten_preserves_shell::content_ref_from_bytes(payload),
             }),
-            EffectRequest::Unknown { effect_id, .. } => Err(format!("unknown:{effect_id}")),
+            crate::guest_sdk::EffectRequest::Unknown { effect_id, .. } => Err(format!("unknown:{effect_id}")),
         }
     }
 }
@@ -54,7 +57,7 @@ fn portable_arch_and_snapshot_canonical_wire_roundtrip_verify_fail_closed() {
     let mem = vec![0x42u8; WASM_PAGE_SIZE_BYTES];
     let mem_ref = molten_preserves_shell::content_ref_from_bytes(&mem);
     let mod_ref = molten_preserves_shell::content_ref_from_bytes(b"module-bytes");
-    let mut keys = BTreeSet::new();
+    let mut keys = std::collections::BTreeSet::new();
     keys.insert("k1".to_string());
     keys.insert("k2".to_string());
     let mut snap = PortableActorSnapshotV1 {
@@ -118,13 +121,13 @@ fn wasmtime_host_bridges_legacy_hostcall_namespace_through_typed_dispatcher() {
             actor_id: "actor-hc",
             host_arch: PortableArch::X86_64Linux,
             wasm_bytes: &wasm,
-            allowed_capabilities: &[EffectCapability::KvWrite],
+            allowed_capabilities: &[crate::guest_sdk::EffectCapability::KvWrite],
             limits: WasmtimeHostLimits::default(),
         },
         TestBackend::default(),
     )
     .unwrap();
-    let req = EffectRequest::KvWrite {
+    let req = crate::guest_sdk::EffectRequest::KvWrite {
         key: "k".into(),
         value: b"v".to_vec(),
     }
@@ -134,8 +137,11 @@ fn wasmtime_host_bridges_legacy_hostcall_namespace_through_typed_dispatcher() {
     let outcome = host.execute_turn_idempotent("hc-1", "ping", req.len() as i64).unwrap();
     let resp_ptr = (outcome.return_value as u64) >> 32;
     let resp_len = (outcome.return_value as u64) & 0xffff_ffff;
-    assert_eq!(resp_ptr, crate::usize_to_u64(HOSTCALL_RESPONSE_OFFSET));
+    assert_eq!(resp_ptr, crate::usize_to_u64(super::imports::HOSTCALL_RESPONSE_OFFSET));
     let resp_bytes = host.read_linear_memory(resp_ptr, resp_len).unwrap();
-    assert_eq!(EffectResponse::decode_canonical(&resp_bytes, 65_536).unwrap(), EffectResponse::Ack);
+    assert_eq!(
+        crate::guest_sdk::EffectResponse::decode_canonical(&resp_bytes, 65_536).unwrap(),
+        crate::guest_sdk::EffectResponse::Ack
+    );
     assert_eq!(host.receipts().len(), 1);
 }

@@ -1,7 +1,3 @@
-use std::rc;
-
-use super::receipt;
-
 // r[impl molten.spacewasm_core.resume]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Binding {
@@ -58,7 +54,7 @@ pub trait CurrentAdmission {
 }
 
 pub struct ResumeContext {
-    pub current: rc::Rc<dyn CurrentAdmission>,
+    pub current: std::rc::Rc<dyn CurrentAdmission>,
     pub logical_turn: u64,
 }
 
@@ -171,7 +167,7 @@ pub enum Failure {
 
 pub enum Progress {
     Yield { host_pause: bool, continuation: String },
-    Terminal(receipt::Observation),
+    Terminal(super::receipt::Observation),
     ProofFailed(Failure),
 }
 

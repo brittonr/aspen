@@ -6,10 +6,6 @@
 //! UCAN/Basalt grant.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use alloc::collections::BTreeSet;
-
-use molten_preserves_core::model::PackedValue;
-
 use super::faults::*;
 use super::model::*;
 use crate::datum::*;
@@ -78,7 +74,7 @@ pub struct FederatedNamespaceGrant {
     pub capability_id: String,
     pub grant_generation: u64,
     pub expires_tick: u64,
-    pub allowed_record_labels: BTreeSet<String>,
+    pub allowed_record_labels: alloc::collections::BTreeSet<String>,
     pub can_assert: bool,
     pub can_observe: bool,
     pub allow_wildcard_observe: bool,
@@ -147,7 +143,7 @@ pub fn validate_interest_pattern(
 /// Preserves record.
 pub fn value_record_label(value: &RuntimeValue) -> Option<&str> {
     match value.as_packed() {
-        PackedValue::Record(record) => record.label.as_symbol(),
+        molten_preserves_core::model::PackedValue::Record(record) => record.label.as_symbol(),
         _ => None,
     }
 }

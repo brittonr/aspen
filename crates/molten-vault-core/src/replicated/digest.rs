@@ -1,10 +1,8 @@
 //! Canonical BLAKE3 state digest computation for [`VaultStateMachine`].
 
-use super::VaultStateMachine;
-
 const SNAPSHOT_DIGEST_DOMAIN: &[u8] = b"aspen.vault.state-machine-digest.v1\0";
 
-impl VaultStateMachine {
+impl super::VaultStateMachine {
     /// Compute a canonical, deterministic 64-character lowercase hex BLAKE3 digest over the entire
     /// replicated state machine. Two replicas applying the same Raft log produce identical digests.
     #[must_use]

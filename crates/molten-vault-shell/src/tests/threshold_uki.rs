@@ -1,7 +1,5 @@
 use base64::Engine;
 
-use super::decode_b64;
-
 #[tokio::test]
 async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -102,7 +100,7 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
         .await
         .expect("fetch with header uki");
     assert_eq!(ok_header.status, 200);
-    assert_eq!(decode_b64(&ok_header.body, "plaintext_b64"), secret_payload);
+    assert_eq!(super::decode_b64(&ok_header.body, "plaintext_b64"), secret_payload);
 
     // 4b. Approved UKI via `measured_uki_blake3` body field -> 200 OK + exact plaintext.
     let ok_body = client
@@ -120,7 +118,7 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
         .await
         .expect("fetch with body uki");
     assert_eq!(ok_body.status, 200);
-    assert_eq!(decode_b64(&ok_body.body, "plaintext_b64"), secret_payload);
+    assert_eq!(super::decode_b64(&ok_body.body, "plaintext_b64"), secret_payload);
 
     // 4c. Missing UKI -> 403 Forbidden (zero plaintext leaked).
     let missing_uki = client
@@ -212,7 +210,7 @@ async fn http_vault_2_of_3_kek_shares_and_uki_attestation_e2e() {
         .await
         .expect("fetch after shares 2+3 restart");
     assert_eq!(fetch_after_quorum_restart.status, 200);
-    assert_eq!(decode_b64(&fetch_after_quorum_restart.body, "plaintext_b64"), secret_payload);
+    assert_eq!(super::decode_b64(&fetch_after_quorum_restart.body, "plaintext_b64"), secret_payload);
 
     server2.shutdown().await;
 }

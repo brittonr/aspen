@@ -3,15 +3,6 @@
 // r[impl molten.authority.midstream_observe_revocation]
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 
-use molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS;
-use molten_node_host::observability::PriorityRevocationDirective;
-use molten_preserves_core::build;
-use molten_preserves_core::identity::domain_ref;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::reader::DecodeLimits;
-use molten_preserves_core::reader::decode_canonical;
-use molten_preserves_core::writer::encode_canonical;
-
 /// Canonical schema tag for priority revocation directives traversing `molten/observe/1`.
 pub const PRIORITY_REVOCATION_EVENT_SCHEMA: &str = "molten.observe.priority-revocation-event.v1";
 /// Canonical schema tag for priority revocation enforcement receipts.
@@ -76,26 +67,26 @@ pub struct PriorityRevocationEnforcementReceipt {
 /// Returns exact [`PriorityRevocationCodecError`] variants on invalid fields.
 // r[impl molten.authority.midstream_observe_revocation]
 pub fn encode_priority_revocation_directive(
-    directive: &PriorityRevocationDirective,
+    directive: &molten_node_host::observability::PriorityRevocationDirective,
 ) -> Result<(Vec<u8>, String), PriorityRevocationCodecError> {
     validate_directive_fields(directive)?;
-    let packed = build::record(PRIORITY_REVOCATION_RECORD_LABEL, vec![
-        build::string(PRIORITY_REVOCATION_EVENT_SCHEMA),
-        build::string(&directive.revocation_id),
-        build::string(&directive.capability_id),
-        build::string(&directive.namespace_id),
-        build::string(&directive.origin_node),
-        build::string(&directive.owner_session),
-        build::string(&directive.target_endpoint_id),
-        build::u64_value(directive.revocation_epoch),
-        build::string(&directive.revoked_by_node),
-        build::string(&directive.reason),
-        build::u64_value(directive.issued_at_tick),
-        build::u64_value(directive.original_lease_expires_at_tick),
-        build::string(&directive.authority_signature_ref),
+    let packed = molten_preserves_core::build::record(PRIORITY_REVOCATION_RECORD_LABEL, vec![
+        molten_preserves_core::build::string(PRIORITY_REVOCATION_EVENT_SCHEMA),
+        molten_preserves_core::build::string(&directive.revocation_id),
+        molten_preserves_core::build::string(&directive.capability_id),
+        molten_preserves_core::build::string(&directive.namespace_id),
+        molten_preserves_core::build::string(&directive.origin_node),
+        molten_preserves_core::build::string(&directive.owner_session),
+        molten_preserves_core::build::string(&directive.target_endpoint_id),
+        molten_preserves_core::build::u64_value(directive.revocation_epoch),
+        molten_preserves_core::build::string(&directive.revoked_by_node),
+        molten_preserves_core::build::string(&directive.reason),
+        molten_preserves_core::build::u64_value(directive.issued_at_tick),
+        molten_preserves_core::build::u64_value(directive.original_lease_expires_at_tick),
+        molten_preserves_core::build::string(&directive.authority_signature_ref),
     ]);
-    let bytes = encode_canonical(&packed);
-    let event_ref = domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, &bytes).into_string();
+    let bytes = molten_preserves_core::writer::encode_canonical(&packed);
+    let event_ref = molten_preserves_core::identity::domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, &bytes).into_string();
     Ok((bytes, event_ref))
 }
 
@@ -107,18 +98,19 @@ pub fn encode_priority_revocation_directive(
 // r[impl molten.authority.midstream_observe_revocation]
 pub fn decode_priority_revocation_directive(
     bytes: &[u8],
-) -> Result<(PriorityRevocationDirective, String), PriorityRevocationCodecError> {
-    let limits = DecodeLimits {
+) -> Result<(molten_node_host::observability::PriorityRevocationDirective, String), PriorityRevocationCodecError> {
+    let limits = molten_preserves_core::reader::DecodeLimits {
         max_bytes: MAX_PRIORITY_REVOCATION_FRAME_BYTES,
         max_depth: 8,
         max_nodes: 128,
         max_container_items: 32,
     };
-    let value = decode_canonical(bytes, &limits).map_err(|_| PriorityRevocationCodecError::MalformedPreserves)?;
-    let PackedValue::Record(rec) = value else {
+    let value = molten_preserves_core::reader::decode_canonical(bytes, &limits)
+        .map_err(|_| PriorityRevocationCodecError::MalformedPreserves)?;
+    let molten_preserves_core::model::PackedValue::Record(rec) = value else {
         return Err(PriorityRevocationCodecError::MalformedPreserves);
     };
-    let PackedValue::Symbol(sym) = rec.label.as_ref() else {
+    let molten_preserves_core::model::PackedValue::Symbol(sym) = rec.label.as_ref() else {
         return Err(PriorityRevocationCodecError::MalformedPreserves);
     };
     let fields = &rec.fields;
@@ -129,7 +121,7 @@ pub fn decode_priority_revocation_directive(
     if schema != PRIORITY_REVOCATION_EVENT_SCHEMA {
         return Err(PriorityRevocationCodecError::InvalidSchema);
     }
-    let directive = PriorityRevocationDirective {
+    let directive = molten_node_host::observability::PriorityRevocationDirective {
         revocation_id: expect_string(&fields[1])?,
         capability_id: expect_string(&fields[2])?,
         namespace_id: expect_string(&fields[3])?,
@@ -144,7 +136,7 @@ pub fn decode_priority_revocation_directive(
         authority_signature_ref: expect_string(&fields[12])?,
     };
     validate_directive_fields(&directive)?;
-    let event_ref = domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, bytes).into_string();
+    let event_ref = molten_preserves_core::identity::domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, bytes).into_string();
     Ok((directive, event_ref))
 }
 
@@ -155,14 +147,14 @@ pub fn decode_priority_revocation_directive(
 #[must_use]
 pub fn build_priority_revocation_receipt(
     event_ref: &str,
-    directive: &PriorityRevocationDirective,
+    directive: &molten_node_host::observability::PriorityRevocationDirective,
     halted_stream_count: u64,
     mut retracted_assertion_refs: Vec<String>,
     observed_propagation_ms: u64,
 ) -> PriorityRevocationEnforcementReceipt {
     retracted_assertion_refs.sort();
     retracted_assertion_refs.dedup();
-    let is_within_100ms_slo = observed_propagation_ms < PRIORITY_REVOCATION_SLO_MS;
+    let is_within_100ms_slo = observed_propagation_ms < molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS;
     let retracted_seq: Vec<preserves::IOValue> =
         retracted_assertion_refs.iter().map(molten_preserves_shell::string).collect();
     let value = molten_preserves_shell::record("priority-revocation-receipt-v1", vec![
@@ -177,7 +169,11 @@ pub fn build_priority_revocation_receipt(
         kv("within-100ms-slo", preserves::IOValue::new(is_within_100ms_slo)),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
-        domain_ref(PRIORITY_REVOCATION_RECEIPT_DOMAIN, directive.revocation_id.as_bytes()).into_string()
+        molten_preserves_core::identity::domain_ref(
+            PRIORITY_REVOCATION_RECEIPT_DOMAIN,
+            directive.revocation_id.as_bytes(),
+        )
+        .into_string()
     });
     PriorityRevocationEnforcementReceipt {
         event_ref: event_ref.to_owned(),
@@ -193,7 +189,9 @@ pub fn build_priority_revocation_receipt(
     }
 }
 
-fn validate_directive_fields(directive: &PriorityRevocationDirective) -> Result<(), PriorityRevocationCodecError> {
+fn validate_directive_fields(
+    directive: &molten_node_host::observability::PriorityRevocationDirective,
+) -> Result<(), PriorityRevocationCodecError> {
     if directive.revocation_id.trim().is_empty() {
         return Err(PriorityRevocationCodecError::EmptyField("revocation_id"));
     }
@@ -231,16 +229,18 @@ fn kv(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     molten_preserves_shell::record(label, vec![value])
 }
 
-fn expect_string(value: &PackedValue) -> Result<String, PriorityRevocationCodecError> {
+fn expect_string(value: &molten_preserves_core::model::PackedValue) -> Result<String, PriorityRevocationCodecError> {
     match value {
-        PackedValue::String(text) => Ok(text.clone()),
+        molten_preserves_core::model::PackedValue::String(text) => Ok(text.clone()),
         _ => Err(PriorityRevocationCodecError::MalformedPreserves),
     }
 }
 
-fn expect_u64(value: &PackedValue) -> Result<u64, PriorityRevocationCodecError> {
+fn expect_u64(value: &molten_preserves_core::model::PackedValue) -> Result<u64, PriorityRevocationCodecError> {
     match value {
-        PackedValue::SignedInteger(raw) => raw.to_u64().ok_or(PriorityRevocationCodecError::MalformedPreserves),
+        molten_preserves_core::model::PackedValue::SignedInteger(raw) => {
+            raw.to_u64().ok_or(PriorityRevocationCodecError::MalformedPreserves)
+        }
         _ => Err(PriorityRevocationCodecError::MalformedPreserves),
     }
 }
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn priority_revocation_directive_roundtrips_and_rejects_corrupted_bytes() {
-        let directive = PriorityRevocationDirective {
+        let directive = molten_node_host::observability::PriorityRevocationDirective {
             revocation_id: String::from("rev-001"),
             capability_id: String::from("cap-drop-lease-1"),
             namespace_id: String::from("continuity.personal.user-1"),

@@ -1,9 +1,3 @@
-use std::alloc;
-use std::cell;
-use std::marker;
-use std::ptr;
-use std::rc;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Usage {
     pub limit: usize,
@@ -32,17 +26,17 @@ pub enum BudgetError {
 struct State {
     active: bool,
     usage: Usage,
-    reserved: Option<(ptr::NonNull<u8>, alloc::Layout)>,
+    reserved: Option<(std::ptr::NonNull<u8>, std::alloc::Layout)>,
 }
 
 std::thread_local! {
-    static STATE: cell::Cell<State> = cell::Cell::new(State::default());
+    static STATE: std::cell::Cell<State> = std::cell::Cell::new(State::default());
 }
 
 /// Keep this guard alive until every NASA object and stream has been dropped.
 /// It is thread-bound, just like the allocator context it controls.
 pub struct Budget {
-    thread: marker::PhantomData<rc::Rc<()>>,
+    thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
 
 impl Budget {
@@ -69,7 +63,7 @@ impl Budget {
                 reserved: None,
             });
             Ok(Self {
-                thread: marker::PhantomData,
+                thread: std::marker::PhantomData,
             })
         })
     }
@@ -97,7 +91,7 @@ impl Drop for Budget {
         STATE.with(|state| {
             let mut current = state.get();
             if let Some((pointer, layout)) = current.reserved.take() {
-                unsafe { alloc::dealloc(pointer.as_ptr(), layout) };
+                unsafe { std::alloc::dealloc(pointer.as_ptr(), layout) };
                 uncharge(&mut current.usage, layout);
             }
             current.active = false;
@@ -109,7 +103,7 @@ impl Drop for Budget {
 /// Reserve the exact closure allocation before NASA's infallible host constructor.
 /// A zero-sized closure needs no allocation. Only one reservation may be pending.
 pub fn reserve<T>(value: &T) -> Result<(), BudgetError> {
-    let layout = alloc::Layout::for_value(value);
+    let layout = std::alloc::Layout::for_value(value);
     if layout.size() == 0 {
         return Ok(());
     }
@@ -129,8 +123,8 @@ pub fn reserve<T>(value: &T) -> Result<(), BudgetError> {
 }
 
 // Conservatively charge every allocation with the exact upstream TextPage layout.
-fn is_ir(layout: alloc::Layout) -> bool {
-    layout == alloc::Layout::new::<::spacewasm::TextPage>()
+fn is_ir(layout: std::alloc::Layout) -> bool {
+    layout == std::alloc::Layout::new::<::spacewasm::TextPage>()
 }
 
 /// Uncharges a freed allocation without arithmetic that can trap. A free larger than the recorded
@@ -138,7 +132,7 @@ fn is_ir(layout: alloc::Layout) -> bool {
 /// denies every later allocation, because a panic here would abort through the `extern "C"`
 /// boundary.
 // r[impl molten.project.release_overflow_checks]
-fn uncharge(usage: &mut Usage, layout: alloc::Layout) {
+fn uncharge(usage: &mut Usage, layout: std::alloc::Layout) {
     let mut is_faulted = false;
     match usage.allocated.checked_sub(layout.size()) {
         Some(allocated) => usage.allocated = allocated,
@@ -161,7 +155,7 @@ fn uncharge(usage: &mut Usage, layout: alloc::Layout) {
     }
 }
 
-fn allocate(layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::AllocError> {
+fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::spacewasm::AllocError> {
     STATE.with(|state| {
         let mut current = state.get();
         if current.active
@@ -181,8 +175,8 @@ fn allocate(layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::Allo
             state.set(current);
             return Err(::spacewasm::AllocError::OutOfMemory);
         }
-        let pointer =
-            ptr::NonNull::new(unsafe { alloc::alloc(layout) }).ok_or(::spacewasm::AllocError::AllocationFailed)?;
+        let pointer = std::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) })
+            .ok_or(::spacewasm::AllocError::AllocationFailed)?;
         current.usage.allocated += layout.size();
         if is_ir(layout) {
             current.usage.ir_allocated += layout.size();
@@ -199,7 +193,7 @@ fn allocate(layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::Allo
 /// `err`, when nonnull, must be writable for one u32.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32) -> *mut u8 {
-    let result = alloc::Layout::from_size_align(size, align)
+    let result = std::alloc::Layout::from_size_align(size, align)
         .ok()
         .filter(|layout| layout.size() != 0)
         .ok_or(::spacewasm::AllocError::AllocationFailed)
@@ -210,7 +204,7 @@ unsafe extern "C" fn __spacewasm_alloc(size: usize, align: usize, err: *mut u32)
             if !err.is_null() {
                 unsafe { err.write(error.into()) };
             }
-            ptr::null_mut()
+            std::ptr::null_mut()
         }
     }
 }
@@ -222,8 +216,8 @@ unsafe extern "C" fn __spacewasm_dealloc(pointer: *mut u8, size: usize, align: u
     if pointer.is_null() || size == 0 {
         return;
     }
-    if let Ok(layout) = alloc::Layout::from_size_align(size, align) {
-        unsafe { alloc::dealloc(pointer, layout) };
+    if let Ok(layout) = std::alloc::Layout::from_size_align(size, align) {
+        unsafe { std::alloc::dealloc(pointer, layout) };
         STATE.with(|state| {
             let mut current = state.get();
             uncharge(&mut current.usage, layout);
@@ -243,14 +237,14 @@ extern "C" fn __spacewasm_memory_statistics() -> ::spacewasm::MemoryStatistics {
 /// Linear memory has its own cap and is not charged to the metadata budget.
 pub struct GuestAllocator {
     max_bytes: u64,
-    allocated: cell::Cell<u64>,
+    allocated: std::cell::Cell<u64>,
 }
 
 impl GuestAllocator {
     pub fn new(max_bytes: u64) -> Self {
         Self {
             max_bytes,
-            allocated: cell::Cell::new(0),
+            allocated: std::cell::Cell::new(0),
         }
     }
 
@@ -260,32 +254,32 @@ impl GuestAllocator {
 }
 
 impl ::spacewasm::WasmMemoryAllocator for GuestAllocator {
-    fn allocate(&self, layout: alloc::Layout) -> Result<ptr::NonNull<u8>, ::spacewasm::AllocError> {
+    fn allocate(&self, layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::spacewasm::AllocError> {
         let size = crate::usize_to_u64(layout.size());
         if size > self.max_bytes.saturating_sub(self.allocated.get()) {
             return Err(::spacewasm::AllocError::OutOfMemory);
         }
         if layout.size() == 0 {
-            return ptr::NonNull::new(layout.align() as *mut u8).ok_or(::spacewasm::AllocError::AllocationFailed);
+            return std::ptr::NonNull::new(layout.align() as *mut u8).ok_or(::spacewasm::AllocError::AllocationFailed);
         }
-        let pointer =
-            ptr::NonNull::new(unsafe { alloc::alloc(layout) }).ok_or(::spacewasm::AllocError::AllocationFailed)?;
+        let pointer = std::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) })
+            .ok_or(::spacewasm::AllocError::AllocationFailed)?;
         self.allocated.set(self.allocated.get().saturating_add(size));
         Ok(pointer)
     }
 
     fn reallocate(
         &self,
-        _pointer: ptr::NonNull<u8>,
-        _old_layout: alloc::Layout,
-        _layout: alloc::Layout,
-    ) -> Result<ptr::NonNull<u8>, ::spacewasm::AllocError> {
+        _pointer: std::ptr::NonNull<u8>,
+        _old_layout: std::alloc::Layout,
+        _layout: std::alloc::Layout,
+    ) -> Result<std::ptr::NonNull<u8>, ::spacewasm::AllocError> {
         Err(::spacewasm::AllocError::OutOfMemory)
     }
 
-    fn deallocate(&self, pointer: ptr::NonNull<u8>, layout: alloc::Layout) {
+    fn deallocate(&self, pointer: std::ptr::NonNull<u8>, layout: std::alloc::Layout) {
         if layout.size() != 0 {
-            unsafe { alloc::dealloc(pointer.as_ptr(), layout) };
+            unsafe { std::alloc::dealloc(pointer.as_ptr(), layout) };
             let size = crate::usize_to_u64(layout.size());
             self.allocated.set(self.allocated.get().saturating_sub(size));
         }

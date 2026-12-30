@@ -1,22 +1,12 @@
 //! Lease sealing, quarantine capsule construction, migration receipt sealing, and BLAKE3 helpers.
 
-use super::error::ClusterRouterError;
-use super::portable::PortableActorSnapshotV1;
-use super::types::ActorPlacementLease;
-use super::types::CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1;
-use super::types::CrossIsaMigrationReceiptV1;
-use super::types::NodeArch;
-use super::types::QUARANTINE_CAPSULE_SCHEMA_V1;
-use super::types::QuarantineReason;
-use super::types::QuarantineReplayCapsule;
-
 pub(super) fn validate_epoch_and_owner(
-    current: &ActorPlacementLease,
+    current: &super::types::ActorPlacementLease,
     node_id: &str,
     presented_epoch: u64,
-) -> Result<(), ClusterRouterError> {
+) -> Result<(), super::error::ClusterRouterError> {
     if presented_epoch != current.placement_epoch {
-        return Err(ClusterRouterError::StalePlacementEpoch {
+        return Err(super::error::ClusterRouterError::StalePlacementEpoch {
             actor_id: current.actor_id.clone(),
             node_id: node_id.to_string(),
             presented_epoch,
@@ -24,7 +14,7 @@ pub(super) fn validate_epoch_and_owner(
         });
     }
     if current.owner_node != node_id {
-        return Err(ClusterRouterError::NotLeaseOwner {
+        return Err(super::error::ClusterRouterError::NotLeaseOwner {
             actor_id: current.actor_id.clone(),
             presented_node: node_id.to_string(),
             actual_owner: current.owner_node.clone(),
@@ -39,7 +29,7 @@ pub(super) fn build_lease(
     placement_epoch: u64,
     granted_tick: u64,
     lease_duration_ticks: u64,
-) -> ActorPlacementLease {
+) -> super::types::ActorPlacementLease {
     let expires_at_tick = granted_tick.saturating_add(lease_duration_ticks);
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"aspen.actor-placement-lease.v1\0");
@@ -50,7 +40,7 @@ pub(super) fn build_lease(
     hasher.update(&granted_tick.to_le_bytes());
     hasher.update(&expires_at_tick.to_le_bytes());
     let fence_digest = format!("blake3:{}", hasher.finalize().to_hex());
-    ActorPlacementLease {
+    super::types::ActorPlacementLease {
         actor_id: actor_id.to_string(),
         owner_node: owner_node.to_string(),
         placement_epoch,
@@ -67,7 +57,7 @@ pub(super) struct QuarantineCapsuleInput<'a> {
     pub(super) failed_seq: u64,
     pub(super) lease_fence_digest: &'a str,
     pub(super) command_id: &'a str,
-    pub(super) reason: QuarantineReason,
+    pub(super) reason: super::types::QuarantineReason,
     pub(super) expected_state_ref: String,
     pub(super) actual_state_ref: String,
     pub(super) input_ref: String,
@@ -77,7 +67,7 @@ pub(super) struct QuarantineCapsuleInput<'a> {
     pub(super) replayed_log_len: usize,
 }
 
-pub(super) fn build_quarantine_capsule(input: QuarantineCapsuleInput<'_>) -> QuarantineReplayCapsule {
+pub(super) fn build_quarantine_capsule(input: QuarantineCapsuleInput<'_>) -> super::types::QuarantineReplayCapsule {
     let policy_decision_ref = domain_ref("aspen.quarantine-policy.v1", &[
         input.actor_id.as_bytes(),
         input.node_id.as_bytes(),
@@ -97,8 +87,8 @@ pub(super) fn build_quarantine_capsule(input: QuarantineCapsuleInput<'_>) -> Qua
         input.effect_response_ref.as_bytes(),
     ]);
 
-    let mut capsule = QuarantineReplayCapsule {
-        schema: QUARANTINE_CAPSULE_SCHEMA_V1.to_string(),
+    let mut capsule = super::types::QuarantineReplayCapsule {
+        schema: super::types::QUARANTINE_CAPSULE_SCHEMA_V1.to_string(),
         capsule_ref: String::new(),
         actor_id: input.actor_id.to_string(),
         node_id: input.node_id.to_string(),
@@ -142,23 +132,23 @@ pub(super) fn hash_len_prefixed(hasher: &mut blake3::Hasher, bytes: &[u8]) {
 pub(super) struct MigrationReceiptInput<'a> {
     pub(super) actor_id: &'a str,
     pub(super) source_node: &'a str,
-    pub(super) source_arch: NodeArch,
+    pub(super) source_arch: super::types::NodeArch,
     pub(super) target_node: &'a str,
-    pub(super) target_arch: NodeArch,
+    pub(super) target_arch: super::types::NodeArch,
     pub(super) previous_epoch: u64,
     pub(super) new_epoch: u64,
-    pub(super) snapshot: &'a PortableActorSnapshotV1,
+    pub(super) snapshot: &'a super::portable::PortableActorSnapshotV1,
     pub(super) freeze_latency_ticks: u64,
     pub(super) freeze_latency_micros: u64,
-    pub(super) lease: ActorPlacementLease,
+    pub(super) lease: super::types::ActorPlacementLease,
 }
 
-pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> CrossIsaMigrationReceiptV1 {
+pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> super::types::CrossIsaMigrationReceiptV1 {
     let is_cross_isa = input.source_arch != input.target_arch;
     let preserved_idempotency_keys = input.snapshot.idempotency_keys.len();
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"aspen.cross-isa-migration-receipt.v1\0");
-    hash_len_prefixed(&mut hasher, CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1.as_bytes());
+    hash_len_prefixed(&mut hasher, super::types::CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1.as_bytes());
     hash_len_prefixed(&mut hasher, input.actor_id.as_bytes());
     hash_len_prefixed(&mut hasher, input.source_node.as_bytes());
     hash_len_prefixed(&mut hasher, input.source_arch.as_str().as_bytes());
@@ -178,8 +168,8 @@ pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> Cross
     hash_len_prefixed(&mut hasher, input.lease.fence_digest.as_bytes());
     let receipt_digest = format!("blake3:{}", hasher.finalize().to_hex());
 
-    CrossIsaMigrationReceiptV1 {
-        schema: CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1.to_string(),
+    super::types::CrossIsaMigrationReceiptV1 {
+        schema: super::types::CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1.to_string(),
         actor_id: input.actor_id.to_string(),
         source_node: input.source_node.to_string(),
         source_arch: input.source_arch,

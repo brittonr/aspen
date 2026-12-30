@@ -5,10 +5,6 @@
 //! bisects differing ranges in `O(log N)` rounds until leaf deltas transfer in `O(k)`.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use alloc::collections::BTreeMap;
-
-use molten_preserves_core::identity::domain_ref;
-
 use super::faults::*;
 use super::interest::*;
 use super::machine::*;
@@ -137,7 +133,7 @@ impl FederatedDataspaceState {
         RangeSummary {
             bounds: bounds.clone(),
             count: entries.len(),
-            fingerprint: domain_ref(RANGE_FINGERPRINT_DOMAIN, &bytes).into_string(),
+            fingerprint: molten_preserves_core::identity::domain_ref(RANGE_FINGERPRINT_DOMAIN, &bytes).into_string(),
         }
     }
 
@@ -187,7 +183,8 @@ impl FederatedDataspaceState {
     }
 
     fn sorted_entries_in_range(&self, bounds: &RangeBounds) -> Vec<(ReconcileKey, &FederatedAssertion)> {
-        let mut indexed: BTreeMap<ReconcileKey, &FederatedAssertion> = BTreeMap::new();
+        let mut indexed: alloc::collections::BTreeMap<ReconcileKey, &FederatedAssertion> =
+            alloc::collections::BTreeMap::new();
         for assertion in self.assertions.values() {
             let coord = ReconcileKey::from_assertion(assertion);
             if bounds.contains(&coord) {

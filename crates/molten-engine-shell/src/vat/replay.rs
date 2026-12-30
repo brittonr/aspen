@@ -13,7 +13,7 @@ pub fn run_vat_replay_fixture_with_generic_receipts(
     let changed_policy = case_run(RunCase::Policy)?;
     let changed_state = case_run(RunCase::State)?;
     let generic_first_divergence =
-        generic_first_divergence.unwrap_or_else(|| record("deterministic-first-divergence-v1", Vec::new()));
+        generic_first_divergence.unwrap_or_else(|| types::record("deterministic-first-divergence-v1", Vec::new()));
     let receipts = vec![
         vat_replay_receipt_value(&expected, &actual)?,
         vat_replay_receipt_value(&expected, &changed_input)?,
@@ -26,12 +26,12 @@ pub fn run_vat_replay_fixture_with_generic_receipts(
     let mut diagnostic_receipts = receipts.clone();
     diagnostic_receipts.extend(generic_receipts.clone());
     let diagnostics = debug_diagnostics(&diagnostic_receipts)?;
-    let value = record("vat-replay-fixture-v1", vec![
-        string(RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA),
-        record("profile", vec![string("replay")]),
-        record("policy", vec![string("no-real-external-effects")]),
-        record("expected-run-ref", vec![string(&expected.run_ref)]),
-        sequence(
+    let value = types::record("vat-replay-fixture-v1", vec![
+        types::string(types::RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA),
+        types::record("profile", vec![types::string("replay")]),
+        types::record("policy", vec![types::string("no-real-external-effects")]),
+        types::record("expected-run-ref", vec![types::string(&expected.run_ref)]),
+        types::sequence(
             [
                 actual.value,
                 changed_input.value,
@@ -42,11 +42,11 @@ pub fn run_vat_replay_fixture_with_generic_receipts(
             ]
             .to_vec(),
         ),
-        sequence(receipts.clone()),
-        sequence(generic_receipts),
-        sequence(diagnostics.iter().map(string).collect()),
+        types::sequence(receipts.clone()),
+        types::sequence(generic_receipts),
+        types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = types::canonical_hash(&value)?;
     Ok(VatReplayFixture {
         value,
         fixture_ref,
@@ -56,29 +56,33 @@ pub fn run_vat_replay_fixture_with_generic_receipts(
 }
 
 pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
-    let root = VatObjectRef::new(LOCAL_VAT_ID, ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
-    let helper = VatObjectRef::new(LOCAL_VAT_ID, HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root.object_ref()?]);
-    let proxy = VatObjectRef::new(LOCAL_VAT_ID, PROXY_OBJECT_ID, VatReferenceKind::Proxy, vec![helper.object_ref()?]);
+    let root = VatObjectRef::new(types::LOCAL_VAT_ID, types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let helper = VatObjectRef::new(types::LOCAL_VAT_ID, types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![
+        root.object_ref()?,
+    ]);
+    let proxy = VatObjectRef::new(types::LOCAL_VAT_ID, types::PROXY_OBJECT_ID, VatReferenceKind::Proxy, vec![
+        helper.object_ref()?,
+    ]);
     let root_ref = root.object_ref()?;
     let helper_ref = helper.object_ref()?;
     let proxy_ref = proxy.object_ref()?;
-    let graph = record("vat-authority-graph-v1", vec![
-        string(LOCAL_VAT_ID),
-        sequence([root_ref.clone(), helper_ref.clone(), proxy_ref.clone()].iter().map(string).collect()),
-        sequence(
+    let graph = types::record("vat-authority-graph-v1", vec![
+        types::string(types::LOCAL_VAT_ID),
+        types::sequence([root_ref.clone(), helper_ref.clone(), proxy_ref.clone()].iter().map(types::string).collect()),
+        types::sequence(
             [
                 authority_edge_value(&helper_ref, &root_ref, "holds"),
                 authority_edge_value(&proxy_ref, &helper_ref, "attenuates"),
             ]
             .to_vec(),
         ),
-        sequence([proxy_ref.clone()].iter().map(string).collect()),
+        types::sequence([proxy_ref.clone()].iter().map(types::string).collect()),
     ]);
-    let graph_ref = canonical_hash(&graph)?;
+    let graph_ref = types::canonical_hash(&graph)?;
     let receipts = vec![
-        vat_debug_receipt_value(VatDebugReceiptInput {
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
             kind: "vat-authority-graph-inspect-receipt-v1",
-            schema: RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
+            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
             decision: "pass",
             subject_ref: &graph_ref,
             evidence_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone(), proxy_ref.clone()]),
@@ -87,9 +91,9 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
                 "proxy-chain-visible".to_string(),
             ],
         }),
-        vat_debug_receipt_value(VatDebugReceiptInput {
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
             kind: "vat-authority-graph-inspect-receipt-v1",
-            schema: RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
+            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
             decision: "deny",
             subject_ref: &graph_ref,
             evidence_refs: vec![proxy_ref],
@@ -100,14 +104,14 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
         }),
     ];
     let diagnostics = debug_diagnostics(&receipts)?;
-    let value = record("vat-authority-graph-fixture-v1", vec![
-        string(RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA),
+    let value = types::record("vat-authority-graph-fixture-v1", vec![
+        types::string(types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA),
         graph,
-        sequence([root, helper, proxy].iter().map(VatObjectRef::value).collect()),
-        sequence(receipts.clone()),
-        sequence(diagnostics.iter().map(string).collect()),
+        types::sequence([root, helper, proxy].iter().map(VatObjectRef::value).collect()),
+        types::sequence(receipts.clone()),
+        types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = types::canonical_hash(&value)?;
     Ok(VatDebugFixture {
         value,
         fixture_ref,
@@ -117,22 +121,24 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
 }
 
 pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
-    let chunk_a = canonical_hash(&record("encrypted-chunk-v1", vec![string("ciphertext:a")]))?;
-    let chunk_b = canonical_hash(&record("encrypted-chunk-v1", vec![string("ciphertext:b")]))?;
-    let read_cap = canonical_hash(&record("storage-read-capability-v1", vec![string("snapshot-reader")]))?;
-    let write_cap = canonical_hash(&record("storage-write-capability-v1", vec![string("snapshot-writer")]))?;
-    let manifest = record("vat-portable-storage-manifest-v1", vec![
-        string("fixed_v1"),
-        string("encrypted-before-storage"),
-        string("provider-independent"),
-        sequence([chunk_a.clone(), chunk_b.clone()].iter().map(string).collect()),
-        sequence([read_cap.clone(), write_cap.clone()].iter().map(string).collect()),
+    let chunk_a = types::canonical_hash(&types::record("encrypted-chunk-v1", vec![types::string("ciphertext:a")]))?;
+    let chunk_b = types::canonical_hash(&types::record("encrypted-chunk-v1", vec![types::string("ciphertext:b")]))?;
+    let read_cap =
+        types::canonical_hash(&types::record("storage-read-capability-v1", vec![types::string("snapshot-reader")]))?;
+    let write_cap =
+        types::canonical_hash(&types::record("storage-write-capability-v1", vec![types::string("snapshot-writer")]))?;
+    let manifest = types::record("vat-portable-storage-manifest-v1", vec![
+        types::string("fixed_v1"),
+        types::string("encrypted-before-storage"),
+        types::string("provider-independent"),
+        types::sequence([chunk_a.clone(), chunk_b.clone()].iter().map(types::string).collect()),
+        types::sequence([read_cap.clone(), write_cap.clone()].iter().map(types::string).collect()),
     ]);
-    let manifest_ref = canonical_hash(&manifest)?;
+    let manifest_ref = types::canonical_hash(&manifest)?;
     let receipts = vec![
-        vat_debug_receipt_value(VatDebugReceiptInput {
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
             kind: "vat-portable-storage-receipt-v1",
-            schema: RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA,
+            schema: types::RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA,
             decision: "pass",
             subject_ref: &manifest_ref,
             evidence_refs: sorted_refs(vec![chunk_a.clone(), chunk_b.clone(), read_cap.clone(), write_cap]),
@@ -141,9 +147,9 @@ pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
                 "provider-independent".to_string(),
             ],
         }),
-        vat_debug_receipt_value(VatDebugReceiptInput {
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
             kind: "vat-portable-storage-receipt-v1",
-            schema: RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA,
+            schema: types::RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA,
             decision: "deny",
             subject_ref: &manifest_ref,
             evidence_refs: vec![chunk_a, read_cap],
@@ -154,13 +160,13 @@ pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
         }),
     ];
     let diagnostics = debug_diagnostics(&receipts)?;
-    let value = record("vat-portable-storage-fixture-v1", vec![
-        string(RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA),
+    let value = types::record("vat-portable-storage-fixture-v1", vec![
+        types::string(types::RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA),
         manifest,
-        sequence(receipts.clone()),
-        sequence(diagnostics.iter().map(string).collect()),
+        types::sequence(receipts.clone()),
+        types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = types::canonical_hash(&value)?;
     Ok(VatDebugFixture {
         value,
         fixture_ref,
@@ -170,7 +176,7 @@ pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
 }
 
 pub fn vat_fixture_summary(value: &IoValue) -> Result<String> {
-    let artifact_ref = canonical_hash(value)?;
+    let artifact_ref = types::canonical_hash(value)?;
     Ok(format!("vat artifact: {artifact_ref}"))
 }
 
@@ -192,12 +198,12 @@ pub(super) struct VatDebugReceiptInput<'a> {
 }
 
 pub(super) fn vat_debug_receipt_value(input: VatDebugReceiptInput<'_>) -> IoValue {
-    record(input.kind, vec![
-        string(input.schema),
-        string(input.decision),
-        record("subject-ref", vec![string(input.subject_ref)]),
-        sequence(input.evidence_refs.iter().map(string).collect()),
-        sequence(input.diagnostics.iter().map(string).collect()),
+    types::record(input.kind, vec![
+        types::string(input.schema),
+        types::string(input.decision),
+        types::record("subject-ref", vec![types::string(input.subject_ref)]),
+        types::sequence(input.evidence_refs.iter().map(types::string).collect()),
+        types::sequence(input.diagnostics.iter().map(types::string).collect()),
     ])
 }
 
@@ -220,7 +226,7 @@ enum RunCase {
     State,
 }
 
-fn case_run(case: RunCase) -> Result<VatReplayRun> {
+fn case_run(case: RunCase) -> Result<types::VatReplayRun> {
     let mut input = RunInput {
         seed: "seed:vat-replay:0001",
         input_message: "deliver:root-to-helper",
@@ -265,25 +271,26 @@ pub(super) struct Tail {
 }
 
 pub(super) fn objects() -> Result<Objects> {
-    let root = VatObjectRef::new(LOCAL_VAT_ID, ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let root = VatObjectRef::new(types::LOCAL_VAT_ID, types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
     let root_ref = root.object_ref()?;
-    let helper = VatObjectRef::new(LOCAL_VAT_ID, HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root_ref.clone()]);
+    let helper =
+        VatObjectRef::new(types::LOCAL_VAT_ID, types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root_ref.clone()]);
     let helper_ref = helper.object_ref()?;
     Ok(Objects { root_ref, helper_ref })
 }
 
 pub(super) fn inputs(run_input: &RunInput, objects: &Objects) -> Result<Inputs> {
-    let initial_state = record("vat-replay-initial-state-v1", vec![
-        string(run_input.seed),
-        sequence([objects.root_ref.clone(), objects.helper_ref.clone()].iter().map(string).collect()),
+    let initial_state = types::record("vat-replay-initial-state-v1", vec![
+        types::string(run_input.seed),
+        types::sequence([objects.root_ref.clone(), objects.helper_ref.clone()].iter().map(types::string).collect()),
     ]);
-    let initial_state_ref = canonical_hash(&initial_state)?;
-    let input = record("vat-replay-input-v1", vec![
-        string(run_input.input_message),
-        record("sender-ref", vec![string(&objects.root_ref)]),
-        record("target-ref", vec![string(&objects.helper_ref)]),
+    let initial_state_ref = types::canonical_hash(&initial_state)?;
+    let input = types::record("vat-replay-input-v1", vec![
+        types::string(run_input.input_message),
+        types::record("sender-ref", vec![types::string(&objects.root_ref)]),
+        types::record("target-ref", vec![types::string(&objects.helper_ref)]),
     ]);
-    let input_ref = canonical_hash(&input)?;
+    let input_ref = types::canonical_hash(&input)?;
     Ok(Inputs {
         initial_state_ref,
         input_ref,

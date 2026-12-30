@@ -1,12 +1,7 @@
 //! Listing, machine revocation/restoration, audit log, and health handlers for
 //! [`super::VaultAuthorityService`].
 
-use super::VaultAuthorityService;
-use super::wire::RestoreMachineBody;
-use super::wire::RevokeMachineBody;
-use super::wire::parse_audit_limit;
-
-impl VaultAuthorityService {
+impl super::VaultAuthorityService {
     /// Handle `GET /v1/secrets/list` (and `GET /v1/secrets`). Never returns ciphertexts or
     /// plaintext.
     #[must_use]
@@ -24,7 +19,7 @@ impl VaultAuthorityService {
     /// Handle `POST /v1/secrets/revoke-machine`.
     #[must_use]
     pub fn handle_revoke_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::VaultResponse {
-        let parsed: RevokeMachineBody = match serde_json::from_slice(body) {
+        let parsed: super::wire::RevokeMachineBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
                 return crate::VaultResponse::error(
@@ -51,7 +46,7 @@ impl VaultAuthorityService {
     /// Handle `POST /v1/secrets/restore-machine`.
     #[must_use]
     pub fn handle_restore_machine(&self, body: &[u8], actor: Option<&str>, now_ms: u64) -> crate::VaultResponse {
-        let parsed: RestoreMachineBody = match serde_json::from_slice(body) {
+        let parsed: super::wire::RestoreMachineBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
                 return crate::VaultResponse::error(
@@ -75,7 +70,7 @@ impl VaultAuthorityService {
     /// Handle `GET /v1/secrets/audit[?limit=<N>]`.
     #[must_use]
     pub fn handle_audit(&self, query: Option<&str>) -> crate::VaultResponse {
-        let limit = match parse_audit_limit(query) {
+        let limit = match super::wire::parse_audit_limit(query) {
             Ok(limit) => limit,
             Err(resp) => return resp,
         };

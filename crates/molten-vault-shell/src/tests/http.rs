@@ -1,9 +1,5 @@
 use base64::Engine;
 
-use super::decode_b64;
-use super::scan_dir_for_substring;
-use super::spawn_http_vault;
-
 #[tokio::test]
 async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -15,7 +11,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
     let secret_v1 = b"ASPEN_ULTRA_SECRET_PG_PASS_V1_998877";
     let secret_v2 = b"ASPEN_ULTRA_SECRET_PG_PASS_V2_665544";
 
-    let (server, client, _store) = spawn_http_vault(&state_dir, &kek_file).await;
+    let (server, client, _store) = super::spawn_http_vault(&state_dir, &kek_file).await;
 
     // Health check.
     let health = client.get_json("/v1/secrets/health").await.expect("health");
@@ -59,7 +55,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
     assert_eq!(fetch_v1.status, 200);
     assert_eq!(fetch_v1.body["version"], 1);
     assert_eq!(fetch_v1.body["commitment"], commit_v1);
-    assert_eq!(decode_b64(&fetch_v1.body, "plaintext_b64"), secret_v1);
+    assert_eq!(super::decode_b64(&fetch_v1.body, "plaintext_b64"), secret_v1);
     assert_eq!(fetch_v1.body["reveal_receipt"]["decision"], "pass");
 
     // 2. Wrong unit or wrong machine -> 403 Forbidden (zero plaintext leaked).
@@ -118,7 +114,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
         .expect("fetch v2");
     assert_eq!(fetch_v2.status, 200);
     assert_eq!(fetch_v2.body["version"], 2);
-    assert_eq!(decode_b64(&fetch_v2.body, "plaintext_b64"), secret_v2);
+    assert_eq!(super::decode_b64(&fetch_v2.body, "plaintext_b64"), secret_v2);
 
     // 4. Instant revoke-machine -> 403; restore-machine -> access restored.
     let revoke = client
@@ -160,7 +156,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
         .await
         .expect("restored fetch");
     assert_eq!(restored_fetch.status, 200);
-    assert_eq!(decode_b64(&restored_fetch.body, "plaintext_b64"), secret_v2);
+    assert_eq!(super::decode_b64(&restored_fetch.body, "plaintext_b64"), secret_v2);
 
     // List metadata never leaks plaintext.
     let list_reply = client.get_json("/v1/secrets/list").await.expect("list");
@@ -170,11 +166,11 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
 
     // 5. Restart from --state-dir reloads encrypted catalog; ZERO plaintext bytes on disk!
     server.shutdown().await;
-    assert!(!scan_dir_for_substring(&state_dir, secret_v1));
-    assert!(!scan_dir_for_substring(&state_dir, secret_v2));
-    assert!(!scan_dir_for_substring(&state_dir, kek.as_bytes()));
+    assert!(!super::scan_dir_for_substring(&state_dir, secret_v1));
+    assert!(!super::scan_dir_for_substring(&state_dir, secret_v2));
+    assert!(!super::scan_dir_for_substring(&state_dir, kek.as_bytes()));
 
-    let (server2, client2, _store2) = spawn_http_vault(&state_dir, &kek_file).await;
+    let (server2, client2, _store2) = super::spawn_http_vault(&state_dir, &kek_file).await;
     let reloaded_fetch = client2
         .post_json(
             "/v1/secrets/fetch",
@@ -188,7 +184,7 @@ async fn http_vault_lifecycle_restart_zero_plaintext_and_audit() {
         .expect("reloaded fetch");
     assert_eq!(reloaded_fetch.status, 200);
     assert_eq!(reloaded_fetch.body["version"], 2);
-    assert_eq!(decode_b64(&reloaded_fetch.body, "plaintext_b64"), secret_v2);
+    assert_eq!(super::decode_b64(&reloaded_fetch.body, "plaintext_b64"), secret_v2);
 
     // 6. Audit returns all events (put, fetch, deny, rotate, revoke_machine, restore_machine).
     let audit = client2.get_json("/v1/secrets/audit?limit=100").await.expect("audit");
@@ -214,7 +210,7 @@ async fn http_capability_token_and_deny_unknown_fields() {
     let kek = molten_vault_core::ClusterKek::from_bytes([0x7a; 32]);
     std::fs::write(&kek_file, kek.to_hex()).expect("write kek");
 
-    let (server, client, store) = spawn_http_vault(&state_dir, &kek_file).await;
+    let (server, client, store) = super::spawn_http_vault(&state_dir, &kek_file).await;
     let put = client
         .post_json(
             "/v1/secrets/put",

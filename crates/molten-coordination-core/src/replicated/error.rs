@@ -1,6 +1,5 @@
 //! Typed errors for the deterministic Raft-replicated coordination state machine.
 
-use super::types::RaftFenceToken;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -39,8 +38,8 @@ pub enum ReplicatedCoordinationError {
     },
     StaleFenceToken {
         resource: String,
-        expected: RaftFenceToken,
-        presented: RaftFenceToken,
+        expected: super::types::RaftFenceToken,
+        presented: super::types::RaftFenceToken,
     },
     SemaphoreNotFound(String),
     InsufficientPermits {

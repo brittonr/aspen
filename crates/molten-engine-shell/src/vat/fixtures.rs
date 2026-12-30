@@ -1,28 +1,28 @@
 use super::*;
 
-fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
+fn near_far_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEvidence>> {
     let near_call = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.helper_ref.clone(),
         reference_kind: crate::RuntimeReferenceKind::Near,
         is_live: true,
-        caller_vat_id: LOCAL_VAT_ID.to_string(),
-        target_vat_id: LOCAL_VAT_ID.to_string(),
+        caller_vat_id: self::types::LOCAL_VAT_ID.to_string(),
+        target_vat_id: self::types::LOCAL_VAT_ID.to_string(),
         call_mode: crate::RuntimeReferenceCallMode::Synchronous,
     });
     let far_sync_denial = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
         reference_kind: crate::RuntimeReferenceKind::Far,
         is_live: true,
-        caller_vat_id: LOCAL_VAT_ID.to_string(),
-        target_vat_id: REMOTE_VAT_ID.to_string(),
+        caller_vat_id: self::types::LOCAL_VAT_ID.to_string(),
+        target_vat_id: self::types::REMOTE_VAT_ID.to_string(),
         call_mode: crate::RuntimeReferenceCallMode::Synchronous,
     });
     let far_async = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
         reference_kind: crate::RuntimeReferenceKind::Far,
         is_live: true,
-        caller_vat_id: LOCAL_VAT_ID.to_string(),
-        target_vat_id: REMOTE_VAT_ID.to_string(),
+        caller_vat_id: self::types::LOCAL_VAT_ID.to_string(),
+        target_vat_id: self::types::REMOTE_VAT_ID.to_string(),
         call_mode: crate::RuntimeReferenceCallMode::Asynchronous,
     });
 
@@ -42,7 +42,7 @@ fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
     ])
 }
 
-fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
+fn actormap_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEvidence>> {
     let committed = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
         outcome: crate::RuntimeActormapTransactionOutcome::Committed,
         before_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
@@ -85,7 +85,7 @@ fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
 fn pipeline_call(far_ref: &str) -> Result<VatCallEvidence> {
     let pipeline = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
         crate::RuntimePromiseState::pending("promise:far-call"),
-        PIPELINE_MAX_QUEUE,
+        self::types::PIPELINE_MAX_QUEUE,
         vec![
             crate::RuntimePromisePipelineEntry::new(1, far_ref.to_string(), "get"),
             crate::RuntimePromisePipelineEntry::new(2, far_ref.to_string(), "subscribe"),
@@ -112,7 +112,7 @@ fn revocation_call(proxy_ref: &str) -> Result<VatCallEvidence> {
     })
 }
 
-fn fixture_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
+fn fixture_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEvidence>> {
     let mut calls = near_far_calls(objects)?;
     calls.extend(actormap_calls(objects)?);
     calls.push(pipeline_call(&objects.far_ref)?);
@@ -121,19 +121,19 @@ fn fixture_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
 }
 
 pub fn run_vat_fixture() -> Result<VatFixtureRun> {
-    let objects = fixture_objects()?;
+    let objects = self::types::fixture_objects()?;
     let calls = fixture_calls(&objects)?;
     let receipts = calls.iter().map(|call| call.receipt.clone()).collect::<Vec<_>>();
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-fixture-run-v1", vec![
-        string(RUNTIME_VAT_FIXTURE_RUN_SCHEMA),
-        string(LOCAL_VAT_ID),
-        sequence(objects.object_values()),
-        sequence(calls.iter().map(VatCallEvidence::value).collect()),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+    let value = self::types::record("vat-fixture-run-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_FIXTURE_RUN_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
+        self::types::sequence(objects.object_values()),
+        self::types::sequence(calls.iter().map(VatCallEvidence::value).collect()),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let run_ref = canonical_hash(&value)?;
+    let run_ref = self::types::canonical_hash(&value)?;
     Ok(VatFixtureRun {
         value,
         run_ref,
@@ -143,20 +143,25 @@ pub fn run_vat_fixture() -> Result<VatFixtureRun> {
 }
 
 pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
-    let root = VatObjectRef::new(LOCAL_VAT_ID, ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
-    let helper = VatObjectRef::new(LOCAL_VAT_ID, HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root.object_ref()?]);
-    let far = VatObjectRef::new(REMOTE_VAT_ID, FAR_OBJECT_ID, VatReferenceKind::Far, Vec::new());
+    let root =
+        VatObjectRef::new(self::types::LOCAL_VAT_ID, self::types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let helper =
+        VatObjectRef::new(self::types::LOCAL_VAT_ID, self::types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![
+            root.object_ref()?,
+        ]);
+    let far =
+        VatObjectRef::new(self::types::REMOTE_VAT_ID, self::types::FAR_OBJECT_ID, VatReferenceKind::Far, Vec::new());
     let root_ref = root.object_ref()?;
     let helper_ref = helper.object_ref()?;
     let far_ref = far.object_ref()?;
 
-    let snapshot_body = record("vat-snapshot-body-v1", vec![
-        string(LOCAL_VAT_ID),
-        sequence([root.clone(), helper.clone()].iter().map(VatObjectRef::value).collect()),
-        sequence([root_ref.clone(), helper_ref.clone()].iter().map(string).collect()),
-        sequence([helper_ref.clone()].iter().map(string).collect()),
+    let snapshot_body = self::types::record("vat-snapshot-body-v1", vec![
+        self::types::string(self::types::LOCAL_VAT_ID),
+        self::types::sequence([root.clone(), helper.clone()].iter().map(VatObjectRef::value).collect()),
+        self::types::sequence([root_ref.clone(), helper_ref.clone()].iter().map(self::types::string).collect()),
+        self::types::sequence([helper_ref.clone()].iter().map(self::types::string).collect()),
     ]);
-    let snapshot_ref = canonical_hash(&snapshot_body)?;
+    let snapshot_ref = self::types::canonical_hash(&snapshot_body)?;
     let pass = crate::evaluate_snapshot_authority(&crate::RuntimeSnapshotAuthorityState {
         snapshot_ref: snapshot_ref.clone(),
         admitted_authority_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone()]),
@@ -175,15 +180,15 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
     });
     let receipts = vec![pass.receipt.clone(), denied.receipt.clone()];
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-snapshot-v1", vec![
-        string(RUNTIME_VAT_SNAPSHOT_SCHEMA),
-        record("snapshot-ref", vec![string(&snapshot_ref)]),
+    let value = self::types::record("vat-snapshot-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_SNAPSHOT_SCHEMA),
+        self::types::record("snapshot-ref", vec![self::types::string(&snapshot_ref)]),
         snapshot_body,
-        sequence([root, helper, far].iter().map(VatObjectRef::value).collect()),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+        self::types::sequence([root, helper, far].iter().map(VatObjectRef::value).collect()),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatSnapshotFixture {
         value,
         snapshot_ref,
@@ -194,8 +199,8 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
 }
 
 pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
-    let result_ref = canonical_hash(&string("far-call-result"))?;
-    let cause_ref = canonical_hash(&string("target-turn-aborted"))?;
+    let result_ref = self::types::canonical_hash(&self::types::string("far-call-result"))?;
+    let cause_ref = self::types::canonical_hash(&self::types::string("target-turn-aborted"))?;
     let pending = crate::RuntimePromiseState::pending("promise:far-call");
     let resolved = crate::RuntimePromiseState::resolved("promise:far-call", result_ref.clone());
     let broken = crate::RuntimePromiseState::broken("promise:failed-call", "target turn aborted", vec![cause_ref]);
@@ -208,12 +213,20 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     let cancel_receipt = settle_pending("promise:cancelled-call", &cancelled);
     let timeout_receipt = settle_pending("promise:timeout-call", &timed_out);
     let terminal_denial = crate::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt;
-    let pipeline_cleanup =
-        crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(broken, PIPELINE_MAX_QUEUE, vec![
-            crate::RuntimePromisePipelineEntry::new(1, canonical_hash(&string("stale-target"))?, "after-break"),
-        ]))
-        .receipt;
-    let dependent_call_ref = canonical_hash(&record("vat-dependent-call-v1", vec![string("use-promise-value")]))?;
+    let pipeline_cleanup = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
+        broken,
+        self::types::PIPELINE_MAX_QUEUE,
+        vec![crate::RuntimePromisePipelineEntry::new(
+            1,
+            self::types::canonical_hash(&self::types::string("stale-target"))?,
+            "after-break",
+        )],
+    ))
+    .receipt;
+    let dependent_call_ref =
+        self::types::canonical_hash(&self::types::record("vat-dependent-call-v1", vec![self::types::string(
+            "use-promise-value",
+        )]))?;
     let resolved_use = crate::evaluate_promise_use(&crate::RuntimePromiseUseState {
         source: resolved.clone(),
         use_kind: crate::RuntimePromiseUseKind::ResolvedValue,
@@ -242,13 +255,13 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
         unresolved_use_denial,
     ];
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-promise-fixture-v1", vec![
-        string(RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA),
-        string(LOCAL_VAT_ID),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+    let value = self::types::record("vat-promise-fixture-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatPromiseFixture {
         value,
         fixture_ref,

@@ -1,13 +1,5 @@
 //! Shared exclusive-lease transitions for distributed mutex locks and leader elections.
 
-use super::MAX_REPLICATED_RESOURCES;
-use super::ReplicatedCoordinationState;
-use super::error::ReplicatedCoordinationError;
-use super::fencing::require_non_empty;
-use super::types::RaftFenceToken;
-use super::types::ReplicatedCoordinationOutcome;
-use super::types::ReplicatedLeaderEntry;
-use super::types::ReplicatedLockEntry;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -40,7 +32,7 @@ pub(super) struct ExclusiveLeaseAcquire {
 pub(super) struct ExclusiveLeaseRenew {
     pub(super) key: String,
     pub(super) holder: String,
-    pub(super) fence: RaftFenceToken,
+    pub(super) fence: super::types::RaftFenceToken,
     pub(super) lease_ticks: u64,
     pub(super) now_tick: u64,
 }
@@ -88,14 +80,19 @@ impl ExclusiveLeaseKind {
         }
     }
 
-    fn held_by_other(self, key: String, holder: String, lease_expires_tick: u64) -> ReplicatedCoordinationError {
+    fn held_by_other(
+        self,
+        key: String,
+        holder: String,
+        lease_expires_tick: u64,
+    ) -> super::error::ReplicatedCoordinationError {
         match self {
-            Self::Lock => ReplicatedCoordinationError::LockHeldByOther {
+            Self::Lock => super::error::ReplicatedCoordinationError::LockHeldByOther {
                 key,
                 holder,
                 lease_expires_tick,
             },
-            Self::Election => ReplicatedCoordinationError::LeaderHeldByOther {
+            Self::Election => super::error::ReplicatedCoordinationError::LeaderHeldByOther {
                 group: key,
                 leader: holder,
                 lease_expires_tick,
@@ -103,10 +100,10 @@ impl ExclusiveLeaseKind {
         }
     }
 
-    fn not_held(self, key: String) -> ReplicatedCoordinationError {
+    fn not_held(self, key: String) -> super::error::ReplicatedCoordinationError {
         match self {
-            Self::Lock => ReplicatedCoordinationError::LockNotHeld(key),
-            Self::Election => ReplicatedCoordinationError::LeaderNotHeld(key),
+            Self::Lock => super::error::ReplicatedCoordinationError::LockNotHeld(key),
+            Self::Election => super::error::ReplicatedCoordinationError::LeaderNotHeld(key),
         }
     }
 
@@ -114,17 +111,17 @@ impl ExclusiveLeaseKind {
         self,
         key: String,
         holder: String,
-        fence: RaftFenceToken,
+        fence: super::types::RaftFenceToken,
         lease_expires_tick: u64,
-    ) -> ReplicatedCoordinationOutcome {
+    ) -> super::types::ReplicatedCoordinationOutcome {
         match self {
-            Self::Lock => ReplicatedCoordinationOutcome::LockGranted {
+            Self::Lock => super::types::ReplicatedCoordinationOutcome::LockGranted {
                 key,
                 owner: holder,
                 fence,
                 lease_expires_tick,
             },
-            Self::Election => ReplicatedCoordinationOutcome::LeaderElected {
+            Self::Election => super::types::ReplicatedCoordinationOutcome::LeaderElected {
                 group: key,
                 leader: holder,
                 fence,
@@ -133,14 +130,19 @@ impl ExclusiveLeaseKind {
         }
     }
 
-    fn released(self, key: String, holder: String, fence: RaftFenceToken) -> ReplicatedCoordinationOutcome {
+    fn released(
+        self,
+        key: String,
+        holder: String,
+        fence: super::types::RaftFenceToken,
+    ) -> super::types::ReplicatedCoordinationOutcome {
         match self {
-            Self::Lock => ReplicatedCoordinationOutcome::LockReleased {
+            Self::Lock => super::types::ReplicatedCoordinationOutcome::LockReleased {
                 key,
                 owner: holder,
                 fence,
             },
-            Self::Election => ReplicatedCoordinationOutcome::LeaderSteppedDown {
+            Self::Election => super::types::ReplicatedCoordinationOutcome::LeaderSteppedDown {
                 group: key,
                 leader: holder,
                 fence,
@@ -149,8 +151,8 @@ impl ExclusiveLeaseKind {
     }
 }
 
-impl ReplicatedCoordinationState {
-    fn lease_entry(&self, kind: ExclusiveLeaseKind, key: &str) -> Option<(&str, RaftFenceToken, u64)> {
+impl super::ReplicatedCoordinationState {
+    fn lease_entry(&self, kind: ExclusiveLeaseKind, key: &str) -> Option<(&str, super::types::RaftFenceToken, u64)> {
         match kind {
             ExclusiveLeaseKind::Lock => {
                 self.locks.get(key).map(|entry| (entry.owner.as_str(), entry.fence, entry.lease_expires_tick))
@@ -176,7 +178,7 @@ impl ReplicatedCoordinationState {
         }
     }
 
-    fn validate_active_lease(&self, check: &ActiveCheck<'_>) -> Result<(), ReplicatedCoordinationError> {
+    fn validate_active_lease(&self, check: &ActiveCheck<'_>) -> Result<(), super::error::ReplicatedCoordinationError> {
         let Some((existing_holder, existing_fence, lease_expires_tick)) = self.lease_entry(check.kind, check.key)
         else {
             return Err(check.kind.not_held(check.key.to_owned()));
@@ -185,14 +187,14 @@ impl ReplicatedCoordinationState {
             return Err(check.kind.not_held(check.key.to_owned()));
         }
         if existing_fence != check.fence {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::error::ReplicatedCoordinationError::StaleFenceToken {
                 resource: check.resource.to_owned(),
                 expected: existing_fence,
                 presented: check.fence,
             });
         }
         if existing_holder != check.holder {
-            return Err(ReplicatedCoordinationError::OwnerMismatch {
+            return Err(super::error::ReplicatedCoordinationError::OwnerMismatch {
                 expected: existing_holder.to_owned(),
                 presented: check.holder.to_owned(),
             });
@@ -204,7 +206,7 @@ impl ReplicatedCoordinationState {
         &mut self,
         kind: ExclusiveLeaseKind,
         params: ExclusiveLeaseAcquire,
-    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::error::ReplicatedCoordinationError> {
         let ExclusiveLeaseAcquire {
             log_index,
             term,
@@ -213,26 +215,26 @@ impl ReplicatedCoordinationState {
             lease_ticks,
             now_tick,
         } = params;
-        require_non_empty(&key, kind.key_field())?;
-        require_non_empty(&holder, kind.acquire_holder_field())?;
+        super::fencing::require_non_empty(&key, kind.key_field())?;
+        super::fencing::require_non_empty(&holder, kind.acquire_holder_field())?;
         if lease_ticks == 0 {
-            return Err(ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
+            return Err(super::error::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
         }
         self.check_tick_monotonic(now_tick)?;
         let lease_expires_tick = now_tick
             .checked_add(lease_ticks)
-            .ok_or(ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
+            .ok_or(super::error::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
 
         if let Some((existing_holder, _, existing_expiry)) = self.lease_entry(kind, &key)
             && existing_expiry > now_tick
         {
             return Err(kind.held_by_other(key, existing_holder.to_owned(), existing_expiry));
         }
-        if self.live_other_lease_count(kind, &key, now_tick) >= MAX_REPLICATED_RESOURCES {
-            return Err(ReplicatedCoordinationError::CapacityExceeded(kind.capacity_label()));
+        if self.live_other_lease_count(kind, &key, now_tick) >= super::MAX_REPLICATED_RESOURCES {
+            return Err(super::error::ReplicatedCoordinationError::CapacityExceeded(kind.capacity_label()));
         }
         let next_seq = self.next_fence_sequence.max(1);
-        next_seq.checked_add(1).ok_or(ReplicatedCoordinationError::SequenceOverflow)?;
+        next_seq.checked_add(1).ok_or(super::error::ReplicatedCoordinationError::SequenceOverflow)?;
 
         self.logical_tick = now_tick;
         self.reap_expired(now_tick);
@@ -241,14 +243,14 @@ impl ReplicatedCoordinationState {
         let fence = self.mint_fence(&resource, log_index, term)?;
         match kind {
             ExclusiveLeaseKind::Lock => {
-                self.locks.insert(key.clone(), ReplicatedLockEntry {
+                self.locks.insert(key.clone(), super::types::ReplicatedLockEntry {
                     owner: holder.clone(),
                     fence,
                     lease_expires_tick,
                 });
             }
             ExclusiveLeaseKind::Election => {
-                self.elections.insert(key.clone(), ReplicatedLeaderEntry {
+                self.elections.insert(key.clone(), super::types::ReplicatedLeaderEntry {
                     leader: holder.clone(),
                     fence,
                     lease_expires_tick,
@@ -262,7 +264,7 @@ impl ReplicatedCoordinationState {
         &mut self,
         kind: ExclusiveLeaseKind,
         params: ExclusiveLeaseRenew,
-    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
+    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::error::ReplicatedCoordinationError> {
         let ExclusiveLeaseRenew {
             key,
             holder,
@@ -270,15 +272,15 @@ impl ReplicatedCoordinationState {
             lease_ticks,
             now_tick,
         } = params;
-        require_non_empty(&key, kind.key_field())?;
-        require_non_empty(&holder, kind.holder_field())?;
+        super::fencing::require_non_empty(&key, kind.key_field())?;
+        super::fencing::require_non_empty(&holder, kind.holder_field())?;
         if lease_ticks == 0 {
-            return Err(ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
+            return Err(super::error::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()));
         }
         self.check_tick_monotonic(now_tick)?;
         let lease_expires_tick = now_tick
             .checked_add(lease_ticks)
-            .ok_or(ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
+            .ok_or(super::error::ReplicatedCoordinationError::InvalidField(kind.lease_ticks_field()))?;
 
         let resource = kind.resource_key(&key);
         self.check_exact_hwm(&resource, fence)?;
@@ -313,10 +315,10 @@ impl ReplicatedCoordinationState {
         kind: ExclusiveLeaseKind,
         key: String,
         holder: String,
-        fence: RaftFenceToken,
-    ) -> Result<ReplicatedCoordinationOutcome, ReplicatedCoordinationError> {
-        require_non_empty(&key, kind.key_field())?;
-        require_non_empty(&holder, kind.holder_field())?;
+        fence: super::types::RaftFenceToken,
+    ) -> Result<super::types::ReplicatedCoordinationOutcome, super::error::ReplicatedCoordinationError> {
+        super::fencing::require_non_empty(&key, kind.key_field())?;
+        super::fencing::require_non_empty(&holder, kind.holder_field())?;
         let resource = kind.resource_key(&key);
         self.check_exact_hwm(&resource, fence)?;
         self.validate_active_lease(&ActiveCheck {
@@ -344,7 +346,7 @@ struct ActiveCheck<'a> {
     kind: ExclusiveLeaseKind,
     key: &'a str,
     holder: &'a str,
-    fence: RaftFenceToken,
+    fence: super::types::RaftFenceToken,
     cutoff_tick: u64,
     resource: &'a str,
 }

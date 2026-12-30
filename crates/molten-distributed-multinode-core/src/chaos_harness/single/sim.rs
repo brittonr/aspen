@@ -1,58 +1,40 @@
 //! Single-ISA deterministic multi-node chaos simulation engine.
 
-use super::super::error::InvariantViolation;
-use super::super::network::ReplicationContext;
-use super::super::network::SimNetwork;
-use super::super::network::replicate_to_quorum;
-use super::super::oracle::hash_trace_with_prefix;
-use super::super::oracle::verify_ownership_monotonicity;
-use super::super::oracle::verify_peer_linearizability;
-use super::super::store::AckedWrite;
-use super::super::store::ActiveOwnershipObservation;
-use super::super::store::ReplicatedEntry;
-use super::super::store::SimLease;
-use super::super::store::SimNode;
-use super::super::store::catch_up_node;
-use super::super::types::ChaosFaultStats;
-use super::super::types::ChaosRunConfig;
-use super::super::types::ChaosTraceEvent;
-use super::super::types::SplitMix64;
-
 pub(super) struct ChaosSim {
-    pub(super) config: ChaosRunConfig,
-    pub(super) rng: SplitMix64,
+    pub(super) config: super::super::types::ChaosRunConfig,
+    pub(super) rng: super::super::types::SplitMix64,
     pub(super) tick: u64,
-    pub(super) nodes: Vec<SimNode>,
-    pub(super) network: SimNetwork,
-    pub(super) lease: SimLease,
+    pub(super) nodes: Vec<super::super::store::SimNode>,
+    pub(super) network: super::super::network::SimNetwork,
+    pub(super) lease: super::super::store::SimLease,
     pub(super) next_seq: u64,
-    pub(super) acked_writes: Vec<AckedWrite>,
-    pub(super) ownership_log: Vec<ActiveOwnershipObservation>,
-    pub(super) trace: Vec<ChaosTraceEvent>,
-    pub(super) stats: ChaosFaultStats,
+    pub(super) acked_writes: Vec<super::super::store::AckedWrite>,
+    pub(super) ownership_log: Vec<super::super::store::ActiveOwnershipObservation>,
+    pub(super) trace: Vec<super::super::types::ChaosTraceEvent>,
+    pub(super) stats: super::super::types::ChaosFaultStats,
     pub(super) unauthorized_effect_admitted: Option<String>,
 }
 
 impl ChaosSim {
-    pub(super) fn new(config: ChaosRunConfig) -> Self {
-        let nodes = config.cluster_size.node_names().into_iter().map(SimNode::new).collect();
-        let lease = SimLease {
+    pub(super) fn new(config: super::super::types::ChaosRunConfig) -> Self {
+        let nodes = config.cluster_size.node_names().into_iter().map(super::super::store::SimNode::new).collect();
+        let lease = super::super::store::SimLease {
             owner: 1, // node-b
             epoch: 1,
             expires_at: config.lease_ticks,
         };
         Self {
             config,
-            rng: SplitMix64::new(config.seed),
+            rng: super::super::types::SplitMix64::new(config.seed),
             tick: 0,
             nodes,
-            network: SimNetwork::default(),
+            network: super::super::network::SimNetwork::default(),
             lease,
             next_seq: 0,
             acked_writes: Vec::new(),
             ownership_log: Vec::new(),
             trace: Vec::new(),
-            stats: ChaosFaultStats::default(),
+            stats: super::super::types::ChaosFaultStats::default(),
             unauthorized_effect_admitted: None,
         }
     }
@@ -63,7 +45,7 @@ impl ChaosSim {
 
     pub(super) fn record_trace(&mut self, kind: &'static str, node_idx: usize, epoch: u64, seq: u64, state_value: i64) {
         let node = self.nodes[node_idx].name.clone();
-        self.trace.push(ChaosTraceEvent {
+        self.trace.push(super::super::types::ChaosTraceEvent {
             tick: self.tick,
             kind,
             node,
@@ -75,7 +57,7 @@ impl ChaosSim {
     }
 
     pub(super) fn record_ownership(&mut self, node_idx: usize, epoch: u64) {
-        self.ownership_log.push(ActiveOwnershipObservation {
+        self.ownership_log.push(super::super::store::ActiveOwnershipObservation {
             tick: self.tick,
             actor_id: Self::actor_id().to_string(),
             owner: self.nodes[node_idx].name.clone(),
@@ -84,7 +66,7 @@ impl ChaosSim {
     }
 
     pub(super) fn catch_up_node_from_quorum(&mut self, target_idx: usize) {
-        catch_up_node(&mut self.nodes, target_idx);
+        super::super::store::catch_up_node(&mut self.nodes, target_idx);
     }
 
     pub(super) fn commit_on_owner(
@@ -114,7 +96,7 @@ impl ChaosSim {
         let after = prior.wrapping_add(delta);
         self.next_seq = self.next_seq.saturating_add(1);
         let seq = self.next_seq;
-        let entry = ReplicatedEntry {
+        let entry = super::super::store::ReplicatedEntry {
             seq,
             epoch: presented_epoch,
             command_id: command_id.clone(),
@@ -125,15 +107,15 @@ impl ChaosSim {
         let _ = self.nodes[owner_idx].durable.apply_entry(entry);
         self.nodes[owner_idx].volatile_dirty_buffer.push(command_id.clone());
 
-        let mut ctx = ReplicationContext {
+        let mut ctx = super::super::network::ReplicationContext {
             nodes: &mut self.nodes,
             network: &mut self.network,
             tick: &mut self.tick,
             rng: &mut self.rng,
             stats: &mut self.stats,
         };
-        replicate_to_quorum(&mut ctx, owner_idx, seq, self.config.cluster_size.quorum());
-        self.acked_writes.push(AckedWrite {
+        super::super::network::replicate_to_quorum(&mut ctx, owner_idx, seq, self.config.cluster_size.quorum());
+        self.acked_writes.push(super::super::store::AckedWrite {
             seq,
             command_id,
             delta,
@@ -147,17 +129,17 @@ impl ChaosSim {
         &self,
         disk_loss_recovered: bool,
         b_to_c_to_b_completed: bool,
-    ) -> Result<(), InvariantViolation> {
+    ) -> Result<(), super::super::error::InvariantViolation> {
         if !disk_loss_recovered {
-            return Err(InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
+            return Err(super::super::error::InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
         }
         if !b_to_c_to_b_completed {
-            return Err(InvariantViolation::MissingMandatoryMilestone("b-to-c-to-b-failover"));
+            return Err(super::super::error::InvariantViolation::MissingMandatoryMilestone("b-to-c-to-b-failover"));
         }
-        verify_ownership_monotonicity(&self.ownership_log)?;
-        verify_peer_linearizability(Self::actor_id(), &self.acked_writes, &self.nodes)?;
+        super::super::oracle::verify_ownership_monotonicity(&self.ownership_log)?;
+        super::super::oracle::verify_peer_linearizability(Self::actor_id(), &self.acked_writes, &self.nodes)?;
         if let Some(effect_id) = &self.unauthorized_effect_admitted {
-            return Err(InvariantViolation::UnauthorizedEffectBypass {
+            return Err(super::super::error::InvariantViolation::UnauthorizedEffectBypass {
                 actor_id: Self::actor_id().to_string(),
                 effect_id: effect_id.clone(),
             });
@@ -173,6 +155,6 @@ impl ChaosSim {
             super::super::types::ClusterSize::ThreeNode => 3,
             super::super::types::ClusterSize::FiveNode => 5,
         });
-        hash_trace_with_prefix(&prefix, &self.trace)
+        super::super::oracle::hash_trace_with_prefix(&prefix, &self.trace)
     }
 }

@@ -1,29 +1,18 @@
 //! Capability-gated typed effect host dispatcher and deterministic audit receipt recording.
 
-use std::collections::BTreeSet;
-
-use super::codec::ReceiptBuildInput;
-use super::codec::build_audit_receipt;
-use super::envelope::EffectRequest;
-use super::envelope::EffectResponse;
-use super::types::EffectAuditOutcome;
-use super::types::EffectAuditReceipt;
 use super::types::EffectBackend;
-use super::types::EffectBudget;
-use super::types::EffectCapability;
-use super::types::EffectDispatchError;
 
 /// Capability-gated typed effect host dispatcher for SpaceWasm
 /// (`molten.wasm.component.effects.v1`).
 pub struct TypedEffectDispatcher<B: EffectBackend> {
     actor_id: String,
     turn: u64,
-    allowlist: BTreeSet<EffectCapability>,
-    budget: EffectBudget,
+    allowlist: std::collections::BTreeSet<super::types::EffectCapability>,
+    budget: super::types::EffectBudget,
     fuel_spent: u64,
     effects_dispatched: u32,
     next_sequence: u32,
-    receipts: Vec<EffectAuditReceipt>,
+    receipts: Vec<super::types::EffectAuditReceipt>,
     backend: B,
 }
 
@@ -34,21 +23,21 @@ struct DispatchContext {
 }
 
 struct ReceiptDetails {
-    capability: Option<EffectCapability>,
+    capability: Option<super::types::EffectCapability>,
     response_ref: Option<String>,
     fuel_charged: u64,
     payload_bytes: u64,
-    outcome: EffectAuditOutcome,
+    outcome: super::types::EffectAuditOutcome,
 }
 
 impl<B: EffectBackend> TypedEffectDispatcher<B> {
     pub fn new(
         actor_id: impl Into<String>,
         turn: u64,
-        allowed: &[EffectCapability],
-        budget: EffectBudget,
+        allowed: &[super::types::EffectCapability],
+        budget: super::types::EffectBudget,
         backend: B,
-    ) -> Result<Self, EffectDispatchError> {
+    ) -> Result<Self, super::types::EffectDispatchError> {
         budget.validate()?;
         let allowlist = allowed.iter().copied().collect();
         Ok(Self {
@@ -64,7 +53,10 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         })
     }
 
-    pub fn dispatch(&mut self, request: EffectRequest) -> Result<EffectResponse, EffectDispatchError> {
+    pub fn dispatch(
+        &mut self,
+        request: super::envelope::EffectRequest,
+    ) -> Result<super::envelope::EffectResponse, super::types::EffectDispatchError> {
         let encoded_request = request.encode_canonical()?;
         let ctx = DispatchContext {
             effect_id: request.effect_id().to_string(),
@@ -73,23 +65,23 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         };
 
         let Some(capability) = request.required_capability() else {
-            self.record_zero_fuel_denial(&ctx, None, EffectAuditOutcome::DeniedUndeclared)?;
-            return Err(EffectDispatchError::UndeclaredEffect {
+            self.record_zero_fuel_denial(&ctx, None, super::types::EffectAuditOutcome::DeniedUndeclared)?;
+            return Err(super::types::EffectDispatchError::UndeclaredEffect {
                 effect_id: ctx.effect_id,
             });
         };
 
         if !self.allowlist.contains(&capability) {
-            self.record_zero_fuel_denial(&ctx, Some(capability), EffectAuditOutcome::DeniedCapability)?;
-            return Err(EffectDispatchError::CapabilityDenied {
+            self.record_zero_fuel_denial(&ctx, Some(capability), super::types::EffectAuditOutcome::DeniedCapability)?;
+            return Err(super::types::EffectDispatchError::CapabilityDenied {
                 actor_id: self.actor_id.clone(),
                 capability,
             });
         }
 
         if ctx.payload_bytes > self.budget.max_payload_bytes {
-            self.record_zero_fuel_denial(&ctx, Some(capability), EffectAuditOutcome::DeniedPayloadLimit)?;
-            return Err(EffectDispatchError::PayloadLimitExceeded {
+            self.record_zero_fuel_denial(&ctx, Some(capability), super::types::EffectAuditOutcome::DeniedPayloadLimit)?;
+            return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
                 observed: ctx.payload_bytes,
                 limit: self.budget.max_payload_bytes,
             });
@@ -109,9 +101,9 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                         response_ref: None,
                         fuel_charged: fuel_cost,
                         payload_bytes: resp_bytes,
-                        outcome: EffectAuditOutcome::DeniedPayloadLimit,
+                        outcome: super::types::EffectAuditOutcome::DeniedPayloadLimit,
                     })?;
-                    return Err(EffectDispatchError::PayloadLimitExceeded {
+                    return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
                         observed: resp_bytes,
                         limit: self.budget.max_payload_bytes,
                     });
@@ -122,7 +114,7 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                     response_ref: Some(response_ref),
                     fuel_charged: fuel_cost,
                     payload_bytes: ctx.payload_bytes,
-                    outcome: EffectAuditOutcome::Allowed,
+                    outcome: super::types::EffectAuditOutcome::Allowed,
                 })?;
                 Ok(response)
             }
@@ -132,9 +124,9 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                     response_ref: None,
                     fuel_charged: fuel_cost,
                     payload_bytes: ctx.payload_bytes,
-                    outcome: EffectAuditOutcome::DeniedBackendFailure,
+                    outcome: super::types::EffectAuditOutcome::DeniedBackendFailure,
                 })?;
-                Err(EffectDispatchError::BackendFailure {
+                Err(super::types::EffectDispatchError::BackendFailure {
                     effect_id: ctx.effect_id,
                     detail,
                 })
@@ -145,18 +137,18 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
     fn check_and_price(
         &mut self,
         ctx: &DispatchContext,
-        capability: EffectCapability,
-    ) -> Result<(u32, u64, u64), EffectDispatchError> {
+        capability: super::types::EffectCapability,
+    ) -> Result<(u32, u64, u64), super::types::EffectDispatchError> {
         let Some(next_effects) = self.effects_dispatched.checked_add(1) else {
-            self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedEffectCount)?;
-            return Err(EffectDispatchError::EffectCountExceeded {
+            self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedEffectCount)?;
+            return Err(super::types::EffectDispatchError::EffectCountExceeded {
                 observed: u32::MAX,
                 limit: self.budget.max_effects_per_turn,
             });
         };
         if next_effects > self.budget.max_effects_per_turn {
-            self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedEffectCount)?;
-            return Err(EffectDispatchError::EffectCountExceeded {
+            self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedEffectCount)?;
+            return Err(super::types::EffectDispatchError::EffectCountExceeded {
                 observed: next_effects,
                 limit: self.budget.max_effects_per_turn,
             });
@@ -165,22 +157,22 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         let payload_fuel = ctx.payload_bytes.div_ceil(64);
         let fuel_remaining = self.fuel_remaining();
         let Some(fuel_cost) = self.budget.fuel_per_effect.checked_add(payload_fuel) else {
-            self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedFuelExhausted)?;
-            return Err(EffectDispatchError::FuelExhausted {
+            self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedFuelExhausted)?;
+            return Err(super::types::EffectDispatchError::FuelExhausted {
                 requested: u64::MAX,
                 remaining: fuel_remaining,
             });
         };
         let Some(next_fuel_spent) = self.fuel_spent.checked_add(fuel_cost) else {
-            self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedFuelExhausted)?;
-            return Err(EffectDispatchError::FuelExhausted {
+            self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedFuelExhausted)?;
+            return Err(super::types::EffectDispatchError::FuelExhausted {
                 requested: fuel_cost,
                 remaining: fuel_remaining,
             });
         };
         if next_fuel_spent > self.budget.max_fuel {
-            self.record_zero_fuel_denial(ctx, Some(capability), EffectAuditOutcome::DeniedFuelExhausted)?;
-            return Err(EffectDispatchError::FuelExhausted {
+            self.record_zero_fuel_denial(ctx, Some(capability), super::types::EffectAuditOutcome::DeniedFuelExhausted)?;
+            return Err(super::types::EffectDispatchError::FuelExhausted {
                 requested: fuel_cost,
                 remaining: fuel_remaining,
             });
@@ -188,13 +180,13 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         Ok((next_effects, fuel_cost, next_fuel_spent))
     }
 
-    pub fn dispatch_wire(&mut self, request_bytes: &[u8]) -> Result<Vec<u8>, EffectDispatchError> {
-        let request = EffectRequest::decode_canonical(request_bytes, self.budget.max_payload_bytes)?;
+    pub fn dispatch_wire(&mut self, request_bytes: &[u8]) -> Result<Vec<u8>, super::types::EffectDispatchError> {
+        let request = super::envelope::EffectRequest::decode_canonical(request_bytes, self.budget.max_payload_bytes)?;
         let response = self.dispatch(request)?;
         response.encode_canonical()
     }
 
-    pub fn receipts(&self) -> &[EffectAuditReceipt] {
+    pub fn receipts(&self) -> &[super::types::EffectAuditReceipt] {
         &self.receipts
     }
 
@@ -209,16 +201,16 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         }
     }
 
-    pub const fn budget(&self) -> EffectBudget {
+    pub const fn budget(&self) -> super::types::EffectBudget {
         self.budget
     }
 
     fn record_zero_fuel_denial(
         &mut self,
         ctx: &DispatchContext,
-        capability: Option<EffectCapability>,
-        outcome: EffectAuditOutcome,
-    ) -> Result<(), EffectDispatchError> {
+        capability: Option<super::types::EffectCapability>,
+        outcome: super::types::EffectAuditOutcome,
+    ) -> Result<(), super::types::EffectDispatchError> {
         self.record_receipt(ctx, ReceiptDetails {
             capability,
             response_ref: None,
@@ -228,12 +220,16 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         })
     }
 
-    fn record_receipt(&mut self, ctx: &DispatchContext, details: ReceiptDetails) -> Result<(), EffectDispatchError> {
+    fn record_receipt(
+        &mut self,
+        ctx: &DispatchContext,
+        details: ReceiptDetails,
+    ) -> Result<(), super::types::EffectDispatchError> {
         let sequence = self.next_sequence;
         if let Some(next) = self.next_sequence.checked_add(1) {
             self.next_sequence = next;
         }
-        let receipt = build_audit_receipt(ReceiptBuildInput {
+        let receipt = super::codec::build_audit_receipt(super::codec::ReceiptBuildInput {
             actor_id: &self.actor_id,
             turn: self.turn,
             sequence,

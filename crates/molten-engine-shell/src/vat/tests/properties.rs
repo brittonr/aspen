@@ -12,7 +12,7 @@ fn hegel_promise_pipeline_ordering_bounds_and_terminal_cleanup(tc: TestCase) {
         .collect::<Vec<_>>();
     let pending = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
         crate::RuntimePromiseState::pending("promise:hegel"),
-        PIPELINE_MAX_QUEUE,
+        self::types::PIPELINE_MAX_QUEUE,
         queue,
     ));
     assert_eq!(pending.receipt.decision, crate::PredicateDecision::Pass);
@@ -25,14 +25,14 @@ fn hegel_promise_pipeline_ordering_bounds_and_terminal_cleanup(tc: TestCase) {
         .collect::<Vec<_>>();
     let overflow = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
         crate::RuntimePromiseState::pending("promise:overflow"),
-        PIPELINE_MAX_QUEUE,
+        self::types::PIPELINE_MAX_QUEUE,
         overflow_queue,
     ));
     assert_eq!(overflow.receipt.decision, crate::PredicateDecision::Deny);
 
     let terminal = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
         crate::RuntimePromiseState::broken("promise:terminal", "causal failure", Vec::new()),
-        PIPELINE_MAX_QUEUE,
+        self::types::PIPELINE_MAX_QUEUE,
         vec![crate::RuntimePromisePipelineEntry::new(
             1,
             vat_test_ref("stale-terminal"),
@@ -83,5 +83,5 @@ fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
 }
 
 fn vat_test_ref(label: &str) -> String {
-    canonical_hash(&string(format!("vat-test:{label}"))).expect("vat test ref")
+    self::types::canonical_hash(&self::types::string(format!("vat-test:{label}"))).expect("vat test ref")
 }

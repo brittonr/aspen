@@ -1,19 +1,17 @@
-use super::super::continuation;
-
 /// Selected final-state projection: actual guest memory bytes and typed global bits.
 /// It is captured before cleanup, never reconstructed from a receipt or zero-filled.
-pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, continuation::Failure> {
+pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, super::super::continuation::Failure> {
     if store.modules().len() != 1 {
-        return Err(continuation::Failure::Proof("terminal-module-state-unavailable".into()));
+        return Err(super::super::continuation::Failure::Proof("terminal-module-state-unavailable".into()));
     }
     let memory = store.get_memory(::spacewasm::ModuleRef(0));
     let byte_len = usize::try_from(memory.size())
         .ok()
         .and_then(|pages| pages.checked_mul(65536))
-        .ok_or_else(|| continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
+        .ok_or_else(|| super::super::continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
     let bytes = memory
         .load(0, byte_len)
-        .map_err(|_| continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
+        .map_err(|_| super::super::continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
     let memory_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     let globals = store.modules()[0]
         .globals
@@ -37,5 +35,5 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, continu
         molten_preserves_shell::sequence(globals),
     ]);
     molten_preserves_shell::canonical_hash(&value)
-        .map_err(|_| continuation::Failure::Proof("terminal-state-identity".into()))
+        .map_err(|_| super::super::continuation::Failure::Proof("terminal-state-identity".into()))
 }

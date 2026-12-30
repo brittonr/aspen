@@ -6,8 +6,6 @@
 //! Raft voter promotion excluded from cluster join admission.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 
-use std::sync::Mutex;
-
 pub use molten_capability_authority_core::onboarding::BOUND_JOIN_TOKEN_DOMAIN;
 pub use molten_capability_authority_core::onboarding::BootstrapJoinRole;
 pub use molten_capability_authority_core::onboarding::BoundJoinTokenIssueInput;
@@ -23,11 +21,6 @@ pub use molten_capability_authority_core::onboarding::JoinToken;
 pub use molten_capability_authority_core::onboarding::JoinTokenDenial;
 pub use molten_capability_authority_core::onboarding::NonceDisposition;
 pub use molten_capability_authority_core::onboarding::reject_unsigned_iroh_ticket;
-use molten_node_host::error::Failure;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::MAX_NODE_SECRET_BYTES;
-use molten_node_host::node_state::RelativePath;
-use molten_node_host::node_state::Scope;
 
 /// Version header for the persisted canonical nonce ledger file.
 pub const DURABLE_NONCE_LEDGER_HEADER: &str = "aspen.durable-nonce-ledger.v1";
@@ -42,7 +35,7 @@ const MAX_DURABLE_NONCE_LEDGER_RECORDS: usize = 16_384;
 #[derive(Debug)]
 pub enum NonceStoreError {
     JoinDenied(JoinTokenDenial),
-    Storage(Failure),
+    Storage(molten_node_host::error::Failure),
     CorruptLedger(String),
     LockPoisoned,
 }
@@ -66,8 +59,8 @@ impl From<JoinTokenDenial> for NonceStoreError {
     }
 }
 
-impl From<Failure> for NonceStoreError {
-    fn from(failure: Failure) -> Self {
+impl From<molten_node_host::error::Failure> for NonceStoreError {
+    fn from(failure: molten_node_host::error::Failure) -> Self {
         Self::Storage(failure)
     }
 }
@@ -76,9 +69,9 @@ impl From<Failure> for NonceStoreError {
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 #[derive(Debug)]
 pub struct DurableNonceStore {
-    scope: Scope,
-    ledger_path: RelativePath,
-    ledger: Mutex<DurableNonceLedger>,
+    scope: molten_node_host::node_state::Scope,
+    ledger_path: molten_node_host::node_state::RelativePath,
+    ledger: std::sync::Mutex<DurableNonceLedger>,
 }
 
 impl DurableNonceStore {
@@ -90,13 +83,16 @@ impl DurableNonceStore {
     /// # Errors
     /// Returns [`NonceStoreError`] if `config` is invalid, the capability-rooted directory cannot
     /// be accessed, or an existing ledger file is corrupt.
-    pub fn open(root: &DirectoryRoot, config: &DurableNonceLedgerConfig<'_>) -> Result<Self, NonceStoreError> {
+    pub fn open(
+        root: &molten_node_host::node_state::DirectoryRoot,
+        config: &DurableNonceLedgerConfig<'_>,
+    ) -> Result<Self, NonceStoreError> {
         let scope = root.ledger()?;
-        let ledger_path = RelativePath::parse(DEFAULT_NONCE_LEDGER_FILE)?;
+        let ledger_path = molten_node_host::node_state::RelativePath::parse(DEFAULT_NONCE_LEDGER_FILE)?;
         let mut ledger = DurableNonceLedger::new(config)?;
         let _lock = scope.lock_update(&ledger_path)?;
         if scope.try_exists(&ledger_path)? {
-            let text = scope.read_to_string(&ledger_path, MAX_NODE_SECRET_BYTES)?;
+            let text = scope.read_to_string(&ledger_path, molten_node_host::node_state::MAX_NODE_SECRET_BYTES)?;
             for record in decode_ledger_records(&text)? {
                 ledger.rehydrate_persisted_record(record)?;
             }
@@ -104,7 +100,7 @@ impl DurableNonceStore {
         Ok(Self {
             scope,
             ledger_path,
-            ledger: Mutex::new(ledger),
+            ledger: std::sync::Mutex::new(ledger),
         })
     }
 

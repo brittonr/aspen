@@ -1,62 +1,41 @@
 //! Heterogeneous 5-node cross-ISA simulation state, fenced commits, and portable migration.
 
-use super::super::error::InvariantViolation;
-use super::super::network::ReplicationContext;
-use super::super::network::SimNetwork;
-use super::super::network::replicate_to_quorum;
-use super::super::store::AckedWrite;
-use super::super::store::ActiveOwnershipObservation;
-use super::super::store::ReplicatedEntry;
-use super::super::store::SimLease;
-use super::super::store::SimNode;
-use super::super::store::catch_up_node;
-use super::super::types::ChaosFaultStats;
-use super::super::types::ChaosTraceEvent;
-use super::super::types::ClusterSize;
-use super::super::types::CrossIsaFleetConfig;
-use super::super::types::CrossIsaMigrationHop;
-use super::super::types::HETEROGENEOUS_FLEET_5;
-use super::super::types::SimNodeArch;
-use super::super::types::SplitMix64;
-use super::snapshot::SimPortableSnapshot;
-use super::snapshot::SnapshotSealInput;
-
 pub(super) struct CrossIsaChaosSim {
-    pub(super) config: CrossIsaFleetConfig,
-    pub(super) rng: SplitMix64,
+    pub(super) config: super::super::types::CrossIsaFleetConfig,
+    pub(super) rng: super::super::types::SplitMix64,
     pub(super) tick: u64,
-    pub(super) nodes: Vec<SimNode>,
-    pub(super) node_arches: Vec<SimNodeArch>,
-    pub(super) network: SimNetwork,
-    pub(super) lease: SimLease,
+    pub(super) nodes: Vec<super::super::store::SimNode>,
+    pub(super) node_arches: Vec<super::super::types::SimNodeArch>,
+    pub(super) network: super::super::network::SimNetwork,
+    pub(super) lease: super::super::store::SimLease,
     pub(super) module_blake3: String,
     pub(super) next_seq: u64,
-    pub(super) acked_writes: Vec<AckedWrite>,
+    pub(super) acked_writes: Vec<super::super::store::AckedWrite>,
     pub(super) side_effect_ledger: Vec<(String, String)>,
-    pub(super) ownership_log: Vec<ActiveOwnershipObservation>,
-    pub(super) migrations: Vec<CrossIsaMigrationHop>,
-    pub(super) trace: Vec<ChaosTraceEvent>,
-    pub(super) stats: ChaosFaultStats,
+    pub(super) ownership_log: Vec<super::super::store::ActiveOwnershipObservation>,
+    pub(super) migrations: Vec<super::super::types::CrossIsaMigrationHop>,
+    pub(super) trace: Vec<super::super::types::ChaosTraceEvent>,
+    pub(super) stats: super::super::types::ChaosFaultStats,
     pub(super) unauthorized_effect_admitted: Option<String>,
-    pub(super) snapshot_corruption: Option<InvariantViolation>,
+    pub(super) snapshot_corruption: Option<super::super::error::InvariantViolation>,
 }
 
 impl CrossIsaChaosSim {
-    pub(super) fn new(config: CrossIsaFleetConfig) -> Self {
-        let mut nodes = Vec::with_capacity(HETEROGENEOUS_FLEET_5.len());
-        let mut node_arches = Vec::with_capacity(HETEROGENEOUS_FLEET_5.len());
-        for (name, arch) in HETEROGENEOUS_FLEET_5 {
-            nodes.push(SimNode::new(name.to_string()));
+    pub(super) fn new(config: super::super::types::CrossIsaFleetConfig) -> Self {
+        let mut nodes = Vec::with_capacity(super::super::types::HETEROGENEOUS_FLEET_5.len());
+        let mut node_arches = Vec::with_capacity(super::super::types::HETEROGENEOUS_FLEET_5.len());
+        for (name, arch) in super::super::types::HETEROGENEOUS_FLEET_5 {
+            nodes.push(super::super::store::SimNode::new(name.to_string()));
             node_arches.push(arch);
         }
         Self {
             config,
-            rng: SplitMix64::new(config.seed),
+            rng: super::super::types::SplitMix64::new(config.seed),
             tick: 0,
             nodes,
             node_arches,
-            network: SimNetwork::default(),
-            lease: SimLease {
+            network: super::super::network::SimNetwork::default(),
+            lease: super::super::store::SimLease {
                 owner: 1, // aspen1 (x86_64-linux)
                 epoch: 1,
                 expires_at: config.lease_ticks,
@@ -68,7 +47,7 @@ impl CrossIsaChaosSim {
             ownership_log: Vec::new(),
             migrations: Vec::new(),
             trace: Vec::new(),
-            stats: ChaosFaultStats::default(),
+            stats: super::super::types::ChaosFaultStats::default(),
             unauthorized_effect_admitted: None,
             snapshot_corruption: None,
         }
@@ -80,7 +59,7 @@ impl CrossIsaChaosSim {
 
     pub(super) fn record_trace(&mut self, kind: &'static str, node_idx: usize, epoch: u64, seq: u64, state_value: i64) {
         let node = self.nodes[node_idx].name.clone();
-        self.trace.push(ChaosTraceEvent {
+        self.trace.push(super::super::types::ChaosTraceEvent {
             tick: self.tick,
             kind,
             node,
@@ -92,7 +71,7 @@ impl CrossIsaChaosSim {
     }
 
     pub(super) fn record_ownership(&mut self, node_idx: usize, epoch: u64) {
-        self.ownership_log.push(ActiveOwnershipObservation {
+        self.ownership_log.push(super::super::store::ActiveOwnershipObservation {
             tick: self.tick,
             actor_id: Self::actor_id().to_string(),
             owner: self.nodes[node_idx].name.clone(),
@@ -101,7 +80,7 @@ impl CrossIsaChaosSim {
     }
 
     pub(super) fn catch_up_node_from_quorum(&mut self, target_idx: usize) {
-        catch_up_node(&mut self.nodes, target_idx);
+        super::super::store::catch_up_node(&mut self.nodes, target_idx);
     }
 
     pub(super) fn commit_on_owner(
@@ -134,7 +113,7 @@ impl CrossIsaChaosSim {
         let after = prior.wrapping_add(delta);
         self.next_seq = self.next_seq.saturating_add(1);
         let seq = self.next_seq;
-        let entry = ReplicatedEntry {
+        let entry = super::super::store::ReplicatedEntry {
             seq,
             epoch: presented_epoch,
             command_id: command_id.clone(),
@@ -145,15 +124,20 @@ impl CrossIsaChaosSim {
         let _ = self.nodes[owner_idx].durable.apply_entry(entry);
         self.nodes[owner_idx].volatile_dirty_buffer.push(command_id.clone());
 
-        let mut ctx = ReplicationContext {
+        let mut ctx = super::super::network::ReplicationContext {
             nodes: &mut self.nodes,
             network: &mut self.network,
             tick: &mut self.tick,
             rng: &mut self.rng,
             stats: &mut self.stats,
         };
-        replicate_to_quorum(&mut ctx, owner_idx, seq, ClusterSize::FiveNode.quorum());
-        self.acked_writes.push(AckedWrite {
+        super::super::network::replicate_to_quorum(
+            &mut ctx,
+            owner_idx,
+            seq,
+            super::super::types::ClusterSize::FiveNode.quorum(),
+        );
+        self.acked_writes.push(super::super::store::AckedWrite {
             seq,
             command_id,
             delta,
@@ -168,11 +152,11 @@ impl CrossIsaChaosSim {
         source_idx: usize,
         target_idx: usize,
         corrupt_snapshot: bool,
-    ) -> Result<(), InvariantViolation> {
+    ) -> Result<(), super::super::error::InvariantViolation> {
         let source_val = self.nodes[source_idx].durable.current_value(Self::actor_id());
         let source_seq = self.nodes[source_idx].durable.last_seq();
         let keys = self.nodes[source_idx].durable.applied_commands.clone();
-        let mut snapshot = SimPortableSnapshot::seal(SnapshotSealInput {
+        let mut snapshot = super::snapshot::SimPortableSnapshot::seal(super::snapshot::SnapshotSealInput {
             actor_id: Self::actor_id(),
             source_arch: self.node_arches[source_idx],
             module_blake3: &self.module_blake3,
@@ -189,7 +173,7 @@ impl CrossIsaChaosSim {
         let donor = self.nodes[source_idx].durable.clone();
         self.nodes[target_idx].durable.install_snapshot_and_log(&donor);
         if self.nodes[target_idx].durable.current_value(Self::actor_id()) != verified_val {
-            return Err(InvariantViolation::LinearizabilityViolation {
+            return Err(super::super::error::InvariantViolation::LinearizabilityViolation {
                 actor_id: Self::actor_id().to_string(),
                 detail: "target node state diverged from verified portable snapshot".into(),
             });
@@ -197,14 +181,14 @@ impl CrossIsaChaosSim {
 
         self.tick = self.tick.saturating_add(1);
         let new_epoch = self.lease.epoch.saturating_add(1);
-        self.lease = SimLease {
+        self.lease = super::super::store::SimLease {
             owner: target_idx,
             epoch: new_epoch,
             expires_at: self.tick.saturating_add(self.config.lease_ticks),
         };
         self.record_ownership(target_idx, new_epoch);
         self.record_trace("cross-isa-migrate", target_idx, new_epoch, source_seq, verified_val);
-        self.migrations.push(CrossIsaMigrationHop {
+        self.migrations.push(super::super::types::CrossIsaMigrationHop {
             from_node: self.nodes[source_idx].name.clone(),
             from_arch: self.node_arches[source_idx],
             to_node: self.nodes[target_idx].name.clone(),

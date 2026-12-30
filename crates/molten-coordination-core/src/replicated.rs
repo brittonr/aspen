@@ -12,12 +12,7 @@ mod semaphores;
 mod snapshot;
 mod types;
 
-use alloc::collections::BTreeMap;
-
 pub use error::ReplicatedCoordinationError;
-use lease::ExclusiveLeaseAcquire;
-use lease::ExclusiveLeaseKind;
-use lease::ExclusiveLeaseRenew;
 pub use lease::election_resource_key;
 pub use lease::lock_resource_key;
 pub use semaphores::semaphore_resource_key;
@@ -30,7 +25,6 @@ pub use types::ReplicatedLeaderEntry;
 pub use types::ReplicatedLockEntry;
 pub use types::ReplicatedSemaphoreGrant;
 pub use types::ReplicatedSemaphoreState;
-use types::SemaphoreAcquireParams;
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -45,13 +39,13 @@ pub struct ReplicatedCoordinationState {
     pub last_applied_term: u64,
     pub next_fence_sequence: u64,
     pub logical_tick: u64,
-    pub locks: BTreeMap<String, ReplicatedLockEntry>,
-    pub semaphores: BTreeMap<String, ReplicatedSemaphoreState>,
-    pub counters: BTreeMap<String, i64>,
-    pub elections: BTreeMap<String, ReplicatedLeaderEntry>,
+    pub locks: alloc::collections::BTreeMap<String, ReplicatedLockEntry>,
+    pub semaphores: alloc::collections::BTreeMap<String, ReplicatedSemaphoreState>,
+    pub counters: alloc::collections::BTreeMap<String, i64>,
+    pub elections: alloc::collections::BTreeMap<String, ReplicatedLeaderEntry>,
     /// Monotonic high-water fencing token per resource (`lock:<k>`, `election:<g>`, `sem:<k>:<h>`),
     /// ensuring stale tokens are rejected even after release or lease expiry.
-    pub highest_fence_by_resource: BTreeMap<String, RaftFenceToken>,
+    pub highest_fence_by_resource: alloc::collections::BTreeMap<String, RaftFenceToken>,
 }
 
 impl ReplicatedCoordinationState {
@@ -91,7 +85,7 @@ impl ReplicatedCoordinationState {
                 owner,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_exclusive_lease(ExclusiveLeaseKind::Lock, ExclusiveLeaseAcquire {
+            } => self.apply_acquire_exclusive_lease(lease::ExclusiveLeaseKind::Lock, lease::ExclusiveLeaseAcquire {
                 log_index,
                 term,
                 key,
@@ -105,7 +99,7 @@ impl ReplicatedCoordinationState {
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_exclusive_lease(ExclusiveLeaseKind::Lock, ExclusiveLeaseRenew {
+            } => self.apply_renew_exclusive_lease(lease::ExclusiveLeaseKind::Lock, lease::ExclusiveLeaseRenew {
                 key,
                 holder: owner,
                 fence,
@@ -113,7 +107,7 @@ impl ReplicatedCoordinationState {
                 now_tick,
             })?,
             ReplicatedCoordinationCommand::ReleaseLock { key, owner, fence } => {
-                self.apply_release_exclusive_lease(ExclusiveLeaseKind::Lock, key, owner, fence)?
+                self.apply_release_exclusive_lease(lease::ExclusiveLeaseKind::Lock, key, owner, fence)?
             }
             ReplicatedCoordinationCommand::ExpireTick { now_tick } => {
                 self.advance_tick(now_tick)?;
@@ -128,7 +122,7 @@ impl ReplicatedCoordinationState {
                 permits,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_semaphore(SemaphoreAcquireParams {
+            } => self.apply_acquire_semaphore(types::SemaphoreAcquireParams {
                 log_index,
                 term,
                 key,
@@ -153,21 +147,23 @@ impl ReplicatedCoordinationState {
                 candidate,
                 lease_ticks,
                 now_tick,
-            } => self.apply_acquire_exclusive_lease(ExclusiveLeaseKind::Election, ExclusiveLeaseAcquire {
-                log_index,
-                term,
-                key: group,
-                holder: candidate,
-                lease_ticks,
-                now_tick,
-            })?,
+            } => {
+                self.apply_acquire_exclusive_lease(lease::ExclusiveLeaseKind::Election, lease::ExclusiveLeaseAcquire {
+                    log_index,
+                    term,
+                    key: group,
+                    holder: candidate,
+                    lease_ticks,
+                    now_tick,
+                })?
+            }
             ReplicatedCoordinationCommand::RenewLeader {
                 group,
                 leader,
                 fence,
                 lease_ticks,
                 now_tick,
-            } => self.apply_renew_exclusive_lease(ExclusiveLeaseKind::Election, ExclusiveLeaseRenew {
+            } => self.apply_renew_exclusive_lease(lease::ExclusiveLeaseKind::Election, lease::ExclusiveLeaseRenew {
                 key: group,
                 holder: leader,
                 fence,
@@ -175,7 +171,7 @@ impl ReplicatedCoordinationState {
                 now_tick,
             })?,
             ReplicatedCoordinationCommand::StepDownLeader { group, leader, fence } => {
-                self.apply_release_exclusive_lease(ExclusiveLeaseKind::Election, group, leader, fence)?
+                self.apply_release_exclusive_lease(lease::ExclusiveLeaseKind::Election, group, leader, fence)?
             }
         };
 

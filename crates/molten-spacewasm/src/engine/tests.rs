@@ -1,24 +1,10 @@
-use std::rc;
-
-use super::super::admission;
-use super::super::allocation;
-use super::super::continuation::Binding;
 use super::super::continuation::CurrentAdmission;
-use super::super::continuation::Failure;
-use super::super::continuation::Progress;
-use super::super::continuation::ResumeContext;
-use super::super::fixtureauthority;
-use super::super::profile;
-use super::super::receipt::Terminal;
-use super::super::replay;
-use super::Engine;
-use super::Start;
 
 const CREATED_TURN: u64 = 10;
 const RETENTION_TURNS: u64 = 2;
 const LAST_RETAINED_TURN: u64 = CREATED_TURN + RETENTION_TURNS;
 
-fn at_retention_limit() -> (Engine, ResumeContext) {
+fn at_retention_limit() -> (super::Engine, super::super::continuation::ResumeContext) {
     let wasm = wat::parse_str(
         r#"(module
         (memory (export "memory") 1 1)
@@ -27,19 +13,28 @@ fn at_retention_limit() -> (Engine, ResumeContext) {
         (func (export "molten_dealloc") (param i32 i32)))"#,
     )
     .unwrap();
-    let mut profile = profile::Profile::default();
+    let mut profile = super::super::profile::Profile::default();
     profile.limits.retention_turns = RETENTION_TURNS;
     let (mut engine, context) = start_local(&wasm, profile);
-    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "allocator phase");
-    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "run phase at the same turn");
+    assert!(
+        matches!(engine.resume(&context), super::super::continuation::Progress::Yield { .. }),
+        "allocator phase"
+    );
+    assert!(
+        matches!(engine.resume(&context), super::super::continuation::Progress::Yield { .. }),
+        "run phase at the same turn"
+    );
     (engine, context)
 }
 
-fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext) {
+fn start_local(
+    wasm: &[u8],
+    profile: super::super::profile::Profile,
+) -> (super::Engine, super::super::continuation::ResumeContext) {
     // Run the actual engine under explicitly local admission; no provider evidence or live effects.
     let value = molten_preserves_shell::record("retention-probe", Vec::new());
     let input = molten_preserves_shell::canonical_bytes(&value).unwrap();
-    let binding = Binding {
+    let binding = super::super::continuation::Binding {
         actor: "fixture".into(),
         generation: 1,
         artifact: molten_preserves_shell::content_ref_from_bytes(wasm),
@@ -49,9 +44,9 @@ fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext
         resource: molten_preserves_shell::content_ref_from_bytes(b"local retention resources"),
         effects: molten_preserves_shell::content_ref_from_bytes(b"no fixture effects"),
     };
-    let current = rc::Rc::new(fixtureauthority::Authority::new(binding).unwrap());
+    let current = std::rc::Rc::new(super::super::fixtureauthority::Authority::new(binding).unwrap());
     let binding = current.current().unwrap();
-    let plan = admission::Plan {
+    let plan = super::super::admission::Plan {
         profile,
         profile_ref: binding.profile.clone(),
         artifact_ref: binding.artifact.clone(),
@@ -66,16 +61,16 @@ fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext
         memory_pages: 1,
         table_elements: 0,
     };
-    let engine = Engine::start(wasm, Start {
+    let engine = super::Engine::start(wasm, super::Start {
         plan,
         binding,
         current: current.clone(),
-        host: rc::Rc::new(replay::Replay::new(Vec::new())),
+        host: std::rc::Rc::new(super::super::replay::Replay::new(Vec::new())),
         input,
         logical_turn: CREATED_TURN,
     })
     .unwrap();
-    let context = ResumeContext {
+    let context = super::super::continuation::ResumeContext {
         current,
         logical_turn: LAST_RETAINED_TURN,
     };
@@ -95,20 +90,25 @@ fn retained_turn_rejects_clock_regression_and_expiry() {
             } else {
                 engine.resume(&context)
             };
-            let Progress::Terminal(observation) = progress else {
+            let super::super::continuation::Progress::Terminal(observation) = progress else {
                 panic!("a stale continuation must terminate before executing");
             };
-            assert_eq!(observation.terminal, Terminal::Failed(Failure::Denied("stale continuation".into())));
+            assert_eq!(
+                observation.terminal,
+                super::super::receipt::Terminal::Failed(super::super::continuation::Failure::Denied(
+                    "stale continuation".into()
+                ))
+            );
             assert_eq!(engine.instructions(), spent, "stale turn must not consume work");
             assert!(engine.cleanup().iter().any(|event| event.detail() == "guest-code-stack-memory-released"));
-            assert!(allocation::Budget::enter(0).is_ok());
+            assert!(super::super::allocation::Budget::enter(0).is_ok());
         }
     }
     let (mut engine, context) = at_retention_limit();
-    let Progress::Terminal(observation) = engine.resume(&context) else {
+    let super::super::continuation::Progress::Terminal(observation) = engine.resume(&context) else {
         panic!("another segment at the retention limit must finish");
     };
-    assert_eq!(observation.terminal, Terminal::Finished);
+    assert_eq!(observation.terminal, super::super::receipt::Terminal::Finished);
 }
 
 // r[verify molten.spacewasm_core.resources]
@@ -124,18 +124,20 @@ fn exhausting_the_turn_budget_terminates_without_a_resumable_fuel_yield() {
     .unwrap();
     // One whole-turn grant must not yield; a segmented turn yields before the same terminal bound.
     for (segment_fuel, expect_fuel_yield) in [(100, false), (10, true)] {
-        let mut profile = profile::Profile::default();
+        let mut profile = super::super::profile::Profile::default();
         profile.limits.total_fuel = 100;
         profile.limits.segment_fuel = segment_fuel;
         let (mut engine, context) = start_local(&wasm, profile);
         let terminal = loop {
             match engine.resume(&context) {
-                Progress::Yield { .. } => {}
-                Progress::Terminal(observation) => break observation.terminal,
-                Progress::ProofFailed(error) => panic!("unexpected proof failure: {error:?}"),
+                super::super::continuation::Progress::Yield { .. } => {}
+                super::super::continuation::Progress::Terminal(observation) => break observation.terminal,
+                super::super::continuation::Progress::ProofFailed(error) => {
+                    panic!("unexpected proof failure: {error:?}")
+                }
             }
         };
-        assert_eq!(terminal, Terminal::Failed(Failure::TotalFuel));
+        assert_eq!(terminal, super::super::receipt::Terminal::Failed(super::super::continuation::Failure::TotalFuel));
         assert_eq!(engine.instructions(), 100);
         let events = engine.cleanup();
         let has_fuel_yield = events.iter().any(|event| event.phase() == "yield" && event.detail() == "out-of-fuel");

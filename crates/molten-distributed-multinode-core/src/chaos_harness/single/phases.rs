@@ -1,16 +1,6 @@
 //! Single-ISA chaos scenario phases and public campaign entrypoints.
 
-use super::super::error::ChaosHarnessError;
-use super::super::store::SimLease;
-use super::super::types::ChaosCampaignReport;
-use super::super::types::ChaosFaultProbe;
-use super::super::types::ChaosRunConfig;
-use super::super::types::ChaosSeedReport;
-use super::super::types::ClusterSize;
-use super::super::types::format_repro_token;
-use super::sim::ChaosSim;
-
-impl ChaosSim {
+impl super::sim::ChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
         self.record_trace("place-actor", 1, 1, 0, 0);
@@ -54,7 +44,7 @@ impl ChaosSim {
             self.tick = self.lease.expires_at;
         }
         self.catch_up_node_from_quorum(2);
-        self.lease = SimLease {
+        self.lease = super::super::store::SimLease {
             owner: 2, // node-c
             epoch: 2,
             expires_at: self.tick.saturating_add(self.config.lease_ticks),
@@ -64,7 +54,7 @@ impl ChaosSim {
         self.record_trace("failover-b-to-c", 2, 2, self.next_seq, c_val);
 
         // Negative probe: inject split-brain if explicitly requested by oracle test.
-        if self.config.probe == ChaosFaultProbe::InjectSplitBrain {
+        if self.config.probe == super::super::types::ChaosFaultProbe::InjectSplitBrain {
             self.record_ownership(1, 1);
         }
 
@@ -117,7 +107,7 @@ impl ChaosSim {
         self.catch_up_node_from_quorum(1);
 
         self.tick = self.tick.saturating_add(1);
-        self.lease = SimLease {
+        self.lease = super::super::store::SimLease {
             owner: 1, // node-b
             epoch: 3,
             expires_at: self.tick.saturating_add(self.config.lease_ticks),
@@ -144,7 +134,7 @@ impl ChaosSim {
         }
 
         // Negative probe: inject lost committed write if requested.
-        if self.config.probe == ChaosFaultProbe::InjectLostCommittedWrite
+        if self.config.probe == super::super::types::ChaosFaultProbe::InjectLostCommittedWrite
             && let Some(last) = self.nodes[1].durable.log.pop()
         {
             self.nodes[1].durable.applied_commands.remove(&last.command_id);
@@ -153,7 +143,7 @@ impl ChaosSim {
         // Phase 5: Capability gate check (undeclared effect must be rejected).
         let requested_effect = "ambient.raw_exec";
         let is_permitted = self.nodes[1].allowed_effects.contains(requested_effect)
-            || self.config.probe == ChaosFaultProbe::InjectUnauthorizedEffectBypass;
+            || self.config.probe == super::super::types::ChaosFaultProbe::InjectUnauthorizedEffectBypass;
         if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
@@ -167,22 +157,24 @@ impl ChaosSim {
 
 /// Executes a single seeded multi-node deterministic chaos simulation and verifies all safety
 /// oracles.
-pub fn run_chaos_seed(config: ChaosRunConfig) -> Result<ChaosSeedReport, ChaosHarnessError> {
+pub fn run_chaos_seed(
+    config: super::super::types::ChaosRunConfig,
+) -> Result<super::super::types::ChaosSeedReport, super::super::error::ChaosHarnessError> {
     if config.lease_ticks == 0 {
-        return Err(ChaosHarnessError::InvalidLeaseTicks);
+        return Err(super::super::error::ChaosHarnessError::InvalidLeaseTicks);
     }
-    let repro_token = format_repro_token(config.seed);
-    let mut sim = ChaosSim::new(config);
+    let repro_token = super::super::types::format_repro_token(config.seed);
+    let mut sim = super::sim::ChaosSim::new(config);
     let (disk_loss_recovered, b_to_c_to_b_completed) = sim.run_all_phases();
     sim.verify_invariants(disk_loss_recovered, b_to_c_to_b_completed).map_err(|violation| {
-        ChaosHarnessError::InvariantFailed {
+        super::super::error::ChaosHarnessError::InvariantFailed {
             repro_token: repro_token.clone(),
             violation: Box::new(violation),
         }
     })?;
     let trace_digest = sim.compute_trace_digest();
-    let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(ChaosSim::actor_id());
-    Ok(ChaosSeedReport {
+    let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(super::sim::ChaosSim::actor_id());
+    Ok(super::super::types::ChaosSeedReport {
         seed: config.seed,
         repro_token,
         cluster_size: config.cluster_size,
@@ -199,11 +191,13 @@ pub fn run_chaos_seed(config: ChaosRunConfig) -> Result<ChaosSeedReport, ChaosHa
 }
 
 /// Runs `config` twice and asserts byte-identical canonical trace BLAKE3 digests.
-pub fn verify_seed_determinism(config: ChaosRunConfig) -> Result<ChaosSeedReport, ChaosHarnessError> {
+pub fn verify_seed_determinism(
+    config: super::super::types::ChaosRunConfig,
+) -> Result<super::super::types::ChaosSeedReport, super::super::error::ChaosHarnessError> {
     let first = run_chaos_seed(config)?;
     let second = run_chaos_seed(config)?;
     if first.trace_digest != second.trace_digest || first.final_actor_state != second.final_actor_state {
-        return Err(ChaosHarnessError::DeterminismDivergence {
+        return Err(super::super::error::ChaosHarnessError::DeterminismDivergence {
             repro_token: first.repro_token,
             first_digest: first.trace_digest,
             second_digest: second.trace_digest,
@@ -214,20 +208,21 @@ pub fn verify_seed_determinism(config: ChaosRunConfig) -> Result<ChaosSeedReport
 
 /// Executes a qualification campaign over `seed_count` consecutive seeds starting at `seed_start`.
 pub fn run_qualification_campaign(
-    cluster_size: ClusterSize,
+    cluster_size: super::super::types::ClusterSize,
     seed_start: u64,
     seed_count: u64,
-) -> Result<ChaosCampaignReport, ChaosHarnessError> {
+) -> Result<super::super::types::ChaosCampaignReport, super::super::error::ChaosHarnessError> {
     let mut total_writes = 0usize;
     let mut total_disk_loss = 0u64;
     let mut total_b_c_b = 0usize;
-    let seed_cap = usize::try_from(seed_count).map_err(|_| ChaosHarnessError::InvalidSeedCount(seed_count))?;
+    let seed_cap = usize::try_from(seed_count)
+        .map_err(|_| super::super::error::ChaosHarnessError::InvalidSeedCount(seed_count))?;
     let mut digest_accumulator = Vec::with_capacity(seed_cap.saturating_mul(72));
     digest_accumulator.extend_from_slice(b"aspen.chaos-campaign.v1\0");
 
     for offset in 0..seed_count {
         let seed = seed_start.wrapping_add(offset);
-        let report = run_chaos_seed(ChaosRunConfig::standard(seed, cluster_size))?;
+        let report = run_chaos_seed(super::super::types::ChaosRunConfig::standard(seed, cluster_size))?;
         total_writes = total_writes.saturating_add(report.committed_writes);
         total_disk_loss = total_disk_loss.saturating_add(report.stats.disk_loss_recoveries);
         if report.b_to_c_to_b_completed {
@@ -237,7 +232,7 @@ pub fn run_qualification_campaign(
         digest_accumulator.push(b'\n');
     }
 
-    Ok(ChaosCampaignReport {
+    Ok(super::super::types::ChaosCampaignReport {
         cluster_size,
         seeds_executed: seed_count,
         total_committed_writes: total_writes,

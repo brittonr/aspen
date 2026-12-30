@@ -2,9 +2,6 @@
 
 use std::io::Write;
 
-use super::files::read_bounded_regular_file;
-use super::files::reject_immutable_store_path;
-
 const MAX_KEK_FILE_BYTES: u64 = 128;
 const MAX_KEK_SHARE_FILE_BYTES: u64 = 4_096;
 
@@ -59,8 +56,8 @@ pub fn generate_envelope_entropy_with(
 /// Returns a diagnostic if the path is missing, a symlink, inside an immutable store, oversized,
 /// or invalid.
 pub fn load_kek_file(path: &std::path::Path) -> core::result::Result<molten_vault_core::ClusterKek, String> {
-    reject_immutable_store_path(path, "vault KEK file")?;
-    let mut raw = read_bounded_regular_file(path, MAX_KEK_FILE_BYTES)
+    super::files::reject_immutable_store_path(path, "vault KEK file")?;
+    let mut raw = super::files::read_bounded_regular_file(path, MAX_KEK_FILE_BYTES)
         .map_err(|err| format!("cannot read vault KEK file: {err}"))?;
     let kek = molten_vault_core::ClusterKek::from_raw_or_hex(&raw)
         .map_err(|err| format!("invalid vault KEK file {}: {err}", path.display()));
@@ -74,8 +71,8 @@ pub fn load_kek_file(path: &std::path::Path) -> core::result::Result<molten_vaul
 /// # Errors
 /// Returns a diagnostic if reading, parsing, or validating the share fails.
 pub fn load_kek_share_file(path: &std::path::Path) -> core::result::Result<molten_vault_core::KekShare, String> {
-    reject_immutable_store_path(path, "vault KEK share file")?;
-    let mut raw = read_bounded_regular_file(path, MAX_KEK_SHARE_FILE_BYTES)
+    super::files::reject_immutable_store_path(path, "vault KEK share file")?;
+    let mut raw = super::files::read_bounded_regular_file(path, MAX_KEK_SHARE_FILE_BYTES)
         .map_err(|err| format!("cannot read vault KEK share file: {err}"))?;
     let parsed: core::result::Result<molten_vault_core::KekShare, String> =
         serde_json::from_slice(&raw).map_err(|err| format!("invalid vault KEK share JSON {}: {err}", path.display()));
@@ -144,7 +141,7 @@ pub fn write_shares_dir_with(
             "invalid threshold parameters: require 2 <= threshold ({threshold_k}) <= shares ({total_n})"
         ));
     }
-    reject_immutable_store_path(out_dir, "KEK share output directory")?;
+    super::files::reject_immutable_store_path(out_dir, "KEK share output directory")?;
     if let Ok(meta) = std::fs::symlink_metadata(out_dir) {
         if meta.file_type().is_symlink() {
             return Err(format!("output directory {} must not be a symlink", out_dir.display()));

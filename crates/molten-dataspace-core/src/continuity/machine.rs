@@ -1,17 +1,9 @@
 //! Pure `#![no_std]` Continuity dataspace replica: transport-authenticated admission,
 //! namespace-isolated observers, `onix.mesh.lens.v1` queries, bounded state, and canonical hashing.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::reader::decode_canonical;
-
 use super::namespace::*;
 use super::receipts::*;
 use super::retract::*;
-use crate::datum::RuntimeValue;
 use crate::federated::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -110,10 +102,10 @@ pub enum ContinuityReplicationEvent {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContinuityDataspaceReplica {
     pub(super) logical_tick: u64,
-    pub(super) namespaces: BTreeMap<String, ContinuityNamespaceDescriptor>,
-    pub(super) grants: BTreeMap<SessionKey, ContinuityPeerGrant>,
-    pub(super) session_fences: BTreeMap<SessionKey, ContinuitySessionFence>,
-    pub(super) revoked_capabilities: BTreeSet<String>,
+    pub(super) namespaces: alloc::collections::BTreeMap<String, ContinuityNamespaceDescriptor>,
+    pub(super) grants: alloc::collections::BTreeMap<SessionKey, ContinuityPeerGrant>,
+    pub(super) session_fences: alloc::collections::BTreeMap<SessionKey, ContinuitySessionFence>,
+    pub(super) revoked_capabilities: alloc::collections::BTreeSet<String>,
     pub(super) federated: FederatedDataspaceState,
 }
 
@@ -278,7 +270,7 @@ impl ContinuityDataspaceReplica {
     pub fn query_lens(
         &mut self,
         input: ContinuityQueryInput<'_>,
-    ) -> Result<Vec<RuntimeValue>, Box<ContinuityDenialReceipt>> {
+    ) -> Result<Vec<crate::datum::RuntimeValue>, Box<ContinuityDenialReceipt>> {
         let (_pattern_val, parsed) = self.prepare_query(input, true)?;
         let ns_prefix = format!("{}::", input.namespace_id);
         let mut results = Vec::with_capacity(self.federated.assertions().len().min(MAX_FEDERATED_ASSERTIONS));
@@ -316,12 +308,12 @@ impl ContinuityDataspaceReplica {
             .assertions()
             .values()
             .map(|a| {
-                build::record("assertion", vec![
-                    build::string(&a.origin_node),
-                    build::string(&a.facet_id),
-                    build::u64_value(a.lease_epoch),
-                    build::u64_value(a.lease_expires_tick),
-                    build::string(a.value.value_ref()),
+                molten_preserves_core::build::record("assertion", vec![
+                    molten_preserves_core::build::string(&a.origin_node),
+                    molten_preserves_core::build::string(&a.facet_id),
+                    molten_preserves_core::build::u64_value(a.lease_epoch),
+                    molten_preserves_core::build::u64_value(a.lease_expires_tick),
+                    molten_preserves_core::build::string(a.value.value_ref()),
                 ])
             })
             .collect();
@@ -329,24 +321,24 @@ impl ContinuityDataspaceReplica {
             .session_fences
             .iter()
             .map(|((ns, node, sess), fence)| {
-                build::record("fence", vec![
-                    build::string(ns),
-                    build::string(node),
-                    build::string(sess),
-                    build::u64_value(fence.active_generation),
-                    build::u64_value(fence.fenced_through_generation.unwrap_or(0)),
-                    build::u64_value(fence.active_lease_epoch),
-                    build::u64_value(fence.fenced_through_lease_epoch.unwrap_or(0)),
+                molten_preserves_core::build::record("fence", vec![
+                    molten_preserves_core::build::string(ns),
+                    molten_preserves_core::build::string(node),
+                    molten_preserves_core::build::string(sess),
+                    molten_preserves_core::build::u64_value(fence.active_generation),
+                    molten_preserves_core::build::u64_value(fence.fenced_through_generation.unwrap_or(0)),
+                    molten_preserves_core::build::u64_value(fence.active_lease_epoch),
+                    molten_preserves_core::build::u64_value(fence.fenced_through_lease_epoch.unwrap_or(0)),
                 ])
             })
             .collect();
-        let revoked = self.revoked_capabilities.iter().map(build::string).collect();
-        let state_value = build::record("continuity-dataspace-state-v1", vec![
-            build::sequence(assertions),
-            build::sequence(fences),
-            build::sequence(revoked),
+        let revoked = self.revoked_capabilities.iter().map(molten_preserves_core::build::string).collect();
+        let state_value = molten_preserves_core::build::record("continuity-dataspace-state-v1", vec![
+            molten_preserves_core::build::sequence(assertions),
+            molten_preserves_core::build::sequence(fences),
+            molten_preserves_core::build::sequence(revoked),
         ]);
-        ContentRef::of_value(&state_value).into_string()
+        molten_preserves_core::identity::ContentRef::of_value(&state_value).into_string()
     }
 
     pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ContinuityDataspaceError> {
@@ -386,7 +378,7 @@ impl ContinuityDataspaceReplica {
             return Ok(());
         }
         if self.revoked_capabilities.len() >= MAX_CONTINUITY_REVOKED_CAPABILITIES {
-            let live_grant_caps: BTreeSet<String> = self
+            let live_grant_caps: alloc::collections::BTreeSet<String> = self
                 .grants
                 .values()
                 .filter(|g| g.expires_tick > now_tick)
@@ -432,7 +424,7 @@ impl ContinuityDataspaceReplica {
         &mut self,
         input: ContinuityQueryInput<'_>,
         is_lens: bool,
-    ) -> Result<(RuntimeValue, crate::predicates::RuntimePattern), Box<ContinuityDenialReceipt>> {
+    ) -> Result<(crate::datum::RuntimeValue, crate::predicates::RuntimePattern), Box<ContinuityDenialReceipt>> {
         self.advance_tick(input.now_tick)
             .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))?;
         let (namespace, grant) = self
@@ -544,13 +536,13 @@ fn validate_query_pattern(
     namespace: &ContinuityNamespaceDescriptor,
     grant: &ContinuityPeerGrant,
     pattern_bytes: &[u8],
-) -> Result<(RuntimeValue, crate::predicates::RuntimePattern), ContinuityDataspaceError> {
-    let packed = decode_canonical(pattern_bytes, &namespace.shape_bounds.decode_limits()).map_err(|err| {
-        ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
-            detail: format!("{err}"),
-        }
-    })?;
-    let pattern_val = RuntimeValue::new(packed);
+) -> Result<(crate::datum::RuntimeValue, crate::predicates::RuntimePattern), ContinuityDataspaceError> {
+    let packed =
+        molten_preserves_core::reader::decode_canonical(pattern_bytes, &namespace.shape_bounds.decode_limits())
+            .map_err(|err| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+                detail: format!("{err}"),
+            })?;
+    let pattern_val = crate::datum::RuntimeValue::new(packed);
     const MAX_PATTERN_BYTES_U64: u64 = {
         const { assert!(usize::BITS <= u64::BITS) };
         MAX_INTEREST_PATTERN_BYTES as u64

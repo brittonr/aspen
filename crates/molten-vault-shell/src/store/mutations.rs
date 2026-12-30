@@ -1,9 +1,7 @@
 //! State-mutating operations, reveal authorization, and atomic persistence for
 //! [`super::VaultStore`].
 
-use super::VaultStore;
-
-impl VaultStore {
+impl super::VaultStore {
     /// Deterministically apply a Raft-committed [`molten_vault_core::VaultLogCommand`] with
     /// monotonic `(log_index, term)` fencing and atomic persistence + audit journaling.
     ///
@@ -250,7 +248,7 @@ impl VaultStore {
                 crate::persist::MAX_VAULT_CATALOG_BYTES
             ));
         }
-        let catalog = crate::persist::decode_and_validate_catalog(bytes, std::path::Path::new("<snapshot>"))?;
+        let catalog = crate::persist::catalog::decode_and_validate_catalog(bytes, std::path::Path::new("<snapshot>"))?;
         let mut guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
         let mut candidate = guard.state_machine.clone();
         *candidate.catalog_mut() = catalog;

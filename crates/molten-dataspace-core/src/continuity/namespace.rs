@@ -1,13 +1,6 @@
 //! Workload-neutral Continuity namespace descriptors, `onix.mesh.aspen.assertion.v1` schema-ref
 //! allowlist, and strict canonical packed Preserves preflight (`#![no_std]` + `alloc`).
 
-use alloc::collections::BTreeSet;
-
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::reader::DecodeLimits;
-use molten_preserves_core::reader::decode_canonical;
-
-use crate::datum::RuntimeValue;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -97,9 +90,9 @@ impl ContinuityShapeBounds {
         }
     }
 
-    pub const fn decode_limits(self) -> DecodeLimits {
+    pub const fn decode_limits(self) -> molten_preserves_core::reader::DecodeLimits {
         let clamped = self.clamped();
-        DecodeLimits {
+        molten_preserves_core::reader::DecodeLimits {
             max_bytes: clamped.max_bytes,
             max_depth: clamped.max_depth,
             max_nodes: clamped.max_nodes,
@@ -119,9 +112,9 @@ pub struct ContinuityNamespaceDescriptor {
     pub owning_extension: String,
     pub active_generation: u64,
     pub capability_scope: String,
-    pub authority_nodes: BTreeSet<String>,
-    pub allowed_schema_refs: BTreeSet<String>,
-    pub allowed_record_kinds: BTreeSet<ContinuityAssertionKind>,
+    pub authority_nodes: alloc::collections::BTreeSet<String>,
+    pub allowed_schema_refs: alloc::collections::BTreeSet<String>,
+    pub allowed_record_kinds: alloc::collections::BTreeSet<ContinuityAssertionKind>,
     pub shape_bounds: ContinuityShapeBounds,
     pub max_lease_ttl_ticks: u64,
 }
@@ -136,14 +129,14 @@ impl ContinuityNamespaceDescriptor {
         capability_scope: impl Into<String>,
         max_lease_ttl_ticks: u64,
     ) -> Self {
-        let mut allowed_schema_refs = BTreeSet::new();
+        let mut allowed_schema_refs = alloc::collections::BTreeSet::new();
         allowed_schema_refs.insert(CONTINUITY_ASSERTION_SCHEMA_REF.to_string());
         Self {
             namespace_id: namespace_id.into(),
             owning_extension: owning_extension.into(),
             active_generation,
             capability_scope: capability_scope.into(),
-            authority_nodes: BTreeSet::new(),
+            authority_nodes: alloc::collections::BTreeSet::new(),
             allowed_schema_refs,
             allowed_record_kinds: ContinuityAssertionKind::ALL.into_iter().collect(),
             shape_bounds: ContinuityShapeBounds::default(),
@@ -165,8 +158,8 @@ pub struct ContinuityPeerGrant {
     pub owner_session: String,
     pub namespace_id: String,
     pub capability_id: String,
-    pub allowed_schema_refs: BTreeSet<String>,
-    pub allowed_record_kinds: BTreeSet<ContinuityAssertionKind>,
+    pub allowed_schema_refs: alloc::collections::BTreeSet<String>,
+    pub allowed_record_kinds: alloc::collections::BTreeSet<ContinuityAssertionKind>,
     pub can_assert: bool,
     pub can_observe: bool,
     pub can_query_lens: bool,
@@ -182,7 +175,7 @@ impl ContinuityPeerGrant {
         capability_id: impl Into<String>,
         expires_tick: u64,
     ) -> Self {
-        let mut allowed_schema_refs = BTreeSet::new();
+        let mut allowed_schema_refs = alloc::collections::BTreeSet::new();
         allowed_schema_refs.insert(CONTINUITY_ASSERTION_SCHEMA_REF.to_string());
         Self {
             peer_node: peer_node.into(),
@@ -218,7 +211,7 @@ pub struct ContinuityAssertionEnvelope {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedContinuityAssertion {
     pub kind: ContinuityAssertionKind,
-    pub value: RuntimeValue,
+    pub value: crate::datum::RuntimeValue,
 }
 
 /// Fail-closed validation errors for Continuity namespace descriptors and assertions.
@@ -360,13 +353,13 @@ pub fn validate_continuity_payload(
             schema_ref: schema_ref.to_string(),
         });
     }
-    let decoded = decode_canonical(packed_bytes, &namespace.shape_bounds.decode_limits()).map_err(|err| {
-        ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
-            detail: format!("{err}"),
-        }
-    })?;
+    let decoded =
+        molten_preserves_core::reader::decode_canonical(packed_bytes, &namespace.shape_bounds.decode_limits())
+            .map_err(|err| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
+                detail: format!("{err}"),
+            })?;
     let label = match &decoded {
-        PackedValue::Record(record) => {
+        molten_preserves_core::model::PackedValue::Record(record) => {
             record.label.as_symbol().ok_or_else(|| ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
                 detail: "Continuity assertion record label must be a symbol".to_string(),
             })?
@@ -389,7 +382,7 @@ pub fn validate_continuity_payload(
     }
     Ok(ValidatedContinuityAssertion {
         kind,
-        value: RuntimeValue::new(decoded),
+        value: crate::datum::RuntimeValue::new(decoded),
     })
 }
 

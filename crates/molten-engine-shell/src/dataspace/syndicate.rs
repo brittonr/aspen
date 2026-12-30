@@ -12,8 +12,6 @@ pub use self::harness::ReferenceRun;
 pub use self::harness::ResourceBudget;
 pub use self::harness::TraceEvidence;
 pub use self::runner::run_reference_harness;
-use super::RuntimeScopeCleanup;
-use super::RuntimeState;
 
 type AdmissionRequest = crate::AdmissionRequest;
 type Assertion = crate::RuntimeAssertion;

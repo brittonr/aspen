@@ -2,10 +2,6 @@
 
 use std::io::Write;
 
-use super::MAX_VAULT_CATALOG_BYTES;
-use super::VAULT_CATALOG_SCHEMA;
-use super::files::read_bounded_regular_file;
-
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(serde::Serialize)]
@@ -26,7 +22,7 @@ impl VaultCatalogFile {
 
     pub(crate) fn with_catalog(catalog: molten_vault_core::SecretCatalog) -> Self {
         Self {
-            schema: String::from(VAULT_CATALOG_SCHEMA),
+            schema: String::from(super::VAULT_CATALOG_SCHEMA),
             catalog,
         }
     }
@@ -48,7 +44,7 @@ pub(crate) fn load_catalog_if_present(
             return Err(format!("cannot inspect vault catalog {}: {err}", path.display()));
         }
     }
-    let bytes = read_bounded_regular_file(path, MAX_VAULT_CATALOG_BYTES)?;
+    let bytes = super::files::read_bounded_regular_file(path, super::MAX_VAULT_CATALOG_BYTES)?;
     decode_and_validate_catalog(&bytes, path)
 }
 
@@ -58,8 +54,8 @@ pub(crate) fn decode_and_validate_catalog(
 ) -> core::result::Result<molten_vault_core::SecretCatalog, String> {
     let parsed: VaultCatalogFile = serde_json::from_slice(bytes)
         .map_err(|err| format!("vault catalog {} is malformed: {err}", label.display()))?;
-    if parsed.schema != VAULT_CATALOG_SCHEMA {
-        return Err(format!("vault catalog {} schema must be `{VAULT_CATALOG_SCHEMA}`", label.display()));
+    if parsed.schema != super::VAULT_CATALOG_SCHEMA {
+        return Err(format!("vault catalog {} schema must be `{}`", label.display(), super::VAULT_CATALOG_SCHEMA));
     }
     parsed
         .catalog
@@ -75,8 +71,8 @@ pub(crate) fn persist_catalog_atomic(
 ) -> core::result::Result<(), String> {
     let wrapper = VaultCatalogFile::with_catalog(catalog.clone());
     let encoded = serde_json::to_vec(&wrapper).map_err(|err| format!("failed to serialize vault catalog: {err}"))?;
-    if (encoded.len() as u64) > MAX_VAULT_CATALOG_BYTES {
-        return Err(format!("vault catalog exceeds {MAX_VAULT_CATALOG_BYTES}-byte bound"));
+    if (encoded.len() as u64) > super::MAX_VAULT_CATALOG_BYTES {
+        return Err(format!("vault catalog exceeds {}-byte bound", super::MAX_VAULT_CATALOG_BYTES));
     }
     let parent = match path.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,
@@ -126,7 +122,7 @@ pub(crate) fn load_state_machine_if_present(
             if meta.file_type().is_symlink() {
                 return Err(format!("vault state path {} must not be a symlink", state_path.display()));
             }
-            let bytes = read_bounded_regular_file(state_path, MAX_VAULT_CATALOG_BYTES)?;
+            let bytes = super::files::read_bounded_regular_file(state_path, super::MAX_VAULT_CATALOG_BYTES)?;
             let snapshot: molten_vault_core::VaultSnapshot = serde_json::from_slice(&bytes)
                 .map_err(|err| format!("vault state {} is malformed: {err}", state_path.display()))?;
             molten_vault_core::VaultStateMachine::restore(snapshot)
@@ -151,8 +147,8 @@ pub(crate) fn persist_state_machine_atomic(
 ) -> core::result::Result<(), String> {
     let snapshot = state_machine.snapshot();
     let encoded = serde_json::to_vec(&snapshot).map_err(|err| format!("failed to serialize vault state: {err}"))?;
-    if (encoded.len() as u64) > MAX_VAULT_CATALOG_BYTES {
-        return Err(format!("vault state snapshot exceeds {MAX_VAULT_CATALOG_BYTES}-byte bound"));
+    if (encoded.len() as u64) > super::MAX_VAULT_CATALOG_BYTES {
+        return Err(format!("vault state snapshot exceeds {}-byte bound", super::MAX_VAULT_CATALOG_BYTES));
     }
     let parent = match path.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,

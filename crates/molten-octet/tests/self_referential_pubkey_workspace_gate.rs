@@ -3,13 +3,6 @@
 // r[impl molten.trust.octet_ban_self_referential_pubkey_verify]
 // r[verify molten.trust.octet_ban_self_referential_pubkey_verify]
 
-use std::collections::BTreeSet;
-use std::path::PathBuf;
-
-use molten_octet::SELF_REFERENTIAL_PUBKEY_VERIFY_RULE;
-use molten_octet::SelfReferentialPubkeyFinding;
-use molten_octet::scan_directory_for_self_referential_pubkey;
-
 /// Pre-existing offenders in `crates/` and `src/` ratcheted down to zero.
 ///
 /// Format: `"(file, symbol)"`. Any finding NOT in this set fails CI; any entry in this set that no
@@ -35,7 +28,7 @@ fn open_workspace_dir(
 
 #[test]
 fn workspace_gate_fails_closed_when_required_and_directory_cannot_be_opened() {
-    let missing = PathBuf::from("/nonexistent-molten-workspace-gate-probe-dir");
+    let missing = std::path::PathBuf::from("/nonexistent-molten-workspace-gate-probe-dir");
     assert!(
         open_workspace_dir(&missing, "crates", false)
             .expect("non-required mode skips missing dir")
@@ -49,7 +42,7 @@ fn workspace_gate_fails_closed_when_required_and_directory_cannot_be_opened() {
 
 #[test]
 fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.join("../..");
     let is_gate_required = std::env::var(REQUIRE_WORKSPACE_GATE_ENV).as_deref() == Ok("1");
     let Some(crates_dir) = open_workspace_dir(&workspace_root.join("crates"), "crates", is_gate_required)
@@ -65,13 +58,14 @@ fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() 
         return;
     };
 
-    let crates_report = scan_directory_for_self_referential_pubkey(&crates_dir).expect("scan crates/");
-    let src_report = scan_directory_for_self_referential_pubkey(&src_dir).expect("scan src/");
+    let crates_report = molten_octet::scan_directory_for_self_referential_pubkey(&crates_dir).expect("scan crates/");
+    let src_report = molten_octet::scan_directory_for_self_referential_pubkey(&src_dir).expect("scan src/");
     assert!(crates_report.files_scanned > 50, "expected full crates/ workspace scan");
     assert!(src_report.files_scanned > 20, "expected full src/ workspace scan");
 
     let total_findings = crates_report.findings.len().saturating_add(src_report.findings.len());
-    let mut observed: Vec<(String, String, SelfReferentialPubkeyFinding)> = Vec::with_capacity(total_findings);
+    let mut observed: Vec<(String, String, molten_octet::SelfReferentialPubkeyFinding)> =
+        Vec::with_capacity(total_findings);
     for finding in crates_report.findings {
         let rel = format!("crates/{}", finding.file);
         observed.push((rel, finding.symbol.clone(), finding));
@@ -81,8 +75,9 @@ fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() 
         observed.push((rel, finding.symbol.clone(), finding));
     }
 
-    let baseline: BTreeSet<(&str, &str)> = RATCHETED_PREEXISTING_OFFENDERS.iter().copied().collect();
-    let observed_keys: BTreeSet<(String, String)> = observed.iter().map(|(f, s, _)| (f.clone(), s.clone())).collect();
+    let baseline: std::collections::BTreeSet<(&str, &str)> = RATCHETED_PREEXISTING_OFFENDERS.iter().copied().collect();
+    let observed_keys: std::collections::BTreeSet<(String, String)> =
+        observed.iter().map(|(f, s, _)| (f.clone(), s.clone())).collect();
 
     let mut unexpected = Vec::with_capacity(observed.len());
     for (file, symbol, finding) in &observed {
@@ -100,12 +95,14 @@ fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() 
 
     assert!(
         unexpected.is_empty(),
-        "[{SELF_REFERENTIAL_PUBKEY_VERIFY_RULE}] new self-referential public-key verification finding(s):\n{}",
+        "[{}] new self-referential public-key verification finding(s):\n{}",
+        molten_octet::SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
         unexpected.join("\n")
     );
     assert!(
         stale.is_empty(),
-        "[{SELF_REFERENTIAL_PUBKEY_VERIFY_RULE}] stale baseline entries must be removed (downward ratchet):\n{}",
+        "[{}] stale baseline entries must be removed (downward ratchet):\n{}",
+        molten_octet::SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
         stale.join("\n")
     );
 }

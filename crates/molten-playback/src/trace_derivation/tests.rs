@@ -1,9 +1,7 @@
-use molten_preserves_core::identity::BLAKE3_HEX_LEN;
-
 use super::*;
 
 fn hex_of(ch: char) -> String {
-    ch.to_string().repeat(BLAKE3_HEX_LEN)
+    ch.to_string().repeat(molten_preserves_core::identity::BLAKE3_HEX_LEN)
 }
 
 fn sample_derivation() -> MoltenTraceDerivationV1 {

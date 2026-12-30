@@ -1,6 +1,3 @@
-use std::alloc;
-use std::ptr;
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamError {
     InvalidChunkSize,
@@ -12,10 +9,10 @@ pub enum StreamError {
 pub struct BorrowedStream<'a> {
     input: &'a [u8],
     position: usize,
-    pointer: ptr::NonNull<u8>,
+    pointer: std::ptr::NonNull<u8>,
     capacity: u32,
     capacity_bytes: usize,
-    layout: Option<alloc::Layout>,
+    layout: Option<std::alloc::Layout>,
     loaned: bool,
     poisoned: bool,
 }
@@ -29,12 +26,12 @@ impl<'a> BorrowedStream<'a> {
         let capacity_bytes = chunk_bytes.min(input.len());
         let capacity = u32::try_from(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
         let (pointer, layout) = if capacity == 0 {
-            (ptr::NonNull::dangling(), None)
+            (std::ptr::NonNull::dangling(), None)
         } else {
-            let layout = alloc::Layout::array::<u8>(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
+            let layout = std::alloc::Layout::array::<u8>(capacity_bytes).map_err(|_| StreamError::InvalidChunkSize)?;
             let raw = unsafe { ::spacewasm::Allocator::alloc(&::spacewasm::GlobalAllocator, layout) }
                 .map_err(|_| StreamError::AllocationFailed)?;
-            (ptr::NonNull::new(raw).ok_or(StreamError::AllocationFailed)?, Some(layout))
+            (std::ptr::NonNull::new(raw).ok_or(StreamError::AllocationFailed)?, Some(layout))
         };
         Ok(Self {
             input,
@@ -60,7 +57,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         }
         let len = u32::try_from(count).map_err(|_| 1u8)?;
         unsafe {
-            ptr::copy_nonoverlapping(self.input.as_ptr().add(self.position), self.pointer.as_ptr(), count);
+            std::ptr::copy_nonoverlapping(self.input.as_ptr().add(self.position), self.pointer.as_ptr(), count);
         }
         self.position += count;
         self.loaned = true;

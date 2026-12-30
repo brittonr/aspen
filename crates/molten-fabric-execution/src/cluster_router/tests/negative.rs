@@ -5,32 +5,22 @@
 //! r[verify molten.addressable_actor.location_transparent_cluster_mesh]
 //! r[verify molten.fabric_membership.live_liveness_and_epoch_placement]
 
-use molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA;
-use molten_core::addressable_actor::ActorIncarnationFence;
-use molten_core::addressable_actor::ActorPlacementAuthority;
-use molten_core::addressable_actor::ActorUri;
-use molten_core::addressable_actor::CommittedActorPlacement;
-
-use super::super::digest::blake3_ref;
 use super::super::*;
-use super::mesh::OrderCartHandler;
-use super::mesh::committed_epoch;
-use super::mesh::setup_orders_cluster;
 
 #[test]
 fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_closed() {
-    let mut router = setup_orders_cluster();
+    let mut router = super::mesh::setup_orders_cluster();
 
     // Planted negative 1: Uncommitted advisory placement is rejected fail-closed.
-    let advisory = CommittedActorPlacement {
-        schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: ActorUri::parse("actor://orders/advisory-cart").expect("uri"),
+    let advisory = molten_core::addressable_actor::CommittedActorPlacement {
+        schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
+        actor_uri: molten_core::addressable_actor::ActorUri::parse("actor://orders/advisory-cart").expect("uri"),
         owner_node: "node-b".to_string(),
-        fence: ActorIncarnationFence {
+        fence: molten_core::addressable_actor::ActorIncarnationFence {
             placement_epoch: 1,
             incarnation_id: 1,
         },
-        authority: ActorPlacementAuthority::AdvisoryUncommitted {
+        authority: molten_core::addressable_actor::ActorPlacementAuthority::AdvisoryUncommitted {
             source_node_id: "node-a".to_string(),
             observed_epoch_hint: 1,
         },
@@ -41,7 +31,7 @@ fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_
     ));
 
     // Planted negative 2: Reusing req-1 with a different payload fails closed.
-    let mut handler = OrderCartHandler::default();
+    let mut handler = super::mesh::OrderCartHandler::default();
     let mut transport = RecordingForwardTransport::new();
     router
         .invoke_actor_uri(
@@ -76,7 +66,7 @@ fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_
         .record_uncertain_post_effect(UncertainEffectInput {
             actor_uri: "actor://orders/cart-42",
             logical_request_id: "req-ext-charge",
-            effect_ref: &blake3_ref(b"charge-tx-42"),
+            effect_ref: &super::super::digest::blake3_ref(b"charge-tx-42"),
         })
         .expect("record uncertain effect");
     assert!(matches!(
@@ -97,10 +87,10 @@ fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_
 
 #[test]
 fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_closed() {
-    let mut router = setup_orders_cluster();
-    let mut handler = OrderCartHandler::default();
-    let epoch_2 = committed_epoch(2, 2, 11, &["node-a", "node-c"], &["node-b"]);
-    let mut replay_handler = OrderCartHandler::default();
+    let mut router = super::mesh::setup_orders_cluster();
+    let mut handler = super::mesh::OrderCartHandler::default();
+    let epoch_2 = super::mesh::committed_epoch(2, 2, 11, &["node-a", "node-c"], &["node-b"]);
+    let mut replay_handler = super::mesh::OrderCartHandler::default();
     router
         .failover_actor_with_raft_epoch(
             RaftFailoverRequest {
@@ -119,7 +109,7 @@ fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_cl
             &FencedWriteAttempt {
                 actor_uri: "actor://orders/cart-42",
                 node_id: "node-b",
-                presented_fence: ActorIncarnationFence {
+                presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
                     placement_epoch: 1,
                     incarnation_id: 1,
                 },
@@ -144,7 +134,7 @@ fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_cl
             &FencedWriteAttempt {
                 actor_uri: "actor://orders/cart-42",
                 node_id: "node-c",
-                presented_fence: ActorIncarnationFence {
+                presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
                     placement_epoch: 2,
                     incarnation_id: 1,
                 },

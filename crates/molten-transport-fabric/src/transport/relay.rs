@@ -6,10 +6,6 @@
 //! credentials, whitespace/control characters, query/fragment suffixes, duplicates, and over-bound
 //! relay lists are rejected before any Iroh endpoint is constructed.
 
-use std::collections::BTreeSet;
-use std::net::Ipv4Addr;
-use std::net::Ipv6Addr;
-
 /// Protocol identifier for Aspen self-hosted relay servers.
 pub const MESH_RELAY_PROTOCOL_ID: &str = "mesh-relay-v1";
 
@@ -83,7 +79,7 @@ pub fn validate_self_hosted_relay_urls(relay_urls: &[String]) -> molten_node_hos
         )));
     }
     let mut normalized = Vec::with_capacity(relay_urls.len());
-    let mut seen = BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
     for raw in relay_urls {
         let canonical = validate_self_hosted_relay_url(raw)?;
         if !seen.insert(canonical.clone()) {
@@ -164,7 +160,7 @@ fn validate_and_canonicalize_authority(authority: &str) -> molten_node_host::err
         let Some(ipv6_text) = bracketed.get(..close_idx) else {
             return Err(molten_node_host::error::Failure::invalid_harness("invalid IPv6 host slice in mesh relay URL"));
         };
-        let addr: Ipv6Addr = ipv6_text.parse().map_err(|_| {
+        let addr: std::net::Ipv6Addr = ipv6_text.parse().map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("malformed IPv6 literal in mesh relay URL")
         })?;
         let Some(after) = bracketed.get(close_idx.saturating_add(1)..) else {
@@ -225,7 +221,7 @@ fn validate_hostname(host: &str) -> molten_node_host::error::Result<()> {
     }
     // RFC 1123 / WHATWG host rule: an all-numeric final label must be a valid dotted IPv4 address.
     if last_label.bytes().all(|b| b.is_ascii_digit()) {
-        let _addr: Ipv4Addr = trimmed.parse().map_err(|_| {
+        let _addr: std::net::Ipv4Addr = trimmed.parse().map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("malformed numeric IPv4 host in mesh relay URL")
         })?;
     }

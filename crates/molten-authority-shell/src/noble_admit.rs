@@ -35,8 +35,6 @@ pub use molten_capability_authority_core::noble_admit_core::seal_source_gate_tru
 pub use molten_capability_authority_core::noble_admit_core::seal_store_anchor_attestation_envelope;
 pub use molten_capability_authority_core::noble_admit_core::verify_source_gate_trust_envelope;
 pub use molten_capability_authority_core::noble_admit_core::verify_source_gate_trust_envelope_with_set;
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
-use molten_preserves_core::kamacite_v2::VeinEnvelope;
 
 /// Canonical filename for `kamacite-preserves-packed-canonical-v2` `source-gate-trust` envelopes.
 pub const SOURCE_GATE_TRUST_V2_FILE: &str = "source-gate-trust.v2.preserves";
@@ -53,7 +51,9 @@ pub struct CompiledTrustAnchor {
 
 /// Companion generation-keyed `source-gate-trust.<molten_b3_prefix16>.v2.preserves` filename so
 /// upgrading `molten` and rolling back to `$PREV_GEN` can coexist cleanly in the same state root.
-pub fn generation_keyed_source_gate_trust_v2_filename(molten_bin_blake3: &CanonicalBlake3Hex) -> String {
+pub fn generation_keyed_source_gate_trust_v2_filename(
+    molten_bin_blake3: &molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+) -> String {
     format!("source-gate-trust.{}.v2.preserves", &molten_bin_blake3.as_hex()[..16])
 }
 
@@ -148,9 +148,9 @@ impl TrustSignatureVerifier for Ed25519TrustSignatureVerifier {
 pub struct SourceGateTrustSignInput<'a> {
     pub host: &'a str,
     pub molten_bin_path: &'a str,
-    pub molten_bin_blake3: CanonicalBlake3Hex,
+    pub molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     pub fleet_tcb_ca_dir: &'a str,
-    pub fleet_tcb_pins_blake3: CanonicalBlake3Hex,
+    pub fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
 }
 
 /// Signs and seals a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust`
@@ -158,7 +158,7 @@ pub struct SourceGateTrustSignInput<'a> {
 pub fn sign_and_seal_source_gate_trust_envelope(
     input: SourceGateTrustSignInput<'_>,
     signing_key: &ed25519_dalek::SigningKey,
-) -> core::result::Result<VeinEnvelope, NobleAdmitError> {
+) -> core::result::Result<molten_preserves_core::kamacite_v2::VeinEnvelope, NobleAdmitError> {
     let mut claims = SourceGateTrustClaims {
         host: String::from(input.host),
         molten_bin_path: String::from(input.molten_bin_path),
@@ -181,7 +181,7 @@ pub fn sign_and_seal_store_anchor_attestation_envelope(
     store_anchor_label: &str,
     attested_public_key_bytes: [u8; 32],
     parent_signing_key: &ed25519_dalek::SigningKey,
-) -> core::result::Result<VeinEnvelope, NobleAdmitError> {
+) -> core::result::Result<molten_preserves_core::kamacite_v2::VeinEnvelope, NobleAdmitError> {
     let mut claims = StoreAnchorAttestationClaims {
         store_anchor_label: String::from(store_anchor_label),
         attested_public_key_bytes,
@@ -229,7 +229,6 @@ pub fn audit_legacy_source_gate_trust_json_only(raw_bytes: &[u8]) -> LegacyAudit
 
 #[cfg(test)]
 mod tests {
-    use std::sync::OnceLock;
 
     use super::*;
 
@@ -238,7 +237,7 @@ mod tests {
     }
 
     fn pinned_operator_root() -> PinnedTrustRoot {
-        static OPERATOR_PUBKEY: OnceLock<[u8; 32]> = OnceLock::new();
+        static OPERATOR_PUBKEY: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let pk = OPERATOR_PUBKEY.get_or_init(|| test_signing_key(0x21).verifying_key().to_bytes());
         PinnedTrustRoot::from_compiled_anchor("compiled-operator-ed25519-root", pk).expect("compiled root")
     }
@@ -247,9 +246,11 @@ mod tests {
         SourceGateTrustSignInput {
             host: "aspen1",
             molten_bin_path: "/run/current-system/sw/bin/molten",
-            molten_bin_blake3: CanonicalBlake3Hex::of_bytes(b"molten-binary-v2"),
+            molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"molten-binary-v2"),
             fleet_tcb_ca_dir: "/etc/onixos/fleet-tcb-ca-path",
-            fleet_tcb_pins_blake3: CanonicalBlake3Hex::of_bytes(b"fleet-tcb-pins-v2"),
+            fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(
+                b"fleet-tcb-pins-v2",
+            ),
         }
     }
 
@@ -292,9 +293,11 @@ mod tests {
         let mut forged_sig_claims = SourceGateTrustClaims {
             host: String::from("aspen1"),
             molten_bin_path: String::from("/run/current-system/sw/bin/molten"),
-            molten_bin_blake3: CanonicalBlake3Hex::of_bytes(b"molten-binary-v2"),
+            molten_bin_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"molten-binary-v2"),
             fleet_tcb_ca_dir: String::from("/etc/onixos/fleet-tcb-ca-path"),
-            fleet_tcb_pins_blake3: CanonicalBlake3Hex::of_bytes(b"fleet-tcb-pins-v2"),
+            fleet_tcb_pins_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(
+                b"fleet-tcb-pins-v2",
+            ),
             claimed_signer_pubkey: operator_key.verifying_key().to_bytes(),
             signature: vec![0_u8; 64],
         };

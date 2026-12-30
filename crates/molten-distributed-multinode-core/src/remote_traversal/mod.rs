@@ -2,14 +2,6 @@ mod helpers;
 #[cfg(test)]
 mod tests;
 
-use molten_node_host::error::Result;
-use molten_preserves_shell::canonical_hash;
-use molten_preserves_shell::content_ref_from_bytes;
-use molten_preserves_shell::record;
-use molten_preserves_shell::sequence;
-use molten_preserves_shell::string;
-use molten_preserves_shell::validate_content_ref;
-
 use self::helpers::*;
 
 pub const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
@@ -97,24 +89,35 @@ pub struct ExternalDigestMappingReceipt {
     pub receipt_value: preserves::IOValue,
 }
 
-pub fn traversal_descriptor_value(descriptor: &TraversalDescriptor) -> Result<preserves::IOValue> {
+pub fn traversal_descriptor_value(
+    descriptor: &TraversalDescriptor,
+) -> molten_node_host::error::Result<preserves::IOValue> {
     validate_traversal_descriptor(descriptor)?;
-    Ok(record("remote-sync-traversal-descriptor-v1", vec![
-        string(TRAVERSAL_DESCRIPTOR_SCHEMA),
-        record("kind", vec![string(&descriptor.traversal_kind)]),
-        record("roots", vec![string_sequence(&descriptor.root_refs)]),
-        record("visited", vec![string_sequence(&descriptor.visited_refs)]),
-        record("order", vec![string(&descriptor.order)]),
-        record("filters", vec![string_sequence(&descriptor.filters)]),
-        record("inline-policy", vec![string(&descriptor.inline_policy)]),
-        record("resource-bound", vec![string(descriptor.resource_bound.to_string())]),
-        record("replay-bound", vec![string(descriptor.replay_bound.to_string())]),
-        record("policy", vec![string_sequence(&descriptor.policy_refs)]),
-        record("evidence", vec![string_sequence(&descriptor.evidence_refs)]),
+    Ok(molten_preserves_shell::record("remote-sync-traversal-descriptor-v1", vec![
+        molten_preserves_shell::string(TRAVERSAL_DESCRIPTOR_SCHEMA),
+        molten_preserves_shell::record("kind", vec![molten_preserves_shell::string(&descriptor.traversal_kind)]),
+        molten_preserves_shell::record("roots", vec![string_sequence(&descriptor.root_refs)]),
+        molten_preserves_shell::record("visited", vec![string_sequence(&descriptor.visited_refs)]),
+        molten_preserves_shell::record("order", vec![molten_preserves_shell::string(&descriptor.order)]),
+        molten_preserves_shell::record("filters", vec![string_sequence(&descriptor.filters)]),
+        molten_preserves_shell::record("inline-policy", vec![molten_preserves_shell::string(
+            &descriptor.inline_policy,
+        )]),
+        molten_preserves_shell::record("resource-bound", vec![molten_preserves_shell::string(
+            descriptor.resource_bound.to_string(),
+        )]),
+        molten_preserves_shell::record("replay-bound", vec![molten_preserves_shell::string(
+            descriptor.replay_bound.to_string(),
+        )]),
+        molten_preserves_shell::record("policy", vec![string_sequence(&descriptor.policy_refs)]),
+        molten_preserves_shell::record("evidence", vec![string_sequence(&descriptor.evidence_refs)]),
     ]))
 }
 
-pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInventorySummary) -> Result<TraversalPlan> {
+pub fn plan_traversal(
+    descriptor: &TraversalDescriptor,
+    inventory: &LocalInventorySummary,
+) -> molten_node_host::error::Result<TraversalPlan> {
     let diagnostics = traversal_descriptor_diagnostics(descriptor)?;
     validate_inventory_summary(inventory)?;
     let selected_refs = selected_traversal_refs(descriptor);
@@ -124,9 +127,11 @@ pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInvento
     let fetch_refs =
         selected_refs.iter().filter(|reference| !present.contains(*reference)).cloned().collect::<Vec<_>>();
     let descriptor_value = traversal_descriptor_value(descriptor).unwrap_or_else(|_| {
-        record("remote-sync-traversal-descriptor-invalid-v1", vec![string(TRAVERSAL_DESCRIPTOR_SCHEMA)])
+        molten_preserves_shell::record("remote-sync-traversal-descriptor-invalid-v1", vec![
+            molten_preserves_shell::string(TRAVERSAL_DESCRIPTOR_SCHEMA),
+        ])
     });
-    let descriptor_ref = canonical_hash(&descriptor_value)?;
+    let descriptor_ref = molten_preserves_shell::canonical_hash(&descriptor_value)?;
     let local_inventory_ref = inventory_summary_ref(inventory);
     let is_replayable = diagnostics.is_empty();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
@@ -153,7 +158,9 @@ pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInvento
     })
 }
 
-pub fn validate_traversal_response(input: &TraversalResponseInput<'_>) -> Result<TraversalResponseReceipt> {
+pub fn validate_traversal_response(
+    input: &TraversalResponseInput<'_>,
+) -> molten_node_host::error::Result<TraversalResponseReceipt> {
     validate_traversal_refs(input.response_refs, "traversal response ref")?;
     validate_traversal_refs(input.inline_data_refs, "traversal inline data ref")?;
     let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
@@ -175,15 +182,15 @@ pub fn validate_traversal_response(input: &TraversalResponseInput<'_>) -> Result
         diagnostics.push("inline data cannot repair a denied traversal plan".to_string());
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = record("remote-sync-traversal-response-receipt-v1", vec![
-        string(TRAVERSAL_RESPONSE_RECEIPT_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("descriptor", vec![string(&input.plan.descriptor_ref)]),
-        record("expected-fetch", vec![string_sequence(&input.plan.fetch_refs)]),
-        record("response", vec![string_sequence(input.response_refs)]),
-        record("inline-data", vec![string_sequence(input.inline_data_refs)]),
-        record("diagnostics", vec![string_sequence(&diagnostics)]),
-        record("checks", vec![sequence(vec![
+    let receipt_value = molten_preserves_shell::record("remote-sync-traversal-response-receipt-v1", vec![
+        molten_preserves_shell::string(TRAVERSAL_RESPONSE_RECEIPT_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(decision)]),
+        molten_preserves_shell::record("descriptor", vec![molten_preserves_shell::string(&input.plan.descriptor_ref)]),
+        molten_preserves_shell::record("expected-fetch", vec![string_sequence(&input.plan.fetch_refs)]),
+        molten_preserves_shell::record("response", vec![string_sequence(input.response_refs)]),
+        molten_preserves_shell::record("inline-data", vec![string_sequence(input.inline_data_refs)]),
+        molten_preserves_shell::record("diagnostics", vec![string_sequence(&diagnostics)]),
+        molten_preserves_shell::record("checks", vec![molten_preserves_shell::sequence(vec![
             check_record("receiver-selected-refs", if diagnostics.is_empty() { "pass" } else { "fail" }),
             check_record("no-unrequested-ref-import", if diagnostics.is_empty() { "pass" } else { "fail" }),
         ])]),
@@ -197,11 +204,11 @@ pub fn validate_traversal_response(input: &TraversalResponseInput<'_>) -> Result
 
 pub fn validate_external_digest_mapping(
     input: &ExternalDigestMappingInput<'_>,
-) -> Result<ExternalDigestMappingReceipt> {
+) -> molten_node_host::error::Result<ExternalDigestMappingReceipt> {
     validate_external_digest_algorithm(input.algorithm)?;
-    validate_content_ref(input.expected_content_ref)?;
+    molten_preserves_shell::validate_content_ref(input.expected_content_ref)?;
     validate_traversal_refs(input.evidence_refs, "external digest mapping evidence ref")?;
-    let actual_content_ref = content_ref_from_bytes(input.bytes);
+    let actual_content_ref = molten_preserves_shell::content_ref_from_bytes(input.bytes);
     let actual_external_digest = external_digest_for(input.algorithm, input.bytes);
     let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
     if actual_content_ref != input.expected_content_ref {
@@ -218,16 +225,18 @@ pub fn validate_external_digest_mapping(
         );
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = record("remote-sync-external-digest-mapping-receipt-v1", vec![
-        string(EXTERNAL_DIGEST_MAPPING_RECEIPT_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("algorithm", vec![string(input.algorithm)]),
-        record("external-digest", vec![string(input.external_digest)]),
-        record("content-ref", vec![string(&actual_content_ref)]),
-        record("expected-content-ref", vec![string(input.expected_content_ref)]),
-        record("evidence", vec![string_sequence(input.evidence_refs)]),
-        record("diagnostics", vec![string_sequence(&diagnostics)]),
-        record("checks", vec![sequence(vec![
+    let receipt_value = molten_preserves_shell::record("remote-sync-external-digest-mapping-receipt-v1", vec![
+        molten_preserves_shell::string(EXTERNAL_DIGEST_MAPPING_RECEIPT_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(decision)]),
+        molten_preserves_shell::record("algorithm", vec![molten_preserves_shell::string(input.algorithm)]),
+        molten_preserves_shell::record("external-digest", vec![molten_preserves_shell::string(input.external_digest)]),
+        molten_preserves_shell::record("content-ref", vec![molten_preserves_shell::string(&actual_content_ref)]),
+        molten_preserves_shell::record("expected-content-ref", vec![molten_preserves_shell::string(
+            input.expected_content_ref,
+        )]),
+        molten_preserves_shell::record("evidence", vec![string_sequence(input.evidence_refs)]),
+        molten_preserves_shell::record("diagnostics", vec![string_sequence(&diagnostics)]),
+        molten_preserves_shell::record("checks", vec![molten_preserves_shell::sequence(vec![
             check_record("external-digest-verified", if diagnostics.is_empty() { "pass" } else { "fail" }),
             check_record("molten-blake3-identity-verified", if diagnostics.is_empty() { "pass" } else { "fail" }),
         ])]),
@@ -243,58 +252,19 @@ pub fn validate_external_digest_mapping(
 
 pub fn external_digest_for(algorithm: &str, bytes: &[u8]) -> String {
     if algorithm == EXTERNAL_DIGEST_BLAKE3 {
-        return content_ref_from_bytes(bytes);
+        return molten_preserves_shell::content_ref_from_bytes(bytes);
     }
     let mut material = Vec::with_capacity(algorithm.len() + bytes.len());
     material.extend_from_slice(algorithm.as_bytes());
     material.extend_from_slice(bytes);
-    content_ref_from_bytes(&material)
+    molten_preserves_shell::content_ref_from_bytes(&material)
 }
 
-fn validate_traversal_descriptor(descriptor: &TraversalDescriptor) -> Result<()> {
+fn validate_traversal_descriptor(descriptor: &TraversalDescriptor) -> molten_node_host::error::Result<()> {
     traversal_descriptor_diagnostics(descriptor).and_then(|_| {
         validate_traversal_refs(&descriptor.root_refs, "traversal root ref")?;
         validate_traversal_refs(&descriptor.visited_refs, "traversal visited ref")?;
         validate_traversal_refs(&descriptor.policy_refs, "traversal policy ref")?;
         validate_traversal_refs(&descriptor.evidence_refs, "traversal evidence ref")
     })
-}
-
-fn traversal_descriptor_diagnostics(descriptor: &TraversalDescriptor) -> Result<Vec<String>> {
-    let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
-    if !matches!(
-        descriptor.traversal_kind.as_str(),
-        TRAVERSAL_ARTIFACT_CLOSURE
-            | TRAVERSAL_CHUNK_MANIFEST
-            | TRAVERSAL_JOB_OUTPUTS
-            | TRAVERSAL_SEQUENCE
-            | TRAVERSAL_POLICY_DEFINED
-    ) {
-        diagnostics.push(format!("unsupported traversal kind {}", descriptor.traversal_kind));
-    }
-    if descriptor.root_refs.is_empty() {
-        diagnostics.push("traversal descriptor requires at least one root ref".to_string());
-    }
-    validate_traversal_refs(&descriptor.root_refs, "traversal root ref")?;
-    validate_traversal_refs(&descriptor.visited_refs, "traversal visited ref")?;
-    if descriptor.order != TRAVERSAL_ORDER_LEXICOGRAPHIC {
-        diagnostics.push(format!("traversal order {} is not deterministic", descriptor.order));
-    }
-    if !matches!(
-        descriptor.inline_policy.as_str(),
-        INLINE_POLICY_METADATA_ONLY | INLINE_POLICY_NONE | INLINE_POLICY_ALL | INLINE_POLICY_STEM_ONLY
-    ) {
-        diagnostics.push(format!("unsupported traversal inline policy {}", descriptor.inline_policy));
-    }
-    if descriptor.resource_bound < MIN_TRAVERSAL_BOUND || descriptor.replay_bound < MIN_TRAVERSAL_BOUND {
-        diagnostics.push("traversal resource and replay bounds must be positive".to_string());
-    }
-    validate_traversal_refs(&descriptor.policy_refs, "traversal policy ref")?;
-    validate_traversal_refs(&descriptor.evidence_refs, "traversal evidence ref")?;
-    Ok(diagnostics)
-}
-
-fn validate_inventory_summary(inventory: &LocalInventorySummary) -> Result<()> {
-    validate_traversal_refs(&inventory.verified_refs, "inventory verified ref")?;
-    validate_traversal_refs(&inventory.chunk_refs, "inventory chunk ref")
 }

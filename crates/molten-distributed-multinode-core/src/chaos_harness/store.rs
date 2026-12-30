@@ -1,8 +1,5 @@
 //! Simulated durable storage, node lifecycle, lease, and observation state.
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ReplicatedEntry {
     pub(super) seq: u64,
@@ -16,10 +13,10 @@ pub(super) struct ReplicatedEntry {
 #[derive(Clone, Debug, Default)]
 pub(super) struct DurableStore {
     pub(super) snapshot_seq: u64,
-    pub(super) snapshot_values: BTreeMap<String, i64>,
+    pub(super) snapshot_values: std::collections::BTreeMap<String, i64>,
     pub(super) log: Vec<ReplicatedEntry>,
-    pub(super) applied_commands: BTreeSet<String>,
-    pub(super) pending_out_of_order: BTreeMap<u64, ReplicatedEntry>,
+    pub(super) applied_commands: std::collections::BTreeSet<String>,
+    pub(super) pending_out_of_order: std::collections::BTreeMap<u64, ReplicatedEntry>,
 }
 
 impl DurableStore {
@@ -93,12 +90,12 @@ pub(super) struct SimNode {
     pub(super) alive: bool,
     pub(super) durable: DurableStore,
     pub(super) volatile_dirty_buffer: Vec<String>,
-    pub(super) allowed_effects: BTreeSet<&'static str>,
+    pub(super) allowed_effects: std::collections::BTreeSet<&'static str>,
 }
 
 impl SimNode {
     pub(super) fn new(name: String) -> Self {
-        let mut allowed = BTreeSet::new();
+        let mut allowed = std::collections::BTreeSet::new();
         allowed.insert("kv.read");
         allowed.insert("kv.write");
         allowed.insert("telemetry.emit");

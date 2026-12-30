@@ -19,14 +19,22 @@ enum DistCase {
 }
 
 fn dist_refs() -> Result<DistRefs> {
-    let far = VatObjectRef::new(REMOTE_VAT_ID, FAR_OBJECT_ID, VatReferenceKind::Far, Vec::new());
-    let replacement = VatObjectRef::new(REMOTE_VAT_ID, "object:remote:handoff", VatReferenceKind::Far, Vec::new());
+    let far =
+        VatObjectRef::new(self::types::REMOTE_VAT_ID, self::types::FAR_OBJECT_ID, VatReferenceKind::Far, Vec::new());
+    let replacement =
+        VatObjectRef::new(self::types::REMOTE_VAT_ID, "object:remote:handoff", VatReferenceKind::Far, Vec::new());
     Ok(DistRefs {
         far_ref: far.object_ref()?,
         replacement_ref: replacement.object_ref()?,
-        session_ref: canonical_hash(&record("vat-session-descriptor-v1", vec![string("session:primary")]))?,
-        pending_call_ref: canonical_hash(&record("vat-pending-call-v1", vec![string("call:primary")]))?,
-        stale_call_ref: canonical_hash(&record("vat-pending-call-v1", vec![string("call:stale")]))?,
+        session_ref: self::types::canonical_hash(&self::types::record("vat-session-descriptor-v1", vec![
+            self::types::string("session:primary"),
+        ]))?,
+        pending_call_ref: self::types::canonical_hash(&self::types::record("vat-pending-call-v1", vec![
+            self::types::string("call:primary"),
+        ]))?,
+        stale_call_ref: self::types::canonical_hash(&self::types::record("vat-pending-call-v1", vec![
+            self::types::string("call:stale"),
+        ]))?,
         far,
         replacement,
     })
@@ -80,14 +88,14 @@ pub fn run_vat_distributed_ref_fixture() -> Result<VatDistributedRefFixture> {
     let refs = dist_refs()?;
     let receipts = dist_receipts(&refs);
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-distributed-ref-fixture-v1", vec![
-        string(RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA),
-        string(LOCAL_VAT_ID),
-        sequence(vec![refs.far.value(), refs.replacement.value()]),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+    let value = self::types::record("vat-distributed-ref-fixture-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
+        self::types::sequence(vec![refs.far.value(), refs.replacement.value()]),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatDistributedRefFixture {
         value,
         fixture_ref,
@@ -97,17 +105,27 @@ pub fn run_vat_distributed_ref_fixture() -> Result<VatDistributedRefFixture> {
 }
 
 pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
-    let root = VatObjectRef::new(LOCAL_VAT_ID, ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let root =
+        VatObjectRef::new(self::types::LOCAL_VAT_ID, self::types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
     let root_ref = root.object_ref()?;
-    let helper = VatObjectRef::new(LOCAL_VAT_ID, HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root_ref.clone()]);
+    let helper =
+        VatObjectRef::new(self::types::LOCAL_VAT_ID, self::types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![
+            root_ref.clone(),
+        ]);
     let helper_ref = helper.object_ref()?;
-    let brand_ref = canonical_hash(&record("vat-rights-brand-v1", vec![string("private-cooperator")]))?;
-    let wrong_brand_ref = canonical_hash(&record("vat-rights-brand-v1", vec![string("unrelated-cooperator")]))?;
-    let sealed_value = record("vat-sealed-value-v1", vec![
-        record("brand-ref", vec![string(&brand_ref)]),
-        record("sealed-authority-ref", vec![string(&root_ref)]),
+    let brand_ref =
+        self::types::canonical_hash(&self::types::record("vat-rights-brand-v1", vec![self::types::string(
+            "private-cooperator",
+        )]))?;
+    let wrong_brand_ref =
+        self::types::canonical_hash(&self::types::record("vat-rights-brand-v1", vec![self::types::string(
+            "unrelated-cooperator",
+        )]))?;
+    let sealed_value = self::types::record("vat-sealed-value-v1", vec![
+        self::types::record("brand-ref", vec![self::types::string(&brand_ref)]),
+        self::types::record("sealed-authority-ref", vec![self::types::string(&root_ref)]),
     ]);
-    let sealed_value_ref = canonical_hash(&sealed_value)?;
+    let sealed_value_ref = self::types::canonical_hash(&sealed_value)?;
 
     let unsealed = crate::evaluate_rights_amplification(&crate::RuntimeRightsAmplificationState {
         holder_object_ref: helper_ref.clone(),
@@ -125,7 +143,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
         sealed_authority_refs: vec![root_ref.clone()],
         recovered_authority_refs: vec![root_ref.clone()],
     });
-    let over_recovery_ref = canonical_hash(&string("unsealed-extra-authority"))?;
+    let over_recovery_ref = self::types::canonical_hash(&self::types::string("unsealed-extra-authority"))?;
     let over_recovery = crate::evaluate_rights_amplification(&crate::RuntimeRightsAmplificationState {
         holder_object_ref: helper_ref,
         sealed_value_ref: sealed_value_ref.clone(),
@@ -137,15 +155,15 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
 
     let receipts = vec![unsealed.receipt, wrong_unsealer.receipt, over_recovery.receipt];
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-rights-fixture-v1", vec![
-        string(RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA),
-        string(LOCAL_VAT_ID),
+    let value = self::types::record("vat-rights-fixture-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
         sealed_value,
-        sequence([root, helper].iter().map(VatObjectRef::value).collect()),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+        self::types::sequence([root, helper].iter().map(VatObjectRef::value).collect()),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatRightsFixture {
         value,
         fixture_ref,
@@ -155,7 +173,12 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
 }
 
 pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture> {
-    let spawned = VatObjectRef::new(LOCAL_VAT_ID, SPAWNED_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let spawned = VatObjectRef::new(
+        self::types::LOCAL_VAT_ID,
+        self::types::SPAWNED_OBJECT_ID,
+        VatReferenceKind::Near,
+        Vec::new(),
+    );
     let spawned_ref = spawned.object_ref()?;
     let authority_kinds = [
         crate::RuntimeObjectAuthorityKind::Filesystem,
@@ -195,15 +218,15 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
     receipts.push(clock_pass.receipt);
 
     let diagnostics = fixture_diagnostics(&receipts);
-    let value = record("vat-ambient-authority-fixture-v1", vec![
-        string(RUNTIME_VAT_AMBIENT_AUTHORITY_FIXTURE_SCHEMA),
-        string(LOCAL_VAT_ID),
+    let value = self::types::record("vat-ambient-authority-fixture-v1", vec![
+        self::types::string(self::types::RUNTIME_VAT_AMBIENT_AUTHORITY_FIXTURE_SCHEMA),
+        self::types::string(self::types::LOCAL_VAT_ID),
         spawned.value(),
-        sequence(authority_refs.iter().map(string).collect()),
-        sequence(receipt_values(&receipts)?),
-        sequence(diagnostics.iter().map(string).collect()),
+        self::types::sequence(authority_refs.iter().map(self::types::string).collect()),
+        self::types::sequence(receipt_values(&receipts)?),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatAmbientAuthorityFixture {
         value,
         fixture_ref,
@@ -214,12 +237,12 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
 
 pub fn run_vat_restore_fixture() -> Result<VatRestoreFixture> {
     let old_object = versioned_object_value("object:legacy", "schema:v1", "legacy-state");
-    let old_object_ref = canonical_hash(&old_object)?;
+    let old_object_ref = self::types::canonical_hash(&old_object)?;
     let upgraded_object = versioned_object_value("object:legacy", "schema:v2", "legacy-state");
-    let upgraded_object_ref = canonical_hash(&upgraded_object)?;
-    let recipe = vat_upgrade_recipe_value("schema:v1", "schema:v2", "schema-rename", &old_object_ref)?;
-    let recipe_ref = canonical_hash(&recipe)?;
-    let pass_receipt = vat_restore_receipt_value(VatRestoreReceiptInput {
+    let upgraded_object_ref = self::types::canonical_hash(&upgraded_object)?;
+    let recipe = timetravel::vat_upgrade_recipe_value("schema:v1", "schema:v2", "schema-rename", &old_object_ref)?;
+    let recipe_ref = self::types::canonical_hash(&recipe)?;
+    let pass_receipt = timetravel::vat_restore_receipt_value(self::replay::VatRestoreReceiptInput {
         decision: "pass",
         snapshot_ref: &old_object_ref,
         recipe_ref: Some(&recipe_ref),
@@ -227,7 +250,7 @@ pub fn run_vat_restore_fixture() -> Result<VatRestoreFixture> {
         diagnostics: Vec::new(),
     });
     let deny_diagnostics = vec!["missing-compatible-upgrade-recipe".to_string()];
-    let deny_receipt = vat_restore_receipt_value(VatRestoreReceiptInput {
+    let deny_receipt = timetravel::vat_restore_receipt_value(self::replay::VatRestoreReceiptInput {
         decision: "deny",
         snapshot_ref: &old_object_ref,
         recipe_ref: None,
@@ -235,16 +258,16 @@ pub fn run_vat_restore_fixture() -> Result<VatRestoreFixture> {
         diagnostics: deny_diagnostics.clone(),
     });
     let receipts = vec![pass_receipt, deny_receipt];
-    let diagnostics = restore_diagnostics(&receipts)?;
-    let value = record("vat-restore-fixture-v1", vec![
-        string("molten.runtime.vat-restore-fixture.v1"),
+    let diagnostics = timetravel::restore_diagnostics(&receipts)?;
+    let value = self::types::record("vat-restore-fixture-v1", vec![
+        self::types::string("molten.runtime.vat-restore-fixture.v1"),
         old_object,
         upgraded_object,
         recipe,
-        sequence(receipts.clone()),
-        sequence(diagnostics.iter().map(string).collect()),
+        self::types::sequence(receipts.clone()),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
-    let fixture_ref = canonical_hash(&value)?;
+    let fixture_ref = self::types::canonical_hash(&value)?;
     Ok(VatRestoreFixture {
         value,
         fixture_ref,

@@ -286,7 +286,6 @@ impl Output {
 
 #[cfg(test)]
 mod tests {
-    use super::super::continuation;
     use super::*;
 
     fn event(binding: &str, sequence: u64, kind: EventKind, spent: u64) -> Event {
@@ -310,7 +309,7 @@ mod tests {
     #[test]
     fn early_finish_receipt_distinguishes_grant_and_cumulative_work() {
         let reference = molten_preserves_shell::content_ref_from_bytes(b"facts");
-        let binding = continuation::Binding {
+        let binding = super::super::continuation::Binding {
             actor: "actor".into(),
             generation: 2,
             artifact: reference.clone(),
@@ -321,13 +320,13 @@ mod tests {
             effects: reference,
         };
         let identity = binding.identity().unwrap();
-        let prior = continuation::SegmentPlan::new(7, 8, 24, 0)
+        let prior = super::super::continuation::SegmentPlan::new(7, 8, 24, 0)
             .unwrap()
-            .observe(8, continuation::SegmentEnd::OutOfFuel)
+            .observe(8, super::super::continuation::SegmentEnd::OutOfFuel)
             .unwrap();
-        let finished = continuation::SegmentPlan::new(9, 8, 24, 8)
+        let finished = super::super::continuation::SegmentPlan::new(9, 8, 24, 8)
             .unwrap()
-            .observe(2, continuation::SegmentEnd::Finished)
+            .observe(2, super::super::continuation::SegmentEnd::Finished)
             .unwrap();
         let mut events = [
             event(&identity, 0, EventKind::Segment(prior), 8),
@@ -357,7 +356,7 @@ mod tests {
         let fields = molten_preserves_shell::simple_record_fields(&encoded, "spacewasm-event-v2", 6).unwrap();
         assert_eq!(molten_preserves_shell::value_to_iovalue(&fields[3]), molten_preserves_shell::sequence(Vec::new()));
 
-        let changed = continuation::Binding {
+        let changed = super::super::continuation::Binding {
             generation: 3,
             ..binding
         };
@@ -369,15 +368,18 @@ mod tests {
     // r[verify molten.spacewasm_core.resources]
     #[test]
     fn last_segment_uses_only_remaining_fuel() {
-        let plan = continuation::SegmentPlan::new(9, 8, 10, 8).unwrap();
+        let plan = super::super::continuation::SegmentPlan::new(9, 8, 10, 8).unwrap();
         assert_eq!(plan.grant(), 2);
-        let end = continuation::SegmentEnd::OutOfFuel;
+        let end = super::super::continuation::SegmentEnd::OutOfFuel;
         let observed = plan.observe(2, end).unwrap();
         assert_eq!(observed.prior_spent(), 8);
         assert_eq!(observed.post_spent(), 10);
-        assert_eq!(continuation::SegmentPlan::new(10, 8, 10, 10), Err(continuation::Failure::TotalFuel));
+        assert_eq!(
+            super::super::continuation::SegmentPlan::new(10, 8, 10, 10),
+            Err(super::super::continuation::Failure::TotalFuel)
+        );
         for invalid in [0, 1, 3] {
-            assert!(matches!(plan.observe(invalid, end), Err(continuation::Failure::Proof(_))));
+            assert!(matches!(plan.observe(invalid, end), Err(super::super::continuation::Failure::Proof(_))));
         }
     }
 

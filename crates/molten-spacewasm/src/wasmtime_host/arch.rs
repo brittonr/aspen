@@ -1,9 +1,5 @@
 //! Target host architecture metadata for cross-ISA Wasm actor mobility.
 
-use std::fmt;
-
-use super::WasmtimeHostError;
-
 /// Target host architecture for cross-ISA actor mobility metadata.
 #[derive(Clone)]
 #[derive(Copy)]
@@ -42,21 +38,21 @@ impl PortableArch {
         }
     }
 
-    pub fn from_tag_byte(tag: u8) -> Result<Self, WasmtimeHostError> {
+    pub fn from_tag_byte(tag: u8) -> Result<Self, super::WasmtimeHostError> {
         match tag {
             1 => Ok(Self::X86_64Linux),
             2 => Ok(Self::Aarch64Linux),
             3 => Ok(Self::Aarch64Darwin),
-            other => Err(WasmtimeHostError::InvalidSnapshot(format!("unknown arch tag byte {other}"))),
+            other => Err(super::WasmtimeHostError::InvalidSnapshot(format!("unknown arch tag byte {other}"))),
         }
     }
 
-    pub fn from_str_strict(value: &str) -> Result<Self, WasmtimeHostError> {
+    pub fn from_str_strict(value: &str) -> Result<Self, super::WasmtimeHostError> {
         match value {
             "x86_64-linux" => Ok(Self::X86_64Linux),
             "aarch64-linux" => Ok(Self::Aarch64Linux),
             "aarch64-darwin" => Ok(Self::Aarch64Darwin),
-            other => Err(WasmtimeHostError::InvalidSnapshot(format!("unsupported arch '{other}'"))),
+            other => Err(super::WasmtimeHostError::InvalidSnapshot(format!("unsupported arch '{other}'"))),
         }
     }
 
@@ -77,8 +73,8 @@ impl PortableArch {
     }
 }
 
-impl fmt::Display for PortableArch {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for PortableArch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }
 }

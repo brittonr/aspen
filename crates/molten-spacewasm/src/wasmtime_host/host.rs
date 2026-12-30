@@ -1,23 +1,11 @@
 //! Wasmtime 49 host runtime with fuel metering, memory bounds, and idempotent turn execution.
 
-use std::collections::BTreeSet;
-
-use super::PortableArch;
-use super::WasmTurnOutcome;
-use super::WasmtimeHostError;
-use super::WasmtimeHostLimits;
-use super::imports::link_typed_effect_imports;
-use crate::guest_sdk::EFFECT_PROFILE_ID;
-use crate::guest_sdk::EffectAuditReceipt;
 use crate::guest_sdk::EffectBackend;
-use crate::guest_sdk::EffectCapability;
-use crate::guest_sdk::EffectDispatchError;
-use crate::guest_sdk::TypedEffectDispatcher;
 
 pub(super) struct HostStoreData<B: EffectBackend> {
     pub(super) limits: wasmtime::StoreLimits,
-    pub(super) dispatcher: TypedEffectDispatcher<B>,
-    pub(super) last_effect_error: Option<EffectDispatchError>,
+    pub(super) dispatcher: crate::guest_sdk::TypedEffectDispatcher<B>,
+    pub(super) last_effect_error: Option<crate::guest_sdk::EffectDispatchError>,
 }
 
 /// Real Wasmtime 49 host executing compiled Wasm modules with strict fuel metering
@@ -26,31 +14,31 @@ pub(super) struct HostStoreData<B: EffectBackend> {
 /// and portable cross-ISA [`super::PortableActorSnapshotV1`] capture/restore.
 pub struct WasmtimeEffectHost<B: EffectBackend + 'static> {
     pub(super) actor_id: String,
-    pub(super) host_arch: PortableArch,
+    pub(super) host_arch: super::PortableArch,
     pub(super) module_blake3: String,
-    pub(super) limits: WasmtimeHostLimits,
+    pub(super) limits: super::WasmtimeHostLimits,
     pub(super) _engine: wasmtime::Engine,
     pub(super) module: wasmtime::Module,
     pub(super) store: wasmtime::Store<HostStoreData<B>>,
     pub(super) instance: wasmtime::Instance,
     pub(super) committed_seq: u64,
-    pub(super) idempotency_keys: BTreeSet<String>,
+    pub(super) idempotency_keys: std::collections::BTreeSet<String>,
 }
 
 /// Explicit actor instantiation specification for [`WasmtimeEffectHost::new`].
 #[derive(Clone, Copy, Debug)]
 pub struct ActorInstanceSpec<'a> {
     pub actor_id: &'a str,
-    pub host_arch: PortableArch,
+    pub host_arch: super::PortableArch,
     pub wasm_bytes: &'a [u8],
-    pub allowed_capabilities: &'a [EffectCapability],
-    pub limits: WasmtimeHostLimits,
+    pub allowed_capabilities: &'a [crate::guest_sdk::EffectCapability],
+    pub limits: super::WasmtimeHostLimits,
 }
 
 impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     /// Compiles and instantiates a real Wasm module on a fresh Wasmtime 49 [`wasmtime::Engine`]
     /// and [`wasmtime::Store`] with fuel metering, memory bounds, and typed effect host imports.
-    pub fn new(spec: ActorInstanceSpec<'_>, backend: B) -> Result<Self, WasmtimeHostError> {
+    pub fn new(spec: ActorInstanceSpec<'_>, backend: B) -> Result<Self, super::WasmtimeHostError> {
         let ActorInstanceSpec {
             actor_id,
             host_arch,
@@ -60,7 +48,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         } = spec;
         let actor_id = actor_id.to_owned();
         if actor_id.is_empty() {
-            return Err(WasmtimeHostError::InvalidLimits("actor_id must not be empty".into()));
+            return Err(super::WasmtimeHostError::InvalidLimits("actor_id must not be empty".into()));
         }
         limits.validate()?;
         let max_memory_bytes = limits.max_memory_bytes()?;
@@ -70,9 +58,10 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         config.consume_fuel(true);
         // Canonicalize NaN bit patterns for bit-exact cross-ISA (x86_64 <-> aarch64) parity.
         config.cranelift_nan_canonicalization(true);
-        let engine = wasmtime::Engine::new(&config).map_err(|e| WasmtimeHostError::CompilationFailed(e.to_string()))?;
+        let engine =
+            wasmtime::Engine::new(&config).map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
         let module = wasmtime::Module::from_binary(&engine, wasm_bytes)
-            .map_err(|e| WasmtimeHostError::CompilationFailed(e.to_string()))?;
+            .map_err(|e| super::WasmtimeHostError::CompilationFailed(e.to_string()))?;
 
         let store_limits = wasmtime::StoreLimitsBuilder::new()
             .memory_size(max_memory_bytes)
@@ -81,9 +70,14 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             .memories(1)
             .tables(1)
             .build();
-        let dispatcher =
-            TypedEffectDispatcher::new(actor_id.clone(), 0, allowed_capabilities, limits.effect_budget, backend)
-                .map_err(WasmtimeHostError::EffectDenied)?;
+        let dispatcher = crate::guest_sdk::TypedEffectDispatcher::new(
+            actor_id.clone(),
+            0,
+            allowed_capabilities,
+            limits.effect_budget,
+            backend,
+        )
+        .map_err(super::WasmtimeHostError::EffectDenied)?;
         let mut store = wasmtime::Store::new(&engine, HostStoreData {
             limits: store_limits,
             dispatcher,
@@ -92,19 +86,19 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         store.limiter(|data| &mut data.limits);
         store
             .set_fuel(limits.turn_fuel_budget)
-            .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+            .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
 
         let mut linker = wasmtime::Linker::new(&engine);
-        link_typed_effect_imports(&mut linker)?;
+        super::imports::link_typed_effect_imports(&mut linker)?;
 
         let instance = linker
             .instantiate(&mut store, &module)
-            .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
-        let memory = instance.get_memory(&mut store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+            .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+        let memory = instance.get_memory(&mut store, "memory").ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         let initial_pages = u32::try_from(memory.size(&store))
-            .map_err(|_| WasmtimeHostError::InvalidLimits("guest memory pages exceed u32".into()))?;
+            .map_err(|_| super::WasmtimeHostError::InvalidLimits("guest memory pages exceed u32".into()))?;
         if initial_pages == 0 || initial_pages > limits.max_memory_pages {
-            return Err(WasmtimeHostError::MemoryPagesExceeded {
+            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: initial_pages,
                 limit: limits.max_memory_pages,
             });
@@ -120,7 +114,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             store,
             instance,
             committed_seq: 0,
-            idempotency_keys: BTreeSet::new(),
+            idempotency_keys: std::collections::BTreeSet::new(),
         })
     }
 
@@ -133,20 +127,20 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         command_id: &str,
         export_name: &str,
         arg: i64,
-    ) -> Result<WasmTurnOutcome, WasmtimeHostError> {
+    ) -> Result<super::WasmTurnOutcome, super::WasmtimeHostError> {
         if self.idempotency_keys.contains(command_id) {
-            return Ok(WasmTurnOutcome {
+            return Ok(super::WasmTurnOutcome {
                 return_value: 0,
                 deduplicated: true,
                 committed_seq: self.committed_seq,
                 fuel_consumed: 0,
             });
         }
-        let next_seq = self.committed_seq.checked_add(1).ok_or(WasmtimeHostError::SequenceOverflow)?;
+        let next_seq = self.committed_seq.checked_add(1).ok_or(super::WasmtimeHostError::SequenceOverflow)?;
         let (return_value, fuel_consumed) = self.call_export_i64(export_name, arg)?;
         self.committed_seq = next_seq;
         self.idempotency_keys.insert(command_id.to_string());
-        Ok(WasmTurnOutcome {
+        Ok(super::WasmTurnOutcome {
             return_value,
             deduplicated: false,
             committed_seq: self.committed_seq,
@@ -155,62 +149,66 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     }
 
     /// Invokes a guest export `fn(i64) -> i64` with strict per-call Wasmtime fuel accounting.
-    pub fn call_export_i64(&mut self, export_name: &str, arg: i64) -> Result<(i64, u64), WasmtimeHostError> {
+    pub fn call_export_i64(&mut self, export_name: &str, arg: i64) -> Result<(i64, u64), super::WasmtimeHostError> {
         self.store.data_mut().last_effect_error = None;
         self.store
             .set_fuel(self.limits.turn_fuel_budget)
-            .map_err(|e| WasmtimeHostError::Trap(e.to_string()))?;
+            .map_err(|e| super::WasmtimeHostError::Trap(e.to_string()))?;
         let func = self
             .instance
             .get_typed_func::<i64, i64>(&mut self.store, export_name)
-            .map_err(|_| WasmtimeHostError::MissingExport(export_name.to_string()))?;
+            .map_err(|_| super::WasmtimeHostError::MissingExport(export_name.to_string()))?;
         match func.call(&mut self.store, arg) {
             Ok(value) => {
-                let remaining = self.store.get_fuel().map_err(|e| WasmtimeHostError::Trap(e.to_string()))?;
+                let remaining = self.store.get_fuel().map_err(|e| super::WasmtimeHostError::Trap(e.to_string()))?;
                 let consumed = self.limits.turn_fuel_budget.saturating_sub(remaining);
                 Ok((value, consumed))
             }
             Err(err) => {
                 if let Some(effect_err) = self.store.data_mut().last_effect_error.take() {
-                    return Err(WasmtimeHostError::EffectDenied(effect_err));
+                    return Err(super::WasmtimeHostError::EffectDenied(effect_err));
                 }
                 if err.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::OutOfFuel) {
-                    return Err(WasmtimeHostError::FuelExhausted);
+                    return Err(super::WasmtimeHostError::FuelExhausted);
                 }
-                Err(WasmtimeHostError::Trap(err.to_string()))
+                Err(super::WasmtimeHostError::Trap(err.to_string()))
             }
         }
     }
 
     /// Writes bytes directly into guest linear memory with strict bounds checking.
-    pub fn write_linear_memory(&mut self, offset: u64, bytes: &[u8]) -> Result<(), WasmtimeHostError> {
+    pub fn write_linear_memory(&mut self, offset: u64, bytes: &[u8]) -> Result<(), super::WasmtimeHostError> {
         let offset = usize::try_from(offset)
-            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("write offset exceeds platform usize".into()))?;
-        let memory =
-            self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+            .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("write offset exceeds platform usize".into()))?;
+        let memory = self
+            .instance
+            .get_memory(&mut self.store, "memory")
+            .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         memory
             .write(&mut self.store, offset, bytes)
-            .map_err(|e| WasmtimeHostError::MemoryOutOfBounds(e.to_string()))
+            .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))
     }
 
     /// Reads bytes directly from guest linear memory with strict bounds checking before allocation.
-    pub fn read_linear_memory(&mut self, offset: u64, len: u64) -> Result<Vec<u8>, WasmtimeHostError> {
+    pub fn read_linear_memory(&mut self, offset: u64, len: u64) -> Result<Vec<u8>, super::WasmtimeHostError> {
         let offset = usize::try_from(offset)
-            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("read offset exceeds platform usize".into()))?;
+            .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read offset exceeds platform usize".into()))?;
         let len = usize::try_from(len)
-            .map_err(|_| WasmtimeHostError::MemoryOutOfBounds("read length exceeds platform usize".into()))?;
-        let memory =
-            self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+            .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read length exceeds platform usize".into()))?;
+        let memory = self
+            .instance
+            .get_memory(&mut self.store, "memory")
+            .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         let mem_len = memory.data_size(&self.store);
         if offset.checked_add(len).is_none_or(|end| end > mem_len) {
-            return Err(WasmtimeHostError::MemoryOutOfBounds(format!(
+            return Err(super::WasmtimeHostError::MemoryOutOfBounds(format!(
                 "read range {offset}..+{len} exceeds linear memory size {mem_len}"
             )));
         }
         let mut buf = vec![0u8; len];
         memory
             .read(&self.store, offset, &mut buf)
-            .map_err(|e| WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
+            .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
         Ok(buf)
     }
 
@@ -218,7 +216,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         &self.actor_id
     }
 
-    pub const fn host_arch(&self) -> PortableArch {
+    pub const fn host_arch(&self) -> super::PortableArch {
         self.host_arch
     }
 
@@ -230,15 +228,15 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         self.committed_seq
     }
 
-    pub fn idempotency_keys(&self) -> &BTreeSet<String> {
+    pub fn idempotency_keys(&self) -> &std::collections::BTreeSet<String> {
         &self.idempotency_keys
     }
 
     pub fn effect_profile_id(&self) -> &'static str {
-        EFFECT_PROFILE_ID
+        crate::guest_sdk::EFFECT_PROFILE_ID
     }
 
-    pub fn receipts(&self) -> &[EffectAuditReceipt] {
+    pub fn receipts(&self) -> &[crate::guest_sdk::EffectAuditReceipt] {
         self.store.data().dispatcher.receipts()
     }
 }

@@ -59,7 +59,7 @@ fn vat_restore_fixture_records_upgrade_and_missing_recipe_denial() {
     assert_eq!(restore.receipts.len(), 2);
     assert!(restore.fixture_ref.starts_with("blake3:"));
     assert!(restore.diagnostics.iter().all(|diagnostic| diagnostic.starts_with("restore-receipt:blake3:")));
-    let rendered = to_text(&restore.value).expect("render restore fixture");
+    let rendered = super::super::types::to_text(&restore.value).expect("render restore fixture");
     assert!(rendered.contains("vat-object-upgrade-recipe-v1"));
     assert!(rendered.contains("missing-compatible-upgrade-recipe"));
 }
@@ -200,7 +200,7 @@ fn vat_time_travel_fixture_records_trace_snapshot_replay_hooks() {
     assert_eq!(debug.receipts.len(), 2);
     assert!(debug.fixture_ref.starts_with("blake3:"));
     assert!(debug.diagnostics.iter().any(|diagnostic| diagnostic == "evidence-only-debugging-surface"));
-    let rendered = to_text(&debug.value).expect("render time travel fixture");
+    let rendered = super::super::types::to_text(&debug.value).expect("render time travel fixture");
     assert!(rendered.contains("vat-time-travel-debug-receipt-v1"));
     assert!(rendered.contains("debug-authority-missing"));
     assert!(rendered.contains("deterministic-replay"));
@@ -208,15 +208,16 @@ fn vat_time_travel_fixture_records_trace_snapshot_replay_hooks() {
 
 #[test]
 fn vat_replay_fixture_reports_identity_and_first_divergence() {
-    let generic_pass = record("deterministic-replay-verify-v1", vec![string("pass")]);
-    let generic_deny = record("deterministic-replay-verify-v1", vec![string("deny")]);
-    let generic_first_divergence = record("deterministic-first-divergence-v1", vec![string("effect-response")]);
+    let generic_pass = self::types::record("deterministic-replay-verify-v1", vec![self::types::string("pass")]);
+    let generic_deny = self::types::record("deterministic-replay-verify-v1", vec![self::types::string("deny")]);
+    let generic_first_divergence =
+        self::types::record("deterministic-first-divergence-v1", vec![self::types::string("effect-response")]);
     let replay =
         run_vat_replay_fixture_with_generic_receipts(generic_pass, generic_deny, Some(generic_first_divergence))
             .expect("replay fixture");
     assert_eq!(replay.receipts.len(), 6);
     assert!(replay.fixture_ref.starts_with("blake3:"));
-    let rendered = to_text(&replay.value).expect("render replay fixture");
+    let rendered = super::super::types::to_text(&replay.value).expect("render replay fixture");
     assert!(rendered.contains("vat-replay-receipt-v1"));
     assert!(rendered.contains("deterministic-replay-verify-v1"));
     assert!(rendered.contains("deterministic-first-divergence-v1"));
@@ -237,7 +238,7 @@ fn vat_authority_graph_fixture_records_inspection_denials() {
     let graph = run_vat_authority_graph_fixture().expect("authority graph fixture");
     assert_eq!(graph.receipts.len(), 2);
     assert!(graph.fixture_ref.starts_with("blake3:"));
-    let rendered = to_text(&graph.value).expect("render authority graph fixture");
+    let rendered = super::super::types::to_text(&graph.value).expect("render authority graph fixture");
     assert!(rendered.contains("vat-authority-graph-inspect-receipt-v1"));
     assert!(rendered.contains("proxy-chain-visible"));
     assert!(rendered.contains("inspection-authority-missing"));
@@ -248,7 +249,7 @@ fn vat_portable_storage_fixture_records_encrypted_chunked_storage() {
     let storage = run_vat_portable_storage_fixture().expect("portable storage fixture");
     assert_eq!(storage.receipts.len(), 2);
     assert!(storage.fixture_ref.starts_with("blake3:"));
-    let rendered = to_text(&storage.value).expect("render portable storage fixture");
+    let rendered = super::super::types::to_text(&storage.value).expect("render portable storage fixture");
     assert!(rendered.contains("vat-portable-storage-receipt-v1"));
     assert!(rendered.contains("content-addressed-chunked-encrypted"));
     assert!(rendered.contains("plaintext-storage-denied"));

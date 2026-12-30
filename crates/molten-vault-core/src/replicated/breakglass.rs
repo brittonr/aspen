@@ -1,11 +1,5 @@
 //! Offline quorum-bypass break-glass receipts and threshold KEK reconstruction verification.
 
-use super::OFFLINE_BREAK_GLASS_SCHEMA;
-use super::ThresholdCustodyPolicy;
-use super::digest::hash_str;
-use super::digest::hash_u64;
-use super::validate_commitment_hex;
-
 const BREAK_GLASS_ID_DOMAIN: &[u8] = b"aspen.vault.offline-break-glass-id.v1\0";
 
 /// One custodian's non-secret attestation included in an [`OfflineBreakGlassReceipt`].
@@ -50,18 +44,22 @@ impl OfflineBreakGlassReceipt {
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError`] on any validation or quorum failure.
-    pub fn validate(&self, policy: &ThresholdCustodyPolicy) -> core::result::Result<(), crate::identity::SecretError> {
+    pub fn validate(
+        &self,
+        policy: &super::ThresholdCustodyPolicy,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
         policy.validate()?;
-        if self.schema != OFFLINE_BREAK_GLASS_SCHEMA {
+        if self.schema != super::OFFLINE_BREAK_GLASS_SCHEMA {
             return Err(crate::identity::SecretError::validation(alloc::format!(
-                "unsupported break-glass schema `{}` (expected `{OFFLINE_BREAK_GLASS_SCHEMA}`)",
-                self.schema
+                "unsupported break-glass schema `{}` (expected `{}`)",
+                self.schema,
+                super::OFFLINE_BREAK_GLASS_SCHEMA
             )));
         }
         crate::identity::validate_slug("receipt_id", &self.receipt_id)?;
         crate::identity::validate_actor(&self.actor)?;
         crate::identity::validate_reason(&self.reason)?;
-        validate_commitment_hex(&self.recovered_kek_commitment_blake3, "recovered_kek_commitment_blake3")?;
+        super::validate_commitment_hex(&self.recovered_kek_commitment_blake3, "recovered_kek_commitment_blake3")?;
         if !self.mandatory_kek_rotation_required {
             return Err(crate::identity::SecretError::validation(
                 "offline break-glass receipt must set mandatory_kek_rotation_required = true",
@@ -101,7 +99,7 @@ impl OfflineBreakGlassReceipt {
                     att.share_index
                 )));
             }
-            validate_commitment_hex(&att.commitment_blake3, "custodian commitment_blake3")?;
+            super::validate_commitment_hex(&att.commitment_blake3, "custodian commitment_blake3")?;
             if !crate::identity::encoding::ct_eq_str(&att.commitment_blake3, &self.recovered_kek_commitment_blake3) {
                 return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                     "custodian share commitment does not match recovered KEK commitment",
@@ -123,7 +121,7 @@ impl OfflineBreakGlassReceipt {
 /// Returns [`crate::identity::SecretError`] on policy, custodian, or cryptographic verification
 /// failure.
 pub fn verify_and_build_break_glass_receipt(
-    policy: &ThresholdCustodyPolicy,
+    policy: &super::ThresholdCustodyPolicy,
     custodian_shares: &[(&str, &crate::threshold::KekShare)],
     actor: &str,
     reason: &str,
@@ -180,7 +178,7 @@ pub fn verify_and_build_break_glass_receipt(
         crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(kek.as_bytes()));
     let receipt_id = compute_break_glass_receipt_id(&attestations, actor, reason, &recovered_commitment, now_ms);
     let receipt = OfflineBreakGlassReceipt {
-        schema: alloc::string::String::from(OFFLINE_BREAK_GLASS_SCHEMA),
+        schema: alloc::string::String::from(super::OFFLINE_BREAK_GLASS_SCHEMA),
         receipt_id,
         custodian_shares: attestations,
         actor: alloc::string::String::from(actor),
@@ -202,12 +200,12 @@ fn compute_break_glass_receipt_id(
 ) -> alloc::string::String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(BREAK_GLASS_ID_DOMAIN);
-    hash_u64(&mut hasher, now_ms);
-    hash_str(&mut hasher, actor);
-    hash_str(&mut hasher, reason);
-    hash_str(&mut hasher, recovered_commitment);
+    super::digest::hash_u64(&mut hasher, now_ms);
+    super::digest::hash_str(&mut hasher, actor);
+    super::digest::hash_str(&mut hasher, reason);
+    super::digest::hash_str(&mut hasher, recovered_commitment);
     for att in attestations {
-        hash_str(&mut hasher, &att.custodian_id);
+        super::digest::hash_str(&mut hasher, &att.custodian_id);
         hasher.update(&[att.share_index]);
     }
     let hex = hasher.finalize().to_hex();

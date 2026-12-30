@@ -1,6 +1,3 @@
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::writer::encode_canonical;
-
 use super::*;
 
 const CONFORMANCE_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
@@ -37,7 +34,7 @@ fn canonical_continuity_binding_projects_iroh_mesh_pool_v2_and_admits_canonical_
         molten_preserves_core::build::record("ClipboardAssertion", vec![molten_preserves_core::build::string(
             "opaque-payload-ref",
         )]);
-    let raw = encode_canonical(&payload);
+    let raw = molten_preserves_core::writer::encode_canonical(&payload);
     let expected = continuity_frame_digest(CONTINUITY_DATASPACE_PORT_ID, &raw).expect("digest");
     let admitted = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
         authenticated_peer_id: PEER_TILE,
@@ -91,9 +88,11 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     .expect("bind lens");
 
     // 1. Annotated Preserves bytes (0x85 prefix) deny.
-    let inner = encode_canonical(&molten_preserves_core::build::string("drop-root"));
+    let inner = molten_preserves_core::writer::encode_canonical(&molten_preserves_core::build::string("drop-root"));
     let mut annotated = vec![0x85];
-    annotated.extend_from_slice(&encode_canonical(&molten_preserves_core::build::string("ann")));
+    annotated.extend_from_slice(&molten_preserves_core::writer::encode_canonical(
+        &molten_preserves_core::build::string("ann"),
+    ));
     annotated.extend_from_slice(&inner);
     let ann_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
         authenticated_peer_id: PEER_TILE,
@@ -122,8 +121,8 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     // 3. Oversized payload exceeding lens max_frame_bytes denies.
     let max_frame_bytes = continuity_port_wire_spec(MESH_LENS_PORT_ID).expect("lens").ceilings.max_frame_bytes;
     let oversized_len = usize::try_from(max_frame_bytes).expect("max_frame_bytes fits in usize").saturating_add(16);
-    let oversized_val = PackedValue::ByteString(vec![0x42; oversized_len]);
-    let oversized_bytes = encode_canonical(&oversized_val);
+    let oversized_val = molten_preserves_core::model::PackedValue::ByteString(vec![0x42; oversized_len]);
+    let oversized_bytes = molten_preserves_core::writer::encode_canonical(&oversized_val);
     let size_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
         authenticated_peer_id: PEER_TILE,
         port_id: MESH_LENS_PORT_ID,
@@ -139,7 +138,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
     for _ in 0..20 {
         deep = molten_preserves_core::build::sequence(vec![deep]);
     }
-    let deep_bytes = encode_canonical(&deep);
+    let deep_bytes = molten_preserves_core::writer::encode_canonical(&deep);
     let depth_err = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
         authenticated_peer_id: PEER_TILE,
         port_id: MESH_LENS_PORT_ID,
@@ -167,7 +166,7 @@ fn noncanonical_annotated_trailing_and_oversized_frames_deny_before_delivery() {
 #[test]
 fn default_off_router_emits_canonical_denial_receipt_for_unsolicited_frames() {
     let router = ContinuityPortRouter::new();
-    let payload = encode_canonical(&molten_preserves_core::build::string("unsolicited"));
+    let payload = molten_preserves_core::writer::encode_canonical(&molten_preserves_core::build::string("unsolicited"));
     for port_id in CONTINUITY_WORKSPACE_PORT_IDS {
         let denial = preflight_continuity_frame(&router, ContinuityFramePreflightInput {
             authenticated_peer_id: PEER_TILE,

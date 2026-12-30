@@ -1,30 +1,17 @@
 //! Lease-fenced live cross-ISA portable actor migration for [`ClusterActorRouter`].
 
-use super::digest::MigrationReceiptInput;
-use super::digest::blake3_ref;
-use super::digest::build_lease;
-use super::digest::build_migration_receipt;
-use super::error::ClusterRouterError;
-use super::portable::PortableActorSnapshotV1;
-use super::router::ClusterActorRouter;
-use super::router::NodeLocalReplica;
-use super::types::ActorExecutionReceipt;
-use super::types::ActorSnapshot;
-use super::types::ClusterNodeState;
-use super::types::CrossIsaMigrationReceiptV1;
-
 /// Inputs for a lease-fenced cross-ISA portable actor transfer with explicit freeze latency.
 #[derive(Debug, Clone)]
 pub struct PortableTransferRequest<'a> {
     pub actor_id: &'a str,
     pub source_node: &'a str,
     pub target_node: &'a str,
-    pub snapshot: PortableActorSnapshotV1,
+    pub snapshot: super::portable::PortableActorSnapshotV1,
     pub now_tick: u64,
     pub freeze_latency_micros: u64,
 }
 
-impl ClusterActorRouter {
+impl super::router::ClusterActorRouter {
     /// Performs a live, lease-fenced cross-ISA actor migration using an architecture-neutral
     /// [`PortableActorSnapshotV1`] (`x86_64-linux <-> aarch64-linux`).
     ///
@@ -37,9 +24,9 @@ impl ClusterActorRouter {
         actor_id: &str,
         source_node: &str,
         target_node: &str,
-        snapshot: PortableActorSnapshotV1,
+        snapshot: super::portable::PortableActorSnapshotV1,
         now_tick: u64,
-    ) -> Result<CrossIsaMigrationReceiptV1, ClusterRouterError> {
+    ) -> Result<super::types::CrossIsaMigrationReceiptV1, super::error::ClusterRouterError> {
         // Deterministic logical freeze-latency estimate in microseconds based on linear memory
         // page count and global count (zero ambient wall-clock reads).
         let estimated_micros = u64::from(snapshot.linear_memory_pages)
@@ -61,7 +48,7 @@ impl ClusterActorRouter {
     pub fn migrate_actor_portable_with_latency(
         &mut self,
         request: PortableTransferRequest<'_>,
-    ) -> Result<CrossIsaMigrationReceiptV1, ClusterRouterError> {
+    ) -> Result<super::types::CrossIsaMigrationReceiptV1, super::error::ClusterRouterError> {
         let PortableTransferRequest {
             actor_id,
             source_node,
@@ -72,7 +59,7 @@ impl ClusterActorRouter {
         } = request;
         self.ensure_not_quarantined(actor_id)?;
         if source_node == target_node {
-            return Err(ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));
+            return Err(super::error::ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));
         }
         self.require_healthy_node(source_node)?;
         self.require_healthy_node(target_node)?;
@@ -80,22 +67,22 @@ impl ClusterActorRouter {
             .node_arches
             .get(source_node)
             .copied()
-            .ok_or_else(|| ClusterRouterError::UnknownNode(source_node.to_string()))?;
+            .ok_or_else(|| super::error::ClusterRouterError::UnknownNode(source_node.to_string()))?;
         let target_arch = self
             .node_arches
             .get(target_node)
             .copied()
-            .ok_or_else(|| ClusterRouterError::UnknownNode(target_node.to_string()))?;
+            .ok_or_else(|| super::error::ClusterRouterError::UnknownNode(target_node.to_string()))?;
         let current = self.require_lease(actor_id)?.clone();
         if current.owner_node != source_node {
-            return Err(ClusterRouterError::NotLeaseOwner {
+            return Err(super::error::ClusterRouterError::NotLeaseOwner {
                 actor_id: actor_id.to_string(),
                 presented_node: source_node.to_string(),
                 actual_owner: current.owner_node,
             });
         }
         if current.is_expired_at(now_tick) {
-            return Err(ClusterRouterError::LeaseExpired {
+            return Err(super::error::ClusterRouterError::LeaseExpired {
                 actor_id: actor_id.to_string(),
                 owner_node: current.owner_node,
                 expires_at_tick: current.expires_at_tick,
@@ -109,19 +96,23 @@ impl ClusterActorRouter {
         let existing_snap = self
             .snapshots
             .get(actor_id)
-            .ok_or_else(|| ClusterRouterError::UnknownActor(actor_id.to_string()))?
+            .ok_or_else(|| super::error::ClusterRouterError::UnknownActor(actor_id.to_string()))?
             .clone();
         if snapshot.committed_seq < existing_snap.last_seq {
-            return Err(ClusterRouterError::StaleSnapshotSequence {
+            return Err(super::error::ClusterRouterError::StaleSnapshotSequence {
                 actor_id: actor_id.to_string(),
                 snapshot_seq: snapshot.committed_seq,
                 committed_seq: existing_snap.last_seq,
             });
         }
 
-        let new_epoch = current.placement_epoch.checked_add(1).ok_or_else(|| ClusterRouterError::EpochOverflow {
-            actor_id: actor_id.to_string(),
-        })?;
+        let new_epoch =
+            current
+                .placement_epoch
+                .checked_add(1)
+                .ok_or_else(|| super::error::ClusterRouterError::EpochOverflow {
+                    actor_id: actor_id.to_string(),
+                })?;
 
         // Merge any already-tracked router idempotency keys into the portable snapshot and register
         // all snapshot idempotency keys in `applied_commands` so retries on target_node execute
@@ -135,7 +126,7 @@ impl ClusterActorRouter {
 
         for cmd_id in &snapshot.idempotency_keys {
             self.applied_commands.entry((actor_id.to_string(), cmd_id.clone())).or_insert_with(|| {
-                ActorExecutionReceipt {
+                super::types::ActorExecutionReceipt {
                     actor_id: actor_id.to_string(),
                     node_id: source_node.to_string(),
                     placement_epoch: current.placement_epoch,
@@ -150,7 +141,7 @@ impl ClusterActorRouter {
 
         // Atomically fence source_node, install verified portable state on target_node, and issue
         // monotonic lease at new_epoch.
-        self.set_node_state(source_node, ClusterNodeState::Draining)?;
+        self.set_node_state(source_node, super::types::ClusterNodeState::Draining)?;
         self.node_replicas.remove(&(source_node.to_string(), actor_id.to_string()));
         self.actor_modules.insert(actor_id.to_string(), snapshot.module_blake3.clone());
         let next_state_bytes = if existing_snap.state_bytes.is_empty() {
@@ -158,23 +149,24 @@ impl ClusterActorRouter {
         } else {
             existing_snap.state_bytes
         };
-        let state_ref = blake3_ref(&next_state_bytes);
-        self.snapshots.insert(actor_id.to_string(), ActorSnapshot {
+        let state_ref = super::digest::blake3_ref(&next_state_bytes);
+        self.snapshots.insert(actor_id.to_string(), super::types::ActorSnapshot {
             actor_id: actor_id.to_string(),
             last_seq: snapshot.committed_seq,
             state_bytes: next_state_bytes.clone(),
             state_ref,
         });
-        self.node_replicas.insert((target_node.to_string(), actor_id.to_string()), NodeLocalReplica {
-            last_seq: snapshot.committed_seq,
-            state_bytes: next_state_bytes,
-        });
-        let lease = build_lease(actor_id, target_node, new_epoch, now_tick, self.lease_duration_ticks);
+        self.node_replicas
+            .insert((target_node.to_string(), actor_id.to_string()), super::router::NodeLocalReplica {
+                last_seq: snapshot.committed_seq,
+                state_bytes: next_state_bytes,
+            });
+        let lease = super::digest::build_lease(actor_id, target_node, new_epoch, now_tick, self.lease_duration_ticks);
         self.leases.insert(actor_id.to_string(), lease.clone());
-        self.set_node_state(source_node, ClusterNodeState::Healthy)?;
+        self.set_node_state(source_node, super::types::ClusterNodeState::Healthy)?;
 
         let freeze_latency_ticks = now_tick.saturating_sub(current.granted_tick).min(1);
-        let receipt = build_migration_receipt(MigrationReceiptInput {
+        let receipt = super::digest::build_migration_receipt(super::digest::MigrationReceiptInput {
             actor_id,
             source_node,
             source_arch,

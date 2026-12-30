@@ -1,14 +1,11 @@
-use molten_capability_authority_core::cadence::OperationalEffectDecision;
-use molten_capability_authority_core::cadence::OperationalEffectDenial;
-use molten_capability_authority_core::cadence::OperationalGrantState;
-use molten_capability_authority_core::hot_rotation::HotRotationDenial;
-use molten_capability_authority_core::hot_rotation::UcanGrantState;
-use molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy;
-
 use super::*;
 
-fn sample_grant(epoch: u64, issued_at_secs: u64, expires_at_secs: u64) -> UcanGrantState {
-    UcanGrantState {
+fn sample_grant(
+    epoch: u64,
+    issued_at_secs: u64,
+    expires_at_secs: u64,
+) -> molten_capability_authority_core::hot_rotation::UcanGrantState {
+    molten_capability_authority_core::hot_rotation::UcanGrantState {
         grant_id: format!("grant-op-{epoch}"),
         grant_ref: ref_for(&format!("grant-ref-{epoch}")),
         subject_ref: ref_for("subject-node-1"),
@@ -22,8 +19,8 @@ fn sample_grant(epoch: u64, issued_at_secs: u64, expires_at_secs: u64) -> UcanGr
     }
 }
 
-fn sample_policy() -> UcanHotRotationPolicy {
-    UcanHotRotationPolicy {
+fn sample_policy() -> molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy {
+    molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy {
         grant_ttl_secs: 3_600,
         rotation_lead_secs: 300,
         max_clock_skew_secs: 30,
@@ -65,11 +62,14 @@ fn hot_reload_rotates_in_place_coalesces_watch_and_keeps_startup_decision_immuta
     let mut watcher = hub.subscribe();
     assert!(!watcher.has_changed());
 
-    assert_eq!(hub.admit_effect("coord/raft/write", 3_500), OperationalEffectDecision::Admitted {
-        grant_state: OperationalGrantState::Active,
-        generation_epoch: 1,
-        grant_epoch: 1,
-    });
+    assert_eq!(
+        hub.admit_effect("coord/raft/write", 3_500),
+        molten_capability_authority_core::cadence::OperationalEffectDecision::Admitted {
+            grant_state: molten_capability_authority_core::cadence::OperationalGrantState::Active,
+            generation_epoch: 1,
+            grant_epoch: 1,
+        }
+    );
 
     let plan1 = hub.evaluate_fsm(3_800).rotation_plan.expect("rotation plan");
     let mut next_g2 = sample_grant(plan1.next_epoch, 3_800, 7_000);
@@ -79,7 +79,7 @@ fn hot_reload_rotates_in_place_coalesces_watch_and_keeps_startup_decision_immuta
     bad_grant.epoch = 1;
     assert!(matches!(
         hub.reload_grant_with_plan(&plan1, bad_grant, 3_800),
-        Err(HotRotationDenial::EpochRegression { .. })
+        Err(molten_capability_authority_core::hot_rotation::HotRotationDenial::EpochRegression { .. })
     ));
     assert_eq!(hub.current_grant_set().generation_epoch(), 1);
 
@@ -99,17 +99,23 @@ fn hot_reload_rotates_in_place_coalesces_watch_and_keeps_startup_decision_immuta
     assert_eq!(observed.generation_epoch(), 3);
     assert_eq!(watcher.try_recv_latest(), None);
 
-    assert!(matches!(hub.admit_effect("coord/raft/write", 10_000), OperationalEffectDecision::Denied {
-        grant_state: OperationalGrantState::ExpiredNewOpsDenied,
-        reason: OperationalEffectDenial::OperationalGrantExpired { .. },
-    }));
+    assert!(matches!(
+        hub.admit_effect("coord/raft/write", 10_000),
+        molten_capability_authority_core::cadence::OperationalEffectDecision::Denied {
+            grant_state: molten_capability_authority_core::cadence::OperationalGrantState::ExpiredNewOpsDenied,
+            reason: molten_capability_authority_core::cadence::OperationalEffectDenial::OperationalGrantExpired { .. },
+        }
+    ));
 
     let active_ref = hub.current_grant_set().active_grant().grant_ref.clone();
     let _ver = hub.revoke_ref(active_ref);
-    assert!(matches!(hub.admit_effect("coord/raft/write", 7_500), OperationalEffectDecision::Denied {
-        grant_state: OperationalGrantState::Revoked,
-        reason: OperationalEffectDenial::OperationalGrantRevoked { .. },
-    }));
+    assert!(matches!(
+        hub.admit_effect("coord/raft/write", 7_500),
+        molten_capability_authority_core::cadence::OperationalEffectDecision::Denied {
+            grant_state: molten_capability_authority_core::cadence::OperationalGrantState::Revoked,
+            reason: molten_capability_authority_core::cadence::OperationalEffectDenial::OperationalGrantRevoked { .. },
+        }
+    ));
 }
 
 // r[verify molten.authority.zero_downtime_hot_renewal]
@@ -128,8 +134,11 @@ fn hot_reload_cannot_overturn_startup_production_bound_denial() {
     assert_eq!(swapped.generation_epoch(), 2);
     assert_eq!(swapped.startup_decision(), &denied);
 
-    assert_eq!(hub.admit_effect("coord/raft/write", 4_500), OperationalEffectDecision::Denied {
-        grant_state: OperationalGrantState::Active,
-        reason: OperationalEffectDenial::StartupProductionBoundDenial,
-    });
+    assert_eq!(
+        hub.admit_effect("coord/raft/write", 4_500),
+        molten_capability_authority_core::cadence::OperationalEffectDecision::Denied {
+            grant_state: molten_capability_authority_core::cadence::OperationalGrantState::Active,
+            reason: molten_capability_authority_core::cadence::OperationalEffectDenial::StartupProductionBoundDenial,
+        }
+    );
 }

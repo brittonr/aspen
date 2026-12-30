@@ -6,30 +6,20 @@
 //! filesystem writes.
 // r[impl molten.operator_workflow.consolidated_cli_and_readonly_status]
 
-use std::collections::BTreeMap;
-use std::path::Path;
-
-use molten_node_host::error::Result;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::EntryKind;
-use molten_node_host::node_state::NamespaceKind;
-use molten_node_host::node_state::RelativePath;
-use molten_node_host::node_state::Scope;
-
 /// Immutable metadata entry returned by [`NamespaceReadView::list_entries`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadonlyEntrySummary {
     pub name: String,
     pub path: String,
-    pub kind: EntryKind,
+    pub kind: molten_node_host::node_state::EntryKind,
 }
 
 /// Summary of an Aspen state root computed strictly read-only without creating any directories or
 /// files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeStateSummary {
-    pub present_namespaces: Vec<NamespaceKind>,
-    pub namespace_entry_counts: BTreeMap<String, u64>,
+    pub present_namespaces: Vec<molten_node_host::node_state::NamespaceKind>,
+    pub namespace_entry_counts: std::collections::BTreeMap<String, u64>,
     pub has_config: bool,
     pub has_startup_receipt: bool,
     pub has_shutdown_receipt: bool,
@@ -41,13 +31,13 @@ pub struct NodeStateSummary {
 // r[impl molten.operator_workflow.consolidated_cli_and_readonly_status]
 #[derive(Debug)]
 pub struct NamespaceReadView {
-    scope: Scope,
+    scope: molten_node_host::node_state::Scope,
 }
 
 impl NamespaceReadView {
     /// Return the namespace kind represented by this read-only view.
     #[must_use]
-    pub fn kind(&self) -> NamespaceKind {
+    pub fn kind(&self) -> molten_node_host::node_state::NamespaceKind {
         self.scope.kind()
     }
 
@@ -55,7 +45,10 @@ impl NamespaceReadView {
     ///
     /// # Errors
     /// Returns a host error if reading directory metadata fails.
-    pub fn try_exists(&self, path: &RelativePath) -> Result<bool> {
+    pub fn try_exists(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+    ) -> molten_node_host::error::Result<bool> {
         self.scope.try_exists(path)
     }
 
@@ -63,7 +56,10 @@ impl NamespaceReadView {
     ///
     /// # Errors
     /// Returns a host error if reading directory metadata fails.
-    pub fn entry_kind(&self, path: &RelativePath) -> Result<Option<EntryKind>> {
+    pub fn entry_kind(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+    ) -> molten_node_host::error::Result<Option<molten_node_host::node_state::EntryKind>> {
         self.scope.entry_kind(path)
     }
 
@@ -71,7 +67,11 @@ impl NamespaceReadView {
     ///
     /// # Errors
     /// Returns a host error if the file is missing, non-regular, or exceeds `max_bytes`.
-    pub fn read_bounded(&self, path: &RelativePath, max_bytes: u64) -> Result<Vec<u8>> {
+    pub fn read_bounded(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+        max_bytes: u64,
+    ) -> molten_node_host::error::Result<Vec<u8>> {
         self.scope.read(path, max_bytes)
     }
 
@@ -79,7 +79,11 @@ impl NamespaceReadView {
     ///
     /// # Errors
     /// Returns a host error if the file is missing, non-UTF-8, or exceeds `max_bytes`.
-    pub fn read_to_string_bounded(&self, path: &RelativePath, max_bytes: u64) -> Result<String> {
+    pub fn read_to_string_bounded(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+        max_bytes: u64,
+    ) -> molten_node_host::error::Result<String> {
         self.scope.read_to_string(path, max_bytes)
     }
 
@@ -87,7 +91,7 @@ impl NamespaceReadView {
     ///
     /// # Errors
     /// Returns a host error if enumerating the namespace directory fails.
-    pub fn list_entries(&self) -> Result<Vec<ReadonlyEntrySummary>> {
+    pub fn list_entries(&self) -> molten_node_host::error::Result<Vec<ReadonlyEntrySummary>> {
         let mut entries = self
             .scope
             .list_entries()?
@@ -139,7 +143,7 @@ impl NamespaceReadView {
 // r[verify molten.operator_workflow.consolidated_cli_and_readonly_status]
 #[derive(Debug, Clone)]
 pub struct NodeStateView {
-    root: DirectoryRoot,
+    root: molten_node_host::node_state::DirectoryRoot,
 }
 
 impl NodeStateView {
@@ -148,15 +152,15 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if `path` does not exist, is a symlink, or is not a directory.
-    pub fn open_existing(path: &Path) -> Result<Self> {
+    pub fn open_existing(path: &std::path::Path) -> molten_node_host::error::Result<Self> {
         Ok(Self {
-            root: DirectoryRoot::open_existing(path)?,
+            root: molten_node_host::node_state::DirectoryRoot::open_existing(path)?,
         })
     }
 
     /// Wrap an already-opened [`DirectoryRoot`] in a strictly read-only view.
     #[must_use]
-    pub fn from_root(root: DirectoryRoot) -> Self {
+    pub fn from_root(root: molten_node_host::node_state::DirectoryRoot) -> Self {
         Self { root }
     }
 
@@ -164,7 +168,10 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if inspecting metadata fails.
-    pub fn try_exists(&self, path: &RelativePath) -> Result<bool> {
+    pub fn try_exists(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+    ) -> molten_node_host::error::Result<bool> {
         self.root.try_exists(path)
     }
 
@@ -172,7 +179,10 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if inspecting metadata fails.
-    pub fn entry_kind(&self, path: &RelativePath) -> Result<Option<EntryKind>> {
+    pub fn entry_kind(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+    ) -> molten_node_host::error::Result<Option<molten_node_host::node_state::EntryKind>> {
         self.root.entry_kind(path)
     }
 
@@ -180,7 +190,11 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if the file is missing, non-regular, or exceeds `max_bytes`.
-    pub fn read_bounded(&self, path: &RelativePath, max_bytes: u64) -> Result<Vec<u8>> {
+    pub fn read_bounded(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+        max_bytes: u64,
+    ) -> molten_node_host::error::Result<Vec<u8>> {
         self.root.read(path, max_bytes)
     }
 
@@ -188,7 +202,11 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if the file is missing, non-UTF-8, or exceeds `max_bytes`.
-    pub fn read_to_string_bounded(&self, path: &RelativePath, max_bytes: u64) -> Result<String> {
+    pub fn read_to_string_bounded(
+        &self,
+        path: &molten_node_host::node_state::RelativePath,
+        max_bytes: u64,
+    ) -> molten_node_host::error::Result<String> {
         self.root.read_to_string(path, max_bytes)
     }
 
@@ -196,7 +214,10 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if the namespace path exists as a non-directory or cannot be opened.
-    pub fn inspect_namespace(&self, kind: NamespaceKind) -> Result<Option<NamespaceReadView>> {
+    pub fn inspect_namespace(
+        &self,
+        kind: molten_node_host::node_state::NamespaceKind,
+    ) -> molten_node_host::error::Result<Option<NamespaceReadView>> {
         Ok(self.root.existing_namespace(kind)?.map(|scope| NamespaceReadView { scope }))
     }
 
@@ -205,9 +226,9 @@ impl NodeStateView {
     ///
     /// # Errors
     /// Returns a host error if reading existing directory metadata fails.
-    pub fn inspect_summary(&self) -> Result<NodeStateSummary> {
-        let mut observed = Vec::with_capacity(NamespaceKind::ALL.len());
-        for kind in NamespaceKind::ALL {
+    pub fn inspect_summary(&self) -> molten_node_host::error::Result<NodeStateSummary> {
+        let mut observed = Vec::with_capacity(molten_node_host::node_state::NamespaceKind::ALL.len());
+        for kind in molten_node_host::node_state::NamespaceKind::ALL {
             if let Some(ns) = self.inspect_namespace(kind)? {
                 let count = u64::try_from(ns.list_entries()?.len()).map_err(|_| {
                     molten_node_host::error::Failure::invalid_harness("namespace entry count exceeds u64")
@@ -215,14 +236,20 @@ impl NodeStateView {
                 observed.push((kind, count));
             }
         }
-        let namespace_entry_counts: BTreeMap<String, u64> =
+        let namespace_entry_counts: std::collections::BTreeMap<String, u64> =
             observed.iter().map(|(kind, count)| (String::from(kind.as_str()), *count)).collect();
-        let present_namespaces: Vec<NamespaceKind> = observed.into_iter().map(|(kind, _)| kind).collect();
-        let has_config = self.try_exists(&RelativePath::parse("config/node-config.preserves")?)?
-            || self.try_exists(&RelativePath::parse("node-config.preserves")?)?;
-        let has_startup_receipt = self.try_exists(&RelativePath::parse("receipts/startup.preserves")?)?
-            || self.try_exists(&RelativePath::parse("receipts/dev-ephemeral-startup-receipt-v1.preserves")?)?;
-        let has_shutdown_receipt = self.try_exists(&RelativePath::parse("receipts/shutdown.preserves")?)?;
+        let present_namespaces: Vec<molten_node_host::node_state::NamespaceKind> =
+            observed.into_iter().map(|(kind, _)| kind).collect();
+        let has_config = self
+            .try_exists(&molten_node_host::node_state::RelativePath::parse("config/node-config.preserves")?)?
+            || self.try_exists(&molten_node_host::node_state::RelativePath::parse("node-config.preserves")?)?;
+        let has_startup_receipt = self
+            .try_exists(&molten_node_host::node_state::RelativePath::parse("receipts/startup.preserves")?)?
+            || self.try_exists(&molten_node_host::node_state::RelativePath::parse(
+                "receipts/dev-ephemeral-startup-receipt-v1.preserves",
+            )?)?;
+        let has_shutdown_receipt =
+            self.try_exists(&molten_node_host::node_state::RelativePath::parse("receipts/shutdown.preserves")?)?;
         Ok(NodeStateSummary {
             present_namespaces,
             namespace_entry_counts,

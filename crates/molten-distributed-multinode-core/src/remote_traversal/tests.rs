@@ -1,7 +1,7 @@
 use super::*;
 
 fn traversal_ref(label: &str) -> String {
-    content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn deterministic_traversal_plans_receiver_missing_set_and_denies_extra_refs() {
 #[test]
 fn external_digest_mapping_requires_both_external_and_blake3_match() {
     let bytes = b"remote bytes";
-    let content_ref = content_ref_from_bytes(bytes);
+    let content_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     let external_digest = external_digest_for(EXTERNAL_DIGEST_CID_SHA2_256, bytes);
     let evidence_ref = traversal_ref("digest-evidence");
     let admitted = validate_external_digest_mapping(&ExternalDigestMappingInput {

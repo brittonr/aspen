@@ -1,10 +1,5 @@
 //! Fail-closed error types for [`super::ClusterActorRouter`].
 
-use std::fmt;
-
-use super::types::ClusterNodeState;
-use super::types::QuarantineReplayCapsule;
-
 /// Fail-closed errors returned by [`super::ClusterActorRouter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClusterRouterError {
@@ -12,7 +7,7 @@ pub enum ClusterRouterError {
     UnknownNode(String),
     NodeUnavailable {
         node_id: String,
-        state: ClusterNodeState,
+        state: super::types::ClusterNodeState,
     },
     UnknownActor(String),
     ActorAlreadyPlaced(String),
@@ -105,11 +100,11 @@ pub enum ClusterRouterError {
         target_node: String,
         reason: String,
     },
-    Quarantined(Box<QuarantineReplayCapsule>),
+    Quarantined(Box<super::types::QuarantineReplayCapsule>),
 }
 
-impl fmt::Display for ClusterRouterError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ClusterRouterError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::ZeroLeaseDuration => f.write_str("lease duration must be strictly positive"),
             Self::UnknownNode(node) => write!(f, "unknown cluster node '{node}'"),

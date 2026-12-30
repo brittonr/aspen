@@ -1,10 +1,6 @@
 //! Fail-closed secret reveal authorization for [`VaultStateMachine`].
 
-use super::RevealAuthorizationInput;
-use super::VaultStateMachine;
-use super::validate_principal_label;
-
-impl VaultStateMachine {
+impl super::VaultStateMachine {
     /// Fail-closed authorization check for revealing a secret to `(principal, machine, unit)`.
     ///
     /// Checks freshness (`min_log_index`, `expected_kek_epoch`), principal revocation, machine
@@ -15,10 +11,10 @@ impl VaultStateMachine {
     /// capability token, missing secret, or ACL denial.
     pub fn authorize_reveal(
         &mut self,
-        input: &RevealAuthorizationInput<'_>,
+        input: &super::RevealAuthorizationInput<'_>,
     ) -> core::result::Result<crate::ledger::AuthorizedFetch, crate::identity::SecretError> {
         input.id.validate()?;
-        validate_principal_label(input.principal)?;
+        super::validate_principal_label(input.principal)?;
         crate::identity::validate_slug("machine", input.machine)?;
         crate::identity::validate_unit_name(input.unit)?;
 
@@ -97,7 +93,7 @@ impl VaultStateMachine {
         }
 
         if let Some(grant_id) = input.grant_id {
-            validate_principal_label(grant_id)?;
+            super::validate_principal_label(grant_id)?;
             if self.is_grant_revoked(grant_id) {
                 self.catalog.record_external_fetch_denial(
                     Some(input.id.clone()),

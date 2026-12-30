@@ -1,15 +1,10 @@
 //! Fencing token validation, monotonic tick checks, and deterministic lease reaping.
 
-use super::ReplicatedCoordinationState;
-use super::error::ReplicatedCoordinationError;
-use super::semaphores::semaphore_resource_key;
-use super::types::ExpiredLeasesSummary;
-use super::types::RaftFenceToken;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl ReplicatedCoordinationState {
+impl super::ReplicatedCoordinationState {
     /// Validate that a caller's `presented` fencing token exactly matches the minted monotonic
     /// high-water mark for `resource_key` AND that the resource currently has a live, non-expired
     /// holder carrying that exact fence token.
@@ -19,11 +14,11 @@ impl ReplicatedCoordinationState {
     pub fn validate_fence(
         &self,
         resource_key: &str,
-        presented: RaftFenceToken,
-    ) -> Result<(), ReplicatedCoordinationError> {
+        presented: super::types::RaftFenceToken,
+    ) -> Result<(), super::error::ReplicatedCoordinationError> {
         self.check_exact_hwm(resource_key, presented)?;
         if !self.has_live_holder_with_fence(resource_key, presented) {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::error::ReplicatedCoordinationError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: presented,
                 presented,
@@ -32,7 +27,7 @@ impl ReplicatedCoordinationState {
         Ok(())
     }
 
-    fn has_live_holder_with_fence(&self, resource_key: &str, fence: RaftFenceToken) -> bool {
+    fn has_live_holder_with_fence(&self, resource_key: &str, fence: super::types::RaftFenceToken) -> bool {
         if let Some(lock_key) = resource_key.strip_prefix("lock:") {
             return self
                 .locks
@@ -48,7 +43,7 @@ impl ReplicatedCoordinationState {
         if resource_key.starts_with("sem:") {
             return self.semaphores.iter().any(|(key, sem)| {
                 sem.holders.iter().any(|(holder, grant)| {
-                    semaphore_resource_key(key, holder) == resource_key
+                    super::semaphores::semaphore_resource_key(key, holder) == resource_key
                         && grant.fence == fence
                         && grant.lease_expires_tick > self.logical_tick
                 })
@@ -60,17 +55,17 @@ impl ReplicatedCoordinationState {
     pub(super) fn check_exact_hwm(
         &self,
         resource_key: &str,
-        presented: RaftFenceToken,
-    ) -> Result<(), ReplicatedCoordinationError> {
+        presented: super::types::RaftFenceToken,
+    ) -> Result<(), super::error::ReplicatedCoordinationError> {
         let Some(&highest) = self.highest_fence_by_resource.get(resource_key) else {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::error::ReplicatedCoordinationError::StaleFenceToken {
                 resource: resource_key.to_owned(),
-                expected: RaftFenceToken::ZERO,
+                expected: super::types::RaftFenceToken::ZERO,
                 presented,
             });
         };
         if presented != highest {
-            return Err(ReplicatedCoordinationError::StaleFenceToken {
+            return Err(super::error::ReplicatedCoordinationError::StaleFenceToken {
                 resource: resource_key.to_owned(),
                 expected: highest,
                 presented,
@@ -79,9 +74,9 @@ impl ReplicatedCoordinationState {
         Ok(())
     }
 
-    pub(super) fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), ReplicatedCoordinationError> {
+    pub(super) fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), super::error::ReplicatedCoordinationError> {
         if now_tick < self.logical_tick {
-            return Err(ReplicatedCoordinationError::TickRegression {
+            return Err(super::error::ReplicatedCoordinationError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -89,9 +84,9 @@ impl ReplicatedCoordinationState {
         Ok(())
     }
 
-    pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ReplicatedCoordinationError> {
+    pub(super) fn advance_tick(&mut self, now_tick: u64) -> Result<(), super::error::ReplicatedCoordinationError> {
         if now_tick < self.logical_tick {
-            return Err(ReplicatedCoordinationError::TickRegression {
+            return Err(super::error::ReplicatedCoordinationError::TickRegression {
                 current_tick: self.logical_tick,
                 presented_tick: now_tick,
             });
@@ -105,10 +100,11 @@ impl ReplicatedCoordinationState {
         resource_key: &str,
         log_index: u64,
         term: u64,
-    ) -> Result<RaftFenceToken, ReplicatedCoordinationError> {
+    ) -> Result<super::types::RaftFenceToken, super::error::ReplicatedCoordinationError> {
         let sequence = self.next_fence_sequence.max(1);
-        self.next_fence_sequence = sequence.checked_add(1).ok_or(ReplicatedCoordinationError::SequenceOverflow)?;
-        let token = RaftFenceToken {
+        self.next_fence_sequence =
+            sequence.checked_add(1).ok_or(super::error::ReplicatedCoordinationError::SequenceOverflow)?;
+        let token = super::types::RaftFenceToken {
             term,
             log_index,
             sequence,
@@ -117,10 +113,10 @@ impl ReplicatedCoordinationState {
         Ok(token)
     }
 
-    pub(super) fn reap_expired(&mut self, now_tick: u64) -> ExpiredLeasesSummary {
-        let mut summary = ExpiredLeasesSummary {
+    pub(super) fn reap_expired(&mut self, now_tick: u64) -> super::types::ExpiredLeasesSummary {
+        let mut summary = super::types::ExpiredLeasesSummary {
             now_tick,
-            ..ExpiredLeasesSummary::default()
+            ..super::types::ExpiredLeasesSummary::default()
         };
 
         let expired_locks: Vec<String> = self
@@ -162,9 +158,12 @@ impl ReplicatedCoordinationState {
     }
 }
 
-pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), ReplicatedCoordinationError> {
+pub(super) fn require_non_empty(
+    value: &str,
+    field: &'static str,
+) -> Result<(), super::error::ReplicatedCoordinationError> {
     if value.trim().is_empty() {
-        return Err(ReplicatedCoordinationError::InvalidField(field));
+        return Err(super::error::ReplicatedCoordinationError::InvalidField(field));
     }
     Ok(())
 }

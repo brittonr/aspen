@@ -1,13 +1,3 @@
-use std::cell;
-use std::rc;
-
-use super::admission;
-use super::allocation;
-use super::continuation;
-use super::engine;
-use super::host;
-use super::receipt;
-
 pub const NAMES: [&str; 8] = [
     "molten-abi-roundtrip",
     "molten-abi-hostcall",
@@ -41,33 +31,33 @@ pub enum ExpectedOutput {
 pub struct Expectation {
     pub scenario: Scenario,
     pub output: ExpectedOutput,
-    pub hostcalls: Vec<receipt::Hostcall>,
+    pub hostcalls: Vec<super::receipt::Hostcall>,
 }
 
 pub struct Request<'a> {
     pub name: &'a str,
     pub bytes: &'a [u8],
-    pub start: engine::Start,
-    pub contexts: &'a [continuation::ResumeContext],
+    pub start: super::engine::Start,
+    pub contexts: &'a [super::continuation::ResumeContext],
     pub expected: Expectation,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Finished,
-    Failed(continuation::Failure),
-    ProofFailed(continuation::Failure),
+    Failed(super::continuation::Failure),
+    ProofFailed(super::continuation::Failure),
     ScheduleExhausted,
 }
 
 pub struct Report {
     pub name: String,
     pub scenario: Scenario,
-    pub binding: continuation::Binding,
+    pub binding: super::continuation::Binding,
     pub evidence: String,
     pub outcome: Outcome,
-    pub observation: Option<receipt::Observation>,
-    pub events: Vec<receipt::Event>,
+    pub observation: Option<super::receipt::Observation>,
+    pub events: Vec<super::receipt::Event>,
     pub host_pauses: usize,
     pub host_dispatches: usize,
     pub stale_generation_observed: bool,
@@ -95,8 +85,8 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
     {
         return Err("Mantle positive fixtures require exact canonical input/output equality".into());
     }
-    let dispatches = rc::Rc::new(cell::Cell::new(0));
-    request.start.host = rc::Rc::new(ObservedHost {
+    let dispatches = std::rc::Rc::new(std::cell::Cell::new(0));
+    request.start.host = std::rc::Rc::new(ObservedHost {
         inner: request.start.host,
         dispatches: dispatches.clone(),
     });
@@ -118,7 +108,7 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
         host_dispatches: 0,
         stale_generation_observed: false,
     };
-    match engine::Engine::start(request.bytes, request.start) {
+    match super::engine::Engine::start(request.bytes, request.start) {
         Err(error) => {
             report.outcome = if error.is_proof_error() {
                 Outcome::ProofFailed(error)
@@ -140,18 +130,18 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
                     _ => engine.resume(context),
                 };
                 match progress {
-                    continuation::Progress::Yield { host_pause, .. } => {
+                    super::continuation::Progress::Yield { host_pause, .. } => {
                         report.host_pauses += usize::from(host_pause);
                     }
-                    continuation::Progress::Terminal(observation) => {
+                    super::continuation::Progress::Terminal(observation) => {
                         report.outcome = match &observation.terminal {
-                            receipt::Terminal::Finished => Outcome::Finished,
-                            receipt::Terminal::Failed(error) => Outcome::Failed(error.clone()),
+                            super::receipt::Terminal::Finished => Outcome::Finished,
+                            super::receipt::Terminal::Failed(error) => Outcome::Failed(error.clone()),
                         };
                         report.observation = Some(observation);
                         break;
                     }
-                    continuation::Progress::ProofFailed(error) => {
+                    super::continuation::Progress::ProofFailed(error) => {
                         report.outcome = Outcome::ProofFailed(error);
                         break;
                     }
@@ -161,7 +151,7 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
         }
     }
     report.host_dispatches = dispatches.get();
-    report.cleanup = allocation::Budget::enter(0).is_ok();
+    report.cleanup = super::allocation::Budget::enter(0).is_ok();
     assess(&mut report, &request.expected);
     Ok(report)
 }
@@ -172,9 +162,9 @@ fn assess(report: &mut Report, expected: &Expectation) {
     }
     if let Some(observation) = &report.observation {
         let is_output_match = match (&expected.output, &observation.output) {
-            (ExpectedOutput::Absent, receipt::Output::Absent) => true,
-            (ExpectedOutput::Canonical(left), receipt::Output::Canonical(right))
-            | (ExpectedOutput::Rejected(left), receipt::Output::Rejected { bytes: right, .. }) => left == right,
+            (ExpectedOutput::Absent, super::receipt::Output::Absent) => true,
+            (ExpectedOutput::Canonical(left), super::receipt::Output::Canonical(right))
+            | (ExpectedOutput::Rejected(left), super::receipt::Output::Rejected { bytes: right, .. }) => left == right,
             _ => false,
         };
         if !is_output_match || observation.validate().is_err() {
@@ -212,30 +202,32 @@ fn matches_expected(report: &Report, expected: &Expectation) -> bool {
     match &expected.scenario {
         Scenario::StaleGeneration => {
             return matches!(&report.outcome,
-            Outcome::Failed(continuation::Failure::Denied(reason)) if reason == "stale continuation");
+            Outcome::Failed(super::continuation::Failure::Denied(reason)) if reason == "stale continuation");
         }
         Scenario::HostTrap { reason } => {
             return matches!(&report.outcome,
-            Outcome::Failed(continuation::Failure::Trap(actual)) if actual == reason);
+            Outcome::Failed(super::continuation::Failure::Trap(actual)) if actual == reason);
         }
         Scenario::HostUncertain { reason } => {
             return matches!(&report.outcome,
-            Outcome::Failed(continuation::Failure::Uncertain(actual)) if actual == reason);
+            Outcome::Failed(super::continuation::Failure::Uncertain(actual)) if actual == reason);
         }
         Scenario::Cancel { reason, .. } => {
             return matches!(&report.outcome,
-            Outcome::Failed(continuation::Failure::Cancelled(actual)) if actual == reason);
+            Outcome::Failed(super::continuation::Failure::Cancelled(actual)) if actual == reason);
         }
         Scenario::HostPause | Scenario::Standard => {}
     }
     match report.name.as_str() {
         "molten-abi-roundtrip" | "molten-abi-hostcall" => report.outcome == Outcome::Finished,
-        "molten-abi-invalid-pointer" => matches!(report.outcome, Outcome::Failed(continuation::Failure::Memory)),
-        "molten-abi-invalid-output" => matches!(report.outcome, Outcome::Failed(continuation::Failure::InvalidOutput)),
-        "molten-abi-stack-limit" => matches!(&report.outcome, Outcome::Failed(continuation::Failure::Stack)),
+        "molten-abi-invalid-pointer" => matches!(report.outcome, Outcome::Failed(super::continuation::Failure::Memory)),
+        "molten-abi-invalid-output" => {
+            matches!(report.outcome, Outcome::Failed(super::continuation::Failure::InvalidOutput))
+        }
+        "molten-abi-stack-limit" => matches!(&report.outcome, Outcome::Failed(super::continuation::Failure::Stack)),
         "molten-abi-trap" => matches!(&report.outcome,
-            Outcome::Failed(continuation::Failure::Trap(reason)) if reason == "unreachable"),
-        "molten-abi-out-of-fuel" => matches!(report.outcome, Outcome::Failed(continuation::Failure::TotalFuel)),
+            Outcome::Failed(super::continuation::Failure::Trap(reason)) if reason == "unreachable"),
+        "molten-abi-out-of-fuel" => matches!(report.outcome, Outcome::Failed(super::continuation::Failure::TotalFuel)),
         _ => false,
     }
 }
@@ -272,17 +264,17 @@ pub fn compare_replay(segmented: Report, uninterrupted: Report) -> Result<Replay
     let right = uninterrupted.observation.as_ref().ok_or("uninterrupted observation absent")?;
     terminal_evidence(&segmented, left)?;
     terminal_evidence(&uninterrupted, right)?;
-    let receipt = receipt::replay(left, right)?;
+    let receipt = super::receipt::replay(left, right)?;
     Ok(Replay {
         segmented,
         uninterrupted,
         receipt,
     })
 }
-fn terminal_evidence(report: &Report, observation: &receipt::Observation) -> Result<(), String> {
+fn terminal_evidence(report: &Report, observation: &super::receipt::Observation) -> Result<(), String> {
     let binding = report.binding.identity()?;
     let identity = observation.identity()?;
-    receipt::validate_events(&report.events, &binding)?;
+    super::receipt::validate_events(&report.events, &binding)?;
     let mut terminals = report.events.iter().filter(|event| event.phase() == "terminal");
     if terminals.next().is_none_or(|event| event.detail() != identity) || terminals.next().is_some() {
         return Err("terminal event does not bind actual observation".into());
@@ -306,7 +298,7 @@ fn validate_schedule(segmented: &Report, uninterrupted: &Report) -> Result<(), S
                 .any(|event| event.phase() == "boundary" && event.detail() == "no-instruction-execution")
             && matches!(
                 &report.outcome,
-                Outcome::Failed(continuation::Failure::Denied(_) | continuation::Failure::Cancelled(_))
+                Outcome::Failed(super::continuation::Failure::Denied(_) | super::continuation::Failure::Cancelled(_))
             )
     };
     if yielded(uninterrupted) || (!yielded(segmented) && !(boundary(segmented) && boundary(uninterrupted))) {
@@ -316,17 +308,17 @@ fn validate_schedule(segmented: &Report, uninterrupted: &Report) -> Result<(), S
 }
 
 struct ObservedHost {
-    inner: rc::Rc<dyn host::HostPort>,
-    dispatches: rc::Rc<cell::Cell<usize>>,
+    inner: std::rc::Rc<dyn super::host::HostPort>,
+    dispatches: std::rc::Rc<std::cell::Cell<usize>>,
 }
 
-impl host::HostPort for ObservedHost {
+impl super::host::HostPort for ObservedHost {
     fn dispatch(
         &self,
-        binding: &continuation::Binding,
+        binding: &super::continuation::Binding,
         name: &str,
         bytes: &[u8],
-    ) -> Result<host::Reply, continuation::Failure> {
+    ) -> Result<super::host::Reply, super::continuation::Failure> {
         self.dispatches.set(self.dispatches.get().saturating_add(1));
         self.inner.dispatch(binding, name, bytes)
     }
@@ -341,13 +333,13 @@ pub struct DeniedReport {
     pub generation: u64,
     pub authority: String,
     pub resource: String,
-    pub blockers: Vec<admission::Blocker>,
+    pub blockers: Vec<super::admission::Blocker>,
     pub passed: bool,
 }
 
 /// The fixed two-page Mantle memory fixture must fail real admission at one page.
 /// Missing evidence, stale authority or unrelated profile failures never pass.
-pub fn admission_denial(name: &str, request: admission::Request<'_>) -> Result<DeniedReport, String> {
+pub fn admission_denial(name: &str, request: super::admission::Request<'_>) -> Result<DeniedReport, String> {
     if name != "molten-abi-memory-limit" {
         return Err("this fixture requires execution, not admission denial".into());
     }
@@ -371,12 +363,12 @@ pub fn admission_denial(name: &str, request: admission::Request<'_>) -> Result<D
         blockers: Vec::new(),
         passed: false,
     };
-    match admission::admit(request) {
+    match super::admission::admit(request) {
         Ok(_) => return Err("memory-limit artifact was unexpectedly admitted".into()),
         Err(blockers) => report.blockers = blockers,
     }
     report.passed = report.blockers
-        == vec![admission::Blocker::Module(
+        == vec![super::admission::Blocker::Module(
             "explicit bounded MVP memory maximum required".into(),
         )];
     Ok(report)

@@ -1,13 +1,5 @@
 //! Principal/grant revocation and offline break-glass recording handlers for [`VaultStateMachine`].
 
-use super::super::MAX_BREAK_GLASS_RECEIPTS;
-use super::super::MAX_REVOKED_PRINCIPALS;
-use super::super::OfflineBreakGlassReceipt;
-use super::super::PrincipalRevocation;
-use super::super::VaultApplyOutcome;
-use super::super::VaultStateMachine;
-use super::super::validate_principal_label;
-
 pub(super) struct RevokePrincipalParams {
     pub(super) log_index: u64,
     pub(super) term: u64,
@@ -18,11 +10,11 @@ pub(super) struct RevokePrincipalParams {
     pub(super) now_ms: u64,
 }
 
-impl VaultStateMachine {
+impl super::super::VaultStateMachine {
     pub(super) fn apply_revoke_principal(
         &mut self,
         params: RevokePrincipalParams,
-    ) -> core::result::Result<VaultApplyOutcome, crate::identity::SecretError> {
+    ) -> core::result::Result<super::super::VaultApplyOutcome, crate::identity::SecretError> {
         let RevokePrincipalParams {
             log_index,
             term,
@@ -32,14 +24,14 @@ impl VaultStateMachine {
             reason,
             now_ms,
         } = params;
-        validate_principal_label(&principal)?;
+        super::super::validate_principal_label(&principal)?;
         crate::identity::validate_actor(&actor)?;
         crate::identity::validate_reason(&reason)?;
         if let Some(ref gid) = grant_id {
-            validate_principal_label(gid)?;
+            super::super::validate_principal_label(gid)?;
         }
 
-        let record = PrincipalRevocation {
+        let record = super::super::PrincipalRevocation {
             principal: principal.clone(),
             grant_id: grant_id.clone(),
             actor: actor.clone(),
@@ -49,18 +41,22 @@ impl VaultStateMachine {
             revoked_at_term: term,
         };
         if let Some(gid) = grant_id {
-            if !self.revoked_grants.contains_key(&gid) && self.revoked_grants.len() >= MAX_REVOKED_PRINCIPALS {
+            if !self.revoked_grants.contains_key(&gid)
+                && self.revoked_grants.len() >= super::super::MAX_REVOKED_PRINCIPALS
+            {
                 return Err(crate::identity::SecretError::CapacityExceeded(alloc::format!(
-                    "revoked_grants reached maximum capacity of {MAX_REVOKED_PRINCIPALS}"
+                    "revoked_grants reached maximum capacity of {}",
+                    super::super::MAX_REVOKED_PRINCIPALS
                 )));
             }
             self.revoked_grants.insert(gid, record.clone());
         } else {
             if !self.revoked_principals.contains_key(&principal)
-                && self.revoked_principals.len() >= MAX_REVOKED_PRINCIPALS
+                && self.revoked_principals.len() >= super::super::MAX_REVOKED_PRINCIPALS
             {
                 return Err(crate::identity::SecretError::CapacityExceeded(alloc::format!(
-                    "revoked_principals reached maximum capacity of {MAX_REVOKED_PRINCIPALS}"
+                    "revoked_principals reached maximum capacity of {}",
+                    super::super::MAX_REVOKED_PRINCIPALS
                 )));
             }
             self.revoked_principals.insert(principal.clone(), record.clone());
@@ -77,13 +73,13 @@ impl VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(VaultApplyOutcome::PrincipalRevoked(record))
+        Ok(super::super::VaultApplyOutcome::PrincipalRevoked(record))
     }
 
     pub(super) fn apply_record_break_glass(
         &mut self,
-        receipt: OfflineBreakGlassReceipt,
-    ) -> core::result::Result<VaultApplyOutcome, crate::identity::SecretError> {
+        receipt: super::super::OfflineBreakGlassReceipt,
+    ) -> core::result::Result<super::super::VaultApplyOutcome, crate::identity::SecretError> {
         receipt.validate(&self.custody_policy)?;
         if self.break_glass_receipts.iter().any(|existing| existing.receipt_id == receipt.receipt_id) {
             return Err(crate::identity::SecretError::validation(alloc::format!(
@@ -91,7 +87,7 @@ impl VaultStateMachine {
                 receipt.receipt_id
             )));
         }
-        if self.break_glass_receipts.len() >= MAX_BREAK_GLASS_RECEIPTS {
+        if self.break_glass_receipts.len() >= super::super::MAX_BREAK_GLASS_RECEIPTS {
             let _evicted = self.break_glass_receipts.remove(0);
         }
         let receipt_id = receipt.receipt_id.clone();
@@ -111,7 +107,7 @@ impl VaultStateMachine {
             unit: None,
             actor: Some(actor),
         });
-        Ok(VaultApplyOutcome::BreakGlassRecorded {
+        Ok(super::super::VaultApplyOutcome::BreakGlassRecorded {
             receipt_id,
             mandatory_kek_rotation_required: true,
         })

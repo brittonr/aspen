@@ -1,27 +1,10 @@
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_head::*;
 use molten_core::world_promotion::*;
-use molten_node_host::error::Result;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
-use molten_node_host::node_state::Scope;
-use molten_world_head::LocalWorldHeadStore;
-use molten_world_head::WorldHeadFreshAdmission;
-use molten_world_head::WorldHeadMutationOutcome;
 use molten_world_head::WorldHeadStatePort;
-use molten_world_head::WorldHeadTransitionReceiptInput;
-use molten_world_head::canonical_world_head_transition_receipt;
-use molten_world_promotion::CanonicalWorldPromotionRecord;
-use molten_world_promotion::LocalWorldPromotionStore;
-use molten_world_promotion::WorldDispatchPorts;
 use molten_world_promotion::WorldEffectAdmissionPort;
 use molten_world_promotion::WorldEffectDispatcherPort;
 use molten_world_promotion::WorldPromotionCurrentPort;
-use molten_world_promotion::WorldPromotionPorts;
 use molten_world_promotion::WorldPromotionReceiptPort;
-use molten_world_promotion::dispatch_world_reservation;
-use molten_world_promotion::promote_world;
 
 use super::*;
 
@@ -51,8 +34,9 @@ fn promotion_request() -> WorldPromotionRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
         branch_id: WorldBranchId::new("release").expect("branch"),
         branch_class: WorldBranchClass::Candidate,
-        expected_head: WorldCommitRef::new(reference("active")).expect("active commit"),
-        candidate_head: WorldCommitRef::new(reference("candidate")).expect("candidate commit"),
+        expected_head: molten_core::world_commit::WorldCommitRef::new(reference("active")).expect("active commit"),
+        candidate_head: molten_core::world_commit::WorldCommitRef::new(reference("candidate"))
+            .expect("candidate commit"),
         expected_generation: CURRENT_GENERATION,
         policy_ref: policy_ref.clone(),
         authority: WorldPromotionAuthorityObservation {
@@ -71,8 +55,8 @@ fn promotion_request() -> WorldPromotionRequest {
     }
 }
 
-fn seed_head(storage: &Scope, request: &WorldPromotionRequest) {
-    let mut head_store = LocalWorldHeadStore::open(storage).expect("head store");
+fn seed_head(storage: &molten_node_host::node_state::Scope, request: &WorldPromotionRequest) {
+    let mut head_store = molten_world_head::LocalWorldHeadStore::open(storage).expect("head store");
     let state = WorldHeadState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
@@ -90,19 +74,21 @@ fn seed_head(storage: &Scope, request: &WorldPromotionRequest) {
         currentness: WorldHeadCurrentnessClass::RelativeToObservedStore,
     };
     let statement_ref = WorldHeadStatementRef::new(reference("seed-statement")).expect("statement ref");
-    let receipt = canonical_world_head_transition_receipt(&WorldHeadTransitionReceiptInput {
-        decision: "admitted",
-        plan: Some(&plan),
-        claim_ref: &claim_ref,
-        statement_ref: &statement_ref,
-        authentication_decision_ref: &reference("seed-authentication"),
-        authority_ref: &reference("seed-authority"),
-        issue_codes: &[],
-    })
+    let receipt = molten_world_head::canonical_world_head_transition_receipt(
+        &molten_world_head::WorldHeadTransitionReceiptInput {
+            decision: "admitted",
+            plan: Some(&plan),
+            claim_ref: &claim_ref,
+            statement_ref: &statement_ref,
+            authentication_decision_ref: &reference("seed-authentication"),
+            authority_ref: &reference("seed-authority"),
+            issue_codes: &[],
+        },
+    )
     .expect("seed receipt");
     let outcome = head_store
         .apply_transition(&plan, &receipt, |_observed| {
-            Ok(WorldHeadFreshAdmission {
+            Ok(molten_world_head::WorldHeadFreshAdmission {
                 authentication_passed: true,
                 authority: WorldHeadAuthorityObservation {
                     authority_ref: WorldHeadAuthorityRef::new(reference("seed-authority")).expect("authority ref"),
@@ -113,7 +99,7 @@ fn seed_head(storage: &Scope, request: &WorldPromotionRequest) {
             })
         })
         .expect("seed head");
-    assert_eq!(outcome, WorldHeadMutationOutcome::Applied);
+    assert_eq!(outcome, molten_world_head::WorldHeadMutationOutcome::Applied);
 }
 
 fn expected_initial_attempt(reservation: &WorldReleaseReservation) -> WorldReleaseAttemptRef {
@@ -129,7 +115,10 @@ fn expected_initial_attempt(reservation: &WorldReleaseReservation) -> WorldRelea
 struct AdmittedCurrent;
 
 impl WorldPromotionCurrentPort for AdmittedCurrent {
-    fn observe_transaction(&mut self, plan: &WorldPromotionPlan) -> Result<WorldPromotionTransactionFacts> {
+    fn observe_transaction(
+        &mut self,
+        plan: &WorldPromotionPlan,
+    ) -> molten_node_host::error::Result<WorldPromotionTransactionFacts> {
         Ok(WorldPromotionTransactionFacts {
             grant: WorldPromotionGrant {
                 branch_id: plan.before.branch_id.clone(),
@@ -161,7 +150,7 @@ impl WorldEffectAdmissionPort for AdmittedDispatch {
         &mut self,
         _plan: &WorldPromotionPlan,
         _reservation: &WorldReleaseReservation,
-    ) -> Result<WorldDispatchFacts> {
+    ) -> molten_node_host::error::Result<WorldDispatchFacts> {
         Ok(WorldDispatchFacts {
             observed_generation: CURRENT_GENERATION + 1,
             authority_admitted: true,
@@ -176,7 +165,7 @@ impl WorldEffectAdmissionPort for AdmittedDispatch {
 struct FixedDispatcher(WorldAttemptObservation);
 
 impl WorldEffectDispatcherPort for FixedDispatcher {
-    fn dispatch(&mut self, _plan: &WorldDispatchPlan) -> Result<WorldAttemptObservation> {
+    fn dispatch(&mut self, _plan: &WorldDispatchPlan) -> molten_node_host::error::Result<WorldAttemptObservation> {
         Ok(self.0.clone())
     }
 }
@@ -184,7 +173,10 @@ impl WorldEffectDispatcherPort for FixedDispatcher {
 struct NoopReceipts;
 
 impl WorldPromotionReceiptPort for NoopReceipts {
-    fn publish_promotion_receipt(&mut self, _receipt: &CanonicalWorldPromotionRecord) -> Result<()> {
+    fn publish_promotion_receipt(
+        &mut self,
+        _receipt: &molten_world_promotion::CanonicalWorldPromotionRecord,
+    ) -> molten_node_host::error::Result<()> {
         Ok(())
     }
 }
@@ -195,15 +187,16 @@ impl WorldPromotionReceiptPort for NoopReceipts {
 fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     let request = promotion_request();
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
-    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
+    let root =
+        molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
     root.create_layout().expect("state layout");
-    let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     seed_head(&storage, &request);
-    let mut store = LocalWorldPromotionStore::open(&storage).expect("promotion store");
+    let mut store = molten_world_promotion::LocalWorldPromotionStore::open(&storage).expect("promotion store");
 
     let mut current = AdmittedCurrent;
     let mut promotion_receipts = NoopReceipts;
-    let promoted = promote_world(&request, WorldPromotionPorts {
+    let promoted = molten_world_promotion::promote_world(&request, molten_world_promotion::WorldPromotionPorts {
         current: &mut current,
         transaction: &mut store,
         receipts: &mut promotion_receipts,
@@ -216,14 +209,18 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     let mut admission = AdmittedDispatch;
     let mut dispatcher = FixedDispatcher(WorldAttemptObservation::Succeeded(observation_ref.clone()));
     let mut dispatch_receipts = NoopReceipts;
-    let dispatched =
-        dispatch_world_reservation(&promoted.plan, &reservation.reservation_ref, &attempt_ref, WorldDispatchPorts {
+    let dispatched = molten_world_promotion::dispatch_world_reservation(
+        &promoted.plan,
+        &reservation.reservation_ref,
+        &attempt_ref,
+        molten_world_promotion::WorldDispatchPorts {
             transaction: &mut store,
             admission: &mut admission,
             dispatcher: &mut dispatcher,
             receipts: &mut dispatch_receipts,
-        })
-        .expect("dispatch");
+        },
+    )
+    .expect("dispatch");
     let acknowledged =
         acknowledge_attempt(dispatched.attempt.as_ref().expect("attempt")).expect("acknowledged attempt");
 
@@ -232,8 +229,10 @@ fn effect_log_parity_binds_acknowledged_observation_to_follow_up_commit() {
     let follow_up = plan_world_promotion_observation_commit(&WorldPromotionObservationCommitRequest {
         reservation,
         attempt: acknowledged,
-        successor_commit: WorldCommitRef::new(reference("observation-successor")).expect("successor"),
-        logical_profile_ref: SnapshotProfileRef::new(reference("logical-world-profile")).expect("profile"),
+        successor_commit: molten_core::world_commit::WorldCommitRef::new(reference("observation-successor"))
+            .expect("successor"),
+        logical_profile_ref: molten_core::world_commit::SnapshotProfileRef::new(reference("logical-world-profile"))
+            .expect("profile"),
         observation_schema_ref: reference("world-release-observation-schema"),
         observation_byte_length: OBSERVATION_BYTES,
     })

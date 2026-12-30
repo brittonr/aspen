@@ -1,35 +1,28 @@
 //! Cross-ISA actor mobility snapshot capture and fail-closed restore for [`WasmtimeEffectHost`].
 
-use super::CanonicalGlobalEntry;
-use super::CanonicalGlobalValue;
-use super::PORTABLE_SNAPSHOT_SCHEMA_V1;
-use super::PortableActorSnapshotV1;
-use super::PortableArch;
-use super::WasmtimeEffectHost;
-use super::WasmtimeHostError;
-use super::WasmtimeHostLimits;
 use crate::guest_sdk::EffectBackend;
-use crate::guest_sdk::EffectCapability;
 
 /// Explicit snapshot restoration specification for [`WasmtimeEffectHost::restore_from_snapshot`].
 #[derive(Clone, Copy, Debug)]
 pub struct RestoreSpec<'a> {
-    pub target_arch: PortableArch,
+    pub target_arch: super::PortableArch,
     pub wasm_bytes: &'a [u8],
-    pub snapshot: &'a PortableActorSnapshotV1,
-    pub allowed_capabilities: &'a [EffectCapability],
-    pub limits: WasmtimeHostLimits,
+    pub snapshot: &'a super::PortableActorSnapshotV1,
+    pub allowed_capabilities: &'a [crate::guest_sdk::EffectCapability],
+    pub limits: super::WasmtimeHostLimits,
 }
 
-impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
+impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
     /// Captures an architecture-neutral [`PortableActorSnapshotV1`] sealed with BLAKE3 digests.
-    pub fn snapshot(&mut self) -> Result<PortableActorSnapshotV1, WasmtimeHostError> {
-        let memory =
-            self.instance.get_memory(&mut self.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+    pub fn snapshot(&mut self) -> Result<super::PortableActorSnapshotV1, super::WasmtimeHostError> {
+        let memory = self
+            .instance
+            .get_memory(&mut self.store, "memory")
+            .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         let pages = u32::try_from(memory.size(&self.store))
-            .map_err(|_| WasmtimeHostError::InvalidSnapshot("linear memory pages exceed u32".into()))?;
+            .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("linear memory pages exceed u32".into()))?;
         if pages == 0 || pages > self.limits.max_memory_pages {
-            return Err(WasmtimeHostError::MemoryPagesExceeded {
+            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: pages,
                 limit: self.limits.max_memory_pages,
             });
@@ -47,8 +40,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             if let Some(global) = self.instance.get_global(&mut self.store, &name) {
                 let is_mutable = matches!(global.ty(&self.store).mutability(), wasmtime::Mutability::Var);
                 let raw_val = global.get(&mut self.store);
-                let value = CanonicalGlobalValue::from_wasmtime_val(raw_val)?;
-                globals_canonical.push(CanonicalGlobalEntry {
+                let value = super::CanonicalGlobalValue::from_wasmtime_val(raw_val)?;
+                globals_canonical.push(super::CanonicalGlobalEntry {
                     name,
                     mutable: is_mutable,
                     value,
@@ -57,8 +50,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         }
         globals_canonical.sort_by(|a, b| a.name.cmp(&b.name));
 
-        let mut snapshot = PortableActorSnapshotV1 {
-            schema: PORTABLE_SNAPSHOT_SCHEMA_V1.to_string(),
+        let mut snapshot = super::PortableActorSnapshotV1 {
+            schema: super::PORTABLE_SNAPSHOT_SCHEMA_V1.to_string(),
             actor_id: self.actor_id.clone(),
             source_arch: self.host_arch,
             module_blake3: self.module_blake3.clone(),
@@ -77,7 +70,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
 
     /// Verifies `snapshot` fail-closed and restores it into a brand-new Wasmtime 49
     /// [`wasmtime::Engine`] and [`wasmtime::Store`] tagged with `target_arch`.
-    pub fn restore_from_snapshot(spec: RestoreSpec<'_>, backend: B) -> Result<Self, WasmtimeHostError> {
+    pub fn restore_from_snapshot(spec: RestoreSpec<'_>, backend: B) -> Result<Self, super::WasmtimeHostError> {
         let RestoreSpec {
             target_arch,
             wasm_bytes,
@@ -99,12 +92,14 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             },
             backend,
         )?;
-        let memory =
-            host.instance.get_memory(&mut host.store, "memory").ok_or(WasmtimeHostError::MissingMemoryExport)?;
+        let memory = host
+            .instance
+            .get_memory(&mut host.store, "memory")
+            .ok_or(super::WasmtimeHostError::MissingMemoryExport)?;
         let current_pages = u32::try_from(memory.size(&host.store))
-            .map_err(|_| WasmtimeHostError::InvalidSnapshot("instance pages exceed u32".into()))?;
+            .map_err(|_| super::WasmtimeHostError::InvalidSnapshot("instance pages exceed u32".into()))?;
         if current_pages > snapshot.linear_memory_pages {
-            return Err(WasmtimeHostError::MemorySizeMismatch {
+            return Err(super::WasmtimeHostError::MemorySizeMismatch {
                 instance_pages: current_pages,
                 snapshot_pages: snapshot.linear_memory_pages,
             });
@@ -113,11 +108,11 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             let delta = u64::from(snapshot.linear_memory_pages - current_pages);
             memory
                 .grow(&mut host.store, delta)
-                .map_err(|e| WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
+                .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
         }
         let target_mem = memory.data_mut(&mut host.store);
         if target_mem.len() != snapshot.linear_memory.len() {
-            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
                 "restored linear memory size {} != snapshot size {}",
                 target_mem.len(),
                 snapshot.linear_memory.len()
@@ -128,7 +123,7 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         let exported_global_count =
             host.module.exports().filter(|exp| matches!(exp.ty(), wasmtime::ExternType::Global(_))).count();
         if snapshot.globals_canonical.len() != exported_global_count {
-            return Err(WasmtimeHostError::GlobalRestoreFailed {
+            return Err(super::WasmtimeHostError::GlobalRestoreFailed {
                 name: "<exported-globals>".into(),
                 detail: format!(
                     "snapshot global count {} != module exported global count {exported_global_count}",
@@ -139,29 +134,29 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
 
         for entry in &snapshot.globals_canonical {
             let Some(global) = host.instance.get_global(&mut host.store, &entry.name) else {
-                return Err(WasmtimeHostError::GlobalRestoreFailed {
+                return Err(super::WasmtimeHostError::GlobalRestoreFailed {
                     name: entry.name.clone(),
                     detail: "missing exported global in target module".into(),
                 });
             };
             let is_target_mutable = matches!(global.ty(&host.store).mutability(), wasmtime::Mutability::Var);
             if is_target_mutable != entry.mutable {
-                return Err(WasmtimeHostError::GlobalRestoreFailed {
+                return Err(super::WasmtimeHostError::GlobalRestoreFailed {
                     name: entry.name.clone(),
                     detail: "mutability mismatch between snapshot and target module".into(),
                 });
             }
             if entry.mutable {
                 global.set(&mut host.store, entry.value.to_wasmtime_val()).map_err(|e| {
-                    WasmtimeHostError::GlobalRestoreFailed {
+                    super::WasmtimeHostError::GlobalRestoreFailed {
                         name: entry.name.clone(),
                         detail: e.to_string(),
                     }
                 })?;
             } else {
-                let current_val = CanonicalGlobalValue::from_wasmtime_val(global.get(&mut host.store))?;
+                let current_val = super::CanonicalGlobalValue::from_wasmtime_val(global.get(&mut host.store))?;
                 if current_val != entry.value {
-                    return Err(WasmtimeHostError::GlobalRestoreFailed {
+                    return Err(super::WasmtimeHostError::GlobalRestoreFailed {
                         name: entry.name.clone(),
                         detail: "immutable global value mismatch".into(),
                     });

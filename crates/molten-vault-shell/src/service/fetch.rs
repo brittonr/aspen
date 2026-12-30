@@ -2,11 +2,7 @@
 
 use base64::Engine;
 
-use super::VaultAuthorityService;
-use super::wire::FetchSecretBody;
-use super::wire::reconcile_measured_uki;
-
-impl VaultAuthorityService {
+impl super::VaultAuthorityService {
     /// Handle `POST /v1/secrets/fetch` (HTTP) and direct-LAN Iroh ALPN `/onix/secrets/1`.
     #[must_use]
     pub fn handle_fetch(&self, body: &[u8], verified_machine: Option<&str>, now_ms: u64) -> crate::VaultResponse {
@@ -23,7 +19,7 @@ impl VaultAuthorityService {
         header_measured_uki: Option<&str>,
         now_ms: u64,
     ) -> crate::VaultResponse {
-        let parsed: FetchSecretBody = match serde_json::from_slice(body) {
+        let parsed: super::wire::FetchSecretBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
                 return crate::VaultResponse::error(
@@ -60,22 +56,23 @@ impl VaultAuthorityService {
             }
         };
 
-        let effective_uki = match reconcile_measured_uki(header_measured_uki, parsed.measured_uki_blake3.as_deref()) {
-            Ok(measured) => measured,
-            Err(()) => {
-                let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
-                    machine: String::from(effective_machine),
-                };
-                self.store.record_uki_attestation_denial(
-                    Some(id),
-                    effective_machine,
-                    Some(parsed.unit.as_str()),
-                    denial.reason_code(),
-                    now_ms,
-                );
-                return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
-            }
-        };
+        let effective_uki =
+            match super::wire::reconcile_measured_uki(header_measured_uki, parsed.measured_uki_blake3.as_deref()) {
+                Ok(measured) => measured,
+                Err(()) => {
+                    let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
+                        machine: String::from(effective_machine),
+                    };
+                    self.store.record_uki_attestation_denial(
+                        Some(id),
+                        effective_machine,
+                        Some(parsed.unit.as_str()),
+                        denial.reason_code(),
+                        now_ms,
+                    );
+                    return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
+                }
+            };
 
         if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
             self.store.record_uki_attestation_denial(

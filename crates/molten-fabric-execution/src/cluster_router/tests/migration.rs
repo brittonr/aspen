@@ -1,9 +1,6 @@
 //! Portable snapshot and cross-ISA live migration tests.
 
-use super::super::digest::blake3_ref;
 use super::super::*;
-use super::AccumulatorHandler;
-use super::exec_req;
 
 fn make_portable_snapshot(
     actor_id: &str,
@@ -50,15 +47,15 @@ fn cross_isa_portable_migration_fences_epochs_preserves_idempotency_and_emits_re
     assert_eq!(router.node_arch("aspen1"), Some(NodeArch::X86_64Linux));
     assert_eq!(router.node_arch("britton-mac-pro"), Some(NodeArch::Aarch64Linux));
 
-    let module_ref = blake3_ref(b"canonical-wasm-actor-module-v1");
+    let module_ref = super::super::digest::blake3_ref(b"canonical-wasm-actor-module-v1");
     let lease1 = router.place_actor("actor-wasm", "aspen1", 10u64.to_le_bytes().to_vec(), 0).unwrap();
     assert_eq!(lease1.placement_epoch, 1);
     router.pin_actor_module("actor-wasm", &module_ref).unwrap();
 
-    let mut handler = AccumulatorHandler::default();
+    let mut handler = super::AccumulatorHandler::default();
     let p5 = 5u64.to_le_bytes();
     let r1 = router
-        .execute_on_node(&exec_req("actor-wasm", "aspen1", 1, "cmd-x86-1", &p5, 1), &mut handler)
+        .execute_on_node(&super::exec_req("actor-wasm", "aspen1", 1, "cmd-x86-1", &p5, 1), &mut handler)
         .unwrap();
     assert_eq!(r1.seq, 1);
     assert_eq!(handler.side_effects, vec!["cmd-x86-1"]);
@@ -85,7 +82,7 @@ fn cross_isa_portable_migration_fences_epochs_preserves_idempotency_and_emits_re
 
     // Stale x86_64 owner at epoch 1 is fenced out fail-closed.
     let p2 = 2u64.to_le_bytes();
-    let stale = router.execute_on_node(&exec_req("actor-wasm", "aspen1", 1, "cmd-stale", &p2, 3), &mut handler);
+    let stale = router.execute_on_node(&super::exec_req("actor-wasm", "aspen1", 1, "cmd-stale", &p2, 3), &mut handler);
     assert!(matches!(
         stale,
         Err(ClusterRouterError::StalePlacementEpoch {
@@ -97,11 +94,14 @@ fn cross_isa_portable_migration_fences_epochs_preserves_idempotency_and_emits_re
 
     // Retrying BOTH cmd-x86-1 and snapshot-carried cmd-wasm-internal on aarch64 deduplicates!
     let dup_x86 = router
-        .execute_on_node(&exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-x86-1", &p5, 3), &mut handler)
+        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-x86-1", &p5, 3), &mut handler)
         .unwrap();
     assert!(dup_x86.deduplicated);
     let dup_internal = router
-        .execute_on_node(&exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-wasm-internal", &p5, 3), &mut handler)
+        .execute_on_node(
+            &super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-wasm-internal", &p5, 3),
+            &mut handler,
+        )
         .unwrap();
     assert!(dup_internal.deduplicated);
     assert_eq!(handler.side_effects, vec!["cmd-x86-1"]);
@@ -109,7 +109,7 @@ fn cross_isa_portable_migration_fences_epochs_preserves_idempotency_and_emits_re
     // Execute new command on aarch64-linux at epoch 2.
     let p7 = 7u64.to_le_bytes();
     let r2 = router
-        .execute_on_node(&exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-arm-2", &p7, 4), &mut handler)
+        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-arm-2", &p7, 4), &mut handler)
         .unwrap();
     assert_eq!(r2.seq, 2);
     assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
@@ -131,7 +131,7 @@ fn cross_isa_portable_migration_fences_epochs_preserves_idempotency_and_emits_re
 
     // Retrying cmd-arm-2 on aspen2 deduplicates cleanly with zero duplicate side effects.
     let dup_arm = router
-        .execute_on_node(&exec_req("actor-wasm", "aspen2", 3, "cmd-arm-2", &p7, 6), &mut handler)
+        .execute_on_node(&super::exec_req("actor-wasm", "aspen2", 3, "cmd-arm-2", &p7, 6), &mut handler)
         .unwrap();
     assert!(dup_arm.deduplicated);
     assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
@@ -143,14 +143,16 @@ fn cross_isa_portable_migration_rejects_tampering_module_mismatch_stale_and_quar
     router.register_node_with_arch("aspen1", NodeArch::X86_64Linux);
     router.register_node_with_arch("britton-mac-pro", NodeArch::Aarch64Linux);
 
-    let module_ref = blake3_ref(b"module-alpha");
-    let wrong_module_ref = blake3_ref(b"module-beta");
+    let module_ref = super::super::digest::blake3_ref(b"module-alpha");
+    let wrong_module_ref = super::super::digest::blake3_ref(b"module-beta");
     router.place_actor("actor-sec", "aspen1", 0u64.to_le_bytes().to_vec(), 0).unwrap();
     router.pin_actor_module("actor-sec", &module_ref).unwrap();
 
-    let mut handler = AccumulatorHandler::default();
+    let mut handler = super::AccumulatorHandler::default();
     let p1 = 1u64.to_le_bytes();
-    router.execute_on_node(&exec_req("actor-sec", "aspen1", 1, "c1", &p1, 1), &mut handler).unwrap();
+    router
+        .execute_on_node(&super::exec_req("actor-sec", "aspen1", 1, "c1", &p1, 1), &mut handler)
+        .unwrap();
 
     // 1. Tampered linear memory fails closed.
     let mut bad_mem = make_portable_snapshot("actor-sec", NodeArch::X86_64Linux, &module_ref, 1, &["c1"], 1);
@@ -193,12 +195,12 @@ fn cross_isa_portable_migration_rejects_tampering_module_mismatch_stale_and_quar
     ));
 
     // 6. Quarantined actor cannot migrate fail-closed.
-    let mut trap_h = AccumulatorHandler {
+    let mut trap_h = super::AccumulatorHandler {
         inject_trap_on: Some("boom".into()),
         ..Default::default()
     };
     assert!(matches!(
-        router.execute_on_node(&exec_req("actor-sec", "aspen1", 1, "boom", &p1, 2), &mut trap_h),
+        router.execute_on_node(&super::exec_req("actor-sec", "aspen1", 1, "boom", &p1, 2), &mut trap_h),
         Err(ClusterRouterError::Quarantined(_))
     ));
     assert!(matches!(
@@ -225,13 +227,15 @@ fn b4_migrate_actor_portable_followed_by_failover_succeeds_without_false_replay_
     router.register_node_with_arch("britton-mac-pro", NodeArch::Aarch64Linux);
     router.register_node_with_arch("aspen2", NodeArch::X86_64Linux);
 
-    let module_ref = blake3_ref(b"module-b4");
+    let module_ref = super::super::digest::blake3_ref(b"module-b4");
     router.place_actor("actor-b4", "aspen1", 10u64.to_le_bytes().to_vec(), 0).unwrap();
     router.pin_actor_module("actor-b4", &module_ref).unwrap();
 
-    let mut handler = AccumulatorHandler::default();
+    let mut handler = super::AccumulatorHandler::default();
     let p5 = 5u64.to_le_bytes();
-    router.execute_on_node(&exec_req("actor-b4", "aspen1", 1, "cmd-1", &p5, 1), &mut handler).unwrap();
+    router
+        .execute_on_node(&super::exec_req("actor-b4", "aspen1", 1, "cmd-1", &p5, 1), &mut handler)
+        .unwrap();
 
     // Cross-ISA live migrate aspen1 (x86_64-linux) -> britton-mac-pro (aarch64-linux).
     let snap = make_portable_snapshot("actor-b4", NodeArch::X86_64Linux, &module_ref, 1, &["cmd-1"], 15);
@@ -241,7 +245,7 @@ fn b4_migrate_actor_portable_followed_by_failover_succeeds_without_false_replay_
     // Immediately crash britton-mac-pro and fail over to aspen2 after lease expiry.
     // ActorSnapshot::state_ref MUST match ActorSnapshot::state_bytes (no false ReplayDivergence!).
     router.set_node_state("britton-mac-pro", ClusterNodeState::Crashed).unwrap();
-    let mut replay_handler = AccumulatorHandler::default();
+    let mut replay_handler = super::AccumulatorHandler::default();
     let failover = router.failover_actor("actor-b4", "aspen2", 12, &mut replay_handler).unwrap();
     assert_eq!(failover.previous_owner, "britton-mac-pro");
     assert_eq!(failover.new_owner, "aspen2");

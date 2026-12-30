@@ -1,7 +1,5 @@
 //! Authenticated, fence-bounded lease-bound convergent retraction transitions (`#![no_std]`).
 
-use alloc::collections::BTreeSet;
-
 use super::machine::*;
 use super::namespace::*;
 use super::receipts::*;
@@ -235,7 +233,7 @@ impl ContinuityDataspaceReplica {
         now_tick: u64,
     ) -> Result<Vec<ContinuityRetractionOutcome>, ContinuityDataspaceError> {
         self.advance_tick(now_tick)?;
-        let expired_sessions: BTreeSet<SessionKey> = self
+        let expired_sessions: alloc::collections::BTreeSet<SessionKey> = self
             .federated
             .assertions()
             .values()

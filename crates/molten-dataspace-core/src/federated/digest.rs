@@ -3,8 +3,6 @@
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
 use molten_preserves_core::build::*;
-use molten_preserves_core::identity::domain_ref;
-use molten_preserves_core::model::PackedValue;
 
 use super::faults::*;
 use super::machine::*;
@@ -35,7 +33,7 @@ pub struct AntiEntropyDigest {
 
 impl AntiEntropyDigest {
     /// Canonical packed Preserves value for deterministic signing and content-addressing.
-    pub fn to_packed(&self) -> PackedValue {
+    pub fn to_packed(&self) -> molten_preserves_core::model::PackedValue {
         record(ANTI_ENTROPY_DIGEST_LABEL, vec![
             string(&self.origin_node),
             u64_value(self.logical_tick),
@@ -96,7 +94,7 @@ pub fn compute_digest_mac(shared_secret: &[u8], signer_key_id: &str, payload: &[
     material.extend_from_slice(&(signer_key_id.len() as u64).to_le_bytes());
     material.extend_from_slice(signer_key_id.as_bytes());
     material.extend_from_slice(payload);
-    domain_ref(DIGEST_MAC_DOMAIN, &material).into_string().into_bytes()
+    molten_preserves_core::identity::domain_ref(DIGEST_MAC_DOMAIN, &material).into_string().into_bytes()
 }
 
 /// Summary of applying a range delta during anti-entropy catch-up.
@@ -205,7 +203,7 @@ impl FederatedDataspaceState {
             }
             bytes.extend_from_slice(&tombstone.revocation_epoch.to_le_bytes());
         }
-        domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
+        molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
     }
 
     fn fences_fingerprint(&self) -> String {
@@ -230,6 +228,6 @@ impl FederatedDataspaceState {
             bytes.extend_from_slice(&fence.fenced_through_generation.unwrap_or(0).to_le_bytes());
             bytes.push(u8::from(fence.fenced_through_generation.is_some()));
         }
-        domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string()
+        molten_preserves_core::identity::domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string()
     }
 }

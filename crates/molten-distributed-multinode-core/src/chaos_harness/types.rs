@@ -1,7 +1,5 @@
 //! Public PRNG, repro-token, topology, configuration, and report types for [`super`].
 
-use super::error::ChaosHarnessError;
-
 /// Canonical prefix for deterministic chaos reproduction tokens.
 pub const CHAOS_REPRO_PREFIX: &str = "aspen-chaos-v1:seed=";
 /// Default lease duration in simulated logical ticks.
@@ -50,14 +48,14 @@ pub fn format_repro_token(seed: u64) -> String {
 }
 
 /// Parses a strict `aspen-chaos-v1:seed=<16-hex>` token back into its `u64` seed.
-pub fn parse_repro_token(token: &str) -> Result<u64, ChaosHarnessError> {
+pub fn parse_repro_token(token: &str) -> Result<u64, super::error::ChaosHarnessError> {
     let Some(hex) = token.strip_prefix(CHAOS_REPRO_PREFIX) else {
-        return Err(ChaosHarnessError::InvalidReproToken(token.to_string()));
+        return Err(super::error::ChaosHarnessError::InvalidReproToken(token.to_string()));
     };
     if hex.len() != 16 || !hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
-        return Err(ChaosHarnessError::InvalidReproToken(token.to_string()));
+        return Err(super::error::ChaosHarnessError::InvalidReproToken(token.to_string()));
     }
-    u64::from_str_radix(hex, 16).map_err(|_| ChaosHarnessError::InvalidReproToken(token.to_string()))
+    u64::from_str_radix(hex, 16).map_err(|_| super::error::ChaosHarnessError::InvalidReproToken(token.to_string()))
 }
 
 /// Supported cluster topologies for multi-node chaos qualification.

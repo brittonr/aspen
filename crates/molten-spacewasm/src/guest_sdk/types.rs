@@ -1,12 +1,6 @@
 //! Schema constants, capability definitions, budgets, audit receipts, errors, and backend port
 //! trait for the SpaceWasm typed effect surface.
 
-use std::fmt;
-
-use super::envelope::EffectRequest;
-use super::envelope::EffectResponse;
-use crate::continuation;
-
 /// Canonical profile identifier for the typed WIT effect surface.
 pub const EFFECT_PROFILE_ID: &str = "molten.wasm.component.effects.v1";
 /// Canonical schema identifier for typed WIT effect requests.
@@ -74,8 +68,8 @@ impl EffectCapability {
     }
 }
 
-impl fmt::Display for EffectCapability {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for EffectCapability {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }
 }
@@ -201,24 +195,24 @@ pub enum EffectDispatchError {
 
 impl EffectDispatchError {
     /// Maps typed effect failures into SpaceWasm's canonical [`continuation::Failure`] classes.
-    pub fn into_spacewasm_failure(self) -> continuation::Failure {
+    pub fn into_spacewasm_failure(self) -> crate::continuation::Failure {
         match self {
             Self::UndeclaredEffect { effect_id } => {
-                continuation::Failure::Denied(format!("undeclared-effect:{effect_id}"))
+                crate::continuation::Failure::Denied(format!("undeclared-effect:{effect_id}"))
             }
             Self::CapabilityDenied { capability, .. } => {
-                continuation::Failure::Denied(format!("capability-denied:{}", capability.as_str()))
+                crate::continuation::Failure::Denied(format!("capability-denied:{}", capability.as_str()))
             }
-            Self::PayloadLimitExceeded { .. } | Self::MemoryExceeded { .. } => continuation::Failure::Memory,
-            Self::EffectCountExceeded { .. } => continuation::Failure::Denied("effect-count-exceeded".into()),
-            Self::FuelExhausted { .. } => continuation::Failure::TotalFuel,
-            Self::Codec(msg) => continuation::Failure::Trap(format!("effect-codec:{msg}")),
-            Self::InvalidBudget => continuation::Failure::Proof("invalid-effect-budget".into()),
+            Self::PayloadLimitExceeded { .. } | Self::MemoryExceeded { .. } => crate::continuation::Failure::Memory,
+            Self::EffectCountExceeded { .. } => crate::continuation::Failure::Denied("effect-count-exceeded".into()),
+            Self::FuelExhausted { .. } => crate::continuation::Failure::TotalFuel,
+            Self::Codec(msg) => crate::continuation::Failure::Trap(format!("effect-codec:{msg}")),
+            Self::InvalidBudget => crate::continuation::Failure::Proof("invalid-effect-budget".into()),
             Self::BackendFailure { effect_id, detail } => {
-                continuation::Failure::Harness(format!("effect-backend:{effect_id}:{detail}"))
+                crate::continuation::Failure::Harness(format!("effect-backend:{effect_id}:{detail}"))
             }
             Self::UnexpectedResponse { expected } => {
-                continuation::Failure::Trap(format!("unexpected-response:{expected}"))
+                crate::continuation::Failure::Trap(format!("unexpected-response:{expected}"))
             }
         }
     }
@@ -226,5 +220,9 @@ impl EffectDispatchError {
 
 /// Backend port executing authorized typed effects for SpaceWasm actors.
 pub trait EffectBackend {
-    fn execute_effect(&mut self, actor_id: &str, request: &EffectRequest) -> Result<EffectResponse, String>;
+    fn execute_effect(
+        &mut self,
+        actor_id: &str,
+        request: &super::envelope::EffectRequest,
+    ) -> Result<super::envelope::EffectResponse, String>;
 }

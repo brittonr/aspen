@@ -1,5 +1,3 @@
-use std::fmt;
-
 /// Fail-closed validation and decoding errors for [`super::MoltenTraceDerivationV1`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TraceDerivationError {
@@ -15,8 +13,8 @@ pub enum TraceDerivationError {
     InvalidPreservesEncoding { message: String },
 }
 
-impl fmt::Display for TraceDerivationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for TraceDerivationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedSchemaVersion { version } => {
                 write!(f, "unsupported commit derivation schema version: {version}")

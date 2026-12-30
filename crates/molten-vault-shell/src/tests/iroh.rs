@@ -1,7 +1,5 @@
 use base64::Engine;
 
-use super::decode_b64;
-
 #[tokio::test]
 async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -55,7 +53,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
         .await
         .expect("iroh fetch ok");
     assert_eq!(ok_resp["status"], 200);
-    assert_eq!(decode_b64(&ok_resp, "plaintext_b64"), secret_bytes);
+    assert_eq!(super::decode_b64(&ok_resp, "plaintext_b64"), secret_bytes);
 
     // 2. aspen3 tries to spoof machine="aspen2" -> 403 secret_machine_spoof!
     let spoof_resp = aspen3_client

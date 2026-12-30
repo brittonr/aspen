@@ -1,9 +1,3 @@
-use std::cell;
-use std::rc;
-
-use super::continuation;
-use super::host;
-
 #[derive(Clone, Debug)]
 pub struct Entry {
     pub name: String,
@@ -15,21 +9,21 @@ pub struct Entry {
 #[derive(Clone, Debug)]
 pub enum RecordedResponse {
     Returned { bytes: Vec<u8>, pause: bool },
-    Failed(continuation::Failure),
+    Failed(super::continuation::Failure),
 }
 
 /// Records actual admitted host responses, not a substitute for live authorization.
 pub struct Recording {
-    inner: rc::Rc<dyn host::HostPort>,
-    entries: cell::RefCell<Vec<Entry>>,
+    inner: std::rc::Rc<dyn super::host::HostPort>,
+    entries: std::cell::RefCell<Vec<Entry>>,
     maximum: u64,
 }
 
 impl Recording {
-    pub fn new(inner: rc::Rc<dyn host::HostPort>, maximum: u64) -> Self {
+    pub fn new(inner: std::rc::Rc<dyn super::host::HostPort>, maximum: u64) -> Self {
         Self {
             inner,
-            entries: cell::RefCell::new(Vec::new()),
+            entries: std::cell::RefCell::new(Vec::new()),
             maximum,
         }
     }
@@ -38,18 +32,20 @@ impl Recording {
     }
 }
 
-impl host::HostPort for Recording {
+impl super::host::HostPort for Recording {
     fn dispatch(
         &self,
-        binding: &continuation::Binding,
+        binding: &super::continuation::Binding,
         name: &str,
         bytes: &[u8],
-    ) -> Result<host::Reply, continuation::Failure> {
+    ) -> Result<super::host::Reply, super::continuation::Failure> {
         let mut entries = self.entries.borrow_mut();
         if crate::usize_to_u64(entries.len()) >= self.maximum {
-            return Err(continuation::Failure::Denied("effect-record-bound".into()));
+            return Err(super::continuation::Failure::Denied("effect-record-bound".into()));
         }
-        entries.try_reserve(1).map_err(|_| continuation::Failure::Allocation("effect-record".into()))?;
+        entries
+            .try_reserve(1)
+            .map_err(|_| super::continuation::Failure::Allocation("effect-record".into()))?;
         let request = bytes.to_vec();
         let authority = binding.authority.clone();
         let result = self.inner.dispatch(binding, name, bytes);
@@ -73,14 +69,14 @@ impl host::HostPort for Recording {
 /// No live effect port exists in this type. Order and complete consumption are mandatory.
 pub struct Replay {
     entries: Vec<Entry>,
-    next: cell::Cell<usize>,
+    next: std::cell::Cell<usize>,
 }
 
 impl Replay {
     pub fn new(entries: Vec<Entry>) -> Self {
         Self {
             entries,
-            next: cell::Cell::new(0),
+            next: std::cell::Cell::new(0),
         }
     }
     pub fn finish(&self) -> Result<(), String> {
@@ -93,23 +89,23 @@ impl Replay {
 }
 
 // r[impl molten.spacewasm_core.receipts]
-impl host::HostPort for Replay {
+impl super::host::HostPort for Replay {
     fn dispatch(
         &self,
-        binding: &continuation::Binding,
+        binding: &super::continuation::Binding,
         name: &str,
         bytes: &[u8],
-    ) -> Result<host::Reply, continuation::Failure> {
+    ) -> Result<super::host::Reply, super::continuation::Failure> {
         let entry = self
             .entries
             .get(self.next.get())
-            .ok_or_else(|| continuation::Failure::Denied("missing replay effect".into()))?;
+            .ok_or_else(|| super::continuation::Failure::Denied("missing replay effect".into()))?;
         if entry.name != name || entry.request != bytes || entry.authority != binding.authority {
-            return Err(continuation::Failure::Denied("reordered or cross-authority replay effect".into()));
+            return Err(super::continuation::Failure::Denied("reordered or cross-authority replay effect".into()));
         }
         self.next.set(self.next.get() + 1);
         match &entry.response {
-            RecordedResponse::Returned { bytes, pause } => Ok(host::Reply {
+            RecordedResponse::Returned { bytes, pause } => Ok(super::host::Reply {
                 bytes: bytes.clone(),
                 pause: *pause,
             }),
@@ -133,7 +129,7 @@ mod tests {
             },
             authority: "authority".into(),
         }]);
-        let binding = continuation::Binding {
+        let binding = super::super::continuation::Binding {
             actor: "actor".into(),
             generation: 1,
             artifact: "module".into(),
@@ -143,28 +139,20 @@ mod tests {
             resource: "resource".into(),
             effects: "effects".into(),
         };
-        assert!(host::HostPort::dispatch(&replay, &binding, "send", &[1]).is_err());
-        assert!(host::HostPort::dispatch(&replay, &binding, "assert", &[3]).is_err());
+        assert!(super::super::host::HostPort::dispatch(&replay, &binding, "send", &[1]).is_err());
+        assert!(super::super::host::HostPort::dispatch(&replay, &binding, "assert", &[3]).is_err());
         assert!(replay.finish().is_err());
     }
 }
 
 #[cfg(test)]
 mod uncertainreplay {
-    use std::rc;
-
-    use super::super::authority;
-    use super::super::continuation;
-    use super::super::fixture;
-    use super::super::fixtureauthority;
-    use super::super::fixtureeffects;
-    use super::super::host;
 
     #[test]
     fn signed_committed_uncertainty_is_recorded_and_replayed_without_live_effects() {
         let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
         let request = molten_preserves_shell::canonical_bytes(&molten_preserves_shell::string("assertion")).unwrap();
-        let binding = continuation::Binding {
+        let binding = super::super::continuation::Binding {
             actor: "fixture".into(),
             generation: 1,
             artifact: reference(b"module"),
@@ -174,23 +162,25 @@ mod uncertainreplay {
             resource: reference(b"resource"),
             effects: reference(b"effect-plan"),
         };
-        let source = rc::Rc::new(fixtureauthority::Authority::new(binding).unwrap());
-        let binding = continuation::CurrentAdmission::current(&*source).unwrap();
-        let effects = rc::Rc::new(fixtureeffects::Effects::new(fixture::Scenario::HostUncertain {
-            reason: "after-commit".into(),
-        }));
-        let live = rc::Rc::new(authority::AuthorizedHost {
+        let source = std::rc::Rc::new(super::super::fixtureauthority::Authority::new(binding).unwrap());
+        let binding = super::super::continuation::CurrentAdmission::current(&*source).unwrap();
+        let effects = std::rc::Rc::new(super::super::fixtureeffects::Effects::new(
+            super::super::fixture::Scenario::HostUncertain {
+                reason: "after-commit".into(),
+            },
+        ));
+        let live = std::rc::Rc::new(super::super::authority::AuthorizedHost {
             authority: source,
             effects,
         });
         let recording = super::Recording::new(live, 1);
-        assert!(matches!(host::HostPort::dispatch(&recording, &binding, "assert", &request),
-            Err(continuation::Failure::Uncertain(reason)) if reason == "after-commit"));
+        assert!(matches!(super::super::host::HostPort::dispatch(&recording, &binding, "assert", &request),
+            Err(super::super::continuation::Failure::Uncertain(reason)) if reason == "after-commit"));
         let replay = super::Replay::new(recording.entries());
-        assert!(matches!(host::HostPort::dispatch(&replay, &binding, "assert", &request),
-            Err(continuation::Failure::Uncertain(reason)) if reason == "after-commit"));
+        assert!(matches!(super::super::host::HostPort::dispatch(&replay, &binding, "assert", &request),
+            Err(super::super::continuation::Failure::Uncertain(reason)) if reason == "after-commit"));
         assert_eq!(replay.finish(), Ok(()));
-        assert!(matches!(host::HostPort::dispatch(&replay, &binding, "assert", &request),
-            Err(continuation::Failure::Denied(reason)) if reason == "missing replay effect"));
+        assert!(matches!(super::super::host::HostPort::dispatch(&replay, &binding, "assert", &request),
+            Err(super::super::continuation::Failure::Denied(reason)) if reason == "missing replay effect"));
     }
 }

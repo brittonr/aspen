@@ -1,9 +1,5 @@
 //! Canonical `#![no_std]` Preserves boundary receipts for Continuity retraction and denial events.
 
-use molten_preserves_core::build;
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::model::PackedValue;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -43,7 +39,7 @@ pub struct ContinuityRetractionReceipt {
     pub fenced_lease_epoch: u64,
     pub retracted_assertion_refs: Vec<String>,
     pub post_retraction_state_hash: String,
-    pub value: PackedValue,
+    pub value: molten_preserves_core::model::PackedValue,
 }
 
 /// Canonical Preserves denial receipt emitted for cross-namespace, undeclared-schema,
@@ -55,7 +51,7 @@ pub struct ContinuityDenialReceipt {
     pub origin_node: String,
     pub reason_code: &'static str,
     pub detail: String,
-    pub value: PackedValue,
+    pub value: molten_preserves_core::model::PackedValue,
 }
 
 pub(super) struct RetractionReceiptInput<'a> {
@@ -72,19 +68,22 @@ pub(super) struct RetractionReceiptInput<'a> {
 pub(super) fn build_retraction_receipt(mut input: RetractionReceiptInput<'_>) -> ContinuityRetractionReceipt {
     input.retracted_assertion_refs.sort();
     input.retracted_assertion_refs.dedup();
-    let retracted_values = input.retracted_assertion_refs.iter().map(build::string).collect();
-    let value = build::record("continuity-retraction-receipt-v1", vec![
-        build::string(CONTINUITY_RETRACTION_RECEIPT_SCHEMA),
-        field("namespace-id", build::string(input.namespace_id)),
-        field("origin-node", build::string(input.origin_node)),
-        field("owner-session", build::string(input.owner_session)),
-        field("trigger", build::string(input.trigger.as_str())),
-        field("fenced-generation", build::u64_value(input.fenced_generation)),
-        field("fenced-lease-epoch", build::u64_value(input.fenced_lease_epoch)),
-        field("retracted-assertion-refs", build::sequence(retracted_values)),
-        field("post-retraction-state-hash", build::string(&input.post_retraction_state_hash)),
+    let retracted_values = input.retracted_assertion_refs.iter().map(molten_preserves_core::build::string).collect();
+    let value = molten_preserves_core::build::record("continuity-retraction-receipt-v1", vec![
+        molten_preserves_core::build::string(CONTINUITY_RETRACTION_RECEIPT_SCHEMA),
+        field("namespace-id", molten_preserves_core::build::string(input.namespace_id)),
+        field("origin-node", molten_preserves_core::build::string(input.origin_node)),
+        field("owner-session", molten_preserves_core::build::string(input.owner_session)),
+        field("trigger", molten_preserves_core::build::string(input.trigger.as_str())),
+        field("fenced-generation", molten_preserves_core::build::u64_value(input.fenced_generation)),
+        field("fenced-lease-epoch", molten_preserves_core::build::u64_value(input.fenced_lease_epoch)),
+        field("retracted-assertion-refs", molten_preserves_core::build::sequence(retracted_values)),
+        field(
+            "post-retraction-state-hash",
+            molten_preserves_core::build::string(&input.post_retraction_state_hash),
+        ),
     ]);
-    let receipt_ref = ContentRef::of_value(&value).into_string();
+    let receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&value).into_string();
     ContinuityRetractionReceipt {
         receipt_ref,
         namespace_id: input.namespace_id.to_string(),
@@ -105,14 +104,14 @@ pub(super) fn build_denial_receipt(
     reason_code: &'static str,
     detail: String,
 ) -> ContinuityDenialReceipt {
-    let value = build::record("continuity-denial-receipt-v1", vec![
-        build::string(CONTINUITY_DENIAL_RECEIPT_SCHEMA),
-        field("namespace-id", build::string(namespace_id)),
-        field("origin-node", build::string(origin_node)),
-        field("reason", build::string(reason_code)),
-        field("detail", build::string(&detail)),
+    let value = molten_preserves_core::build::record("continuity-denial-receipt-v1", vec![
+        molten_preserves_core::build::string(CONTINUITY_DENIAL_RECEIPT_SCHEMA),
+        field("namespace-id", molten_preserves_core::build::string(namespace_id)),
+        field("origin-node", molten_preserves_core::build::string(origin_node)),
+        field("reason", molten_preserves_core::build::string(reason_code)),
+        field("detail", molten_preserves_core::build::string(&detail)),
     ]);
-    let receipt_ref = ContentRef::of_value(&value).into_string();
+    let receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&value).into_string();
     ContinuityDenialReceipt {
         receipt_ref,
         namespace_id: namespace_id.to_string(),
@@ -123,6 +122,9 @@ pub(super) fn build_denial_receipt(
     }
 }
 
-fn field(label: &'static str, value: PackedValue) -> PackedValue {
-    build::record(label, vec![value])
+fn field(
+    label: &'static str,
+    value: molten_preserves_core::model::PackedValue,
+) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(label, vec![value])
 }

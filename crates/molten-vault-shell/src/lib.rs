@@ -179,7 +179,8 @@ impl VaultPeerMap {
         path: &std::path::Path,
         allowed_roots: &[&str],
     ) -> core::result::Result<Self, String> {
-        let raw = persist::read_bounded_declarative_config_file_with_roots(path, MAX_PEER_MAP_BYTES, allowed_roots)?;
+        let raw =
+            persist::files::read_bounded_declarative_config_file_with_roots(path, MAX_PEER_MAP_BYTES, allowed_roots)?;
         Self::parse_json_bytes(path, &raw)
     }
 

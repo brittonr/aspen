@@ -7,12 +7,9 @@
 //! sibling facets untouched, and fences stale-generation frames from ever resurrecting state.
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
-use alloc::collections::BTreeSet;
-
 use super::faults::*;
 use super::machine::*;
 use super::model::*;
-use crate::journal::causality::RuntimeTurnCause;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -105,7 +102,7 @@ struct FacetRevocationCleanup {
 /// Deterministic outcome of an atomic per-facet cleanup turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacetCleanupReport {
-    pub turn_cause: RuntimeTurnCause,
+    pub turn_cause: crate::journal::causality::RuntimeTurnCause,
     pub origin_node: String,
     pub facet_id: String,
     pub reason: RetractionReason,
@@ -192,7 +189,7 @@ impl FederatedDataspaceState {
         self.observers.retain(|obs| !(obs.observer_node == origin_node && obs.facet_id == facet_id));
         let notifications = self.notify_disappeared(&removed, RetractionReason::PeerSessionDisconnected);
         Ok(FacetCleanupReport {
-            turn_cause: RuntimeTurnCause::Cleanup,
+            turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,
             facet_id,
             reason: RetractionReason::PeerSessionDisconnected,
@@ -245,7 +242,7 @@ impl FederatedDataspaceState {
         }
         let notifications = self.notify_disappeared(&removed, RetractionReason::LeaseExpired);
         Ok(FacetCleanupReport {
-            turn_cause: RuntimeTurnCause::Cleanup,
+            turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,
             facet_id,
             reason: RetractionReason::LeaseExpired,
@@ -270,7 +267,7 @@ impl FederatedDataspaceState {
         } = cleanup;
         check_token("origin_node", &origin_node)?;
         check_token("facet_id", &facet_id)?;
-        let before_keys: BTreeSet<FederatedAssertionKey> = self
+        let before_keys: alloc::collections::BTreeSet<FederatedAssertionKey> = self
             .assertions
             .keys()
             .filter(|k| k.origin_node == origin_node && k.facet_id == facet_id)
@@ -307,7 +304,7 @@ impl FederatedDataspaceState {
         let retracted_keys: Vec<FederatedAssertionKey> =
             before_keys.into_iter().filter(|k| !self.assertions.contains_key(k)).collect();
         Ok(FacetCleanupReport {
-            turn_cause: RuntimeTurnCause::Cleanup,
+            turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,
             facet_id,
             reason: RetractionReason::RevocationTombstone,

@@ -1,21 +1,18 @@
 //! Authorization, revocation, threshold custody, and break-glass security tests.
 
 use super::super::*;
-use super::test_acl;
-use super::test_envelope;
-use super::test_kek;
 
 #[test]
 fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
     let mut sm = VaultStateMachine::with_default_policy();
     let id = crate::identity::SecretId::parse("shared/api/token").expect("id");
-    let kek = test_kek(0x42);
+    let kek = super::test_kek(0x42);
     let cap_key = crate::tokens::CapabilityAuthorityKey::derive_from_kek(&kek);
 
     sm.apply_committed(1, 1, VaultLogCommand::PutSecret {
         id: id.clone(),
-        envelope: test_envelope(&id, 1, 0x22),
-        acl: test_acl(),
+        envelope: super::test_envelope(&id, 1, 0x22),
+        acl: super::test_acl(),
         actor: alloc::string::String::from("ops"),
         now_ms: 1_000,
     })
@@ -176,7 +173,7 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
     assert!(ThresholdCustodyPolicy::two_of_four(["alice", "bob", "alice", "dave"]).is_err());
 
     let policy = ThresholdCustodyPolicy::two_of_four(["alice", "bob", "carol", "dave"]).expect("policy");
-    let kek = test_kek(0x77);
+    let kek = super::test_kek(0x77);
     let entropy = [0x99_u8; 32];
     let shares = crate::threshold::split_kek(kek.as_bytes(), 2, 4, &entropy).expect("split 2-of-4");
 
@@ -240,7 +237,7 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
 
     // Rotating to a FRESH KEK clears the mandatory rotation flag.
     let fresh_commit = crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(
-        test_kek(0x88).as_bytes(),
+        super::test_kek(0x88).as_bytes(),
     ));
     let outcome = sm
         .apply_committed(2, 1, VaultLogCommand::RotateKek {

@@ -2,26 +2,6 @@
 
 mod decode;
 
-use decode::decode_counters;
-use decode::decode_elections;
-use decode::decode_fence_hwm;
-use decode::decode_locks;
-use decode::decode_semaphores;
-use decode::read_str;
-use decode::read_u64;
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::sequence;
-use molten_preserves_core::build::string;
-use molten_preserves_core::build::u64_value;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::reader::DecodeLimits;
-use molten_preserves_core::reader::decode_canonical;
-use molten_preserves_core::writer::encode_canonical;
-
-use super::ReplicatedCoordinationState;
-use super::error::ReplicatedCoordinationError;
-use super::types::RaftFenceToken;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -29,39 +9,41 @@ use crate::prelude::*;
 pub const REPLICATED_COORDINATION_SNAPSHOT_SCHEMA: &str = "aspen.replicated-coordination.snapshot.v1";
 const REPLICATED_SNAPSHOT_RECORD_LABEL: &str = "replicated-coordination-snapshot-v1";
 
-impl RaftFenceToken {
-    pub fn to_packed_value(self) -> PackedValue {
-        record("raft-fence-token-v1", vec![
-            u64_value(self.term),
-            u64_value(self.log_index),
-            u64_value(self.sequence),
+impl super::types::RaftFenceToken {
+    pub fn to_packed_value(self) -> molten_preserves_core::model::PackedValue {
+        molten_preserves_core::build::record("raft-fence-token-v1", vec![
+            molten_preserves_core::build::u64_value(self.term),
+            molten_preserves_core::build::u64_value(self.log_index),
+            molten_preserves_core::build::u64_value(self.sequence),
         ])
     }
 
-    pub fn from_packed_value(value: &PackedValue) -> Result<Self, ReplicatedCoordinationError> {
-        let fields = value
-            .symbol_record_fields("raft-fence-token-v1", 3)
-            .ok_or_else(|| ReplicatedCoordinationError::SnapshotDecode("expected <raft-fence-token-v1 ...>".into()))?;
+    pub fn from_packed_value(
+        value: &molten_preserves_core::model::PackedValue,
+    ) -> Result<Self, super::error::ReplicatedCoordinationError> {
+        let fields = value.symbol_record_fields("raft-fence-token-v1", 3).ok_or_else(|| {
+            super::error::ReplicatedCoordinationError::SnapshotDecode("expected <raft-fence-token-v1 ...>".into())
+        })?;
         Ok(Self {
-            term: read_u64(&fields[0], "fence.term")?,
-            log_index: read_u64(&fields[1], "fence.log_index")?,
-            sequence: read_u64(&fields[2], "fence.sequence")?,
+            term: decode::read_u64(&fields[0], "fence.term")?,
+            log_index: decode::read_u64(&fields[1], "fence.log_index")?,
+            sequence: decode::read_u64(&fields[2], "fence.sequence")?,
         })
     }
 }
 
-impl ReplicatedCoordinationState {
+impl super::ReplicatedCoordinationState {
     /// Encode this state into a canonical deterministic [`PackedValue`] snapshot.
-    pub fn to_packed_value(&self) -> PackedValue {
+    pub fn to_packed_value(&self) -> molten_preserves_core::model::PackedValue {
         let locks = self
             .locks
             .iter()
             .map(|(key, entry)| {
-                record("lock-entry", vec![
-                    string(key),
-                    string(&entry.owner),
+                molten_preserves_core::build::record("lock-entry", vec![
+                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(&entry.owner),
                     entry.fence.to_packed_value(),
-                    u64_value(entry.lease_expires_tick),
+                    molten_preserves_core::build::u64_value(entry.lease_expires_tick),
                 ])
             })
             .collect();
@@ -74,33 +56,42 @@ impl ReplicatedCoordinationState {
                     .holders
                     .iter()
                     .map(|(holder, grant)| {
-                        record("sem-holder", vec![
-                            string(holder),
-                            u64_value(grant.permits),
+                        molten_preserves_core::build::record("sem-holder", vec![
+                            molten_preserves_core::build::string(holder),
+                            molten_preserves_core::build::u64_value(grant.permits),
                             grant.fence.to_packed_value(),
-                            u64_value(grant.lease_expires_tick),
+                            molten_preserves_core::build::u64_value(grant.lease_expires_tick),
                         ])
                     })
                     .collect();
-                record("semaphore-entry", vec![string(key), u64_value(sem.capacity), sequence(holders)])
+                molten_preserves_core::build::record("semaphore-entry", vec![
+                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::u64_value(sem.capacity),
+                    molten_preserves_core::build::sequence(holders),
+                ])
             })
             .collect();
 
         let counters = self
             .counters
             .iter()
-            .map(|(key, value)| record("counter-entry", vec![string(key), PackedValue::from(*value)]))
+            .map(|(key, value)| {
+                molten_preserves_core::build::record("counter-entry", vec![
+                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::model::PackedValue::from(*value),
+                ])
+            })
             .collect();
 
         let elections = self
             .elections
             .iter()
             .map(|(group, entry)| {
-                record("election-entry", vec![
-                    string(group),
-                    string(&entry.leader),
+                molten_preserves_core::build::record("election-entry", vec![
+                    molten_preserves_core::build::string(group),
+                    molten_preserves_core::build::string(&entry.leader),
                     entry.fence.to_packed_value(),
-                    u64_value(entry.lease_expires_tick),
+                    molten_preserves_core::build::u64_value(entry.lease_expires_tick),
                 ])
             })
             .collect();
@@ -108,61 +99,75 @@ impl ReplicatedCoordinationState {
         let fences = self
             .highest_fence_by_resource
             .iter()
-            .map(|(resource, fence)| record("fence-hwm", vec![string(resource), fence.to_packed_value()]))
+            .map(|(resource, fence)| {
+                molten_preserves_core::build::record("fence-hwm", vec![
+                    molten_preserves_core::build::string(resource),
+                    fence.to_packed_value(),
+                ])
+            })
             .collect();
 
-        record(REPLICATED_SNAPSHOT_RECORD_LABEL, vec![
-            string(REPLICATED_COORDINATION_SNAPSHOT_SCHEMA),
-            u64_value(self.last_applied_index),
-            u64_value(self.last_applied_term),
-            u64_value(self.next_fence_sequence),
-            u64_value(self.logical_tick),
-            sequence(locks),
-            sequence(semaphores),
-            sequence(counters),
-            sequence(elections),
-            sequence(fences),
+        molten_preserves_core::build::record(REPLICATED_SNAPSHOT_RECORD_LABEL, vec![
+            molten_preserves_core::build::string(REPLICATED_COORDINATION_SNAPSHOT_SCHEMA),
+            molten_preserves_core::build::u64_value(self.last_applied_index),
+            molten_preserves_core::build::u64_value(self.last_applied_term),
+            molten_preserves_core::build::u64_value(self.next_fence_sequence),
+            molten_preserves_core::build::u64_value(self.logical_tick),
+            molten_preserves_core::build::sequence(locks),
+            molten_preserves_core::build::sequence(semaphores),
+            molten_preserves_core::build::sequence(counters),
+            molten_preserves_core::build::sequence(elections),
+            molten_preserves_core::build::sequence(fences),
         ])
     }
 
     /// Encode this state into canonical packed Preserves bytes for Raft snapshot persistence.
     pub fn encode_canonical(&self) -> Vec<u8> {
-        encode_canonical(&self.to_packed_value())
+        molten_preserves_core::writer::encode_canonical(&self.to_packed_value())
     }
 
     /// Content-addressed BLAKE3 digest of this state's canonical snapshot.
     pub fn state_hash(&self) -> String {
-        canonical_hash(&self.to_packed_value())
+        molten_preserves_core::build::canonical_hash(&self.to_packed_value())
     }
 
     /// Strictly decode canonical snapshot bytes back into an identical
     /// [`ReplicatedCoordinationState`].
-    pub fn decode_canonical(bytes: &[u8]) -> Result<Self, ReplicatedCoordinationError> {
-        let value = decode_canonical(bytes, &DecodeLimits::IN_MEMORY)
-            .map_err(|err| ReplicatedCoordinationError::SnapshotDecode(format!("{err}")))?;
+    pub fn decode_canonical(bytes: &[u8]) -> Result<Self, super::error::ReplicatedCoordinationError> {
+        let value = molten_preserves_core::reader::decode_canonical(
+            bytes,
+            &molten_preserves_core::reader::DecodeLimits::IN_MEMORY,
+        )
+        .map_err(|err| super::error::ReplicatedCoordinationError::SnapshotDecode(format!("{err}")))?;
         Self::from_packed_value(&value)
     }
 
     /// Strictly decode a [`PackedValue`] snapshot into a [`ReplicatedCoordinationState`].
-    pub fn from_packed_value(value: &PackedValue) -> Result<Self, ReplicatedCoordinationError> {
+    pub fn from_packed_value(
+        value: &molten_preserves_core::model::PackedValue,
+    ) -> Result<Self, super::error::ReplicatedCoordinationError> {
         let fields = value.symbol_record_fields(REPLICATED_SNAPSHOT_RECORD_LABEL, 10).ok_or_else(|| {
-            ReplicatedCoordinationError::SnapshotDecode(format!("expected <{REPLICATED_SNAPSHOT_RECORD_LABEL} ...>"))
+            super::error::ReplicatedCoordinationError::SnapshotDecode(format!(
+                "expected <{REPLICATED_SNAPSHOT_RECORD_LABEL} ...>"
+            ))
         })?;
-        let schema = read_str(&fields[0], "schema")?;
+        let schema = decode::read_str(&fields[0], "schema")?;
         if schema != REPLICATED_COORDINATION_SNAPSHOT_SCHEMA {
-            return Err(ReplicatedCoordinationError::SnapshotDecode(format!("unsupported snapshot schema `{schema}`")));
+            return Err(super::error::ReplicatedCoordinationError::SnapshotDecode(format!(
+                "unsupported snapshot schema `{schema}`"
+            )));
         }
 
-        let last_applied_index = read_u64(&fields[1], "last_applied_index")?;
-        let last_applied_term = read_u64(&fields[2], "last_applied_term")?;
-        let next_fence_sequence = read_u64(&fields[3], "next_fence_sequence")?;
-        let logical_tick = read_u64(&fields[4], "logical_tick")?;
+        let last_applied_index = decode::read_u64(&fields[1], "last_applied_index")?;
+        let last_applied_term = decode::read_u64(&fields[2], "last_applied_term")?;
+        let next_fence_sequence = decode::read_u64(&fields[3], "next_fence_sequence")?;
+        let logical_tick = decode::read_u64(&fields[4], "logical_tick")?;
 
-        let locks = decode_locks(&fields[5])?;
-        let semaphores = decode_semaphores(&fields[6])?;
-        let counters = decode_counters(&fields[7])?;
-        let elections = decode_elections(&fields[8])?;
-        let highest_fence_by_resource = decode_fence_hwm(&fields[9])?;
+        let locks = decode::decode_locks(&fields[5])?;
+        let semaphores = decode::decode_semaphores(&fields[6])?;
+        let counters = decode::decode_counters(&fields[7])?;
+        let elections = decode::decode_elections(&fields[8])?;
+        let highest_fence_by_resource = decode::decode_fence_hwm(&fields[9])?;
 
         Ok(Self {
             last_applied_index,

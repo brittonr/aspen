@@ -1,12 +1,5 @@
 //! Threshold custody policy, custodian share, command, outcome, revocation, and snapshot types.
 
-use super::DEFAULT_CUSTODY_COUNT;
-use super::DEFAULT_CUSTODY_THRESHOLD;
-use super::MAX_CUSTODIANS;
-use super::OfflineBreakGlassReceipt;
-use super::VaultStateMachine;
-use super::validate_commitment_hex;
-
 /// Threshold custody policy governing KEK shares and offline break-glass recovery.
 ///
 /// Enforces `threshold >= 2`, `threshold <= custodians.len()`, and strictly distinct validated
@@ -57,10 +50,10 @@ impl ThresholdCustodyPolicy {
     /// Returns [`crate::identity::SecretError::Validation`] if any custodian slug is invalid or
     /// duplicated.
     pub fn two_of_four(
-        custodians: [&str; DEFAULT_CUSTODY_COUNT],
+        custodians: [&str; super::DEFAULT_CUSTODY_COUNT],
     ) -> core::result::Result<Self, crate::identity::SecretError> {
         let list = custodians.into_iter().map(alloc::string::String::from).collect();
-        Self::new(DEFAULT_CUSTODY_THRESHOLD, list)
+        Self::new(super::DEFAULT_CUSTODY_THRESHOLD, list)
     }
 
     /// Default `2-of-4` custodian policy with canonical slot names (`custodian-1`..`custodian-4`).
@@ -72,7 +65,7 @@ impl ThresholdCustodyPolicy {
         custodians.insert(alloc::string::String::from("custodian-3"));
         custodians.insert(alloc::string::String::from("custodian-4"));
         Self {
-            threshold: DEFAULT_CUSTODY_THRESHOLD,
+            threshold: super::DEFAULT_CUSTODY_THRESHOLD,
             custodians,
         }
     }
@@ -85,9 +78,10 @@ impl ThresholdCustodyPolicy {
         if self.threshold < crate::threshold::MIN_THRESHOLD_K {
             return Err(crate::identity::SecretError::validation("threshold custody policy requires threshold >= 2"));
         }
-        if self.custodians.len() > MAX_CUSTODIANS {
+        if self.custodians.len() > super::MAX_CUSTODIANS {
             return Err(crate::identity::SecretError::validation(alloc::format!(
-                "threshold custody policy supports at most {MAX_CUSTODIANS} custodians"
+                "threshold custody policy supports at most {} custodians",
+                super::MAX_CUSTODIANS
             )));
         }
         if usize::from(self.threshold) > self.custodians.len() {
@@ -141,7 +135,7 @@ impl RegisteredCustodianShare {
         if self.kek_epoch == 0 {
             return Err(crate::identity::SecretError::validation("kek_epoch must be >= 1"));
         }
-        validate_commitment_hex(&self.commitment_blake3, "commitment_blake3")?;
+        super::validate_commitment_hex(&self.commitment_blake3, "commitment_blake3")?;
         crate::identity::validate_actor(&self.registered_by)?;
         Ok(())
     }
@@ -203,7 +197,7 @@ pub enum VaultLogCommand {
     },
     /// Record an offline quorum-bypass break-glass recovery receipt and flag mandatory KEK
     /// rotation.
-    RecordBreakGlass { receipt: OfflineBreakGlassReceipt },
+    RecordBreakGlass { receipt: super::OfflineBreakGlassReceipt },
     /// Register a custodian's public share commitment for a KEK epoch.
     RegisterCustodianShare {
         custodian_id: alloc::string::String,
@@ -266,5 +260,5 @@ pub struct RevealAuthorizationInput<'a> {
 pub struct VaultSnapshot {
     pub schema: alloc::string::String,
     pub state_digest_blake3: alloc::string::String,
-    pub state: VaultStateMachine,
+    pub state: super::VaultStateMachine,
 }

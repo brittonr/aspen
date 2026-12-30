@@ -165,7 +165,7 @@ impl ReferenceHarness {
     }
 
     // r[impl molten.syndicate_dataspace.facet_cleanup]
-    pub fn cleanup_actor_scope(&mut self, actor: &str) -> Result<RuntimeScopeCleanup> {
+    pub fn cleanup_actor_scope(&mut self, actor: &str) -> Result<super::super::RuntimeScopeCleanup> {
         let mut assertion_refs = Vec::with_capacity(self.assertions.len());
         let actor_assertions: Vec<_> =
             self.assertions.keys().filter(|assertion| assertion.actor == actor).collect::<Vec<_>>();
@@ -192,7 +192,7 @@ impl ReferenceHarness {
         assertion_refs.sort();
         observer_refs.sort();
         message_refs.sort();
-        Ok(RuntimeScopeCleanup {
+        Ok(super::super::RuntimeScopeCleanup {
             actor: actor.to_owned(),
             assertion_refs,
             observer_refs,

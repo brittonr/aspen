@@ -4,33 +4,18 @@
 //! r[impl molten.addressable_actor.location_transparent_cluster_mesh]
 //! r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
-use molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA;
-use molten_core::addressable_actor::ActorIncarnationFence;
-use molten_core::addressable_actor::ActorPlacementAuthority;
-use molten_core::addressable_actor::CommittedActorPlacement;
-use molten_core::addressable_actor::FailoverFenceTransition;
-use molten_core::addressable_actor::validate_failover_fence_transition;
-use molten_core::fabric_membership::select_deterministic_actor_owner;
-
-use super::super::error::ClusterRouterError;
-use super::super::failover::TransferOwnershipPlan;
-use super::super::router::ClusterActorRouter;
 use super::super::types::ClusterActorHandler;
-use super::super::types::ClusterNodeState;
-use super::placement::map_mesh_issue;
-use super::types::RaftFailoverReceipt;
-use super::types::RaftFailoverRequest;
 
-impl ClusterActorRouter {
+impl super::super::router::ClusterActorRouter {
     /// Fails over a generic actor under a Raft-committed membership/placement epoch, waking from
     /// verified durable state on a healthy target node and fencing out the prior incarnation.
     // r[impl molten.addressable_actor.location_transparent_cluster_mesh]
     // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
     pub fn failover_actor_with_raft_epoch<H: ClusterActorHandler>(
         &mut self,
-        req: RaftFailoverRequest<'_>,
+        req: super::types::RaftFailoverRequest<'_>,
         replay_handler: &mut H,
-    ) -> Result<RaftFailoverReceipt, ClusterRouterError> {
+    ) -> Result<super::types::RaftFailoverReceipt, super::super::error::ClusterRouterError> {
         let previous = self.resolve_actor_owner(req.actor_uri)?.clone();
         let canonical = previous.actor_uri.canonical_uri();
         self.ensure_not_quarantined(&canonical)?;
@@ -39,10 +24,12 @@ impl ClusterActorRouter {
         }
         let target_node = match req.target_node {
             Some(node) => node.to_string(),
-            None => select_deterministic_actor_owner(&req.next_epoch, &previous.actor_uri.uri_ref(), &[previous
-                .owner_node
-                .as_str()])
-            .map_err(|issue| ClusterRouterError::InvalidCommittedEpoch {
+            None => molten_core::fabric_membership::select_deterministic_actor_owner(
+                &req.next_epoch,
+                &previous.actor_uri.uri_ref(),
+                &[previous.owner_node.as_str()],
+            )
+            .map_err(|issue| super::super::error::ClusterRouterError::InvalidCommittedEpoch {
                 reason: format!("{issue:?}"),
             })?,
         };
@@ -50,9 +37,10 @@ impl ClusterActorRouter {
 
         let current_lease = self.require_lease(&canonical)?.clone();
         let is_owner_fenced_in_raft = req.next_epoch.unavailable_nodes.iter().any(|n| n == &previous.owner_node);
-        let is_owner_draining = self.nodes.get(&previous.owner_node) == Some(&ClusterNodeState::Draining);
+        let is_owner_draining =
+            self.nodes.get(&previous.owner_node) == Some(&super::super::types::ClusterNodeState::Draining);
         if !is_owner_fenced_in_raft && !is_owner_draining && !current_lease.is_expired_at(req.now_tick) {
-            return Err(ClusterRouterError::LeaseNotExpired {
+            return Err(super::super::error::ClusterRouterError::LeaseNotExpired {
                 actor_id: canonical,
                 current_owner: current_lease.owner_node,
                 expires_at_tick: current_lease.expires_at_tick,
@@ -64,7 +52,7 @@ impl ClusterActorRouter {
         let next_placement = build_next_raft_placement(&previous, &req, &target_node, &canonical)?;
         let next_fence = next_placement.fence;
         let receipt = self.transfer_ownership_at_epoch(
-            TransferOwnershipPlan {
+            super::super::failover::TransferOwnershipPlan {
                 actor_id: &canonical,
                 current: &current_lease,
                 target_node: &target_node,
@@ -75,11 +63,12 @@ impl ClusterActorRouter {
         )?;
         self.actor_placements.insert(canonical.clone(), next_placement);
         self.dormant_actors.remove(&canonical);
-        let replayed_entries =
-            u64::try_from(receipt.replayed_entries).map_err(|_| ClusterRouterError::SequenceOverflow {
+        let replayed_entries = u64::try_from(receipt.replayed_entries).map_err(|_| {
+            super::super::error::ClusterRouterError::SequenceOverflow {
                 actor_id: canonical.clone(),
-            })?;
-        Ok(RaftFailoverReceipt {
+            }
+        })?;
+        Ok(super::types::RaftFailoverReceipt {
             actor_uri: canonical,
             previous_owner: previous.owner_node,
             previous_fence: previous.fence,
@@ -95,34 +84,40 @@ impl ClusterActorRouter {
 }
 
 fn build_next_raft_placement(
-    previous: &CommittedActorPlacement,
-    req: &RaftFailoverRequest<'_>,
+    previous: &molten_core::addressable_actor::CommittedActorPlacement,
+    req: &super::types::RaftFailoverRequest<'_>,
     target_node: &str,
     canonical: &str,
-) -> Result<CommittedActorPlacement, ClusterRouterError> {
-    let min_next_fence = previous.fence.next_failover().ok_or_else(|| ClusterRouterError::EpochOverflow {
-        actor_id: canonical.to_string(),
-    })?;
-    let next_fence = ActorIncarnationFence {
+) -> Result<molten_core::addressable_actor::CommittedActorPlacement, super::super::error::ClusterRouterError> {
+    let min_next_fence =
+        previous
+            .fence
+            .next_failover()
+            .ok_or_else(|| super::super::error::ClusterRouterError::EpochOverflow {
+                actor_id: canonical.to_string(),
+            })?;
+    let next_fence = molten_core::addressable_actor::ActorIncarnationFence {
         placement_epoch: req.next_epoch.placement_epoch.max(min_next_fence.placement_epoch),
         incarnation_id: min_next_fence.incarnation_id,
     };
-    let next_placement = CommittedActorPlacement {
-        schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
+    let next_placement = molten_core::addressable_actor::CommittedActorPlacement {
+        schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
         actor_uri: previous.actor_uri.clone(),
         owner_node: target_node.to_string(),
         fence: next_fence,
-        authority: ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
             membership_epoch: req.next_epoch.membership_epoch,
             raft_term: req.next_epoch.raft_term,
             raft_log_index: req.next_epoch.raft_log_index,
             commit_receipt_ref: req.next_epoch.commit_receipt_ref.clone(),
         },
     };
-    validate_failover_fence_transition(FailoverFenceTransition {
-        previous,
-        next: &next_placement,
-    })
-    .map_err(|issue| map_mesh_issue(canonical, issue))?;
+    molten_core::addressable_actor::validate_failover_fence_transition(
+        molten_core::addressable_actor::FailoverFenceTransition {
+            previous,
+            next: &next_placement,
+        },
+    )
+    .map_err(|issue| super::placement::map_mesh_issue(canonical, issue))?;
     Ok(next_placement)
 }

@@ -1,7 +1,5 @@
 //! Safety invariant violations and top-level error types for [`super`].
 
-use std::fmt;
-
 /// Safety and determinism invariant violations detected by the chaos oracle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InvariantViolation {
@@ -57,8 +55,8 @@ pub enum ChaosHarnessError {
     },
 }
 
-impl fmt::Display for ChaosHarnessError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ChaosHarnessError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidReproToken(tok) => write!(f, "invalid chaos repro token '{tok}'"),
             Self::InvalidLeaseTicks => f.write_str("lease_ticks must be strictly positive"),

@@ -1,7 +1,5 @@
 //! Core data types, commands, and outcomes for the replicated coordination state machine.
 
-use alloc::collections::BTreeMap;
-
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -119,7 +117,7 @@ pub struct ReplicatedSemaphoreGrant {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicatedSemaphoreState {
     pub capacity: u64,
-    pub holders: BTreeMap<String, ReplicatedSemaphoreGrant>,
+    pub holders: alloc::collections::BTreeMap<String, ReplicatedSemaphoreGrant>,
 }
 
 impl ReplicatedSemaphoreState {

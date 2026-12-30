@@ -83,7 +83,7 @@ impl VaultStore {
         let file_path = state_dir.join(crate::persist::VAULT_CATALOG_FILENAME);
         let state_path = state_dir.join(crate::persist::VAULT_STATE_FILENAME);
         let audit_path = state_dir.join(crate::persist::VAULT_AUDIT_LOG_FILENAME);
-        let state_machine = crate::persist::load_state_machine_if_present(&state_path, &file_path)?;
+        let state_machine = crate::persist::catalog::load_state_machine_if_present(&state_path, &file_path)?;
         let capability_key = molten_vault_core::CapabilityAuthorityKey::derive_from_kek(&kek);
         Ok(Self {
             file_path,
@@ -133,10 +133,10 @@ impl VaultStore {
         state_machine: &molten_vault_core::VaultStateMachine,
         seq: u64,
     ) -> core::result::Result<(), String> {
-        crate::persist::persist_catalog_atomic(&self.file_path, state_machine.catalog(), seq)?;
-        crate::persist::persist_state_machine_atomic(&self.state_path, state_machine, seq)?;
+        crate::persist::catalog::persist_catalog_atomic(&self.file_path, state_machine.catalog(), seq)?;
+        crate::persist::catalog::persist_state_machine_atomic(&self.state_path, state_machine, seq)?;
         if let Some(latest_event) = state_machine.catalog().audit_log(1).into_iter().last() {
-            crate::persist::append_audit_event_durable(&self.audit_path, &latest_event)?;
+            crate::persist::catalog::append_audit_event_durable(&self.audit_path, &latest_event)?;
         }
         Ok(())
     }

@@ -1,16 +1,5 @@
 //! Architecture-neutral portable Wasm actor snapshot model, digest, and fail-closed verification.
 
-use std::collections::BTreeSet;
-
-use super::MAX_PORTABLE_GLOBALS;
-use super::MAX_PORTABLE_IDEMPOTENCY_KEYS;
-use super::MAX_PORTABLE_MEMORY_PAGES;
-use super::PORTABLE_SNAPSHOT_SCHEMA_V1;
-use super::PortableArch;
-use super::WASM_PAGE_SIZE_BYTES;
-use super::WasmtimeHostError;
-use super::wire::WireCursor;
-
 /// Canonical ISA-independent scalar global value stored in little-endian bit representation.
 #[derive(Clone)]
 #[derive(Copy)]
@@ -27,13 +16,13 @@ pub enum CanonicalGlobalValue {
 }
 
 impl CanonicalGlobalValue {
-    pub(super) fn from_wasmtime_val(val: wasmtime::Val) -> Result<Self, WasmtimeHostError> {
+    pub(super) fn from_wasmtime_val(val: wasmtime::Val) -> Result<Self, super::WasmtimeHostError> {
         match val {
             wasmtime::Val::I32(v) => Ok(Self::I32(v)),
             wasmtime::Val::I64(v) => Ok(Self::I64(v)),
             wasmtime::Val::F32(bits) => Ok(Self::F32Bits(bits)),
             wasmtime::Val::F64(bits) => Ok(Self::F64Bits(bits)),
-            other => Err(WasmtimeHostError::UnsupportedGlobalType(format!("{other:?}"))),
+            other => Err(super::WasmtimeHostError::UnsupportedGlobalType(format!("{other:?}"))),
         }
     }
 
@@ -67,14 +56,14 @@ impl CanonicalGlobalValue {
         }
     }
 
-    pub(super) fn decode_le(cursor: &mut WireCursor<'_>) -> Result<Self, WasmtimeHostError> {
+    pub(super) fn decode_le(cursor: &mut super::wire::WireCursor<'_>) -> Result<Self, super::WasmtimeHostError> {
         let tag = cursor.read_u8()?;
         match tag {
             1 => Ok(Self::I32(i32::from_le_bytes(cursor.read_array::<4>()?))),
             2 => Ok(Self::I64(i64::from_le_bytes(cursor.read_array::<8>()?))),
             3 => Ok(Self::F32Bits(u32::from_le_bytes(cursor.read_array::<4>()?))),
             4 => Ok(Self::F64Bits(u64::from_le_bytes(cursor.read_array::<8>()?))),
-            other => Err(WasmtimeHostError::InvalidSnapshot(format!("unknown global value tag {other}"))),
+            other => Err(super::WasmtimeHostError::InvalidSnapshot(format!("unknown global value tag {other}"))),
         }
     }
 }
@@ -105,14 +94,14 @@ pub struct CanonicalGlobalEntry {
 pub struct PortableActorSnapshotV1 {
     pub schema: String,
     pub actor_id: String,
-    pub source_arch: PortableArch,
+    pub source_arch: super::PortableArch,
     pub module_blake3: String,
     pub linear_memory_pages: u32,
     pub linear_memory: Vec<u8>,
     pub linear_memory_blake3: String,
     pub globals_canonical: Vec<CanonicalGlobalEntry>,
     pub committed_seq: u64,
-    pub idempotency_keys: BTreeSet<String>,
+    pub idempotency_keys: std::collections::BTreeSet<String>,
     pub snapshot_digest: String,
 }
 
@@ -145,43 +134,50 @@ impl PortableActorSnapshotV1 {
 
     /// Verifies schema, memory page bounds, `module_blake3` parity, `linear_memory_blake3`,
     /// canonical global ordering, and `snapshot_digest` fail-closed.
-    pub fn verify(&self, expected_module_blake3: Option<&str>, max_memory_pages: u32) -> Result<(), WasmtimeHostError> {
-        if self.schema != PORTABLE_SNAPSHOT_SCHEMA_V1 {
-            return Err(WasmtimeHostError::InvalidSnapshot(format!("unsupported snapshot schema '{}'", self.schema)));
+    pub fn verify(
+        &self,
+        expected_module_blake3: Option<&str>,
+        max_memory_pages: u32,
+    ) -> Result<(), super::WasmtimeHostError> {
+        if self.schema != super::PORTABLE_SNAPSHOT_SCHEMA_V1 {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                "unsupported snapshot schema '{}'",
+                self.schema
+            )));
         }
         if self.actor_id.is_empty() {
-            return Err(WasmtimeHostError::InvalidSnapshot("empty actor_id".into()));
+            return Err(super::WasmtimeHostError::InvalidSnapshot("empty actor_id".into()));
         }
         if !is_valid_blake3_ref(&self.module_blake3) {
-            return Err(WasmtimeHostError::InvalidSnapshot("invalid module_blake3 digest format".into()));
+            return Err(super::WasmtimeHostError::InvalidSnapshot("invalid module_blake3 digest format".into()));
         }
         if !is_valid_blake3_ref(&self.linear_memory_blake3) {
-            return Err(WasmtimeHostError::InvalidSnapshot("invalid linear_memory_blake3 digest format".into()));
+            return Err(super::WasmtimeHostError::InvalidSnapshot("invalid linear_memory_blake3 digest format".into()));
         }
         if !is_valid_blake3_ref(&self.snapshot_digest) {
-            return Err(WasmtimeHostError::InvalidSnapshot("invalid snapshot_digest format".into()));
+            return Err(super::WasmtimeHostError::InvalidSnapshot("invalid snapshot_digest format".into()));
         }
         if let Some(expected) = expected_module_blake3
             && self.module_blake3 != expected
         {
-            return Err(WasmtimeHostError::ModuleDigestMismatch {
+            return Err(super::WasmtimeHostError::ModuleDigestMismatch {
                 expected: expected.to_string(),
                 actual: self.module_blake3.clone(),
             });
         }
-        let capped_pages = max_memory_pages.min(MAX_PORTABLE_MEMORY_PAGES);
+        let capped_pages = max_memory_pages.min(super::MAX_PORTABLE_MEMORY_PAGES);
         if self.linear_memory_pages == 0 || self.linear_memory_pages > capped_pages {
-            return Err(WasmtimeHostError::MemoryPagesExceeded {
+            return Err(super::WasmtimeHostError::MemoryPagesExceeded {
                 observed: self.linear_memory_pages,
                 limit: capped_pages,
             });
         }
         let expected_len = usize::try_from(self.linear_memory_pages)
             .ok()
-            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
-            .ok_or_else(|| WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
+            .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
+            .ok_or_else(|| super::WasmtimeHostError::InvalidSnapshot("linear memory length overflow".into()))?;
         if self.linear_memory.len() != expected_len {
-            return Err(WasmtimeHostError::InvalidSnapshot(format!(
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
                 "linear memory length {} != expected {} ({} pages)",
                 self.linear_memory.len(),
                 expected_len,
@@ -190,33 +186,35 @@ impl PortableActorSnapshotV1 {
         }
         let computed_mem_ref = molten_preserves_shell::content_ref_from_bytes(&self.linear_memory);
         if computed_mem_ref != self.linear_memory_blake3 {
-            return Err(WasmtimeHostError::LinearMemoryDigestMismatch {
+            return Err(super::WasmtimeHostError::LinearMemoryDigestMismatch {
                 expected: self.linear_memory_blake3.clone(),
                 actual: computed_mem_ref,
             });
         }
-        if self.globals_canonical.len() > MAX_PORTABLE_GLOBALS {
-            return Err(WasmtimeHostError::InvalidSnapshot(format!(
-                "globals_canonical length {} exceeds limit {MAX_PORTABLE_GLOBALS}",
-                self.globals_canonical.len()
+        if self.globals_canonical.len() > super::MAX_PORTABLE_GLOBALS {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                "globals_canonical length {} exceeds limit {}",
+                self.globals_canonical.len(),
+                super::MAX_PORTABLE_GLOBALS
             )));
         }
-        if self.idempotency_keys.len() > MAX_PORTABLE_IDEMPOTENCY_KEYS {
-            return Err(WasmtimeHostError::InvalidSnapshot(format!(
-                "idempotency_keys length {} exceeds limit {MAX_PORTABLE_IDEMPOTENCY_KEYS}",
-                self.idempotency_keys.len()
+        if self.idempotency_keys.len() > super::MAX_PORTABLE_IDEMPOTENCY_KEYS {
+            return Err(super::WasmtimeHostError::InvalidSnapshot(format!(
+                "idempotency_keys length {} exceeds limit {}",
+                self.idempotency_keys.len(),
+                super::MAX_PORTABLE_IDEMPOTENCY_KEYS
             )));
         }
         for pair in self.globals_canonical.windows(2) {
             if pair[0].name >= pair[1].name {
-                return Err(WasmtimeHostError::InvalidSnapshot(
+                return Err(super::WasmtimeHostError::InvalidSnapshot(
                     "globals_canonical must be strictly sorted with unique names".into(),
                 ));
             }
         }
         let computed_digest = self.compute_digest();
         if computed_digest != self.snapshot_digest {
-            return Err(WasmtimeHostError::SnapshotDigestMismatch {
+            return Err(super::WasmtimeHostError::SnapshotDigestMismatch {
                 expected: self.snapshot_digest.clone(),
                 actual: computed_digest,
             });

@@ -1,20 +1,6 @@
 //! Heterogeneous 5-node cross-ISA chaos phases, oracle verification, and public entrypoints.
 
-use super::super::error::ChaosHarnessError;
-use super::super::error::InvariantViolation;
-use super::super::oracle::hash_trace_with_prefix;
-use super::super::oracle::verify_ownership_monotonicity;
-use super::super::oracle::verify_peer_linearizability;
-use super::super::oracle::verify_unique_side_effects;
-use super::super::types::ChaosFaultProbe;
-use super::super::types::CrossIsaCampaignReport;
-use super::super::types::CrossIsaFleetConfig;
-use super::super::types::CrossIsaSeedReport;
-use super::super::types::SimNodeArch;
-use super::super::types::format_repro_token;
-use super::sim::CrossIsaChaosSim;
-
-impl CrossIsaChaosSim {
+impl super::sim::CrossIsaChaosSim {
     pub(super) fn run_all_phases(&mut self) -> (bool, bool) {
         // Phase 1: aspen1 (x86_64-linux, idx 1) owns actor at epoch 1 under asymmetric partition + SIGKILL.
         self.record_trace("place-actor-x86", 1, 1, 0, 0);
@@ -40,12 +26,12 @@ impl CrossIsaChaosSim {
 
         // Phase 2: Live Cross-ISA Migration x86_64-linux (aspen1) -> aarch64-linux (britton-mac-pro, idx
         // 4).
-        let is_corrupt = self.config.probe == ChaosFaultProbe::InjectSnapshotCorruption;
+        let is_corrupt = self.config.probe == super::super::types::ChaosFaultProbe::InjectSnapshotCorruption;
         if let Err(violation) = self.migrate_portable(1, 4, is_corrupt) {
             self.snapshot_corruption = Some(violation);
             return (false, false);
         }
-        if self.config.probe == ChaosFaultProbe::InjectSplitBrain {
+        if self.config.probe == super::super::types::ChaosFaultProbe::InjectSplitBrain {
             self.record_ownership(1, 1);
         }
 
@@ -53,7 +39,8 @@ impl CrossIsaChaosSim {
         let _ = self.commit_on_owner(1, 1, "stale-x86-e1".into(), 777, false);
 
         // Duplicate delivery of x86_64 command onto aarch64-linux must execute ZERO duplicate side effects!
-        let should_inject_double = self.config.probe == ChaosFaultProbe::InjectCrossIsaDoubleExecution;
+        let should_inject_double =
+            self.config.probe == super::super::types::ChaosFaultProbe::InjectCrossIsaDoubleExecution;
         let _ = self.commit_on_owner(4, 2, "x86-e1-cmd-0".into(), 99, should_inject_double);
 
         // Commit writes on britton-mac-pro (aarch64-linux, epoch 2) under asymmetric partition to aspen3.
@@ -119,7 +106,7 @@ impl CrossIsaChaosSim {
             }
         }
 
-        if self.config.probe == ChaosFaultProbe::InjectLostCommittedWrite
+        if self.config.probe == super::super::types::ChaosFaultProbe::InjectLostCommittedWrite
             && let Some(last) = self.nodes[2].durable.log.pop()
         {
             self.nodes[2].durable.applied_commands.remove(&last.command_id);
@@ -127,7 +114,7 @@ impl CrossIsaChaosSim {
 
         let requested_effect = "ambient.raw_exec";
         let is_permitted = self.nodes[2].allowed_effects.contains(requested_effect)
-            || self.config.probe == ChaosFaultProbe::InjectUnauthorizedEffectBypass;
+            || self.config.probe == super::super::types::ChaosFaultProbe::InjectUnauthorizedEffectBypass;
         if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
@@ -135,10 +122,10 @@ impl CrossIsaChaosSim {
         }
 
         let is_x86_to_arm_to_x86 = self.migrations.len() == 2
-            && self.migrations[0].from_arch == SimNodeArch::X86_64Linux
-            && self.migrations[0].to_arch == SimNodeArch::Aarch64Linux
-            && self.migrations[1].from_arch == SimNodeArch::Aarch64Linux
-            && self.migrations[1].to_arch == SimNodeArch::X86_64Linux
+            && self.migrations[0].from_arch == super::super::types::SimNodeArch::X86_64Linux
+            && self.migrations[0].to_arch == super::super::types::SimNodeArch::Aarch64Linux
+            && self.migrations[1].from_arch == super::super::types::SimNodeArch::Aarch64Linux
+            && self.migrations[1].to_arch == super::super::types::SimNodeArch::X86_64Linux
             && self.lease.owner == 2
             && self.lease.epoch == 3;
         (is_disk_loss_recovered, is_x86_to_arm_to_x86)
@@ -148,21 +135,23 @@ impl CrossIsaChaosSim {
         &self,
         disk_loss_recovered: bool,
         x86_to_arm_to_x86: bool,
-    ) -> Result<(), InvariantViolation> {
+    ) -> Result<(), super::super::error::InvariantViolation> {
         if let Some(violation) = &self.snapshot_corruption {
             return Err(violation.clone());
         }
-        verify_unique_side_effects(Self::actor_id(), &self.side_effect_ledger)?;
+        super::super::oracle::verify_unique_side_effects(Self::actor_id(), &self.side_effect_ledger)?;
         if !disk_loss_recovered {
-            return Err(InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
+            return Err(super::super::error::InvariantViolation::MissingMandatoryMilestone("single-member-disk-loss"));
         }
         if !x86_to_arm_to_x86 {
-            return Err(InvariantViolation::MissingMandatoryMilestone("x86-to-arm-to-x86-migration"));
+            return Err(super::super::error::InvariantViolation::MissingMandatoryMilestone(
+                "x86-to-arm-to-x86-migration",
+            ));
         }
-        verify_ownership_monotonicity(&self.ownership_log)?;
-        verify_peer_linearizability(Self::actor_id(), &self.acked_writes, &self.nodes)?;
+        super::super::oracle::verify_ownership_monotonicity(&self.ownership_log)?;
+        super::super::oracle::verify_peer_linearizability(Self::actor_id(), &self.acked_writes, &self.nodes)?;
         if let Some(effect_id) = &self.unauthorized_effect_admitted {
-            return Err(InvariantViolation::UnauthorizedEffectBypass {
+            return Err(super::super::error::InvariantViolation::UnauthorizedEffectBypass {
                 actor_id: Self::actor_id().to_string(),
                 effect_id: effect_id.clone(),
             });
@@ -186,29 +175,31 @@ impl CrossIsaChaosSim {
             prefix.extend_from_slice(hop.snapshot_digest.as_bytes());
             prefix.push(0);
         }
-        hash_trace_with_prefix(&prefix, &self.trace)
+        super::super::oracle::hash_trace_with_prefix(&prefix, &self.trace)
     }
 }
 
 /// Executes a single seeded heterogeneous 5-node cross-ISA migration chaos simulation
 /// (`britton-desktop`/`aspen1`/`aspen2`/`aspen3` `x86_64-linux` + `britton-mac-pro`
 /// `aarch64-linux`).
-pub fn run_cross_isa_chaos_seed(config: CrossIsaFleetConfig) -> Result<CrossIsaSeedReport, ChaosHarnessError> {
+pub fn run_cross_isa_chaos_seed(
+    config: super::super::types::CrossIsaFleetConfig,
+) -> Result<super::super::types::CrossIsaSeedReport, super::super::error::ChaosHarnessError> {
     if config.lease_ticks == 0 {
-        return Err(ChaosHarnessError::InvalidLeaseTicks);
+        return Err(super::super::error::ChaosHarnessError::InvalidLeaseTicks);
     }
-    let repro_token = format_repro_token(config.seed);
-    let mut sim = CrossIsaChaosSim::new(config);
+    let repro_token = super::super::types::format_repro_token(config.seed);
+    let mut sim = super::sim::CrossIsaChaosSim::new(config);
     let (disk_loss_recovered, x86_to_arm_to_x86) = sim.run_all_phases();
     sim.verify_invariants(disk_loss_recovered, x86_to_arm_to_x86).map_err(|violation| {
-        ChaosHarnessError::InvariantFailed {
+        super::super::error::ChaosHarnessError::InvariantFailed {
             repro_token: repro_token.clone(),
             violation: Box::new(violation),
         }
     })?;
     let trace_digest = sim.compute_trace_digest();
-    let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(CrossIsaChaosSim::actor_id());
-    Ok(CrossIsaSeedReport {
+    let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(super::sim::CrossIsaChaosSim::actor_id());
+    Ok(super::super::types::CrossIsaSeedReport {
         seed: config.seed,
         repro_token,
         committed_writes: sim.acked_writes.len(),
@@ -226,11 +217,13 @@ pub fn run_cross_isa_chaos_seed(config: CrossIsaFleetConfig) -> Result<CrossIsaS
 }
 
 /// Runs a cross-ISA chaos seed twice and verifies byte-identical canonical trace BLAKE3 digests.
-pub fn verify_cross_isa_seed_determinism(config: CrossIsaFleetConfig) -> Result<CrossIsaSeedReport, ChaosHarnessError> {
+pub fn verify_cross_isa_seed_determinism(
+    config: super::super::types::CrossIsaFleetConfig,
+) -> Result<super::super::types::CrossIsaSeedReport, super::super::error::ChaosHarnessError> {
     let first = run_cross_isa_chaos_seed(config)?;
     let second = run_cross_isa_chaos_seed(config)?;
     if first.trace_digest != second.trace_digest || first.final_actor_state != second.final_actor_state {
-        return Err(ChaosHarnessError::DeterminismDivergence {
+        return Err(super::super::error::ChaosHarnessError::DeterminismDivergence {
             repro_token: first.repro_token,
             first_digest: first.trace_digest,
             second_digest: second.trace_digest,
@@ -244,19 +237,20 @@ pub fn verify_cross_isa_seed_determinism(config: CrossIsaFleetConfig) -> Result<
 pub fn run_cross_isa_qualification_campaign(
     seed_start: u64,
     seed_count: u64,
-) -> Result<CrossIsaCampaignReport, ChaosHarnessError> {
+) -> Result<super::super::types::CrossIsaCampaignReport, super::super::error::ChaosHarnessError> {
     let mut total_writes = 0usize;
     let mut total_migrations = 0usize;
     let mut total_disk_loss = 0u64;
     let mut total_dups = 0u64;
     let mut total_stale = 0u64;
-    let seed_cap = usize::try_from(seed_count).map_err(|_| ChaosHarnessError::InvalidSeedCount(seed_count))?;
+    let seed_cap = usize::try_from(seed_count)
+        .map_err(|_| super::super::error::ChaosHarnessError::InvalidSeedCount(seed_count))?;
     let mut digest_accumulator = Vec::with_capacity(seed_cap.saturating_mul(72));
     digest_accumulator.extend_from_slice(b"aspen.cross-isa-chaos-campaign.v1\0");
 
     for offset in 0..seed_count {
         let seed = seed_start.wrapping_add(offset);
-        let report = run_cross_isa_chaos_seed(CrossIsaFleetConfig::standard(seed))?;
+        let report = run_cross_isa_chaos_seed(super::super::types::CrossIsaFleetConfig::standard(seed))?;
         total_writes = total_writes.saturating_add(report.committed_writes);
         total_migrations = total_migrations.saturating_add(report.migrations.len());
         total_disk_loss = total_disk_loss.saturating_add(report.stats.disk_loss_recoveries);
@@ -266,7 +260,7 @@ pub fn run_cross_isa_qualification_campaign(
         digest_accumulator.push(b'\n');
     }
 
-    Ok(CrossIsaCampaignReport {
+    Ok(super::super::types::CrossIsaCampaignReport {
         seeds_executed: seed_count,
         total_committed_writes: total_writes,
         total_cross_isa_migrations: total_migrations,

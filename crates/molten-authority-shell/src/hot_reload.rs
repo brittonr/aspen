@@ -3,12 +3,6 @@
 // r[impl molten.authority.zero_downtime_hot_renewal]
 // r[impl molten.node_runtime.in_place_credential_reload]
 
-use std::collections::BTreeSet;
-use std::sync::Arc;
-use std::sync::Condvar;
-use std::sync::Mutex;
-use std::sync::RwLock;
-
 pub use molten_capability_authority_core::cadence::ActiveOperationalGrantSet;
 pub use molten_capability_authority_core::cadence::HotRotationSwapInput;
 pub use molten_capability_authority_core::cadence::OperationalEffectAdmissionInput;
@@ -22,11 +16,6 @@ pub use molten_capability_authority_core::cadence::StartupProductionOutcome;
 pub use molten_capability_authority_core::cadence::admit_operational_effect;
 pub use molten_capability_authority_core::cadence::apply_operational_grant_swap;
 pub use molten_capability_authority_core::cadence::evaluate_operational_grant_fsm;
-use molten_capability_authority_core::hot_rotation::HotRotationDenial;
-use molten_capability_authority_core::hot_rotation::HotRotationEvalInput;
-use molten_capability_authority_core::hot_rotation::UcanGrantState;
-use molten_capability_authority_core::hot_rotation::UcanHotRotationPlan;
-use molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy;
 
 /// Maximum number of revoked target references retained by one [`OperationalGrantHub`].
 pub const MAX_HUB_REVOKED_REFS: usize = 8_192;
@@ -34,9 +23,9 @@ pub const MAX_HUB_REVOKED_REFS: usize = 8_192;
 #[derive(Debug, Clone)]
 struct GrantHubState {
     grant_set: ActiveOperationalGrantSet,
-    policy: UcanHotRotationPolicy,
+    policy: molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy,
     min_epoch: u64,
-    revoked_refs: BTreeSet<String>,
+    revoked_refs: std::collections::BTreeSet<String>,
     cluster_revocation_epoch: u64,
     watch_version: u64,
 }
@@ -44,9 +33,9 @@ struct GrantHubState {
 #[derive(Debug)]
 struct WatchShared {
     startup_decision: StartupProductionDecision,
-    state: RwLock<GrantHubState>,
-    changed: Condvar,
-    wait_lock: Mutex<u64>,
+    state: std::sync::RwLock<GrantHubState>,
+    changed: std::sync::Condvar,
+    wait_lock: std::sync::Mutex<u64>,
 }
 
 impl WatchShared {
@@ -77,7 +66,7 @@ impl WatchShared {
 // r[impl molten.node_runtime.in_place_credential_reload]
 #[derive(Debug, Clone)]
 pub struct OperationalGrantWatcher {
-    shared: Arc<WatchShared>,
+    shared: std::sync::Arc<WatchShared>,
     last_seen_version: u64,
 }
 
@@ -138,7 +127,7 @@ impl OperationalGrantWatcher {
 // r[impl molten.node_runtime.in_place_credential_reload]
 #[derive(Debug, Clone)]
 pub struct OperationalGrantHub {
-    shared: Arc<WatchShared>,
+    shared: std::sync::Arc<WatchShared>,
 }
 
 impl OperationalGrantHub {
@@ -148,22 +137,25 @@ impl OperationalGrantHub {
     /// # Errors
     /// Returns [`HotRotationDenial`] if `policy` or `initial_grant` is structurally invalid.
     pub fn new(
-        initial_grant: UcanGrantState,
+        initial_grant: molten_capability_authority_core::hot_rotation::UcanGrantState,
         startup_decision: StartupProductionDecision,
-        policy: UcanHotRotationPolicy,
+        policy: molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy,
         now_secs: u64,
-    ) -> core::result::Result<Self, HotRotationDenial> {
-        let empty_revocations = BTreeSet::new();
-        let initial_check = evaluate_operational_grant_fsm(&HotRotationEvalInput {
-            grant: &initial_grant,
-            policy: &policy,
-            now_secs,
-            min_epoch: initial_grant.epoch,
-            revoked_refs: &empty_revocations,
-            cluster_revocation_epoch: initial_grant.revocation_epoch,
-        });
-        if let Some(denial @ (HotRotationDenial::InvalidPolicy(_) | HotRotationDenial::InvalidGrant(_))) =
-            initial_check.denial
+    ) -> core::result::Result<Self, molten_capability_authority_core::hot_rotation::HotRotationDenial> {
+        let empty_revocations = std::collections::BTreeSet::new();
+        let initial_check =
+            evaluate_operational_grant_fsm(&molten_capability_authority_core::hot_rotation::HotRotationEvalInput {
+                grant: &initial_grant,
+                policy: &policy,
+                now_secs,
+                min_epoch: initial_grant.epoch,
+                revoked_refs: &empty_revocations,
+                cluster_revocation_epoch: initial_grant.revocation_epoch,
+            });
+        if let Some(
+            denial @ (molten_capability_authority_core::hot_rotation::HotRotationDenial::InvalidPolicy(_)
+            | molten_capability_authority_core::hot_rotation::HotRotationDenial::InvalidGrant(_)),
+        ) = initial_check.denial
         {
             return Err(denial);
         }
@@ -173,18 +165,18 @@ impl OperationalGrantHub {
         let grant_set = ActiveOperationalGrantSet::initial(initial_grant, startup_decision.clone());
 
         Ok(Self {
-            shared: Arc::new(WatchShared {
+            shared: std::sync::Arc::new(WatchShared {
                 startup_decision,
-                state: RwLock::new(GrantHubState {
+                state: std::sync::RwLock::new(GrantHubState {
                     grant_set,
                     policy,
                     min_epoch,
-                    revoked_refs: BTreeSet::new(),
+                    revoked_refs: std::collections::BTreeSet::new(),
                     cluster_revocation_epoch,
                     watch_version: 1,
                 }),
-                changed: Condvar::new(),
-                wait_lock: Mutex::new(1),
+                changed: std::sync::Condvar::new(),
+                wait_lock: std::sync::Mutex::new(1),
             }),
         })
     }
@@ -197,7 +189,7 @@ impl OperationalGrantHub {
     #[must_use]
     pub fn subscribe(&self) -> OperationalGrantWatcher {
         OperationalGrantWatcher {
-            shared: Arc::clone(&self.shared),
+            shared: std::sync::Arc::clone(&self.shared),
             last_seen_version: self.shared.read_state().watch_version,
         }
     }
@@ -215,7 +207,7 @@ impl OperationalGrantHub {
     #[must_use]
     pub fn evaluate_fsm(&self, now_secs: u64) -> OperationalGrantFsmReport {
         let guard = self.shared.read_state();
-        evaluate_operational_grant_fsm(&HotRotationEvalInput {
+        evaluate_operational_grant_fsm(&molten_capability_authority_core::hot_rotation::HotRotationEvalInput {
             grant: guard.grant_set.active_grant(),
             policy: &guard.policy,
             now_secs,
@@ -232,10 +224,13 @@ impl OperationalGrantHub {
     /// Returns [`HotRotationDenial`] fail-closed without mutating the active grant set.
     pub fn reload_grant_with_plan(
         &self,
-        expected_plan: &UcanHotRotationPlan,
-        next_grant: UcanGrantState,
+        expected_plan: &molten_capability_authority_core::hot_rotation::UcanHotRotationPlan,
+        next_grant: molten_capability_authority_core::hot_rotation::UcanGrantState,
         now_secs: u64,
-    ) -> core::result::Result<ActiveOperationalGrantSet, HotRotationDenial> {
+    ) -> core::result::Result<
+        ActiveOperationalGrantSet,
+        molten_capability_authority_core::hot_rotation::HotRotationDenial,
+    > {
         let (swapped, new_version) = {
             let mut guard = self.shared.write_state();
             let swapped = apply_operational_grant_swap(HotRotationSwapInput {
@@ -264,16 +259,21 @@ impl OperationalGrantHub {
     /// Returns [`HotRotationDenial`] if outside the renewal window, expired, revoked, or invalid.
     pub fn rotate_in_place_from_window(
         &self,
-        next_grant: UcanGrantState,
+        next_grant: molten_capability_authority_core::hot_rotation::UcanGrantState,
         now_secs: u64,
-    ) -> core::result::Result<ActiveOperationalGrantSet, HotRotationDenial> {
+    ) -> core::result::Result<
+        ActiveOperationalGrantSet,
+        molten_capability_authority_core::hot_rotation::HotRotationDenial,
+    > {
         let report = self.evaluate_fsm(now_secs);
         if let Some(denial) = report.denial {
             return Err(denial);
         }
-        let plan = report.rotation_plan.ok_or(HotRotationDenial::InvalidGrant(
-            "operational grant is not currently inside its hot-rotation renewal window",
-        ))?;
+        let plan = report.rotation_plan.ok_or(
+            molten_capability_authority_core::hot_rotation::HotRotationDenial::InvalidGrant(
+                "operational grant is not currently inside its hot-rotation renewal window",
+            ),
+        )?;
         self.reload_grant_with_plan(&plan, next_grant, now_secs)
     }
 

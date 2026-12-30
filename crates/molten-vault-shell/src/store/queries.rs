@@ -1,9 +1,6 @@
 //! Read-only metadata, audit, health, watermark, and snapshot queries for [`super::VaultStore`].
 
-use super::VaultHealthSummary;
-use super::VaultStore;
-
-impl VaultStore {
+impl super::VaultStore {
     /// Last applied Raft `(log_index, term)` watermark.
     ///
     /// # Errors
@@ -81,10 +78,10 @@ impl VaultStore {
     ///
     /// # Errors
     /// Returns a diagnostic if the store lock is poisoned.
-    pub fn health_summary(&self) -> core::result::Result<VaultHealthSummary, String> {
+    pub fn health_summary(&self) -> core::result::Result<super::VaultHealthSummary, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
         let catalog = guard.state_machine.catalog();
-        Ok(VaultHealthSummary {
+        Ok(super::VaultHealthSummary {
             secret_count: catalog.secret_count(),
             revoked_machine_count: catalog.revoked_machines().len() as u64,
             audit_count: catalog.audit_len(),
@@ -107,7 +104,7 @@ impl VaultStore {
     /// Returns a diagnostic if locking, encoding, or size bounds fail.
     pub fn snapshot_bytes(&self) -> core::result::Result<Vec<u8>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        let wrapper = crate::persist::VaultCatalogFile::with_catalog(guard.state_machine.catalog().clone());
+        let wrapper = crate::persist::catalog::VaultCatalogFile::with_catalog(guard.state_machine.catalog().clone());
         let encoded =
             serde_json::to_vec(&wrapper).map_err(|err| format!("cannot encode vault catalog snapshot: {err}"))?;
         if (encoded.len() as u64) > crate::persist::MAX_VAULT_CATALOG_BYTES {

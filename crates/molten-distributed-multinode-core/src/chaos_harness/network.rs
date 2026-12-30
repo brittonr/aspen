@@ -1,38 +1,30 @@
 //! Simulated unreliable wire network and quorum replication helper.
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use super::store::ReplicatedEntry;
-use super::store::SimNode;
-use super::types::ChaosFaultStats;
-use super::types::SplitMix64;
-
 #[derive(Clone, Debug)]
 pub(super) struct WirePacket {
     pub(super) from: usize,
     pub(super) to: usize,
     pub(super) send_tick: u64,
     pub(super) deliver_tick: u64,
-    pub(super) entry: ReplicatedEntry,
+    pub(super) entry: super::store::ReplicatedEntry,
 }
 
 pub(super) struct SendRequest {
     pub(super) from: usize,
     pub(super) to: usize,
     pub(super) now_tick: u64,
-    pub(super) entry: ReplicatedEntry,
+    pub(super) entry: super::store::ReplicatedEntry,
 }
 
 #[derive(Default)]
 pub(super) struct SimNetwork {
-    pub(super) asymmetric_blocks: BTreeSet<(usize, usize)>,
-    in_flight: BTreeMap<u64, Vec<WirePacket>>,
+    pub(super) asymmetric_blocks: std::collections::BTreeSet<(usize, usize)>,
+    in_flight: std::collections::BTreeMap<u64, Vec<WirePacket>>,
     last_sent_deliver_tick: u64,
 }
 
 impl SimNetwork {
-    pub(super) fn block_link(&mut self, from: usize, to: usize, stats: &mut ChaosFaultStats) {
+    pub(super) fn block_link(&mut self, from: usize, to: usize, stats: &mut super::types::ChaosFaultStats) {
         if self.asymmetric_blocks.insert((from, to)) {
             stats.asymmetric_partitions = stats.asymmetric_partitions.saturating_add(1);
         }
@@ -42,7 +34,12 @@ impl SimNetwork {
         self.asymmetric_blocks.retain(|&(from, to)| from != node && to != node);
     }
 
-    pub(super) fn send(&mut self, req: SendRequest, rng: &mut SplitMix64, stats: &mut ChaosFaultStats) {
+    pub(super) fn send(
+        &mut self,
+        req: SendRequest,
+        rng: &mut super::types::SplitMix64,
+        stats: &mut super::types::ChaosFaultStats,
+    ) {
         let SendRequest {
             from,
             to,
@@ -101,7 +98,7 @@ impl SimNetwork {
     }
 }
 
-pub(super) fn deliver_due_packets(network: &mut SimNetwork, nodes: &mut [SimNode], tick: u64) {
+pub(super) fn deliver_due_packets(network: &mut SimNetwork, nodes: &mut [super::store::SimNode], tick: u64) {
     let packets = network.drain_due(tick);
     for pkt in packets {
         let _ = (pkt.from, pkt.send_tick, pkt.deliver_tick);
@@ -112,11 +109,11 @@ pub(super) fn deliver_due_packets(network: &mut SimNetwork, nodes: &mut [SimNode
 }
 
 pub(super) struct ReplicationContext<'a> {
-    pub(super) nodes: &'a mut [SimNode],
+    pub(super) nodes: &'a mut [super::store::SimNode],
     pub(super) network: &'a mut SimNetwork,
     pub(super) tick: &'a mut u64,
-    pub(super) rng: &'a mut SplitMix64,
-    pub(super) stats: &'a mut ChaosFaultStats,
+    pub(super) rng: &'a mut super::types::SplitMix64,
+    pub(super) stats: &'a mut super::types::ChaosFaultStats,
 }
 
 /// Replicates entries from `owner_idx` across the unreliable deterministic network until `quorum`
@@ -134,7 +131,7 @@ pub(super) fn replicate_to_quorum(ctx: &mut ReplicationContext<'_>, owner_idx: u
                     let donor = ctx.nodes[owner_idx].durable.clone();
                     ctx.nodes[peer].durable.install_snapshot_and_log(&donor);
                 } else {
-                    let missing: Vec<ReplicatedEntry> =
+                    let missing: Vec<super::store::ReplicatedEntry> =
                         ctx.nodes[owner_idx].durable.log.iter().filter(|e| e.seq > peer_last).cloned().collect();
                     for missing_entry in missing {
                         ctx.network.send(

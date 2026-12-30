@@ -13,8 +13,6 @@
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::fs::FileTypeExt;
 use std::os::unix::fs::PermissionsExt;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
 
 use http_body_util::BodyExt;
 
@@ -22,7 +20,7 @@ use http_body_util::BodyExt;
 pub const UNIX_SOCKET_MODE: u32 = 0o660;
 const UNIX_STAGE_DIR_MODE: u32 = 0o700;
 const MAX_PEER_POLICY_BYTES: u64 = 1_048_576;
-static STAGE_COUNTER: AtomicU64 = AtomicU64::new(1);
+static STAGE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 /// Kernel-verified Unix domain socket peer identity (`SO_PEERCRED`).
 #[derive(Clone)]
@@ -154,7 +152,7 @@ impl VaultUnixServer {
         // Stage bind inside a private 0700 sibling directory, apply 0660 permissions BEFORE
         // publishing, and atomically rename into `unix_socket_path` so the socket is never exposed
         // under permissive umask bits.
-        let stage_id = STAGE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let stage_id = STAGE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let stage_dir = parent.join(format!(".aspen-vault-sock-stage.{}.{stage_id}", std::process::id()));
         std::fs::DirBuilder::new()
             .mode(UNIX_STAGE_DIR_MODE)

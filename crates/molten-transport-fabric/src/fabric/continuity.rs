@@ -1,12 +1,6 @@
 //! Canonical Preserves projection and strict preflight framing for the optional `onix.mesh.*`
 //! Continuity and Workspace fabric ports over `IrohPeerMesh` (`molten/mesh-pool/2`).
 
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::identity::domain_ref;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::reader::DecodeLimits;
-use molten_preserves_core::reader::decode_canonical;
-
 use super::encode::*;
 use super::*;
 
@@ -50,7 +44,7 @@ pub struct AdmittedContinuityFrame {
     pub service_generation: u64,
     pub alpn: &'static str,
     pub digest_ref: String,
-    pub payload: PackedValue,
+    pub payload: molten_preserves_core::model::PackedValue,
     pub canonical_bytes: Vec<u8>,
 }
 
@@ -126,13 +120,13 @@ pub fn preflight_continuity_frame(
 ) -> Result<AdmittedContinuityFrame, Box<ContinuityFrameDenialReceipt>> {
     validate_authenticated_peer(input.port_id, input.authenticated_peer_id)?;
     let active = admit_active_route(router, input.port_id, input.service_generation)?;
-    let limits = DecodeLimits {
+    let limits = molten_preserves_core::reader::DecodeLimits {
         max_bytes: active.wire_spec.ceilings.max_frame_bytes,
         max_depth: active.wire_spec.ceilings.max_depth,
         max_nodes: active.wire_spec.ceilings.max_nodes,
         max_container_items: active.wire_spec.ceilings.max_container_items,
     };
-    let payload = decode_canonical(input.raw_packed_bytes, &limits).map_err(|err| {
+    let payload = molten_preserves_core::reader::decode_canonical(input.raw_packed_bytes, &limits).map_err(|err| {
         Box::new(build_denial_receipt(
             input.port_id,
             ContinuityFrameDenialReason::NonCanonicalOrOversizedPreserves,
@@ -200,10 +194,10 @@ fn verify_frame_digest(
     domain: &str,
     raw_packed_bytes: &[u8],
     expected_digest: Option<&str>,
-) -> Result<ContentRef, Box<ContinuityFrameDenialReceipt>> {
-    let derived = domain_ref(domain, raw_packed_bytes);
+) -> Result<molten_preserves_core::identity::ContentRef, Box<ContinuityFrameDenialReceipt>> {
+    let derived = molten_preserves_core::identity::domain_ref(domain, raw_packed_bytes);
     if let Some(expected) = expected_digest {
-        let parsed = ContentRef::parse(expected).map_err(|err| {
+        let parsed = molten_preserves_core::identity::ContentRef::parse(expected).map_err(|err| {
             Box::new(build_denial_receipt(
                 port_id,
                 ContinuityFrameDenialReason::MalformedContentDigest,
@@ -225,7 +219,7 @@ fn verify_frame_digest(
 /// a Continuity fabric port.
 pub fn continuity_frame_digest(port_id: &str, canonical_packed_bytes: &[u8]) -> Option<String> {
     let spec = continuity_port_wire_spec(port_id)?;
-    Some(domain_ref(spec.content_digest_domain, canonical_packed_bytes).into_string())
+    Some(molten_preserves_core::identity::domain_ref(spec.content_digest_domain, canonical_packed_bytes).into_string())
 }
 
 fn continuity_wire_binding_value(active: &ContinuityActiveBinding, binding_ref: &str) -> preserves::IOValue {
@@ -275,7 +269,11 @@ fn build_denial_receipt(
         checks_value(&["denied-before-delivery", "no-fallback"]),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
-        domain_ref("molten.fabric.continuity-frame-denial-fallback.v1", detail.as_bytes()).into_string()
+        molten_preserves_core::identity::domain_ref(
+            "molten.fabric.continuity-frame-denial-fallback.v1",
+            detail.as_bytes(),
+        )
+        .into_string()
     });
     ContinuityFrameDenialReceipt {
         port_id: port_id.to_string(),

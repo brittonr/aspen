@@ -1,21 +1,16 @@
-use std::io;
-use std::path;
-
-use super::admission;
-use super::fixture;
-use super::profile;
-
 pub(super) const EXECUTION_SCHEMA: &str = "molten-spacewasm-fixture-status-v2";
 pub(super) const REPLAY_SCHEMA: &str = "molten-spacewasm-fixture-replay-status-v2";
 
-fn scenario(value: &fixture::Scenario) -> preserves::IOValue {
+fn scenario(value: &super::fixture::Scenario) -> preserves::IOValue {
     let (tag, fields) = match value {
-        fixture::Scenario::Standard => ("standard", Vec::new()),
-        fixture::Scenario::StaleGeneration => ("stale-generation", Vec::new()),
-        fixture::Scenario::HostPause => ("host-pause", Vec::new()),
-        fixture::Scenario::HostTrap { reason } => ("host-trap", vec![molten_preserves_shell::string(reason)]),
-        fixture::Scenario::HostUncertain { reason } => ("host-uncertain", vec![molten_preserves_shell::string(reason)]),
-        fixture::Scenario::Cancel { after_segments, reason } => ("cancel", vec![
+        super::fixture::Scenario::Standard => ("standard", Vec::new()),
+        super::fixture::Scenario::StaleGeneration => ("stale-generation", Vec::new()),
+        super::fixture::Scenario::HostPause => ("host-pause", Vec::new()),
+        super::fixture::Scenario::HostTrap { reason } => ("host-trap", vec![molten_preserves_shell::string(reason)]),
+        super::fixture::Scenario::HostUncertain { reason } => {
+            ("host-uncertain", vec![molten_preserves_shell::string(reason)])
+        }
+        super::fixture::Scenario::Cancel { after_segments, reason } => ("cancel", vec![
             molten_preserves_shell::u64_value(*after_segments as u64),
             molten_preserves_shell::string(reason),
         ]),
@@ -23,27 +18,29 @@ fn scenario(value: &fixture::Scenario) -> preserves::IOValue {
     molten_preserves_shell::record(tag, fields)
 }
 
-fn outcome(value: &fixture::Outcome) -> preserves::IOValue {
+fn outcome(value: &super::fixture::Outcome) -> preserves::IOValue {
     match value {
-        fixture::Outcome::Finished => molten_preserves_shell::record("finished", Vec::new()),
-        fixture::Outcome::ScheduleExhausted => molten_preserves_shell::record("schedule-exhausted", Vec::new()),
-        fixture::Outcome::Failed(error) => molten_preserves_shell::record("failed", vec![error.value()]),
-        fixture::Outcome::ProofFailed(error) => molten_preserves_shell::record("proof-failed", vec![error.value()]),
+        super::fixture::Outcome::Finished => molten_preserves_shell::record("finished", Vec::new()),
+        super::fixture::Outcome::ScheduleExhausted => molten_preserves_shell::record("schedule-exhausted", Vec::new()),
+        super::fixture::Outcome::Failed(error) => molten_preserves_shell::record("failed", vec![error.value()]),
+        super::fixture::Outcome::ProofFailed(error) => {
+            molten_preserves_shell::record("proof-failed", vec![error.value()])
+        }
     }
 }
 
-fn blocker(value: &admission::Blocker) -> preserves::IOValue {
+fn blocker(value: &super::admission::Blocker) -> preserves::IOValue {
     let (tag, detail) = match value {
-        admission::Blocker::ProfileAbsent => ("profile-absent", None),
-        admission::Blocker::EngineMismatch => ("engine-mismatch", None),
-        admission::Blocker::Profile(reason) => ("profile", Some(reason)),
-        admission::Blocker::ArtifactMismatch => ("artifact-mismatch", None),
-        admission::Blocker::Module(reason) => ("module", Some(reason)),
-        admission::Blocker::StaleAuthority => ("stale-authority", None),
-        admission::Blocker::StaleResources => ("stale-resources", None),
-        admission::Blocker::HostcallDenied(name) => ("hostcall-denied", Some(name)),
-        admission::Blocker::MissingEvidence => ("missing-evidence", None),
-        admission::Blocker::EvidenceArtifactMismatch => ("evidence-artifact-mismatch", None),
+        super::admission::Blocker::ProfileAbsent => ("profile-absent", None),
+        super::admission::Blocker::EngineMismatch => ("engine-mismatch", None),
+        super::admission::Blocker::Profile(reason) => ("profile", Some(reason)),
+        super::admission::Blocker::ArtifactMismatch => ("artifact-mismatch", None),
+        super::admission::Blocker::Module(reason) => ("module", Some(reason)),
+        super::admission::Blocker::StaleAuthority => ("stale-authority", None),
+        super::admission::Blocker::StaleResources => ("stale-resources", None),
+        super::admission::Blocker::HostcallDenied(name) => ("hostcall-denied", Some(name)),
+        super::admission::Blocker::MissingEvidence => ("missing-evidence", None),
+        super::admission::Blocker::EvidenceArtifactMismatch => ("evidence-artifact-mismatch", None),
     };
     molten_preserves_shell::record(
         tag,
@@ -52,14 +49,14 @@ fn blocker(value: &admission::Blocker) -> preserves::IOValue {
 }
 
 /// A diagnostic reference never upgrades consumer-owned observations to release evidence.
-pub fn value(report: &fixture::Report, diagnostic: Option<&str>) -> preserves::IOValue {
+pub fn value(report: &super::fixture::Report, diagnostic: Option<&str>) -> preserves::IOValue {
     let observation = report.observation.as_ref().map(|value| vec![value.value()]).unwrap_or_default();
     let events = report.events.iter().map(|event| event.value()).collect();
     let blockers = report.blockers.iter().map(molten_preserves_shell::string).collect();
     let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
     molten_preserves_shell::record(EXECUTION_SCHEMA, vec![
-        molten_preserves_shell::string(profile::ID),
-        molten_preserves_shell::string(profile::REVISION),
+        molten_preserves_shell::string(super::profile::ID),
+        molten_preserves_shell::string(super::profile::REVISION),
         molten_preserves_shell::string(&report.name),
         scenario(&report.scenario),
         molten_preserves_shell::string(&report.binding.artifact),
@@ -86,16 +83,16 @@ pub fn value(report: &fixture::Report, diagnostic: Option<&str>) -> preserves::I
     ])
 }
 
-pub fn identity(report: &fixture::Report, diagnostic: Option<&str>) -> Result<String, String> {
+pub fn identity(report: &super::fixture::Report, diagnostic: Option<&str>) -> Result<String, String> {
     molten_preserves_shell::canonical_hash(&value(report, diagnostic)).map_err(|error| error.to_string())
 }
 
-pub fn denial_value(report: &fixture::DeniedReport, diagnostic: Option<&str>) -> preserves::IOValue {
+pub fn denial_value(report: &super::fixture::DeniedReport, diagnostic: Option<&str>) -> preserves::IOValue {
     let blockers = report.blockers.iter().map(blocker).collect();
     let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
     molten_preserves_shell::record("molten-spacewasm-fixture-admission-status-v1", vec![
-        molten_preserves_shell::string(profile::ID),
-        molten_preserves_shell::string(profile::REVISION),
+        molten_preserves_shell::string(super::profile::ID),
+        molten_preserves_shell::string(super::profile::REVISION),
         molten_preserves_shell::string(&report.name),
         molten_preserves_shell::string(&report.artifact),
         molten_preserves_shell::string(&report.profile),
@@ -112,7 +109,7 @@ pub fn denial_value(report: &fixture::DeniedReport, diagnostic: Option<&str>) ->
     ])
 }
 
-pub fn replay_value(replay: &fixture::Replay, diagnostic: Option<&str>) -> preserves::IOValue {
+pub fn replay_value(replay: &super::fixture::Replay, diagnostic: Option<&str>) -> preserves::IOValue {
     molten_preserves_shell::record(REPLAY_SCHEMA, vec![
         value(&replay.segmented, diagnostic),
         value(&replay.uninterrupted, diagnostic),
@@ -157,7 +154,7 @@ impl Readback {
              Production evidence: false\nexperimental-not-release-evidence\n\
              Promotion blocker: experimental pilot; promotion requires a later accepted change",
             self.fixture,
-            profile::ID,
+            super::profile::ID,
             if self.passed { "passed" } else { "blocked" },
             self.identity
         )
@@ -166,8 +163,13 @@ impl Readback {
 
 /// Bounded, capability-relative canonical readback; identity/profile expectations
 /// come from the operator's receipt reference, never from the submitted file.
-pub fn readback(root: &cap_std::fs::Dir, relative: &path::Path, expected: Expected<'_>) -> Result<Readback, String> {
-    if relative.as_os_str().is_empty() || relative.components().any(|part| !matches!(part, path::Component::Normal(_)))
+pub fn readback(
+    root: &cap_std::fs::Dir,
+    relative: &std::path::Path,
+    expected: Expected<'_>,
+) -> Result<Readback, String> {
+    if relative.as_os_str().is_empty()
+        || relative.components().any(|part| !matches!(part, std::path::Component::Normal(_)))
     {
         return Err("status path must be capability-relative without traversal".into());
     }
@@ -176,9 +178,9 @@ pub fn readback(root: &cap_std::fs::Dir, relative: &path::Path, expected: Expect
     if file.metadata().map_err(|error| error.to_string())?.len() > MAX_BYTES {
         return Err("status receipt exceeds readback bound".into());
     }
-    let mut bounded = io::Read::take(file, MAX_BYTES + 1);
+    let mut bounded = std::io::Read::take(file, MAX_BYTES + 1);
     let mut bytes = Vec::new();
-    io::Read::read_to_end(&mut bounded, &mut bytes).map_err(|error| error.to_string())?;
+    std::io::Read::read_to_end(&mut bounded, &mut bytes).map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err("status receipt exceeds readback bound".into());
     }
@@ -231,8 +233,8 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
     };
     let fields =
         molten_preserves_shell::simple_record_fields(value, label, arity).map_err(|error| error.to_string())?;
-    if fields[0].as_string().as_deref() != Some(profile::ID)
-        || fields[1].as_string().as_deref() != Some(profile::REVISION)
+    if fields[0].as_string().as_deref() != Some(super::profile::ID)
+        || fields[1].as_string().as_deref() != Some(super::profile::REVISION)
         || fields[profile_index].as_string().as_deref() != Some(expected_profile)
     {
         return Err("status profile or source cohort mismatch".into());
@@ -244,7 +246,7 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
     }
     let name =
         molten_preserves_shell::required_string_field(&fields[2], "fixture").map_err(|error| error.to_string())?;
-    if !fixture::NAMES.contains(&name.as_str()) {
+    if !super::fixture::NAMES.contains(&name.as_str()) {
         return Err("unknown fixture identity".into());
     }
     let is_passed = fields[passed_index].as_boolean().ok_or("status outcome must be boolean")?;
@@ -253,9 +255,8 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
 
 #[cfg(test)]
 mod tests {
-    use super::super::continuation;
-    fn sample() -> super::fixture::DeniedReport {
-        super::fixture::DeniedReport {
+    fn sample() -> super::super::fixture::DeniedReport {
+        super::super::fixture::DeniedReport {
             name: "molten-abi-memory-limit".into(),
             artifact: molten_preserves_shell::content_ref_from_bytes(b"artifact"),
             profile: molten_preserves_shell::content_ref_from_bytes(b"profile"),
@@ -264,7 +265,7 @@ mod tests {
             generation: 7,
             authority: molten_preserves_shell::content_ref_from_bytes(b"authority"),
             resource: molten_preserves_shell::content_ref_from_bytes(b"resource"),
-            blockers: vec![super::admission::Blocker::Module(
+            blockers: vec![super::super::admission::Blocker::Module(
                 "explicit bounded MVP memory maximum required".into(),
             )],
             passed: true,
@@ -397,15 +398,15 @@ mod tests {
     #[test]
     fn terminal_status_preserves_failure_phase_reason_and_cancel_schedule() {
         let failures = [
-            continuation::Failure::Trap("same".into()),
-            continuation::Failure::Uncertain("same".into()),
-            continuation::Failure::Cancelled("same".into()),
-            continuation::Failure::Denied("same".into()),
+            super::super::continuation::Failure::Trap("same".into()),
+            super::super::continuation::Failure::Uncertain("same".into()),
+            super::super::continuation::Failure::Cancelled("same".into()),
+            super::super::continuation::Failure::Denied("same".into()),
         ];
         let values: Vec<_> = failures
             .iter()
             .map(|failure| {
-                let value = super::outcome(&super::fixture::Outcome::Failed(failure.clone()));
+                let value = super::outcome(&super::super::fixture::Outcome::Failed(failure.clone()));
                 let packed = molten_preserves_shell::canonical_bytes(&value).unwrap();
                 assert_eq!(molten_preserves_shell::parse_canonical_bytes(&packed).unwrap(), value);
                 let fields = molten_preserves_shell::simple_record_fields(&value, "failed", 1).unwrap();
@@ -419,11 +420,13 @@ mod tests {
             }
         }
         assert_ne!(
-            super::outcome(&super::fixture::Outcome::ProofFailed(continuation::Failure::Proof("missing state".into()))),
+            super::outcome(&super::super::fixture::Outcome::ProofFailed(super::super::continuation::Failure::Proof(
+                "missing state".into()
+            ))),
             values[0]
         );
         let cancel = |after_segments| {
-            super::scenario(&super::fixture::Scenario::Cancel {
+            super::scenario(&super::super::fixture::Scenario::Cancel {
                 after_segments,
                 reason: "operator request".into(),
             })

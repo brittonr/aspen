@@ -1,19 +1,4 @@
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::Mutex;
-use std::time::Instant;
-
-use molten_spacewasm::guest_sdk::EffectAuditOutcome;
 use molten_spacewasm::guest_sdk::EffectBackend;
-use molten_spacewasm::guest_sdk::EffectCapability;
-use molten_spacewasm::guest_sdk::EffectDispatchError;
-use molten_spacewasm::guest_sdk::EffectRequest;
-use molten_spacewasm::guest_sdk::EffectResponse;
-use molten_spacewasm::wasmtime_host::PortableActorSnapshotV1;
-use molten_spacewasm::wasmtime_host::PortableArch;
-use molten_spacewasm::wasmtime_host::WasmtimeEffectHost;
-use molten_spacewasm::wasmtime_host::WasmtimeHostError;
-use molten_spacewasm::wasmtime_host::WasmtimeHostLimits;
 
 const ACTOR_WAT: &str = r#"
 (module
@@ -80,14 +65,14 @@ const ACTOR_WAT: &str = r#"
 
 #[derive(Default)]
 struct SharedBackendState {
-    kv: BTreeMap<String, Vec<u8>>,
+    kv: std::collections::BTreeMap<String, Vec<u8>>,
     telemetry: Vec<(String, u64)>,
     total_executed: usize,
 }
 
 #[derive(Clone, Default)]
 struct SharedMockBackend {
-    inner: Arc<Mutex<SharedBackendState>>,
+    inner: std::sync::Arc<std::sync::Mutex<SharedBackendState>>,
 }
 
 impl SharedMockBackend {
@@ -98,31 +83,51 @@ impl SharedMockBackend {
 }
 
 impl EffectBackend for SharedMockBackend {
-    fn execute_effect(&mut self, _actor_id: &str, request: &EffectRequest) -> Result<EffectResponse, String> {
+    fn execute_effect(
+        &mut self,
+        _actor_id: &str,
+        request: &molten_spacewasm::guest_sdk::EffectRequest,
+    ) -> Result<molten_spacewasm::guest_sdk::EffectResponse, String> {
         let mut guard = self.inner.lock().map_err(|_| "mock backend lock poisoned".to_string())?;
         guard.total_executed += 1;
         match request {
-            EffectRequest::KvRead { key } => Ok(EffectResponse::KvValue(guard.kv.get(key).cloned())),
-            EffectRequest::KvWrite { key, value } => {
+            molten_spacewasm::guest_sdk::EffectRequest::KvRead { key } => {
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::KvValue(guard.kv.get(key).cloned()))
+            }
+            molten_spacewasm::guest_sdk::EffectRequest::KvWrite { key, value } => {
                 guard.kv.insert(key.clone(), value.clone());
-                Ok(EffectResponse::Ack)
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::Ack)
             }
-            EffectRequest::EmitTelemetry { metric, value } => {
+            molten_spacewasm::guest_sdk::EffectRequest::EmitTelemetry { metric, value } => {
                 guard.telemetry.push((metric.clone(), *value));
-                Ok(EffectResponse::Ack)
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::Ack)
             }
-            EffectRequest::DataspaceAssert { .. } => Ok(EffectResponse::DataspaceHandle("ds-live-1".into())),
-            EffectRequest::DataspaceRetract { .. } | EffectRequest::TimerSchedule { .. } => Ok(EffectResponse::Ack),
-            EffectRequest::BlobGet { .. } => Ok(EffectResponse::BlobBytes(Vec::new())),
-            EffectRequest::BlobPut { payload } => Ok(EffectResponse::BlobStored {
-                content_ref: molten_preserves_shell::content_ref_from_bytes(payload),
-            }),
-            EffectRequest::Unknown { effect_id, .. } => Err(format!("unknown:{effect_id}")),
+            molten_spacewasm::guest_sdk::EffectRequest::DataspaceAssert { .. } => {
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::DataspaceHandle("ds-live-1".into()))
+            }
+            molten_spacewasm::guest_sdk::EffectRequest::DataspaceRetract { .. }
+            | molten_spacewasm::guest_sdk::EffectRequest::TimerSchedule { .. } => {
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::Ack)
+            }
+            molten_spacewasm::guest_sdk::EffectRequest::BlobGet { .. } => {
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::BlobBytes(Vec::new()))
+            }
+            molten_spacewasm::guest_sdk::EffectRequest::BlobPut { payload } => {
+                Ok(molten_spacewasm::guest_sdk::EffectResponse::BlobStored {
+                    content_ref: molten_preserves_shell::content_ref_from_bytes(payload),
+                })
+            }
+            molten_spacewasm::guest_sdk::EffectRequest::Unknown { effect_id, .. } => {
+                Err(format!("unknown:{effect_id}"))
+            }
         }
     }
 }
 
-fn load_effect_request(host: &mut WasmtimeEffectHost<SharedMockBackend>, req: &EffectRequest) -> Result<(), String> {
+fn load_effect_request(
+    host: &mut molten_spacewasm::wasmtime_host::WasmtimeEffectHost<SharedMockBackend>,
+    req: &molten_spacewasm::guest_sdk::EffectRequest,
+) -> Result<(), String> {
     let encoded = req.encode_canonical().map_err(|error| format!("encode effect request: {error:?}"))?;
     let encoded_len = i32::try_from(encoded.len()).map_err(|_| "encoded request exceeds i32 length".to_string())?;
     let len_le = encoded_len.to_le_bytes();
@@ -135,22 +140,22 @@ fn load_effect_request(host: &mut WasmtimeEffectHost<SharedMockBackend>, req: &E
 fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection() {
     let wasm_bytes = wat::parse_str(ACTOR_WAT).expect("valid actor WAT");
     let allowed = [
-        EffectCapability::KvRead,
-        EffectCapability::KvWrite,
-        EffectCapability::EmitTelemetry,
+        molten_spacewasm::guest_sdk::EffectCapability::KvRead,
+        molten_spacewasm::guest_sdk::EffectCapability::KvWrite,
+        molten_spacewasm::guest_sdk::EffectCapability::EmitTelemetry,
     ];
-    let limits = WasmtimeHostLimits {
+    let limits = molten_spacewasm::wasmtime_host::WasmtimeHostLimits {
         max_memory_pages: 2,
         turn_fuel_budget: 250_000,
-        ..WasmtimeHostLimits::default()
+        ..molten_spacewasm::wasmtime_host::WasmtimeHostLimits::default()
     };
     let shared_backend = SharedMockBackend::default();
 
     // 1. Instantiate on source X86_64Linux host and execute stateful turns + capability-gated effects.
-    let mut source_host = WasmtimeEffectHost::new(
+    let mut source_host = molten_spacewasm::wasmtime_host::WasmtimeEffectHost::new(
         molten_spacewasm::wasmtime_host::ActorInstanceSpec {
             actor_id: "actor-liquid-e2e",
-            host_arch: PortableArch::X86_64Linux,
+            host_arch: molten_spacewasm::wasmtime_host::PortableArch::X86_64Linux,
             wasm_bytes: &wasm_bytes,
             allowed_capabilities: &allowed,
             limits,
@@ -159,7 +164,7 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     )
     .expect("instantiate source wasmtime 49 host");
 
-    load_effect_request(&mut source_host, &EffectRequest::KvWrite {
+    load_effect_request(&mut source_host, &molten_spacewasm::guest_sdk::EffectRequest::KvWrite {
         key: "ledger/balance".into(),
         value: 110u64.to_le_bytes().to_vec(),
     })
@@ -170,7 +175,7 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     assert_eq!(turn1.committed_seq, 1);
     assert!(turn1.fuel_consumed > 0);
 
-    load_effect_request(&mut source_host, &EffectRequest::EmitTelemetry {
+    load_effect_request(&mut source_host, &molten_spacewasm::guest_sdk::EffectRequest::EmitTelemetry {
         metric: "actor.balance".into(),
         value: 135,
     })
@@ -187,24 +192,29 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
 
     // Unauthorized capability (BlobPut) fails closed and emits a DeniedCapability audit receipt.
-    load_effect_request(&mut source_host, &EffectRequest::BlobPut {
+    load_effect_request(&mut source_host, &molten_spacewasm::guest_sdk::EffectRequest::BlobPut {
         payload: b"unauthorized".to_vec(),
     })
     .expect("load blob put request");
     let denied = source_host.execute_turn_idempotent("cmd-denied", "step_turn", 999);
     assert!(matches!(
         denied,
-        Err(WasmtimeHostError::EffectDenied(EffectDispatchError::CapabilityDenied {
-            capability: EffectCapability::BlobPut,
-            ..
-        }))
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::EffectDenied(
+            molten_spacewasm::guest_sdk::EffectDispatchError::CapabilityDenied {
+                capability: molten_spacewasm::guest_sdk::EffectCapability::BlobPut,
+                ..
+            }
+        ))
     ));
-    assert_eq!(source_host.receipts().last().unwrap().outcome, EffectAuditOutcome::DeniedCapability);
+    assert_eq!(
+        source_host.receipts().last().unwrap().outcome,
+        molten_spacewasm::guest_sdk::EffectAuditOutcome::DeniedCapability
+    );
     assert_eq!(source_host.committed_seq(), 2);
 
     // Strict fuel metering traps infinite loop with FuelExhausted.
     let fuel_err = source_host.call_export_i64("infinite_loop", 0);
-    assert_eq!(fuel_err, Err(WasmtimeHostError::FuelExhausted));
+    assert_eq!(fuel_err, Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::FuelExhausted));
 
     // StoreLimitsBuilder enforces max_memory_pages = 2: growing by +1 succeeds, growing by +4 fails
     // (-1).
@@ -215,7 +225,7 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
 
     // 2. Capture architecture-neutral PortableActorSnapshotV1 and canonical wire bytes.
     let snapshot = source_host.snapshot().expect("capture portable snapshot");
-    assert_eq!(snapshot.source_arch, PortableArch::X86_64Linux);
+    assert_eq!(snapshot.source_arch, molten_spacewasm::wasmtime_host::PortableArch::X86_64Linux);
     assert_eq!(snapshot.linear_memory_pages, 2);
     assert_eq!(snapshot.committed_seq, 2);
     assert!(snapshot.idempotency_keys.contains("cmd-1"));
@@ -223,18 +233,21 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     assert!(!snapshot.idempotency_keys.contains("cmd-denied"));
 
     let wire_bytes = snapshot.to_canonical_bytes().expect("encode canonical LE snapshot");
-    let decoded_snapshot = PortableActorSnapshotV1::from_canonical_bytes(&wire_bytes, limits.max_memory_pages)
-        .expect("decode canonical LE snapshot");
+    let decoded_snapshot = molten_spacewasm::wasmtime_host::PortableActorSnapshotV1::from_canonical_bytes(
+        &wire_bytes,
+        limits.max_memory_pages,
+    )
+    .expect("decode canonical LE snapshot");
     assert_eq!(decoded_snapshot, snapshot);
 
     // 3. Tear down the first Wasmtime Engine/Store completely before cross-ISA restore.
     drop(source_host);
 
     // 4. Restore into a brand-new Wasmtime 49 Engine/Store tagged Aarch64Linux and measure latency.
-    let restore_start = Instant::now();
-    let mut target_host = WasmtimeEffectHost::restore_from_snapshot(
+    let restore_start = std::time::Instant::now();
+    let mut target_host = molten_spacewasm::wasmtime_host::WasmtimeEffectHost::restore_from_snapshot(
         molten_spacewasm::wasmtime_host::RestoreSpec {
-            target_arch: PortableArch::Aarch64Linux,
+            target_arch: molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux,
             wasm_bytes: &wasm_bytes,
             snapshot: &decoded_snapshot,
             allowed_capabilities: &allowed,
@@ -254,7 +267,7 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
         "restore latency {}ms exceeded 500ms budget",
         restore_elapsed.as_millis()
     );
-    assert_eq!(target_host.host_arch(), PortableArch::Aarch64Linux);
+    assert_eq!(target_host.host_arch(), molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux);
 
     // Verify exact linear memory & global state continuity immediately after restore.
     let mem_header = target_host.read_linear_memory(0, 24).unwrap();
@@ -273,7 +286,7 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
 
     // Continue executing new stateful turn + capability-gated effect on restored host.
-    load_effect_request(&mut target_host, &EffectRequest::EmitTelemetry {
+    load_effect_request(&mut target_host, &molten_spacewasm::guest_sdk::EffectRequest::EmitTelemetry {
         metric: "actor.post_migration".into(),
         value: 175,
     })
@@ -291,9 +304,9 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
     let mut tampered_mem = decoded_snapshot.clone();
     tampered_mem.linear_memory[0] ^= 0xff;
     assert!(matches!(
-        WasmtimeEffectHost::restore_from_snapshot(
+        molten_spacewasm::wasmtime_host::WasmtimeEffectHost::restore_from_snapshot(
             molten_spacewasm::wasmtime_host::RestoreSpec {
-                target_arch: PortableArch::Aarch64Linux,
+                target_arch: molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux,
                 wasm_bytes: &wasm_bytes,
                 snapshot: &tampered_mem,
                 allowed_capabilities: &allowed,
@@ -301,15 +314,15 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
             },
             shared_backend.clone(),
         ),
-        Err(WasmtimeHostError::LinearMemoryDigestMismatch { .. })
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::LinearMemoryDigestMismatch { .. })
     ));
 
     let mut tampered_global = decoded_snapshot.clone();
     tampered_global.committed_seq += 1;
     assert!(matches!(
-        WasmtimeEffectHost::restore_from_snapshot(
+        molten_spacewasm::wasmtime_host::WasmtimeEffectHost::restore_from_snapshot(
             molten_spacewasm::wasmtime_host::RestoreSpec {
-                target_arch: PortableArch::Aarch64Linux,
+                target_arch: molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux,
                 wasm_bytes: &wasm_bytes,
                 snapshot: &tampered_global,
                 allowed_capabilities: &allowed,
@@ -317,14 +330,14 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
             },
             shared_backend.clone(),
         ),
-        Err(WasmtimeHostError::SnapshotDigestMismatch { .. })
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::SnapshotDigestMismatch { .. })
     ));
 
     let other_wasm = wat::parse_str(r#"(module (memory (export "memory") 1))"#).unwrap();
     assert!(matches!(
-        WasmtimeEffectHost::restore_from_snapshot(
+        molten_spacewasm::wasmtime_host::WasmtimeEffectHost::restore_from_snapshot(
             molten_spacewasm::wasmtime_host::RestoreSpec {
-                target_arch: PortableArch::Aarch64Linux,
+                target_arch: molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux,
                 wasm_bytes: &other_wasm,
                 snapshot: &decoded_snapshot,
                 allowed_capabilities: &allowed,
@@ -332,17 +345,17 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
             },
             shared_backend.clone(),
         ),
-        Err(WasmtimeHostError::ModuleDigestMismatch { .. })
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::ModuleDigestMismatch { .. })
     ));
 
-    let tight_limits = WasmtimeHostLimits {
+    let tight_limits = molten_spacewasm::wasmtime_host::WasmtimeHostLimits {
         max_memory_pages: 1,
         ..limits
     };
     assert!(matches!(
-        WasmtimeEffectHost::restore_from_snapshot(
+        molten_spacewasm::wasmtime_host::WasmtimeEffectHost::restore_from_snapshot(
             molten_spacewasm::wasmtime_host::RestoreSpec {
-                target_arch: PortableArch::Aarch64Linux,
+                target_arch: molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux,
                 wasm_bytes: &wasm_bytes,
                 snapshot: &decoded_snapshot,
                 allowed_capabilities: &allowed,
@@ -350,11 +363,17 @@ fn wasmtime_49_live_cross_isa_snapshot_restore_end_to_end_and_tamper_rejection()
             },
             shared_backend.clone(),
         ),
-        Err(WasmtimeHostError::MemoryPagesExceeded { observed: 2, limit: 1 })
+        Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::MemoryPagesExceeded { observed: 2, limit: 1 })
     ));
 
     let mut tampered_wire = wire_bytes.clone();
     let mid = tampered_wire.len() / 2;
     tampered_wire[mid] ^= 0x55;
-    assert!(PortableActorSnapshotV1::from_canonical_bytes(&tampered_wire, limits.max_memory_pages).is_err());
+    assert!(
+        molten_spacewasm::wasmtime_host::PortableActorSnapshotV1::from_canonical_bytes(
+            &tampered_wire,
+            limits.max_memory_pages
+        )
+        .is_err()
+    );
 }

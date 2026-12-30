@@ -9,32 +9,7 @@
 
 #![forbid(unsafe_code)]
 
-use molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA;
-use molten_core::addressable_actor::ActorIncarnationFence;
-use molten_core::addressable_actor::ActorInvocationOutcomeClass;
-use molten_core::addressable_actor::ActorMeshIssue;
-use molten_core::addressable_actor::ActorPlacementAuthority;
-use molten_core::addressable_actor::ActorUri;
-use molten_core::addressable_actor::CommittedActorPlacement;
-use molten_core::addressable_actor::MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES;
-use molten_core::addressable_actor::MAX_ACTOR_NAMESPACE_BYTES;
-use molten_core::addressable_actor::MAX_ACTOR_URI_KEY_BYTES;
-use molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA;
-use molten_core::fabric_membership::CommittedEpochToken;
-use molten_fabric_execution::cluster_router::ActorStepResult;
 use molten_fabric_execution::cluster_router::ClusterActorHandler;
-use molten_fabric_execution::cluster_router::ClusterActorRouter;
-use molten_fabric_execution::cluster_router::ClusterInvocationRequest;
-use molten_fabric_execution::cluster_router::ClusterNodeState;
-use molten_fabric_execution::cluster_router::ClusterRouterError;
-use molten_fabric_execution::cluster_router::FencedWriteAttempt;
-use molten_fabric_execution::cluster_router::QUARANTINE_CAPSULE_SCHEMA_V1;
-use molten_fabric_execution::cluster_router::QuarantineReason;
-use molten_fabric_execution::cluster_router::RaftFailoverRequest;
-use molten_fabric_execution::cluster_router::RecordingForwardTransport;
-use molten_preserves_shell::canonical_hash;
-use molten_preserves_shell::record;
-use molten_preserves_shell::string;
 
 type TestResult<T> = core::result::Result<T, String>;
 
@@ -57,14 +32,14 @@ fn emit_receipt(spec: &ReceiptSpec<'_>) -> TestResult<String> {
     if !spec.is_passed {
         return Err(format!("actor receipt failed predicate for {}", spec.scenario));
     }
-    let val = record("molten-c3-actor-cluster-receipt-v1", vec![
-        string(spec.scenario),
-        string(spec.initial_state),
-        string(spec.planted_fault),
-        string(spec.observed_outcome),
-        string(spec.pass_predicate),
+    let val = molten_preserves_shell::record("molten-c3-actor-cluster-receipt-v1", vec![
+        molten_preserves_shell::string(spec.scenario),
+        molten_preserves_shell::string(spec.initial_state),
+        molten_preserves_shell::string(spec.planted_fault),
+        molten_preserves_shell::string(spec.observed_outcome),
+        molten_preserves_shell::string(spec.pass_predicate),
     ]);
-    let receipt_ref = canonical_hash(&val).map_err(|e| e.to_string())?;
+    let receipt_ref = molten_preserves_shell::canonical_hash(&val).map_err(|e| e.to_string())?;
     if !receipt_ref.starts_with("blake3:") || receipt_ref.len() != 71 {
         return Err(format!("invalid canonical receipt ref: {receipt_ref}"));
     }
@@ -79,24 +54,34 @@ struct BoundedOrdersHandler {
 }
 
 impl ClusterActorHandler for BoundedOrdersHandler {
-    fn apply(&mut self, state: &[u8], command_id: &str, payload: &[u8]) -> Result<ActorStepResult, QuarantineReason> {
+    fn apply(
+        &mut self,
+        state: &[u8],
+        command_id: &str,
+        payload: &[u8],
+    ) -> Result<
+        molten_fabric_execution::cluster_router::ActorStepResult,
+        molten_fabric_execution::cluster_router::QuarantineReason,
+    > {
         if payload.len() > MAX_ACTOR_ENVELOPE_BYTES {
-            return Err(QuarantineReason::BudgetExceeded {
+            return Err(molten_fabric_execution::cluster_router::QuarantineReason::BudgetExceeded {
                 budget_kind: "envelope-bytes".to_owned(),
                 limit: MAX_ACTOR_ENVELOPE_BYTES as u64,
                 observed: payload.len() as u64,
             });
         }
-        let text = String::from_utf8(payload.to_vec()).map_err(|_| QuarantineReason::ActorTrap {
-            detail: "poison-non-utf8-envelope".to_owned(),
+        let text = String::from_utf8(payload.to_vec()).map_err(|_| {
+            molten_fabric_execution::cluster_router::QuarantineReason::ActorTrap {
+                detail: "poison-non-utf8-envelope".to_owned(),
+            }
         })?;
         if text.starts_with("POISON:") {
-            return Err(QuarantineReason::ActorTrap {
+            return Err(molten_fabric_execution::cluster_router::QuarantineReason::ActorTrap {
                 detail: format!("poison-command:{text}"),
             });
         }
         let mut lines: Vec<String> = String::from_utf8(state.to_vec())
-            .map_err(|_| QuarantineReason::ActorTrap {
+            .map_err(|_| molten_fabric_execution::cluster_router::QuarantineReason::ActorTrap {
                 detail: "corrupt-actor-state".to_owned(),
             })?
             .lines()
@@ -111,7 +96,7 @@ impl ClusterActorHandler for BoundedOrdersHandler {
         self.applied.push(command_id.to_owned());
         let new_state = lines.join("\n").into_bytes();
         let output_ref = format!("blake3:{}", blake3::hash(&new_state).to_hex());
-        Ok(ActorStepResult {
+        Ok(molten_fabric_execution::cluster_router::ActorStepResult {
             effect_request_ref: format!("blake3:{}", blake3::hash(command_id.as_bytes()).to_hex()),
             effect_response_ref: output_ref.clone(),
             output_ref,
@@ -126,9 +111,9 @@ fn committed_epoch(
     fencing_token: u64,
     active_nodes: &[&str],
     unavailable_nodes: &[&str],
-) -> CommittedEpochToken {
-    CommittedEpochToken {
-        schema: COMMITTED_EPOCH_TOKEN_SCHEMA.to_owned(),
+) -> molten_core::fabric_membership::CommittedEpochToken {
+    molten_core::fabric_membership::CommittedEpochToken {
+        schema: molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA.to_owned(),
         membership_epoch,
         placement_epoch,
         raft_term: 5,
@@ -140,16 +125,21 @@ fn committed_epoch(
     }
 }
 
-fn committed_placement(uri: &str, owner: &str, epoch: u64, inc: u64) -> TestResult<CommittedActorPlacement> {
-    Ok(CommittedActorPlacement {
-        schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
-        actor_uri: ActorUri::parse(uri).map_err(|e| format!("{e:?}"))?,
+fn committed_placement(
+    uri: &str,
+    owner: &str,
+    epoch: u64,
+    inc: u64,
+) -> TestResult<molten_core::addressable_actor::CommittedActorPlacement> {
+    Ok(molten_core::addressable_actor::CommittedActorPlacement {
+        schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
+        actor_uri: molten_core::addressable_actor::ActorUri::parse(uri).map_err(|e| format!("{e:?}"))?,
         owner_node: owner.to_owned(),
-        fence: ActorIncarnationFence {
+        fence: molten_core::addressable_actor::ActorIncarnationFence {
             placement_epoch: epoch,
             incarnation_id: inc,
         },
-        authority: ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
             membership_epoch: epoch,
             raft_term: 5,
             raft_log_index: epoch.saturating_mul(100),
@@ -158,8 +148,8 @@ fn committed_placement(uri: &str, owner: &str, epoch: u64, inc: u64) -> TestResu
     })
 }
 
-fn setup_router(uri: &str) -> TestResult<ClusterActorRouter> {
-    let mut router = ClusterActorRouter::new(20).map_err(|e| e.to_string())?;
+fn setup_router(uri: &str) -> TestResult<molten_fabric_execution::cluster_router::ClusterActorRouter> {
+    let mut router = molten_fabric_execution::cluster_router::ClusterActorRouter::new(20).map_err(|e| e.to_string())?;
     router
         .commit_membership_epoch(committed_epoch(1, 1, 10, &["node-a", "node-b", "node-c"], &[]))
         .map_err(|e| e.to_string())?;
@@ -173,12 +163,12 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
     let uri = "actor://orders/cart-c3";
     let mut router = setup_router(uri)?;
     let mut handler = BoundedOrdersHandler::default();
-    let mut transport = RecordingForwardTransport::new();
+    let mut transport = molten_fabric_execution::cluster_router::RecordingForwardTransport::new();
 
     // 1. Remote forwarded delivery from caller node-a -> owner node-b.
     let r1 = router
         .invoke_actor_uri(
-            &ClusterInvocationRequest {
+            &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
                 caller_node: "node-a",
                 actor_uri: uri,
                 logical_request_id: "req-1",
@@ -191,14 +181,14 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         .map_err(|e| e.to_string())?;
     assert!(r1.forwarded);
     assert_eq!(r1.owner_node, "node-b");
-    assert_eq!(r1.outcome, ActorInvocationOutcomeClass::Committed);
+    assert_eq!(r1.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::Committed);
 
     // 2. Sleep dormant and wake transparently on next invocation.
     let _cp = router.sleep_actor_dormant(uri).map_err(|e| e.to_string())?;
     assert!(router.is_actor_dormant(uri));
     let r2 = router
         .invoke_actor_uri(
-            &ClusterInvocationRequest {
+            &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
                 caller_node: "node-a",
                 actor_uri: uri,
                 logical_request_id: "req-2",
@@ -213,11 +203,13 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
     assert_eq!(r2.incarnation_id, 2);
 
     // 3. Owner crash -> Raft-committed failover rerouting node-b -> node-c + exact-once retry dedup.
-    router.set_node_state("node-b", ClusterNodeState::Crashed).map_err(|e| e.to_string())?;
+    router
+        .set_node_state("node-b", molten_fabric_execution::cluster_router::ClusterNodeState::Crashed)
+        .map_err(|e| e.to_string())?;
     let mut replay_h = BoundedOrdersHandler::default();
     let failover = router
         .failover_actor_with_raft_epoch(
-            RaftFailoverRequest {
+            molten_fabric_execution::cluster_router::RaftFailoverRequest {
                 actor_uri: uri,
                 next_epoch: committed_epoch(2, 2, 11, &["node-a", "node-c"], &["node-b"]),
                 target_node: Some("node-c"),
@@ -228,7 +220,7 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         .map_err(|e| e.to_string())?;
     assert_eq!(failover.previous_owner, "node-b");
     assert_eq!(failover.new_owner, "node-c");
-    assert_eq!(failover.new_fence, ActorIncarnationFence {
+    assert_eq!(failover.new_fence, molten_core::addressable_actor::ActorIncarnationFence {
         placement_epoch: 2,
         incarnation_id: 3,
     });
@@ -236,7 +228,7 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
     // Retry req-2 after failover reroutes to node-c and deduplicates with zero re-execution.
     let r2_dup = router
         .invoke_actor_uri(
-            &ClusterInvocationRequest {
+            &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
                 caller_node: "node-a",
                 actor_uri: uri,
                 logical_request_id: "req-2",
@@ -249,17 +241,17 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         .map_err(|e| e.to_string())?;
     assert!(r2_dup.deduplicated);
     assert_eq!(r2_dup.owner_node, "node-c");
-    assert_eq!(r2_dup.outcome, ActorInvocationOutcomeClass::DeduplicatedReplay);
+    assert_eq!(r2_dup.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
     assert_eq!(r2_dup.after_state_ref, r2.after_state_ref);
     assert_eq!(handler.applied, vec!["req-1", "req-2"]);
 
     // Planted negative: stale incarnation write from recovered old owner or old fence denies
     // fail-closed.
     let stale_fence_err = router.execute_fenced_write(
-        &FencedWriteAttempt {
+        &molten_fabric_execution::cluster_router::FencedWriteAttempt {
             actor_uri: uri,
             node_id: "node-c",
-            presented_fence: ActorIncarnationFence {
+            presented_fence: molten_core::addressable_actor::ActorIncarnationFence {
                 placement_epoch: 1,
                 incarnation_id: 2,
             },
@@ -271,7 +263,7 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
     );
     let is_stale_fence_denied = matches!(
         stale_fence_err,
-        Err(ClusterRouterError::StaleIncarnationFence {
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::StaleIncarnationFence {
             expected_epoch: 2,
             expected_incarnation: 3,
             actual_epoch: 1,
@@ -283,7 +275,7 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
 
     // Planted negative: dedup payload conflict on same logical_request_id denies fail-closed.
     let conflict_err = router.invoke_actor_uri(
-        &ClusterInvocationRequest {
+        &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
             caller_node: "node-a",
             actor_uri: uri,
             logical_request_id: "req-2",
@@ -293,7 +285,10 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
         &mut handler,
         &mut transport,
     );
-    let is_conflict_denied = matches!(conflict_err, Err(ClusterRouterError::DedupPayloadConflict { .. }));
+    let is_conflict_denied = matches!(
+        conflict_err,
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::DedupPayloadConflict { .. })
+    );
     assert!(is_conflict_denied, "expected DedupPayloadConflict, got {conflict_err:?}");
 
     let _ = emit_receipt(&ReceiptSpec {
@@ -310,21 +305,28 @@ fn actor_cluster_routing_dormant_wake_failover_rerouting_and_dedup() -> TestResu
 #[test]
 fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail_closed() -> TestResult<()> {
     // 1. Oversized URI namespace / key / logical_request_id bounds denied fail-closed.
-    let long_ns = format!("actor://{}/k", "a".repeat(MAX_ACTOR_NAMESPACE_BYTES + 1));
-    let is_long_ns_denied = matches!(ActorUri::parse(&long_ns), Err(ActorMeshIssue::MalformedNamespace));
+    let long_ns = format!("actor://{}/k", "a".repeat(molten_core::addressable_actor::MAX_ACTOR_NAMESPACE_BYTES + 1));
+    let is_long_ns_denied = matches!(
+        molten_core::addressable_actor::ActorUri::parse(&long_ns),
+        Err(molten_core::addressable_actor::ActorMeshIssue::MalformedNamespace)
+    );
     assert!(is_long_ns_denied, "oversized namespace must deny with MalformedNamespace");
-    let long_key = format!("actor://orders/{}", "k".repeat(MAX_ACTOR_URI_KEY_BYTES + 1));
-    let is_long_key_denied = matches!(ActorUri::parse(&long_key), Err(ActorMeshIssue::MalformedKey));
+    let long_key =
+        format!("actor://orders/{}", "k".repeat(molten_core::addressable_actor::MAX_ACTOR_URI_KEY_BYTES + 1));
+    let is_long_key_denied = matches!(
+        molten_core::addressable_actor::ActorUri::parse(&long_key),
+        Err(molten_core::addressable_actor::ActorMeshIssue::MalformedKey)
+    );
     assert!(is_long_key_denied, "oversized key must deny with MalformedKey");
 
     let uri_poison = "actor://orders/poison-case";
     let mut router = setup_router(uri_poison)?;
     let mut handler = BoundedOrdersHandler::default();
-    let mut transport = RecordingForwardTransport::new();
+    let mut transport = molten_fabric_execution::cluster_router::RecordingForwardTransport::new();
 
-    let long_req_id = "r".repeat(MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES + 1);
+    let long_req_id = "r".repeat(molten_core::addressable_actor::MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES + 1);
     let req_bound_err = router.invoke_actor_uri(
-        &ClusterInvocationRequest {
+        &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
             caller_node: "node-a",
             actor_uri: uri_poison,
             logical_request_id: &long_req_id,
@@ -336,26 +338,30 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
     );
     let is_req_bound_denied = matches!(
         req_bound_err,
-        Err(ClusterRouterError::InvalidActorUri { ref reason, .. }) if reason == ActorMeshIssue::MalformedLogicalRequestId.code()
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::InvalidActorUri { ref reason, .. }) if reason == molten_core::addressable_actor::ActorMeshIssue::MalformedLogicalRequestId.code()
     );
     assert!(is_req_bound_denied, "expected MalformedLogicalRequestId denial, got {req_bound_err:?}");
 
     // 2. Uncommitted advisory placement MUST be denied fail-closed.
-    let advisory_placement = CommittedActorPlacement {
-        schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
-        actor_uri: ActorUri::parse("actor://orders/advisory-only").map_err(|e| format!("{e:?}"))?,
+    let advisory_placement = molten_core::addressable_actor::CommittedActorPlacement {
+        schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
+        actor_uri: molten_core::addressable_actor::ActorUri::parse("actor://orders/advisory-only")
+            .map_err(|e| format!("{e:?}"))?,
         owner_node: "node-b".to_owned(),
-        fence: ActorIncarnationFence {
+        fence: molten_core::addressable_actor::ActorIncarnationFence {
             placement_epoch: 1,
             incarnation_id: 1,
         },
-        authority: ActorPlacementAuthority::AdvisoryUncommitted {
+        authority: molten_core::addressable_actor::ActorPlacementAuthority::AdvisoryUncommitted {
             source_node_id: "node-a".to_owned(),
             observed_epoch_hint: 1,
         },
     };
     let advisory_err = router.admit_committed_actor_placement(advisory_placement, Vec::new(), 1);
-    let is_advisory_denied = matches!(advisory_err, Err(ClusterRouterError::UncommittedAdvisoryPlacement { .. }));
+    let is_advisory_denied = matches!(
+        advisory_err,
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::UncommittedAdvisoryPlacement { .. })
+    );
     assert!(is_advisory_denied, "expected UncommittedAdvisoryPlacement, got {advisory_err:?}");
 
     // 3. Oversized payload envelope (> MAX_ACTOR_ENVELOPE_BYTES) quarantines with budget capsule.
@@ -365,7 +371,7 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         .map_err(|e| e.to_string())?;
     let oversized_payload = vec![b'X'; MAX_ACTOR_ENVELOPE_BYTES + 1];
     let over_err = router.invoke_actor_uri(
-        &ClusterInvocationRequest {
+        &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
             caller_node: "node-a",
             actor_uri: uri_over,
             logical_request_id: "req-oversized",
@@ -377,14 +383,14 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
     );
     let is_over_quarantined = matches!(
         over_err,
-        Err(ClusterRouterError::Quarantined(ref cap))
-            if cap.schema == QUARANTINE_CAPSULE_SCHEMA_V1 && cap.reason.kind_str() == "budget-exceeded"
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::Quarantined(ref cap))
+            if cap.schema == molten_fabric_execution::cluster_router::QUARANTINE_CAPSULE_SCHEMA_V1 && cap.reason.kind_str() == "budget-exceeded"
     );
     assert!(is_over_quarantined, "oversized envelope must emit budget-exceeded quarantine capsule");
 
     // 4. Poison message (invalid command trap) quarantines actor and blocks subsequent invokes.
     let poison_err = router.invoke_actor_uri(
-        &ClusterInvocationRequest {
+        &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
             caller_node: "node-a",
             actor_uri: uri_poison,
             logical_request_id: "req-poison",
@@ -396,14 +402,14 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
     );
     let is_poison_quarantined = matches!(
         poison_err,
-        Err(ClusterRouterError::Quarantined(ref cap))
-            if cap.schema == QUARANTINE_CAPSULE_SCHEMA_V1
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::Quarantined(ref cap))
+            if cap.schema == molten_fabric_execution::cluster_router::QUARANTINE_CAPSULE_SCHEMA_V1
                 && cap.reason.kind_str() == "actor-trap"
                 && cap.capsule_ref.starts_with("blake3:")
     );
     assert!(is_poison_quarantined, "poison message must emit actor-trap quarantine capsule");
     let blocked_after = router.invoke_actor_uri(
-        &ClusterInvocationRequest {
+        &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
             caller_node: "node-a",
             actor_uri: uri_poison,
             logical_request_id: "req-after-poison",
@@ -413,7 +419,10 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         &mut handler,
         &mut transport,
     );
-    let is_blocked_after = matches!(blocked_after, Err(ClusterRouterError::ActorQuarantined { .. }));
+    let is_blocked_after = matches!(
+        blocked_after,
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::ActorQuarantined { .. })
+    );
     assert!(is_blocked_after, "expected ActorQuarantined after poison trap, got {blocked_after:?}");
 
     // 5. Replay divergence during failover emits replay-divergence quarantine capsule.
@@ -423,7 +432,7 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
         .map_err(|e| e.to_string())?;
     let _ = router
         .invoke_actor_uri(
-            &ClusterInvocationRequest {
+            &molten_fabric_execution::cluster_router::ClusterInvocationRequest {
                 caller_node: "node-a",
                 actor_uri: uri_div,
                 logical_request_id: "cmd-div",
@@ -434,13 +443,15 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
             &mut transport,
         )
         .map_err(|e| e.to_string())?;
-    router.set_node_state("node-b", ClusterNodeState::Crashed).map_err(|e| e.to_string())?;
+    router
+        .set_node_state("node-b", molten_fabric_execution::cluster_router::ClusterNodeState::Crashed)
+        .map_err(|e| e.to_string())?;
     let mut bad_replay = BoundedOrdersHandler {
         applied: Vec::new(),
         corrupt_replay_on: Some("cmd-div".to_owned()),
     };
     let div_err = router.failover_actor_with_raft_epoch(
-        RaftFailoverRequest {
+        molten_fabric_execution::cluster_router::RaftFailoverRequest {
             actor_uri: uri_div,
             next_epoch: committed_epoch(2, 2, 12, &["node-a", "node-c"], &["node-b"]),
             target_node: Some("node-c"),
@@ -450,7 +461,7 @@ fn poison_message_oversized_envelope_advisory_placement_and_divergence_deny_fail
     );
     let is_div_quarantined = matches!(
         div_err,
-        Err(ClusterRouterError::Quarantined(ref cap))
+        Err(molten_fabric_execution::cluster_router::ClusterRouterError::Quarantined(ref cap))
             if cap.reason.kind_str() == "replay-divergence" && cap.expected_state_ref != cap.actual_state_ref
     );
     assert!(is_div_quarantined, "replay divergence must emit quarantine capsule");

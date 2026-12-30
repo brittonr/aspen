@@ -6,15 +6,7 @@
 //! capability/fuel/memory limits, and emits a BLAKE3-sealed [`ShadowWasmRebaseReceipt`] without
 //! mutating the active actor snapshot.
 
-use std::fmt;
-
 use crate::guest_sdk::EffectBackend;
-use crate::guest_sdk::EffectCapability;
-use crate::wasmtime_host::PortableActorSnapshotV1;
-use crate::wasmtime_host::PortableArch;
-use crate::wasmtime_host::WasmtimeEffectHost;
-use crate::wasmtime_host::WasmtimeHostError;
-use crate::wasmtime_host::WasmtimeHostLimits;
 
 /// Canonical schema identifier for SpaceWasm shadow-rebase verification receipts.
 pub const SHADOW_WASM_REBASE_SCHEMA_V1: &str = "aspen.spacewasm-shadow-rebase.v1";
@@ -37,8 +29,8 @@ pub enum ShadowRebaseError {
     ReceiptDigestMismatch { expected: String, actual: String },
 }
 
-impl fmt::Display for ShadowRebaseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for ShadowRebaseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => write!(f, "invalid {field} '{value}'"),
             Self::InvalidDigest { field, value } => {
@@ -70,13 +62,13 @@ impl std::error::Error for ShadowRebaseError {}
 /// Inputs for verifying a live actor upgrade inside an isolated shadow Wasmtime host.
 pub struct ShadowWasmRebaseRequest<'a> {
     pub shadow_actor_id: &'a str,
-    pub target_arch: PortableArch,
-    pub source_snapshot: &'a PortableActorSnapshotV1,
+    pub target_arch: crate::wasmtime_host::PortableArch,
+    pub source_snapshot: &'a crate::wasmtime_host::PortableActorSnapshotV1,
     pub source_prolly_root_digest: &'a str,
     pub candidate_wasm_bytes: &'a [u8],
     pub declared_candidate_module_digest: &'a str,
-    pub allowed_capabilities: &'a [EffectCapability],
-    pub limits: WasmtimeHostLimits,
+    pub allowed_capabilities: &'a [crate::guest_sdk::EffectCapability],
+    pub limits: crate::wasmtime_host::WasmtimeHostLimits,
     pub probe_export: &'a str,
     pub probe_arg: i64,
     pub expected_probe_return: i64,
@@ -131,10 +123,13 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
 
     // Verify source snapshot canonical integrity fail-closed before rebasing its state.
     let wire_bytes = request.source_snapshot.to_canonical_bytes().map_err(map_host_err)?;
-    let verified_source = PortableActorSnapshotV1::from_canonical_bytes(&wire_bytes, request.limits.max_memory_pages)
-        .map_err(map_host_err)?;
+    let verified_source = crate::wasmtime_host::PortableActorSnapshotV1::from_canonical_bytes(
+        &wire_bytes,
+        request.limits.max_memory_pages,
+    )
+    .map_err(map_host_err)?;
 
-    let mut shadow_host = WasmtimeEffectHost::new(
+    let mut shadow_host = crate::wasmtime_host::WasmtimeEffectHost::new(
         crate::wasmtime_host::ActorInstanceSpec {
             actor_id: request.shadow_actor_id,
             host_arch: request.target_arch,
@@ -233,7 +228,7 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn map_host_err(err: WasmtimeHostError) -> ShadowRebaseError {
+fn map_host_err(err: crate::wasmtime_host::WasmtimeHostError) -> ShadowRebaseError {
     ShadowRebaseError::ShadowHostRejected {
         reason: err.to_string(),
     }
@@ -267,15 +262,17 @@ fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowRebaseError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::guest_sdk::EffectRequest;
-    use crate::guest_sdk::EffectResponse;
 
     #[derive(Default)]
     struct NoopBackend;
 
     impl EffectBackend for NoopBackend {
-        fn execute_effect(&mut self, _actor_id: &str, _request: &EffectRequest) -> Result<EffectResponse, String> {
-            Ok(EffectResponse::Ack)
+        fn execute_effect(
+            &mut self,
+            _actor_id: &str,
+            _request: &crate::guest_sdk::EffectRequest,
+        ) -> Result<crate::guest_sdk::EffectResponse, String> {
+            Ok(crate::guest_sdk::EffectResponse::Ack)
         }
     }
 
@@ -310,19 +307,19 @@ mod tests {
         let v2_wasm = wat::parse_str(V2_WAT)?;
         let v2_digest = blake3::hash(&v2_wasm).to_hex().to_string();
         let prolly_root = blake3::hash(b"prolly-root-v1").to_hex().to_string();
-        let limits = WasmtimeHostLimits {
+        let limits = crate::wasmtime_host::WasmtimeHostLimits {
             max_memory_pages: 2,
             turn_fuel_budget: 100_000,
-            ..WasmtimeHostLimits::default()
+            ..crate::wasmtime_host::WasmtimeHostLimits::default()
         };
 
         // Run active v1 actor and capture live snapshot.
-        let mut active_host = WasmtimeEffectHost::new(
+        let mut active_host = crate::wasmtime_host::WasmtimeEffectHost::new(
             crate::wasmtime_host::ActorInstanceSpec {
                 actor_id: "actor-live-1",
-                host_arch: PortableArch::X86_64Linux,
+                host_arch: crate::wasmtime_host::PortableArch::X86_64Linux,
                 wasm_bytes: &v1_wasm,
-                allowed_capabilities: &[EffectCapability::KvRead],
+                allowed_capabilities: &[crate::guest_sdk::EffectCapability::KvRead],
                 limits,
             },
             NoopBackend,
@@ -336,12 +333,12 @@ mod tests {
         let receipt = execute_shadow_wasm_rebase(
             &ShadowWasmRebaseRequest {
                 shadow_actor_id: "actor-shadow-1",
-                target_arch: PortableArch::X86_64Linux,
+                target_arch: crate::wasmtime_host::PortableArch::X86_64Linux,
                 source_snapshot: &live_snapshot,
                 source_prolly_root_digest: &prolly_root,
                 candidate_wasm_bytes: &v2_wasm,
                 declared_candidate_module_digest: &v2_digest,
-                allowed_capabilities: &[EffectCapability::KvRead],
+                allowed_capabilities: &[crate::guest_sdk::EffectCapability::KvRead],
                 limits,
                 probe_export: "verify_rebased_balance",
                 probe_arg: 25,
@@ -358,12 +355,12 @@ mod tests {
         let parity_err = execute_shadow_wasm_rebase(
             &ShadowWasmRebaseRequest {
                 shadow_actor_id: "actor-shadow-1",
-                target_arch: PortableArch::X86_64Linux,
+                target_arch: crate::wasmtime_host::PortableArch::X86_64Linux,
                 source_snapshot: &live_snapshot,
                 source_prolly_root_digest: &prolly_root,
                 candidate_wasm_bytes: &v2_wasm,
                 declared_candidate_module_digest: &v2_digest,
-                allowed_capabilities: &[EffectCapability::KvRead],
+                allowed_capabilities: &[crate::guest_sdk::EffectCapability::KvRead],
                 limits,
                 probe_export: "verify_rebased_balance",
                 probe_arg: 25,
@@ -385,12 +382,12 @@ mod tests {
         let digest_err = execute_shadow_wasm_rebase(
             &ShadowWasmRebaseRequest {
                 shadow_actor_id: "actor-shadow-1",
-                target_arch: PortableArch::X86_64Linux,
+                target_arch: crate::wasmtime_host::PortableArch::X86_64Linux,
                 source_snapshot: &live_snapshot,
                 source_prolly_root_digest: &prolly_root,
                 candidate_wasm_bytes: &v2_wasm,
                 declared_candidate_module_digest: &bad_digest,
-                allowed_capabilities: &[EffectCapability::KvRead],
+                allowed_capabilities: &[crate::guest_sdk::EffectCapability::KvRead],
                 limits,
                 probe_export: "verify_rebased_balance",
                 probe_arg: 25,

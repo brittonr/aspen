@@ -1,13 +1,6 @@
 //! Resource limits, turn outcome, and fail-closed error definitions for
 //! [`super::WasmtimeEffectHost`].
 
-use std::fmt;
-
-use super::MAX_PORTABLE_MEMORY_PAGES;
-use super::WASM_PAGE_SIZE_BYTES;
-use crate::guest_sdk::EffectBudget;
-use crate::guest_sdk::EffectDispatchError;
-
 /// Strict resource bounds enforced by [`super::WasmtimeEffectHost`] via `consume_fuel(true)` and
 /// [`wasmtime::StoreLimitsBuilder`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -16,7 +9,7 @@ pub struct WasmtimeHostLimits {
     pub max_table_elements: usize,
     pub max_instances: usize,
     pub turn_fuel_budget: u64,
-    pub effect_budget: EffectBudget,
+    pub effect_budget: crate::guest_sdk::EffectBudget,
 }
 
 impl Default for WasmtimeHostLimits {
@@ -26,17 +19,18 @@ impl Default for WasmtimeHostLimits {
             max_table_elements: 128,
             max_instances: 1,
             turn_fuel_budget: 1_000_000,
-            effect_budget: EffectBudget::default(),
+            effect_budget: crate::guest_sdk::EffectBudget::default(),
         }
     }
 }
 
 impl WasmtimeHostLimits {
     pub fn validate(&self) -> Result<(), WasmtimeHostError> {
-        if self.max_memory_pages == 0 || self.max_memory_pages > MAX_PORTABLE_MEMORY_PAGES {
+        if self.max_memory_pages == 0 || self.max_memory_pages > super::MAX_PORTABLE_MEMORY_PAGES {
             return Err(WasmtimeHostError::InvalidLimits(format!(
-                "max_memory_pages {} must be in 1..={MAX_PORTABLE_MEMORY_PAGES}",
-                self.max_memory_pages
+                "max_memory_pages {} must be in 1..={}",
+                self.max_memory_pages,
+                super::MAX_PORTABLE_MEMORY_PAGES
             )));
         }
         if self.max_instances == 0 || self.turn_fuel_budget == 0 {
@@ -51,7 +45,7 @@ impl WasmtimeHostLimits {
     pub(super) fn max_memory_bytes(&self) -> Result<usize, WasmtimeHostError> {
         usize::try_from(self.max_memory_pages)
             .ok()
-            .and_then(|pages| pages.checked_mul(WASM_PAGE_SIZE_BYTES))
+            .and_then(|pages| pages.checked_mul(super::WASM_PAGE_SIZE_BYTES))
             .ok_or_else(|| WasmtimeHostError::InvalidLimits("memory byte limit overflow".into()))
     }
 }
@@ -79,7 +73,7 @@ pub enum WasmtimeHostError {
     MemorySizeMismatch { instance_pages: u32, snapshot_pages: u32 },
     UnsupportedGlobalType(String),
     GlobalRestoreFailed { name: String, detail: String },
-    EffectDenied(EffectDispatchError),
+    EffectDenied(crate::guest_sdk::EffectDispatchError),
     FuelExhausted,
     Trap(String),
     SequenceOverflow,
@@ -89,8 +83,8 @@ pub enum WasmtimeHostError {
     SnapshotDigestMismatch { expected: String, actual: String },
 }
 
-impl fmt::Display for WasmtimeHostError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for WasmtimeHostError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidLimits(msg) => write!(f, "invalid wasmtime host limits: {msg}"),
             Self::CompilationFailed(msg) => write!(f, "wasmtime module compilation failed: {msg}"),

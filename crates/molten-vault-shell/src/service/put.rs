@@ -1,10 +1,6 @@
 //! Put and rotate secret request handlers for [`super::VaultAuthorityService`].
 
-use super::VaultAuthorityService;
-use super::wire::PutSecretBody;
-use super::wire::decode_plaintext_b64;
-
-impl VaultAuthorityService {
+impl super::VaultAuthorityService {
     /// Handle `POST /v1/secrets/put` (`is_rotate_only == false`) or `POST /v1/secrets/rotate`
     /// (`is_rotate_only == true`).
     #[must_use]
@@ -15,7 +11,7 @@ impl VaultAuthorityService {
         is_rotate_only: bool,
         now_ms: u64,
     ) -> crate::VaultResponse {
-        let mut parsed: PutSecretBody = match serde_json::from_slice(body) {
+        let mut parsed: super::wire::PutSecretBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
                 return crate::VaultResponse::error(
@@ -125,7 +121,7 @@ impl VaultAuthorityService {
     ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, crate::VaultResponse> {
         match (plaintext_b64, envelope) {
             (Some(mut b64), None) => {
-                let decoded = decode_plaintext_b64(&b64);
+                let decoded = super::wire::decode_plaintext_b64(&b64);
                 zeroize::Zeroize::zeroize(&mut b64);
                 let plaintext = decoded?;
                 let sealed = self

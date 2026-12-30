@@ -1,28 +1,23 @@
 //! Simulated portable Wasm actor snapshot sealed and verified across ISA boundaries.
 
-use std::collections::BTreeSet;
-
-use super::super::error::InvariantViolation;
-use super::super::types::SimNodeArch;
-
 pub(super) struct SnapshotSealInput<'a> {
     pub(super) actor_id: &'a str,
-    pub(super) source_arch: SimNodeArch,
+    pub(super) source_arch: super::super::types::SimNodeArch,
     pub(super) module_blake3: &'a str,
     pub(super) committed_seq: u64,
     pub(super) state_value: i64,
-    pub(super) idempotency_keys: BTreeSet<String>,
+    pub(super) idempotency_keys: std::collections::BTreeSet<String>,
 }
 
 #[derive(Clone, Debug)]
 pub(super) struct SimPortableSnapshot {
     pub(super) actor_id: String,
-    pub(super) source_arch: SimNodeArch,
+    pub(super) source_arch: super::super::types::SimNodeArch,
     pub(super) module_blake3: String,
     pub(super) committed_seq: u64,
     pub(super) linear_memory_le: Vec<u8>,
     pub(super) linear_memory_blake3: String,
-    pub(super) idempotency_keys: BTreeSet<String>,
+    pub(super) idempotency_keys: std::collections::BTreeSet<String>,
     pub(super) snapshot_digest: String,
 }
 
@@ -66,9 +61,9 @@ impl SimPortableSnapshot {
         molten_preserves_shell::content_ref_from_bytes(&buf)
     }
 
-    pub(super) fn verify(&self, expected_module_blake3: &str) -> Result<i64, InvariantViolation> {
+    pub(super) fn verify(&self, expected_module_blake3: &str) -> Result<i64, super::super::error::InvariantViolation> {
         if self.module_blake3 != expected_module_blake3 {
-            return Err(InvariantViolation::SnapshotCorruptionDetected {
+            return Err(super::super::error::InvariantViolation::SnapshotCorruptionDetected {
                 actor_id: self.actor_id.clone(),
                 expected_digest: expected_module_blake3.to_string(),
                 observed_digest: self.module_blake3.clone(),
@@ -76,7 +71,7 @@ impl SimPortableSnapshot {
         }
         let observed_mem = molten_preserves_shell::content_ref_from_bytes(&self.linear_memory_le);
         if observed_mem != self.linear_memory_blake3 {
-            return Err(InvariantViolation::SnapshotCorruptionDetected {
+            return Err(super::super::error::InvariantViolation::SnapshotCorruptionDetected {
                 actor_id: self.actor_id.clone(),
                 expected_digest: self.linear_memory_blake3.clone(),
                 observed_digest: observed_mem,
@@ -84,14 +79,14 @@ impl SimPortableSnapshot {
         }
         let observed_digest = self.compute_digest();
         if observed_digest != self.snapshot_digest {
-            return Err(InvariantViolation::SnapshotCorruptionDetected {
+            return Err(super::super::error::InvariantViolation::SnapshotCorruptionDetected {
                 actor_id: self.actor_id.clone(),
                 expected_digest: self.snapshot_digest.clone(),
                 observed_digest,
             });
         }
         let Some(slice) = self.linear_memory_le.get(0..8) else {
-            return Err(InvariantViolation::SnapshotCorruptionDetected {
+            return Err(super::super::error::InvariantViolation::SnapshotCorruptionDetected {
                 actor_id: self.actor_id.clone(),
                 expected_digest: self.snapshot_digest.clone(),
                 observed_digest: "truncated-linear-memory".into(),

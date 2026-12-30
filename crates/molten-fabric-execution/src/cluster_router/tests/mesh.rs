@@ -5,16 +5,6 @@
 //! r[verify molten.addressable_actor.location_transparent_cluster_mesh]
 //! r[verify molten.fabric_membership.live_liveness_and_epoch_placement]
 
-use molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA;
-use molten_core::addressable_actor::ActorIncarnationFence;
-use molten_core::addressable_actor::ActorInvocationOutcomeClass;
-use molten_core::addressable_actor::ActorPlacementAuthority;
-use molten_core::addressable_actor::ActorUri;
-use molten_core::addressable_actor::CommittedActorPlacement;
-use molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA;
-use molten_core::fabric_membership::CommittedEpochToken;
-
-use super::super::digest::blake3_ref;
 use super::super::*;
 
 /// Non-counter stateful actor handler (`actor://orders/cart-42`) storing canonical
@@ -40,9 +30,9 @@ impl ClusterActorHandler for OrderCartHandler {
         lines.push(entry);
         self.applied_requests.push(command_id.to_string());
         let new_state = lines.join("\n").into_bytes();
-        let output_ref = blake3_ref(&new_state);
+        let output_ref = super::super::digest::blake3_ref(&new_state);
         Ok(ActorStepResult {
-            effect_request_ref: blake3_ref(command_id.as_bytes()),
+            effect_request_ref: super::super::digest::blake3_ref(command_id.as_bytes()),
             effect_response_ref: output_ref.clone(),
             output_ref,
             new_state,
@@ -56,15 +46,17 @@ pub(super) fn committed_epoch(
     fencing_token: u64,
     active_nodes: &[&str],
     unavailable_nodes: &[&str],
-) -> CommittedEpochToken {
-    CommittedEpochToken {
-        schema: COMMITTED_EPOCH_TOKEN_SCHEMA.to_string(),
+) -> molten_core::fabric_membership::CommittedEpochToken {
+    molten_core::fabric_membership::CommittedEpochToken {
+        schema: molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA.to_string(),
         membership_epoch,
         placement_epoch,
         raft_term: 4,
         raft_log_index: placement_epoch.saturating_mul(100),
         fencing_token,
-        commit_receipt_ref: blake3_ref(format!("raft-epoch-{membership_epoch}-{placement_epoch}").as_bytes()),
+        commit_receipt_ref: super::super::digest::blake3_ref(
+            format!("raft-epoch-{membership_epoch}-{placement_epoch}").as_bytes(),
+        ),
         active_nodes: active_nodes.iter().map(|node| (*node).to_string()).collect(),
         unavailable_nodes: unavailable_nodes.iter().map(|node| (*node).to_string()).collect(),
     }
@@ -75,20 +67,22 @@ pub(super) fn committed_actor_placement(
     owner: &str,
     placement_epoch: u64,
     incarnation_id: u64,
-) -> CommittedActorPlacement {
-    CommittedActorPlacement {
-        schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: ActorUri::parse(uri).expect("valid actor uri"),
+) -> molten_core::addressable_actor::CommittedActorPlacement {
+    molten_core::addressable_actor::CommittedActorPlacement {
+        schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
+        actor_uri: molten_core::addressable_actor::ActorUri::parse(uri).expect("valid actor uri"),
         owner_node: owner.to_string(),
-        fence: ActorIncarnationFence {
+        fence: molten_core::addressable_actor::ActorIncarnationFence {
             placement_epoch,
             incarnation_id,
         },
-        authority: ActorPlacementAuthority::CommittedRaft {
+        authority: molten_core::addressable_actor::ActorPlacementAuthority::CommittedRaft {
             membership_epoch: placement_epoch,
             raft_term: 4,
             raft_log_index: placement_epoch.saturating_mul(100),
-            commit_receipt_ref: blake3_ref(format!("raft-place-{uri}-{owner}-{placement_epoch}").as_bytes()),
+            commit_receipt_ref: super::super::digest::blake3_ref(
+                format!("raft-place-{uri}-{owner}-{placement_epoch}").as_bytes(),
+            ),
         },
     }
 }
@@ -127,7 +121,7 @@ fn generic_orders_actor_forwards_remotely_and_wakes_from_dormant_snapshot() {
     assert!(!r1.woke_from_snapshot);
     assert!(!r1.deduplicated);
     assert_eq!(r1.owner_node, "node-b");
-    assert_eq!(r1.outcome, ActorInvocationOutcomeClass::Committed);
+    assert_eq!(r1.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::Committed);
     assert_eq!(transport.frames().len(), 1);
     assert_eq!(transport.frames()[0].target_owner_node, "node-b");
 
@@ -190,7 +184,7 @@ fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exa
         .expect("raft failover to node-c");
     assert_eq!(failover.previous_owner, "node-b");
     assert_eq!(failover.new_owner, "node-c");
-    assert_eq!(failover.new_fence, ActorIncarnationFence {
+    assert_eq!(failover.new_fence, molten_core::addressable_actor::ActorIncarnationFence {
         placement_epoch: 2,
         incarnation_id: 2,
     });
@@ -213,7 +207,7 @@ fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exa
     assert!(r1_retry.deduplicated);
     assert!(r1_retry.forwarded);
     assert_eq!(r1_retry.owner_node, "node-c");
-    assert_eq!(r1_retry.outcome, ActorInvocationOutcomeClass::DeduplicatedReplay);
+    assert_eq!(r1_retry.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
     assert_eq!(r1_retry.after_state_ref, r1.after_state_ref);
     assert_eq!(r1_retry.output_ref, r1.output_ref);
     assert_eq!(r1_retry.dedup_key, r1.dedup_key);

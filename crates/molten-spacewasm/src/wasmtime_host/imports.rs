@@ -1,24 +1,18 @@
 //! Wasmtime hostcall import linking and bounds-checked typed effect dispatch bridging.
 
-use super::WASMTIME_EFFECT_IMPORT_MODULE;
-use super::WASMTIME_HOSTCALL_IMPORT_MODULE;
-use super::WasmtimeHostError;
-use super::host::HostStoreData;
-use crate::guest_sdk::EFFECT_HOSTCALL_NAME;
 use crate::guest_sdk::EffectBackend;
-use crate::guest_sdk::EffectDispatchError;
 
 /// Default response buffer offset used by the 2-argument `molten:hostcall::effect-request` import.
 pub(super) const HOSTCALL_RESPONSE_OFFSET: usize = 4096;
 
 pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
-    linker: &mut wasmtime::Linker<HostStoreData<B>>,
-) -> Result<(), WasmtimeHostError> {
+    linker: &mut wasmtime::Linker<super::host::HostStoreData<B>>,
+) -> Result<(), super::WasmtimeHostError> {
     linker
         .func_wrap(
-            WASMTIME_EFFECT_IMPORT_MODULE,
-            EFFECT_HOSTCALL_NAME,
-            |mut caller: wasmtime::Caller<'_, HostStoreData<B>>,
+            super::WASMTIME_EFFECT_IMPORT_MODULE,
+            crate::guest_sdk::EFFECT_HOSTCALL_NAME,
+            |mut caller: wasmtime::Caller<'_, super::host::HostStoreData<B>>,
              req_ptr: i32,
              req_len: i32,
              resp_ptr: i32,
@@ -27,19 +21,22 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
                 handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)
             },
         )
-        .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+        .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
 
     linker
         .func_wrap(
-            WASMTIME_HOSTCALL_IMPORT_MODULE,
-            EFFECT_HOSTCALL_NAME,
-            |mut caller: wasmtime::Caller<'_, HostStoreData<B>>, req_ptr: i32, req_len: i32| -> wasmtime::Result<i64> {
+            super::WASMTIME_HOSTCALL_IMPORT_MODULE,
+            crate::guest_sdk::EFFECT_HOSTCALL_NAME,
+            |mut caller: wasmtime::Caller<'_, super::host::HostStoreData<B>>,
+             req_ptr: i32,
+             req_len: i32|
+             -> wasmtime::Result<i64> {
                 let Some(wasmtime::Extern::Memory(memory)) = caller.get_export("memory") else {
                     return Err(wasmtime::format_err!("guest module missing exported linear memory"));
                 };
                 let mem_len = memory.data_size(&caller);
                 if HOSTCALL_RESPONSE_OFFSET >= mem_len {
-                    caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+                    caller.data_mut().last_effect_error = Some(crate::guest_sdk::EffectDispatchError::MemoryExceeded {
                         requested: 1,
                         remaining: 0,
                     });
@@ -57,12 +54,12 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
                 Ok(packed as i64)
             },
         )
-        .map_err(|e| WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+        .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
     Ok(())
 }
 
 fn handle_effect_import<B: EffectBackend + 'static>(
-    caller: &mut wasmtime::Caller<'_, HostStoreData<B>>,
+    caller: &mut wasmtime::Caller<'_, super::host::HostStoreData<B>>,
     req_ptr: i32,
     req_len: i32,
     resp_ptr: i32,
@@ -80,7 +77,7 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     let max_payload = caller.data().dispatcher.budget().max_payload_bytes;
     let req_size_u64 = crate::usize_to_u64(req_size);
     if req_size_u64 > max_payload {
-        caller.data_mut().last_effect_error = Some(EffectDispatchError::PayloadLimitExceeded {
+        caller.data_mut().last_effect_error = Some(crate::guest_sdk::EffectDispatchError::PayloadLimitExceeded {
             observed: req_size_u64,
             limit: max_payload,
         });
@@ -92,14 +89,14 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     };
     let mem_len = memory.data_size(&*caller);
     if req_offset.checked_add(req_size).is_none_or(|end| end > mem_len) {
-        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+        caller.data_mut().last_effect_error = Some(crate::guest_sdk::EffectDispatchError::MemoryExceeded {
             requested: req_size_u64,
             remaining: crate::usize_to_u64(mem_len.saturating_sub(req_offset)),
         });
         return Err(wasmtime::format_err!("effect request buffer out of guest linear memory bounds"));
     }
     if resp_offset.checked_add(resp_capacity).is_none_or(|end| end > mem_len) {
-        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+        caller.data_mut().last_effect_error = Some(crate::guest_sdk::EffectDispatchError::MemoryExceeded {
             requested: crate::usize_to_u64(resp_capacity),
             remaining: crate::usize_to_u64(mem_len.saturating_sub(resp_offset)),
         });
@@ -121,7 +118,7 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     };
 
     if reply_bytes.len() > resp_capacity {
-        caller.data_mut().last_effect_error = Some(EffectDispatchError::MemoryExceeded {
+        caller.data_mut().last_effect_error = Some(crate::guest_sdk::EffectDispatchError::MemoryExceeded {
             requested: crate::usize_to_u64(reply_bytes.len()),
             remaining: crate::usize_to_u64(resp_capacity),
         });

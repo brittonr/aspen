@@ -1,9 +1,5 @@
 //! Core placement, execution, failover, and quarantine types for [`super::ClusterActorRouter`].
 
-use std::fmt;
-
-use preserves::IOValue;
-
 /// Canonical schema identifier for emitted quarantine replay capsules.
 pub const QUARANTINE_CAPSULE_SCHEMA_V1: &str = "aspen.actor-quarantine-replay-capsule.v1";
 /// Canonical Preserves record label for emitted quarantine replay capsules.
@@ -38,8 +34,8 @@ impl NodeArch {
     }
 }
 
-impl fmt::Display for NodeArch {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for NodeArch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }
 }
@@ -218,7 +214,7 @@ pub struct QuarantineReplayCapsule {
 impl QuarantineReplayCapsule {
     /// Encodes the capsule as a canonical Preserves record for `molten-playback`
     /// and `molten-world-replay` ingestion.
-    pub fn canonical_value(&self) -> IOValue {
+    pub fn canonical_value(&self) -> preserves::IOValue {
         molten_preserves_shell::record(QUARANTINE_CAPSULE_RECORD_LABEL, vec![
             molten_preserves_shell::string(&self.schema),
             molten_preserves_shell::string(&self.actor_id),

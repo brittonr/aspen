@@ -1,38 +1,30 @@
 //! Isolated fixture signing roots, never selected by normal actor execution.
-use std::cell;
-use std::collections;
-
-use basalt::ucan;
-
-use super::admission;
-use super::authority;
-use super::continuation;
 
 pub(crate) const POLICY: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/spacewasm/fixturepolicy.json"));
-static PROOFS: ucan::ProofCollection = ucan::ProofCollection::empty();
+static PROOFS: basalt::ucan::ProofCollection = basalt::ucan::ProofCollection::empty();
 struct Caveats;
-impl ucan::CaveatPolicySet for Caveats {
-    fn policy_for(&self, _: &ucan::CaveatIdentifier) -> Option<&dyn ucan::CaveatPolicy> {
+impl basalt::ucan::CaveatPolicySet for Caveats {
+    fn policy_for(&self, _: &basalt::ucan::CaveatIdentifier) -> Option<&dyn basalt::ucan::CaveatPolicy> {
         None
     }
 }
 
-struct Replay(cell::RefCell<collections::BTreeSet<(String, [u8; 32])>>);
-impl ucan::HolderInvocationReplayAdmission for Replay {
+struct Replay(std::cell::RefCell<std::collections::BTreeSet<(String, [u8; 32])>>);
+impl basalt::ucan::HolderInvocationReplayAdmission for Replay {
     fn admit_holder_invocation(
         &self,
-        candidate: &ucan::HolderInvocationReplayCandidate<'_>,
-    ) -> Result<(), ucan::HolderInvocationReplayError> {
+        candidate: &basalt::ucan::HolderInvocationReplayCandidate<'_>,
+    ) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
         let key = (candidate.audience().as_str().to_owned(), *candidate.nonce().as_bytes());
         let mut seen = self.0.borrow_mut();
         if seen.len() >= 64 {
-            return Err(ucan::HolderInvocationReplayError::Backend);
+            return Err(basalt::ucan::HolderInvocationReplayError::Backend);
         }
         if seen.insert(key) {
             Ok(())
         } else {
-            Err(ucan::HolderInvocationReplayError::Duplicate)
+            Err(basalt::ucan::HolderInvocationReplayError::Duplicate)
         }
     }
 }
@@ -45,28 +37,29 @@ const FIXTURE_MAX_RESOURCE_BYTES: usize = 4 * 1024;
 const FIXTURE_MAX_ABILITY_BYTES: usize = 256;
 
 pub(crate) struct Authority {
-    current: cell::RefCell<continuation::Binding>,
-    holder: ucan::Ed25519InMemorySigner,
-    audience: ucan::AudienceDid,
+    current: std::cell::RefCell<super::continuation::Binding>,
+    holder: basalt::ucan::Ed25519InMemorySigner,
+    audience: basalt::ucan::AudienceDid,
     issuer: String,
     token: String,
-    keys: ucan::KeyResolutionContext,
-    nonce: cell::Cell<u8>,
+    keys: basalt::ucan::KeyResolutionContext,
+    nonce: std::cell::Cell<u8>,
     replay: Replay,
-    verification_limits: ucan::VerificationLimits,
-    holder_limits: ucan::HolderInvocationLimits,
+    verification_limits: basalt::ucan::VerificationLimits,
+    holder_limits: basalt::ucan::HolderInvocationLimits,
 }
 
 impl Authority {
-    pub fn new(mut binding: continuation::Binding) -> Result<Self, String> {
+    pub fn new(mut binding: super::continuation::Binding) -> Result<Self, String> {
         if binding.actor != "fixture" || binding.generation != 1 {
             return Err("isolated fixture scope required".into());
         }
-        let issuer = ucan::Ed25519InMemorySigner::from_seed_bytes([117; 32]);
-        let holder = ucan::Ed25519InMemorySigner::from_seed_bytes([119; 32]);
-        let audience = ucan::AudienceDid::from(ucan::TokenSigner::issuer(&holder).map_err(|e| e.to_string())?);
-        let issuer_id = ucan::TokenSigner::issuer(&issuer).map_err(|e| e.to_string())?.as_str().to_owned();
-        let keys = ucan::KeyResolutionContext::new(vec![
+        let issuer = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([117; 32]);
+        let holder = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([119; 32]);
+        let audience =
+            basalt::ucan::AudienceDid::from(basalt::ucan::TokenSigner::issuer(&holder).map_err(|e| e.to_string())?);
+        let issuer_id = basalt::ucan::TokenSigner::issuer(&issuer).map_err(|e| e.to_string())?.as_str().to_owned();
+        let keys = basalt::ucan::KeyResolutionContext::new(vec![
             issuer.verification_key().map_err(|e| e.to_string())?,
             holder.verification_key().map_err(|e| e.to_string())?,
         ]);
@@ -74,39 +67,40 @@ impl Authority {
         let grants = ["assert", "send"]
             .iter()
             .map(|ability| {
-                ucan::CapabilityDocument::new(resource.clone(), (*ability).to_owned()).map_err(|e| e.to_string())
+                basalt::ucan::CapabilityDocument::new(resource.clone(), (*ability).to_owned())
+                    .map_err(|e| e.to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let capabilities = ucan::CapabilitySet::new(grants).map_err(|e| e.to_string())?;
-        let token = ucan::issue_token_with_signer(
+        let capabilities = basalt::ucan::CapabilitySet::new(grants).map_err(|e| e.to_string())?;
+        let token = basalt::ucan::issue_token_with_signer(
             &issuer,
             &audience,
             &capabilities,
-            &ucan::ProofReferences::empty(),
-            ucan::TokenTimeBounds::new(100, 200).map_err(|e| e.to_string())?,
+            &basalt::ucan::ProofReferences::empty(),
+            basalt::ucan::TokenTimeBounds::new(100, 200).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
-        binding.authority = admission::authority_ref(&issuer_id, audience.as_str(), POLICY, &resource)?;
-        let verification_limits = ucan::VerificationLimits::new(
+        binding.authority = super::admission::authority_ref(&issuer_id, audience.as_str(), POLICY, &resource)?;
+        let verification_limits = basalt::ucan::VerificationLimits::new(
             FIXTURE_MAX_PROOF_DEPTH,
             FIXTURE_MAX_PROOF_COUNT,
             FIXTURE_MAX_COMPACT_TOKEN_BYTES,
         );
-        let holder_limits = ucan::HolderInvocationLimits::try_new(
+        let holder_limits = basalt::ucan::HolderInvocationLimits::try_new(
             FIXTURE_MAX_AUDIENCE_BYTES,
             FIXTURE_MAX_RESOURCE_BYTES,
             FIXTURE_MAX_ABILITY_BYTES,
         )
         .map_err(|e| e.to_string())?;
         Ok(Self {
-            current: cell::RefCell::new(binding),
+            current: std::cell::RefCell::new(binding),
             holder,
             audience,
             issuer: issuer_id,
             token: token.as_str().to_owned(),
             keys,
-            nonce: cell::Cell::new(0),
-            replay: Replay(cell::RefCell::new(collections::BTreeSet::new())),
+            nonce: std::cell::Cell::new(0),
+            replay: Replay(std::cell::RefCell::new(std::collections::BTreeSet::new())),
             verification_limits,
             holder_limits,
         })
@@ -116,9 +110,9 @@ impl Authority {
         self.current.borrow_mut().generation += 1;
     }
 
-    pub fn with_admission<T>(&self, operation: impl FnOnce(admission::Authority<'_>) -> T) -> Result<T, String> {
+    pub fn with_admission<T>(&self, operation: impl FnOnce(super::admission::Authority<'_>) -> T) -> Result<T, String> {
         let current = self.current.borrow();
-        let context = admission::Current {
+        let context = super::admission::Current {
             actor: &current.actor,
             generation: current.generation,
             authority_ref: &current.authority,
@@ -127,41 +121,55 @@ impl Authority {
             expected_holder: self.audience.as_str(),
         };
         let credentials = [
-            admission::Credential {
+            super::admission::Credential {
                 hostcall: "assert",
                 token: &self.token,
                 policy_json: POLICY,
             },
-            admission::Credential {
+            super::admission::Credential {
                 hostcall: "send",
                 token: &self.token,
                 policy_json: POLICY,
             },
         ];
-        let grant = admission::verify_authority(context, &credentials, &authority::AuthoritySource::services(self))?;
+        let grant = super::admission::verify_authority(
+            context,
+            &credentials,
+            &super::authority::AuthoritySource::services(self),
+        )?;
         Ok(operation(grant))
     }
 }
 
-impl continuation::CurrentAdmission for Authority {
-    fn current(&self) -> Result<continuation::Binding, String> {
+impl super::continuation::CurrentAdmission for Authority {
+    fn current(&self) -> Result<super::continuation::Binding, String> {
         Ok(self.current.borrow().clone())
     }
 }
 
-impl authority::AuthoritySource for Authority {
-    fn credential(&self, name: &str, operation: &ucan::OperationBinding) -> Result<authority::Credential, String> {
+impl super::authority::AuthoritySource for Authority {
+    fn credential(
+        &self,
+        name: &str,
+        operation: &basalt::ucan::OperationBinding,
+    ) -> Result<super::authority::Credential, String> {
         let sequence = self.nonce.get().checked_add(1).ok_or("fixture nonce bound")?;
         self.nonce.set(sequence);
-        let nonce = ucan::HolderInvocationNonce::from_bytes([sequence; 32]);
+        let nonce = basalt::ucan::HolderInvocationNonce::from_bytes([sequence; 32]);
         let current = self.current.borrow();
         let resource = format!("molten://spacewasm/{}/{}", current.actor, current.generation);
-        let request =
-            ucan::HolderInvocationSigningRequest::new(&self.token, &self.audience, &resource, name, *operation, nonce);
+        let request = basalt::ucan::HolderInvocationSigningRequest::new(
+            &self.token,
+            &self.audience,
+            &resource,
+            name,
+            *operation,
+            nonce,
+        );
         let signature =
-            ucan::sign_holder_invocation(&request, &self.holder, self.verification_limits, self.holder_limits)
+            basalt::ucan::sign_holder_invocation(&request, &self.holder, self.verification_limits, self.holder_limits)
                 .map_err(|e| e.to_string())?;
-        Ok(authority::Credential {
+        Ok(super::authority::Credential {
             token: self.token.clone(),
             policy_json: POLICY.into(),
             nonce,
@@ -170,11 +178,11 @@ impl authority::AuthoritySource for Authority {
     }
     fn services(&self) -> basalt::ucan_enforcement::UcanEnforcementBoundaries<'_> {
         basalt::ucan_enforcement::UcanEnforcementBoundaries {
-            verification_time: ucan::VerificationTime::from_unix_seconds(150),
+            verification_time: basalt::ucan::VerificationTime::from_unix_seconds(150),
             key_resolver: &self.keys,
             trusted_roots: core::slice::from_ref(&self.issuer),
             proof_store: &PROOFS,
-            revocations: &ucan::NoRevocations,
+            revocations: &basalt::ucan::NoRevocations,
             caveat_policies: &Caveats,
             replay: &self.replay,
             verification_limits: self.verification_limits,
@@ -195,7 +203,7 @@ mod tests {
 
     fn fixture() -> Authority {
         let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
-        Authority::new(continuation::Binding {
+        Authority::new(super::super::continuation::Binding {
             actor: "fixture".into(),
             generation: 1,
             artifact: reference(b"module"),
@@ -210,7 +218,7 @@ mod tests {
 
     fn verify(source: &Authority, actor: &str, policy_json: &str) -> Result<(), String> {
         let current = source.current.borrow();
-        let context = admission::Current {
+        let context = super::super::admission::Current {
             actor,
             generation: current.generation,
             authority_ref: &current.authority,
@@ -218,12 +226,17 @@ mod tests {
             expected_issuer: &source.issuer,
             expected_holder: source.audience.as_str(),
         };
-        let credentials = [admission::Credential {
+        let credentials = [super::super::admission::Credential {
             hostcall: "assert",
             token: &source.token,
             policy_json,
         }];
-        admission::verify_authority(context, &credentials, &authority::AuthoritySource::services(source)).map(|_| ())
+        super::super::admission::verify_authority(
+            context,
+            &credentials,
+            &super::super::authority::AuthoritySource::services(source),
+        )
+        .map(|_| ())
     }
 
     // r[verify molten.runtime_spine.admission_and_capability_hardening]

@@ -1,20 +1,4 @@
-use molten_core::world_commit::CaptureRequest;
-use molten_core::world_commit::ObservationStability;
-use molten_core::world_commit::RevisionFence;
-use molten_core::world_commit::RootObservation;
-use molten_core::world_commit::SnapshotProfile;
-use molten_core::world_commit::SnapshotProfileKind;
-use molten_core::world_commit::SnapshotProfileRef;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::WorldCommitVersion;
-use molten_core::world_commit::WorldRootRef;
-use molten_core::world_commit::plan_capture;
-use molten_node_host::error::Result;
-
 use super::*;
-use crate::world_commit::CanonicalWorldCommit;
-use crate::world_commit::canonical_world_commit;
 
 fn hex_hash(label: &str) -> String {
     blake3::hash(label.as_bytes()).to_hex().to_string()
@@ -24,10 +8,14 @@ fn content_ref(label: &str) -> String {
     format!("blake3:{}", hex_hash(label))
 }
 
-fn make_commit(label: &str, parents: Vec<WorldCommitRef>) -> CanonicalWorldCommit {
-    let profile = SnapshotProfile {
-        kind: SnapshotProfileKind::Logical,
-        profile_ref: SnapshotProfileRef::new(content_ref("wave9-profile")).expect("profile ref"),
+fn make_commit(
+    label: &str,
+    parents: Vec<molten_core::world_commit::WorldCommitRef>,
+) -> crate::world_commit::CanonicalWorldCommit {
+    let profile = molten_core::world_commit::SnapshotProfile {
+        kind: molten_core::world_commit::SnapshotProfileKind::Logical,
+        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(content_ref("wave9-profile"))
+            .expect("profile ref"),
         cohort_ref: None,
     };
     let observations = profile
@@ -40,47 +28,51 @@ fn make_commit(label: &str, parents: Vec<WorldCommitRef>) -> CanonicalWorldCommi
                 molten_preserves_shell::string(format!("{label}-{}", kind.as_str())),
             ]);
             let bytes = molten_preserves_shell::canonical_bytes(&value).expect("bytes");
-            RootObservation {
-                root: WorldRootRef::parse(*kind, molten_preserves_shell::content_ref_from_bytes(&bytes))
-                    .expect("typed root"),
+            molten_core::world_commit::RootObservation {
+                root: molten_core::world_commit::WorldRootRef::parse(
+                    *kind,
+                    molten_preserves_shell::content_ref_from_bytes(&bytes),
+                )
+                .expect("typed root"),
                 source_kind: *kind,
                 schema_validated: true,
-                stability: ObservationStability::Mutable(
-                    RevisionFence::new(*kind, format!("{}-source", kind.as_str()), 1).expect("fence"),
+                stability: molten_core::world_commit::ObservationStability::Mutable(
+                    molten_core::world_commit::RevisionFence::new(*kind, format!("{}-source", kind.as_str()), 1)
+                        .expect("fence"),
                 ),
                 durable: false,
                 inventory_complete: true,
             }
         })
         .collect();
-    let bounds = WorldCommitBounds {
+    let bounds = molten_core::world_commit::WorldCommitBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
         max_closure_objects: molten_core::world_commit::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
     };
-    let request = CaptureRequest {
-        version: WorldCommitVersion::V1,
+    let request = molten_core::world_commit::CaptureRequest {
+        version: molten_core::world_commit::WorldCommitVersion::V1,
         profile,
         parents,
         observations,
         bounds: bounds.clone(),
     };
-    let plan = plan_capture(&request).expect("plan capture");
-    canonical_world_commit(&plan.core, &bounds).expect("canonical world commit")
+    let plan = molten_core::world_commit::plan_capture(&request).expect("plan capture");
+    crate::world_commit::canonical_world_commit(&plan.core, &bounds).expect("canonical world commit")
 }
 
 struct LiveTestWitness {
-    observed_head: Option<WorldCommitRef>,
+    observed_head: Option<molten_core::world_commit::WorldCommitRef>,
     rechecked: bool,
 }
 
 impl FreshAdmissionPort for LiveTestWitness {
     fn recheck_fresh_admission(
         &mut self,
-        _commit: &CanonicalWorldCommit,
+        _commit: &crate::world_commit::CanonicalWorldCommit,
         _derivation: &MantleCodePolicyDerivation,
-    ) -> Result<FreshAdmissionWitness> {
+    ) -> molten_node_host::error::Result<FreshAdmissionWitness> {
         Ok(FreshAdmissionWitness {
             branch_id: "prod/aspen-world-main".to_string(),
             witness_policy_ref: content_ref("basalt-witness-policy-v1"),

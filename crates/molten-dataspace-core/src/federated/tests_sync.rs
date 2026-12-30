@@ -5,7 +5,6 @@
 
 use super::*;
 use crate::datum::*;
-use crate::journal::causality::RuntimeTurnCause;
 use crate::predicates::*;
 
 fn service_record(name: &str, status: &str) -> RuntimeValue {
@@ -175,7 +174,7 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
             session_generation: 2,
         })
         .expect("facet disconnect cleanup");
-    assert_eq!(report.turn_cause, RuntimeTurnCause::Cleanup);
+    assert_eq!(report.turn_cause, crate::journal::causality::RuntimeTurnCause::Cleanup);
     assert_eq!(report.retracted_keys.len(), 2);
     assert_eq!(report.fenced_through_generation, Some(2));
     assert_eq!(report.notifications.len(), 2);
@@ -202,7 +201,7 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
             service_record("cache-v2", "ready"),
         )])
         .expect("reconnect-before-expiry handoff");
-    assert_eq!(handoff.turn_cause, RuntimeTurnCause::Cleanup);
+    assert_eq!(handoff.turn_cause, crate::journal::causality::RuntimeTurnCause::Cleanup);
     assert_eq!(handoff.retracted_stale_keys.len(), 1);
     assert_eq!(handoff.admitted_count, 1);
 
@@ -228,7 +227,7 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
             reason: "grant revoked".into(),
         })
         .expect("authority revocation cleanup");
-    assert_eq!(revoke_report.turn_cause, RuntimeTurnCause::Cleanup);
+    assert_eq!(revoke_report.turn_cause, crate::journal::causality::RuntimeTurnCause::Cleanup);
     assert_eq!(revoke_report.retracted_keys.len(), 1);
     assert!(ds.assertions().is_empty());
 }
