@@ -105,8 +105,8 @@ let MatrixContract = import "evidence-matrix-contract.ncl" in
       target = "src/capability_qualification/products/effect.rs",
       command = "$SIGNED_OUTPUT/bin/molten evidence qualify --source-root $SOURCE_ROOT --scenario execution-unknown-after-start --out $RUN/execution-unknown-after-start.preserves",
       artifact_refs = ["blake3:e3e21f922250ba236d43b081f0bb1193a5531df1eed1347345a776a6d3fc3a1e"],
-      receipt_ref = "blake3:feb69070de0d750bf020015b9bda7b05e53faae3379ae310023be929e4d2ab04",
-      caveats = ["a started /bin/sh child that never consumes its input stays unknown and requires reconciliation; one host only"],
+      receipt_ref = "blake3:28327669a8970c280d35b0a14a2af6a49112e91f88916df333888bfe8c84ae9d",
+      caveats = ["a started /bin/sh child whose descendant retains stdout past the direct-child teardown bound stays unknown and requires reconciliation; one host only"],
     },
     {
       requirement_id = "molten.fabric_execution.uncertainty",

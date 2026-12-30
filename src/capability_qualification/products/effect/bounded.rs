@@ -1,10 +1,11 @@
 //! The production live bounded execution adapter running one admitted child
-//! process whose oversized input is never consumed.
+//! process whose descendant retains stdout past the direct-child teardown bound.
 
 use crate::fabric_execution::ExecutionFabricPort;
 
-/// One admitted live execution request whose child never consumes its
-/// oversized input, so a started effect has no definitive completion.
+/// One admitted live execution request whose child starts an effect and leaves
+/// a descendant holding stdout open past teardown, so the run has no definitive
+/// completion.
 pub(super) struct LiveEffect {
     adapter: crate::fabric_execution::Adapter<RetainedPublisher>,
     request: crate::fabric_execution::Request,
@@ -77,7 +78,7 @@ impl LiveEffect {
             workspace_path: self.workspace.path().to_path_buf(),
             workspace_ref: plan.workspace_ref.clone(),
             stdin_ref: plan.stdin_ref.clone(),
-            stdin_bytes: Some(unconsumed_input()),
+            stdin_bytes: None,
         }
     }
 
@@ -86,7 +87,13 @@ impl LiveEffect {
         &mut self,
         resolved: &crate::fabric_execution::ResolvedContext,
     ) -> crate::failures::Result<Box<crate::fabric_execution::PortFailure>> {
-        match self.adapter.execute(&self.request, resolved, None) {
+        let release_marker = self.workspace.path().join(super::CHILD_RELEASE_MARKER);
+        if release_marker.is_file() {
+            std::fs::remove_file(&release_marker).map_err(crate::failures::Failure::from)?;
+        }
+        let outcome = self.adapter.execute(&self.request, resolved, None);
+        self.release_descendant()?;
+        match outcome {
             Ok(_) => Err(super::super::super::invalid(
                 "live effect completed definitively; uncertainty boundary not reached",
             )),
@@ -94,8 +101,24 @@ impl LiveEffect {
         }
     }
 
+    fn release_descendant(&self) -> crate::failures::Result<()> {
+        if self.child_started() {
+            std::fs::write(self.workspace.path().join(super::CHILD_RELEASE_MARKER), b"")
+                .map_err(crate::failures::Failure::from)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn reconcile(&self) -> crate::fabric_execution::ReconciliationStatus {
         self.adapter.reconcile(&self.request.plan.request.operation_ref, super::GENERATION)
+    }
+}
+
+impl Drop for LiveEffect {
+    fn drop(&mut self) {
+        if self.child_started() {
+            let _ = std::fs::write(self.workspace.path().join(super::CHILD_RELEASE_MARKER), b"");
+        }
     }
 }
 
@@ -141,9 +164,9 @@ fn descriptor() -> crate::fabric_execution::ExecutionProfileDescriptor {
         profile_ref: super::reference("qualification effect execution profile declaration"),
         kind: crate::fabric_execution::ExecutionProfileKind::LiveBoundedProcess,
         platform: crate::fabric_execution::ExecutionPlatform::UnixProcessGroup,
-        supported_termination_scopes: vec![crate::fabric_execution::ExecutionTerminationScope::ProcessGroup],
+        supported_termination_scopes: vec![crate::fabric_execution::ExecutionTerminationScope::DirectChild],
         max_timeout_ms: super::TIMEOUT_MS,
-        max_stdin_bytes: super::UNCONSUMED_INPUT_BYTES,
+        max_stdin_bytes: super::STREAM_BYTES,
         max_stdout_bytes: super::STREAM_BYTES,
         max_stderr_bytes: super::STREAM_BYTES,
         max_poll_interval_ms: super::POLL_INTERVAL_MS,
@@ -189,10 +212,10 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
         executable_resolution: crate::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: super::reference("qualification effect workspace"),
         workspace_mode: crate::fabric_execution::WorkspaceMode::CapabilityRoot,
-        stdin_ref: Some(crate::codec::content_ref_from_bytes(&unconsumed_input())),
+        stdin_ref: None,
         limits: crate::fabric_execution::ExecutionRequestLimits {
             timeout_ms: super::TIMEOUT_MS,
-            stdin_max_bytes: super::UNCONSUMED_INPUT_BYTES,
+            stdin_max_bytes: super::STREAM_BYTES,
             stdout_max_bytes: super::STREAM_BYTES,
             stderr_max_bytes: super::STREAM_BYTES,
             poll_interval_ms: super::POLL_INTERVAL_MS,
@@ -200,19 +223,13 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
             concurrency_units: super::UNITS,
             queue_units: super::UNITS,
         },
-        termination_scope: crate::fabric_execution::ExecutionTerminationScope::ProcessGroup,
+        termination_scope: crate::fabric_execution::ExecutionTerminationScope::DirectChild,
         accepted_exit_codes: vec![0],
         reject_stdout_truncation: true,
         reject_stderr_truncation: true,
         authority_ref: super::reference("qualification effect authority"),
         resource_grant_ref: super::reference("qualification effect resource grant"),
     }
-}
-
-/// Input the child never reads; its admitted stdin ref is the hash of these
-/// bytes. Built from the `u64` bound itself, so no platform-width cast applies.
-fn unconsumed_input() -> Vec<u8> {
-    (0..super::UNCONSUMED_INPUT_BYTES).map(|_| 0_u8).collect()
 }
 
 fn authority(request: &crate::fabric_execution::ExecutionRequest) -> crate::fabric_execution::ExecutionAuthorityFacts {

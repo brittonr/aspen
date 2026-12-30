@@ -32,11 +32,11 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ("memo_key.v1.map.key_ref", "blake3:33937cc647aa5f298bd685a44346ee23356edb648bcbc36492e1b6b9a7dfaca8"),
     (
         "memo_key.selected.source.input_ref",
-        "blake3:83eabb7ed9e770f49dd09bc8f28dc78a08de244817249e1f9b8ffc8836ba17b6",
+        "blake3:6f201bd94677458ebcb4e28246b6c38a58a1f5c6413a6baee8c5e7794de02377",
     ),
     (
         "memo_key.selected.source.dependency_closure_hash",
-        "blake3:033aa5ee431c1487b4bfaa5fb53efe2f45e8e0e8545fc10bdedaa30e05e22a6f",
+        "blake3:df092b25776652dc590fe31422b7a59207980d0e7139c087ba67bbfc2dc8d09d",
     ),
     (
         "memo_key.selected.source.tool_ref",
@@ -44,15 +44,15 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "memo_key.selected.source.key_ref",
-        "blake3:a22141aaae766126f6e2d3855ca84c072f998803b456413227c157d78703c4df",
+        "blake3:40dd82edc25fa34164d831f1ddb4ec332c62e055ff38c4f5ba484f216ff1c128",
     ),
     (
         "memo_key.selected.ident.input_ref",
-        "blake3:a36fa35ee38c57ce6f4fd5a0b5297d9e29d8695773cf14a4c7d9f2924abb91f5",
+        "blake3:1069eaf4ca3c5fece688b7fdd788a9dc50363b40d3fa53e7e4091043146654ed",
     ),
     (
         "memo_key.selected.ident.dependency_closure_hash",
-        "blake3:8b61d4d35d8065de2e3ea373c2107a81b0ec2ed91973e9de2d75684c4788ffee",
+        "blake3:200997deba4a6d2ece26af536a55051f5e6e264941c69da6decacaed0626fa42",
     ),
     (
         "memo_key.selected.ident.tool_ref",
@@ -60,7 +60,7 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "memo_key.selected.ident.key_ref",
-        "blake3:c2dde1dbb3d4d33fb8c40dfcbc6ac7a88cc5dbafaecc230b7c925f4ae2088635",
+        "blake3:4bddd94bdad63ba78fd3af5d3df185e826e0e9d1f27b171d7b9ef41767fff954",
     ),
     ("loopback.copy.job_ref", "blake3:09b4a81c9768192b1b371d642b56fcd3bf086e578e3698869adc036ed5d4efc4"),
     (
@@ -85,15 +85,15 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "loopback.copy.admission.plan_ref",
-        "blake3:ada972e80b8cc589491c6f6d747bcceecd9144d005fbeec446161591c1e0de42",
+        "blake3:54c4459124087a06e4f2d468e39c39f3ca0b8e7ed23286a4f3ef957026048ab4",
     ),
     (
         "loopback.copy.admission.pass",
-        "blake3:dafc4fd7f1225d61ec66201143ac47bec758a8f644cd1a27ad62289b8b2e2e83",
+        "blake3:b82ba683549c755316892959b172ee81189ed048cf0bcb8abf368922039793d7",
     ),
     (
         "loopback.copy.execution.pass",
-        "blake3:137dbd1388611e26854bf8a904e48727dfaf1dfa6f3e1f187466dc27edb04e08",
+        "blake3:eb5391bc320be29191641139a50d3f540812d81d5b843cb4e8ccf5dd6be94f4f",
     ),
     (
         "loopback.copy.execution.run.output_refs",
@@ -106,34 +106,34 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "loopback.worker.admission_ref",
-        "blake3:110e1f3bf21888ed3142c5545f0f4f38031c49a5fdb30ec762f6270340db0d66",
+        "blake3:dc0860f583defab975ae746ba59b6815d855d68eded4d49b0e148c6bb7e1f4ae",
     ),
     (
         "loopback.worker.execution_request_ref",
-        "blake3:ff7978950b4bc05de4b41c36bfe6f211ed5449b6ac372dc065e2145de50f2307",
+        "blake3:87585ac685d97e6122bdf5efdd30c509dd3bba2b64627ee24b2d5f447ba4aae9",
     ),
     (
         "loopback.worker.delivery.envelope_ref",
-        "blake3:c45d00614dddca532245dc424770e6b1f16ead089777b2e515aaba57799c0a54",
+        "blake3:2b0a5360b2d81e0543e49c8c764d7032d4232fdddf503565e2e4493c3ae838ac",
     ),
     (
         "loopback.worker.result.pass",
-        "blake3:66a7999b290fcee825b376a9668325cfd389c2bb46842c0b7c2a637b7767b3ef",
+        "blake3:ced43e3202a3ac853683f9cf88e6701bbc82c402467f63f8490248d157b46795",
     ),
     (
         "loopback.worker.receipt_ref",
-        "blake3:63e4f07db6586877529209bfbc44a5dafaf5a07f01ea757b78fff4f73c6a8ca1",
+        "blake3:b40d2a3440dd7276d6254f617f4e32c390e4e273038c17e25a0673612b6cec73",
     ),
     (
         "loopback.worker.schedule.receipt_ref",
-        "blake3:82c5a613b2b8e1b081a9f25aa5852a0d8ac4ae75e14999eb929e39bf11906d00",
+        "blake3:962f5df60693fe9adcdc89f4acef24c1265478cfb31a4ed4e8f49f89e3bc3c4a",
     ),
     (
         "loopback.worker.replay.pass",
-        "blake3:608ee17e278e298bca7aae8a177bf5ded06dcc35113bd6fdbb8e6fc8ac79e24f",
+        "blake3:da0fc5f0e64176db764c9a4710db66f47e9863f2aa61ede8171e6383c21f6ed0",
     ),
     (
         "loopback.worker.replay_reordered.deny",
-        "blake3:cefd11e6e75f7598ec22eceb43e0140f0796dde49c9a5e707a958ffe91524af0",
+        "blake3:7ae8e15d970d334245ce0fc87f35f4442408a808f9283e0c0aea8cb8519945e7",
     ),
 ];

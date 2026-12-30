@@ -10,18 +10,24 @@ mod host;
 mod tests;
 
 const MISSING_PROGRAM: &str = "/nonexistent/aspen-qualification-effect";
-/// Created by the child in its workspace before it exits without reading its
-/// input: proof that a distinct process started and its effect may have happened.
+/// Created by the child in its workspace before it spawns the pipe-retaining
+/// descendant: proof that a distinct process started and its effect may have
+/// happened.
 const CHILD_STARTED_MARKER: &str = "effect-started";
-const EFFECT_SCRIPT: &str = ": > effect-started; exit 0";
+/// Written by the producer after the bounded teardown deadline expires so the
+/// pipe-retaining descendant exits promptly without leaking an orphan process.
+const CHILD_RELEASE_MARKER: &str = "effect-release";
+/// Starts a real child effect (`effect-started`), then leaves a descendant
+/// holding stdout open past the direct-child teardown bound so `bounded-exec`
+/// reports `WorkerTeardownTimedOut` and the live adapter classifies the run as
+/// `UnknownAfterStart` without claiming completion.
+const EFFECT_SCRIPT: &str =
+    ": > effect-started; (while [ -f effect-started ] && [ ! -f effect-release ]; do :; done) & exit 0";
 const GENERATION: u64 = 1;
 const TIMEOUT_MS: u64 = 5_000;
 const POLL_INTERVAL_MS: u64 = 5;
-const TEARDOWN_TIMEOUT_MS: u64 = 1_000;
+const TEARDOWN_TIMEOUT_MS: u64 = 100;
 const STREAM_BYTES: u64 = 4_096;
-/// Exceeds the Linux pipe capacity, so a child that exits without reading
-/// leaves delivery of its input, and therefore its effect, unknown.
-const UNCONSUMED_INPUT_BYTES: u64 = 262_144;
 const UNITS: u64 = 1;
 const DEADLINE_TICKS: u64 = 10_000;
 const SERVICE_ID: &str = "qualification-effect-service";
