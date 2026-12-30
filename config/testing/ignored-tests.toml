@@ -169,7 +169,7 @@ prerequisite = "storage measurement whose output is recorded manually; not a pas
 
 [[test]]
 path = "crates/molten-spacewasm/src/operator/smoke.rs"
-test = "configured_replay_smoke"
+test = "configured_replay_end_to_end"
 category = "external-artifact-cohort"
 disposition = "environment-blocked"
 prerequisite = "independently pinned Mantle, Octet, and ChaosControl artifacts"

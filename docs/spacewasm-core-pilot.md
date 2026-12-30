@@ -239,7 +239,7 @@ empty output directory, and `SPACEWASM_EXPECTED_TERMINAL` set to the exact class
 
 ```sh
 nix develop -c cargo test --lib \
-  spacewasm::operator::smoke::configured_replay_smoke -- --ignored --exact --nocapture
+  spacewasm::operator::smoke::configured_replay_end_to_end -- --ignored --exact --nocapture
 ```
 
 Run each row below with its own empty output directory and actual named member:
