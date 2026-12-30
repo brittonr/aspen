@@ -107,15 +107,28 @@ pub fn float_reversible_migration_derivation(
 /// # Errors
 /// Fails closed if forward migration, receipt parsing, rollback execution, or exact state
 /// restoration fails.
+/// Parameters for verifying a floating migration in a shadow store via
+/// [`verify_floating_migration_before_promotion`].
+pub struct ShadowVerifyInput<'a> {
+    pub shadow_root: &'a Path,
+    pub namespace: &'a str,
+    pub key: &'a str,
+    pub derivation: &'a FloatingMigrationDerivation,
+    pub admission: &'a Admission,
+}
+
 // r[impl aspen.w9.floating_cell_migrations]
 pub fn verify_floating_migration_before_promotion(
-    shadow_root: &Path,
-    namespace: &str,
-    key: &str,
-    derivation: &FloatingMigrationDerivation,
-    admission: &Admission,
+    input: ShadowVerifyInput<'_>,
     chunk_store: &dyn CellChunkStore,
 ) -> Result<ShadowRollbackProof> {
+    let ShadowVerifyInput {
+        shadow_root,
+        namespace,
+        key,
+        derivation,
+        admission,
+    } = input;
     let baseline = get_value_inner(GetValueInnerInput {
         root: shadow_root,
         namespace,
@@ -398,11 +411,13 @@ mod tests {
         .expect("float reversible derivation");
 
         let proof = verify_floating_migration_before_promotion(
-            shadow_dir.path(),
-            "accounts",
-            "aspen",
-            &derivation,
-            &admission,
+            ShadowVerifyInput {
+                shadow_root: shadow_dir.path(),
+                namespace: "accounts",
+                key: "aspen",
+                derivation: &derivation,
+                admission: &admission,
+            },
             &InlineOnlyChunkStore,
         )
         .expect("shadow rollback proof");

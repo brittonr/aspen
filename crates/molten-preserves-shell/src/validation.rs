@@ -236,22 +236,22 @@ pub(super) fn validate_optional_ref_boundary_record(
 ) -> Result<()> {
     let record = boundary_record(value, field_spec.label, FIELD_ARITY_ONE, spec, schema_ref)?;
     let label = field_spec.label;
-    match identity_bridge::decode_optional_ref(&value_to_iovalue(&record[0])) {
+    match crate::bridge::refs::decode_optional_ref(&value_to_iovalue(&record[0])) {
         Ok(_) => Ok(()),
-        Err(identity_bridge::OptionalRefIssue::Shape) => {
+        Err(crate::bridge::refs::OptionalRefIssue::Shape) => {
             Err(boundary_field_error(spec, label, "<none> or <some content-ref>", schema_ref))
         }
-        Err(identity_bridge::OptionalRefIssue::NotString) => {
+        Err(crate::bridge::refs::OptionalRefIssue::NotString) => {
             Err(boundary_field_error(spec, label, "canonical content ref string", schema_ref))
         }
-        Err(identity_bridge::OptionalRefIssue::InvalidRef { value, error }) => {
-            let error = identity_bridge::ref_failure(&value, error);
+        Err(crate::bridge::refs::OptionalRefIssue::InvalidRef { value, error }) => {
+            let error = crate::bridge::refs::ref_failure(&value, error);
             Err(MoltenError::invalid_harness(format!(
                 "{} schema validation deny: field {label} expected canonical content ref string using schema {}: {error}",
                 spec.family, schema_ref
             )))
         }
-        Err(identity_bridge::OptionalRefIssue::Conversion(error)) => Err(error),
+        Err(crate::bridge::refs::OptionalRefIssue::Conversion(error)) => Err(error),
     }
 }
 

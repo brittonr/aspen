@@ -115,6 +115,6 @@ pub(crate) fn find_content_ref(
     target: &super::ContentRef,
 ) -> super::Result<Option<super::StructuralMatch>> {
     let target = molten_preserves_core::identity::ContentRef::parse(target.as_str())
-        .map_err(|error| super::identity_bridge::ref_failure(target.as_str(), error))?;
+        .map_err(|error| crate::bridge::refs::ref_failure(target.as_str(), error))?;
     shell_result(molten_preserves_core::inspect::catalog::find_content_ref(IoNode(value.clone()), &target))
 }

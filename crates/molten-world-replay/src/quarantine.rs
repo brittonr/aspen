@@ -129,38 +129,32 @@ pub fn assess_quarantine_replay_capsule(
     let receipt_ref = read_ref(&fields[14], "receipt_ref")?;
     let output_ref = read_ref(&fields[15], "output_ref")?;
 
-    let first_divergence = if expected.input_ref != input_ref {
-        QuarantineDivergenceStage::Input
-    } else if expected.effect_request_ref != effect_request_ref {
-        QuarantineDivergenceStage::EffectRequest
-    } else if expected.effect_response_ref != effect_response_ref {
-        QuarantineDivergenceStage::EffectResponse
-    } else if expected.policy_decision_ref != policy_decision_ref {
-        QuarantineDivergenceStage::PolicyDecision
-    } else if expected.action_ref != action_ref {
-        QuarantineDivergenceStage::Action
-    } else if expected.receipt_ref != receipt_ref {
-        QuarantineDivergenceStage::Receipt
-    } else if expected.output_ref != output_ref {
-        QuarantineDivergenceStage::Output
-    } else if expected_state_ref != actual_state_ref
+    let is_state_hash_diverged = expected_state_ref != actual_state_ref
         || expected.after_state_ref != actual_state_ref
-        || expected.after_state_ref != expected_state_ref
-    {
-        QuarantineDivergenceStage::StateHash
-    } else {
-        QuarantineDivergenceStage::None
-    };
+        || expected.after_state_ref != expected_state_ref;
+    let first_divergence = [
+        (expected.input_ref != input_ref, QuarantineDivergenceStage::Input),
+        (expected.effect_request_ref != effect_request_ref, QuarantineDivergenceStage::EffectRequest),
+        (expected.effect_response_ref != effect_response_ref, QuarantineDivergenceStage::EffectResponse),
+        (expected.policy_decision_ref != policy_decision_ref, QuarantineDivergenceStage::PolicyDecision),
+        (expected.action_ref != action_ref, QuarantineDivergenceStage::Action),
+        (expected.receipt_ref != receipt_ref, QuarantineDivergenceStage::Receipt),
+        (expected.output_ref != output_ref, QuarantineDivergenceStage::Output),
+        (is_state_hash_diverged, QuarantineDivergenceStage::StateHash),
+    ]
+    .into_iter()
+    .find_map(|(is_diverged, stage)| is_diverged.then_some(stage))
+    .unwrap_or(QuarantineDivergenceStage::None);
 
-    let assessment_digest = compute_assessment_digest(
-        &capsule_ref,
-        &actor_id,
-        &node_id,
+    let assessment_digest = compute_assessment_digest(&AssessmentDigestInput {
+        capsule_ref: &capsule_ref,
+        actor_id: &actor_id,
+        node_id: &node_id,
         placement_epoch,
         failed_seq,
-        &reason_kind,
+        reason_kind: &reason_kind,
         first_divergence,
-    );
+    });
 
     Ok(QuarantineReplayAssessment {
         capsule_ref,
@@ -178,28 +172,30 @@ pub fn assess_quarantine_replay_capsule(
     })
 }
 
-fn compute_assessment_digest(
-    capsule_ref: &str,
-    actor_id: &str,
-    node_id: &str,
+struct AssessmentDigestInput<'a> {
+    capsule_ref: &'a str,
+    actor_id: &'a str,
+    node_id: &'a str,
     placement_epoch: u64,
     failed_seq: u64,
-    reason_kind: &str,
+    reason_kind: &'a str,
     first_divergence: QuarantineDivergenceStage,
-) -> String {
+}
+
+fn compute_assessment_digest(input: &AssessmentDigestInput<'_>) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(QUARANTINE_ASSESSMENT_DOMAIN_V1.as_bytes());
     hasher.update(b"\0");
-    hasher.update(capsule_ref.as_bytes());
+    hasher.update(input.capsule_ref.as_bytes());
     hasher.update(b"\0");
-    hasher.update(actor_id.as_bytes());
+    hasher.update(input.actor_id.as_bytes());
     hasher.update(b"\0");
-    hasher.update(node_id.as_bytes());
-    hasher.update(&placement_epoch.to_le_bytes());
-    hasher.update(&failed_seq.to_le_bytes());
-    hasher.update(reason_kind.as_bytes());
+    hasher.update(input.node_id.as_bytes());
+    hasher.update(&input.placement_epoch.to_le_bytes());
+    hasher.update(&input.failed_seq.to_le_bytes());
+    hasher.update(input.reason_kind.as_bytes());
     hasher.update(b"\0");
-    hasher.update(first_divergence.as_str().as_bytes());
+    hasher.update(input.first_divergence.as_str().as_bytes());
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 

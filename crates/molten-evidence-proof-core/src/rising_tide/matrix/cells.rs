@@ -127,21 +127,24 @@ pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<Ma
         }
     }
 
-    let state = if !has_any_recorded {
-        MatrixCellState::NotRecorded
-    } else if has_any_stale {
-        MatrixCellState::Stale
-    } else if has_live_verified {
-        MatrixCellState::Verified
-    } else if has_live_not_applicable && !has_unit_or_cassette_verified {
-        MatrixCellState::NotApplicable
-    } else {
-        if has_unit_or_cassette_verified {
+    let state = match (
+        has_any_recorded,
+        has_any_stale,
+        has_live_verified,
+        has_live_not_applicable,
+        has_unit_or_cassette_verified,
+    ) {
+        (false, _, _, _, _) => MatrixCellState::NotRecorded,
+        (true, true, _, _, _) => MatrixCellState::Stale,
+        (true, false, true, _, _) => MatrixCellState::Verified,
+        (true, false, false, true, false) => MatrixCellState::NotApplicable,
+        (true, false, false, _, true) => {
             non_claims.insert(alloc::string::String::from(
                 "unit/cassette provenance cannot substitute for VM/physical/cross-host promotion",
             ));
+            MatrixCellState::NotRecorded
         }
-        MatrixCellState::NotRecorded
+        (true, false, false, false, false) => MatrixCellState::NotRecorded,
     };
 
     MatrixCell {

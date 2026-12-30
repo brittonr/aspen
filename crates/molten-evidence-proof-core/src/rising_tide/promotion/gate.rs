@@ -67,34 +67,19 @@ pub struct RisingTidePromotionVerdict {
 /// Permits `hardware_break_glass` ONLY with a valid Ed25519 signature from `trusted_pubkeys`,
 /// matching candidate generation, non-empty `non_claims`, unexpired window, and allowed hardware
 /// `approver_kind`.
-pub fn evaluate_world_promotion(
-    candidate_gen: &str,
-    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    required_classes: &[RisingTideProvenanceClass],
-    receipts: &[RisingTideReceipt],
-    now_unix_secs: u64,
-    hardware_break_glass: Option<HardwareBreakGlass>,
-    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> RisingTidePromotionVerdict {
-    evaluate_world_promotion_with_trusted_keys(
-        candidate_gen,
-        expected_repo_revs,
-        required_classes,
-        receipts,
-        now_unix_secs,
-        hardware_break_glass,
-        trusted_pubkeys,
-    )
+pub fn evaluate_world_promotion(input: PromotionEvalInput<'_>) -> RisingTidePromotionVerdict {
+    evaluate_world_promotion_with_slot_limit(input, MAX_PROMOTION_SLOTS)
 }
 
-struct PromotionEvalInput<'a> {
-    candidate_gen: &'a str,
-    expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    required_classes: &'a [RisingTideProvenanceClass],
-    receipts: &'a [RisingTideReceipt],
-    now_unix_secs: u64,
-    hardware_break_glass: Option<HardwareBreakGlass>,
-    trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
+/// Parameters for fail-closed world promotion evaluation via [`evaluate_world_promotion`].
+pub struct PromotionEvalInput<'a> {
+    pub candidate_gen: &'a str,
+    pub expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    pub required_classes: &'a [RisingTideProvenanceClass],
+    pub receipts: &'a [RisingTideReceipt],
+    pub now_unix_secs: u64,
+    pub hardware_break_glass: Option<HardwareBreakGlass>,
+    pub trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
 }
 
 /// Same fail-closed promotion gate as [`evaluate_world_promotion`], requiring a non-empty
@@ -167,14 +152,15 @@ fn evaluate_world_promotion_with_slot_limit(
         return verdict;
     }
 
-    let (latest_by_slot, initial_rejected, slot_limit_exceeded) = select_latest_promotion_slots(
-        receipts,
-        candidate_gen,
-        expected_repo_revs,
-        now_unix_secs,
-        trusted_pubkeys,
-        max_slots,
-    );
+    let (latest_by_slot, initial_rejected, slot_limit_exceeded) =
+        select_latest_promotion_slots(&super::slots::SlotSelectionInput {
+            receipts,
+            candidate_gen,
+            expected_repo_revs,
+            now_unix_secs,
+            trusted_pubkeys,
+            max_slots,
+        });
     verdict.rejected_receipts.extend(initial_rejected);
 
     let applied = apply_promotion_slots(&latest_by_slot, &dedup_required);

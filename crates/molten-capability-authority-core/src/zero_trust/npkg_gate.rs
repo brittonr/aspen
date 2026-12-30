@@ -299,7 +299,7 @@ pub fn admit_decision_gate_npkg_v3_bundle(
     let mut verified_theorems = replay.verified_theorems;
     verified_theorems.sort();
     verified_theorems.dedup();
-    let within_target_budget = replay.replay_elapsed_us <= TARGET_NLD1_REPLAY_BUDGET_US;
+    let is_within_target_budget = replay.replay_elapsed_us <= TARGET_NLD1_REPLAY_BUDGET_US;
 
     let theorem_vals = verified_theorems.iter().map(build::string).collect();
     let non_claim_vals = NPKG_V3_DECISION_GATE_NON_CLAIMS.iter().map(|nc| build::string(nc.as_str())).collect();
@@ -310,7 +310,7 @@ pub fn admit_decision_gate_npkg_v3_bundle(
         build::record("lean-kernel-digest-ref", vec![build::string(&bundle.lean_kernel_digest_ref)]),
         build::record("verified-theorems", vec![build::sequence(theorem_vals)]),
         build::record("replay-elapsed-us", vec![build::u64_value(replay.replay_elapsed_us)]),
-        build::record("within-target-budget", vec![build::bool_value(within_target_budget)]),
+        build::record("within-target-budget", vec![build::bool_value(is_within_target_budget)]),
         build::record("non-claims", vec![build::sequence(non_claim_vals)]),
     ]);
     let receipt = DecisionGateProofAdmissionReceipt {
@@ -320,7 +320,7 @@ pub fn admit_decision_gate_npkg_v3_bundle(
         lean_kernel_digest_ref: bundle.lean_kernel_digest_ref.clone(),
         verified_theorems: verified_theorems.clone(),
         replay_elapsed_us: replay.replay_elapsed_us,
-        within_target_budget,
+        within_target_budget: is_within_target_budget,
         non_claims: NPKG_V3_DECISION_GATE_NON_CLAIMS.to_vec(),
         receipt_ref: build::canonical_hash(&value),
         value,
@@ -437,12 +437,12 @@ pub fn evaluate_rust_decision_gate_probe(probe: DecisionGateProbe) -> DecisionGa
             unit_name,
             is_verified_immutable_nix_store_digest,
         } => {
-            let matches_rescue = is_verified_immutable_nix_store_digest
+            let is_rescue_match = is_verified_immutable_nix_store_digest
                 && PROTECTED_RESCUE_ALLOWLIST.iter().any(|entry| match entry.unit_match {
                     ProtectedRescueUnitMatch::Exact(exact) => unit_name == exact,
                     ProtectedRescueUnitMatch::Prefix(prefix) => unit_name.starts_with(prefix),
                 });
-            if matches_rescue {
+            if is_rescue_match {
                 DecisionGateOutcome::ProtectedRescueExempt
             } else {
                 DecisionGateOutcome::Deny

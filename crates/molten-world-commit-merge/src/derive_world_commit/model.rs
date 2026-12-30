@@ -207,9 +207,9 @@ pub(super) fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8
 }
 
 pub(super) fn validate_hex_64(field: &str, value: &str) -> Result<()> {
-    let valid = value.len() == BLAKE3_HEX_LEN
+    let is_valid = value.len() == BLAKE3_HEX_LEN
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if valid {
+    if is_valid {
         Ok(())
     } else {
         Err(Failure::invalid_harness(format!("{field} must be a 64-char lowercase hex BLAKE3 digest")))

@@ -18,7 +18,7 @@ impl FederatedDataspaceState {
         facet_id: &str,
         lease_epoch: u64,
         new_expires_tick: u64,
-    ) -> Result<usize, FederatedDataspaceError> {
+    ) -> Result<u64, FederatedDataspaceError> {
         if new_expires_tick <= self.logical_tick {
             return Err(FederatedDataspaceError::LeaseAlreadyExpired {
                 now_tick: self.logical_tick,
@@ -43,7 +43,7 @@ impl FederatedDataspaceState {
                 presented_epoch: lease_epoch,
             });
         }
-        let mut renewed = 0usize;
+        let mut renewed = 0_u64;
         for assertion in self.assertions.values_mut() {
             if assertion.origin_node == origin_node
                 && assertion.facet_id == facet_id

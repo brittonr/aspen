@@ -105,14 +105,14 @@ impl VaultStateMachine {
                 commitment_blake3,
                 actor,
                 now_ms,
-            } => self.apply_register_custodian_share(
+            } => self.apply_register_custodian_share(RegisteredCustodianShare {
                 custodian_id,
                 share_index,
                 kek_epoch,
                 commitment_blake3,
-                actor,
-                now_ms,
-            ),
+                registered_by: actor,
+                registered_ms: now_ms,
+            }),
         }
     }
 
@@ -152,7 +152,7 @@ impl VaultStateMachine {
             ));
         }
 
-        let cleared_break_glass_flag = self.mandatory_kek_rotation_required;
+        let is_cleared_break_glass_flag = self.mandatory_kek_rotation_required;
         self.kek_epoch = new_kek_epoch;
         self.kek_commitment_blake3 = Some(new_kek_commitment_blake3.clone());
         self.mandatory_kek_rotation_required = false;
@@ -171,39 +171,31 @@ impl VaultStateMachine {
         Ok(VaultApplyOutcome::KekRotated {
             kek_epoch: new_kek_epoch,
             kek_commitment_blake3: new_kek_commitment_blake3,
-            cleared_break_glass_flag,
+            cleared_break_glass_flag: is_cleared_break_glass_flag,
         })
     }
 
     fn apply_register_custodian_share(
         &mut self,
-        custodian_id: alloc::string::String,
-        share_index: u8,
-        kek_epoch: u64,
-        commitment_blake3: alloc::string::String,
-        actor: alloc::string::String,
-        now_ms: u64,
+        entry: RegisteredCustodianShare,
     ) -> core::result::Result<VaultApplyOutcome, crate::identity::SecretError> {
-        let entry = RegisteredCustodianShare {
-            custodian_id: custodian_id.clone(),
-            share_index,
-            kek_epoch,
-            commitment_blake3,
-            registered_by: actor.clone(),
-            registered_ms: now_ms,
-        };
         entry.validate(&self.custody_policy)?;
         for (other_custodian, existing) in &self.custodian_shares {
-            if other_custodian != &custodian_id
-                && existing.kek_epoch == kek_epoch
-                && existing.share_index == share_index
+            if other_custodian != &entry.custodian_id
+                && existing.kek_epoch == entry.kek_epoch
+                && existing.share_index == entry.share_index
             {
                 return Err(crate::identity::SecretError::validation(alloc::format!(
-                    "share_index {share_index} for KEK epoch {kek_epoch} is already registered to `{other_custodian}`"
+                    "share_index {} for KEK epoch {} is already registered to `{other_custodian}`",
+                    entry.share_index,
+                    entry.kek_epoch,
                 )));
             }
         }
-        self.custodian_shares.insert(custodian_id, entry.clone());
+        let kek_epoch = entry.kek_epoch;
+        let now_ms = entry.registered_ms;
+        let actor = entry.registered_by.clone();
+        self.custodian_shares.insert(entry.custodian_id.clone(), entry.clone());
         self.catalog.bump_rv();
         self.catalog.push_audit(crate::journal::SecretAuditEvent {
             seq: 0,

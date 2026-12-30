@@ -56,7 +56,11 @@ fn missing_consumer_highest_is_not_reenrollment_when_head_survives() {
     let mut heads = consumer.open();
     {
         let write = heads.database().begin_write().unwrap();
-        write.open_table(super::store::HIGHEST).unwrap().remove(consumer::branch().as_str()).unwrap();
+        write
+            .open_table(super::store::WITNESS_HIGHEST)
+            .unwrap()
+            .remove(consumer::branch().as_str())
+            .unwrap();
         write.commit().unwrap();
     }
     let store = crate::Database::new(&mut heads).unwrap();

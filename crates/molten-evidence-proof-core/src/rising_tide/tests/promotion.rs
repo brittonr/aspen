@@ -37,29 +37,24 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         600,
     );
     let trusted = [key.verifying_key()];
-    let allow = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), phys.clone()],
-        1600,
-        None,
-        &trusted,
-    );
+    let eval = |receipts: &[RisingTideReceipt], now_unix_secs: u64| {
+        evaluate_world_promotion(PromotionEvalInput {
+            candidate_gen: &generation,
+            expected_repo_revs: &expected_revs,
+            required_classes: &required,
+            receipts,
+            now_unix_secs,
+            hardware_break_glass: None,
+            trusted_pubkeys: &trusted,
+        })
+    };
+    let allow = eval(&[vm.clone(), phys.clone()], 1600);
     assert!(allow.allowed);
     assert_eq!(allow.decision, PromotionDecision::Allow);
     assert!(allow.missing_classes.is_empty());
 
     // 2. TTL expired by 1 second -> denied.
-    let expired = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), phys.clone()],
-        1601,
-        None,
-        &trusted,
-    );
+    let expired = eval(&[vm.clone(), phys.clone()], 1601);
     assert!(!expired.allowed);
     assert_eq!(expired.decision, PromotionDecision::Deny);
     assert_eq!(expired.missing_classes.len(), 2);
@@ -77,15 +72,7 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         1000,
         600,
     );
-    let gen_deny = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), stale_gen],
-        1200,
-        None,
-        &trusted,
-    );
+    let gen_deny = eval(&[vm.clone(), stale_gen], 1200);
     assert!(!gen_deny.allowed);
     assert_eq!(gen_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
     assert!(gen_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GenerationMismatch));
@@ -102,15 +89,7 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         1000,
         600,
     );
-    let rev_deny = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), stale_rev],
-        1200,
-        None,
-        &trusted,
-    );
+    let rev_deny = eval(&[vm.clone(), stale_rev], 1200);
     assert!(!rev_deny.allowed);
     assert!(rev_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GitRevMismatch));
 
@@ -137,15 +116,7 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         1000,
         600,
     );
-    let sub_deny = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), unit, cassette],
-        1200,
-        None,
-        &trusted,
-    );
+    let sub_deny = eval(&[vm.clone(), unit, cassette], 1200);
     assert!(!sub_deny.allowed);
     assert_eq!(sub_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
     assert!(
@@ -167,8 +138,7 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         1000,
         600,
     );
-    let na_deny =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), na_phys], 1200, None, &trusted);
+    let na_deny = eval(&[vm.clone(), na_phys], 1200);
     assert!(!na_deny.allowed);
     assert!(na_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::StatusNotVerified));
 
@@ -183,22 +153,13 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
         1000,
         600,
     );
-    let failed_deny = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[vm.clone(), failed_phys],
-        1200,
-        None,
-        &trusted,
-    );
+    let failed_deny = eval(&[vm.clone(), failed_phys], 1200);
     assert!(!failed_deny.allowed);
 
     // 7. Tampered signature -> denied.
     let mut forged = phys.clone();
     forged.host = alloc::string::String::from("evil-host");
-    let sig_deny =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), forged], 1200, None, &trusted);
+    let sig_deny = eval(&[vm.clone(), forged], 1200);
     assert!(!sig_deny.allowed);
     assert!(sig_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::InvalidSignature));
 
@@ -216,17 +177,43 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
     assert!(!untrusted_deny.allowed);
     assert!(untrusted_deny.rejected_receipts.iter().all(|r| r.reason == ReceiptRejectionReason::UntrustedSigner));
 
-    let empty_keys_deny =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), phys.clone()], 1200, None, &[]);
+    let empty_keys_deny = evaluate_world_promotion(PromotionEvalInput {
+        candidate_gen: &generation,
+        expected_repo_revs: &expected_revs,
+        required_classes: &required,
+        receipts: &[vm.clone(), phys.clone()],
+        now_unix_secs: 1200,
+        hardware_break_glass: None,
+        trusted_pubkeys: &[],
+    });
     assert!(!empty_keys_deny.allowed);
     assert!(empty_keys_deny.reasons.iter().any(|reason| reason.contains("trusted_pubkeys must be non-empty")));
 
     // 9. Empty required_classes or malformed candidate_gen fails closed.
     assert!(
-        !evaluate_world_promotion(&generation, &expected_revs, &[], &[vm.clone(), phys.clone()], 1200, None, &trusted)
-            .allowed
+        !evaluate_world_promotion(PromotionEvalInput {
+            candidate_gen: &generation,
+            expected_repo_revs: &expected_revs,
+            required_classes: &[],
+            receipts: &[vm.clone(), phys.clone()],
+            now_unix_secs: 1200,
+            hardware_break_glass: None,
+            trusted_pubkeys: &trusted,
+        })
+        .allowed
     );
-    assert!(!evaluate_world_promotion("not-hex", &expected_revs, &required, &[vm, phys], 1200, None, &trusted).allowed);
+    assert!(
+        !evaluate_world_promotion(PromotionEvalInput {
+            candidate_gen: "not-hex",
+            expected_repo_revs: &expected_revs,
+            required_classes: &required,
+            receipts: &[vm, phys],
+            now_unix_secs: 1200,
+            hardware_break_glass: None,
+            trusted_pubkeys: &trusted,
+        })
+        .allowed
+    );
 }
 
 #[test]
@@ -261,29 +248,24 @@ fn promotion_gate_newer_failed_receipt_supersedes_older_verified_receipt() {
     );
 
     let trusted = [key.verifying_key()];
+    let eval = |receipts: &[RisingTideReceipt]| {
+        evaluate_world_promotion(PromotionEvalInput {
+            candidate_gen: &generation,
+            expected_repo_revs: &expected_revs,
+            required_classes: &required,
+            receipts,
+            now_unix_secs: 1200,
+            hardware_break_glass: None,
+            trusted_pubkeys: &trusted,
+        })
+    };
     // Same host: newer Failed supersedes older Verified -> Deny (regardless of input slice order).
-    let deny_fwd = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[older_verified.clone(), newer_failed.clone()],
-        1200,
-        None,
-        &trusted,
-    );
+    let deny_fwd = eval(&[older_verified.clone(), newer_failed.clone()]);
     assert!(!deny_fwd.allowed);
     assert_eq!(deny_fwd.decision, PromotionDecision::Deny);
     assert_eq!(deny_fwd.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
 
-    let deny_rev = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[newer_failed.clone(), older_verified.clone()],
-        1200,
-        None,
-        &trusted,
-    );
+    let deny_rev = eval(&[newer_failed.clone(), older_verified.clone()]);
     assert!(!deny_rev.allowed);
     assert_eq!(deny_rev.decision, PromotionDecision::Deny);
 
@@ -299,15 +281,7 @@ fn promotion_gate_newer_failed_receipt_supersedes_older_verified_receipt() {
         1100,
         600,
     );
-    let deny_cross_host = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[older_verified.clone(), other_host_failed],
-        1200,
-        None,
-        &trusted,
-    );
+    let deny_cross_host = eval(&[older_verified.clone(), other_host_failed]);
     assert!(!deny_cross_host.allowed);
     assert_eq!(deny_cross_host.decision, PromotionDecision::Deny);
 
@@ -323,30 +297,14 @@ fn promotion_gate_newer_failed_receipt_supersedes_older_verified_receipt() {
         1150,
         600,
     );
-    let allow_recovered = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[older_verified.clone(), newer_failed.clone(), recovery_verified],
-        1200,
-        None,
-        &trusted,
-    );
+    let allow_recovered = eval(&[older_verified.clone(), newer_failed.clone(), recovery_verified]);
     assert!(allow_recovered.allowed);
     assert_eq!(allow_recovered.decision, PromotionDecision::Allow);
 
     // A forged (invalid signature) newer Failed receipt must NOT supersede a valid Verified receipt.
     let mut forged_failed = newer_failed;
     forged_failed.signature_hex = alloc::string::String::from("0").repeat(128);
-    let allow_ignores_forged = evaluate_world_promotion(
-        &generation,
-        &expected_revs,
-        &required,
-        &[older_verified, forged_failed],
-        1200,
-        None,
-        &trusted,
-    );
+    let allow_ignores_forged = eval(&[older_verified, forged_failed]);
     assert!(allow_ignores_forged.allowed);
     assert!(
         allow_ignores_forged

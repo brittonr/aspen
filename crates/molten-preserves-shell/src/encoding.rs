@@ -81,7 +81,7 @@ impl<'de> serde::Deserialize<'de> for ContentRef {
 
 // r[impl molten.runtime_spine.no_std_preserves_packed_kernel]
 pub fn validate_content_ref(value: &str) -> Result<()> {
-    molten_preserves_core::identity::validate_ref(value).map_err(|error| identity_bridge::ref_failure(value, error))
+    molten_preserves_core::identity::validate_ref(value).map_err(|error| crate::bridge::refs::ref_failure(value, error))
 }
 
 pub fn content_ref_has_prefix(value: &str) -> bool {
@@ -89,7 +89,7 @@ pub fn content_ref_has_prefix(value: &str) -> bool {
 }
 
 pub fn content_ref_hex(value: &str) -> Result<&str> {
-    molten_preserves_core::identity::ref_digest(value).map_err(|error| identity_bridge::ref_failure(value, error))
+    molten_preserves_core::identity::ref_digest(value).map_err(|error| crate::bridge::refs::ref_failure(value, error))
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.filename_readback]
@@ -97,7 +97,7 @@ pub fn content_ref_from_hex(hex: &str) -> Result<String> {
     let reference = format!("{}{hex}", molten_preserves_core::identity::BLAKE3_REF_PREFIX);
     molten_preserves_core::identity::ContentRef::from_hex(hex)
         .map(molten_preserves_core::identity::ContentRef::into_string)
-        .map_err(|error| identity_bridge::ref_failure(&reference, error))
+        .map_err(|error| crate::bridge::refs::ref_failure(&reference, error))
 }
 
 pub fn parse_text(source: &str) -> Result<IoValue> {
@@ -110,19 +110,19 @@ pub fn to_text(value: &IoValue) -> Result<String> {
 
 /// Canonical packed bytes of `value`, without annotations, from the kernel's borrowed encoder.
 pub fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    stream_bridge::encode_iovalue(value)
+    crate::bridge::encode::encode_iovalue(value)
 }
 
 /// The kernel `PackedValue` of `value`, for shells that hand a value to a `no_std` kernel.
 /// Annotations are dropped, as they are for canonical bytes.
 pub fn packed_from_iovalue(value: &IoValue) -> Result<molten_preserves_core::model::PackedValue> {
-    value_bridge::packed_from_iovalue(value)
+    crate::bridge::values::packed_from_iovalue(value)
 }
 
 /// The `IOValue` of a kernel `PackedValue`, for shells that hand a kernel result to `IOValue`
 /// callers.
 pub fn iovalue_from_packed(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    value_bridge::iovalue_from_packed(value)
+    crate::bridge::values::iovalue_from_packed(value)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub fn strict_canonical_decode(bytes: &[u8]) -> Result<StrictCanonicalDecode> {
     let limits = molten_preserves_core::reader::DecodeLimits::IN_MEMORY;
     let packed = molten_preserves_core::reader::decode_canonical(bytes, &limits).map_err(strict_decode_failure)?;
     Ok(StrictCanonicalDecode {
-        value: value_bridge::iovalue_from_packed(&packed)?,
+        value: crate::bridge::values::iovalue_from_packed(&packed)?,
         canonical_bytes: bytes.to_vec(),
         value_ref: ContentRef::from(molten_preserves_core::identity::ContentRef::of_bytes(bytes)),
     })

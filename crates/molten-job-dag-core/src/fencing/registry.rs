@@ -22,6 +22,17 @@ pub struct FencedJobOwnershipRegistry {
     high_water_fence: BTreeMap<String, JobFenceToken>,
 }
 
+/// Parameters for claiming a job via [`FencedJobOwnershipRegistry::claim_job`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JobClaimRequest<'a> {
+    pub job_ref: &'a str,
+    pub owner_node: &'a str,
+    pub worker_session: &'a str,
+    pub fence: JobFenceToken,
+    pub lease_ticks: u64,
+    pub now_tick: u64,
+}
+
 impl FencedJobOwnershipRegistry {
     pub fn new() -> Self {
         Self::default()
@@ -60,15 +71,15 @@ impl FencedJobOwnershipRegistry {
     }
 
     /// Claim a queued, failed, or lease-expired job with a strictly monotonic Raft `fence`.
-    pub fn claim_job(
-        &mut self,
-        job_ref: &str,
-        owner_node: &str,
-        worker_session: &str,
-        fence: JobFenceToken,
-        lease_ticks: u64,
-        now_tick: u64,
-    ) -> Result<&FencedJobClaim, JobFenceError> {
+    pub fn claim_job(&mut self, request: JobClaimRequest<'_>) -> Result<&FencedJobClaim, JobFenceError> {
+        let JobClaimRequest {
+            job_ref,
+            owner_node,
+            worker_session,
+            fence,
+            lease_ticks,
+            now_tick,
+        } = request;
         require_non_empty(job_ref, "job_ref")?;
         require_non_empty(owner_node, "owner_node")?;
         require_non_empty(worker_session, "worker_session")?;

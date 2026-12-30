@@ -10,7 +10,7 @@
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
-pub use ed25519_dalek::SigningKey as Ed25519SigningKey;
+pub type Ed25519SigningKey = ed25519_dalek::SigningKey;
 pub use molten_capability_authority_core::noble_admit_core::AdmissionNonClaims;
 pub use molten_capability_authority_core::noble_admit_core::AdmittedSourceGateTrust;
 pub use molten_capability_authority_core::noble_admit_core::LegacyAuditDiagnostic;

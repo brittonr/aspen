@@ -47,23 +47,33 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> FleetCapabilityMatrix {
     project_fleet_capability_matrix_with_slot_limit(
+        &FleetInput {
+            receipts,
+            expected_repo_revs,
+            expected_host_gens,
+            now_unix_secs,
+            trusted_pubkeys,
+        },
+        MAX_RISING_TIDE_MATRIX_SLOTS,
+    )
+}
+
+struct FleetInput<'a> {
+    receipts: &'a [RisingTideReceipt],
+    expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    expected_host_gens: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    now_unix_secs: u64,
+    trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
+}
+
+fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_slots: usize) -> FleetCapabilityMatrix {
+    let FleetInput {
         receipts,
         expected_repo_revs,
         expected_host_gens,
         now_unix_secs,
         trusted_pubkeys,
-        MAX_RISING_TIDE_MATRIX_SLOTS,
-    )
-}
-
-fn project_fleet_capability_matrix_with_slot_limit(
-    receipts: &[RisingTideReceipt],
-    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    now_unix_secs: u64,
-    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-    max_slots: usize,
-) -> FleetCapabilityMatrix {
+    } = *input;
     let mut rejected_receipts = alloc::vec::Vec::with_capacity(receipts.len());
     let mut unmapped_receipt_blake3s = alloc::vec::Vec::with_capacity(receipts.len());
 
@@ -185,8 +195,17 @@ mod slot_bound_tests {
         r2.sign_with_key(&key).expect("sign r2");
 
         let empty_map = alloc::collections::BTreeMap::new();
-        let matrix =
-            project_fleet_capability_matrix_with_slot_limit(&[r1, r2], &empty_map, &empty_map, 1_100, &trusted, 1);
+        let receipts = [r1, r2];
+        let matrix = project_fleet_capability_matrix_with_slot_limit(
+            &FleetInput {
+                receipts: &receipts,
+                expected_repo_revs: &empty_map,
+                expected_host_gens: &empty_map,
+                now_unix_secs: 1_100,
+                trusted_pubkeys: &trusted,
+            },
+            1,
+        );
         assert!(
             matrix.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::SlotCapacityExceeded),
             "expected SlotCapacityExceeded rejection: {:?}",

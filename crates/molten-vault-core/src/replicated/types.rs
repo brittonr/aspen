@@ -195,7 +195,7 @@ pub enum VaultLogCommand {
     /// Revoke a principal (machine/UID principal) and optionally a specific grant/token ID.
     RevokePrincipal {
         principal: alloc::string::String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default = "absent_grant_id", skip_serializing_if = "Option::is_none")]
         grant_id: Option<alloc::string::String>,
         actor: alloc::string::String,
         reason: alloc::string::String,
@@ -213,6 +213,10 @@ pub enum VaultLogCommand {
         actor: alloc::string::String,
         now_ms: u64,
     },
+}
+
+const fn absent_grant_id() -> Option<alloc::string::String> {
+    None
 }
 
 /// Structured result emitted when a committed [`VaultLogCommand`] is applied to

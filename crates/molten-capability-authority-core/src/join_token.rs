@@ -96,15 +96,7 @@ impl ClusterJoinToken {
         check_canonical_ref(input.issuer_ref, "issuer_ref")?;
         check_canonical_ref(input.cluster_secret_ref, "cluster_secret_ref")?;
 
-        let digest_blake3 = compute_join_token_digest(
-            input.token_id,
-            input.cluster_id,
-            input.role,
-            input.expires_at_epoch,
-            input.nonce_blake3,
-            input.issuer_ref,
-            input.cluster_secret_ref,
-        );
+        let digest_blake3 = compute_join_token_digest(input);
         Ok(Self {
             token_id: String::from(input.token_id),
             cluster_id: String::from(input.cluster_id),
@@ -132,15 +124,15 @@ impl ClusterJoinToken {
         check_canonical_ref(&self.digest_blake3, "digest_blake3")?;
         check_canonical_ref(cluster_secret_ref, "cluster_secret_ref")?;
 
-        let expected = compute_join_token_digest(
-            &self.token_id,
-            &self.cluster_id,
-            self.role,
-            self.expires_at_epoch,
-            &self.nonce_blake3,
-            &self.issuer_ref,
+        let expected = compute_join_token_digest(&JoinTokenIssueInput {
+            token_id: &self.token_id,
+            cluster_id: &self.cluster_id,
+            role: self.role,
+            expires_at_epoch: self.expires_at_epoch,
+            nonce_blake3: &self.nonce_blake3,
+            issuer_ref: &self.issuer_ref,
             cluster_secret_ref,
-        );
+        });
         if !ct_eq_str(&self.digest_blake3, &expected) {
             return Err(crate::denial::AuthorityError::Denied("cluster join token digest verification failed"));
         }
@@ -305,20 +297,16 @@ fn check_canonical_ref(value: &str, field: &'static str) -> crate::denial::Resul
     })
 }
 
-fn compute_join_token_digest(
-    token_id: &str,
-    cluster_id: &str,
-    role: JoinRole,
-    expires_at_epoch: u64,
-    nonce_blake3: &str,
-    issuer_ref: &str,
-    cluster_secret_ref: &str,
-) -> String {
-    let head = [token_id.as_bytes(), cluster_id.as_bytes(), role.as_str().as_bytes()];
+fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> String {
+    let head = [
+        input.token_id.as_bytes(),
+        input.cluster_id.as_bytes(),
+        input.role.as_str().as_bytes(),
+    ];
     let tail = [
-        nonce_blake3.as_bytes(),
-        issuer_ref.as_bytes(),
-        cluster_secret_ref.as_bytes(),
+        input.nonce_blake3.as_bytes(),
+        input.issuer_ref.as_bytes(),
+        input.cluster_secret_ref.as_bytes(),
     ];
     let capacity = head
         .iter()
@@ -331,7 +319,7 @@ fn compute_join_token_digest(
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);
     }
-    bytes.extend_from_slice(&expires_at_epoch.to_le_bytes());
+    bytes.extend_from_slice(&input.expires_at_epoch.to_le_bytes());
     for field in tail {
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);

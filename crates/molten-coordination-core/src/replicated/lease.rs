@@ -176,32 +176,25 @@ impl ReplicatedCoordinationState {
         }
     }
 
-    fn validate_active_lease(
-        &self,
-        kind: ExclusiveLeaseKind,
-        key: &str,
-        holder: &str,
-        fence: RaftFenceToken,
-        cutoff_tick: u64,
-        resource: &str,
-    ) -> Result<(), ReplicatedCoordinationError> {
-        let Some((existing_holder, existing_fence, lease_expires_tick)) = self.lease_entry(kind, key) else {
-            return Err(kind.not_held(key.to_owned()));
+    fn validate_active_lease(&self, check: &ActiveCheck<'_>) -> Result<(), ReplicatedCoordinationError> {
+        let Some((existing_holder, existing_fence, lease_expires_tick)) = self.lease_entry(check.kind, check.key)
+        else {
+            return Err(check.kind.not_held(check.key.to_owned()));
         };
-        if lease_expires_tick <= cutoff_tick {
-            return Err(kind.not_held(key.to_owned()));
+        if lease_expires_tick <= check.cutoff_tick {
+            return Err(check.kind.not_held(check.key.to_owned()));
         }
-        if existing_fence != fence {
+        if existing_fence != check.fence {
             return Err(ReplicatedCoordinationError::StaleFenceToken {
-                resource: resource.to_owned(),
+                resource: check.resource.to_owned(),
                 expected: existing_fence,
-                presented: fence,
+                presented: check.fence,
             });
         }
-        if existing_holder != holder {
+        if existing_holder != check.holder {
             return Err(ReplicatedCoordinationError::OwnerMismatch {
                 expected: existing_holder.to_owned(),
-                presented: holder.to_owned(),
+                presented: check.holder.to_owned(),
             });
         }
         Ok(())
@@ -289,7 +282,14 @@ impl ReplicatedCoordinationState {
 
         let resource = kind.resource_key(&key);
         self.check_exact_hwm(&resource, fence)?;
-        self.validate_active_lease(kind, &key, &holder, fence, now_tick, &resource)?;
+        self.validate_active_lease(&ActiveCheck {
+            kind,
+            key: &key,
+            holder: &holder,
+            fence,
+            cutoff_tick: now_tick,
+            resource: &resource,
+        })?;
 
         self.logical_tick = now_tick;
         self.reap_expired(now_tick);
@@ -319,7 +319,14 @@ impl ReplicatedCoordinationState {
         require_non_empty(&holder, kind.holder_field())?;
         let resource = kind.resource_key(&key);
         self.check_exact_hwm(&resource, fence)?;
-        self.validate_active_lease(kind, &key, &holder, fence, self.logical_tick, &resource)?;
+        self.validate_active_lease(&ActiveCheck {
+            kind,
+            key: &key,
+            holder: &holder,
+            fence,
+            cutoff_tick: self.logical_tick,
+            resource: &resource,
+        })?;
 
         match kind {
             ExclusiveLeaseKind::Lock => {
@@ -331,4 +338,13 @@ impl ReplicatedCoordinationState {
         }
         Ok(kind.released(key, holder, fence))
     }
+}
+
+struct ActiveCheck<'a> {
+    kind: ExclusiveLeaseKind,
+    key: &'a str,
+    holder: &'a str,
+    fence: RaftFenceToken,
+    cutoff_tick: u64,
+    resource: &'a str,
 }

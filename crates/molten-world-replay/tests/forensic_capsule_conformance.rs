@@ -166,8 +166,17 @@ fn end_to_end_forensic_capsule_seals_pins_and_blocks_unit_name_evasion() -> core
         100,
     )
     .expect("retention authority witness");
-    let pin = pin_forensic_capsule_in_ledger(&mut ledger, &sealed, witness, vec![REF_POLICY.to_owned()], 100, 3_600)
-        .expect("pin forensic capsule in ledger");
+    let pin = pin_forensic_capsule_in_ledger(
+        &mut ledger,
+        &sealed,
+        molten_world_replay::forensic_capsule::ForensicCapsulePinInput {
+            authority_witness: witness,
+            policy_refs: vec![REF_POLICY.to_owned()],
+            now_tick: 100,
+            hold_ttl_ticks: 3_600,
+        },
+    )
+    .expect("pin forensic capsule in ledger");
     assert!(pin.is_pinned);
 
     // Canonical Preserves round-trip produces identical capsule_ref!

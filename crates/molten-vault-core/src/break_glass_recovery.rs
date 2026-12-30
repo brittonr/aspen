@@ -470,13 +470,15 @@ impl BreakGlassLocalRecoveryMachine {
     }
 
     #[must_use]
-    pub fn pending_challenge_count(&self) -> usize {
-        self.pending_challenges.len()
+    pub fn pending_challenge_count(&self) -> u64 {
+        const { assert!(usize::BITS <= u64::BITS) };
+        self.pending_challenges.len() as u64
     }
 
     #[must_use]
-    pub fn active_used_nonce_count(&self) -> usize {
-        self.used_challenge_nonces.len()
+    pub fn active_used_nonce_count(&self) -> u64 {
+        const { assert!(usize::BITS <= u64::BITS) };
+        self.used_challenge_nonces.len() as u64
     }
 
     /// Structural anti-lockout invariant: local recovery NEVER requires network reachability.

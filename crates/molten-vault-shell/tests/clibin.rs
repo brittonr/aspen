@@ -69,8 +69,11 @@ fn is_test_only_rust_file(rel: &str) -> bool {
         || rel.ends_with("/test_support.rs")
 }
 
-fn collect_rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> core::result::Result<(), String> {
+const MAX_WALK_RUST_FILES: usize = 65_536;
+
+fn collect_rust_files(dir: &std::path::Path) -> core::result::Result<Vec<std::path::PathBuf>, String> {
     const MAX_WALK_DIRS: usize = 8_192;
+    let mut out = Vec::with_capacity(64);
     let mut pending = Vec::with_capacity(64);
     pending.push(dir.to_path_buf());
     while let Some(current) = pending.pop() {
@@ -84,11 +87,14 @@ fn collect_rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) 
                 }
                 pending.push(path);
             } else if path.extension().and_then(std::ffi::OsStr::to_str) == Some("rs") {
+                if out.len() >= MAX_WALK_RUST_FILES {
+                    return Err(format!("rust file walk exceeded bound {MAX_WALK_RUST_FILES}"));
+                }
                 out.push(path);
             }
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 #[test]
@@ -108,19 +114,27 @@ fn ratchet_no_ad_hoc_nix_store_admission_checks_outside_narrow_waist() -> core::
         assert!(content.contains("/nix/store/"), "narrow-waist {waist_rel} must admit /nix/store/");
     }
 
-    let mut files = Vec::new();
+    let mut files = Vec::with_capacity(256);
     let crates_dir = workspace_root.join("crates");
     let crates_entries =
         std::fs::read_dir(&crates_dir).map_err(|err| format!("cannot read {}: {err}", crates_dir.display()))?;
     for entry in crates_entries {
         let crate_src = entry.map_err(|err| format!("cannot read crates entry: {err}"))?.path().join("src");
         if crate_src.is_dir() {
-            collect_rust_files(&crate_src, &mut files)?;
+            let found = collect_rust_files(&crate_src)?;
+            if files.len().saturating_add(found.len()) > MAX_WALK_RUST_FILES {
+                return Err(format!("workspace rust file walk exceeded bound {MAX_WALK_RUST_FILES}"));
+            }
+            files.extend(found);
         }
     }
     let root_src = workspace_root.join("src");
     if root_src.is_dir() {
-        collect_rust_files(&root_src, &mut files)?;
+        let found = collect_rust_files(&root_src)?;
+        if files.len().saturating_add(found.len()) > MAX_WALK_RUST_FILES {
+            return Err(format!("workspace rust file walk exceeded bound {MAX_WALK_RUST_FILES}"));
+        }
+        files.extend(found);
     }
     files.sort();
 

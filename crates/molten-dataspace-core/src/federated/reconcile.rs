@@ -69,17 +69,17 @@ impl RangeBounds {
     }
 
     pub fn contains(&self, key: &ReconcileKey) -> bool {
-        let ge_start = match &self.start {
+        let is_ge_start = match &self.start {
             RangeBound::Unbounded => true,
             RangeBound::Included(bound) => key >= bound,
             RangeBound::Excluded(bound) => key > bound,
         };
-        let le_end = match &self.end {
+        let is_le_end = match &self.end {
             RangeBound::Unbounded => true,
             RangeBound::Included(bound) => key <= bound,
             RangeBound::Excluded(bound) => key < bound,
         };
-        ge_start && le_end
+        is_ge_start && is_le_end
     }
 }
 
@@ -270,7 +270,8 @@ fn sync_metadata_only(
     Ok(())
 }
 
-pub(super) fn append_len_str(buf: &mut Vec<u8>, text: &str) {
-    buf.extend_from_slice(&(text.len() as u64).to_le_bytes());
-    buf.extend_from_slice(text.as_bytes());
+pub(super) fn append_len_str<B: Extend<u8>>(buf: &mut B, text: &str) {
+    let text_len = super::interest::usize_to_u64(text.len());
+    buf.extend(text_len.to_le_bytes());
+    buf.extend(text.as_bytes().iter().copied());
 }

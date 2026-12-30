@@ -31,15 +31,23 @@ fn hardware_break_glass_requires_valid_signature_non_claims_and_approver_kind() 
         self_signed_bg.verify(&generation, 1500, &trusted),
         Err(RisingTideError::UntrustedSigner(_))
     ));
-    let deny_empty_bg =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()), &[]);
+    let eval_bg = |gen_hex: &str, now_secs: u64, bg: HardwareBreakGlass, keys: &[ed25519_dalek::VerifyingKey]| {
+        evaluate_world_promotion(PromotionEvalInput {
+            candidate_gen: gen_hex,
+            expected_repo_revs: &expected_revs,
+            required_classes: &required,
+            receipts: &[],
+            now_unix_secs: now_secs,
+            hardware_break_glass: Some(bg),
+            trusted_pubkeys: keys,
+        })
+    };
+    let deny_empty_bg = eval_bg(&generation, 1500, valid_bg.clone(), &[]);
     assert!(!deny_empty_bg.allowed);
-    let deny_untrusted_bg =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(self_signed_bg), &trusted);
+    let deny_untrusted_bg = eval_bg(&generation, 1500, self_signed_bg, &trusted);
     assert!(!deny_untrusted_bg.allowed);
 
-    let allowed =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()), &trusted);
+    let allowed = eval_bg(&generation, 1500, valid_bg.clone(), &trusted);
     assert!(allowed.allowed);
     assert_eq!(allowed.decision, PromotionDecision::AllowWithBreakGlass);
     assert!(allowed.break_glass_used);
@@ -49,46 +57,41 @@ fn hardware_break_glass_requires_valid_signature_non_claims_and_approver_kind() 
     let mut yubikey_bg = valid_bg.clone();
     yubikey_bg.approver_kind = alloc::string::String::from("yubikey-piv");
     yubikey_bg.sign_with_key(&bg_key).expect("sign yubikey break-glass");
-    let allowed_yk =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(yubikey_bg), &trusted);
+    let allowed_yk = eval_bg(&generation, 1500, yubikey_bg, &trusted);
     assert!(allowed_yk.allowed);
     assert_eq!(allowed_yk.break_glass_approver_kind.as_deref(), Some("yubikey-piv"));
 
     // Empty non_claims is rejected.
     let mut no_nc = valid_bg.clone();
     no_nc.non_claims.clear();
-    let deny_no_nc = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(no_nc), &trusted);
+    let deny_no_nc = eval_bg(&generation, 1500, no_nc, &trusted);
     assert!(!deny_no_nc.allowed);
 
     // Blank non_claims entry is rejected.
     let mut blank_nc = valid_bg.clone();
     blank_nc.non_claims = alloc::vec![alloc::string::String::from("   ")];
-    let deny_blank_nc =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(blank_nc), &trusted);
+    let deny_blank_nc = eval_bg(&generation, 1500, blank_nc, &trusted);
     assert!(!deny_blank_nc.allowed);
 
     // Unapproved software approver_kind is rejected.
     let mut soft_bg = valid_bg.clone();
     soft_bg.approver_kind = alloc::string::String::from("software-ci-bot");
-    let deny_soft =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(soft_bg), &trusted);
+    let deny_soft = eval_bg(&generation, 1500, soft_bg, &trusted);
     assert!(!deny_soft.allowed);
 
     // Wrong candidate generation is rejected (anti-replay across generations).
     let other_gen = test_gen_hex("other-gen");
-    let deny_replay =
-        evaluate_world_promotion(&other_gen, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()), &trusted);
+    let deny_replay = eval_bg(&other_gen, 1500, valid_bg.clone(), &trusted);
     assert!(!deny_replay.allowed);
 
     // Expired break-glass is rejected.
-    let deny_expired =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2001, Some(valid_bg.clone()), &trusted);
+    let deny_expired = eval_bg(&generation, 2001, valid_bg.clone(), &trusted);
     assert!(!deny_expired.allowed);
 
     // Tampered signature is rejected.
     let mut bad_sig = valid_bg;
     bad_sig.reason = alloc::string::String::from("tampered reason");
-    let deny_sig = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(bad_sig), &trusted);
+    let deny_sig = eval_bg(&generation, 1500, bad_sig, &trusted);
     assert!(!deny_sig.allowed);
 }
 
@@ -114,15 +117,29 @@ fn hardware_break_glass_rejects_future_dated_token() {
     future_bg.sign_with_key(&bg_key).expect("sign future break-glass");
 
     // now_unix_secs < issued_at_unix_secs -> rejected fail-closed.
-    let deny_future =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1999, Some(future_bg.clone()), &trusted);
+    let deny_future = evaluate_world_promotion(PromotionEvalInput {
+        candidate_gen: &generation,
+        expected_repo_revs: &expected_revs,
+        required_classes: &required,
+        receipts: &[],
+        now_unix_secs: 1999,
+        hardware_break_glass: Some(future_bg.clone()),
+        trusted_pubkeys: &trusted,
+    });
     assert!(!deny_future.allowed);
     assert_eq!(deny_future.decision, PromotionDecision::Deny);
     assert!(deny_future.reasons.iter().any(|reason| reason.contains("not yet valid")));
 
     // At exact issued_at_unix_secs -> allowed.
-    let allow_at_issue =
-        evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2000, Some(future_bg), &trusted);
+    let allow_at_issue = evaluate_world_promotion(PromotionEvalInput {
+        candidate_gen: &generation,
+        expected_repo_revs: &expected_revs,
+        required_classes: &required,
+        receipts: &[],
+        now_unix_secs: 2000,
+        hardware_break_glass: Some(future_bg),
+        trusted_pubkeys: &trusted,
+    });
     assert!(allow_at_issue.allowed);
     assert_eq!(allow_at_issue.decision, PromotionDecision::AllowWithBreakGlass);
 }

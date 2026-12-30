@@ -25,17 +25,29 @@ pub(super) struct AppliedSlots {
 /// Maximum distinct `(repo, provenance_class, host)` slots retained during promotion evaluation.
 pub(super) const MAX_PROMOTION_SLOTS: usize = 16_384;
 
+pub(super) struct SlotSelectionInput<'a> {
+    pub(super) receipts: &'a [RisingTideReceipt],
+    pub(super) candidate_gen: &'a str,
+    pub(super) expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    pub(super) now_unix_secs: u64,
+    pub(super) trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
+    pub(super) max_slots: usize,
+}
+
 pub(super) fn select_latest_promotion_slots<'a>(
-    receipts: &'a [RisingTideReceipt],
-    candidate_gen: &str,
-    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    now_unix_secs: u64,
-    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-    max_slots: usize,
+    input: &SlotSelectionInput<'a>,
 ) -> (PromotionSlotMap<'a>, alloc::vec::Vec<RejectedReceipt>, bool) {
+    let SlotSelectionInput {
+        receipts,
+        candidate_gen,
+        expected_repo_revs,
+        now_unix_secs,
+        trusted_pubkeys,
+        max_slots,
+    } = *input;
     let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
     let mut rejected_out = alloc::vec::Vec::with_capacity(receipts.len());
-    let mut slot_limit_exceeded = false;
+    let mut is_slot_limit_exceeded = false;
     for receipt in receipts {
         match check_receipt_freshness_for_promotion(
             receipt,
@@ -59,7 +71,7 @@ pub(super) fn select_latest_promotion_slots<'a>(
                 } else if latest_by_slot.len() < max_slots {
                     latest_by_slot.insert(slot_key, (receipt_id, receipt));
                 } else {
-                    slot_limit_exceeded = true;
+                    is_slot_limit_exceeded = true;
                     rejected_out.push(RejectedReceipt {
                         receipt_blake3: receipt_id,
                         repo: receipt.repo.clone(),
@@ -73,7 +85,7 @@ pub(super) fn select_latest_promotion_slots<'a>(
             Err(rejected) => rejected_out.push(rejected),
         }
     }
-    (latest_by_slot, rejected_out, slot_limit_exceeded)
+    (latest_by_slot, rejected_out, is_slot_limit_exceeded)
 }
 
 pub(super) fn apply_promotion_slots(

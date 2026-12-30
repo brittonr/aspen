@@ -174,14 +174,14 @@ pub fn evaluate_hot_rotation(input: &HotRotationEvalInput<'_>) -> UcanHotRotatio
     };
     let carried_revocation_epoch = grant.revocation_epoch.max(input.cluster_revocation_epoch);
     let next_grant_id = format!("{}-e{next_epoch}", base_grant_prefix(&grant.grant_id));
-    let plan_digest_blake3 = compute_rotation_plan_digest(
+    let plan_digest_blake3 = compute_rotation_plan_digest(&PlanDigestInput {
         grant,
-        &next_grant_id,
+        next_grant_id: &next_grant_id,
         next_epoch,
-        input.now_secs,
+        next_issued_at_secs: input.now_secs,
         next_expires_at_secs,
         carried_revocation_epoch,
-    );
+    });
 
     UcanHotRotationDecision::RotateInPlace(UcanHotRotationPlan {
         previous_grant_id: grant.grant_id.clone(),
@@ -247,30 +247,32 @@ fn base_grant_prefix(grant_id: &str) -> &str {
     }
 }
 
-fn compute_rotation_plan_digest(
-    grant: &UcanGrantState,
-    next_grant_id: &str,
+struct PlanDigestInput<'a> {
+    grant: &'a UcanGrantState,
+    next_grant_id: &'a str,
     next_epoch: u64,
     next_issued_at_secs: u64,
     next_expires_at_secs: u64,
     carried_revocation_epoch: u64,
-) -> String {
+}
+
+fn compute_rotation_plan_digest(input: &PlanDigestInput<'_>) -> String {
     let mut bytes = Vec::new();
     for field in [
-        grant.grant_id.as_str(),
-        grant.grant_ref.as_str(),
-        next_grant_id,
-        grant.subject_ref.as_str(),
-        grant.issuer_ref.as_str(),
-        grant.scope.as_str(),
+        input.grant.grant_id.as_str(),
+        input.grant.grant_ref.as_str(),
+        input.next_grant_id,
+        input.grant.subject_ref.as_str(),
+        input.grant.issuer_ref.as_str(),
+        input.grant.scope.as_str(),
     ] {
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field.as_bytes());
     }
-    bytes.extend_from_slice(&next_epoch.to_le_bytes());
-    bytes.extend_from_slice(&next_issued_at_secs.to_le_bytes());
-    bytes.extend_from_slice(&next_expires_at_secs.to_le_bytes());
-    bytes.extend_from_slice(&carried_revocation_epoch.to_le_bytes());
+    bytes.extend_from_slice(&input.next_epoch.to_le_bytes());
+    bytes.extend_from_slice(&input.next_issued_at_secs.to_le_bytes());
+    bytes.extend_from_slice(&input.next_expires_at_secs.to_le_bytes());
+    bytes.extend_from_slice(&input.carried_revocation_epoch.to_le_bytes());
     domain_ref(UCAN_HOT_ROTATION_PLAN_DOMAIN, &bytes).into_string()
 }
 

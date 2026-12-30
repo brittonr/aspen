@@ -110,14 +110,22 @@ impl FederatedNamespaceGrant {
     }
 }
 
+pub(crate) const fn usize_to_u64(value: usize) -> u64 {
+    const { assert!(usize::BITS <= u64::BITS) };
+    value as u64
+}
+
 /// Validates a federated Preserves observe interest pattern against canonical size, AST validity,
 /// record depth (`<= 4`), declared position count (`<= 16`), and monotonic position order.
 pub fn validate_interest_pattern(
     pattern_value: &RuntimeValue,
-    max_pattern_bytes: usize,
+    max_pattern_bytes: u64,
 ) -> Result<RuntimePattern, FederatedDataspaceError> {
     let actual_bytes = pattern_value.canonical_bytes().len();
-    let effective_limit = max_pattern_bytes.min(MAX_INTEREST_PATTERN_BYTES);
+    let effective_limit = match usize::try_from(max_pattern_bytes) {
+        Ok(limit) => limit.min(MAX_INTEREST_PATTERN_BYTES),
+        Err(_) => MAX_INTEREST_PATTERN_BYTES,
+    };
     if actual_bytes > effective_limit {
         return Err(FederatedDataspaceError::PatternExceededBounds {
             actual_bytes,

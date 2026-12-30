@@ -92,11 +92,11 @@ impl RisingTideSchedule {
     /// projection, validating schema, capability tags, and receipt digests fail-closed.
     pub fn from_durable_schedule_v1(durable: &DurableScheduleV1) -> Result<Self, RisingTideError> {
         durable.validate()?;
-        let mut required_verify_kvm = false;
+        let mut is_required_verify_kvm = false;
         let mut required_arch = None;
         for cap in &durable.required_capabilities {
             if cap == "verify_kvm" {
-                required_verify_kvm = true;
+                is_required_verify_kvm = true;
             } else if let Some(arch) = cap.strip_prefix("arch:") {
                 if arch.trim().is_empty() {
                     return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
@@ -119,7 +119,7 @@ impl RisingTideSchedule {
             schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),
             schedule_id: durable.schedule_id.clone(),
             profile: durable.target_job.clone(),
-            required_verify_kvm,
+            required_verify_kvm: is_required_verify_kvm,
             required_arch,
             interval_secs: durable.every_ticks,
             generation_fence: durable.fence_index,

@@ -140,8 +140,13 @@ pub struct ApprovedUkiPolicy {
     #[serde(default)]
     pub require_uki_attestation: bool,
     /// Per-machine allowlist of approved 64-char lowercase hex BLAKE3 UKI digests.
-    #[serde(default)]
+    #[serde(default = "empty_approved_machines")]
     pub machines: alloc::collections::BTreeMap<alloc::string::String, alloc::vec::Vec<ApprovedUkiHash>>,
+}
+
+const fn empty_approved_machines()
+-> alloc::collections::BTreeMap<alloc::string::String, alloc::vec::Vec<ApprovedUkiHash>> {
+    alloc::collections::BTreeMap::new()
 }
 
 impl ApprovedUkiPolicy {

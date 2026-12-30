@@ -25,11 +25,11 @@ pub fn find_structural_match_with_limits<F>(
 where
     F: FnMut(StructuralTokenKind, &str) -> bool,
 {
-    scan_bridge::find_match(value, scope, limits, predicate)
+    crate::bridge::scan::find_match(value, scope, limits, predicate)
 }
 
 pub fn find_named_structural_marker(value: &IoValue, markers: &[&str]) -> Result<Option<StructuralMatch>> {
-    scan_bridge::find_named(value, markers)
+    crate::bridge::scan::find_named(value, markers)
 }
 
 // r[impl molten.preserves_value_inspection.marker_detection]
@@ -45,7 +45,7 @@ pub fn find_ambient_job_token(value: &IoValue) -> Result<Option<StructuralMatch>
 // r[impl molten.preserves_value_inspection.ref_retention]
 pub fn find_structural_content_ref(value: &IoValue, target_ref: &str) -> Result<Option<StructuralMatch>> {
     let target = ContentRef::parse(target_ref)?;
-    scan_bridge::find_content_ref(value, &target)
+    crate::bridge::scan::find_content_ref(value, &target)
 }
 
 pub fn contains_structural_content_ref(value: &IoValue, target_ref: &str) -> Result<bool> {

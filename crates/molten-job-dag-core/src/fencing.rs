@@ -15,5 +15,6 @@ pub use model::JobFenceError;
 pub use model::JobFenceToken;
 pub use model::JobOwnershipPhase;
 pub use registry::FencedJobOwnershipRegistry;
+pub use registry::JobClaimRequest;
 
 pub const JOB_FENCED_CLAIM_SCHEMA: &str = "aspen.job-dag.fenced-claim.v1";

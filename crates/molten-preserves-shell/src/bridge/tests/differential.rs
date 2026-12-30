@@ -92,7 +92,7 @@ fn draw_value(tc: &hegel::TestCase) -> super::IoValue {
 fn hegel_kernel_bytes_and_refs_match_preserves_packed_writer(tc: hegel::TestCase) {
     let value = draw_value(&tc);
     let expected = packed_writer_bytes(&value, false);
-    let packed = super::value_bridge::packed_from_iovalue(&value).expect("convert to the kernel model");
+    let packed = crate::bridge::values::packed_from_iovalue(&value).expect("convert to the kernel model");
     assert_eq!(molten_preserves_core::writer::encode_canonical(&packed), expected);
     assert_eq!(super::canonical_bytes(&value).expect("canonical bytes"), expected);
     let expected_ref = format!("blake3:{}", blake3::hash(&expected).to_hex());

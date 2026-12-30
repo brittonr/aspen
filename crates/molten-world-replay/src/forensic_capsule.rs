@@ -164,6 +164,15 @@ pub fn forensic_capsule_hold_name(capsule_ref: &str) -> String {
     format!("forensic-capsule-{}", &short_suffix[..prefix_len])
 }
 
+/// Authority and lease parameters for [`pin_forensic_capsule_in_ledger`].
+#[derive(Debug, Clone)]
+pub struct ForensicCapsulePinInput {
+    pub authority_witness: VerifiedRetentionAuthorityWitness,
+    pub policy_refs: Vec<String>,
+    pub now_tick: u64,
+    pub hold_ttl_ticks: u64,
+}
+
 /// Direct `molten-retention-core` pinner registering a [`SealedForensicCapsule`] into
 /// [`ContinuityRetentionLedger`] using a canonical [`VerifiedRetentionAuthorityWitness`] (zero
 /// inverted dependency on `molten-node-host`).
@@ -176,11 +185,14 @@ pub fn forensic_capsule_hold_name(capsule_ref: &str) -> String {
 pub fn pin_forensic_capsule_in_ledger(
     ledger: &mut ContinuityRetentionLedger,
     capsule: &SealedForensicCapsule,
-    authority_witness: VerifiedRetentionAuthorityWitness,
-    policy_refs: Vec<String>,
-    now_tick: u64,
-    hold_ttl_ticks: u64,
+    input: ForensicCapsulePinInput,
 ) -> Result<ForensicCapsuleRetentionPin, ForensicCapsuleError> {
+    let ForensicCapsulePinInput {
+        authority_witness,
+        policy_refs,
+        now_tick,
+        hold_ttl_ticks,
+    } = input;
     let hold_name = forensic_capsule_hold_name(&capsule.capsule_ref);
     let byte_len = u64::try_from(capsule.canonical_bytes.len())
         .map_err(|err| ForensicCapsuleError::RetentionHoldPinFailed(format!("capsule byte length overflow: {err}")))?;
@@ -400,10 +412,10 @@ pub fn verify_forensic_capsule_value(value: &IOValue) -> Result<SealedForensicCa
     if confidentiality_contract_ref != EBPF_CONFIDENTIALITY_CONTRACT_REF {
         return Err(ForensicCapsuleError::UnsupportedConfidentialityContract(confidentiality_contract_ref));
     }
-    let contains_secrets = fields[11].as_boolean().ok_or_else(|| {
+    let has_secrets = fields[11].as_boolean().ok_or_else(|| {
         ForensicCapsuleError::MalformedCapsule(String::from("expected bool for contains_raw_secrets_or_cmdline"))
     })?;
-    if contains_secrets {
+    if has_secrets {
         return Err(ForensicCapsuleError::SecretLeakDetected("contains_raw_secrets_or_cmdline"));
     }
     let observed_ms = fields[12].as_u64().and_then(Result::ok).ok_or_else(|| {

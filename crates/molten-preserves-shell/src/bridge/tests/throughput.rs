@@ -72,10 +72,10 @@ fn nanos_per_round(rounds: u32, mut encode: impl FnMut() -> Vec<u8>) -> u128 {
 fn measure(label: &str, value: &super::IoValue, rounds: u32) {
     let writer = || preserves::write_iovalue_packed(value, false).expect("PackedWriter bytes");
     let tree = || {
-        let packed = super::value_bridge::packed_from_iovalue(value).expect("kernel model");
+        let packed = crate::bridge::values::packed_from_iovalue(value).expect("kernel model");
         molten_preserves_core::writer::encode_canonical(&packed)
     };
-    let borrowed = || super::stream_bridge::encode_iovalue(value).expect("borrowed bytes");
+    let borrowed = || crate::bridge::encode::encode_iovalue(value).expect("borrowed bytes");
     assert_eq!(borrowed(), writer());
     assert_eq!(tree(), writer());
     let writer_ns = nanos_per_round(rounds, writer);

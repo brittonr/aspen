@@ -21,7 +21,7 @@ pub(super) struct Memory {
 pub(super) struct MemoryPort(pub(super) Rc<RefCell<Memory>>);
 
 pub(super) fn identity(bytes: &[u8]) -> String {
-    codec::content_ref_from_bytes(bytes)
+    molten_preserves_shell::content_ref_from_bytes(bytes)
 }
 pub(super) fn schema_ref(label: &str) -> WorldMergeSchemaRef {
     WorldMergeSchemaRef::new(identity(label.as_bytes())).expect("schema")

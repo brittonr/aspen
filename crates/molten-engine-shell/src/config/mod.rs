@@ -4,10 +4,19 @@ const MAX_RUNTIME_SUBSCRIPTIONS: usize = 4096;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RuntimeStartupConfig {
     pub source_language: RuntimeConfigSource,
-    #[serde(default)]
+    #[serde(default = "default_cluster_consensus_config")]
     pub consensus: molten_runtime_policy_shell::quorum::ClusterConsensusConfig,
     pub actors: Vec<RuntimeActorConfig>,
     pub subscriptions: Vec<RuntimeSubscriptionConfig>,
+}
+
+fn default_cluster_consensus_config() -> molten_runtime_policy_shell::quorum::ClusterConsensusConfig {
+    molten_runtime_policy_shell::quorum::ClusterConsensusConfig {
+        algorithm_profile: molten_runtime_policy_shell::quorum::CONSENSUS_PROFILE_RAFT.to_owned(),
+        profile_version: Some(molten_runtime_policy_shell::quorum::CONSENSUS_PROFILE_VERSION_RAFT.to_owned()),
+        placement_ref: None,
+        required_evidence_refs: Vec::new(),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

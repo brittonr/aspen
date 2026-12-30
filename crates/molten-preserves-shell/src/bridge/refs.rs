@@ -22,7 +22,7 @@ pub(crate) enum OptionalRefIssue {
 /// Decodes the single canonical optional-reference encoding with the kernel rule.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 pub(crate) fn decode_optional_ref(value: &super::IoValue) -> Result<Option<super::ContentRef>, OptionalRefIssue> {
-    let packed = super::value_bridge::packed_from_iovalue(value).map_err(OptionalRefIssue::Conversion)?;
+    let packed = crate::bridge::values::packed_from_iovalue(value).map_err(OptionalRefIssue::Conversion)?;
     match molten_preserves_core::identity::decode_optional_ref(&packed) {
         Ok(reference) => Ok(reference.map(super::ContentRef::from)),
         Err(molten_preserves_core::identity::OptionalRefError::Shape) => Err(OptionalRefIssue::Shape),

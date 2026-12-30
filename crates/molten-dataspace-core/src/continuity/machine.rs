@@ -551,7 +551,11 @@ fn validate_query_pattern(
         }
     })?;
     let pattern_val = RuntimeValue::new(packed);
-    let parsed = validate_interest_pattern(&pattern_val, MAX_INTEREST_PATTERN_BYTES).map_err(|err| {
+    const MAX_PATTERN_BYTES_U64: u64 = {
+        const { assert!(usize::BITS <= u64::BITS) };
+        MAX_INTEREST_PATTERN_BYTES as u64
+    };
+    let parsed = validate_interest_pattern(&pattern_val, MAX_PATTERN_BYTES_U64).map_err(|err| {
         ContinuityDataspaceError::NonCanonicalOrOversizedPayload {
             detail: format!("{err}"),
         }

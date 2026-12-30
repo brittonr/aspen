@@ -319,15 +319,15 @@ impl ZeroTrustRolloutMachine {
         self.verify_break_glass_drill_binding(drill, request.now_secs)?;
 
         let waiver_ref = request.threshold_waiver.map(|w| String::from(w.witness_ref()));
-        let receipt = build_transition_receipt(
-            &self.policy,
-            RolloutPhase::Audit,
-            RolloutPhase::Enforce,
-            Some(soak.receipt_ref.clone()),
-            waiver_ref,
-            Some(String::from(drill.witness_ref())),
-            request.now_secs,
-        );
+        let receipt = build_transition_receipt(TransitionReceiptInput {
+            policy: &self.policy,
+            from_phase: RolloutPhase::Audit,
+            to_phase: RolloutPhase::Enforce,
+            soak_receipt_ref: Some(soak.receipt_ref.clone()),
+            waiver_or_rollback_witness_ref: waiver_ref,
+            break_glass_drill_witness_ref: Some(String::from(drill.witness_ref())),
+            transitioned_at_secs: request.now_secs,
+        });
         self.phase = RolloutPhase::Enforce;
         self.last_transition_receipt_ref = Some(receipt.receipt_ref.clone());
         Ok(receipt)
@@ -371,15 +371,15 @@ impl ZeroTrustRolloutMachine {
             }
         };
 
-        let receipt = build_transition_receipt(
-            &self.policy,
-            RolloutPhase::Enforce,
-            RolloutPhase::Audit,
-            None,
-            waiver_or_rollback_ref,
-            drill_ref,
-            now_secs,
-        );
+        let receipt = build_transition_receipt(TransitionReceiptInput {
+            policy: &self.policy,
+            from_phase: RolloutPhase::Enforce,
+            to_phase: RolloutPhase::Audit,
+            soak_receipt_ref: None,
+            waiver_or_rollback_witness_ref: waiver_or_rollback_ref,
+            break_glass_drill_witness_ref: drill_ref,
+            transitioned_at_secs: now_secs,
+        });
         self.phase = RolloutPhase::Audit;
         self.last_transition_receipt_ref = Some(receipt.receipt_ref.clone());
         Ok(receipt)
@@ -445,15 +445,26 @@ impl ZeroTrustRolloutMachine {
     }
 }
 
-fn build_transition_receipt(
-    policy: &ZeroTrustRolloutPolicy,
+struct TransitionReceiptInput<'a> {
+    policy: &'a ZeroTrustRolloutPolicy,
     from_phase: RolloutPhase,
     to_phase: RolloutPhase,
     soak_receipt_ref: Option<String>,
     waiver_or_rollback_witness_ref: Option<String>,
     break_glass_drill_witness_ref: Option<String>,
     transitioned_at_secs: u64,
-) -> RolloutTransitionReceipt {
+}
+
+fn build_transition_receipt(input: TransitionReceiptInput<'_>) -> RolloutTransitionReceipt {
+    let TransitionReceiptInput {
+        policy,
+        from_phase,
+        to_phase,
+        soak_receipt_ref,
+        waiver_or_rollback_witness_ref,
+        break_glass_drill_witness_ref,
+        transitioned_at_secs,
+    } = input;
     let value = build::record("zero-trust-rollout-transition-receipt-v1", vec![
         build::string(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
         build::record("cohort-id", vec![build::string(&policy.cohort_id)]),

@@ -83,8 +83,9 @@ impl PeerCredentialPolicy {
 
     /// Number of enrolled UIDs.
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.allowed_uids.len()
+    pub fn len(&self) -> u64 {
+        const { assert!(usize::BITS <= u64::BITS) };
+        self.allowed_uids.len() as u64
     }
 
     /// True if no UIDs are enrolled (deny-all).

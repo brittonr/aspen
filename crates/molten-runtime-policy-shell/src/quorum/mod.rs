@@ -15,7 +15,6 @@ mod tests;
 pub use durable::ControlRegistryStoreStatus;
 pub use durable::control_registry_store_status;
 pub use durable::persist_control_registry_runtime;
-use molten_coordination_core::roster as kernel;
 pub use molten_coordination_core::roster::*;
 pub use molten_coordination_core::vocab::READ_CONSISTENCY_LINEARIZABLE;
 pub use molten_coordination_core::vocab::READ_CONSISTENCY_LOCAL_COMMITTED;
@@ -79,8 +78,8 @@ impl Default for ClusterConsensusConfig {
 
 impl ClusterConsensusConfig {
     /// The kernel form of this configuration.
-    pub fn to_kernel(&self) -> kernel::ClusterConsensusConfig {
-        kernel::ClusterConsensusConfig {
+    pub fn to_kernel(&self) -> molten_coordination_core::roster::ClusterConsensusConfig {
+        molten_coordination_core::roster::ClusterConsensusConfig {
             algorithm_profile: self.algorithm_profile.clone(),
             profile_version: self.profile_version.clone(),
             placement_ref: self.placement_ref.clone(),
@@ -107,25 +106,28 @@ const fn no_required_consensus_evidence_refs() -> Vec<String> {
 
 // r[impl molten.consensus.cluster_config_selection]
 pub fn validate_cluster_consensus_config(config: &ClusterConsensusConfig) -> Result<()> {
-    kernel::validate_cluster_consensus_config(&config.to_kernel()).map_err(Failure::from_kernel)
+    molten_coordination_core::roster::validate_cluster_consensus_config(&config.to_kernel())
+        .map_err(Failure::from_kernel)
 }
 
 pub fn consensus_algorithm_profile_from_cluster_config(
     input: &RaftGroupManifestInput,
     config: &ClusterConsensusConfig,
 ) -> Result<ConsensusAlgorithmProfileInput> {
-    kernel::consensus_algorithm_profile_from_cluster_config(input, &config.to_kernel()).map_err(Failure::from_kernel)
+    molten_coordination_core::roster::consensus_algorithm_profile_from_cluster_config(input, &config.to_kernel())
+        .map_err(Failure::from_kernel)
 }
 
 pub fn raft_group_manifest_value_with_cluster_config(
     input: &RaftGroupManifestInput,
     config: &ClusterConsensusConfig,
 ) -> Result<PackedValue> {
-    kernel::raft_group_manifest_value_with_cluster_config(input, &config.to_kernel()).map_err(Failure::from_kernel)
+    molten_coordination_core::roster::raft_group_manifest_value_with_cluster_config(input, &config.to_kernel())
+        .map_err(Failure::from_kernel)
 }
 
 pub fn default_raft_algorithm_profile_input(input: &RaftGroupManifestInput) -> Result<ConsensusAlgorithmProfileInput> {
-    Ok(kernel::default_raft_algorithm_profile_input(input))
+    Ok(molten_coordination_core::roster::default_raft_algorithm_profile_input(input))
 }
 
 /// Proposes `envelope_value`, classifying a command that does not parse with [`TextCommandScreen`].
@@ -133,7 +135,8 @@ pub fn propose_control_registry_command(
     runtime: &mut ControlRegistryRuntime,
     envelope_value: &PackedValue,
 ) -> Result<ControlRegistryProposal> {
-    kernel::propose_control_registry_command(runtime, envelope_value, &TextCommandScreen).map_err(Failure::from_kernel)
+    molten_coordination_core::roster::propose_control_registry_command(runtime, envelope_value, &TextCommandScreen)
+        .map_err(Failure::from_kernel)
 }
 
 // r[impl molten.consensus_engine_traits.pure_transition_core]
@@ -141,12 +144,16 @@ pub fn propose_control_registry_transition_core(
     runtime: &ControlRegistryRuntime,
     envelope_value: &PackedValue,
 ) -> Result<ControlRegistryTransition> {
-    kernel::propose_control_registry_transition_core(runtime, envelope_value, &TextCommandScreen)
-        .map_err(Failure::from_kernel)
+    molten_coordination_core::roster::propose_control_registry_transition_core(
+        runtime,
+        envelope_value,
+        &TextCommandScreen,
+    )
+    .map_err(Failure::from_kernel)
 }
 
 pub fn run_control_registry_fixture() -> Result<ControlRegistryRuntime> {
-    kernel::run_control_registry_fixture(&TextCommandScreen).map_err(Failure::from_kernel)
+    molten_coordination_core::roster::run_control_registry_fixture(&TextCommandScreen).map_err(Failure::from_kernel)
 }
 
 /// Kernel functions under their old names, returning `molten_node_host::error::Result` with the
@@ -155,7 +162,7 @@ macro_rules! shell_results {
     ($(fn $name:ident($($arg:ident: $ty:ty),* $(,)?) -> $ret:ty;)+) => {
         $(
             pub fn $name($($arg: $ty),*) -> Result<$ret> {
-                kernel::$name($($arg),*).map_err(Failure::from_kernel)
+                molten_coordination_core::roster::$name($($arg),*).map_err(Failure::from_kernel)
             }
         )+
     };

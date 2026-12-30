@@ -122,6 +122,17 @@ pub struct DeliveryFenceGuard {
     active_claims: BTreeMap<(String, String), FencedDeliveryClaim>,
 }
 
+/// Parameters for admitting a fenced delivery claim via [`DeliveryFenceGuard::claim`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeliveryClaimInput<'a> {
+    pub queue_id: &'a str,
+    pub item_ref: &'a str,
+    pub consumer_id: &'a str,
+    pub fence: DeliveryFenceToken,
+    pub lease_ticks: u64,
+    pub now_tick: u64,
+}
+
 impl DeliveryFenceGuard {
     pub fn new() -> Self {
         Self::default()
@@ -141,15 +152,15 @@ impl DeliveryFenceGuard {
 
     /// Admit a fenced delivery claim; requires a strictly higher [`DeliveryFenceToken`] than any
     /// previously observed fence for `(queue_id, item_ref)` and no unexpired conflicting holder.
-    pub fn claim(
-        &mut self,
-        queue_id: &str,
-        item_ref: &str,
-        consumer_id: &str,
-        fence: DeliveryFenceToken,
-        lease_ticks: u64,
-        now_tick: u64,
-    ) -> Result<FencedDeliveryClaim, DeliveryFenceError> {
+    pub fn claim(&mut self, input: DeliveryClaimInput<'_>) -> Result<FencedDeliveryClaim, DeliveryFenceError> {
+        let DeliveryClaimInput {
+            queue_id,
+            item_ref,
+            consumer_id,
+            fence,
+            lease_ticks,
+            now_tick,
+        } = input;
         require_non_empty(queue_id, "queue_id")?;
         require_non_empty(item_ref, "item_ref")?;
         require_non_empty(consumer_id, "consumer_id")?;
@@ -312,19 +323,44 @@ mod tests {
             sequence: 2,
         };
 
-        let c1 = guard.claim("jobs-q", "item-1", "worker-a", fence1, 20, 100).expect("worker-a claims item-1");
+        let c1 = guard
+            .claim(DeliveryClaimInput {
+                queue_id: "jobs-q",
+                item_ref: "item-1",
+                consumer_id: "worker-a",
+                fence: fence1,
+                lease_ticks: 20,
+                now_tick: 100,
+            })
+            .expect("worker-a claims item-1");
         assert_eq!(c1.lease_until_tick, 120);
 
         // Concurrent claim before expiry is denied even with a higher fence.
         assert!(matches!(
-            guard.claim("jobs-q", "item-1", "worker-b", fence2, 20, 110),
+            guard.claim(DeliveryClaimInput {
+                queue_id: "jobs-q",
+                item_ref: "item-1",
+                consumer_id: "worker-b",
+                fence: fence2,
+                lease_ticks: 20,
+                now_tick: 110,
+            }),
             Err(DeliveryFenceError::ClaimHeld { .. })
         ));
 
         // After expiry at tick 120, worker-b takes over with strictly higher fence2.
         let expired = guard.expire_claims(120).expect("expire claims");
         assert_eq!(expired.len(), 1);
-        guard.claim("jobs-q", "item-1", "worker-b", fence2, 30, 125).expect("worker-b takes over");
+        guard
+            .claim(DeliveryClaimInput {
+                queue_id: "jobs-q",
+                item_ref: "item-1",
+                consumer_id: "worker-b",
+                fence: fence2,
+                lease_ticks: 30,
+                now_tick: 125,
+            })
+            .expect("worker-b takes over");
 
         // Stale worker-a trying to complete with fence1 MUST be rejected.
         assert_eq!(
@@ -345,11 +381,25 @@ mod tests {
         // ZERO fence token on first claim, lease overflow, and rejected calls with u64::MAX must
         // fail closed without poisoning logical_tick.
         assert!(matches!(
-            guard.claim("jobs-q", "item-2", "worker-c", DeliveryFenceToken::ZERO, 10, 140),
+            guard.claim(DeliveryClaimInput {
+                queue_id: "jobs-q",
+                item_ref: "item-2",
+                consumer_id: "worker-c",
+                fence: DeliveryFenceToken::ZERO,
+                lease_ticks: 10,
+                now_tick: 140,
+            }),
             Err(DeliveryFenceError::StaleFence { .. })
         ));
         assert!(matches!(
-            guard.claim("jobs-q", "item-2", "worker-c", fence1, 10, u64::MAX),
+            guard.claim(DeliveryClaimInput {
+                queue_id: "jobs-q",
+                item_ref: "item-2",
+                consumer_id: "worker-c",
+                fence: fence1,
+                lease_ticks: 10,
+                now_tick: u64::MAX,
+            }),
             Err(DeliveryFenceError::EmptyField("lease_ticks"))
         ));
         assert!(matches!(

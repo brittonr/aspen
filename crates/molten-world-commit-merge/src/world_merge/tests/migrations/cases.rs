@@ -49,17 +49,20 @@ fn exercise_positive() {
     assert_ne!(Some(output), original_source.root.as_ref());
     let persisted = &memory.objects[output];
     assert_eq!(output.as_str(), identity(persisted));
-    let decoded = codec::parse_canonical_bytes(persisted).expect("persisted generated root");
-    let fields = codec::simple_record_fields(&decoded, "world-merge-generated-root", 5).expect("root payload");
+    let decoded = molten_preserves_shell::parse_canonical_bytes(persisted).expect("persisted generated root");
+    let fields =
+        molten_preserves_shell::simple_record_fields(&decoded, "world-merge-generated-root", 5).expect("root payload");
     assert_eq!(
-        codec::record_string_field(&fields[2], "schema-ref", "schema").expect("target schema"),
+        molten_preserves_shell::record_string_field(&fields[2], "schema-ref", "schema").expect("target schema"),
         schema_ref("v2").as_str()
     );
-    let expected = codec::record("handler-bytes", vec![codec::record("some", vec![codec::sequence(
-        b"modern-left".iter().map(|byte| codec::u64_value(u64::from(*byte))).collect(),
-    )])]);
+    let expected = molten_preserves_shell::record("handler-bytes", vec![molten_preserves_shell::record("some", vec![
+        molten_preserves_shell::sequence(
+            b"modern-left".iter().map(|byte| molten_preserves_shell::u64_value(u64::from(*byte))).collect(),
+        ),
+    ])]);
     assert_eq!(
-        codec::value_to_iovalue(&fields[4]),
+        molten_preserves_shell::value_to_iovalue(&fields[4]),
         expected,
         "published payload must be converted content, not original bytes"
     );
@@ -75,13 +78,15 @@ fn assert_conversion_evidence(plan: &WorldMergePlan, request: &WorldMergeRequest
     assert_eq!(conversion.source_ref(), identity(b"legacy-left"));
     assert_eq!(conversion.max_output_bytes(), request.bounds.max_value_bytes);
     let canonical = canonical_world_merge_plan(plan).expect("canonical plan evidence");
-    let decoded = codec::parse_canonical_bytes(&canonical.bytes).expect("decoded plan");
-    let fields = codec::simple_record_fields(&decoded, "world-merge-plan", 8).expect("plan fields");
-    let migrations = codec::value_to_iovalue(&fields[4]);
-    let migration_field = codec::simple_record_fields(&migrations, "migrations", 1).expect("migrations field");
-    let sequence = codec::required_sequence_field(&migration_field[0], "migrations").expect("evidence sequence");
-    let first = codec::value_to_iovalue(&sequence[0]);
-    let record = codec::simple_record_fields(&first, "merge-migration", 11).expect("migration record");
+    let decoded = molten_preserves_shell::parse_canonical_bytes(&canonical.bytes).expect("decoded plan");
+    let fields = molten_preserves_shell::simple_record_fields(&decoded, "world-merge-plan", 8).expect("plan fields");
+    let migrations = molten_preserves_shell::value_to_iovalue(&fields[4]);
+    let migration_field =
+        molten_preserves_shell::simple_record_fields(&migrations, "migrations", 1).expect("migrations field");
+    let sequence =
+        molten_preserves_shell::required_sequence_field(&migration_field[0], "migrations").expect("evidence sequence");
+    let first = molten_preserves_shell::value_to_iovalue(&sequence[0]);
+    let record = molten_preserves_shell::simple_record_fields(&first, "merge-migration", 11).expect("migration record");
     for (index, name, expected) in [
         (0, "conversion-ref", conversion.conversion_ref()),
         (2, "side", "left"),
@@ -91,7 +96,10 @@ fn assert_conversion_evidence(plan: &WorldMergePlan, request: &WorldMergeRequest
         (6, "target-schema", request.roots[0].base.schema_ref.as_ref().expect("target schema").as_str()),
         (10, "result-ref", evidence.result_ref()),
     ] {
-        assert_eq!(codec::record_string_field(&record[index], name, name).expect("evidence field"), expected);
+        assert_eq!(
+            molten_preserves_shell::record_string_field(&record[index], name, name).expect("evidence field"),
+            expected
+        );
     }
 }
 
@@ -138,12 +146,16 @@ fn exercise_absent_positive() {
     let memory = memory.borrow();
     assert_eq!(memory.events, vec!["authority", "persist", "commit"]);
     assert_ne!(Some(&result.output_roots[0]), request.roots[0].left.root.as_ref());
-    let payload = codec::parse_canonical_bytes(&memory.objects[&result.output_roots[0]]).expect("persisted payload");
-    let fields = codec::simple_record_fields(&payload, "world-merge-generated-root", 5).expect("payload fields");
-    let expected = codec::record("handler-bytes", vec![codec::record("some", vec![codec::sequence(
-        b"modern-left".iter().map(|byte| codec::u64_value(u64::from(*byte))).collect(),
-    )])]);
-    assert_eq!(codec::value_to_iovalue(&fields[4]), expected);
+    let payload = molten_preserves_shell::parse_canonical_bytes(&memory.objects[&result.output_roots[0]])
+        .expect("persisted payload");
+    let fields = molten_preserves_shell::simple_record_fields(&payload, "world-merge-generated-root", 5)
+        .expect("payload fields");
+    let expected = molten_preserves_shell::record("handler-bytes", vec![molten_preserves_shell::record("some", vec![
+        molten_preserves_shell::sequence(
+            b"modern-left".iter().map(|byte| molten_preserves_shell::u64_value(u64::from(*byte))).collect(),
+        ),
+    ])]);
+    assert_eq!(molten_preserves_shell::value_to_iovalue(&fields[4]), expected);
 }
 
 fn exercise_original_denial(case: &'static str) {

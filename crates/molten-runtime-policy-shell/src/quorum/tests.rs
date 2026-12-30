@@ -89,7 +89,7 @@ fn shell_wrappers_keep_the_invalid_harness_failure_and_message() {
     };
     let error = validate_cluster_consensus_config(&config).expect_err("unknown profile");
     assert_eq!(error.to_string(), "invalid harness artifact: unsupported consensus algorithm profile raftt");
-    let expected = kernel::ClusterConsensusConfig {
+    let expected = molten_coordination_core::roster::ClusterConsensusConfig {
         algorithm_profile: CONSENSUS_PROFILE_RAFT.to_owned(),
         profile_version: Some(CONSENSUS_PROFILE_VERSION_RAFT.to_owned()),
         placement_ref: None,

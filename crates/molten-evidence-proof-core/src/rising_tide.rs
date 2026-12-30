@@ -60,6 +60,7 @@ pub use matrix::RepoCapabilityRow;
 pub use matrix::project_fleet_capability_matrix;
 pub use matrix::project_fleet_capability_matrix_with_trusted_keys;
 pub use promotion::PromotionDecision;
+pub use promotion::PromotionEvalInput;
 pub use promotion::RisingTidePromotionVerdict;
 pub use promotion::evaluate_world_promotion;
 pub use promotion::evaluate_world_promotion_with_trusted_keys;

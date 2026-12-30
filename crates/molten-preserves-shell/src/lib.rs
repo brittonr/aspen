@@ -30,11 +30,9 @@ mod schemas;
 mod toolkit;
 mod validation;
 
-pub use self::bridge::bounds as packed_bounds;
-use self::bridge::encode as stream_bridge;
-use self::bridge::refs as identity_bridge;
-use self::bridge::scan as scan_bridge;
-use self::bridge::values as value_bridge;
+pub mod packed_bounds {
+    pub use crate::bridge::bounds::*;
+}
 pub use self::builders::*;
 pub use self::encoding::*;
 pub use self::fields::*;

@@ -29,7 +29,7 @@ impl super::Database<'_> {
         }
         let bytes = super::super::records::canonical_highest(highest)?;
         write
-            .open_table(super::HIGHEST)
+            .open_table(super::WITNESS_HIGHEST)
             .map_err(super::failure)?
             .insert(branch, bytes.as_slice())
             .map_err(super::failure)?;

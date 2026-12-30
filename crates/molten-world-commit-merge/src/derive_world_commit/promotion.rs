@@ -1,6 +1,5 @@
 //! Witnessed world commit construction, `FreshAdmission` promotion, verification, and encoding.
 
-use molten_core::world_commit::WorldCommitRef;
 use molten_node_host::error::Failure;
 use molten_node_host::error::Result;
 use preserves::IOValue;
@@ -8,7 +7,6 @@ use preserves::IOValue;
 use super::DERIVE_WORLD_COMMIT_RECORD;
 use super::DERIVE_WORLD_COMMIT_SCHEMA_V1;
 use super::FreshAdmissionPort;
-use super::FreshAdmissionWitness;
 use super::MantleCodePolicyDerivation;
 use super::WitnessedFunctionalWorldCommit;
 use super::WitnessedWorldPromotionInput;
@@ -46,24 +44,9 @@ pub fn build_witnessed_functional_world_commit(
     }
 
     let parent_commits = input.commit.core.parents.clone();
-    let promotion_digest = compute_promotion_digest(
-        input.commit.commit_ref.as_str(),
-        &parent_commits,
-        input.derivation,
-        input.witness,
-        input.prolly_cutoff_digest,
-        input.cell_migration_digest,
-    );
+    let promotion_digest = compute_promotion_digest(input);
 
-    let value = encode_witnessed_commit_value(
-        input.commit.commit_ref.as_str(),
-        &parent_commits,
-        input.derivation,
-        input.witness,
-        input.prolly_cutoff_digest,
-        input.cell_migration_digest,
-        &promotion_digest,
-    );
+    let value = encode_witnessed_commit_value(input, &promotion_digest);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let record_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
 
@@ -148,18 +131,15 @@ pub fn verify_witnessed_functional_world_commit(
     Ok(())
 }
 
-fn encode_witnessed_commit_value(
-    commit_ref: &str,
-    parents: &[WorldCommitRef],
-    derivation: &MantleCodePolicyDerivation,
-    witness: &FreshAdmissionWitness,
-    prolly_cutoff_digest: &str,
-    cell_migration_digest: Option<&str>,
-    promotion_digest: &str,
-) -> IOValue {
+fn encode_witnessed_commit_value(input: &WitnessedWorldPromotionInput<'_>, promotion_digest: &str) -> IOValue {
+    let parents = &input.commit.core.parents;
+    let derivation = input.derivation;
+    let witness = input.witness;
     molten_preserves_shell::record(DERIVE_WORLD_COMMIT_RECORD, vec![
         molten_preserves_shell::string(DERIVE_WORLD_COMMIT_SCHEMA_V1),
-        molten_preserves_shell::record("commit-ref", vec![molten_preserves_shell::string(commit_ref)]),
+        molten_preserves_shell::record("commit-ref", vec![molten_preserves_shell::string(
+            input.commit.commit_ref.as_str(),
+        )]),
         molten_preserves_shell::record("parents", vec![molten_preserves_shell::sequence(
             parents.iter().map(|parent| molten_preserves_shell::string(parent.as_str())).collect(),
         )]),
@@ -177,27 +157,23 @@ fn encode_witnessed_commit_value(
             molten_preserves_shell::u64_value(witness.witnessed_at_tick),
         ]),
         molten_preserves_shell::record("prolly-cutoff-digest", vec![molten_preserves_shell::string(
-            prolly_cutoff_digest,
+            input.prolly_cutoff_digest,
         )]),
         molten_preserves_shell::record("cell-migration-digest", vec![molten_preserves_shell::optional_string_value(
-            cell_migration_digest,
+            input.cell_migration_digest,
         )]),
         molten_preserves_shell::record("promotion-digest", vec![molten_preserves_shell::string(promotion_digest)]),
     ])
 }
 
-fn compute_promotion_digest(
-    commit_ref: &str,
-    parents: &[WorldCommitRef],
-    derivation: &MantleCodePolicyDerivation,
-    witness: &FreshAdmissionWitness,
-    prolly_cutoff_digest: &str,
-    cell_migration_digest: Option<&str>,
-) -> String {
+fn compute_promotion_digest(input: &WitnessedWorldPromotionInput<'_>) -> String {
+    let parents = &input.commit.core.parents;
+    let derivation = input.derivation;
+    let witness = input.witness;
     let mut hasher = blake3::Hasher::new();
     hasher.update(DERIVE_WORLD_COMMIT_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "schema", DERIVE_WORLD_COMMIT_SCHEMA_V1.as_bytes());
-    update_field(&mut hasher, "commit_ref", commit_ref.as_bytes());
+    update_field(&mut hasher, "commit_ref", input.commit.commit_ref.as_str().as_bytes());
     let parent_count = super::model::usize_to_u64(parents.len());
     update_field(&mut hasher, "parent_count", &parent_count.to_le_bytes());
     for parent in parents {
@@ -211,8 +187,8 @@ fn compute_promotion_digest(
     update_field(&mut hasher, "authority_ref", witness.authority_ref.as_bytes());
     update_field(&mut hasher, "authentication_ref", witness.authentication_ref.as_bytes());
     update_field(&mut hasher, "witnessed_at_tick", &witness.witnessed_at_tick.to_le_bytes());
-    update_field(&mut hasher, "prolly_cutoff_digest", prolly_cutoff_digest.as_bytes());
-    match cell_migration_digest {
+    update_field(&mut hasher, "prolly_cutoff_digest", input.prolly_cutoff_digest.as_bytes());
+    match input.cell_migration_digest {
         Some(digest) => {
             update_field(&mut hasher, "has_cell_migration", &[1]);
             update_field(&mut hasher, "cell_migration_digest", digest.as_bytes());

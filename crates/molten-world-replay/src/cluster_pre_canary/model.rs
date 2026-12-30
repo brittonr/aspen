@@ -247,9 +247,9 @@ pub struct ClusterPreCanaryReplayReport {
 }
 
 pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ClusterPreCanaryError> {
-    let valid = value.len() == BLAKE3_HEX_LEN
+    let is_valid = value.len() == BLAKE3_HEX_LEN
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if valid {
+    if is_valid {
         Ok(())
     } else {
         Err(ClusterPreCanaryError::InvalidDigest {

@@ -170,14 +170,14 @@ fn publish_canonical_commit(
         ))
     })?;
 
-    let receipt_value = canonical_capture_receipt_value(
-        request.kind,
-        &request.namespace_id,
-        commit_ref.as_str(),
-        prolly_root.as_str(),
-        &mantle_blob_refs,
-        cohort_ref.as_str(),
-    );
+    let receipt_value = canonical_capture_receipt_value(&CaptureReceiptInput {
+        kind: request.kind,
+        namespace_id: &request.namespace_id,
+        commit_ref: commit_ref.as_str(),
+        prolly_root_ref: prolly_root.as_str(),
+        mantle_blob_refs: &mantle_blob_refs,
+        retention_cohort_ref: cohort_ref.as_str(),
+    });
     let receipt_ref = molten_preserves_shell::canonical_hash(&receipt_value).map_err(|err| {
         Box::new(build_snapshot_denial(
             ContinuitySnapshotDenialKind::WorldCommitCoreDenied,
@@ -301,23 +301,25 @@ fn canonical_world_commit_core_value(core: &WorldCommitCore) -> IOValue {
     ])
 }
 
-fn canonical_capture_receipt_value(
+struct CaptureReceiptInput<'a> {
     kind: ContinuitySnapshotKind,
-    namespace_id: &str,
-    commit_ref: &str,
-    prolly_root_ref: &str,
-    mantle_blob_refs: &[String],
-    retention_cohort_ref: &str,
-) -> IOValue {
-    let blobs = mantle_blob_refs.iter().map(molten_preserves_shell::string).collect();
+    namespace_id: &'a str,
+    commit_ref: &'a str,
+    prolly_root_ref: &'a str,
+    mantle_blob_refs: &'a [String],
+    retention_cohort_ref: &'a str,
+}
+
+fn canonical_capture_receipt_value(input: &CaptureReceiptInput<'_>) -> IOValue {
+    let blobs = input.mantle_blob_refs.iter().map(molten_preserves_shell::string).collect();
     molten_preserves_shell::record("continuity-world-commit-receipt-v1", vec![
         molten_preserves_shell::string(CONTINUITY_WORLD_COMMIT_RECEIPT_SCHEMA),
-        field("kind", molten_preserves_shell::string(kind.as_str())),
-        field("namespace-id", molten_preserves_shell::string(namespace_id)),
-        field("commit-ref", molten_preserves_shell::string(commit_ref)),
-        field("prolly-root-ref", molten_preserves_shell::string(prolly_root_ref)),
+        field("kind", molten_preserves_shell::string(input.kind.as_str())),
+        field("namespace-id", molten_preserves_shell::string(input.namespace_id)),
+        field("commit-ref", molten_preserves_shell::string(input.commit_ref)),
+        field("prolly-root-ref", molten_preserves_shell::string(input.prolly_root_ref)),
         field("mantle-blob-refs", molten_preserves_shell::sequence(blobs)),
-        field("retention-cohort-ref", molten_preserves_shell::string(retention_cohort_ref)),
+        field("retention-cohort-ref", molten_preserves_shell::string(input.retention_cohort_ref)),
     ])
 }
 

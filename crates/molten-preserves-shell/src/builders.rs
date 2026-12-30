@@ -227,15 +227,15 @@ pub fn required_content_ref_string(value: &Value<IoValue>, field: &str) -> Resul
 /// canonical identity.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 pub fn optional_content_ref(value: &Value<IoValue>, field: &str) -> Result<Option<ContentRef>> {
-    identity_bridge::decode_optional_ref(&value_to_iovalue(value)).map_err(|issue| {
+    crate::bridge::refs::decode_optional_ref(&value_to_iovalue(value)).map_err(|issue| {
         let field = field.to_owned();
         match issue {
-            identity_bridge::OptionalRefIssue::Shape => MoltenError::from(ViewError::OptionalRefShape { field }),
-            identity_bridge::OptionalRefIssue::NotString => MoltenError::from(ViewError::ExpectedString { field }),
-            identity_bridge::OptionalRefIssue::InvalidRef { value, error } => {
+            crate::bridge::refs::OptionalRefIssue::Shape => MoltenError::from(ViewError::OptionalRefShape { field }),
+            crate::bridge::refs::OptionalRefIssue::NotString => MoltenError::from(ViewError::ExpectedString { field }),
+            crate::bridge::refs::OptionalRefIssue::InvalidRef { value, error } => {
                 MoltenError::from(ViewError::ContentRef { field, value, error })
             }
-            identity_bridge::OptionalRefIssue::Conversion(error) => error,
+            crate::bridge::refs::OptionalRefIssue::Conversion(error) => error,
         }
     })
 }
