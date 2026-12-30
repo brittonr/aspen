@@ -7,6 +7,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+#[cfg(feature = "std")]
 mod props;
 
 fn pool_bounds(capacity: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {

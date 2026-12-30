@@ -8,6 +8,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 mod hints;
+#[cfg(feature = "std")]
 mod props;
 
 const RELAY_AUTHORITY_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";

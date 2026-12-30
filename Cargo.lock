@@ -4692,6 +4692,7 @@ name = "molten-capability-authority-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+ "kamacite-core",
  "molten-core",
  "molten-preserves-core",
 ]
@@ -4927,6 +4928,7 @@ dependencies = [
  "blake3",
  "ed25519-dalek 2.2.0",
  "hegeltest",
+ "kamacite-core",
  "molten-preserves-core",
  "serde",
 ]

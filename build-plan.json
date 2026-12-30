@@ -162,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "c401ef5f4754f3c5b3df8780ac73dba0612e1692f3658e42da6276df0ac345b1",
-  "inputsHash": "e39894430853609921e77d11b29d7660b629abb22f2ccee61a8745de5ce794e0",
+  "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
+  "inputsHash": "e1b4c21382e08d79760ac236b6b33105804c555353176dcfcb75419115c1f12d",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -3209,6 +3209,10 @@
       "features": [],
       "dependencies": [
         {
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
+          "externCrateName": "kamacite_core"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
@@ -4207,6 +4211,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
           "externCrateName": "ed25519_dalek"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0",
+          "externCrateName": "kamacite_core"
         },
         {
           "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
