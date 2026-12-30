@@ -53,7 +53,7 @@ If no reference is missing, distinguish registry availability from integrity. Th
 
 ## Worked decision: dependent present, schema metadata unresolved
 
-The [dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs) installs `base`, then `dependent` importing `base`. Closure includes both. Its helper also supplies schema, policy, and evidence refs without installing all those referenced objects. Thus a complete import closure must not be relabelled “all evidence verified.” Carry the closure observation forward, but require the consuming policy/schema/effect loaders to discharge their separate obligations.
+The [dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs) installs `base`, then `dependent` importing `base`. Closure includes both. Its helper also supplies schema, policy, and evidence refs without installing all those referenced objects. Thus a complete import closure must not be relabelled “all evidence verified.” Carry the closure observation forward, but require the consuming policy/schema/effect loaders to discharge their separate obligations.
 
 For late binding, one immutable snapshot and exactly one matching supplied closure are required by [unit resolution](../../../crates/molten-core/src/live_binding/binding.rs). That pure helper normalizes supplied dependency IDs; it does not fetch or prove their contents. Stop before execution or cutover if verification, compatibility, migration, or current admission evidence is absent.
 

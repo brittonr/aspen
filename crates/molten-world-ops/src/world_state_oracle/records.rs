@@ -113,12 +113,9 @@ pub fn canonical_oracle_projection(projection: &OracleEvidenceProjection) -> Res
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalOracleRecord> {
-    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
-        ORACLE_RECORD_CONTEXT,
-        kind,
-        value,
-        Some(MAX_ORACLE_RECORD_BYTES),
-    )
+    let limit = u64::try_from(MAX_ORACLE_RECORD_BYTES)
+        .map_err(|_| Failure::invalid_harness("oracle record byte limit overflow"))?;
+    molten_preserves_shell::bounded_keyed_canonical_preserves_record(ORACLE_RECORD_CONTEXT, kind, value, Some(limit))
 }
 
 fn bounds_value(bounds: OracleBounds) -> Result<IOValue> {

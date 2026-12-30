@@ -47,7 +47,7 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-#[path = "auto_containment.rs"]
+#[path = "auto_containment/mod.rs"]
 mod response;
 
 pub mod auto_containment {

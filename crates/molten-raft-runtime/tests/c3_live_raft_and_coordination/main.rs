@@ -8,9 +8,9 @@
 
 #![forbid(unsafe_code)]
 
-#[path = "live_coord.rs"]
+#[path = "live_coord/mod.rs"]
 mod cluster;
-#[path = "raft_dynamic.rs"]
+#[path = "raft_dynamic/mod.rs"]
 mod elastic;
 mod support;
 mod worker;

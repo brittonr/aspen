@@ -121,11 +121,13 @@ pub(super) fn large_values_use_chunk_backed_content_refs() {
     };
     assert_eq!(chunk_store.object_kind(manifest_ref).as_deref(), Some("typed-storage-value"));
     let get = get_value_with_chunk_store(
-        &root,
-        "large",
-        "payload",
-        Some(&put.schema_ref),
-        &Admission::local_fixture("large"),
+        GetValueInput {
+            root: &root,
+            namespace: "large",
+            key: "payload",
+            expected_schema_ref: Some(&put.schema_ref),
+            admission: &Admission::local_fixture("large"),
+        },
         &chunk_store,
     )
     .expect("get large");
@@ -133,11 +135,13 @@ pub(super) fn large_values_use_chunk_backed_content_refs() {
 
     chunk_store.tamper(manifest_ref, b"tampered");
     let error = get_value_with_chunk_store(
-        &root,
-        "large",
-        "payload",
-        Some(&put.schema_ref),
-        &Admission::local_fixture("large"),
+        GetValueInput {
+            root: &root,
+            namespace: "large",
+            key: "payload",
+            expected_schema_ref: Some(&put.schema_ref),
+            admission: &Admission::local_fixture("large"),
+        },
         &chunk_store,
     )
     .expect_err("tampered chunk denies before typed storage load");

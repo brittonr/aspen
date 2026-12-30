@@ -7,30 +7,41 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[doc(hidden)]
+#[path = "domains/attestation.rs"]
 pub mod attestation;
 #[doc(hidden)]
+#[path = "domains/capability.rs"]
 pub mod capability;
 #[doc(hidden)]
+#[path = "domains/custody.rs"]
 pub mod custody;
 #[doc(hidden)]
+#[path = "rules/delta.rs"]
 pub mod delta;
 #[doc(hidden)]
+#[path = "rules/distance.rs"]
 pub mod distance;
 #[doc(hidden)]
+#[path = "rules/eventual.rs"]
 pub mod eventual;
 #[doc(hidden)]
+#[path = "domains/ledger.rs"]
 pub mod ledger;
 #[doc(hidden)]
 pub mod matcher;
 #[doc(hidden)]
+#[path = "domains/observation.rs"]
 pub mod observation;
+#[path = "domains/services.rs"]
 pub mod services;
 mod sets;
 #[doc(hidden)]
+#[path = "rules/settlement.rs"]
 pub mod settlement;
 #[doc(hidden)]
 pub mod shapes;
 #[doc(hidden)]
+#[path = "rules/teardown.rs"]
 pub mod teardown;
 pub mod vocabulary;
 

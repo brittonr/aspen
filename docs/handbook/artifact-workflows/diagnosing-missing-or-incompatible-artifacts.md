@@ -38,7 +38,7 @@ The useful response is to retain the key, observed record, and mismatch evidence
 
 ## Symptom: a name resolves differently or ambiguously
 
-**Discriminating evidence:** compare view kind, scope, candidate views, and supplied stale-view refs. The [name-view fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs) distinguishes scoped resolution from ambiguous unscoped candidates and stale candidates. A display label alone cannot identify which exact artifact old work pinned.
+**Discriminating evidence:** compare view kind, scope, candidate views, and supplied stale-view refs. The [name-view fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs) distinguishes scoped resolution from ambiguous unscoped candidates and stale candidates. A display label alone cannot identify which exact artifact old work pinned.
 
 **Safe next action:** retain the exact resolution receipt and target used by the affected unit. Review scope and snapshot evidence instead of repeatedly resolving the current pointer. Old work retaining an older exact target after cutover is required behavior, not necessarily a stale-cache fault.
 
@@ -59,6 +59,6 @@ The useful response is to retain the key, observed record, and mismatch evidence
 - [Reference execution contract](../../unison-reference-execution.md)
 - [Live binding contract](../../live-artifact-binding-and-semantic-effects.md)
 - [Malformed and tampered artifact fixtures](../../../crates/molten-artifacts/src/tests/identity.rs)
-- [Name and closure fixtures](../../../crates/molten-artifacts/src/tests/views_and_graph.rs)
+- [Name and closure fixtures](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs)
 - [Artifact loading and commit](../../../crates/molten-artifacts/src/registry/records.rs)
 - [CLI behavior](../../../crates/molten-cli/src/cli/core/artifact/ops.rs)

@@ -129,12 +129,8 @@ fn canonical_preserves_record_helpers_match_packed_and_keyed_digests() {
     assert_eq!(keyed.record_ref, format!("blake3:{}", hasher.finalize().to_hex()));
     assert_eq!(keyed.bytes, expected_bytes);
 
-    let denied = super::bounded_keyed_canonical_preserves_record(
-        context,
-        "plan",
-        value,
-        Some(expected_bytes.len().saturating_sub(1)),
-    )
-    .expect_err("oversized record denied");
+    let limit = u64::try_from(expected_bytes.len().saturating_sub(1)).expect("len fits u64");
+    let denied = super::bounded_keyed_canonical_preserves_record(context, "plan", value, Some(limit))
+        .expect_err("oversized record denied");
     assert!(denied.to_string().contains("exceeds its canonical byte bound"));
 }

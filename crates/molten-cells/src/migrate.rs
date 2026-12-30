@@ -1,24 +1,20 @@
 use super::*;
 
 pub fn migrate_value_with_chunk_store(
-    root: &Path,
-    namespace: &str,
-    key: &str,
-    migration_recipe_value: &IoValue,
-    admission: &Admission,
+    input: MigrateValueInput<'_>,
     chunk_store: &dyn CellChunkStore,
 ) -> Result<Migrate> {
-    ensure_dirs(root)?;
-    validate_namespace_key(namespace, key)?;
-    validate_admission(admission)?;
-    let recipe = parse_migration_recipe_value(migration_recipe_value)?;
+    ensure_dirs(input.root)?;
+    validate_namespace_key(input.namespace, input.key)?;
+    validate_admission(input.admission)?;
+    let recipe = parse_migration_recipe_value(input.migration_recipe_value)?;
     let recipe_ref = recipe.recipe_ref.clone();
-    let storage_key = storage_key_ref(namespace, key)?;
+    let storage_key = storage_key_ref(input.namespace, input.key)?;
     let source = source_data(SourceInput {
-        root,
+        root: input.root,
         storage_key: &storage_key,
-        namespace,
-        key,
+        namespace: input.namespace,
+        key: input.key,
         recipe: &recipe,
         chunk_store,
     })?;
@@ -26,25 +22,25 @@ pub fn migrate_value_with_chunk_store(
     validate_no_executable_authority(&new_value, "typed storage migrated value")?;
     let new_value_bytes = canonical_bytes(&new_value)?;
     let new_value_ref = canonical_hash(&new_value)?;
-    let (payload, payload_details) = store_payload(root, &new_value_bytes, chunk_store)?;
-    let effect = migration_effect(namespace, key, &recipe, admission)?;
-    let revision = next_revision(root, &storage_key)?;
+    let (payload, payload_details) = store_payload(input.root, &new_value_bytes, chunk_store)?;
+    let effect = migration_effect(input.namespace, input.key, &recipe, input.admission)?;
+    let revision = next_revision(input.root, &storage_key)?;
     let refs = entry_refs(&source.typed_ref, &recipe);
     let typed_ref_value = next_value(NextInput {
-        namespace,
-        key,
+        namespace: input.namespace,
+        key: input.key,
         recipe: &recipe,
         value_ref: &new_value_ref,
         payload: &payload,
         refs: &refs,
         revision,
-        admission,
+        admission: input.admission,
         effect_handle_ref: &effect.handle_ref,
     });
     let new_storage_ref = canonical_hash(&typed_ref_value)?;
     let receipt_value = step_receipt(StepInput {
-        namespace,
-        key,
+        namespace: input.namespace,
+        key: input.key,
         recipe: &recipe,
         source: &source.typed_ref,
         storage_ref: &new_storage_ref,
@@ -53,7 +49,7 @@ pub fn migrate_value_with_chunk_store(
         details: payload_details,
     });
     persist_entry(PersistInput {
-        root,
+        root: input.root,
         storage_key: &storage_key,
         storage_ref: &new_storage_ref,
         typed_ref_value: &typed_ref_value,

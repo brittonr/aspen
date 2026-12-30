@@ -1,7 +1,7 @@
 pub(super) mod archive;
 #[path = "receipts.rs"]
 pub(super) mod encoding;
-#[path = "source_gate.rs"]
+#[path = "source_gate/mod.rs"]
 pub(super) mod intake;
 #[path = "findings.rs"]
 pub(super) mod issues;

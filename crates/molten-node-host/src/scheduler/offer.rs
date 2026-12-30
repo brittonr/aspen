@@ -99,7 +99,7 @@ fn create_unique_offer_stage(
 /// # Errors
 /// Returns [`Failure`] if `bytes` is empty or exceeds [`MAX_COMPUTE_OFFER_PUBLISH_BYTES`], any
 /// ancestor or target is a symlink or non-regular file, or filesystem operations fail.
-pub fn publish_compute_offer_atomic(offer_path: &std::path::Path, bytes: &[u8]) -> crate::error::Result<usize> {
+pub fn publish_compute_offer_atomic(offer_path: &std::path::Path, bytes: &[u8]) -> crate::error::Result<u64> {
     static TMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     publish_compute_offer_atomic_with_seq(offer_path, bytes, || {
         TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -110,7 +110,7 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
     offer_path: &std::path::Path,
     bytes: &[u8],
     next_seq: impl FnMut() -> u64,
-) -> crate::error::Result<usize> {
+) -> crate::error::Result<u64> {
     if bytes.is_empty() || bytes.len() > super::MAX_COMPUTE_OFFER_PUBLISH_BYTES {
         return Err(crate::error::Failure::invalid_harness(format!(
             "compute offer payload ({} bytes) must be within 1..={} bytes",
@@ -171,7 +171,8 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
     if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
         return Err(remove_stage_on_error(&parent_dir, &tmp_name, crate::error::Failure::from(err)));
     }
-    Ok(bytes.len())
+    u64::try_from(bytes.len())
+        .map_err(|_| crate::error::Failure::invalid_harness("compute offer payload length overflow"))
 }
 
 fn remove_stage_on_error(

@@ -142,9 +142,14 @@ impl FederatedDataspaceState {
     pub fn reconcile_range_probe(
         &self,
         remote: &RangeSummary,
-        depth: usize,
+        depth: u32,
     ) -> Result<RangeDiffAction, FederatedDataspaceError> {
-        if depth > MAX_RECONCILE_DEPTH {
+        let Ok(depth_usize) = usize::try_from(depth) else {
+            return Err(FederatedDataspaceError::ReconcileDepthExceeded {
+                max_depth: MAX_RECONCILE_DEPTH,
+            });
+        };
+        if depth_usize > MAX_RECONCILE_DEPTH {
             return Err(FederatedDataspaceError::ReconcileDepthExceeded {
                 max_depth: MAX_RECONCILE_DEPTH,
             });
@@ -156,7 +161,7 @@ impl FederatedDataspaceState {
         let entries = self.sorted_entries_in_range(&remote.bounds);
         if entries.len() <= MAX_RECONCILE_LEAF_ITEMS
             || remote.count <= MAX_RECONCILE_LEAF_ITEMS
-            || depth == MAX_RECONCILE_DEPTH
+            || depth_usize == MAX_RECONCILE_DEPTH
         {
             return Ok(RangeDiffAction::TransferItems {
                 bounds: remote.bounds.clone(),
@@ -212,7 +217,7 @@ pub fn reconcile_pair_deterministic(
         sync_metadata_only(left, right)?;
         sync_metadata_only(right, left)?;
     }
-    let mut queue: Vec<(RangeBounds, usize)> = vec![(RangeBounds::full(), 0)];
+    let mut queue: Vec<(RangeBounds, u32)> = vec![(RangeBounds::full(), 0)];
     while let Some((bounds, depth)) = queue.pop() {
         report.rounds = report.rounds.saturating_add(1);
         let left_summary = left.range_summary(&bounds);

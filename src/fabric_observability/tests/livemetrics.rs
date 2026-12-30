@@ -207,22 +207,32 @@ fn live_otlp_outage_non_blocking_drop_accounting_and_cross_node_causal_correlati
         .with_causal_index(Some(Incarnation::new("actor:orders/b", 2).expect("inc")), Some(parent_ref))
         .expect("node b cause");
 
+    let make_span = |span_name: &str, node_id: &str, cause, timestamp_ms, attributes| {
+        Span::from_turn_cause(molten_node_host::observability::TurnCauseSpanInput {
+            span_name: span_name.to_string(),
+            node_id: node_id.to_string(),
+            actor: "actor:orders".to_string(),
+            cause,
+            timestamp_ms,
+            attributes,
+        })
+    };
     assert_eq!(
-        exporter.enqueue(Span::from_turn_cause("hop-a", "node-alpha", "actor:orders", &node_a_cause, 1_000, vec![(
+        exporter.enqueue(make_span("hop-a", "node-alpha", &node_a_cause, 1_000, vec![(
             "authorization".to_string(),
             secret_ucan.to_string()
-        )],)),
+        )])),
         Outcome::Enqueued
     );
     assert_eq!(
-        exporter.enqueue(Span::from_turn_cause("hop-b", "node-beta", "actor:orders", &node_b_cause, 1_010, vec![(
+        exporter.enqueue(make_span("hop-b", "node-beta", &node_b_cause, 1_010, vec![(
             "private_key".to_string(),
             "-----BEGIN PRIVATE KEY-----raw".to_string()
-        )],)),
+        )])),
         Outcome::Enqueued
     );
     assert_eq!(
-        exporter.enqueue(Span::from_turn_cause("hop-c", "node-gamma", "actor:orders", &node_b_cause, 1_020, vec![])),
+        exporter.enqueue(make_span("hop-c", "node-gamma", &node_b_cause, 1_020, vec![])),
         Outcome::EnqueuedAfterDroppingOldest
     );
 
@@ -235,14 +245,7 @@ fn live_otlp_outage_non_blocking_drop_accounting_and_cross_node_causal_correlati
     assert_eq!(spans[0].w3c_traceparent, spans[1].w3c_traceparent);
     assert_eq!(spans[0].attributes[0].1, "[REDACTED]");
 
-    let _ = exporter.enqueue(Span::from_turn_cause(
-        "hop-outage",
-        "node-delta",
-        "actor:orders",
-        &node_b_cause,
-        2_000,
-        vec![],
-    ));
+    let _ = exporter.enqueue(make_span("hop-outage", "node-delta", &node_b_cause, 2_000, vec![]));
     let unreachable = molten_node_host::observability::UnreachableOtlpSink {
         reason: "otlp collector down".to_string(),
     };

@@ -29,11 +29,13 @@ pub fn get_value_with_migration_and_chunk_store(
                 )));
             }
             let migrated = migrate_value_with_chunk_store(
-                input.root,
-                input.namespace,
-                input.key,
-                input.migration_recipe_value,
-                input.admission,
+                MigrateValueInput {
+                    root: input.root,
+                    namespace: input.namespace,
+                    key: input.key,
+                    migration_recipe_value: input.migration_recipe_value,
+                    admission: input.admission,
+                },
                 chunk_store,
             )
             .map_err(|migration_error| {

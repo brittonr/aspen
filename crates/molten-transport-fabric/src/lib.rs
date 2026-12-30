@@ -16,9 +16,9 @@ pub mod revocation {
     pub use crate::evict::*;
 }
 pub mod transport;
-#[path = "hybrid_pq_mesh.rs"]
+#[path = "hybrid_pq_mesh/mod.rs"]
 mod tunnel;
-#[path = "unix_peercred.rs"]
+#[path = "unix_peercred/mod.rs"]
 mod uds;
 pub mod unix_peercred {
     pub use crate::uds::*;

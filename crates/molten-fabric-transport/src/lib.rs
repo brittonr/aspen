@@ -19,9 +19,9 @@ mod address;
 mod canonical;
 mod consumer;
 pub mod cross_process;
-#[path = "revocation_lane.rs"]
+#[path = "revocation_lane/mod.rs"]
 mod evict;
-#[path = "unix_peercred.rs"]
+#[path = "unix_peercred/mod.rs"]
 mod ipc;
 pub mod mesh_shell {
     pub use crate::overlay::*;

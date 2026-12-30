@@ -132,7 +132,12 @@ impl FederatedDataspaceShell {
         remote: WireRangeSummary,
         depth: usize,
     ) -> Result<Vec<FederatedShellAction>, FederatedShellError> {
-        match self.state.reconcile_range_probe(&remote.into_core(), depth)? {
+        let depth_u32 = u32::try_from(depth).map_err(|_| {
+            molten_dataspace_core::federated::FederatedDataspaceError::ReconcileDepthExceeded {
+                max_depth: molten_dataspace_core::federated::MAX_RECONCILE_DEPTH,
+            }
+        })?;
+        match self.state.reconcile_range_probe(&remote.into_core(), depth_u32)? {
             molten_dataspace_core::federated::RangeDiffAction::InSync => Ok(Vec::new()),
             molten_dataspace_core::federated::RangeDiffAction::Split { left, right } => {
                 Ok(vec![FederatedShellAction::AntiEntropyReply {

@@ -63,4 +63,4 @@ For the built-in single-turn exercise, retain the original pair and both generat
 - [Multi-turn comparison contract](../../replay-multiturn-explain.md)
 - [Fixture parser](../../../crates/molten-playback/src/journal.rs)
 - [Summary and comparison API](../../../crates/molten-playback/src/summary.rs)
-- [Explain and comparison ordering](../../../crates/molten-playback/src/explain.rs)
+- [Explain and comparison ordering](../../../crates/molten-playback/src/analysis/explain.rs)

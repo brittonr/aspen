@@ -15,7 +15,7 @@ The observable input boundary is a `PutInput`, not a serialized Rust struct. Kee
 
 The [put implementation](../../../crates/molten-cells/src/put.rs) creates directories, validates inputs and admission shape, rejects executable-authority markers, and computes an inferred schema. An explicit declared schema must equal that inferred reference or the put stores a denial receipt and returns an error.
 
-The [inference helper](../../../crates/molten-cells/src/receipts.rs) projects only the Preserves value class into `storage-schema-artifact-v1`. This example is a `record`. It does not infer a complete `profile` contract with a string name and integer age. An equal inferred schema therefore is not evidence that an application's field-level validation has happened.
+The [inference helper](../../../crates/molten-cells/src/ops/receipts.rs) projects only the Preserves value class into `storage-schema-artifact-v1`. This example is a `record`. It does not infer a complete `profile` contract with a string name and integer age. An equal inferred schema therefore is not evidence that an application's field-level validation has happened.
 
 The useful checkpoint is the selected `schema_ref` and its inference mode. The fixture later checks `inferred-preserves-value-class`. If a consumer requires a richer schema, record that separate validation requirement rather than quietly attributing it to this inference step.
 
@@ -54,4 +54,4 @@ No rkyv archive is created or admitted in this fixture. The [derived-cache contr
 - [Roundtrip and migration fixtures](../../../crates/molten-cells/src/tests/roundtrip.rs)
 - [Typed put and transaction implementation](../../../crates/molten-cells/src/put.rs)
 - [Typed get checks](../../../crates/molten-cells/src/get.rs)
-- [Schema inference](../../../crates/molten-cells/src/receipts.rs)
+- [Schema inference](../../../crates/molten-cells/src/ops/receipts.rs)

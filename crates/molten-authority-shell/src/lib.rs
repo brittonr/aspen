@@ -6,13 +6,13 @@
 
 pub mod hot_reload;
 mod hotreload;
-#[path = "state_view.rs"]
+#[path = "state_view/mod.rs"]
 mod inspect;
 mod nobleadmit;
 pub mod nominal;
 #[cfg(test)]
 mod parity;
-#[path = "nonce_store.rs"]
+#[path = "nonce_store/mod.rs"]
 mod redemption;
 #[cfg(test)]
 mod tests;

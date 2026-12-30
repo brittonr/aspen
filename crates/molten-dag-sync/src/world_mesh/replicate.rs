@@ -65,31 +65,44 @@ pub fn project_world_mesh_dag(
 /// # Errors
 /// Returns exact [`WorldMeshError`] variants on any validation, linearizability, proof, dedupe,
 /// or bound violation.
+/// Inputs for a single linearizable replication pass via [`replicate_world_mesh`].
+pub struct SyncBatchInput<'a> {
+    pub claimed_anchor: &'a LinearizableHeadAnchor,
+    pub artifacts: &'a [ReplicatedWorldArtifact],
+    pub local_inventory_digests: &'a [String],
+}
+
+/// Explicit effect ports required by [`replicate_world_mesh`].
+pub struct SyncPorts<'a, H, E, D> {
+    pub head: &'a mut H,
+    pub evidence: &'a mut E,
+    pub dedupe: &'a mut D,
+}
+
 // r[impl aspen.w9.dag_sync_raft_mesh]
 pub fn replicate_world_mesh<H, E, D>(
-    claimed_anchor: &LinearizableHeadAnchor,
-    artifacts: &[ReplicatedWorldArtifact],
-    local_inventory_digests: &[String],
-    head_port: &mut H,
-    evidence_port: &mut E,
-    dedupe_port: &mut D,
+    input: SyncBatchInput<'_>,
+    ports: SyncPorts<'_, H, E, D>,
 ) -> Result<WorldMeshReplicationReceipt, WorldMeshError>
 where
     H: LinearizableHeadPort,
     E: EvidenceProofPort,
     D: DedupeLedgerPort,
 {
-    claimed_anchor.validate()?;
-    let observed_anchor = head_port.observe_linearizable_head(&claimed_anchor.world_id, &claimed_anchor.branch_id)?;
+    input.claimed_anchor.validate()?;
+    let observed_anchor = ports
+        .head
+        .observe_linearizable_head(&input.claimed_anchor.world_id, &input.claimed_anchor.branch_id)?;
     observed_anchor.validate()?;
-    projection::enforce_linearizable_head(claimed_anchor, &observed_anchor)?;
+    projection::enforce_linearizable_head(input.claimed_anchor, &observed_anchor)?;
 
-    let (artifact_map, inventory_set) = projection::validate_and_index_artifacts(artifacts, local_inventory_digests)?;
+    let (artifact_map, inventory_set) =
+        projection::validate_and_index_artifacts(input.artifacts, input.local_inventory_digests)?;
     projection::validate_anchor_coverage(&observed_anchor, &artifact_map, &inventory_set)?;
 
-    let verified_evidence_proof_digests = verify_evidence_proofs(&observed_anchor, &artifact_map, evidence_port)?;
+    let verified_evidence_proof_digests = verify_evidence_proofs(&observed_anchor, &artifact_map, ports.evidence)?;
     let dag_root_refs = collect_dag_root_refs(&artifact_map)?;
-    let buckets = deliver_artifacts(&observed_anchor, &artifact_map, &inventory_set, dedupe_port)?;
+    let buckets = deliver_artifacts(&observed_anchor, &artifact_map, &inventory_set, ports.dedupe)?;
 
     let mut receipt = WorldMeshReplicationReceipt {
         schema: WORLD_MESH_REPLICATION_SCHEMA_V1.to_string(),

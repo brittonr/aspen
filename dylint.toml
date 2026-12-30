@@ -545,7 +545,7 @@ core_source_scopes = [
   "crates/molten-distributed-multinode-core/src/distributed_core/replay.rs",
   "crates/molten-distributed-multinode-core/src/distributed_core/runner.rs",
   "crates/molten-distributed-multinode-core/src/distributed_core/types.rs",
-  "crates/molten-distributed-multinode-core/src/federation_hints.rs",
+  "crates/molten-distributed-multinode-core/src/federation_hints/mod.rs",
   "crates/molten-distributed-multinode-core/src/multinode_core/catalog.rs",
   "crates/molten-distributed-multinode-core/src/multinode_core/checks.rs",
   "crates/molten-distributed-multinode-core/src/multinode_core/codec.rs",
@@ -559,5 +559,5 @@ core_source_scopes = [
   "crates/molten-protocol-cluster-core/src/node_service_fsm_core",
   "crates/molten-protocol-cluster-core/src/propagation_core",
   "crates/molten-protocol-cluster-core/src/raft_membership_core",
-  "crates/molten-protocol-cluster-core/src/sans_io_protocol_core.rs",
+  "crates/molten-protocol-cluster-core/src/sans_io_protocol_core/mod.rs",
 ]

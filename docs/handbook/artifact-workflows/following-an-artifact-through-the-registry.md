@@ -6,7 +6,7 @@ This source-only walkthrough follows the checked-in `dependency_closure_impact_m
 
 ## 1. Establish the fixture's inputs
 
-Open the [registry dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs) and its [input constructor](../../../crates/molten-artifacts/src/tests/releases.rs). The fixture creates an isolated temporary registry, installs a `schema` artifact labelled `base`, and installs a `steel` artifact labelled `dependent` whose sole dependency is the returned base artifact reference.
+Open the [registry dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs) and its [input constructor](../../../crates/molten-artifacts/src/tests/releases.rs). The fixture creates an isolated temporary registry, installs a `schema` artifact labelled `base`, and installs a `steel` artifact labelled `dependent` whose sole dependency is the returned base artifact reference.
 
 `test_input` constructs a Preserves `payload` record containing the label. It also supplies schema, policy, evidence, installer, and capability references produced by hashing `artifact-test-ref` records. These are deterministic fixture inputs, not demonstrated policy decisions or live credentials. Copying their construction into an operational importer would not establish authority.
 
@@ -50,7 +50,7 @@ For live binding, the [governing contract](../../live-artifact-binding-and-seman
 - [Canonical identity companion](../../technical/foundations/canonical-identity-model.md)
 - [Reference execution contract](../../unison-reference-execution.md)
 - [Live binding and semantic effects](../../live-artifact-binding-and-semantic-effects.md)
-- [Checked-in dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs)
+- [Checked-in dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs)
 - [Fixture input construction](../../../crates/molten-artifacts/src/tests/releases.rs)
 - [Installation and payload boundary](../../../crates/molten-artifacts/src/core/install.rs)
 - [Canonical record and commit helpers](../../../crates/molten-artifacts/src/registry/records.rs)

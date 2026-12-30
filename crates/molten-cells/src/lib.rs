@@ -7,12 +7,17 @@
 
 #[path = "payload.rs"]
 mod body;
+#[path = "ops/codec.rs"]
 mod codec;
+#[path = "ops/effects.rs"]
 mod effects;
 mod get;
+#[path = "ops/inputs.rs"]
 mod inputs;
 mod lazy;
+#[path = "ops/receipts.rs"]
 mod receipts;
+#[path = "ops/recipes.rs"]
 mod recipes;
 mod staging;
 mod types;

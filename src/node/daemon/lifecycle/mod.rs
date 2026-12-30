@@ -2,7 +2,7 @@ pub(super) mod bootstrapping;
 #[path = "wal.rs"]
 pub(super) mod journal;
 pub(super) mod recovery;
-#[path = "recovery_v2.rs"]
+#[path = "recovery_v2/mod.rs"]
 pub(super) mod restore;
 pub(super) mod running;
 #[path = "manage/stopping.rs"]

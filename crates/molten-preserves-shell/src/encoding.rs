@@ -111,11 +111,11 @@ pub fn bounded_keyed_canonical_preserves_record(
     context: &str,
     kind: &str,
     value: IoValue,
-    max_bytes: Option<usize>,
+    max_bytes: Option<u64>,
 ) -> Result<CanonicalPreservesRecord> {
     let bytes = canonical_bytes(&value)?;
     if let Some(limit) = max_bytes
-        && bytes.len() > limit
+        && !u64::try_from(bytes.len()).is_ok_and(|len| len <= limit)
     {
         return Err(MoltenError::invalid_harness(format!(
             "canonical {kind} record exceeds its canonical byte bound ({} > {limit})",

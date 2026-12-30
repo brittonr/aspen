@@ -6,7 +6,7 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-#[path = "hybrid_pq.rs"]
+#[path = "hybrid_pq/mod.rs"]
 mod pqwire;
 pub mod hybrid_pq {
     pub use super::pqwire::*;
@@ -14,7 +14,7 @@ pub mod hybrid_pq {
 mod intake;
 mod interprocess;
 mod lan;
-#[path = "local_unix_peercred.rs"]
+#[path = "local_unix_peercred/mod.rs"]
 mod udsauth;
 pub mod local_unix_peercred {
     pub use super::udsauth::*;

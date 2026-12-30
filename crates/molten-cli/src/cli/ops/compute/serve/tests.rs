@@ -25,7 +25,10 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
     assert_eq!(summary.topology_generation, 1);
     assert!(summary.observed_at_ms > 0);
     assert!(summary.bytes_written > 0);
-    assert!(summary.bytes_written <= molten_node_host::compute_agent::MAX_COMPUTE_OFFER_PUBLISH_BYTES);
+    assert!(
+        usize::try_from(summary.bytes_written)
+            .is_ok_and(|n| n <= molten_node_host::compute_agent::MAX_COMPUTE_OFFER_PUBLISH_BYTES)
+    );
 
     let meta = std::fs::symlink_metadata(&offer_path).expect("metadata");
     assert!(meta.is_file());

@@ -65,7 +65,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
     let offer_path = base.join("run/molten/compute-offer.v1.json");
     let payload_v1 = br#"{"schema":"molten.compute.offer.v1","revision":1}"#;
     let written = super::super::host_fs::publish_compute_offer_atomic(&offer_path, payload_v1).expect("publish v1");
-    assert_eq!(written, payload_v1.len());
+    assert_eq!(written, u64::try_from(payload_v1.len()).expect("len fits u64"));
     let meta = std::fs::symlink_metadata(&offer_path).expect("offer metadata");
     assert!(meta.is_file());
     assert!(!meta.file_type().is_symlink());
@@ -154,7 +154,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
         current
     })
     .expect("publish after retrying past collisions");
-    assert_eq!(written, payload.len());
+    assert_eq!(written, u64::try_from(payload.len()).expect("len fits u64"));
     assert_eq!(seq, 3);
     assert_eq!(std::fs::read(&offer_path).expect("read published"), payload);
     assert_eq!(std::fs::read(&collide_file).expect("preexisting file preserved"), b"PREEXISTING_FILE");

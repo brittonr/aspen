@@ -41,11 +41,13 @@ pub fn canonical_world_fault_receipt(
             sequence(receipt.non_claims.iter().map(|non_claim| string(non_claim.as_str())).collect()),
         ),
     ]);
+    let limit = u64::try_from(MAX_WORLD_FAULT_RECEIPT_BYTES)
+        .map_err(|_| Failure::invalid_harness("world fault receipt byte limit overflow"))?;
     molten_preserves_shell::bounded_keyed_canonical_preserves_record(
         WORLD_FAULT_RECEIPT_CONTEXT,
         WORLD_FAULT_RECEIPT_RECORD,
         value,
-        Some(MAX_WORLD_FAULT_RECEIPT_BYTES),
+        Some(limit),
     )
 }
 

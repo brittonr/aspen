@@ -39,7 +39,7 @@ pub struct ComputeServeSummary {
     pub observed_at_ms: u64,
     pub accelerators_count: usize,
     pub peer_links_count: usize,
-    pub bytes_written: usize,
+    pub bytes_written: u64,
     pub active_reservations: u64,
 }
 

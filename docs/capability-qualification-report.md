@@ -214,8 +214,8 @@ never modifies or broadens static H1 admission:
     `*-cross-host` family (`cross_host_admissible = false`).
 - **Dynamic evidence verifier and 11 planted negative provenance controls**
   ([`src/harness/dynamic_evidence/mod.rs`](../src/harness/dynamic_evidence/mod.rs),
-  [`negative_controls_raft.rs`](../src/harness/dynamic_evidence/tests/negative_controls_raft.rs),
-  [`negative_controls_family.rs`](../src/harness/dynamic_evidence/tests/negative_controls_family.rs)):
+  [`negative_controls_raft.rs`](../src/harness/dynamic_evidence/tests/negative_controls_raft/mod.rs),
+  [`negative_controls_family.rs`](../src/harness/dynamic_evidence/tests/negative_controls_family/mod.rs)):
   enforces disjoint dynamic classes (`DYNAMIC_EVIDENCE_CLASSES`), exact
   `binding_ref`, row-matched environment, cross-family isolation, independent
   physical placement readback, network pre-flight, actor failover judgement

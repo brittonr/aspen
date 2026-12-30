@@ -56,7 +56,7 @@ To avoid per-frame QUIC handshakes and full-payload echo overhead on steady-stat
 
 ### Paired cold vs warm loopback benchmark receipt
 
-[`crates/molten-fabric-transport/tests/mesh_pool_benchmark.rs`](../crates/molten-fabric-transport/tests/mesh_pool_benchmark.rs) executes paired cold (fresh `endpoint.connect` + full-payload echo-frame on `molten/echo/1`) and warm (steady-state pooled `IrohPeerMesh` on `molten/mesh-pool/2` with 48-byte compact ACK) measurements over real local Iroh endpoints and emits a canonical BLAKE3-bound receipt (`molten-mesh-pool-v2-benchmark-receipt-v1`):
+[`crates/molten-fabric-transport/tests/mesh_pool_benchmark/main.rs`](../crates/molten-fabric-transport/tests/mesh_pool_benchmark/main.rs) executes paired cold (fresh `endpoint.connect` + full-payload echo-frame on `molten/echo/1`) and warm (steady-state pooled `IrohPeerMesh` on `molten/mesh-pool/2` with 48-byte compact ACK) measurements over real local Iroh endpoints and emits a canonical BLAKE3-bound receipt (`molten-mesh-pool-v2-benchmark-receipt-v1`):
 
 ```sh
 cargo nextest run -p molten-fabric-transport --test mesh_pool_benchmark --nocapture

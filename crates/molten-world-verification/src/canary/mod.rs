@@ -25,6 +25,7 @@ pub use ports::SpaceWasmShadowPort;
 pub use ports::WasmPolicyPort;
 pub use ports::WorldParityVerificationPort;
 pub use runner::ShadowUpgradeCoordinator;
+pub use runner::ShadowUpgradePorts;
 pub use sealing::verify_shadow_upgrade_gate_receipt;
 pub use types::ActiveWorldSnapshot;
 pub use types::ShadowRebaseOutcome;

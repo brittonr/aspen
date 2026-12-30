@@ -7,21 +7,21 @@
 
 #[path = "observability/codec/capsule.rs"]
 mod archive;
-#[path = "observability/flight_recorder.rs"]
+#[path = "observability/flight_recorder/mod.rs"]
 mod blackbox;
-#[path = "observability/metrics_handler.rs"]
+#[path = "observability/metrics_handler/mod.rs"]
 mod endpoint;
-#[path = "observability/priority_revocation.rs"]
+#[path = "observability/priority_revocation/mod.rs"]
 mod evict;
 #[path = "observability/export/prometheus.rs"]
 mod exposition;
-#[path = "observability/observe_stream.rs"]
+#[path = "observability/observe_stream/mod.rs"]
 mod feed;
 #[path = "observability/fence/grant.rs"]
 mod gate;
 #[path = "observability/export/telemetry.rs"]
 mod log;
-#[path = "observability/ebpf_stream.rs"]
+#[path = "observability/ebpf_stream/mod.rs"]
 mod sensor;
 #[path = "observability/otlp.rs"]
 mod wire;
@@ -103,6 +103,7 @@ pub use wire::OtlpExportError;
 pub use wire::OtlpFlushReport;
 pub use wire::OtlpSinkPort;
 pub use wire::OtlpSpanRecord;
+pub use wire::TurnCauseSpanInput;
 pub use wire::UnreachableOtlpSink;
 
 /// Strict upper bound on rendered Prometheus exposition text (64 KiB).

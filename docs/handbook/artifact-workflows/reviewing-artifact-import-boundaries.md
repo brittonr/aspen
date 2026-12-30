@@ -44,7 +44,7 @@ An acceptable evidence packet preserves the roots, available members, missing me
 
 ## Worked review rejection and acceptance boundary
 
-Consider a proposed importer that runs local install, sees a zero exit status, and immediately updates a consumer target. The [missing-dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs) supplies a concrete rejection reason: installation may return `deny` with a proposed record and a persisted receipt while not storing the artifact. The review fails at materialization before compatibility or publication is considered.
+Consider a proposed importer that runs local install, sees a zero exit status, and immediately updates a consumer target. The [missing-dependency fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs) supplies a concrete rejection reason: installation may return `deny` with a proposed record and a persisted receipt while not storing the artifact. The review fails at materialization before compatibility or publication is considered.
 
 Accept only after the importer distinguishes the denial, obtains the exact receiver-selected dependency evidence, verifies and admits the target, and reaches the separately owned binding or execution boundary. This does not require inventing a new retry loop or bypass. If the available evidence ends at local registry installation, state that scope explicitly and withhold claims about live execution, publication, durability, or production readiness.
 
@@ -57,6 +57,6 @@ Accept only after the importer distinguishes the denial, obtains the exact recei
 - [Registry installation](../../../crates/molten-artifacts/src/core/install.rs)
 - [Registry validation](../../../crates/molten-artifacts/src/release/validation.rs)
 - [CLI-generated reference helper](../../../crates/molten-cli/src/cli/core/artifact/io.rs)
-- [Dependency denial fixture](../../../crates/molten-artifacts/src/tests/views_and_graph.rs)
+- [Dependency denial fixture](../../../crates/molten-artifacts/src/tests/views_and_graph/mod.rs)
 - [Pure binding checks](../../../crates/molten-core/src/live_binding/binding.rs)
 - [Semantic compatibility admission](../../../crates/molten-core/src/live_binding/operation.rs)

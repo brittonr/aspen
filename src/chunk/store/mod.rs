@@ -20,7 +20,7 @@
 //! let _: Option<molten::blocks::RemoteRangeReadbackReceipt> = None;
 //! ```
 
-#[path = "blob_store.rs"]
+#[path = "blob_store/mod.rs"]
 pub(super) mod depot;
 pub(super) mod exchange;
 pub(super) mod guard;

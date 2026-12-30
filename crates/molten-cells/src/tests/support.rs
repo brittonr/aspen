@@ -77,7 +77,16 @@ pub(super) fn get_value(
     expected_schema_ref: Option<&str>,
     admission: &Admission,
 ) -> Result<Get> {
-    get_value_with_chunk_store(root, namespace, key, expected_schema_ref, admission, &InMemoryCellChunkStore::default())
+    get_value_with_chunk_store(
+        GetValueInput {
+            root,
+            namespace,
+            key,
+            expected_schema_ref,
+            admission,
+        },
+        &InMemoryCellChunkStore::default(),
+    )
 }
 
 pub(super) fn get_value_with_schema_compatibility(input: SchemaCompatibilityGetInput<'_>) -> Result<Get> {
@@ -96,11 +105,13 @@ pub(super) fn migrate_value(
     admission: &Admission,
 ) -> Result<Migrate> {
     migrate_value_with_chunk_store(
-        root,
-        namespace,
-        key,
-        migration_recipe_value,
-        admission,
+        MigrateValueInput {
+            root,
+            namespace,
+            key,
+            migration_recipe_value,
+            admission,
+        },
         &InMemoryCellChunkStore::default(),
     )
 }

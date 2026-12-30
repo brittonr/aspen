@@ -21,6 +21,8 @@ pub use model::ReplicatedWorldArtifact;
 pub use model::WorldArtifactKind;
 pub use model::WorldMeshError;
 pub use model::WorldMeshReplicationReceipt;
+pub use replicate::SyncBatchInput;
+pub use replicate::SyncPorts;
 pub use replicate::project_world_mesh_dag;
 pub use replicate::replicate_world_mesh;
 pub use replicate::verify_world_mesh_receipt;

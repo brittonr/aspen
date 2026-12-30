@@ -74,27 +74,8 @@ pub struct PromotionEvalInput<'a> {
 
 /// Same fail-closed promotion gate as [`evaluate_world_promotion`], requiring a non-empty
 /// `trusted_pubkeys` trust-root set.
-pub fn evaluate_world_promotion_with_trusted_keys(
-    candidate_gen: &str,
-    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    required_classes: &[crate::rising_tide::RisingTideProvenanceClass],
-    receipts: &[crate::rising_tide::RisingTideReceipt],
-    now_unix_secs: u64,
-    hardware_break_glass: Option<crate::rising_tide::HardwareBreakGlass>,
-    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> RisingTidePromotionVerdict {
-    evaluate_world_promotion_with_slot_limit(
-        PromotionEvalInput {
-            candidate_gen,
-            expected_repo_revs,
-            required_classes,
-            receipts,
-            now_unix_secs,
-            hardware_break_glass,
-            trusted_pubkeys,
-        },
-        super::bins::MAX_PROMOTION_SLOTS,
-    )
+pub fn evaluate_world_promotion_with_trusted_keys(input: PromotionEvalInput<'_>) -> RisingTidePromotionVerdict {
+    evaluate_world_promotion_with_slot_limit(input, super::bins::MAX_PROMOTION_SLOTS)
 }
 
 fn initial_denied_verdict(

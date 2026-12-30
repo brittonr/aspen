@@ -40,7 +40,7 @@ The [core result](../../../crates/molten-playback/src/summary.rs) returns `first
 - [ ] Does any freshness receipt bind that subject and evidence, rather than merely showing that an old record matches itself?
 - [ ] Has handler-profile equality been established separately when needed? The inspected comparison selector has no standalone profile-mismatch branch.
 
-**Required evidence:** a complete intended identity and the evidence identity, or a [freshness result](../../../crates/molten-playback/src/freshness.rs) over those supplied values. A freshness pass means applicable evidence, not current admission, policy approval, release eligibility, or authority to execute.
+**Required evidence:** a complete intended identity and the evidence identity, or a [freshness result](../../../crates/molten-playback/src/analysis/freshness.rs) over those supplied values. A freshness pass means applicable evidence, not current admission, policy approval, release eligibility, or authority to execute.
 
 ## 5. Is effect integrity supported independently?
 
@@ -50,7 +50,7 @@ The [core result](../../../crates/molten-playback/src/summary.rs) returns `first
 - [ ] Does the review avoid inferring exactly-once consumption or external delivery from sequence coverage?
 - [ ] Are live fallback and uncertain effect completion treated as stop conditions rather than reasons for unconditional retry?
 
-The [effect validator](../../../crates/molten-playback/src/effectlog.rs) compares supplied observations. Its fixture helper synthesizes a matching entry/observation from journal refs; that is not independent instrumentation of arbitrary embedded logs. Record this limitation when reusing a fixture verify receipt.
+The [effect validator](../../../crates/molten-playback/src/records/effectlog.rs) compares supplied observations. Its fixture helper synthesizes a matching entry/observation from journal refs; that is not independent instrumentation of arbitrary embedded logs. Record this limitation when reusing a fixture verify receipt.
 
 ## 6. Worked acceptance decision
 
@@ -65,5 +65,5 @@ Accept it for that bounded regression purpose when inputs and path evidence are 
 - [Multi-turn compare and explain contract](../../replay-multiturn-explain.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
 - [Fixture parser](../../../crates/molten-playback/src/journal.rs)
-- [First-divergence selection](../../../crates/molten-playback/src/explain.rs)
+- [First-divergence selection](../../../crates/molten-playback/src/analysis/explain.rs)
 - [Effect-log validation cases](../../../crates/molten-playback/src/tests/freshness.rs)

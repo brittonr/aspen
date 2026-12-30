@@ -5,35 +5,42 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+#[path = "records/catalog.rs"]
 mod catalog;
+#[path = "analysis/diagnostics.rs"]
 mod diagnostics;
+#[path = "records/effectlog.rs"]
 mod effectlog;
+#[path = "records/fields.rs"]
 mod fields;
-#[path = "prefix.rs"]
+#[path = "records/prefix.rs"]
 mod head;
 #[path = "journal.rs"]
 mod history;
 mod isolate;
+#[path = "analysis/mismatch.rs"]
 mod mismatch;
-#[path = "explain.rs"]
+#[path = "analysis/explain.rs"]
 mod narrative;
-#[path = "freshness.rs"]
+#[path = "analysis/freshness.rs"]
 mod recency;
-#[path = "parts.rs"]
+#[path = "records/parts.rs"]
 mod segments;
 #[path = "fixture.rs"]
 mod specimen;
-#[path = "coverage.rs"]
+#[path = "analysis/coverage.rs"]
 mod table;
 pub mod quarantine {
     pub use crate::isolate::*;
 }
+#[path = "analysis/aggregate.rs"]
 mod aggregate;
-#[path = "wal_quarantine.rs"]
+#[path = "wal_quarantine/mod.rs"]
 mod badlog;
 mod lineage;
 #[path = "summary.rs"]
 mod overview;
+#[path = "records/receipts.rs"]
 mod receipts;
 mod types;
 

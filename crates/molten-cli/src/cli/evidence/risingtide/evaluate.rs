@@ -71,15 +71,16 @@ pub(super) fn run_promote_check(args: super::input::PromoteCheckArgs) -> molten:
     };
 
     let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
-    let mut verdict = molten::rising_tide::evaluate_world_promotion_with_trusted_keys(
-        &args.candidate_gen,
-        &expected_revs,
-        &args.required_classes,
-        &valid_receipts,
-        now_unix_secs,
-        break_glass,
-        &trusted_keys,
-    );
+    let mut verdict =
+        molten::rising_tide::evaluate_world_promotion_with_trusted_keys(molten::rising_tide::PromotionEvalInput {
+            candidate_gen: &args.candidate_gen,
+            expected_repo_revs: &expected_revs,
+            required_classes: &args.required_classes,
+            receipts: &valid_receipts,
+            now_unix_secs,
+            hardware_break_glass: break_glass,
+            trusted_pubkeys: &trusted_keys,
+        });
     verdict.rejected_receipts.extend(tampered);
 
     let rendered = if args.json {

@@ -19,31 +19,34 @@ pub struct OtlpSpanRecord {
     pub attributes: Vec<(String, String)>,
 }
 
+/// Inputs for constructing an [`OtlpSpanRecord`] from a [`RuntimeTurnCause`].
+pub struct TurnCauseSpanInput<'a> {
+    pub span_name: String,
+    pub node_id: String,
+    pub actor: String,
+    pub cause: &'a molten_dataspace_core::journal::RuntimeTurnCause,
+    pub timestamp_ms: u64,
+    pub attributes: Vec<(String, String)>,
+}
+
 impl OtlpSpanRecord {
     /// Construct an OTLP span correlated to a [`RuntimeTurnCause`], mapping any
     /// [`CausalParentRef`] to a canonical W3C `traceparent` header.
     #[must_use]
-    pub fn from_turn_cause(
-        span_name: impl Into<String>,
-        node_id: impl Into<String>,
-        actor: impl Into<String>,
-        cause: &molten_dataspace_core::journal::RuntimeTurnCause,
-        timestamp_ms: u64,
-        attributes: Vec<(String, String)>,
-    ) -> Self {
-        let incarnation = cause.actor_incarnation();
-        let causal_parent_ref = cause.causal_parent_ref();
+    pub fn from_turn_cause(input: TurnCauseSpanInput<'_>) -> Self {
+        let incarnation = input.cause.actor_incarnation();
+        let causal_parent_ref = input.cause.causal_parent_ref();
         let w3c_traceparent = causal_parent_ref.and_then(|parent| parent.to_w3c_traceparent(true).ok());
         Self {
-            span_name: span_name.into(),
-            node_id: node_id.into(),
-            actor: actor.into(),
+            span_name: input.span_name,
+            node_id: input.node_id,
+            actor: input.actor,
             actor_incarnation_id: incarnation.map(|inc| String::from(inc.incarnation_id())),
             actor_generation: incarnation.map(molten_dataspace_core::journal::ActorIncarnation::generation),
             causal_parent_ref,
             w3c_traceparent,
-            timestamp_ms,
-            attributes,
+            timestamp_ms: input.timestamp_ms,
+            attributes: input.attributes,
         }
     }
 }

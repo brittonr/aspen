@@ -195,11 +195,13 @@ fn execute_shadow_forward(
         Ok((loaded.typed_ref.value_ref, receipt.receipt_ref, true))
     } else {
         let migrated = migrate_value_with_chunk_store(
-            input.shadow_root,
-            input.namespace,
-            input.key,
-            &input.derivation.forward_recipe_value,
-            input.admission,
+            MigrateValueInput {
+                root: input.shadow_root,
+                namespace: input.namespace,
+                key: input.key,
+                migration_recipe_value: &input.derivation.forward_recipe_value,
+                admission: input.admission,
+            },
             chunk_store,
         )?;
         let receipt = parse_receipt_value(&migrated.receipt_value, None)?;
@@ -217,11 +219,13 @@ fn execute_shadow_rollback(
     chunk_store: &dyn CellChunkStore,
 ) -> Result<(String, String)> {
     let rolled_back = migrate_value_with_chunk_store(
-        input.shadow_root,
-        input.namespace,
-        input.key,
-        &input.derivation.rollback_recipe_value,
-        input.admission,
+        MigrateValueInput {
+            root: input.shadow_root,
+            namespace: input.namespace,
+            key: input.key,
+            migration_recipe_value: &input.derivation.rollback_recipe_value,
+            admission: input.admission,
+        },
         chunk_store,
     )?;
     let rollback_receipt = parse_receipt_value(&rolled_back.receipt_value, None)?;

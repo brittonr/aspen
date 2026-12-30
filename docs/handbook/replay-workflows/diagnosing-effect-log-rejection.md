@@ -13,7 +13,7 @@ A useful incident header records the entrypoint, input schema, canonical input r
 
 ## Symptom: no validation receipt was produced
 
-**Discriminating evidence:** Inspect the error boundary. [Input validation](../../../crates/molten-playback/src/effectlog.rs) checks expected refs, slice bounds, and each entry's references and kind before constructing a receipt. Each slice is limited to 1024 items. [Kind validation](../../../crates/molten-playback/src/diagnostics.rs) accepts only nonempty tokens containing lowercase ASCII letters, digits, `-`, or `_`.
+**Discriminating evidence:** Inspect the error boundary. [Input validation](../../../crates/molten-playback/src/records/effectlog.rs) checks expected refs, slice bounds, and each entry's references and kind before constructing a receipt. Each slice is limited to 1024 items. [Kind validation](../../../crates/molten-playback/src/analysis/diagnostics.rs) accepts only nonempty tokens containing lowercase ASCII letters, digits, `-`, or `_`.
 
 **Safe next action:** Ask the producer for the original typed input and serialization context. Distinguish malformed content refs from semantic mismatches. For fixture files, also inspect embedded identity/effect-log hash consistency and top-level output/state bindings in the [fixture parser](../../../crates/molten-playback/src/journal.rs).
 
@@ -55,7 +55,7 @@ A useful incident header records the entrypoint, input schema, canonical input r
 
 ## Symptom: fixture verification appears stronger than its evidence
 
-The governing hardening page says fixture verification invokes effect validation before downstream comparison. The inspected [helper](../../../crates/molten-playback/src/effectlog.rs) does call that validator, but constructs one matching clock entry and consumption observation from journal refs, uses a default profile, and sets live fallback false. The [caller](../../../crates/molten-playback/src/fixture.rs) propagates errors but does not branch on a returned denial decision.
+The governing hardening page says fixture verification invokes effect validation before downstream comparison. The inspected [helper](../../../crates/molten-playback/src/records/effectlog.rs) does call that validator, but constructs one matching clock entry and consumption observation from journal refs, uses a default profile, and sets live fallback false. The [caller](../../../crates/molten-playback/src/fixture.rs) propagates errors but does not branch on a returned denial decision.
 
 This is a source-review discrepancy in enforcement scope, not a reproduced bug. A fixture verify receipt should not be reused as proof that arbitrary embedded effect-log entries were independently validated. Stop that stronger claim; obtain explicit entry/consumption validation evidence from the actual producer. Also keep harness validation separate: its [report validator](../../../src/harness/replay.rs) explicitly compares observation-derived effects to the report log.
 
@@ -64,6 +64,6 @@ This is a source-review discrepancy in enforcement scope, not a reproduced bug. 
 - [Handbook](../README.md)
 - [Effect-log hardening contract](../../replay-effect-log-hardening.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Validation precedence](../../../crates/molten-playback/src/effectlog.rs)
-- [Sequence and binding diagnostics](../../../crates/molten-playback/src/diagnostics.rs)
+- [Validation precedence](../../../crates/molten-playback/src/records/effectlog.rs)
+- [Sequence and binding diagnostics](../../../crates/molten-playback/src/analysis/diagnostics.rs)
 - [Effect validation regression cases](../../../crates/molten-playback/src/tests/freshness.rs)

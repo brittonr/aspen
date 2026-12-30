@@ -364,13 +364,13 @@ molten node show target/node/startup-receipt.preserves
 
 ### Operational-grant hot-reload with immutable startup decision
 
-[`crates/molten-authority-shell/src/hot_reload.rs`](../crates/molten-authority-shell/src/hot_reload.rs) provides `OperationalGrantHub` and zero-buffering `OperationalGrantWatcher` (`O(1)` memory per watcher via latest-generation coalescing, `MAX_HUB_REVOKED_REFS = 8_192`). Operational UCAN grant sets (`ActiveOperationalGrantSet`) swap in place via `apply_operational_grant_swap` and gate runtime effects via `admit_operational_effect` without restarting the node, while `StartupProductionDecision` is stored immutably once per process start so hot-reloading operational grants can never weaken or override production startup source admission.
+[`crates/molten-authority-shell/src/hot_reload/mod.rs`](../crates/molten-authority-shell/src/hot_reload/mod.rs) provides `OperationalGrantHub` and zero-buffering `OperationalGrantWatcher` (`O(1)` memory per watcher via latest-generation coalescing, `MAX_HUB_REVOKED_REFS = 8_192`). Operational UCAN grant sets (`ActiveOperationalGrantSet`) swap in place via `apply_operational_grant_swap` and gate runtime effects via `admit_operational_effect` without restarting the node, while `StartupProductionDecision` is stored immutably once per process start so hot-reloading operational grants can never weaken or override production startup source admission.
 
 ### Strictly read-only status inspection and primary `aspen` CLI
 
 The primary [`aspen`](../crates/molten-cli/src/main/aspen/command.rs) binary (`crates/molten-cli`) organizes operator and developer workflows into ten top-level nouns (`dev`, `node`, `cluster`, `actor`, `dataspace`, `world`, `blob`, `trace`, `verify`, `policy`), exposes `aspen dev build`, and excludes all `*Fixture*` and internal harness runners. The `molten` compatibility binary preserves all accepted literal `molten reliability`, `molten dogfood local-node`, and `molten test` commands verbatim.
 
-`aspen node status`, top-level `molten status` ([`crates/molten-cli/src/cli/ops/status.rs`](../crates/molten-cli/src/cli/ops/status.rs)), and `molten node status --read-only` open an existing state root exclusively through [`NodeStateView`](../crates/molten-authority-shell/src/state_view.rs) and `NamespaceReadView`:
+`aspen node status`, top-level `molten status` ([`crates/molten-cli/src/cli/ops/status.rs`](../crates/molten-cli/src/cli/ops/status.rs)), and `molten node status --read-only` open an existing state root exclusively through [`NodeStateView`](../crates/molten-authority-shell/src/state_view/mod.rs) and `NamespaceReadView`:
 
 ```sh
 aspen node status --state-root target/node --json
@@ -408,7 +408,7 @@ molten dev down --root target/dev-cluster --json
 ### Bounded `cluster init <topology.ncl>` and single-use `cluster join <join-token>`
 
 - **Bounded topology initialization** ([`crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/topology/mod.rs)): `molten cluster init <topology.ncl> [--state-root <dir>] [--max-topology-bytes <n>] [--force] [--json]` parses bounded Nickel `aspen.cluster-topology.v1` manifests (up to 16 nodes, bounded size/line/depth/field limits) fail-closed before initializing state. Ambient `import`, unbounded recursion, and authority-fabrication keys (`production_trust_anchor`, `source_gate_trust`, `signed_source_override`, `allow_unsigned`, `auto_promote_voter`, `raft_voter_auto_promote`) are rejected fail-closed. Emits `aspen.cluster-topology-init-receipt.v1` without fabricating production source trust or Raft voter promotion.
-- **Single-use join tokens over `DurableNonceStore`** ([`crates/molten-authority-shell/src/nonce_store.rs`](../crates/molten-authority-shell/src/nonce_store.rs), [`crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/bound_join.rs)):
+- **Single-use join tokens over `DurableNonceStore`** ([`crates/molten-authority-shell/src/nonce_store/mod.rs`](../crates/molten-authority-shell/src/nonce_store/mod.rs), [`crates/molten-cli/src/cli/ops/cluster/ops/bound_join/mod.rs`](../crates/molten-cli/src/cli/ops/cluster/ops/bound_join/mod.rs)):
 
 ```sh
 molten cluster issue-join-token \
@@ -428,7 +428,7 @@ molten cluster join "aspen.join-token.v2:..." \
 
 ### Live trace capture and offline time-travel debugging (`molten trace`)
 
-[`crates/molten-cli/src/cli/ops/trace.rs`](../crates/molten-cli/src/cli/ops/trace.rs) wires live flight-recorder capsule sealing and offline time-travel inspection to [`FlightRecorder`](../crates/molten-node-host/src/observability/flight_recorder.rs), [`TimeTravelSession`](../crates/molten-core/src/fabric_observability/stepper/mod.rs), and the read-only diagnostic TUI in [`crates/aspen-tui/`](../crates/aspen-tui/src/lib.rs):
+[`crates/molten-cli/src/cli/ops/trace.rs`](../crates/molten-cli/src/cli/ops/trace.rs) wires live flight-recorder capsule sealing and offline time-travel inspection to [`FlightRecorder`](../crates/molten-node-host/src/observability/flight_recorder/mod.rs), [`TimeTravelSession`](../crates/molten-core/src/fabric_observability/stepper/mod.rs), and the read-only diagnostic TUI in [`crates/aspen-tui/`](../crates/aspen-tui/src/lib.rs):
 
 ```sh
 molten trace capture --capsule-id cap-1 --kind diagnostic-redacted \

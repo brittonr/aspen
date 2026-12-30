@@ -7,7 +7,7 @@ The [deterministic playback companion](../../technical/foundations/deterministic
 
 ## 1. Identify the actual input
 
-The [fixture choices](../../../crates/molten-playback/src/parts.rs) define one baseline turn. Its input message is `message:root-to-helper`, its request payload is `logical-now:turn-0001`, and its recorded response payload is `logical-time:42`. The actor is `actor:helper`; the journal names `turn:0001`. These are fixture strings, not evidence that an adapter read a clock.
+The [fixture choices](../../../crates/molten-playback/src/records/parts.rs) define one baseline turn. Its input message is `message:root-to-helper`, its request payload is `logical-now:turn-0001`, and its recorded response payload is `logical-time:42`. The actor is `actor:helper`; the journal names `turn:0001`. These are fixture strings, not evidence that an adapter read a clock.
 
 `ChangedEffectResponse` selects `logical-time:43` instead. It does not alter the input message or request choice. That makes this a useful counterexample: later output and state references can change because their canonical records depend on the response, while the earlier request boundary remains equal.
 
@@ -57,6 +57,6 @@ Keep both fixtures and the comparison receipt. If a downstream reviewer needs th
 - [Handbook](../README.md)
 - [Multi-turn compare and explain contract](../../replay-multiturn-explain.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Fixture construction](../../../crates/molten-playback/src/parts.rs)
+- [Fixture construction](../../../crates/molten-playback/src/records/parts.rs)
 - [Comparison implementation](../../../crates/molten-playback/src/summary.rs)
 - [Comparison and explain tests](../../../crates/molten-playback/src/tests/multiturn.rs)

@@ -6,7 +6,7 @@
 #[path = "auth.rs"]
 mod keyring;
 mod provider;
-#[path = "epoch_commit.rs"]
+#[path = "epoch_commit/mod.rs"]
 mod quorum;
 mod types;
 

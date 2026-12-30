@@ -11,20 +11,14 @@ impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_time::Ti
         self.state().generation.get()
     }
 
-    fn max_timers(&self) -> u64 {
-        self.manifest().manifest().resources.max_timers
-    }
-
-    fn max_runnables(&self) -> u64 {
-        self.manifest().manifest().resources.max_queued_events
-    }
-
-    fn max_concurrency(&self) -> u64 {
-        self.manifest().manifest().resources.max_concurrent_callbacks
-    }
-
-    fn max_entropy_request_bytes(&self) -> u64 {
-        self.manifest().manifest().resources.max_inflight_bytes
+    fn limits(&self) -> molten_fabric_time::TimeHostLimits {
+        let resources = &self.manifest().manifest().resources;
+        molten_fabric_time::TimeHostLimits {
+            max_timers: resources.max_timers,
+            max_runnables: resources.max_queued_events,
+            max_concurrency: resources.max_concurrent_callbacks,
+            max_entropy_request_bytes: resources.max_inflight_bytes,
+        }
     }
 
     fn capability_refs(&self) -> &[String] {

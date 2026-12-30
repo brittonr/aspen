@@ -54,11 +54,14 @@ pub(super) fn encode_canonical_receipt(
         field("verified-evidence-proof-digests", string_seq(&receipt.verified_evidence_proof_digests)),
         field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
     ]);
+    let limit = u64::try_from(MAX_WORLD_MESH_RECEIPT_BYTES).map_err(|_| WorldMeshError::CanonicalEncodingFailed {
+        reason: String::from("world mesh receipt byte limit overflow"),
+    })?;
     molten_preserves_shell::bounded_keyed_canonical_preserves_record(
         WORLD_MESH_PRESERVES_CONTEXT,
         WORLD_MESH_RECEIPT_RECORD,
         value,
-        Some(MAX_WORLD_MESH_RECEIPT_BYTES),
+        Some(limit),
     )
     .map_err(|err| WorldMeshError::CanonicalEncodingFailed {
         reason: err.to_string(),

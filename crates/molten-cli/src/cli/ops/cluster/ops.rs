@@ -5,7 +5,7 @@ pub(crate) mod args;
 mod book;
 #[path = "ops/harness.rs"]
 mod driver;
-#[path = "ops/bound_join.rs"]
+#[path = "ops/bound_join/mod.rs"]
 pub(crate) mod enroll;
 #[path = "ops/topology/mod.rs"]
 pub(crate) mod graph;

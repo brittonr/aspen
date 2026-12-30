@@ -12,7 +12,7 @@
 )]
 
 mod canonical;
-#[path = "cluster_router.rs"]
+#[path = "cluster_router/mod.rs"]
 mod dispatch;
 mod handle;
 mod live;

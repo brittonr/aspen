@@ -5,7 +5,7 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
-#[path = "auto_containment.rs"]
+#[path = "auto_containment/mod.rs"]
 mod response;
 
 pub mod auto_containment {

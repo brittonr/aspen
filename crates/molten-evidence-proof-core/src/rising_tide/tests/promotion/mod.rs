@@ -146,15 +146,18 @@ fn assert_status_and_trust_denials(
     assert!(sig_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::InvalidSignature));
 
     let other_key = test_signing_key(99);
-    let untrusted_deny = evaluate_world_promotion_with_trusted_keys(
-        generation,
-        &aspen_rev_map(),
-        &required,
-        &[vm.clone(), phys.clone()],
-        1200,
-        None,
-        &[other_key.verifying_key()],
-    );
+    let other_keys = [other_key.verifying_key()];
+    let expected_revs = aspen_rev_map();
+    let sample_receipts = [vm.clone(), phys.clone()];
+    let untrusted_deny = evaluate_world_promotion_with_trusted_keys(PromotionEvalInput {
+        candidate_gen: generation,
+        expected_repo_revs: &expected_revs,
+        required_classes: &required,
+        receipts: &sample_receipts,
+        now_unix_secs: 1200,
+        hardware_break_glass: None,
+        trusted_pubkeys: &other_keys,
+    });
     assert!(!untrusted_deny.allowed);
     assert!(untrusted_deny.rejected_receipts.iter().all(|r| r.reason == ReceiptRejectionReason::UntrustedSigner));
 

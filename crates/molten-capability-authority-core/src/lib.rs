@@ -45,7 +45,7 @@ mod carrier;
 
 pub mod actions;
 pub mod cadence;
-#[path = "continuity_lease.rs"]
+#[path = "continuity_lease/mod.rs"]
 mod session;
 pub mod continuity_lease {
     pub use super::session::*;

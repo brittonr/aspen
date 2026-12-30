@@ -28,15 +28,21 @@ use self::helpers::*;
 
 // r[impl molten.modularity.fabric_boundary.shell]
 
+/// Resource limits reported by a hosting system-extension dispatcher for [`TimeHostDescriptor`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimeHostLimits {
+    pub max_timers: u64,
+    pub max_runnables: u64,
+    pub max_concurrency: u64,
+    pub max_entropy_request_bytes: u64,
+}
+
 /// Read-only view of a hosting system-extension dispatcher required to construct an
 /// [`ExtensionTimeContext`].
 pub trait TimeHostDescriptor {
     fn service_id(&self) -> &str;
     fn generation(&self) -> u64;
-    fn max_timers(&self) -> u64;
-    fn max_runnables(&self) -> u64;
-    fn max_concurrency(&self) -> u64;
-    fn max_entropy_request_bytes(&self) -> u64;
+    fn limits(&self) -> TimeHostLimits;
     fn capability_refs(&self) -> &[String];
     fn bound_port_profile(&self, key: &FabricPortKey) -> Option<String>;
 }
@@ -74,13 +80,14 @@ impl ExtensionTimeContext {
     }
 
     pub fn from_host<H: TimeHostDescriptor>(host: &H) -> Self {
+        let limits = host.limits();
         Self {
             service_id: host.service_id().to_string(),
             generation: host.generation(),
-            max_timers: host.max_timers(),
-            max_runnables: host.max_runnables(),
-            max_concurrency: host.max_concurrency(),
-            max_entropy_request_bytes: host.max_entropy_request_bytes(),
+            max_timers: limits.max_timers,
+            max_runnables: limits.max_runnables,
+            max_concurrency: limits.max_concurrency,
+            max_entropy_request_bytes: limits.max_entropy_request_bytes,
             capability_refs: host.capability_refs().to_vec(),
             timer_profile: bound_port_profile(host, FABRIC_TIMER_PORT_ID),
             scheduler_profile: bound_port_profile(host, FABRIC_SCHEDULER_PORT_ID),

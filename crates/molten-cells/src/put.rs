@@ -228,20 +228,29 @@ pub(super) fn persist_entry(input: PersistInput<'_>) -> Result<()> {
     Ok(())
 }
 
-pub fn get_value_with_chunk_store(
-    root: &Path,
-    namespace: &str,
-    key: &str,
-    expected_schema_ref: Option<&str>,
-    admission: &Admission,
-    chunk_store: &dyn CellChunkStore,
-) -> Result<Get> {
+pub struct MigrateValueInput<'a> {
+    pub root: &'a Path,
+    pub namespace: &'a str,
+    pub key: &'a str,
+    pub migration_recipe_value: &'a IoValue,
+    pub admission: &'a Admission,
+}
+
+pub struct GetValueInput<'a> {
+    pub root: &'a Path,
+    pub namespace: &'a str,
+    pub key: &'a str,
+    pub expected_schema_ref: Option<&'a str>,
+    pub admission: &'a Admission,
+}
+
+pub fn get_value_with_chunk_store(input: GetValueInput<'_>, chunk_store: &dyn CellChunkStore) -> Result<Get> {
     get_value_inner(GetValueInnerInput {
-        root,
-        namespace,
-        key,
-        expected_schema_ref,
-        admission,
+        root: input.root,
+        namespace: input.namespace,
+        key: input.key,
+        expected_schema_ref: input.expected_schema_ref,
+        admission: input.admission,
         migration_receipt_value: None,
         schema_compatibility_value: None,
         chunk_store,

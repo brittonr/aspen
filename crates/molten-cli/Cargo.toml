@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "aspen"
-path = "src/aspen_main.rs"
+path = "src/aspen/main.rs"
 
 [features]
 chaoscontrol-conformance = ["molten/chaoscontrol-conformance"]

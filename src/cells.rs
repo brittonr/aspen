@@ -39,11 +39,13 @@ pub fn get_value(
     admission: &molten_cells::Admission,
 ) -> crate::failures::Result<molten_cells::Get> {
     molten_cells::get_value_with_chunk_store(
-        root,
-        namespace,
-        key,
-        expected_schema_ref,
-        admission,
+        molten_cells::GetValueInput {
+            root,
+            namespace,
+            key,
+            expected_schema_ref,
+            admission,
+        },
         &BlocksCellChunkStore,
     )
 }
@@ -68,11 +70,13 @@ pub fn migrate_value(
     admission: &molten_cells::Admission,
 ) -> crate::failures::Result<molten_cells::Migrate> {
     molten_cells::migrate_value_with_chunk_store(
-        root,
-        namespace,
-        key,
-        migration_recipe_value,
-        admission,
+        molten_cells::MigrateValueInput {
+            root,
+            namespace,
+            key,
+            migration_recipe_value,
+            admission,
+        },
         &BlocksCellChunkStore,
     )
 }

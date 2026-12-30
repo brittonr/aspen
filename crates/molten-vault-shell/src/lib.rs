@@ -13,7 +13,7 @@
 //!   peer map; any machine-identity mismatch fails closed with `403 secret_machine_spoof`.
 
 pub mod cli;
-#[path = "break_glass.rs"]
+#[path = "break_glass/mod.rs"]
 mod emergency;
 mod handler;
 mod ledger;

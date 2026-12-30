@@ -145,22 +145,26 @@ fn run_gates(
     candidate: &ShadowUpgradeCandidate,
     flags: GateFlags,
 ) -> Result<ShadowUpgradeGateReceipt, ShadowUpgradeGateError> {
-    coordinator.execute_shadow_upgrade(
-        candidate,
-        &mut StubExtent { admit: flags.extent },
-        &mut StubWasmPolicy {
-            admit: flags.wasm_policy,
-        },
-        &mut StubSpaceWasm {
-            succeed: flags.spacewasm,
-        },
-        &mut StubVerification {
-            pass: flags.verification,
-        },
-        &mut StubReliability {
-            healthy: flags.reliability,
-        },
-    )
+    let mut extent = StubExtent { admit: flags.extent };
+    let mut wasm_policy = StubWasmPolicy {
+        admit: flags.wasm_policy,
+    };
+    let mut spacewasm = StubSpaceWasm {
+        succeed: flags.spacewasm,
+    };
+    let mut verification = StubVerification {
+        pass: flags.verification,
+    };
+    let mut reliability = StubReliability {
+        healthy: flags.reliability,
+    };
+    coordinator.execute_shadow_upgrade(candidate, super::ShadowUpgradePorts {
+        extent: &mut extent,
+        wasm_policy: &mut wasm_policy,
+        spacewasm: &mut spacewasm,
+        verification: &mut verification,
+        reliability: &mut reliability,
+    })
 }
 
 #[test]

@@ -12,6 +12,15 @@ pub struct ShadowUpgradeCoordinator {
     receipts: Vec<super::types::ShadowUpgradeGateReceipt>,
 }
 
+/// Explicit typed ports required by [`ShadowUpgradeCoordinator::execute_shadow_upgrade`].
+pub struct ShadowUpgradePorts<'a, EX, WP, SW, WV, RS> {
+    pub extent: &'a mut EX,
+    pub wasm_policy: &'a mut WP,
+    pub spacewasm: &'a mut SW,
+    pub verification: &'a mut WV,
+    pub reliability: &'a mut RS,
+}
+
 impl ShadowUpgradeCoordinator {
     /// Create a coordinator anchored at a validated live `ActiveWorldSnapshot`.
     ///
@@ -54,11 +63,7 @@ impl ShadowUpgradeCoordinator {
     pub fn execute_shadow_upgrade<EX, WP, SW, WV, RS>(
         &mut self,
         candidate: &super::types::ShadowUpgradeCandidate,
-        extent_port: &mut EX,
-        wasm_policy_port: &mut WP,
-        spacewasm_port: &mut SW,
-        verification_port: &mut WV,
-        reliability_port: &mut RS,
+        ports: ShadowUpgradePorts<'_, EX, WP, SW, WV, RS>,
     ) -> Result<super::types::ShadowUpgradeGateReceipt, super::types::ShadowUpgradeGateError>
     where
         EX: ExtentAdmissionPort,
@@ -69,21 +74,21 @@ impl ShadowUpgradeCoordinator {
     {
         self.validate_upgrade_preconditions(candidate)?;
 
-        let extent_receipt_digest = extent_port.admit_extent(candidate)?;
+        let extent_receipt_digest = ports.extent.admit_extent(candidate)?;
         super::sealing::validate_hex_64("extent_receipt_digest", &extent_receipt_digest)?;
 
-        let wasm_policy_receipt_digest = wasm_policy_port.admit_wasm_policy(candidate)?;
+        let wasm_policy_receipt_digest = ports.wasm_policy.admit_wasm_policy(candidate)?;
         super::sealing::validate_hex_64("wasm_policy_receipt_digest", &wasm_policy_receipt_digest)?;
 
-        let rebased = spacewasm_port.rebase_in_shadow(&self.active_world, candidate)?;
+        let rebased = ports.spacewasm.rebase_in_shadow(&self.active_world, candidate)?;
         super::sealing::validate_hex_64("rebased_prolly_root_digest", &rebased.rebased_prolly_root_digest)?;
         super::sealing::validate_hex_64("shadow_receipt_digest", &rebased.shadow_receipt_digest)?;
 
         let world_verification_digest =
-            verification_port.verify_shadow_world(&self.active_world, candidate, &rebased)?;
+            ports.verification.verify_shadow_world(&self.active_world, candidate, &rebased)?;
         super::sealing::validate_hex_64("world_verification_digest", &world_verification_digest)?;
 
-        let reliability_slo_digest = reliability_port.evaluate_slo(candidate, &rebased)?;
+        let reliability_slo_digest = ports.reliability.evaluate_slo(candidate, &rebased)?;
         super::sealing::validate_hex_64("reliability_slo_digest", &reliability_slo_digest)?;
 
         let prior = self.active_world.clone();

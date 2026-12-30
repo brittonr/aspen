@@ -11,7 +11,7 @@ Use this checklist before approving a typed-storage migration experiment or acce
 
 ## Check recipe claims against available execution
 
-- [ ] Is the recipe a parsed `storage-migration-recipe-v1` with source/target schema refs, transformer ref/kind, mode, effect manifest, handler profile, policy, provenance, source-gate, test-evidence, rollback, lineage, evidence, and required checks? Use the [recipe parser](../../../crates/molten-cells/src/recipes.rs) to identify what is actually validated.
+- [ ] Is the recipe a parsed `storage-migration-recipe-v1` with source/target schema refs, transformer ref/kind, mode, effect manifest, handler profile, policy, provenance, source-gate, test-evidence, rollback, lineage, evidence, and required checks? Use the [recipe parser](../../../crates/molten-cells/src/ops/recipes.rs) to identify what is actually validated.
 - [ ] Does the proposed transformation fit the implemented transform? `identity` and `schema-rename` both clone the old value. The inspected path does not execute an arbitrary referenced program. A request to add fields, translate units, or repair malformed content is not implemented by changing the target schema reference.
 - [ ] Are evidence references backed by inspectable artifacts and their real owners? The recipe builder synthesizes default source-gate, provenance, test-evidence, rollback, and lineage references. Their existence and check labels do not prove that tests, rollback, or external policy execution occurred.
 - [ ] Is target conformance independently demonstrated at the required semantic level? The migration path validates canonical content and executable-authority restrictions, then binds the recipe's target schema. Do not treat its output-validation phase label as proof a general target-schema validator ran.
@@ -46,7 +46,7 @@ Accept an experiment only for the behavior its evidence covers: correct source b
 - [Schema Migration Core pilot](../../schema-migration-core-pilot.md)
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
 - [rkyv derived-cache boundary](../../rkyv-derived-cache-boundary.md)
-- [Recipe construction and parsing](../../../crates/molten-cells/src/recipes.rs)
+- [Recipe construction and parsing](../../../crates/molten-cells/src/ops/recipes.rs)
 - [Migration and phase evidence](../../../crates/molten-cells/src/migrate.rs)
 - [Supported transforms](../../../crates/molten-cells/src/payload.rs)
 - [Lazy migration wrapper](../../../crates/molten-cells/src/lazy.rs)
