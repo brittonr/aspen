@@ -3,12 +3,12 @@ use super::*;
 #[path = "corpus.rs"]
 mod archive;
 mod denials;
-#[path = "strict_profile.rs"]
+#[path = "waivers/fixtures.rs"]
+mod fixtures;
 mod hardening;
-#[path = "self_referential_pubkey.rs"]
 mod trustlint;
-#[path = "baseline.rs"]
+#[path = "waivers/cases.rs"]
 mod waivers;
 
+use self::fixtures::*;
 use self::hardening::*;
-use self::waivers::*;

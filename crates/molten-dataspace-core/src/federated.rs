@@ -7,13 +7,13 @@
 //! [`RevocationTombstone`] records so revoked capabilities and assertions can never be resurrected
 //! by stale gossip replays.
 
-#[path = "federated/reconcile.rs"]
+#[path = "federated/sync/reconcile.rs"]
 mod bisect;
-#[path = "federated/digest.rs"]
+#[path = "federated/sync/digest.rs"]
 mod checksum;
-#[path = "federated/faults.rs"]
+#[path = "federated/sync/faults.rs"]
 mod faults;
-#[path = "federated/interest.rs"]
+#[path = "federated/sync/interest.rs"]
 mod filter;
 #[path = "federated/lifecycle.rs"]
 mod lifecycle;
@@ -21,15 +21,19 @@ mod lifecycle;
 mod machine;
 #[path = "federated/model.rs"]
 mod model;
-#[path = "federated/session.rs"]
+#[path = "federated/ops/observe.rs"]
+mod observe;
+#[path = "federated/tenure/model.rs"]
 mod tenure;
+#[path = "federated/tenure/cleanup.rs"]
+mod tenureops;
 #[cfg(test)]
-#[path = "federated/tests.rs"]
+#[path = "federated/cases/core.rs"]
 mod tests;
 #[cfg(test)]
-#[path = "federated/tests_sync.rs"]
-mod tests_sync;
-#[path = "federated/handoff.rs"]
+#[path = "federated/cases/sync.rs"]
+mod testsync;
+#[path = "federated/sync/handoff.rs"]
 mod transfer;
 
 pub use self::bisect::MAX_RECONCILE_DEPTH;

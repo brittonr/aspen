@@ -18,9 +18,13 @@ mod p001;
 mod p002;
 mod p003;
 mod p004;
+#[path = "suite/p005.rs"]
 mod p005;
+#[path = "suite/p006.rs"]
 mod p006;
+#[path = "suite/p007.rs"]
 mod p007;
+#[path = "suite/p008.rs"]
 mod p008;
 
 use p000::*;

@@ -5,5 +5,4 @@ pub(super) mod target;
 pub(super) mod types;
 #[path = "baseline.rs"]
 pub(super) mod waiver;
-#[path = "baseline_records.rs"]
 pub(super) mod waivercodec;

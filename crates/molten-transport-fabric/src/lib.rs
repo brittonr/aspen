@@ -11,6 +11,7 @@ pub mod fabric;
 pub mod hybrid_pq_mesh {
     pub use crate::tunnel::*;
 }
+mod pqwire;
 pub mod revocation {
     pub use crate::evict::*;
 }

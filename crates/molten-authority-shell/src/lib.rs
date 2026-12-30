@@ -5,9 +5,10 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod hot_reload;
+mod hotreload;
 #[path = "state_view.rs"]
 mod inspect;
-pub mod noble_admit;
+mod nobleadmit;
 pub mod nominal;
 #[cfg(test)]
 mod parity;
@@ -15,6 +16,10 @@ mod parity;
 mod redemption;
 #[cfg(test)]
 mod tests;
+
+pub mod noble_admit {
+    pub use crate::nobleadmit::*;
+}
 
 pub mod nonce_store {
     pub use crate::redemption::*;

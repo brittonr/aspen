@@ -4,12 +4,8 @@
 //! assigns canonical Preserves schemas and BLAKE3 refs without performing I/O;
 //! adapter shells decide whether and where admitted artifacts are persisted.
 
-#[cfg(test)]
-mod audit;
 #[path = "continuity.rs"]
 mod channel;
-#[cfg(test)]
-mod channeltests;
 mod encode;
 mod port;
 mod projection;

@@ -3,8 +3,8 @@ use super::*;
 mod admission;
 mod core;
 mod currentness;
-mod hot_reload;
-mod nonce_state_view;
+mod hotreload;
+mod noncestate;
 mod properties;
 
 /// Admission with caller-held principal and current keys, independent of the context's fields.

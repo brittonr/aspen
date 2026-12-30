@@ -3,82 +3,60 @@
 use super::super::*;
 use crate::guest_sdk::EffectBackend;
 
+fn snapshot_wire_header(actor_id: &str, mod_ref: &str, pages: u32) -> Vec<u8> {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
+    super::super::codec::write_len_str(&mut buf, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
+    super::super::codec::write_len_str(&mut buf, actor_id).unwrap();
+    buf.push(PortableArch::X86_64Linux.tag_byte());
+    super::super::codec::write_len_str(&mut buf, mod_ref).unwrap();
+    buf.extend_from_slice(&pages.to_le_bytes());
+    buf
+}
+
+fn snapshot_wire_with_mem(actor_id: &str, mod_ref: &str, mem: &[u8], mem_ref: &str) -> Vec<u8> {
+    let mut buf = snapshot_wire_header(actor_id, mod_ref, 1);
+    super::super::codec::write_len_bytes(&mut buf, mem).unwrap();
+    super::super::codec::write_len_str(&mut buf, mem_ref).unwrap();
+    buf
+}
+
 #[test]
 fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex() {
     let mem = vec![0u8; WASM_PAGE_SIZE_BYTES];
     let mem_ref = molten_preserves_shell::content_ref_from_bytes(&mem);
     let mod_ref = molten_preserves_shell::content_ref_from_bytes(b"mod-b1");
 
-    // B1a: Huge globals_len (u32::MAX) fails closed before any pre-allocation.
-    let mut crafted_globals = Vec::new();
-    crafted_globals.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
-    super::super::codec::write_len_str(&mut crafted_globals, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut crafted_globals, "actor-oom").unwrap();
-    crafted_globals.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut crafted_globals, &mod_ref).unwrap();
-    crafted_globals.extend_from_slice(&1u32.to_le_bytes());
-    super::super::codec::write_len_bytes(&mut crafted_globals, &mem).unwrap();
-    super::super::codec::write_len_str(&mut crafted_globals, &mem_ref).unwrap();
+    let mut crafted_globals = snapshot_wire_with_mem("actor-oom", &mod_ref, &mem, &mem_ref);
     crafted_globals.extend_from_slice(&u32::MAX.to_le_bytes());
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&crafted_globals, 4),
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("globals count")
     ));
 
-    // B1b: Huge keys_len (u32::MAX) fails closed before any pre-allocation.
-    let mut crafted_keys = Vec::new();
-    crafted_keys.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
-    super::super::codec::write_len_str(&mut crafted_keys, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut crafted_keys, "actor-oom").unwrap();
-    crafted_keys.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut crafted_keys, &mod_ref).unwrap();
-    crafted_keys.extend_from_slice(&1u32.to_le_bytes());
-    super::super::codec::write_len_bytes(&mut crafted_keys, &mem).unwrap();
-    super::super::codec::write_len_str(&mut crafted_keys, &mem_ref).unwrap();
-    crafted_keys.extend_from_slice(&0u32.to_le_bytes()); // globals_len = 0
-    crafted_keys.extend_from_slice(&0u64.to_le_bytes()); // committed_seq = 0
-    crafted_keys.extend_from_slice(&u32::MAX.to_le_bytes()); // huge keys_len
+    let mut crafted_keys = snapshot_wire_with_mem("actor-oom", &mod_ref, &mem, &mem_ref);
+    crafted_keys.extend_from_slice(&0u32.to_le_bytes());
+    crafted_keys.extend_from_slice(&0u64.to_le_bytes());
+    crafted_keys.extend_from_slice(&u32::MAX.to_le_bytes());
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&crafted_keys, 4),
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("idempotency keys count")
     ));
 
-    // B1c: Declared linear memory length mismatch or excessive page count fails closed before copy.
-    let mut bad_pages = Vec::new();
-    bad_pages.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
-    super::super::codec::write_len_str(&mut bad_pages, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut bad_pages, "actor-oom").unwrap();
-    bad_pages.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut bad_pages, &mod_ref).unwrap();
-    bad_pages.extend_from_slice(&99u32.to_le_bytes()); // > max_memory_pages (4)
+    let bad_pages = snapshot_wire_header("actor-oom", &mod_ref, 99);
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&bad_pages, 4),
         Err(WasmtimeHostError::MemoryPagesExceeded { observed: 99, limit: 4 })
     ));
 
-    let mut bad_mem_len = Vec::new();
-    bad_mem_len.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
-    super::super::codec::write_len_str(&mut bad_mem_len, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut bad_mem_len, "actor-oom").unwrap();
-    bad_mem_len.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut bad_mem_len, &mod_ref).unwrap();
-    bad_mem_len.extend_from_slice(&1u32.to_le_bytes());
-    bad_mem_len.extend_from_slice(&128u32.to_le_bytes()); // != 65536
+    let mut bad_mem_len = snapshot_wire_header("actor-oom", &mod_ref, 1);
+    bad_mem_len.extend_from_slice(&128u32.to_le_bytes());
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&bad_mem_len, 4),
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("declared linear memory length")
     ));
 
-    // N1: Unsorted wire idempotency_keys fail closed.
-    let mut unsorted_keys = Vec::new();
-    unsorted_keys.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
-    super::super::codec::write_len_str(&mut unsorted_keys, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut unsorted_keys, "actor-unsorted").unwrap();
-    unsorted_keys.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut unsorted_keys, &mod_ref).unwrap();
-    unsorted_keys.extend_from_slice(&1u32.to_le_bytes());
-    super::super::codec::write_len_bytes(&mut unsorted_keys, &mem).unwrap();
-    super::super::codec::write_len_str(&mut unsorted_keys, &mem_ref).unwrap();
+    let mut unsorted_keys = snapshot_wire_with_mem("actor-unsorted", &mod_ref, &mem, &mem_ref);
     unsorted_keys.extend_from_slice(&0u32.to_le_bytes());
     unsorted_keys.extend_from_slice(&0u64.to_le_bytes());
     unsorted_keys.extend_from_slice(&2u32.to_le_bytes());
@@ -90,7 +68,6 @@ fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex(
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("strictly sorted")
     ));
 
-    // N3: Uppercase hex in blake3 digest fails closed.
     let upper_ref = format!("blake3:{}", "A".repeat(64));
     assert!(!super::super::checkpoint::is_valid_blake3_ref(&upper_ref));
     assert!(!super::super::checkpoint::is_valid_blake3_ref(&format!("blake3:{}", "g".repeat(64))));

@@ -3,11 +3,14 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
+#[path = "ops/effects.rs"]
 pub mod effects;
+#[path = "ops/facets.rs"]
 pub mod facets;
 #[doc(hidden)]
 pub mod liveness;
 #[doc(hidden)]
+#[path = "ops/loopback.rs"]
 pub mod loopback;
 #[doc(hidden)]
 pub mod parsing;

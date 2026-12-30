@@ -9,7 +9,6 @@
 mod machine;
 mod receipts;
 mod retract;
-#[path = "namespace.rs"]
 mod scope;
 #[cfg(test)]
 mod tests;

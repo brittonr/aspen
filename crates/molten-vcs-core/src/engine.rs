@@ -127,7 +127,7 @@ impl VcsStateMachine {
                 ref_name,
                 commit_digest,
                 git_oid,
-            } => self.apply_bootstrap_import_ref(log_index, term, mutations::BootstrapImportInput {
+            } => self.apply_bootstrap_import_ref(log_index, term, mutations::refs::BootstrapImportInput {
                 repo,
                 ref_name,
                 commit_digest,
@@ -141,7 +141,7 @@ impl VcsStateMachine {
                 proof_bundle,
                 allow_force,
                 touched_paths,
-            } => self.apply_advance_ref(log_index, term, mutations::RefAdvanceInput {
+            } => self.apply_advance_ref(log_index, term, mutations::refs::RefAdvanceInput {
                 repo,
                 ref_name,
                 expected_old,
@@ -157,7 +157,7 @@ impl VcsStateMachine {
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            } => self.apply_append_jj_op(log_index, term, mutations::JjOpAppendInput {
+            } => self.apply_append_jj_op(log_index, term, mutations::collab::JjOpAppendInput {
                 repo,
                 op_id,
                 parent_ops,
@@ -173,7 +173,7 @@ impl VcsStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            } => self.apply_upsert_cob(log_index, term, mutations::CobUpsertInput {
+            } => self.apply_upsert_cob(log_index, term, mutations::collab::CobUpsertInput {
                 repo,
                 cob_type,
                 object_id,

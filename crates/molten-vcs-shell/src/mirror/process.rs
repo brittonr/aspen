@@ -51,62 +51,7 @@ pub fn run_git(
         message: err.to_string(),
     })?;
 
-    let stdout_pipe = child.stdout.take();
-    let stderr_pipe = child.stderr.take();
-
-    let (stdout_res, stderr_res): (Result<Vec<u8>, crate::store::VcsStoreError>, Result<Vec<u8>, std::io::Error>) =
-        std::thread::scope(|scope| {
-            let stderr_handle = scope.spawn(move || -> Result<Vec<u8>, std::io::Error> {
-                let mut buf = Vec::new();
-                if let Some(mut stderr) = stderr_pipe {
-                    // Drain up to MAX_STDERR_BYTES into `buf`, then discard any excess bytes so
-                    // the child process can never block on a full stderr pipe.
-                    let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
-                    limited.read_to_end(&mut buf)?;
-                    let mut sink = std::io::sink();
-                    std::io::copy(&mut stderr, &mut sink)?;
-                }
-                Ok(buf)
-            });
-
-            let stdout_res = (|| -> Result<Vec<u8>, crate::store::VcsStoreError> {
-                let mut stdout_buf = Vec::new();
-                if let Some(stdout) = stdout_pipe {
-                    let max_stdout_usize =
-                        usize::try_from(max_stdout).map_err(|err| crate::store::VcsStoreError::Io {
-                            context: format!("convert max_stdout for git {args:?}"),
-                            message: err.to_string(),
-                        })?;
-                    let mut limited = stdout.take(max_stdout.saturating_add(1));
-                    limited.read_to_end(&mut stdout_buf).map_err(|err| crate::store::VcsStoreError::Io {
-                        context: format!("read git stdout {args:?}"),
-                        message: err.to_string(),
-                    })?;
-                    if stdout_buf.len() > max_stdout_usize {
-                        if let Err(kill_err) = child.kill()
-                            && kill_err.kind() != std::io::ErrorKind::InvalidInput
-                        {
-                            return Err(crate::store::VcsStoreError::Io {
-                                context: format!("kill oversized git {args:?}"),
-                                message: kill_err.to_string(),
-                            });
-                        }
-                        return Err(crate::store::VcsStoreError::OutputLimitExceeded {
-                            program: "git",
-                            limit_bytes: max_stdout_usize,
-                        });
-                    }
-                }
-                Ok(stdout_buf)
-            })();
-
-            let stderr_res = match stderr_handle.join() {
-                Ok(res) => res,
-                Err(_) => Err(std::io::Error::other("git stderr reader thread panicked")),
-            };
-            (stdout_res, stderr_res)
-        });
-
+    let (stdout_res, stderr_res) = drain_child_pipes(&mut child, args, max_stdout);
     let stdout_buf = match stdout_res {
         Ok(buf) => buf,
         Err(err) => {
@@ -135,6 +80,70 @@ pub fn run_git(
             args: args.iter().map(|s| (*s).to_string()).collect(),
             status: status.code(),
             stderr: String::from_utf8_lossy(&stderr_buf).trim().to_string(),
+        });
+    }
+    Ok(stdout_buf)
+}
+
+fn drain_child_pipes(
+    child: &mut std::process::Child,
+    args: &[&str],
+    max_stdout: u64,
+) -> (Result<Vec<u8>, crate::store::VcsStoreError>, Result<Vec<u8>, std::io::Error>) {
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+
+    std::thread::scope(|scope| {
+        let stderr_handle = scope.spawn(move || -> Result<Vec<u8>, std::io::Error> {
+            let mut buf = Vec::new();
+            if let Some(mut stderr) = stderr_pipe {
+                let mut limited = (&mut stderr).take(MAX_STDERR_BYTES as u64);
+                limited.read_to_end(&mut buf)?;
+                let mut sink = std::io::sink();
+                std::io::copy(&mut stderr, &mut sink)?;
+            }
+            Ok(buf)
+        });
+        let stdout_res = read_bounded_stdout(child, stdout_pipe, args, max_stdout);
+        let stderr_res = match stderr_handle.join() {
+            Ok(res) => res,
+            Err(_) => Err(std::io::Error::other("git stderr reader thread panicked")),
+        };
+        (stdout_res, stderr_res)
+    })
+}
+
+fn read_bounded_stdout(
+    child: &mut std::process::Child,
+    stdout_pipe: Option<std::process::ChildStdout>,
+    args: &[&str],
+    max_stdout: u64,
+) -> Result<Vec<u8>, crate::store::VcsStoreError> {
+    let mut stdout_buf = Vec::new();
+    let Some(stdout) = stdout_pipe else {
+        return Ok(stdout_buf);
+    };
+    let max_stdout_usize = usize::try_from(max_stdout).map_err(|err| crate::store::VcsStoreError::Io {
+        context: format!("convert max_stdout for git {args:?}"),
+        message: err.to_string(),
+    })?;
+    let mut limited = stdout.take(max_stdout.saturating_add(1));
+    limited.read_to_end(&mut stdout_buf).map_err(|err| crate::store::VcsStoreError::Io {
+        context: format!("read git stdout {args:?}"),
+        message: err.to_string(),
+    })?;
+    if stdout_buf.len() > max_stdout_usize {
+        if let Err(kill_err) = child.kill()
+            && kill_err.kind() != std::io::ErrorKind::InvalidInput
+        {
+            return Err(crate::store::VcsStoreError::Io {
+                context: format!("kill oversized git {args:?}"),
+                message: kill_err.to_string(),
+            });
+        }
+        return Err(crate::store::VcsStoreError::OutputLimitExceeded {
+            program: "git",
+            limit_bytes: max_stdout_usize,
         });
     }
     Ok(stdout_buf)

@@ -14,152 +14,20 @@ use molten_core::fabric_transport::Nld1BundleReplayVerifierPort;
 pub use molten_core::fabric_transport::VerifiedHybridPqSignatures;
 pub use molten_core::fabric_transport::VerifiedNpkgV3Bundle;
 
-/// Canonical schema tag for hybrid PQ mesh handshake denial receipts.
-pub const HYBRID_PQ_DENIAL_RECEIPT_SCHEMA: &str = "molten.transport.hybrid-pq-denial-receipt.v1";
+pub use crate::pqwire::AdmittedMeshHybridPqSession;
+pub use crate::pqwire::HYBRID_PQ_DENIAL_RECEIPT_SCHEMA;
+pub use crate::pqwire::HybridPqDenialReceipt;
+pub use crate::pqwire::MeshHybridPqCryptoPort;
+pub use crate::pqwire::MeshHybridPqWireExchange;
+pub use crate::pqwire::MeshNld1VerifierPort;
+pub use crate::pqwire::MeshNpkgV3BundleEnvelope;
+pub use crate::pqwire::MeshVerifiedPqSecrets;
+pub use crate::pqwire::RedactedMeshKey32;
+pub use crate::pqwire::build_hybrid_pq_denial;
+pub use crate::pqwire::project_hybrid_pq_handshake_receipt;
 
 const NLD1_MAGIC_BYTES: &[u8; 4] = b"NLD1";
-const HYBRID_PQ_DENIAL_DOMAIN: &str = "molten.transport.hybrid-pq-denial-receipt.v1";
 const MAX_TRACKED_LMS_ANCHORS: usize = 4_096;
-
-/// Redacted 32-byte key buffer zeroized on drop without `unsafe`.
-#[derive(Clone, PartialEq, Eq)]
-pub struct RedactedMeshKey32([u8; 32]);
-
-impl RedactedMeshKey32 {
-    #[must_use]
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
-}
-
-impl Drop for RedactedMeshKey32 {
-    fn drop(&mut self) {
-        for byte in &mut self.0 {
-            *byte = 0;
-        }
-        core::hint::black_box(&self.0);
-    }
-}
-
-impl core::fmt::Debug for RedactedMeshKey32 {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str("RedactedMeshKey32([REDACTED])")
-    }
-}
-
-/// Raw fat `x86_64`+`aarch64` `.npkg v3` bundle envelope submitted for `NoStdLeanKernel` (`NLD1`)
-/// mesh crypto admission.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MeshNpkgV3BundleEnvelope {
-    pub descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor,
-    pub bundle_bytes: Vec<u8>,
-    pub nld1_proof_bytes: Vec<u8>,
-}
-
-/// Port for in-process `#![no_std]` `NoStdLeanKernel` (`NLD1`) proof replay.
-///
-/// Returning `Ok(elapsed_us)` attests that the `NLD1` proof stream replayed cleanly against
-/// `bundle_bytes` and `expected_lean_kernel_digest_ref`. Any replay failure MUST return
-/// `Err(HybridPqIssue)` (typically [`HybridPqIssue::Nld1ReplayFailed`]).
-pub trait MeshNld1VerifierPort {
-    fn replay_nld1_proof(
-        &self,
-        bundle_bytes: &[u8],
-        nld1_proof_bytes: &[u8],
-        expected_lean_kernel_digest_ref: &str,
-    ) -> Result<u64, molten_core::fabric_transport::HybridPqIssue>;
-}
-
-/// Wire material exchanged between two `IrohPeerMesh` (`molten/mesh-pool/2`) peers during hybrid
-/// PQ session establishment.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MeshHybridPqWireExchange {
-    pub offered_suite_id: String,
-    pub protocol_alpn: String,
-    pub protocol_version: u32,
-    pub initiator_endpoint_id: String,
-    pub responder_endpoint_id: String,
-    pub initiator_x25519_public_key: Vec<u8>,
-    pub responder_x25519_public_key: Vec<u8>,
-    pub ml_kem_1024_ciphertext: Vec<u8>,
-    pub ml_dsa_87_peer_signature: Vec<u8>,
-    pub lms_hss_root_anchor_id: String,
-    pub lms_hss_root_signature: Vec<u8>,
-    pub lms_hss_leaf_index: u64,
-    pub lms_hss_max_leaves: u64,
-    pub remote_claimed_transcript_ref: String,
-}
-
-/// Externally verified PQ KEM shared secrets and non-constructible [`VerifiedHybridPqSignatures`]
-/// proof witness supplied by an admitted `.npkg v3` crypto provider.
-///
-/// Callers cannot forge `verified_signatures` without going through
-/// [`molten_core::fabric_transport::verify_hybrid_pq_signatures`]:
-///
-/// ```compile_fail,E0451
-/// use molten_transport_fabric::hybrid_pq_mesh::{
-///     MeshVerifiedPqSecrets, RedactedMeshKey32, VerifiedHybridPqSignatures,
-/// };
-///
-/// let _forged = MeshVerifiedPqSecrets {
-///     x25519_shared_secret: RedactedMeshKey32::from_bytes([1_u8; 32]),
-///     ml_kem_1024_shared_secret: RedactedMeshKey32::from_bytes([2_u8; 32]),
-///     verified_signatures: VerifiedHybridPqSignatures {
-///         ml_dsa_87_signature_bytes: 4_627,
-///         lms_hss_signature_bytes: 2_048,
-///         ml_dsa_87_sig_digest_ref: String::new(),
-///         lms_hss_sig_digest_ref: String::new(),
-///         transcript_ref: String::new(),
-///         bundle_proof_ref: String::new(),
-///         _private: (),
-///     },
-/// };
-/// ```
-///
-/// ```compile_fail
-/// use molten_transport_fabric::hybrid_pq_mesh::VerifiedHybridPqSignatures;
-///
-/// let _ = VerifiedHybridPqSignatures::from_verified_bytes(b"fake", b"fake");
-/// ```
-pub struct MeshVerifiedPqSecrets {
-    pub x25519_shared_secret: RedactedMeshKey32,
-    pub ml_kem_1024_shared_secret: RedactedMeshKey32,
-    pub verified_signatures: VerifiedHybridPqSignatures,
-}
-
-/// Cryptographic execution port backed by an admitted fat `.npkg v3` bundle.
-pub trait MeshHybridPqCryptoPort {
-    fn decapsulate_and_verify(
-        &self,
-        admitted_bundle: &VerifiedNpkgV3Bundle,
-        exchange: &MeshHybridPqWireExchange,
-        computed_transcript_ref: &str,
-    ) -> Result<MeshVerifiedPqSecrets, molten_core::fabric_transport::HybridPqIssue>;
-}
-
-/// Canonical Preserves hybrid PQ handshake admission result.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmittedMeshHybridPqSession {
-    pub receipt: molten_core::fabric_transport::HybridPqHandshakeReceipt,
-    pub receipt_value: preserves::IOValue,
-    pub tx_key: RedactedMeshKey32,
-    pub rx_key: RedactedMeshKey32,
-    pub replay_within_target_1500us: bool,
-}
-
-/// Canonical Preserves denial receipt for a rejected `.npkg v3` bundle or hybrid PQ handshake.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HybridPqDenialReceipt {
-    pub issue: molten_core::fabric_transport::HybridPqIssue,
-    pub detail: String,
-    pub receipt_ref: String,
-    pub value: preserves::IOValue,
-}
 
 struct MeshEnvelopeReplayAdapter<'a> {
     verifier: &'a dyn MeshNld1VerifierPort,
@@ -379,71 +247,4 @@ impl HybridPqMeshSessionGate {
             replay_within_target_1500us: self.admitted_bundle.within_target_replay_budget(),
         })
     }
-}
-
-/// Project a redacted [`HybridPqHandshakeReceipt`] into a canonical Preserves `IOValue` with
-/// explicit [`HYBRID_PQ_NON_CLAIMS`] and zero secret key material.
-#[must_use]
-pub fn project_hybrid_pq_handshake_receipt(
-    receipt: &molten_core::fabric_transport::HybridPqHandshakeReceipt,
-) -> preserves::IOValue {
-    let non_claims: Vec<preserves::IOValue> = molten_core::fabric_transport::HYBRID_PQ_NON_CLAIMS
-        .iter()
-        .map(|nc| molten_preserves_shell::string(non_claim_str(*nc)))
-        .collect();
-    molten_preserves_shell::record("hybrid-pq-handshake-receipt-v1", vec![
-        molten_preserves_shell::string(&receipt.schema),
-        kv("suite-id", molten_preserves_shell::string(&receipt.suite_id)),
-        kv("alpn", molten_preserves_shell::string(&receipt.protocol_alpn)),
-        kv("protocol-version", molten_preserves_shell::u64_value(u64::from(receipt.protocol_version))),
-        kv("local-endpoint-id", molten_preserves_shell::string(&receipt.local_endpoint_id)),
-        kv("remote-endpoint-id", molten_preserves_shell::string(&receipt.remote_endpoint_id)),
-        kv("transcript-ref", molten_preserves_shell::string(&receipt.transcript_ref)),
-        kv("bundle-digest-ref", molten_preserves_shell::string(&receipt.bundle_digest_ref)),
-        kv("bundle-proof-ref", molten_preserves_shell::string(&receipt.bundle_proof_ref)),
-        kv("receipt-ref", molten_preserves_shell::string(&receipt.receipt_ref)),
-        kv("non-claims", molten_preserves_shell::sequence(non_claims)),
-    ])
-}
-
-/// Build a canonical Preserves denial receipt for a rejected hybrid PQ bundle or handshake.
-#[must_use]
-pub fn build_hybrid_pq_denial(
-    issue: molten_core::fabric_transport::HybridPqIssue,
-    detail: &str,
-) -> HybridPqDenialReceipt {
-    let value = molten_preserves_shell::record("hybrid-pq-denial-receipt-v1", vec![
-        molten_preserves_shell::string(HYBRID_PQ_DENIAL_RECEIPT_SCHEMA),
-        kv("suite-id", molten_preserves_shell::string(molten_core::fabric_transport::HYBRID_PQ_SUITE_ID)),
-        kv("issue-code", molten_preserves_shell::string(issue.code())),
-        kv("detail", molten_preserves_shell::string(detail)),
-    ]);
-    let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
-        molten_preserves_core::identity::domain_ref(HYBRID_PQ_DENIAL_DOMAIN, issue.code().as_bytes()).into_string()
-    });
-    HybridPqDenialReceipt {
-        issue,
-        detail: detail.to_owned(),
-        receipt_ref,
-        value,
-    }
-}
-
-const fn non_claim_str(nc: molten_core::fabric_transport::HybridPqNonClaim) -> &'static str {
-    match nc {
-        molten_core::fabric_transport::HybridPqNonClaim::NoInCrateMlKem1024Implementation => "no-in-crate-ml-kem-1024",
-        molten_core::fabric_transport::HybridPqNonClaim::NoInCrateMlDsa87Implementation => "no-in-crate-ml-dsa-87",
-        molten_core::fabric_transport::HybridPqNonClaim::NoInCrateStatefulLmsHssSigning => "no-in-crate-stateful-lms-hss",
-        molten_core::fabric_transport::HybridPqNonClaim::RequiresAdmittedNpkgV3CryptoPortForLiveCrypto => "requires-admitted-npkg-v3-crypto-port",
-        molten_core::fabric_transport::HybridPqNonClaim::StatefulLmsHssRequiresPersistentMonotonicNonRollbackCounter => {
-            "lms-hss-requires-persistent-monotonic-counter"
-        }
-        molten_core::fabric_transport::HybridPqNonClaim::InMemoryLmsHighWaterResetsOnRestartWithoutPersistentStore => {
-            "in-memory-lms-high-water-resets-on-restart"
-        }
-    }
-}
-
-fn kv(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
-    molten_preserves_shell::record(label, vec![value])
 }

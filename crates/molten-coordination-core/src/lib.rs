@@ -49,25 +49,36 @@ macro_rules! invalid {
 // Request and state records live under `record/`, the status and report evidence under
 // `evidence/`, clock samples and basis transitions under `timing/`, field checks under `field/`,
 // and the control registry under `roster/`.
+#[path = "policy/capture.rs"]
 pub mod capture;
+#[path = "policy/charter.rs"]
 pub mod charter;
+#[path = "policy/checks.rs"]
 pub mod checks;
 #[path = "timing/time.rs"]
 pub mod chronology;
 pub mod committed;
 mod consensus;
 pub mod dedup;
+#[path = "policy/denial.rs"]
 pub mod denial;
+#[path = "policy/digest.rs"]
 pub mod digest;
+#[path = "policy/gatekeeping.rs"]
 pub mod gatekeeping;
+#[path = "policy/grouped.rs"]
 pub mod grouped;
 pub mod machine;
 pub mod mechanics;
+#[path = "wire/packed.rs"]
 pub mod packed;
+#[path = "wire/petition.rs"]
 pub mod petition;
 pub mod pipeline;
 pub mod projection;
+#[path = "wire/refcheck.rs"]
 pub mod refcheck;
+#[path = "wire/regime.rs"]
 pub mod regime;
 pub mod replicated {
     pub use crate::consensus::*;
@@ -77,7 +88,9 @@ pub mod scripted;
 pub mod tally;
 #[path = "record/tokens.rs"]
 pub mod tokens;
+#[path = "wire/values.rs"]
 pub mod values;
+#[path = "wire/vocab.rs"]
 pub mod vocab;
 pub mod voucher;
 

@@ -1,4 +1,3 @@
-#[path = "corpus.rs"]
 pub(super) mod archive;
 #[path = "receipts.rs"]
 pub(super) mod encoding;
@@ -6,13 +5,9 @@ pub(super) mod encoding;
 pub(super) mod intake;
 #[path = "findings.rs"]
 pub(super) mod issues;
-#[path = "workspace.rs"]
 pub(super) mod repo;
-#[path = "rust_lexer.rs"]
 pub(super) mod scanner;
-#[path = "rust_parser.rs"]
 pub(super) mod syntax;
 #[path = "closure.rs"]
 pub(super) mod tree;
-#[path = "self_referential_pubkey.rs"]
 pub(super) mod trustlint;

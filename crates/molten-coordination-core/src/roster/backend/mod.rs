@@ -9,13 +9,20 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 mod catalog;
+#[path = "gate/certification.rs"]
 mod certification;
+#[path = "gate/clearance.rs"]
 mod clearance;
+#[path = "production/cohort.rs"]
 mod cohort;
+#[path = "gate/fencing.rs"]
 mod fencing;
+#[path = "gate/handover.rs"]
 mod handover;
 mod intake;
+#[path = "production/quintet.rs"]
 mod quintet;
+#[path = "production/sanction.rs"]
 mod sanction;
 mod traits;
 mod types;

@@ -1,0 +1,267 @@
+use alloc::string::ToString;
+
+struct AdvanceSpec {
+    log_index: u64,
+    ref_name: &'static str,
+    expected_old: Option<crate::model::VcsDigest>,
+    new_commit: crate::model::VcsDigest,
+    proof_bundle: Option<crate::state_machine::ProofCarryingMergeBundle>,
+    allow_force: bool,
+}
+
+fn make_commit(
+    parents: alloc::vec::Vec<crate::model::VcsDigest>,
+    tree_digest: crate::model::VcsDigest,
+    author: &str,
+    message: &str,
+) -> crate::model::VcsCommit {
+    crate::model::VcsCommit::new(crate::VcsRevisionDraft {
+        parents,
+        tree_digest,
+        author: author.to_string(),
+        timestamp_epoch: 1_700_000_001,
+        message: message.to_string(),
+        git_oid: None,
+    })
+    .expect("commit")
+}
+
+fn setup_commit_graph() -> (
+    crate::state_machine::VcsStateMachine,
+    crate::model::VcsCommit,
+    crate::model::VcsCommit,
+    crate::model::VcsCommit,
+) {
+    let mut sm = crate::state_machine::VcsStateMachine::default();
+    let tree = crate::model::VcsTree::from_entries(alloc::vec![]).expect("empty tree");
+    let commit1 = make_commit(alloc::vec![], tree.digest.clone(), "alice <alice@onix.dev>", "initial");
+    let commit2 = make_commit(
+        alloc::vec![commit1.commit_digest.clone()],
+        tree.digest.clone(),
+        "alice <alice@onix.dev>",
+        "second",
+    );
+    let diverged = make_commit(alloc::vec![], tree.digest, "mallory <mallory@onix.dev>", "diverged");
+
+    for (idx, commit) in [(1, &commit1), (2, &commit2), (3, &diverged)] {
+        sm.apply_committed(idx, 1, crate::state_machine::VcsCommand::RegisterCommit { commit: commit.clone() })
+            .expect("register commit");
+    }
+    (sm, commit1, commit2, diverged)
+}
+
+fn apply_advance(
+    sm: &mut crate::state_machine::VcsStateMachine,
+    spec: AdvanceSpec,
+) -> Result<crate::state_machine::VcsApplyReceipt, crate::state_machine::VcsStateError> {
+    sm.apply_committed(spec.log_index, 1, crate::state_machine::VcsCommand::AdvanceRef {
+        repo: "OnixResearch/aspen".to_string(),
+        ref_name: spec.ref_name.to_string(),
+        expected_old: spec.expected_old,
+        new_commit: spec.new_commit,
+        proof_bundle: spec.proof_bundle,
+        allow_force: spec.allow_force,
+        touched_paths: alloc::vec![],
+    })
+}
+
+fn verify_protected_main_denials(
+    sm: &mut crate::state_machine::VcsStateMachine,
+    commit1: &crate::model::VcsCommit,
+    commit2: &crate::model::VcsCommit,
+    diverged: &crate::model::VcsCommit,
+) {
+    let err = apply_advance(sm, AdvanceSpec {
+        log_index: 4,
+        ref_name: "refs/heads/main",
+        expected_old: None,
+        new_commit: commit1.commit_digest.clone(),
+        proof_bundle: None,
+        allow_force: false,
+    })
+    .expect_err("missing proof must fail closed");
+    assert!(matches!(err, crate::state_machine::VcsStateError::ProtectedBranchProofMissing { .. }));
+    assert_eq!(sm.last_applied_index, 3);
+
+    apply_advance(sm, AdvanceSpec {
+        log_index: 4,
+        ref_name: "refs/heads/main",
+        expected_old: None,
+        new_commit: commit1.commit_digest.clone(),
+        proof_bundle: Some(super::valid_bundle()),
+        allow_force: false,
+    })
+    .expect("valid proof initializes main");
+
+    let cas_err = apply_advance(sm, AdvanceSpec {
+        log_index: 5,
+        ref_name: "refs/heads/main",
+        expected_old: None,
+        new_commit: commit2.commit_digest.clone(),
+        proof_bundle: Some(super::valid_bundle()),
+        allow_force: false,
+    })
+    .expect_err("stale CAS rejected");
+    assert!(matches!(cas_err, crate::state_machine::VcsStateError::CasMismatch { .. }));
+
+    let nff_err = apply_advance(sm, AdvanceSpec {
+        log_index: 5,
+        ref_name: "refs/heads/main",
+        expected_old: Some(commit1.commit_digest.clone()),
+        new_commit: diverged.commit_digest.clone(),
+        proof_bundle: Some(super::valid_bundle()),
+        allow_force: true,
+    })
+    .expect_err("non-ff on protected main rejected");
+    assert!(matches!(nff_err, crate::state_machine::VcsStateError::NonFastForward { .. }));
+}
+
+fn verify_grant_revocation_and_dev_force(
+    sm: &mut crate::state_machine::VcsStateMachine,
+    commit1: &crate::model::VcsCommit,
+    commit2: &crate::model::VcsCommit,
+    diverged: &crate::model::VcsCommit,
+) {
+    let revoked_bundle = super::valid_bundle();
+    sm.apply_committed(5, 1, crate::state_machine::VcsCommand::RevokeUcanGrant {
+        grant_digest: revoked_bundle.ucan_grant_digest.clone(),
+    })
+    .expect("revoke grant");
+    let revoked_err = apply_advance(sm, AdvanceSpec {
+        log_index: 6,
+        ref_name: "refs/heads/main",
+        expected_old: Some(commit1.commit_digest.clone()),
+        new_commit: commit2.commit_digest.clone(),
+        proof_bundle: Some(revoked_bundle),
+        allow_force: false,
+    })
+    .expect_err("revoked grant rejected");
+    assert!(matches!(revoked_err, crate::state_machine::VcsStateError::RevokedUcanGrant { .. }));
+
+    let mut fresh_bundle = super::valid_bundle();
+    fresh_bundle.ucan_grant_digest = super::digest("ucan-grant-fresh");
+    let receipt = apply_advance(sm, AdvanceSpec {
+        log_index: 6,
+        ref_name: "refs/heads/main",
+        expected_old: Some(commit1.commit_digest.clone()),
+        new_commit: commit2.commit_digest.clone(),
+        proof_bundle: Some(fresh_bundle),
+        allow_force: false,
+    })
+    .expect("valid fast-forward with fresh proof succeeds");
+    assert!(matches!(
+        receipt.outcome,
+        crate::state_machine::VcsApplyOutcome::RefAdvanced { ref new_commit, .. } if *new_commit == commit2.commit_digest
+    ));
+
+    apply_advance(sm, AdvanceSpec {
+        log_index: 7,
+        ref_name: "refs/heads/dev",
+        expected_old: None,
+        new_commit: commit1.commit_digest.clone(),
+        proof_bundle: None,
+        allow_force: false,
+    })
+    .expect("create dev branch");
+    assert!(
+        apply_advance(sm, AdvanceSpec {
+            log_index: 8,
+            ref_name: "refs/heads/dev",
+            expected_old: Some(commit1.commit_digest.clone()),
+            new_commit: diverged.commit_digest.clone(),
+            proof_bundle: None,
+            allow_force: false,
+        })
+        .is_err()
+    );
+    apply_advance(sm, AdvanceSpec {
+        log_index: 8,
+        ref_name: "refs/heads/dev",
+        expected_old: Some(commit1.commit_digest.clone()),
+        new_commit: diverged.commit_digest.clone(),
+        proof_bundle: None,
+        allow_force: true,
+    })
+    .expect("explicit force on non-protected dev branch succeeds");
+}
+
+#[test]
+fn proof_carrying_main_enforces_bundle_cas_and_fast_forward() {
+    let (mut sm, commit1, commit2, diverged) = setup_commit_graph();
+    verify_protected_main_denials(&mut sm, &commit1, &commit2, &diverged);
+    verify_grant_revocation_and_dev_force(&mut sm, &commit1, &commit2, &diverged);
+}
+
+#[test]
+fn protected_path_requires_se_approval() {
+    let mut policy = crate::state_machine::ProtectedBranchPolicy::default();
+    policy.protected_path_prefixes.insert("cairn-policy".to_string());
+    let mut sm = crate::state_machine::VcsStateMachine::new(policy);
+
+    let err = sm
+        .apply_committed(1, 1, crate::state_machine::VcsCommand::AdvanceRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: "refs/heads/main".to_string(),
+            expected_old: None,
+            new_commit: super::digest("commit-se"),
+            proof_bundle: Some(super::valid_bundle()),
+            allow_force: false,
+            touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
+        })
+        .expect_err("missing SE approval rejected");
+    assert!(matches!(err, crate::state_machine::VcsStateError::ProtectedPathApprovalMissing { .. }));
+
+    let mut approved = super::valid_bundle();
+    approved.se_approval_digest = Some(super::digest("se-approval-1"));
+    sm.apply_committed(1, 1, crate::state_machine::VcsCommand::AdvanceRef {
+        repo: "OnixResearch/aspen".to_string(),
+        ref_name: "refs/heads/main".to_string(),
+        expected_old: None,
+        new_commit: super::digest("commit-se"),
+        proof_bundle: Some(approved),
+        allow_force: false,
+        touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
+    })
+    .expect("SE-approved merge succeeds");
+}
+
+#[test]
+fn unregistered_commit_cannot_bypass_fast_forward_and_bootstrap_ref_cannot_overwrite() {
+    let mut sm = crate::state_machine::VcsStateMachine::default();
+    let c1 = super::digest("unregistered-commit-1");
+    let c2 = super::digest("unregistered-commit-2");
+
+    apply_advance(&mut sm, AdvanceSpec {
+        log_index: 1,
+        ref_name: "refs/heads/main",
+        expected_old: None,
+        new_commit: c1.clone(),
+        proof_bundle: Some(super::valid_bundle()),
+        allow_force: false,
+    })
+    .expect("initialize main");
+
+    let err = apply_advance(&mut sm, AdvanceSpec {
+        log_index: 2,
+        ref_name: "refs/heads/main",
+        expected_old: Some(c1.clone()),
+        new_commit: c2.clone(),
+        proof_bundle: Some(super::valid_bundle()),
+        allow_force: true,
+    })
+    .expect_err("unregistered commit must not bypass fast-forward");
+    assert!(matches!(err, crate::state_machine::VcsStateError::NonFastForward { .. }));
+
+    let overwrite_err = sm
+        .apply_committed(2, 1, crate::state_machine::VcsCommand::BootstrapImportRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: "refs/heads/main".to_string(),
+            commit_digest: c2,
+            git_oid: "a".repeat(40),
+        })
+        .expect_err("BootstrapImportRef must fail closed on existing ref");
+    assert!(matches!(
+        overwrite_err,
+        crate::state_machine::VcsStateError::RefAlreadyExists { ref existing_commit, .. } if *existing_commit == c1
+    ));
+}

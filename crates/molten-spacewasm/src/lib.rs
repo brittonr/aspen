@@ -12,10 +12,12 @@ pub mod allocation;
 #[forbid(unsafe_code)]
 mod audit;
 #[forbid(unsafe_code)]
+#[path = "support/authority.rs"]
 pub mod authority;
 // Implements NASA SpaceWasm's raw-pointer `WasmStream` chunk loan contract.
 mod chunkloan;
 #[forbid(unsafe_code)]
+#[path = "support/continuation.rs"]
 pub mod continuation;
 #[forbid(unsafe_code)]
 pub mod engine {
@@ -26,17 +28,20 @@ pub mod evidence;
 #[forbid(unsafe_code)]
 pub mod fixture;
 #[forbid(unsafe_code)]
+#[path = "fixture/authority.rs"]
 mod fixtureauthority;
 #[forbid(unsafe_code)]
+#[path = "fixture/effects.rs"]
 mod fixtureeffects;
 #[forbid(unsafe_code)]
-#[path = "store_path.rs"]
+#[path = "support/fsguard.rs"]
 mod fsguard;
 #[forbid(unsafe_code)]
 pub mod guest_sdk {
     pub use crate::sdk::*;
 }
 #[forbid(unsafe_code)]
+#[path = "support/host.rs"]
 pub mod host;
 #[forbid(unsafe_code)]
 pub mod inspection {
@@ -47,8 +52,10 @@ mod migration;
 #[forbid(unsafe_code)]
 pub mod operator;
 #[forbid(unsafe_code)]
+#[path = "support/playback.rs"]
 mod playback;
 #[forbid(unsafe_code)]
+#[path = "support/preset.rs"]
 mod preset;
 // Sends `SIGKILL` to the isolated verifier process group via `extern "C" { fn kill(...) }` on drop.
 mod process;

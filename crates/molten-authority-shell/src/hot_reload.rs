@@ -17,109 +17,10 @@ pub use molten_capability_authority_core::cadence::admit_operational_effect;
 pub use molten_capability_authority_core::cadence::apply_operational_grant_swap;
 pub use molten_capability_authority_core::cadence::evaluate_operational_grant_fsm;
 
+pub use crate::hotreload::OperationalGrantWatcher;
+
 /// Maximum number of revoked target references retained by one [`OperationalGrantHub`].
 pub const MAX_HUB_REVOKED_REFS: usize = 8_192;
-
-#[derive(Debug, Clone)]
-struct GrantHubState {
-    grant_set: ActiveOperationalGrantSet,
-    policy: molten_capability_authority_core::hot_rotation::UcanHotRotationPolicy,
-    min_epoch: u64,
-    revoked_refs: std::collections::BTreeSet<String>,
-    cluster_revocation_epoch: u64,
-    watch_version: u64,
-}
-
-#[derive(Debug)]
-struct WatchShared {
-    startup_decision: StartupProductionDecision,
-    state: std::sync::RwLock<GrantHubState>,
-    changed: std::sync::Condvar,
-    wait_lock: std::sync::Mutex<u64>,
-}
-
-impl WatchShared {
-    fn read_state(&self) -> std::sync::RwLockReadGuard<'_, GrantHubState> {
-        match self.state.read() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
-    fn write_state(&self) -> std::sync::RwLockWriteGuard<'_, GrantHubState> {
-        match self.state.write() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
-    const fn startup(&self) -> &StartupProductionDecision {
-        &self.startup_decision
-    }
-}
-
-/// Zero-buffering latest-generation watcher subscribed to an [`OperationalGrantHub`].
-///
-/// Intermediate generations skipped between observations coalesce into the newest
-/// [`ActiveOperationalGrantSet`], guaranteeing bounded O(1) memory per watcher.
-// r[impl molten.authority.zero_downtime_hot_renewal]
-// r[impl molten.node_runtime.in_place_credential_reload]
-#[derive(Debug, Clone)]
-pub struct OperationalGrantWatcher {
-    shared: std::sync::Arc<WatchShared>,
-    last_seen_version: u64,
-}
-
-impl OperationalGrantWatcher {
-    #[must_use]
-    pub fn latest(&self) -> ActiveOperationalGrantSet {
-        self.shared.read_state().grant_set.clone()
-    }
-
-    #[must_use]
-    pub fn startup_decision(&self) -> &StartupProductionDecision {
-        self.shared.startup()
-    }
-
-    #[must_use]
-    pub fn has_changed(&self) -> bool {
-        self.shared.read_state().watch_version > self.last_seen_version
-    }
-
-    #[must_use]
-    pub fn observe_latest(&mut self) -> ActiveOperationalGrantSet {
-        let guard = self.shared.read_state();
-        self.last_seen_version = guard.watch_version;
-        guard.grant_set.clone()
-    }
-
-    #[must_use]
-    pub fn try_recv_latest(&mut self) -> Option<ActiveOperationalGrantSet> {
-        let guard = self.shared.read_state();
-        if guard.watch_version <= self.last_seen_version {
-            return None;
-        }
-        self.last_seen_version = guard.watch_version;
-        Some(guard.grant_set.clone())
-    }
-
-    #[must_use]
-    pub fn wait_for_change(&mut self) -> ActiveOperationalGrantSet {
-        {
-            let mut version_guard = match self.shared.wait_lock.lock() {
-                Ok(guard) => guard,
-                Err(poisoned) => poisoned.into_inner(),
-            };
-            while *version_guard <= self.last_seen_version {
-                version_guard = match self.shared.changed.wait(version_guard) {
-                    Ok(guard) => guard,
-                    Err(poisoned) => poisoned.into_inner(),
-                };
-            }
-        }
-        self.observe_latest()
-    }
-}
 
 /// Live in-place operational UCAN grant hot-reload hub decoupled from the immutable once-per-start
 /// [`StartupProductionDecision`].
@@ -127,7 +28,7 @@ impl OperationalGrantWatcher {
 // r[impl molten.node_runtime.in_place_credential_reload]
 #[derive(Debug, Clone)]
 pub struct OperationalGrantHub {
-    shared: std::sync::Arc<WatchShared>,
+    shared: std::sync::Arc<crate::hotreload::WatchShared>,
 }
 
 impl OperationalGrantHub {
@@ -165,9 +66,9 @@ impl OperationalGrantHub {
         let grant_set = ActiveOperationalGrantSet::initial(initial_grant, startup_decision.clone());
 
         Ok(Self {
-            shared: std::sync::Arc::new(WatchShared {
+            shared: std::sync::Arc::new(crate::hotreload::WatchShared {
                 startup_decision,
-                state: std::sync::RwLock::new(GrantHubState {
+                state: std::sync::RwLock::new(crate::hotreload::GrantHubState {
                     grant_set,
                     policy,
                     min_epoch,

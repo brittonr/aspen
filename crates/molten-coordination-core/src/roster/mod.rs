@@ -19,18 +19,28 @@
 use crate::prelude::*;
 mod agreement;
 mod backend;
+#[path = "value/charter.rs"]
 mod charter;
+#[path = "flow/checkpoint.rs"]
 mod checkpoint;
+#[path = "value/columns.rs"]
 mod columns;
+#[path = "value/decoding.rs"]
 mod decoding;
 mod denial;
+#[path = "value/directive.rs"]
 mod directive;
+#[path = "flow/finality.rs"]
 mod finality;
+#[path = "flow/instance.rs"]
 mod instance;
+#[path = "flow/lookup.rs"]
 mod lookup;
+#[path = "value/receipts.rs"]
 mod receipts;
 mod screening;
 mod standing;
+#[path = "flow/submission.rs"]
 mod submission;
 mod tuning;
 mod types;
