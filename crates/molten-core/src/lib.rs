@@ -167,7 +167,6 @@ mod bootpin;
 pub mod startup_binding {
     pub use super::bootpin::*;
 }
-#[path = "store_path.rs"]
 mod nixpath;
 pub mod store_path {
     pub use super::nixpath::*;

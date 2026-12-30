@@ -37,24 +37,17 @@ fn test_envelope(id: &crate::identity::SecretId, version: u64, seed: u8) -> crat
     .expect("seal envelope")
 }
 
-#[test]
-fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
-    let policy = ThresholdCustodyPolicy::two_of_four(["alice", "bob", "carol", "dave"]).expect("2-of-4 policy");
-    let mut replica_a = VaultStateMachine::new(policy.clone()).expect("replica a");
-    let mut replica_b = VaultStateMachine::new(policy).expect("replica b");
-
-    let id = crate::identity::SecretId::parse("shared/postgres/password").expect("secret id");
-    let env = test_envelope(&id, 1, 0x11);
+fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Vec<(u64, u64, VaultLogCommand)> {
+    let env = test_envelope(id, 1, 0x11);
     let commit_hex = crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(
         test_kek(0x42).as_bytes(),
     ));
-
-    let commands = alloc::vec![
+    alloc::vec![
         (1, 1, VaultLogCommand::RegisterCustodianShare {
             custodian_id: alloc::string::String::from("alice"),
             share_index: 1,
             kek_epoch: 1,
-            commitment_blake3: commit_hex.clone(),
+            commitment_blake3: commit_hex,
             actor: alloc::string::String::from("ops"),
             now_ms: 1_000,
         }),
@@ -72,9 +65,38 @@ fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
             reason: alloc::string::String::from("decommissioned"),
             now_ms: 3_000,
         }),
-    ];
+    ]
+}
 
-    for (idx, term, cmd) in commands {
+fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut VaultStateMachine) {
+    let before = replica.clone();
+    let stale_cmd = VaultLogCommand::RevokePrincipal {
+        principal: alloc::string::String::from("uid:2000"),
+        grant_id: None,
+        actor: alloc::string::String::from("ops"),
+        reason: alloc::string::String::from("stale term"),
+        now_ms: 4_000,
+    };
+    let dup_cmd = VaultLogCommand::RevokePrincipal {
+        principal: alloc::string::String::from("uid:2000"),
+        grant_id: None,
+        actor: alloc::string::String::from("ops"),
+        reason: alloc::string::String::from("dup index"),
+        now_ms: 4_000,
+    };
+    assert!(replica.apply_committed(4, 1, stale_cmd).is_err());
+    assert!(replica.apply_committed(3, 2, dup_cmd).is_err());
+    assert_eq!(replica, &before);
+}
+
+#[test]
+fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
+    let policy = ThresholdCustodyPolicy::two_of_four(["alice", "bob", "carol", "dave"]).expect("2-of-4 policy");
+    let mut replica_a = VaultStateMachine::new(policy.clone()).expect("replica a");
+    let mut replica_b = VaultStateMachine::new(policy).expect("replica b");
+
+    let id = crate::identity::SecretId::parse("shared/postgres/password").expect("secret id");
+    for (idx, term, cmd) in sample_convergence_commands(&id) {
         let out_a = replica_a.apply_committed(idx, term, cmd.clone()).expect("apply a");
         let out_b = replica_b.apply_committed(idx, term, cmd).expect("apply b");
         assert_eq!(out_a, out_b);
@@ -82,36 +104,10 @@ fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
 
     assert_eq!(replica_a, replica_b);
     assert_eq!(replica_a.canonical_digest_hex(), replica_b.canonical_digest_hex());
-    assert_eq!(replica_a.last_applied_index(), 3);
-    assert_eq!(replica_a.last_applied_term(), 2);
+    assert_eq!((replica_a.last_applied_index(), replica_a.last_applied_term()), (3, 2));
 
-    // Stale term and duplicate log index fail closed without mutating state.
-    let before = replica_a.clone();
-    assert!(
-        replica_a
-            .apply_committed(4, 1, VaultLogCommand::RevokePrincipal {
-                principal: alloc::string::String::from("uid:2000"),
-                grant_id: None,
-                actor: alloc::string::String::from("ops"),
-                reason: alloc::string::String::from("stale term"),
-                now_ms: 4_000,
-            })
-            .is_err()
-    );
-    assert!(
-        replica_a
-            .apply_committed(3, 2, VaultLogCommand::RevokePrincipal {
-                principal: alloc::string::String::from("uid:2000"),
-                grant_id: None,
-                actor: alloc::string::String::from("ops"),
-                reason: alloc::string::String::from("dup index"),
-                now_ms: 4_000,
-            })
-            .is_err()
-    );
-    assert_eq!(replica_a, before);
+    assert_stale_and_duplicate_commands_fail_closed(&mut replica_a);
 
-    // Snapshot roundtrip succeeds; tampered digest fails closed.
     let snap = replica_a.snapshot();
     let restored = VaultStateMachine::restore(snap.clone()).expect("restore valid snapshot");
     assert_eq!(restored, replica_a);

@@ -63,6 +63,73 @@ pub(super) fn build_provenance_cell(
     summarize_entries(super::MatrixCellState::Stale, &combined, stale_reasons)
 }
 
+#[derive(Default)]
+struct PromotionSummary {
+    refs: alloc::collections::BTreeSet<alloc::string::String>,
+    hosts: alloc::collections::BTreeSet<alloc::string::String>,
+    non_claims: alloc::collections::BTreeSet<alloc::string::String>,
+    stale_reasons: alloc::collections::BTreeSet<alloc::string::String>,
+    has_any_recorded: bool,
+    has_any_stale: bool,
+    has_live_verified: bool,
+    has_live_not_applicable: bool,
+    has_unit_or_cassette_verified: bool,
+}
+
+impl PromotionSummary {
+    fn fold_column(mut self, cell: &super::MatrixCell, is_live: bool) -> Self {
+        if cell.state != super::MatrixCellState::NotRecorded {
+            self.has_any_recorded = true;
+        }
+        if cell.state == super::MatrixCellState::Stale {
+            self.has_any_stale = true;
+            self.stale_reasons.extend(cell.stale_reasons.iter().cloned());
+        }
+        if is_live {
+            if cell.state == super::MatrixCellState::Verified {
+                self.has_live_verified = true;
+            } else if cell.state == super::MatrixCellState::NotApplicable {
+                self.has_live_not_applicable = true;
+            }
+            self.refs.extend(cell.receipt_blake3_refs.iter().cloned());
+            self.hosts.extend(cell.hosts.iter().cloned());
+            self.non_claims.extend(cell.non_claims.iter().cloned());
+        } else if cell.state == super::MatrixCellState::Verified {
+            self.has_unit_or_cassette_verified = true;
+        }
+        self
+    }
+
+    fn into_cell(mut self) -> super::MatrixCell {
+        let state = match (
+            self.has_any_recorded,
+            self.has_any_stale,
+            self.has_live_verified,
+            self.has_live_not_applicable,
+            self.has_unit_or_cassette_verified,
+        ) {
+            (false, _, _, _, _) => super::MatrixCellState::NotRecorded,
+            (true, true, _, _, _) => super::MatrixCellState::Stale,
+            (true, false, true, _, _) => super::MatrixCellState::Verified,
+            (true, false, false, true, false) => super::MatrixCellState::NotApplicable,
+            (true, false, false, _, true) => {
+                self.non_claims.insert(alloc::string::String::from(
+                    "unit/cassette provenance cannot substitute for VM/physical/cross-host promotion",
+                ));
+                super::MatrixCellState::NotRecorded
+            }
+            (true, false, false, false, false) => super::MatrixCellState::NotRecorded,
+        };
+        super::MatrixCell {
+            state,
+            receipt_blake3_refs: self.refs.into_iter().collect(),
+            hosts: self.hosts.into_iter().collect(),
+            non_claims: self.non_claims.into_iter().collect(),
+            stale_reasons: self.stale_reasons.into_iter().collect(),
+        }
+    }
+}
+
 pub(super) fn build_world_promotion_cell(
     cells: &alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell>,
 ) -> super::MatrixCell {
@@ -79,77 +146,13 @@ pub(super) fn build_world_promotion_cell(
         super::MatrixColumn::CrossHostLive,
     ];
 
-    let mut refs = alloc::collections::BTreeSet::new();
-    let mut hosts = alloc::collections::BTreeSet::new();
-    let mut non_claims = alloc::collections::BTreeSet::new();
-    let mut stale_reasons = alloc::collections::BTreeSet::new();
-
-    let mut has_any_recorded = false;
-    let mut has_any_stale = false;
-    let mut has_live_verified = false;
-    let mut has_live_not_applicable = false;
-    let mut has_unit_or_cassette_verified = false;
-
+    let mut summary = PromotionSummary::default();
     for col in all_provenance {
-        let Some(cell) = cells.get(&col) else {
-            continue;
-        };
-        if cell.state != super::MatrixCellState::NotRecorded {
-            has_any_recorded = true;
-        }
-        if cell.state == super::MatrixCellState::Stale {
-            has_any_stale = true;
-            for reason in &cell.stale_reasons {
-                stale_reasons.insert(reason.clone());
-            }
-        }
-        if live_columns.contains(&col) {
-            if cell.state == super::MatrixCellState::Verified {
-                has_live_verified = true;
-            } else if cell.state == super::MatrixCellState::NotApplicable {
-                has_live_not_applicable = true;
-            }
-            for receipt_ref in &cell.receipt_blake3_refs {
-                refs.insert(receipt_ref.clone());
-            }
-            for host_name in &cell.hosts {
-                hosts.insert(host_name.clone());
-            }
-            for non_claim in &cell.non_claims {
-                non_claims.insert(non_claim.clone());
-            }
-        } else if cell.state == super::MatrixCellState::Verified {
-            has_unit_or_cassette_verified = true;
+        if let Some(cell) = cells.get(&col) {
+            summary = summary.fold_column(cell, live_columns.contains(&col));
         }
     }
-
-    let state = match (
-        has_any_recorded,
-        has_any_stale,
-        has_live_verified,
-        has_live_not_applicable,
-        has_unit_or_cassette_verified,
-    ) {
-        (false, _, _, _, _) => super::MatrixCellState::NotRecorded,
-        (true, true, _, _, _) => super::MatrixCellState::Stale,
-        (true, false, true, _, _) => super::MatrixCellState::Verified,
-        (true, false, false, true, false) => super::MatrixCellState::NotApplicable,
-        (true, false, false, _, true) => {
-            non_claims.insert(alloc::string::String::from(
-                "unit/cassette provenance cannot substitute for VM/physical/cross-host promotion",
-            ));
-            super::MatrixCellState::NotRecorded
-        }
-        (true, false, false, false, false) => super::MatrixCellState::NotRecorded,
-    };
-
-    super::MatrixCell {
-        state,
-        receipt_blake3_refs: refs.into_iter().collect(),
-        hosts: hosts.into_iter().collect(),
-        non_claims: non_claims.into_iter().collect(),
-        stale_reasons: stale_reasons.into_iter().collect(),
-    }
+    summary.into_cell()
 }
 
 fn summarize_entries(

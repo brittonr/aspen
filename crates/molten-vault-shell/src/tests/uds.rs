@@ -2,15 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use base64::Engine;
 
-#[tokio::test]
-async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_safety() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let state_dir = dir.path().join("state");
-    let kek = molten_vault_core::ClusterKek::from_bytes([0x5a; 32]);
-    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("open store"));
-    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
-
-    // Seed a secret authorized for machine="aspen1" unit="aspen-agent.service".
+fn seed_unix_test_secret(store: &crate::VaultStore) {
     let id = molten_vault_core::SecretId::parse("shared/unix/peercred-secret").expect("secret id");
     let env = store.seal_for_put(&id, 1, b"KERNEL_VERIFIED_SECRET", 1_000).expect("seal");
     let acl = molten_vault_core::SecretAcl {
@@ -28,12 +20,15 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
             now_ms: 1_000,
         })
         .expect("put secret");
+}
 
-    // 1. Symlink parent directory must be rejected fail-closed.
-    let real_parent = dir.path().join("real-parent");
-    std::fs::create_dir(&real_parent).expect("mkdir real parent");
-    let link_parent = dir.path().join("link-parent");
-    std::os::unix::fs::symlink(&real_parent, &link_parent).expect("symlink parent");
+async fn assert_symlink_and_denied_uid_fail_closed(
+    dir: &std::path::Path,
+    real_parent: &std::path::Path,
+    service: &crate::VaultAuthorityService,
+) {
+    let link_parent = dir.join("link-parent");
+    std::os::unix::fs::symlink(real_parent, &link_parent).expect("symlink parent");
     assert!(
         crate::VaultUnixServer::bind(
             link_parent.join("vault.sock"),
@@ -44,7 +39,6 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
         .is_err()
     );
 
-    // 2. Deny-all allowlist rejects our real kernel UID fail-closed with 403.
     let sock_denied = real_parent.join("vault-denied.sock");
     let denied_server = crate::VaultUnixServer::bind(
         sock_denied.clone(),
@@ -72,59 +66,11 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     assert_eq!(denied_reply.body["error"]["code"], "vault_peercred_unauthorized");
     assert!(denied_reply.body.get("plaintext_b64").is_none());
     denied_server.shutdown().await;
+}
 
-    // 3. Determine our real kernel UID via a real AF_UNIX socketpair and enroll it as "aspen1".
-    let (pair_a, _pair_b) = tokio::net::UnixStream::pair().expect("unix socketpair");
-    let our_uid = pair_a.peer_cred().expect("peer_cred").uid();
-    let mut allowlist = crate::PeerCredentialPolicy::new();
-    allowlist.allow_uid(our_uid, "aspen1").expect("allow current uid");
-
-    let sock_allowed = real_parent.join("vault-allowed.sock");
-    let allowed_server = crate::VaultUnixServer::bind(sock_allowed.clone(), std::sync::Arc::new(allowlist), service)
-        .await
-        .expect("bind allowed unix server");
-
-    // Authorized UID fetches secret cleanly.
-    let ok_reply = crate::send_unix_http_request(
-        &sock_allowed,
-        hyper::Method::POST,
-        "/v1/secrets/fetch",
-        Some(&serde_json::json!({
-            "id": "shared/unix/peercred-secret",
-            "unit": "aspen-agent.service"
-        })),
-    )
-    .await
-    .expect("unix allowed fetch");
-    assert_eq!(ok_reply.status, 200);
-    assert_eq!(super::decode_b64(&ok_reply.body, "plaintext_b64"), b"KERNEL_VERIFIED_SECRET");
-
-    // Attempting to spoof another machine fails closed against SO_PEERCRED identity.
-    let spoof_reply = crate::send_unix_http_request(
-        &sock_allowed,
-        hyper::Method::POST,
-        "/v1/secrets/fetch",
-        Some(&serde_json::json!({
-            "id": "shared/unix/peercred-secret",
-            "unit": "aspen-agent.service",
-            "machine": "aspen2"
-        })),
-    )
-    .await
-    .expect("unix spoof fetch");
-    assert_eq!(spoof_reply.status, 403);
-    assert_eq!(spoof_reply.body["error"]["code"], "secret_machine_spoof");
-
-    // Health endpoint is allowed for authenticated Unix peer.
-    let health_reply = crate::send_unix_http_request(&sock_allowed, hyper::Method::GET, "/v1/secrets/health", None)
-        .await
-        .expect("unix health");
-    assert_eq!(health_reply.status, 200);
-
-    // Admin routes (/put, /restore-machine, /list, /audit) MUST fail closed with 403 even for an
-    // allowlisted Unix fetch peer (no privilege escalation over AF_UNIX!).
+async fn assert_unix_admin_routes_forbidden(sock_allowed: &std::path::Path) {
     let put_denied = crate::send_unix_http_request(
-        &sock_allowed,
+        sock_allowed,
         hyper::Method::POST,
         "/v1/secrets/put",
         Some(&serde_json::json!({
@@ -140,25 +86,88 @@ async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_sa
     )
     .await
     .expect("unix put denied");
-    assert_eq!(put_denied.status, 403);
-    assert_eq!(put_denied.body["error"]["code"], "vault_unix_route_forbidden");
+    assert_eq!(
+        (put_denied.status, put_denied.body["error"]["code"].as_str()),
+        (403, Some("vault_unix_route_forbidden"))
+    );
 
     let restore_denied = crate::send_unix_http_request(
-        &sock_allowed,
+        sock_allowed,
         hyper::Method::POST,
         "/v1/secrets/restore-machine",
         Some(&serde_json::json!({ "machine": "aspen2" })),
     )
     .await
     .expect("unix restore denied");
-    assert_eq!(restore_denied.status, 403);
-    assert_eq!(restore_denied.body["error"]["code"], "vault_unix_route_forbidden");
+    assert_eq!(
+        (restore_denied.status, restore_denied.body["error"]["code"].as_str()),
+        (403, Some("vault_unix_route_forbidden"))
+    );
 
-    let list_denied = crate::send_unix_http_request(&sock_allowed, hyper::Method::GET, "/v1/secrets/list", None)
+    let list_denied = crate::send_unix_http_request(sock_allowed, hyper::Method::GET, "/v1/secrets/list", None)
         .await
         .expect("unix list denied");
-    assert_eq!(list_denied.status, 403);
-    assert_eq!(list_denied.body["error"]["code"], "vault_unix_route_forbidden");
+    assert_eq!(
+        (list_denied.status, list_denied.body["error"]["code"].as_str()),
+        (403, Some("vault_unix_route_forbidden"))
+    );
+}
 
+#[tokio::test]
+async fn unix_socket_so_peercred_enforces_uid_allowlist_mode_0660_and_symlink_safety() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let state_dir = dir.path().join("state");
+    let kek = molten_vault_core::ClusterKek::from_bytes([0x5a; 32]);
+    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("open store"));
+    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+    seed_unix_test_secret(&store);
+
+    let real_parent = dir.path().join("real-parent");
+    std::fs::create_dir(&real_parent).expect("mkdir real parent");
+    assert_symlink_and_denied_uid_fail_closed(dir.path(), &real_parent, &service).await;
+
+    let (pair_a, _pair_b) = tokio::net::UnixStream::pair().expect("unix socketpair");
+    let our_uid = pair_a.peer_cred().expect("peer_cred").uid();
+    let mut allowlist = crate::PeerCredentialPolicy::new();
+    allowlist.allow_uid(our_uid, "aspen1").expect("allow current uid");
+
+    let sock_allowed = real_parent.join("vault-allowed.sock");
+    let allowed_server = crate::VaultUnixServer::bind(sock_allowed.clone(), std::sync::Arc::new(allowlist), service)
+        .await
+        .expect("bind allowed unix server");
+
+    let ok_reply = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/fetch",
+        Some(&serde_json::json!({ "id": "shared/unix/peercred-secret", "unit": "aspen-agent.service" })),
+    )
+    .await
+    .expect("unix allowed fetch");
+    assert_eq!(ok_reply.status, 200);
+    assert_eq!(super::decode_b64(&ok_reply.body, "plaintext_b64"), b"KERNEL_VERIFIED_SECRET");
+
+    let spoof_reply = crate::send_unix_http_request(
+        &sock_allowed,
+        hyper::Method::POST,
+        "/v1/secrets/fetch",
+        Some(&serde_json::json!({
+            "id": "shared/unix/peercred-secret",
+            "unit": "aspen-agent.service",
+            "machine": "aspen2"
+        })),
+    )
+    .await
+    .expect("unix spoof fetch");
+    assert_eq!(
+        (spoof_reply.status, spoof_reply.body["error"]["code"].as_str()),
+        (403, Some("secret_machine_spoof"))
+    );
+
+    let health_reply = crate::send_unix_http_request(&sock_allowed, hyper::Method::GET, "/v1/secrets/health", None)
+        .await
+        .expect("unix health");
+    assert_eq!(health_reply.status, 200);
+    assert_unix_admin_routes_forbidden(&sock_allowed).await;
     allowed_server.shutdown().await;
 }

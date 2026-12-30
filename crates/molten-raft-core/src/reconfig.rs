@@ -14,15 +14,15 @@
 mod checks;
 #[path = "reconfig/error.rs"]
 mod fault;
-#[path = "reconfig/log_ops.rs"]
-mod log_ops;
-#[path = "reconfig/state.rs"]
+#[path = "reconfig/replay/logops.rs"]
+mod logops;
+#[path = "reconfig/state/mod.rs"]
 mod machine;
 #[path = "reconfig/plan.rs"]
 mod plan;
-#[path = "reconfig/rebuild.rs"]
+#[path = "reconfig/replay/rebuild.rs"]
 mod rebuild;
-#[path = "reconfig/reconstruct.rs"]
+#[path = "reconfig/replay/reconstruct.rs"]
 mod replay;
 #[path = "reconfig/rounds.rs"]
 mod rounds;

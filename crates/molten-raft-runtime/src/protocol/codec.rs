@@ -81,6 +81,62 @@ pub fn encode_frame(
     Ok(out)
 }
 
+fn decode_frame_trailer(
+    trailer: &[u8],
+    snapshot_byte_len: Option<usize>,
+    genesis_meta: Option<super::types::WireGenesisSeedMeta>,
+) -> Result<(Option<Vec<u8>>, Option<super::credential::GenesisSeedPayload>), crate::member::RuntimeError> {
+    let mut offset = 0_usize;
+    let snapshot_bytes = if let Some(len) = snapshot_byte_len {
+        if len > super::credential::MAX_SNAPSHOT_BYTES {
+            return Err(crate::member::RuntimeError::Codec(
+                "InstallSnapshot bytes exceed MAX_SNAPSHOT_BYTES".to_owned(),
+            ));
+        }
+        let end = offset
+            .checked_add(len)
+            .ok_or_else(|| crate::member::RuntimeError::Codec("snapshot length overflow".to_owned()))?;
+        let slice = trailer
+            .get(offset..end)
+            .ok_or_else(|| crate::member::RuntimeError::Codec("truncated snapshot trailer".to_owned()))?;
+        offset = end;
+        Some(slice.to_vec())
+    } else {
+        None
+    };
+
+    let genesis_seed = if let Some(meta) = genesis_meta {
+        if meta.byte_len > super::credential::MAX_SNAPSHOT_BYTES {
+            return Err(crate::member::RuntimeError::Codec("genesis seed bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
+        }
+        let end = offset
+            .checked_add(meta.byte_len)
+            .ok_or_else(|| crate::member::RuntimeError::Codec("genesis seed length overflow".to_owned()))?;
+        let slice = trailer
+            .get(offset..end)
+            .ok_or_else(|| crate::member::RuntimeError::Codec("truncated genesis seed trailer".to_owned()))?;
+        offset = end;
+        if crate::naming::content_ref_bytes(slice) != meta.application_state_ref {
+            return Err(crate::member::RuntimeError::Codec(
+                "genesis seed bytes do not match application_state_ref".to_owned(),
+            ));
+        }
+        Some(super::credential::GenesisSeedPayload {
+            snapshot_index: meta.snapshot_index,
+            snapshot_term: meta.snapshot_term,
+            application_state_ref: meta.application_state_ref,
+            bytes: slice.to_vec(),
+        })
+    } else {
+        None
+    };
+
+    if offset != trailer.len() {
+        return Err(crate::member::RuntimeError::Codec("frame trailer has trailing bytes".to_owned()));
+    }
+    Ok((snapshot_bytes, genesis_seed))
+}
+
 /// Authenticate and decode a [`super::credential::RuntimeFrame`], verifying every attached
 /// command/snapshot payload against its BLAKE3 content reference.
 pub fn decode_frame(
@@ -119,55 +175,7 @@ pub fn decode_frame(
         }
     }
 
-    let mut offset = 0_usize;
-    let snapshot_bytes = if let Some(len) = body.snapshot_byte_len {
-        if len > super::credential::MAX_SNAPSHOT_BYTES {
-            return Err(crate::member::RuntimeError::Codec(
-                "InstallSnapshot bytes exceed MAX_SNAPSHOT_BYTES".to_owned(),
-            ));
-        }
-        let end = offset
-            .checked_add(len)
-            .ok_or_else(|| crate::member::RuntimeError::Codec("snapshot length overflow".to_owned()))?;
-        let slice = trailer
-            .get(offset..end)
-            .ok_or_else(|| crate::member::RuntimeError::Codec("truncated snapshot trailer".to_owned()))?;
-        offset = end;
-        Some(slice.to_vec())
-    } else {
-        None
-    };
-
-    let genesis_seed = if let Some(meta) = body.genesis_seed {
-        if meta.byte_len > super::credential::MAX_SNAPSHOT_BYTES {
-            return Err(crate::member::RuntimeError::Codec("genesis seed bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
-        }
-        let end = offset
-            .checked_add(meta.byte_len)
-            .ok_or_else(|| crate::member::RuntimeError::Codec("genesis seed length overflow".to_owned()))?;
-        let slice = trailer
-            .get(offset..end)
-            .ok_or_else(|| crate::member::RuntimeError::Codec("truncated genesis seed trailer".to_owned()))?;
-        offset = end;
-        if crate::naming::content_ref_bytes(slice) != meta.application_state_ref {
-            return Err(crate::member::RuntimeError::Codec(
-                "genesis seed bytes do not match application_state_ref".to_owned(),
-            ));
-        }
-        Some(super::credential::GenesisSeedPayload {
-            snapshot_index: meta.snapshot_index,
-            snapshot_term: meta.snapshot_term,
-            application_state_ref: meta.application_state_ref,
-            bytes: slice.to_vec(),
-        })
-    } else {
-        None
-    };
-
-    if offset != trailer.len() {
-        return Err(crate::member::RuntimeError::Codec("frame trailer has trailing bytes".to_owned()));
-    }
-
+    let (snapshot_bytes, genesis_seed) = decode_frame_trailer(trailer, body.snapshot_byte_len, body.genesis_seed)?;
     let envelope = molten_raft_core::model::ReplicaMessageEnvelope {
         group_binding_ref: body.group_binding_ref,
         service_generation: body.service_generation,

@@ -43,6 +43,57 @@ fn premature_reconfiguration_before_current_term_commit_denies_fail_closed() {
     );
 }
 
+fn assert_scale_four_to_five_and_back_to_three(leader: ReplicaState, followers: Vec<ReplicaState>) {
+    // 3. AddLearner(node-e) -> catch up -> PromoteVoter(node-e) -> 4 -> 5 voters (quorum 3), epoch 5.
+    let (leader, mut followers) = propose_and_commit_config(
+        leader,
+        followers,
+        "req-add-e",
+        "cfg-4-add-e",
+        crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
+    );
+    let learner_e = dynamic_node(NODE_E, leader.dynamic_membership.as_ref().expect("dyn").active_config().clone());
+    followers.push(learner_e);
+    let catchup_e = apply_replica_event(&leader, ReplicaEvent::HeartbeatTimeout).expect("catchup e");
+    let (leader, followers) = replicate_dynamic_step(&catchup_e, followers);
+    let (leader, followers) = propose_and_commit_config(
+        leader,
+        followers,
+        "req-promote-e",
+        "cfg-5-promote-e",
+        crate::reconfig::ConfigChange::PromoteVoter(NODE_E.into()),
+    );
+    assert_eq!(leader.membership.voters.len(), 5);
+    assert_eq!(leader.membership.config_epoch, 5);
+    assert_eq!(leader.membership.membership_ref, test_ref("cfg-5-promote-e"));
+
+    // 4. RemoveVoter(node-e) -> 5 -> 4 voters (distinct config_ref, epoch 6).
+    let (leader, followers) = propose_and_commit_config(
+        leader,
+        followers,
+        "req-remove-e",
+        "cfg-6-remove-e",
+        crate::reconfig::ConfigChange::RemoveVoter(NODE_E.into()),
+    );
+    assert_eq!(leader.membership.voters.len(), 4);
+    assert_eq!(leader.membership.config_epoch, 6);
+    assert_eq!(leader.membership.membership_ref, test_ref("cfg-6-remove-e"));
+
+    // 5. RemoveVoter(node-d) -> 4 -> 3 voters (distinct config_ref, epoch 7).
+    let (leader, _followers) = propose_and_commit_config(
+        leader,
+        followers,
+        "req-remove-d",
+        "cfg-7-remove-d",
+        crate::reconfig::ConfigChange::RemoveVoter(NODE_D.into()),
+    );
+    assert_eq!(leader.membership.voters.len(), 3);
+    assert_eq!(leader.membership.config_epoch, 7);
+    assert_eq!(leader.membership.membership_ref, test_ref("cfg-7-remove-d"));
+    assert_ne!(test_ref("cfg-6-remove-e"), test_ref("cfg-7-remove-d"));
+    assert!(leader.dynamic_membership.as_ref().expect("dyn").quorum_intersects_committed());
+}
+
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invariants() {
@@ -99,54 +150,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
     assert_eq!(leader.membership.config_epoch, 3);
     assert_eq!(leader.membership.membership_ref, test_ref("cfg-3-promote-d"));
 
-    // 3. AddLearner(node-e) -> catch up -> PromoteVoter(node-e) -> 4 -> 5 voters (quorum 3), epoch 5.
-    let (leader, mut followers) = propose_and_commit_config(
-        leader,
-        followers,
-        "req-add-e",
-        "cfg-4-add-e",
-        crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
-    );
-    let learner_e = dynamic_node(NODE_E, leader.dynamic_membership.as_ref().expect("dyn").active_config().clone());
-    followers.push(learner_e);
-    let catchup_e = apply_replica_event(&leader, ReplicaEvent::HeartbeatTimeout).expect("catchup e");
-    let (leader, followers) = replicate_dynamic_step(&catchup_e, followers);
-    let (leader, followers) = propose_and_commit_config(
-        leader,
-        followers,
-        "req-promote-e",
-        "cfg-5-promote-e",
-        crate::reconfig::ConfigChange::PromoteVoter(NODE_E.into()),
-    );
-    assert_eq!(leader.membership.voters.len(), 5);
-    assert_eq!(leader.membership.config_epoch, 5);
-    assert_eq!(leader.membership.membership_ref, test_ref("cfg-5-promote-e"));
-
-    // 4. RemoveVoter(node-e) -> 5 -> 4 voters (distinct config_ref, epoch 6).
-    let (leader, followers) = propose_and_commit_config(
-        leader,
-        followers,
-        "req-remove-e",
-        "cfg-6-remove-e",
-        crate::reconfig::ConfigChange::RemoveVoter(NODE_E.into()),
-    );
-    assert_eq!(leader.membership.voters.len(), 4);
-    assert_eq!(leader.membership.config_epoch, 6);
-    assert_eq!(leader.membership.membership_ref, test_ref("cfg-6-remove-e"));
-
-    // 5. RemoveVoter(node-d) -> 4 -> 3 voters (distinct config_ref, epoch 7).
-    let (leader, _followers) = propose_and_commit_config(
-        leader,
-        followers,
-        "req-remove-d",
-        "cfg-7-remove-d",
-        crate::reconfig::ConfigChange::RemoveVoter(NODE_D.into()),
-    );
-    assert_eq!(leader.membership.voters.len(), 3);
-    assert_eq!(leader.membership.config_epoch, 7);
-    assert_eq!(leader.membership.membership_ref, test_ref("cfg-7-remove-d"));
-    assert_ne!(test_ref("cfg-6-remove-e"), test_ref("cfg-7-remove-d"));
-    assert!(leader.dynamic_membership.as_ref().expect("dyn").quorum_intersects_committed());
+    assert_scale_four_to_five_and_back_to_three(leader, followers);
 }
 
 // r[verify molten.consensus.dynamic_membership_and_multiraft]

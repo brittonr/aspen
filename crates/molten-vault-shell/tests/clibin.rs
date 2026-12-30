@@ -47,8 +47,8 @@ fn aspen_vault_split_kek_and_serve_help_expose_threshold_and_uki_flags() -> core
 }
 
 const NARROW_WAIST_STORE_FILES: [&str; 3] = [
-    "crates/molten-vault-core/src/store_path.rs",
-    "crates/molten-core/src/store_path.rs",
+    "crates/molten-vault-core/src/fsguard.rs",
+    "crates/molten-core/src/nixpath.rs",
     "crates/molten-spacewasm/src/store_path.rs",
 ];
 

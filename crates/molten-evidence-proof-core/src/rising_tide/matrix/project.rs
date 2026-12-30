@@ -52,26 +52,23 @@ struct FleetInput<'a> {
     trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
 }
 
-fn project_fleet_capability_matrix_with_slot_limit(
-    input: &FleetInput<'_>,
+type MatrixSlotMap<'a> = alloc::collections::BTreeMap<
+    (&'static str, crate::rising_tide::RisingTideProvenanceClass, alloc::string::String),
+    (alloc::string::String, &'a crate::rising_tide::RisingTideReceipt),
+>;
+
+fn collect_latest_matrix_slots<'a>(
+    receipts: &'a [crate::rising_tide::RisingTideReceipt],
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
     max_slots: usize,
-) -> super::FleetCapabilityMatrix {
-    let FleetInput {
-        receipts,
-        expected_repo_revs,
-        expected_host_gens,
-        now_unix_secs,
-        trusted_pubkeys,
-    } = *input;
+) -> (
+    MatrixSlotMap<'a>,
+    alloc::vec::Vec<crate::rising_tide::RejectedReceipt>,
+    alloc::vec::Vec<alloc::string::String>,
+) {
     let mut rejected_receipts = alloc::vec::Vec::with_capacity(receipts.len());
     let mut unmapped_receipt_blake3s = alloc::vec::Vec::with_capacity(receipts.len());
-
-    // Keep latest valid receipt per (repo, provenance_class, host) ordered by
-    // (recorded_at_unix_secs, fabric_logical_tick, receipt_blake3).
-    let mut latest_by_slot: alloc::collections::BTreeMap<
-        (&str, crate::rising_tide::RisingTideProvenanceClass, alloc::string::String),
-        (alloc::string::String, &crate::rising_tide::RisingTideReceipt),
-    > = alloc::collections::BTreeMap::new();
+    let mut latest_by_slot: MatrixSlotMap<'a> = alloc::collections::BTreeMap::new();
 
     for receipt in receipts {
         let receipt_id = receipt.receipt_blake3();
@@ -113,8 +110,23 @@ fn project_fleet_capability_matrix_with_slot_limit(
             });
         }
     }
-
     unmapped_receipt_blake3s.sort();
+    (latest_by_slot, rejected_receipts, unmapped_receipt_blake3s)
+}
+
+fn project_fleet_capability_matrix_with_slot_limit(
+    input: &FleetInput<'_>,
+    max_slots: usize,
+) -> super::FleetCapabilityMatrix {
+    let FleetInput {
+        receipts,
+        expected_repo_revs,
+        expected_host_gens,
+        now_unix_secs,
+        trusted_pubkeys,
+    } = *input;
+    let (latest_by_slot, rejected_receipts, unmapped_receipt_blake3s) =
+        collect_latest_matrix_slots(receipts, trusted_pubkeys, max_slots);
 
     let mut rows = alloc::vec::Vec::with_capacity(crate::rising_tide::RISING_TIDE_REPOS.len());
     for repo in crate::rising_tide::RISING_TIDE_REPOS {

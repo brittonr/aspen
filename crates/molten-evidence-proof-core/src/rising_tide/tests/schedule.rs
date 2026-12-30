@@ -1,8 +1,7 @@
 use super::*;
 
-#[test]
-fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
-    let schedules = alloc::vec![
+fn sample_schedules() -> alloc::vec::Vec<RisingTideSchedule> {
+    alloc::vec![
         RisingTideSchedule {
             schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),
             schedule_id: alloc::string::String::from("chaos-vm-hourly"),
@@ -39,9 +38,13 @@ fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
             last_claimed_by: None,
             last_receipt_blake3: None,
         },
-    ];
+    ]
+}
 
-    // Non-KVM macOS/aarch64 host honestly skips KVM schedule and only claims non-KVM due work.
+#[test]
+fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
+    let schedules = sample_schedules();
+
     let mac_host = HostCapabilityProfile {
         host: alloc::string::String::from("britton-mac-pro"),
         arch: alloc::string::String::from("aarch64-darwin"),
@@ -51,15 +54,17 @@ fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
         generation_blake3: None,
     };
     let mac_eval = evaluate_due_schedules(&schedules, &mac_host, 1200);
-    assert_eq!(mac_eval.due.len(), 1);
-    assert_eq!(mac_eval.due[0].schedule_id, "cross-host-live");
+    assert_eq!((mac_eval.due.len(), mac_eval.due[0].schedule_id.as_str()), (1, "cross-host-live"));
     assert_eq!(mac_eval.skipped.len(), 2);
-    assert_eq!(mac_eval.skipped[0].schedule_id, "chaos-vm-hourly");
-    assert_eq!(mac_eval.skipped[0].reason, ScheduleSkipReason::VerifyKvmDisabled);
-    assert_eq!(mac_eval.skipped[1].schedule_id, "future-check");
-    assert_eq!(mac_eval.skipped[1].reason, ScheduleSkipReason::NotYetDue);
+    assert_eq!(
+        (mac_eval.skipped[0].schedule_id.as_str(), mac_eval.skipped[0].reason),
+        ("chaos-vm-hourly", ScheduleSkipReason::VerifyKvmDisabled)
+    );
+    assert_eq!(
+        (mac_eval.skipped[1].schedule_id.as_str(), mac_eval.skipped[1].reason),
+        ("future-check", ScheduleSkipReason::NotYetDue)
+    );
 
-    // KVM-enabled x86_64 host without /dev/kvm skips KVM honestly with DevKvmAbsent.
     let no_dev_kvm = HostCapabilityProfile {
         host: alloc::string::String::from("aspen-no-dev"),
         arch: alloc::string::String::from("x86_64-linux"),
@@ -76,7 +81,6 @@ fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
             .any(|s| s.schedule_id == "chaos-vm-hourly" && s.reason == ScheduleSkipReason::DevKvmAbsent)
     );
 
-    // Full KVM x86_64 host gets both due schedules and bumps generation_fence on claim.
     let kvm_host = HostCapabilityProfile {
         host: alloc::string::String::from("britton-desktop"),
         arch: alloc::string::String::from("x86_64-linux"),
@@ -88,11 +92,8 @@ fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
     let kvm_eval = evaluate_due_schedules(&schedules, &kvm_host, 1200);
     assert_eq!(kvm_eval.due.len(), 2);
     let claimed = claim_schedule_window(&kvm_eval.due[0], &kvm_host, 1200).expect("claim due schedule");
-    assert_eq!(claimed.generation_fence, 2);
-    assert_eq!(claimed.next_due_unix_secs, 1200 + 3600);
+    assert_eq!((claimed.generation_fence, claimed.next_due_unix_secs), (2, 1200 + 3600));
     assert_eq!(claimed.last_claimed_by.as_deref(), Some("britton-desktop"));
-
-    // Re-claiming the same window immediately fails because next_due_unix_secs advanced.
     assert!(matches!(
         claim_schedule_window(&claimed, &kvm_host, 1200),
         Err(RisingTideError::ScheduleNotDue { .. })

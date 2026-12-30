@@ -47,7 +47,7 @@ pub mod fleet_domain_types;
 pub mod hardening;
 #[path = "chain/mod.rs"]
 pub mod lineage;
-#[path = "mantle_coord.rs"]
+#[path = "mantle_coord/mod.rs"]
 mod upkeep;
 pub mod mantle_coord {
     pub use super::upkeep::*;
@@ -56,7 +56,7 @@ pub mod origin;
 mod packed;
 pub mod prooftrace;
 pub mod refs;
-#[path = "rising_tide.rs"]
+#[path = "rising_tide/mod.rs"]
 mod surge;
 pub mod rising_tide {
     pub use super::surge::*;

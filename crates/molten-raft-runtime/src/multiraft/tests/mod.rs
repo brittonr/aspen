@@ -1,6 +1,7 @@
 //! Multi-Raft dynamic reconfiguration, learner catch-up, and cross-group/mixed-profile
 //! isolation tests.
 
+mod guards;
 mod isolation;
 #[path = "reconfig.rs"]
 mod membership;

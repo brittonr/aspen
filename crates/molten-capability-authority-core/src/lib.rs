@@ -58,12 +58,10 @@ mod governance;
 pub mod fleet_policy {
     pub use super::governance::*;
 }
-#[path = "hot_rotation.rs"]
 mod rollover;
 pub mod hot_rotation {
     pub use super::rollover::*;
 }
-#[path = "join_token.rs"]
 mod enrollment;
 pub mod isolation;
 pub mod join_token {

@@ -1,6 +1,7 @@
 //! Core Raft runtime driver event loop, step orchestrator, halt fencing, and telemetry publisher.
 
 mod apply;
+mod client;
 mod dispatch;
 mod envelope;
 mod handlers;

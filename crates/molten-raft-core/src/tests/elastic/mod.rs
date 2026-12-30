@@ -4,9 +4,9 @@
 //! reconfiguration, and `(group_id, profile_id, generation)` Multi-Raft isolation.
 
 mod diskloss;
-mod diskloss_proofs;
 mod epochs;
 mod modes;
+mod proofs;
 mod reconfig;
 
 use super::*;

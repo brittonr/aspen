@@ -9,20 +9,30 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
+#[path = "governance/budget.rs"]
 mod budget;
+#[path = "governance/checks.rs"]
 mod checks;
+#[path = "governance/cohort.rs"]
 mod cohort;
 #[path = "generation/mod.rs"]
 mod epoch;
 mod intake;
+#[path = "runtime/ledger.rs"]
 mod ledger;
 mod native_host;
+#[path = "runtime/planner.rs"]
 mod planner;
+#[path = "governance/ports.rs"]
 mod ports;
+#[path = "runtime/probe.rs"]
 mod probe;
+#[path = "runtime/redelivery.rs"]
 mod redelivery;
+#[path = "governance/results.rs"]
 mod results;
 mod routing;
+#[path = "governance/stages.rs"]
 mod stages;
 mod stepper;
 #[path = "facade/mod.rs"]
@@ -31,10 +41,13 @@ mod upgrade;
 mod verdicts;
 
 #[cfg(test)]
+#[path = "tests/hostingtests.rs"]
 mod hostingtests;
 #[cfg(test)]
+#[path = "tests/incarnationtests/mod.rs"]
 mod incarnationtests;
 #[cfg(test)]
+#[path = "tests/recoverytests.rs"]
 mod recoverytests;
 #[cfg(test)]
 mod tests;

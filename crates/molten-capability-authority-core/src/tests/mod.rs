@@ -4,8 +4,8 @@
 
 mod actions;
 mod authority;
-mod continuity_lease;
 mod credential;
+mod handoff;
 mod progressive;
 mod support;
 mod wire;

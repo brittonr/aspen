@@ -128,6 +128,90 @@ fn static_profiles_deny_dynamic_messages_and_profile_crossover_as_substituted_bi
     }
 }
 
+fn scoped_vote_envelope(
+    routing_key: crate::multiraft::MultiRaftRoutingKey,
+    binding_label: &str,
+    service_generation: u64,
+    term: u64,
+) -> crate::multiraft::MultiRaftEnvelope {
+    crate::multiraft::MultiRaftEnvelope {
+        routing_key,
+        envelope: ReplicaMessageEnvelope {
+            group_binding_ref: test_ref(binding_label),
+            service_generation,
+            from: NODE_B.into(),
+            to: NODE_A.into(),
+            message: Message::RequestVote {
+                term,
+                candidate_id: NODE_B.into(),
+                last_log_index: 0,
+                last_log_term: 0,
+                config_epoch: 1,
+                fencing_epoch: 1,
+            },
+        },
+    }
+}
+
+fn assert_scoped_router_isolation(
+    router: &mut crate::multiraft::MultiRaftRouter,
+    dynamic_key: crate::multiraft::MultiRaftRoutingKey,
+) {
+    // Static group rejects dynamic-profile scoped envelope as ProfileMismatch (substituted binding).
+    let crossover_key = crate::multiraft::MultiRaftRoutingKey::new(
+        crate::multiraft::MultiRaftGroupId::Vault,
+        RaftEngineProfile::Dynamic,
+        1,
+    )
+    .expect("key");
+    let crossover_env = scoped_vote_envelope(crossover_key, "static-vault-binding", 1, 1);
+    assert_eq!(
+        router.route_scoped_envelope(crossover_env, &TestIdentity),
+        Err(crate::multiraft::MultiRaftError::ProfileMismatch {
+            group_id: crate::multiraft::MultiRaftGroupId::Vault,
+            expected_profile: RaftEngineProfile::Static(StaticVoterCount::Three),
+            actual_profile: RaftEngineProfile::Dynamic,
+        })
+    );
+
+    // Dynamic group rejects stale generation envelope fail-closed.
+    let stale_key = crate::multiraft::MultiRaftRoutingKey::new(
+        crate::multiraft::MultiRaftGroupId::ControlPlane,
+        RaftEngineProfile::Dynamic,
+        1,
+    )
+    .expect("stale key");
+    let stale_gen_env = scoped_vote_envelope(stale_key, "dynamic-cp-binding", 1, 1);
+    assert_eq!(
+        router.route_scoped_envelope(stale_gen_env, &TestIdentity),
+        Err(crate::multiraft::MultiRaftError::GenerationMismatch {
+            group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
+            expected_generation: 2,
+            actual_generation: 1,
+        })
+    );
+
+    // Static group refuses dynamic reconfiguration via router.
+    assert!(matches!(
+        router.propose_config_change(
+            crate::multiraft::MultiRaftGroupId::Vault,
+            1,
+            1,
+            crate::reconfig::ConfigChange::AddLearner(NODE_D.into())
+        ),
+        Err(crate::multiraft::MultiRaftError::StaticProfileForbidsReconfig {
+            group_id: crate::multiraft::MultiRaftGroupId::Vault,
+            ..
+        })
+    ));
+
+    // Valid scoped envelope advances only ControlPlane; Vault stays untouched at term 0.
+    let valid_dyn_env = scoped_vote_envelope(dynamic_key, "dynamic-cp-binding", 2, 4);
+    let step = router.route_scoped_envelope(valid_dyn_env, &TestIdentity).expect("valid scoped envelope");
+    assert_eq!(step.summary.current_term, 4);
+    assert_eq!(router.group_state(crate::multiraft::MultiRaftGroupId::Vault).expect("vault").current_term, 0);
+}
+
 // r[verify molten.consensus.live_raft_static_voter_counts]
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
@@ -187,103 +271,5 @@ fn multiraft_routing_keys_enforce_group_profile_and_generation_isolation() {
     .expect("dynamic cp state");
     router.register_scoped_group(dynamic_key, dyn_state, None).expect("register dynamic cp");
 
-    // Static group rejects dynamic-profile scoped envelope as ProfileMismatch (substituted binding).
-    let crossover_env = crate::multiraft::MultiRaftEnvelope {
-        routing_key: crate::multiraft::MultiRaftRoutingKey::new(
-            crate::multiraft::MultiRaftGroupId::Vault,
-            RaftEngineProfile::Dynamic,
-            1,
-        )
-        .expect("key"),
-        envelope: ReplicaMessageEnvelope {
-            group_binding_ref: test_ref("static-vault-binding"),
-            service_generation: 1,
-            from: NODE_B.into(),
-            to: NODE_A.into(),
-            message: Message::RequestVote {
-                term: 1,
-                candidate_id: NODE_B.into(),
-                last_log_index: 0,
-                last_log_term: 0,
-                config_epoch: 1,
-                fencing_epoch: 1,
-            },
-        },
-    };
-    assert_eq!(
-        router.route_scoped_envelope(crossover_env, &TestIdentity),
-        Err(crate::multiraft::MultiRaftError::ProfileMismatch {
-            group_id: crate::multiraft::MultiRaftGroupId::Vault,
-            expected_profile: RaftEngineProfile::Static(StaticVoterCount::Three),
-            actual_profile: RaftEngineProfile::Dynamic,
-        })
-    );
-
-    // Dynamic group rejects stale generation envelope fail-closed.
-    let stale_gen_env = crate::multiraft::MultiRaftEnvelope {
-        routing_key: crate::multiraft::MultiRaftRoutingKey::new(
-            crate::multiraft::MultiRaftGroupId::ControlPlane,
-            RaftEngineProfile::Dynamic,
-            1,
-        )
-        .expect("stale key"),
-        envelope: ReplicaMessageEnvelope {
-            group_binding_ref: test_ref("dynamic-cp-binding"),
-            service_generation: 1,
-            from: NODE_B.into(),
-            to: NODE_A.into(),
-            message: Message::RequestVote {
-                term: 1,
-                candidate_id: NODE_B.into(),
-                last_log_index: 0,
-                last_log_term: 0,
-                config_epoch: 1,
-                fencing_epoch: 1,
-            },
-        },
-    };
-    assert_eq!(
-        router.route_scoped_envelope(stale_gen_env, &TestIdentity),
-        Err(crate::multiraft::MultiRaftError::GenerationMismatch {
-            group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
-            expected_generation: 2,
-            actual_generation: 1,
-        })
-    );
-
-    // Static group refuses dynamic reconfiguration via router.
-    assert!(matches!(
-        router.propose_config_change(
-            crate::multiraft::MultiRaftGroupId::Vault,
-            1,
-            1,
-            crate::reconfig::ConfigChange::AddLearner(NODE_D.into())
-        ),
-        Err(crate::multiraft::MultiRaftError::StaticProfileForbidsReconfig {
-            group_id: crate::multiraft::MultiRaftGroupId::Vault,
-            ..
-        })
-    ));
-
-    // Valid scoped envelope advances only ControlPlane; Vault stays untouched at term 0.
-    let valid_dyn_env = crate::multiraft::MultiRaftEnvelope {
-        routing_key: dynamic_key,
-        envelope: ReplicaMessageEnvelope {
-            group_binding_ref: test_ref("dynamic-cp-binding"),
-            service_generation: 2,
-            from: NODE_B.into(),
-            to: NODE_A.into(),
-            message: Message::RequestVote {
-                term: 4,
-                candidate_id: NODE_B.into(),
-                last_log_index: 0,
-                last_log_term: 0,
-                config_epoch: 1,
-                fencing_epoch: 1,
-            },
-        },
-    };
-    let step = router.route_scoped_envelope(valid_dyn_env, &TestIdentity).expect("valid scoped envelope");
-    assert_eq!(step.summary.current_term, 4);
-    assert_eq!(router.group_state(crate::multiraft::MultiRaftGroupId::Vault).expect("vault").current_term, 0);
+    assert_scoped_router_isolation(&mut router, dynamic_key);
 }

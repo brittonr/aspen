@@ -10,8 +10,7 @@
 
 mod codec;
 mod read;
-
-use redb::ReadableTable;
+mod write;
 
 pub(super) const KEY_SNAPSHOT_CONFIG: &str = "snapshot_config_boundary";
 
@@ -143,7 +142,7 @@ impl MultiRaftRedbStore {
 pub struct GroupNamespaceStore {
     pub(super) routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
     db: std::sync::Arc<std::sync::Mutex<redb::Database>>,
-    atomic_commits: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub(super) atomic_commits: std::sync::Arc<std::sync::atomic::AtomicU64>,
     pub(super) meta_table: String,
     pub(super) log_table: String,
     pub(super) payload_table: String,
@@ -172,148 +171,4 @@ impl GroupNamespaceStore {
             .lock()
             .map_err(|_| crate::member::RuntimeError::Storage("multiraft redb mutex poisoned".to_owned()))
     }
-
-    /// Atomically persist one group's step batch in its own disjoint Redb tables.
-    pub fn persist_group_step(&self, batch: &GroupStepBatch<'_>) -> Result<u64, crate::member::RuntimeError> {
-        super::validation::validate_log_batch(batch.entries, batch.payloads)?;
-        let encoded_snapshot_meta = if let Some((snap, bytes, _, _)) = batch.snapshot {
-            if crate::naming::content_ref_bytes(bytes) != snap.application_state_ref {
-                return Err(crate::member::RuntimeError::Storage(
-                    "group snapshot bytes mismatch application_state_ref".to_owned(),
-                ));
-            }
-            Some(
-                serde_json::to_vec(&super::model::StoredSnapshot::from(snap))
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("encode group snapshot: {err}")))?,
-            )
-        } else {
-            None
-        };
-        let encoded_snapshot_cfg = if let Some((_, _, _, Some(boundary))) = batch.snapshot {
-            Some(serde_json::to_vec(&codec::StoredSnapshotConfigBoundary::from(boundary)).map_err(|err| {
-                crate::member::RuntimeError::Storage(format!("encode snapshot config boundary: {err}"))
-            })?)
-        } else {
-            None
-        };
-        let encoded_hard_state = batch
-            .hard_state
-            .map(|hs| {
-                serde_json::to_vec(hs)
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("encode hard_state: {err}")))
-            })
-            .transpose()?;
-
-        let db = self.lock_db()?;
-        let write = db
-            .begin_write()
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("begin group step txn: {err}")))?;
-        {
-            let mut meta = write
-                .open_table(redb::TableDefinition::<&str, &[u8]>::new(&self.meta_table))
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("open group meta: {err}")))?;
-            if let Some(hs) = batch.hard_state {
-                super::validation::validate_hard_state_monotonicity(&meta, hs)?;
-            }
-            let mut log = write
-                .open_table(redb::TableDefinition::<u64, &[u8]>::new(&self.log_table))
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("open group log: {err}")))?;
-            let mut payloads = write
-                .open_table(redb::TableDefinition::<&str, &[u8]>::new(&self.payload_table))
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("open group payloads: {err}")))?;
-            let mut configs = write
-                .open_table(redb::TableDefinition::<u64, &[u8]>::new(&self.config_table))
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("open group configs: {err}")))?;
-
-            if let Some(from) = batch.truncate_from {
-                truncate_u64_table(&mut log, from)?;
-                truncate_u64_table(&mut configs, from)?;
-            }
-            for entry in batch.entries {
-                let bytes = serde_json::to_vec(&super::model::StoredEntry::from(entry))
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("encode group entry: {err}")))?;
-                let _ = log
-                    .insert(entry.index, bytes.as_slice())
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("insert group entry: {err}")))?;
-                if let Some(cmd_bytes) = batch.payloads.get(&entry.command_ref) {
-                    let _ = payloads
-                        .insert(entry.command_ref.as_str(), cmd_bytes.as_slice())
-                        .map_err(|err| crate::member::RuntimeError::Storage(format!("insert group payload: {err}")))?;
-                }
-            }
-            for cfg_entry in batch.config_entries {
-                let bytes = serde_json::to_vec(&codec::StoredConfigLogEntry::from(cfg_entry))
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("encode config entry: {err}")))?;
-                let _ = configs
-                    .insert(cfg_entry.log_index, bytes.as_slice())
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("insert config entry: {err}")))?;
-            }
-            if let (Some((snap, snap_bytes, retain_suffix, _)), Some(meta_bytes)) =
-                (batch.snapshot, &encoded_snapshot_meta)
-            {
-                let _ = meta
-                    .insert(super::KEY_SNAPSHOT_META, meta_bytes.as_slice())
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("write snapshot meta: {err}")))?;
-                let _ = meta
-                    .insert(super::KEY_SNAPSHOT_BYTES, snap_bytes)
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("write snapshot bytes: {err}")))?;
-                if let Some(cfg_bytes) = &encoded_snapshot_cfg {
-                    let _ = meta
-                        .insert(KEY_SNAPSHOT_CONFIG, cfg_bytes.as_slice())
-                        .map_err(|err| crate::member::RuntimeError::Storage(format!("write snapshot config: {err}")))?;
-                }
-                compact_u64_table(&mut log, snap.last_included_index, retain_suffix)?;
-                compact_u64_table(&mut configs, snap.last_included_index, retain_suffix)?;
-            }
-            if let Some(hs_bytes) = &encoded_hard_state {
-                let _ = meta
-                    .insert(super::KEY_HARD_STATE, hs_bytes.as_slice())
-                    .map_err(|err| crate::member::RuntimeError::Storage(format!("write hard state: {err}")))?;
-            }
-        }
-        write
-            .commit()
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("commit group step: {err}")))?;
-        Ok(self.atomic_commits.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1))
-    }
-}
-
-fn truncate_u64_table(table: &mut redb::Table<'_, u64, &[u8]>, from: u64) -> Result<(), crate::member::RuntimeError> {
-    let keys: Vec<u64> = table
-        .range(from..)
-        .map_err(|err| crate::member::RuntimeError::Storage(format!("range truncate: {err}")))?
-        .filter_map(|row| row.ok().map(|(k, _)| k.value()))
-        .collect();
-    for key in keys {
-        let _ = table
-            .remove(key)
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("remove truncated key {key}: {err}")))?;
-    }
-    Ok(())
-}
-
-fn compact_u64_table(
-    table: &mut redb::Table<'_, u64, &[u8]>,
-    last_included: u64,
-    retain_suffix: bool,
-) -> Result<(), crate::member::RuntimeError> {
-    let keys: Vec<u64> = if retain_suffix {
-        table
-            .range(..=last_included)
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("range compact: {err}")))?
-            .filter_map(|row| row.ok().map(|(k, _)| k.value()))
-            .collect()
-    } else {
-        table
-            .iter()
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("iter clear: {err}")))?
-            .filter_map(|row| row.ok().map(|(k, _)| k.value()))
-            .collect()
-    };
-    for key in keys {
-        let _ = table
-            .remove(key)
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("compact key {key}: {err}")))?;
-    }
-    Ok(())
 }

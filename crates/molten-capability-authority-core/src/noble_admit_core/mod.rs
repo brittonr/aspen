@@ -19,7 +19,6 @@
 mod check;
 #[path = "error.rs"]
 mod fault;
-#[path = "pinned_root.rs"]
 mod keyring;
 #[path = "envelope.rs"]
 mod wire;

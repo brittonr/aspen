@@ -29,6 +29,49 @@ fn sample_frame(from: &str, to: &str, term: u64) -> crate::protocol::RuntimeFram
     }
 }
 
+fn assert_pool_limits_and_compact_ack() -> Result<(), String> {
+    let counters = std::sync::Arc::new(TransportCounters::default());
+    for bad_limits in [
+        PeerPoolLimits {
+            max_peers: 0,
+            ..PeerPoolLimits::default()
+        },
+        PeerPoolLimits {
+            max_streams_per_connection: 0,
+            ..PeerPoolLimits::default()
+        },
+        PeerPoolLimits {
+            max_concurrent_bidi_streams: 0,
+            ..PeerPoolLimits::default()
+        },
+        PeerPoolLimits {
+            max_concurrent_uni_streams: 0,
+            ..PeerPoolLimits::default()
+        },
+        PeerPoolLimits {
+            idle_timeout: std::time::Duration::ZERO,
+            ..PeerPoolLimits::default()
+        },
+    ] {
+        assert!(bad_limits.validate().is_err(), "expected {bad_limits:?} to fail closed");
+        assert!(
+            PeerConnectionPool::new(bad_limits, std::sync::Arc::clone(&counters)).is_err(),
+            "expected PeerConnectionPool::new({bad_limits:?}) to fail closed"
+        );
+    }
+
+    let payload = b"raft-frame-payload";
+    let ack = compute_compact_digest_ack(payload);
+    verify_compact_digest_ack(payload, &ack).map_err(|e| e.to_string())?;
+    let mut tampered = ack;
+    if let Some(first) = tampered.first_mut() {
+        *first ^= 0xFF;
+    }
+    assert!(verify_compact_digest_ack(payload, &tampered).is_err());
+    assert!(verify_compact_digest_ack(payload, &ack[..16]).is_err());
+    Ok(())
+}
+
 #[test]
 fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), String> {
     assert!(!MeshRelayPolicy::disabled().is_enabled());
@@ -70,7 +113,6 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
         );
     }
 
-    // Case-insensitive hostnames canonicalize to lowercase and reject duplicates fail-closed.
     assert!(
         MeshRelayPolicy::self_hosted(vec![
             "https://Relay.Aspen.Internal/".to_owned(),
@@ -80,54 +122,32 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
         "case-insensitive duplicate relay URLs must fail closed"
     );
 
-    // Direct struct bypass must still fail closed in `to_iroh_relay_mode`.
     let forged = MeshRelayPolicy::SelfHosted {
         relay_urls: vec!["http://insecure.aspen.internal".to_owned()],
     };
     assert!(forged.to_iroh_relay_mode().is_err());
 
-    // Zero or out-of-range PeerPoolLimits must fail closed in validate() and PeerConnectionPool::new().
-    let counters = std::sync::Arc::new(TransportCounters::default());
-    for bad_limits in [
-        PeerPoolLimits {
-            max_peers: 0,
-            ..PeerPoolLimits::default()
-        },
-        PeerPoolLimits {
-            max_streams_per_connection: 0,
-            ..PeerPoolLimits::default()
-        },
-        PeerPoolLimits {
-            max_concurrent_bidi_streams: 0,
-            ..PeerPoolLimits::default()
-        },
-        PeerPoolLimits {
-            max_concurrent_uni_streams: 0,
-            ..PeerPoolLimits::default()
-        },
-        PeerPoolLimits {
-            idle_timeout: std::time::Duration::ZERO,
-            ..PeerPoolLimits::default()
-        },
-    ] {
-        assert!(bad_limits.validate().is_err(), "expected {bad_limits:?} to fail closed");
-        assert!(
-            PeerConnectionPool::new(bad_limits, std::sync::Arc::clone(&counters)).is_err(),
-            "expected PeerConnectionPool::new({bad_limits:?}) to fail closed"
-        );
-    }
+    assert_pool_limits_and_compact_ack()
+}
 
-    // Compact digest ACK verification checks constant-time BLAKE3 match.
-    let payload = b"raft-frame-payload";
-    let ack = compute_compact_digest_ack(payload);
-    verify_compact_digest_ack(payload, &ack).map_err(|e| e.to_string())?;
-    let mut tampered = ack;
-    if let Some(first) = tampered.first_mut() {
-        *first ^= 0xFF;
-    }
-    assert!(verify_compact_digest_ack(payload, &tampered).is_err());
-    assert!(verify_compact_digest_ack(payload, &ack[..16]).is_err());
-    Ok(())
+async fn bind_test_transport(
+    node_id: &str,
+    bind_addr: std::net::SocketAddr,
+    peer_addrs: &std::collections::BTreeMap<String, std::net::SocketAddr>,
+    key: crate::protocol::ClusterKey,
+) -> Result<(IrohRaftTransport, tokio::sync::mpsc::Receiver<crate::protocol::RuntimeFrame>), String> {
+    IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
+        node_id,
+        bind_addr,
+        peer_addrs,
+        key,
+        relay_policy: &MeshRelayPolicy::Disabled,
+        pool_limits: PeerPoolLimits::default(),
+        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tokio::test]
@@ -135,11 +155,8 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
     let key = crate::protocol::ClusterKey::from_secret(&[0x55_u8; 32]).map_err(|e| e.to_string())?;
     let addr_a = free_udp_addr()?;
     let addr_b = free_udp_addr()?;
-    let mut peers = std::collections::BTreeMap::new();
-    peers.insert("node-a".to_owned(), addr_a);
-    peers.insert("node-b".to_owned(), addr_b);
+    let peers = std::collections::BTreeMap::from([("node-a".to_owned(), addr_a), ("node-b".to_owned(), addr_b)]);
 
-    // Zero pool limits must be rejected fail-closed before binding any socket.
     let zero_limits = PeerPoolLimits {
         max_peers: 0,
         ..PeerPoolLimits::default()
@@ -156,37 +173,12 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
             shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         })
         .await
-        .is_err(),
-        "zero max_peers must fail closed at bind_with_relay_policy"
+        .is_err()
     );
 
-    let (tx_a, _rx_a) = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
-        node_id: "node-a",
-        bind_addr: addr_a,
-        peer_addrs: &peers,
-        key: key.clone(),
-        relay_policy: &MeshRelayPolicy::Disabled,
-        pool_limits: PeerPoolLimits::default(),
-        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    let (tx_a, _rx_a) = bind_test_transport("node-a", addr_a, &peers, key.clone()).await?;
+    let (tx_b, mut rx_b) = bind_test_transport("node-b", addr_b, &peers, key.clone()).await?;
 
-    let (tx_b, mut rx_b) = IrohRaftTransport::bind_with_relay_policy(RaftTransportBindConfig {
-        node_id: "node-b",
-        bind_addr: addr_b,
-        peer_addrs: &peers,
-        key: key.clone(),
-        relay_policy: &MeshRelayPolicy::Disabled,
-        pool_limits: PeerPoolLimits::default(),
-        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-
-    // Send 5 frames over the pooled bi-stream path; expect 1 QUIC handshake + 4 pool hits!
     for term in 1..=5_u64 {
         let frame = sample_frame("node-a", "node-b", term);
         let encoded = crate::protocol::encode_frame(&key, &frame).map_err(|e| e.to_string())?;
@@ -206,12 +198,10 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
     assert_eq!(tx_a.counters().pool_hits.load(std::sync::atomic::Ordering::Relaxed), 4);
     assert_eq!(tx_a.counters().digest_acks_verified.load(std::sync::atomic::Ordering::Relaxed), 5);
 
-    // Simulate broken/evicted connection -> next frame cleanly reconnects.
     let peer_b_id = key.derive_iroh_endpoint_id("node-b");
     assert!(tx_a.connection_pool().evict_peer(&peer_b_id).await);
-    let frame6 = sample_frame("node-a", "node-b", 6);
     let _ack6 = tx_a
-        .send_frame_with_digest_ack(&frame6, std::time::Duration::from_secs(5))
+        .send_frame_with_digest_ack(&sample_frame("node-a", "node-b", 6), std::time::Duration::from_secs(5))
         .await
         .map_err(|e| e.to_string())?;
     assert_eq!(tx_a.counters().handshakes_completed.load(std::sync::atomic::Ordering::Relaxed), 2);

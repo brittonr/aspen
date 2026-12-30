@@ -2,8 +2,6 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod checks;
-#[cfg(test)]
-mod continuity_tests;
 #[path = "continuity.rs"]
 mod handoff;
 #[cfg(test)]

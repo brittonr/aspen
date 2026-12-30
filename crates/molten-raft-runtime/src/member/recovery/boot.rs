@@ -21,10 +21,17 @@ pub(in crate::member) struct RecoveredStartupState {
     pub(in crate::member) applied_commits: u64,
 }
 
-pub(in crate::member) fn recover_startup_state(
+fn build_validated_profile_and_membership(
     config: &crate::member::RaftNodeConfig,
-    state_machine: &std::sync::Arc<dyn RaftStateMachine>,
-) -> Result<RecoveredStartupState, crate::member::RuntimeError> {
+) -> Result<
+    (
+        Vec<String>,
+        String,
+        molten_raft_core::model::ReplicaProfile,
+        molten_raft_core::model::StaticMembership,
+    ),
+    crate::member::RuntimeError,
+> {
     let mut all_voters: std::collections::BTreeSet<String> = config.peers.keys().cloned().collect();
     all_voters.insert(config.node_id.clone());
     let voter_list: Vec<String> = all_voters.into_iter().collect();
@@ -37,7 +44,6 @@ pub(in crate::member) fn recover_startup_state(
             )));
         }
     };
-
     if let Some(pref) = &config.preferred_leader
         && !voter_list.contains(pref)
     {
@@ -91,109 +97,155 @@ pub(in crate::member) fn recover_startup_state(
         &binding,
     )
     .map_err(|err| crate::member::RuntimeError::Config(format!("invalid membership: {err:?}")))?;
+    Ok((voter_list, command_schema_ref, profile, membership))
+}
 
+struct RecoveredHardStateFlags {
+    is_seeded: bool,
+    has_bootstrap_seed: bool,
+    needs_genesis_snapshot: bool,
+    term_fence: Option<crate::member::TermFence>,
+    highest_fencing_token: u64,
+    applied_commits: u64,
+}
+
+fn populate_hard_state_fields(
+    config: &crate::member::RaftNodeConfig,
+    replica: &mut molten_raft_core::model::ReplicaState,
+    loaded: crate::storage::LoadedStoreMetadata,
+    hard: crate::storage::PersistedHardState,
+) -> RecoveredHardStateFlags {
+    let is_bootstrap_seed =
+        matches!(config.bootstrap_mode, crate::member::BootstrapMode::GenesisSeed { is_seed: true });
+    replica.current_term = hard.current_term;
+    replica.voted_for = hard.voted_for;
+    replica.commit_index = hard.commit_index;
+    replica.last_applied = hard.last_applied.max(hard.commit_index);
+    replica.log = loaded.log;
+    if let Some(snap) = loaded.snapshot {
+        replica.snapshot = Some(snap);
+    }
+    let is_seeded = match config.bootstrap_mode {
+        crate::member::BootstrapMode::Immediate => true,
+        crate::member::BootstrapMode::GenesisSeed { is_seed } => {
+            hard.seeded || is_seed || replica.snapshot.is_some() || loaded.has_genesis_seed
+        }
+    };
+    let has_bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
+    let needs_genesis_snapshot = has_bootstrap_seed && replica.snapshot.is_none() && !loaded.has_genesis_seed;
+    let term_fence = match (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token) {
+        (Some(start_index), Some(entry_ref), Some(token)) => Some(crate::member::TermFence {
+            term: replica.current_term,
+            term_start_index: start_index,
+            token,
+            commit_receipt_ref: entry_ref,
+        }),
+        _ => None,
+    };
+    RecoveredHardStateFlags {
+        is_seeded,
+        has_bootstrap_seed,
+        needs_genesis_snapshot,
+        term_fence,
+        highest_fencing_token: hard.highest_fencing_token,
+        applied_commits: hard.applied_commits,
+    }
+}
+
+fn hydrate_replica_from_hard_state(
+    config: &crate::member::RaftNodeConfig,
+    identity: &crate::naming::MoltenRaftIdentity,
+    replica: &mut molten_raft_core::model::ReplicaState,
+    mut loaded: crate::storage::LoadedStoreMetadata,
+) -> Result<RecoveredHardStateFlags, crate::member::RuntimeError> {
+    if let Some(hard) = loaded.hard_state.take() {
+        let rebuild_cause = hard.rebuild_cause;
+        let flags = populate_hard_state_fields(config, replica, loaded, hard);
+        rebuild_completed_requests_and_timer(replica, identity)?;
+        if let Some(cause) = rebuild_cause {
+            let round_ref =
+                crate::naming::labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
+            *replica = molten_raft_core::transition::begin_rebuild(replica, cause.into(), round_ref, identity)
+                .map_err(|err| crate::member::RuntimeError::Storage(format!("resume rebuild: {err:?}")))?;
+        } else {
+            molten_raft_core::transition::validate_recovered_replica_state(replica, identity)
+                .map_err(|err| crate::member::RuntimeError::Storage(format!("validate recovered state: {err:?}")))?;
+        }
+        return Ok(flags);
+    }
+
+    let (is_seeded, has_bootstrap_seed) = match config.bootstrap_mode {
+        crate::member::BootstrapMode::Immediate => (true, false),
+        crate::member::BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
+    };
+    if config.rebuild_on_empty {
+        let round_ref = crate::naming::labeled_ref("rebuild-empty", &config.node_id);
+        *replica = molten_raft_core::transition::begin_rebuild(
+            replica,
+            molten_raft_core::model::RebuildCause::EmptyStart,
+            round_ref,
+            identity,
+        )
+        .map_err(|err| crate::member::RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
+    }
+    Ok(RecoveredHardStateFlags {
+        is_seeded,
+        has_bootstrap_seed,
+        needs_genesis_snapshot: has_bootstrap_seed,
+        term_fence: None,
+        highest_fencing_token: 0,
+        applied_commits: 0,
+    })
+}
+
+fn rebuild_completed_requests_and_timer(
+    replica: &mut molten_raft_core::model::ReplicaState,
+    identity: &crate::naming::MoltenRaftIdentity,
+) -> Result<(), crate::member::RuntimeError> {
+    let window_floor = replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
+    let last_applied = replica.last_applied;
+    let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
+        snap.completed_requests
+            .iter()
+            .filter(move |(_, idx)| **idx >= window_floor && **idx <= last_applied)
+            .map(|(req, idx)| (req.clone(), *idx))
+    });
+    let log_completed = replica
+        .log
+        .iter()
+        .filter(move |entry| !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= last_applied)
+        .map(|entry| (entry.request_ref.clone(), entry.index));
+    replica.completed_requests = snapshot_completed.chain(log_completed).collect();
+    replica.active_election_timer_ref = identity
+        .election_timer_ref(&molten_raft_core::identity::ElectionTimer {
+            group_binding_ref: &replica.profile.group_binding_ref,
+            node_id: &replica.node_id,
+            service_generation: replica.profile.service_generation,
+            term: replica.current_term,
+            sequence: replica.election_timer_sequence,
+        })
+        .map_err(|err| crate::member::RuntimeError::Storage(format!("timer ref: {err:?}")))?;
+    Ok(())
+}
+
+pub(in crate::member) fn recover_startup_state(
+    config: &crate::member::RaftNodeConfig,
+    state_machine: &std::sync::Arc<dyn RaftStateMachine>,
+) -> Result<RecoveredStartupState, crate::member::RuntimeError> {
+    let (voter_list, command_schema_ref, profile, membership) = build_validated_profile_and_membership(config)?;
     let store = match &config.state_dir {
         Some(dir) => crate::storage::RedbRaftStore::open(dir)?,
         None => crate::storage::RedbRaftStore::in_memory()?,
     };
-    let loaded = store.load_metadata()?;
+    let mut loaded = store.load_metadata()?;
+    let payloads = std::mem::take(&mut loaded.payloads);
+    let has_genesis_seed = loaded.has_genesis_seed;
     let identity = crate::naming::MoltenRaftIdentity;
 
     let mut replica =
         molten_raft_core::admission::initial_state(config.node_id.clone(), membership, profile, &identity)
             .map_err(|err| crate::member::RuntimeError::Config(format!("init replica state: {err:?}")))?;
-
-    let payloads = loaded.payloads;
-    let has_genesis_seed = loaded.has_genesis_seed;
-    let mut highest_fencing_token: u64 = 0;
-    let mut applied_commits: u64 = 0;
-    let mut term_fence: Option<crate::member::TermFence> = None;
-
-    let (initial_seeded, is_bootstrap_seed) = match config.bootstrap_mode {
-        crate::member::BootstrapMode::Immediate => (true, false),
-        crate::member::BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
-    };
-    let mut is_seeded = initial_seeded;
-    let mut has_bootstrap_seed = is_bootstrap_seed;
-    let mut needs_genesis_snapshot = is_bootstrap_seed;
-
-    if let Some(hard) = loaded.hard_state {
-        replica.current_term = hard.current_term;
-        replica.voted_for = hard.voted_for;
-        replica.commit_index = hard.commit_index;
-        replica.last_applied = hard.last_applied;
-        highest_fencing_token = hard.highest_fencing_token;
-        applied_commits = hard.applied_commits;
-        replica.log = loaded.log;
-        if let Some(snap) = loaded.snapshot {
-            replica.snapshot = Some(snap);
-        }
-        is_seeded = match config.bootstrap_mode {
-            crate::member::BootstrapMode::Immediate => true,
-            crate::member::BootstrapMode::GenesisSeed { is_seed } => {
-                hard.seeded || is_seed || replica.snapshot.is_some() || has_genesis_seed
-            }
-        };
-        has_bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
-        needs_genesis_snapshot = has_bootstrap_seed && replica.snapshot.is_none() && !has_genesis_seed;
-        if let (Some(start_index), Some(entry_ref), Some(token)) =
-            (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
-        {
-            term_fence = Some(crate::member::TermFence {
-                term: replica.current_term,
-                term_start_index: start_index,
-                token,
-                commit_receipt_ref: entry_ref,
-            });
-        }
-        // Advance last_applied to commit_index before rebuilding completed_requests so
-        // any crash-window committed-but-unapplied entries are replayed synchronously below.
-        replica.last_applied = replica.last_applied.max(replica.commit_index);
-        // Rebuild bounded idempotency window from recovered snapshot + applied log suffix.
-        let window_floor =
-            replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
-        let last_applied = replica.last_applied;
-        let snapshot_completed = replica.snapshot.iter().flat_map(|snap| {
-            snap.completed_requests
-                .iter()
-                .filter(move |(_, idx)| **idx >= window_floor && **idx <= last_applied)
-                .map(|(req, idx)| (req.clone(), *idx))
-        });
-        let log_completed = replica
-            .log
-            .iter()
-            .filter(move |entry| !entry.is_leader_noop() && entry.index >= window_floor && entry.index <= last_applied)
-            .map(|entry| (entry.request_ref.clone(), entry.index));
-        replica.completed_requests = snapshot_completed.chain(log_completed).collect();
-        // Refresh active election timer ref for recovered term/sequence.
-        replica.active_election_timer_ref = identity
-            .election_timer_ref(&molten_raft_core::identity::ElectionTimer {
-                group_binding_ref: &replica.profile.group_binding_ref,
-                node_id: &replica.node_id,
-                service_generation: replica.profile.service_generation,
-                term: replica.current_term,
-                sequence: replica.election_timer_sequence,
-            })
-            .map_err(|err| crate::member::RuntimeError::Storage(format!("timer ref: {err:?}")))?;
-        if let Some(cause) = hard.rebuild_cause {
-            let round_ref =
-                crate::naming::labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
-            replica = molten_raft_core::transition::begin_rebuild(&replica, cause.into(), round_ref, &identity)
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("resume rebuild: {err:?}")))?;
-        } else {
-            molten_raft_core::transition::validate_recovered_replica_state(&replica, &identity)
-                .map_err(|err| crate::member::RuntimeError::Storage(format!("validate recovered state: {err:?}")))?;
-        }
-    } else if config.rebuild_on_empty {
-        let round_ref = crate::naming::labeled_ref("rebuild-empty", &config.node_id);
-        replica = molten_raft_core::transition::begin_rebuild(
-            &replica,
-            molten_raft_core::model::RebuildCause::EmptyStart,
-            round_ref,
-            &identity,
-        )
-        .map_err(|err| crate::member::RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
-    }
+    let mut flags = hydrate_replica_from_hard_state(config, &identity, &mut replica, loaded)?;
 
     super::apply::replay_recovered_state_machine(
         &super::apply::StateMachineRestoreInput {
@@ -203,8 +255,8 @@ pub(in crate::member) fn recover_startup_state(
             payloads: &payloads,
             state_machine,
         },
-        &mut term_fence,
-        &mut highest_fencing_token,
+        &mut flags.term_fence,
+        &mut flags.highest_fencing_token,
     )?;
 
     Ok(RecoveredStartupState {
@@ -215,11 +267,11 @@ pub(in crate::member) fn recover_startup_state(
         store,
         payloads,
         has_genesis_seed,
-        seeded: is_seeded,
-        is_bootstrap_seed: has_bootstrap_seed,
-        needs_genesis_snapshot,
-        term_fence,
-        highest_fencing_token,
-        applied_commits,
+        seeded: flags.is_seeded,
+        is_bootstrap_seed: flags.has_bootstrap_seed,
+        needs_genesis_snapshot: flags.needs_genesis_snapshot,
+        term_fence: flags.term_fence,
+        highest_fencing_token: flags.highest_fencing_token,
+        applied_commits: flags.applied_commits,
     })
 }

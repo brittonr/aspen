@@ -1,49 +1,97 @@
 //! Dynamic `3 -> 4 -> 5 -> 4 -> 3` single-server reconfiguration, verified learner snapshot
-//! catch-up, snapshot+suffix recovery, and negative reconfiguration guards.
+//! catch-up, and snapshot+suffix recovery tests.
 
-// r[verify molten.consensus.dynamic_membership_and_multiraft]
-#[test]
-fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery() -> Result<(), String> {
-    let group_id = molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;
-    let auth = super::auth_for(group_id);
-    let mut hosts = super::build_dynamic_cluster(group_id, &[super::NODE_A, super::NODE_B, super::NODE_C])?;
-    super::elect_leader(&mut hosts, group_id, super::NODE_A, true)?;
+struct LearnerOnboardSpec<'a> {
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    learner_id: &'a str,
+    voters: &'a [&'a str],
+    snapshot_bytes: &'a [u8],
+    check_tamper: bool,
+}
 
-    // Commit a workload entry and create a snapshot on leader A so learners catch up via verified
-    // snapshot + tail.
-    let prop = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_command(group_id, crate::naming::labeled_ref("req", "cmd-1"), b"payload-1".to_vec())
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, prop.outbound_frames)?;
+fn send_leader_heartbeat(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+) -> Result<(), String> {
     let hb = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
         .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
         .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb.outbound_frames)?;
+    super::deliver_all(hosts, hb.outbound_frames)
+}
 
-    // Step 1: AddLearner(node-d) -> onboard node-d -> catch up -> PromoteVoter(node-d) (3 -> 4).
-    let (r_add_d, step_add_d) = hosts
+fn commit_reconfig(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    req_label: &str,
+    change: molten_raft_core::reconfig::ConfigChange,
+) -> Result<super::super::MultiRaftReconfigReceipt, String> {
+    let auth = super::auth_for(group_id);
+    let (receipt, step) = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "add-d"),
-            molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
-            &auth,
-        )
+        .propose_reconfig(group_id, crate::naming::labeled_ref("req", req_label), change, &auth)
         .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_add_d.outbound_frames)?;
-    let hb_d = hosts
+    super::deliver_all(hosts, step.outbound_frames)?;
+    send_leader_heartbeat(hosts, group_id)?;
+    Ok(receipt)
+}
+
+fn onboard_learner_with_snapshot(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    spec: &LearnerOnboardSpec<'_>,
+    mut learner_host: super::super::MultiRaftNodeHost,
+) -> Result<(), String> {
+    let _snap_step = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
+        .create_group_snapshot(spec.group_id, spec.snapshot_bytes.to_vec())
         .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_d.outbound_frames)?;
+    let bundle = hosts
+        .get(super::NODE_A)
+        .ok_or("missing A")?
+        .export_learner_snapshot_bundle(spec.group_id)
+        .map_err(|err| err.to_string())?;
+    let leader_state = hosts
+        .get(super::NODE_A)
+        .and_then(|h| h.group_state(spec.group_id))
+        .ok_or("missing A state")?
+        .clone();
 
-    // Negative check: promoting uncaught-up learner node-d MUST deny fail-closed.
+    if spec.check_tamper {
+        let mut corrupted = bundle.clone();
+        corrupted.bytes = b"tampered-snapshot".to_vec();
+        assert!(matches!(
+            super::super::verify_learner_snapshot_bundle(spec.learner_id, &corrupted),
+            Err(super::super::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch { .. })
+        ));
+    }
+
+    let _ = learner_host
+        .register_group(super::dynamic_config(spec.group_id, spec.learner_id, spec.voters, &[spec.learner_id])?)
+        .map_err(|err| err.to_string())?;
+    let (receipt, install_report) = learner_host
+        .install_verified_learner_snapshot(spec.group_id, &leader_state, &bundle)
+        .map_err(|err| err.to_string())?;
+    assert_eq!(receipt.learner_id, spec.learner_id);
+    hosts.insert(spec.learner_id.to_owned(), learner_host);
+    super::deliver_all(hosts, install_report.outbound_frames)?;
+    send_leader_heartbeat(hosts, spec.group_id)
+}
+
+fn scale_up_node_d(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    dir_d: &tempfile::TempDir,
+) -> Result<(String, String), String> {
+    let auth = super::auth_for(group_id);
+    let r_add_d = commit_reconfig(
+        hosts,
+        group_id,
+        "add-d",
+        molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
+    )?;
     let early_promote = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
         crate::naming::labeled_ref("req", "early-promote-d"),
@@ -54,203 +102,65 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         matches!(early_promote, Err(super::super::MultiRaftRuntimeError::LearnerNotCaughtUp { .. })),
         "expected LearnerNotCaughtUp, got {early_promote:?}"
     );
-
-    // Create a snapshot on leader A and install it onto fresh learner D with digest verification.
-    let _snap_step = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .create_group_snapshot(group_id, b"snapshot-state-v1".to_vec())
-        .map_err(|err| err.to_string())?;
-    let bundle = hosts
-        .get(super::NODE_A)
-        .ok_or("missing A")?
-        .export_learner_snapshot_bundle(group_id)
-        .map_err(|err| err.to_string())?;
-    let leader_state_for_d =
-        hosts.get(super::NODE_A).and_then(|h| h.group_state(group_id)).ok_or("missing A state")?.clone();
-
-    // Planted negative: corrupted snapshot bytes MUST deny digest verification fail-closed.
-    let mut corrupted = bundle.clone();
-    corrupted.bytes = b"tampered-snapshot".to_vec();
-    assert!(matches!(
-        super::super::verify_learner_snapshot_bundle(super::NODE_D, &corrupted),
-        Err(super::super::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch { .. })
-    ));
-
-    // Onboard learner D on durable Redb and install verified snapshot + catch-up heartbeat.
-    let dir_d = tempfile::tempdir().map_err(|err| err.to_string())?;
     let store_d = crate::storage::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
-    let mut host_d = super::super::MultiRaftNodeHost::new(store_d);
-    let _ = host_d
-        .register_group(super::dynamic_config(
+    onboard_learner_with_snapshot(
+        hosts,
+        &LearnerOnboardSpec {
             group_id,
-            super::NODE_D,
-            &[super::NODE_A, super::NODE_B, super::NODE_C],
-            &[super::NODE_D],
-        )?)
-        .map_err(|err| err.to_string())?;
-    let (catchup_receipt, install_report) = host_d
-        .install_verified_learner_snapshot(group_id, &leader_state_for_d, &bundle)
-        .map_err(|err| err.to_string())?;
-    assert_eq!(catchup_receipt.learner_id, super::NODE_D);
-    hosts.insert(super::NODE_D.to_owned(), host_d);
-    super::deliver_all(&mut hosts, install_report.outbound_frames)?;
-    let catchup_hb = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, catchup_hb.outbound_frames)?;
-
-    // Promote node-d: 3 -> 4 voters.
-    let (r_prom_d, step_prom_d) = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "prom-d"),
-            molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_D.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_prom_d.outbound_frames)?;
-    let hb_4 = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_4.outbound_frames)?;
+            learner_id: super::NODE_D,
+            voters: &[super::NODE_A, super::NODE_B, super::NODE_C],
+            snapshot_bytes: b"snapshot-state-v1",
+            check_tamper: true,
+        },
+        super::super::MultiRaftNodeHost::new(store_d),
+    )?;
+    let r_prom_d = commit_reconfig(
+        hosts,
+        group_id,
+        "prom-d",
+        molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_D.to_owned()),
+    )?;
     assert_eq!(r_prom_d.voters.len(), 4);
+    Ok((r_add_d.config_ref, r_prom_d.config_ref))
+}
 
-    // Step 2: AddLearner(node-e) -> catch up -> PromoteVoter(node-e) (4 -> 5 voters).
-    let (r_add_e, step_add_e) = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
+fn scale_up_node_e(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+) -> Result<(String, String), String> {
+    let r_add_e = commit_reconfig(
+        hosts,
+        group_id,
+        "add-e",
+        molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
+    )?;
+    let host_e = super::super::MultiRaftNodeHost::in_memory().map_err(|err| err.to_string())?;
+    onboard_learner_with_snapshot(
+        hosts,
+        &LearnerOnboardSpec {
             group_id,
-            crate::naming::labeled_ref("req", "add-e"),
-            molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_add_e.outbound_frames)?;
-    let hb_e = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_e.outbound_frames)?;
-
-    // Capture a fresh snapshot covering AddLearner(node-e) and onboard learner E via verified
-    // snapshot + log-tail catch-up.
-    let _snap_e = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .create_group_snapshot(group_id, b"snapshot-state-v2".to_vec())
-        .map_err(|err| err.to_string())?;
-    let bundle_e = hosts
-        .get(super::NODE_A)
-        .ok_or("missing A")?
-        .export_learner_snapshot_bundle(group_id)
-        .map_err(|err| err.to_string())?;
-    let leader_state_for_e =
-        hosts.get(super::NODE_A).and_then(|h| h.group_state(group_id)).ok_or("missing A state")?.clone();
-
-    let mut host_e = super::super::MultiRaftNodeHost::in_memory().map_err(|err| err.to_string())?;
-    let _ = host_e
-        .register_group(super::dynamic_config(
-            group_id,
-            super::NODE_E,
-            &[super::NODE_A, super::NODE_B, super::NODE_C, super::NODE_D],
-            &[super::NODE_E],
-        )?)
-        .map_err(|err| err.to_string())?;
-    let (catchup_e_receipt, install_e_report) = host_e
-        .install_verified_learner_snapshot(group_id, &leader_state_for_e, &bundle_e)
-        .map_err(|err| err.to_string())?;
-    assert_eq!(catchup_e_receipt.learner_id, super::NODE_E);
-    hosts.insert(super::NODE_E.to_owned(), host_e);
-    super::deliver_all(&mut hosts, install_e_report.outbound_frames)?;
-    let catchup_e = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, catchup_e.outbound_frames)?;
-
-    let (r_prom_e, step_prom_e) = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "prom-e"),
-            molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_E.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_prom_e.outbound_frames)?;
-    let hb_5 = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_5.outbound_frames)?;
+            learner_id: super::NODE_E,
+            voters: &[super::NODE_A, super::NODE_B, super::NODE_C, super::NODE_D],
+            snapshot_bytes: b"snapshot-state-v2",
+            check_tamper: false,
+        },
+        host_e,
+    )?;
+    let r_prom_e = commit_reconfig(
+        hosts,
+        group_id,
+        "prom-e",
+        molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_E.to_owned()),
+    )?;
     assert_eq!(r_prom_e.voters.len(), 5);
+    Ok((r_add_e.config_ref, r_prom_e.config_ref))
+}
 
-    // Step 3: RemoveVoter(node-e) (5 -> 4 voters).
-    let (r_rem_e, step_rem_e) = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "rem-e"),
-            molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_E.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_rem_e.outbound_frames)?;
-    let hb_4b = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_4b.outbound_frames)?;
-    assert_eq!(r_rem_e.voters.len(), 4);
-
-    // Step 4: RemoveVoter(node-d) (4 -> 3 voters).
-    let (r_rem_d, step_rem_d) = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "rem-d"),
-            molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_D.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, step_rem_d.outbound_frames)?;
-    let hb_3 = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
-        .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb_3.outbound_frames)?;
-    assert_eq!(r_rem_d.voters.len(), 3);
-
-    // Every transition MUST carry a distinct canonical config_ref.
-    let refs: std::collections::BTreeSet<&str> = [
-        r_add_d.config_ref.as_str(),
-        r_prom_d.config_ref.as_str(),
-        r_add_e.config_ref.as_str(),
-        r_prom_e.config_ref.as_str(),
-        r_rem_e.config_ref.as_str(),
-        r_rem_d.config_ref.as_str(),
-    ]
-    .into_iter()
-    .collect();
-    assert_eq!(refs.len(), 6, "all 6 single-server transitions must produce distinct config_refs");
-
-    // Verify durable Redb snapshot + retained suffix reconstruction on node-d after restart!
+fn verify_node_d_redb_recovery_and_lease_denial(
+    hosts: &mut std::collections::BTreeMap<String, super::super::MultiRaftNodeHost>,
+    group_id: molten_raft_core::multiraft::MultiRaftGroupId,
+    dir_d: &tempfile::TempDir,
+) -> Result<(), String> {
     let expected_d_epoch = hosts
         .get(super::NODE_D)
         .and_then(|h| h.group_state(group_id))
@@ -271,7 +181,6 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
     assert_eq!(summary_d.config_epoch, expected_d_epoch);
     assert!(summary_d.config_epoch >= 5, "snapshot+suffix recovery must preserve suffix config entries");
 
-    // ReadMode::Lease MUST deny fail-closed on MultiRaftNodeHost as well.
     let lease_err = hosts.get_mut(super::NODE_A).ok_or("missing A")?.read_index(
         group_id,
         crate::naming::labeled_ref("read", "lease-deny"),
@@ -289,58 +198,48 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
 
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
-fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result<(), String> {
-    let group_id = molten_raft_core::multiraft::MultiRaftGroupId::Vault;
-    let auth = super::auth_for(group_id);
+fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery() -> Result<(), String> {
+    let group_id = molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;
     let mut hosts = super::build_dynamic_cluster(group_id, &[super::NODE_A, super::NODE_B, super::NODE_C])?;
+    super::elect_leader(&mut hosts, group_id, super::NODE_A, true)?;
 
-    // Elect A WITHOUT committing its election no-op -> current-term commit barrier MUST deny.
-    super::elect_leader(&mut hosts, group_id, super::NODE_A, false)?;
-    let premature = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
-        group_id,
-        crate::naming::labeled_ref("req", "premature"),
-        molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
-        &auth,
-    );
-    assert!(premature.is_err(), "reconfig before current-term commit must deny");
-
-    // Unauthorized actor / wrong-group capability MUST deny fail-closed.
-    let wrong_group_auth = super::super::ReconfigAuthorization {
-        actor_id: "operator-alpha".to_owned(),
-        capability_ref: crate::naming::labeled_ref("reconfig-cap", "wrong"),
-        authorized_group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
-    };
-    let unauth = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
-        group_id,
-        crate::naming::labeled_ref("req", "unauth"),
-        molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
-        &wrong_group_auth,
-    );
-    assert!(matches!(unauth, Err(super::super::MultiRaftRuntimeError::UnauthorizedReconfig { .. })));
-
-    // Commit current-term no-op, propose one config change, then verify overlapping proposal denies.
-    let hb = hosts
+    let prop = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .step_group(group_id, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
+        .propose_command(group_id, crate::naming::labeled_ref("req", "cmd-1"), b"payload-1".to_vec())
         .map_err(|err| err.to_string())?;
-    super::deliver_all(&mut hosts, hb.outbound_frames)?;
-    let _first = hosts
-        .get_mut(super::NODE_A)
-        .ok_or("missing A")?
-        .propose_reconfig(
-            group_id,
-            crate::naming::labeled_ref("req", "first-add"),
-            molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
-            &auth,
-        )
-        .map_err(|err| err.to_string())?;
-    let overlap = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
+    super::deliver_all(&mut hosts, prop.outbound_frames)?;
+    send_leader_heartbeat(&mut hosts, group_id)?;
+
+    let dir_d = tempfile::tempdir().map_err(|err| err.to_string())?;
+    let (ref_add_d, ref_prom_d) = scale_up_node_d(&mut hosts, group_id, &dir_d)?;
+    let (ref_add_e, ref_prom_e) = scale_up_node_e(&mut hosts, group_id)?;
+
+    let r_rem_e = commit_reconfig(
+        &mut hosts,
         group_id,
-        crate::naming::labeled_ref("req", "overlap-add"),
-        molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
-        &auth,
-    );
-    assert!(overlap.is_err(), "overlapping uncommitted config change must deny");
-    Ok(())
+        "rem-e",
+        molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_E.to_owned()),
+    )?;
+    assert_eq!(r_rem_e.voters.len(), 4);
+    let r_rem_d = commit_reconfig(
+        &mut hosts,
+        group_id,
+        "rem-d",
+        molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_D.to_owned()),
+    )?;
+    assert_eq!(r_rem_d.voters.len(), 3);
+
+    let refs: std::collections::BTreeSet<&str> = [
+        ref_add_d.as_str(),
+        ref_prom_d.as_str(),
+        ref_add_e.as_str(),
+        ref_prom_e.as_str(),
+        r_rem_e.config_ref.as_str(),
+        r_rem_d.config_ref.as_str(),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(refs.len(), 6, "all 6 single-server transitions must produce distinct config_refs");
+    verify_node_d_redb_recovery_and_lease_denial(&mut hosts, group_id, &dir_d)
 }

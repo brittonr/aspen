@@ -14,13 +14,11 @@ pub mod break_glass_recovery {
     pub use crate::emergency::*;
 }
 pub mod crypto;
-#[path = "break_glass_recovery.rs"]
 mod emergency;
 mod escrow;
 pub mod frost_custody {
     pub use crate::escrow::*;
 }
-#[path = "store_path.rs"]
 mod fsguard;
 mod hardware;
 pub mod identity;
@@ -43,8 +41,6 @@ pub mod uki_attest {
     pub use crate::boot::*;
 }
 
-#[cfg(test)]
-mod hardening;
 #[cfg(test)]
 mod tests;
 

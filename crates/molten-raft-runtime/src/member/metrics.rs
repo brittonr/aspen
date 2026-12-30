@@ -18,22 +18,9 @@ pub(super) struct TelemetryInput<'a> {
     pub(super) last_error: Option<String>,
 }
 
-pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetry {
-    let replica = input.replica;
-    let local_addr = input.local_addr;
-    let preferred_leader = input.preferred_leader;
-    let tick_ms = input.tick_ms;
-    let is_seeded = input.seeded;
-    let needs_genesis_snapshot = input.needs_genesis_snapshot;
-    let term_fence = input.term_fence;
-    let highest_fencing_token = input.highest_fencing_token;
-    let applied_commits = input.applied_commits;
-    let snapshots_installed = input.snapshots_installed;
-    let transfers_sent = input.transfers_sent;
-    let transfers_accepted = input.transfers_accepted;
-    let counters = input.counters;
-    let isolated = input.isolated;
-    let last_error = input.last_error.clone();
+fn replica_role_lifecycle_and_quorum(
+    replica: &molten_raft_core::model::ReplicaState,
+) -> (&'static str, &'static str, u64, bool) {
     let role = match replica.role {
         molten_raft_core::model::ReplicaRole::Leader => "leader",
         molten_raft_core::model::ReplicaRole::Follower => "follower",
@@ -57,17 +44,23 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetr
         }
         molten_raft_core::model::ReplicaRole::Candidate => false,
     };
-    let active_fence = term_fence.filter(|f| f.term == replica.current_term);
+    (role, lifecycle, last_log_index, has_quorum)
+}
+
+pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetry {
+    let replica = input.replica;
+    let (role, lifecycle, last_log_index, has_quorum) = replica_role_lifecycle_and_quorum(replica);
+    let active_fence = input.term_fence.filter(|f| f.term == replica.current_term);
     let is_leader_ready = replica.role == molten_raft_core::model::ReplicaRole::Leader
-        && is_seeded
-        && !needs_genesis_snapshot
+        && input.seeded
+        && !input.needs_genesis_snapshot
         && has_quorum
         && replica.quorum_confirmed_term == Some(replica.current_term)
         && active_fence.is_some();
 
     super::RaftTelemetry {
         node_id: replica.node_id.clone(),
-        listen: local_addr.to_string(),
+        listen: input.local_addr.to_string(),
         voters: replica.membership.voters.clone(),
         peer_count: replica.membership.voters.len().saturating_sub(1),
         quorum_size: (replica.membership.voters.len() / 2).saturating_add(1),
@@ -75,28 +68,28 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::RaftTelemetr
         lifecycle: lifecycle.to_owned(),
         term: replica.current_term,
         leader_id: replica.leader_id.clone(),
-        preferred_leader: preferred_leader.map(str::to_owned),
-        tick_ms,
+        preferred_leader: input.preferred_leader.map(str::to_owned),
+        tick_ms: input.tick_ms,
         commit_index: replica.commit_index,
         last_log_index,
         has_quorum,
         leader_ready: is_leader_ready,
-        seeded: is_seeded,
+        seeded: input.seeded,
         fencing_token: active_fence.map(|f| f.token),
         term_start_index: active_fence.map(|f| f.term_start_index),
         term_start_entry_ref: active_fence.map(|f| f.commit_receipt_ref.clone()),
-        highest_fencing_token,
-        applied_commits,
-        snapshots_installed,
+        highest_fencing_token: input.highest_fencing_token,
+        applied_commits: input.applied_commits,
+        snapshots_installed: input.snapshots_installed,
         pre_vote_active: replica.pre_vote.is_some(),
         rebuilding: matches!(replica.rejoin, molten_raft_core::model::ReplicaRejoin::Rebuilding(_)),
-        isolated: isolated.load(std::sync::atomic::Ordering::Acquire),
-        peer_frames_received: counters.frames_received.load(std::sync::atomic::Ordering::Relaxed),
-        peer_frames_rejected: counters.frames_rejected.load(std::sync::atomic::Ordering::Relaxed),
-        peer_frames_dropped: counters.frames_dropped.load(std::sync::atomic::Ordering::Relaxed),
-        frames_unauthenticated: counters.frames_unauthenticated.load(std::sync::atomic::Ordering::Relaxed),
-        leadership_transfers_sent: transfers_sent,
-        leadership_transfers_accepted: transfers_accepted,
-        last_error,
+        isolated: input.isolated.load(std::sync::atomic::Ordering::Acquire),
+        peer_frames_received: input.counters.frames_received.load(std::sync::atomic::Ordering::Relaxed),
+        peer_frames_rejected: input.counters.frames_rejected.load(std::sync::atomic::Ordering::Relaxed),
+        peer_frames_dropped: input.counters.frames_dropped.load(std::sync::atomic::Ordering::Relaxed),
+        frames_unauthenticated: input.counters.frames_unauthenticated.load(std::sync::atomic::Ordering::Relaxed),
+        leadership_transfers_sent: input.transfers_sent,
+        leadership_transfers_accepted: input.transfers_accepted,
+        last_error: input.last_error.clone(),
     }
 }

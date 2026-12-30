@@ -7,7 +7,6 @@
 
 #[path = "backend.rs"]
 mod adapter;
-#[path = "machine.rs"]
 mod engine;
 mod extensions;
 mod mapping;

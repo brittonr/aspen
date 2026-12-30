@@ -19,27 +19,22 @@ mod hw;
 pub mod attestation {
     pub use super::hw::*;
 }
-#[path = "containment_witness.rs"]
 mod quarantine;
 pub mod containment_witness {
     pub use super::quarantine::*;
 }
-#[path = "ephemeral_lease.rs"]
 mod shortterm;
 pub mod ephemeral_lease {
     pub use super::shortterm::*;
 }
-#[path = "local_peer.rs"]
 mod socketauth;
 pub mod local_peer {
     pub use super::socketauth::*;
 }
-#[path = "npkg_gate.rs"]
 mod pkgrule;
 pub mod npkg_gate {
     pub use super::pkgrule::*;
 }
-#[path = "rollout.rs"]
 mod staging;
 pub mod rollout {
     pub use super::staging::*;

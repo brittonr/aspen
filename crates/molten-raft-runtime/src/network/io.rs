@@ -142,6 +142,74 @@ pub(super) struct IngressLoopConfig {
 
 const MAX_ACTIVE_INGRESS_CONN_TASKS: usize = 256;
 
+struct PeerConnectionContext {
+    local_node_id: String,
+    key: crate::protocol::ClusterKey,
+    allowed_senders: std::sync::Arc<std::collections::BTreeMap<iroh::EndpointId, String>>,
+    ingress_tx: tokio::sync::mpsc::Sender<crate::protocol::RuntimeFrame>,
+    counters: std::sync::Arc<super::TransportCounters>,
+    isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+async fn serve_incoming_peer_connection(incoming: iroh::endpoint::Incoming, ctx: PeerConnectionContext) {
+    let Ok(conn) = tokio::time::timeout(super::IO_TIMEOUT, incoming).await else {
+        return;
+    };
+    let Ok(conn) = conn else {
+        return;
+    };
+    let remote_id = conn.remote_id();
+    let Some(expected_peer_id) = ctx.allowed_senders.get(&remote_id).cloned() else {
+        ctx.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return;
+    };
+    let frame_ctx = InboundFrameContext {
+        key: &ctx.key,
+        expected_peer_id: &expected_peer_id,
+        local_node_id: &ctx.local_node_id,
+        ingress_tx: &ctx.ingress_tx,
+        counters: &ctx.counters,
+    };
+
+    let bi_loop = async {
+        while !ctx.shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            let Ok((mut send, mut recv)) = conn.accept_bi().await else {
+                break;
+            };
+            if ctx.isolated.load(std::sync::atomic::Ordering::Acquire) {
+                continue;
+            }
+            let Ok(raw) = super::framing::read_framed(&mut recv, super::SNAPSHOT_IO_TIMEOUT).await else {
+                ctx.counters.frames_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                continue;
+            };
+            if handle_inbound_raw_frame(&frame_ctx, &raw) {
+                let compact_ack = super::compute_compact_digest_ack(&raw);
+                if super::framing::write_framed(&mut send, &compact_ack, super::IO_TIMEOUT).await.is_err() {
+                    ctx.counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        }
+    };
+    let uni_loop = async {
+        while !ctx.shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            let Ok(mut recv) = conn.accept_uni().await else {
+                break;
+            };
+            if ctx.isolated.load(std::sync::atomic::Ordering::Acquire) {
+                continue;
+            }
+            let Ok(raw) = super::framing::read_framed(&mut recv, super::SNAPSHOT_IO_TIMEOUT).await else {
+                ctx.counters.frames_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                continue;
+            };
+            let _ = handle_inbound_raw_frame(&frame_ctx, &raw);
+        }
+    };
+    tokio::join!(bi_loop, uni_loop);
+}
+
 pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::JoinHandle<()> {
     let IngressLoopConfig {
         endpoint,
@@ -170,82 +238,16 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::Join
                 counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 continue;
             }
-            let local_node_id = local_node_id.clone();
-            let key = key.clone();
-            let allowed_senders = std::sync::Arc::clone(&allowed_senders);
-            let ingress_tx = ingress_tx.clone();
-            let counters = std::sync::Arc::clone(&counters);
-            let isolated = std::sync::Arc::clone(&isolated);
-            let shutdown = std::sync::Arc::clone(&shutdown);
-
-            let _abort = conn_tasks.spawn(async move {
-                let Ok(conn) = tokio::time::timeout(super::IO_TIMEOUT, incoming).await else {
-                    return;
-                };
-                let Ok(conn) = conn else {
-                    return;
-                };
-                let remote_id = conn.remote_id();
-                let Some(expected_peer_id) = allowed_senders.get(&remote_id).cloned() else {
-                    counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    return;
-                };
-
-                // Run bidirectional compact-digest-ACK handler and unidirectional Raft consensus
-                // stream handler concurrently on the same bounded connection task.
-                let bi_loop = async {
-                    while !shutdown.load(std::sync::atomic::Ordering::Acquire) {
-                        let Ok((mut send, mut recv)) = conn.accept_bi().await else {
-                            break;
-                        };
-                        if isolated.load(std::sync::atomic::Ordering::Acquire) {
-                            continue;
-                        }
-                        let Ok(raw) = super::framing::read_framed(&mut recv, super::SNAPSHOT_IO_TIMEOUT).await else {
-                            counters.frames_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            continue;
-                        };
-                        let frame_ctx = InboundFrameContext {
-                            key: &key,
-                            expected_peer_id: &expected_peer_id,
-                            local_node_id: &local_node_id,
-                            ingress_tx: &ingress_tx,
-                            counters: &counters,
-                        };
-                        if handle_inbound_raw_frame(&frame_ctx, &raw) {
-                            let compact_ack = super::compute_compact_digest_ack(&raw);
-                            if super::framing::write_framed(&mut send, &compact_ack, super::IO_TIMEOUT).await.is_err() {
-                                counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            }
-                        }
-                    }
-                };
-
-                let uni_loop = async {
-                    while !shutdown.load(std::sync::atomic::Ordering::Acquire) {
-                        let Ok(mut recv) = conn.accept_uni().await else {
-                            break;
-                        };
-                        if isolated.load(std::sync::atomic::Ordering::Acquire) {
-                            continue;
-                        }
-                        let Ok(raw) = super::framing::read_framed(&mut recv, super::SNAPSHOT_IO_TIMEOUT).await else {
-                            counters.frames_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            continue;
-                        };
-                        let frame_ctx = InboundFrameContext {
-                            key: &key,
-                            expected_peer_id: &expected_peer_id,
-                            local_node_id: &local_node_id,
-                            ingress_tx: &ingress_tx,
-                            counters: &counters,
-                        };
-                        let _ = handle_inbound_raw_frame(&frame_ctx, &raw);
-                    }
-                };
-
-                tokio::join!(bi_loop, uni_loop);
-            });
+            let ctx = PeerConnectionContext {
+                local_node_id: local_node_id.clone(),
+                key: key.clone(),
+                allowed_senders: std::sync::Arc::clone(&allowed_senders),
+                ingress_tx: ingress_tx.clone(),
+                counters: std::sync::Arc::clone(&counters),
+                isolated: std::sync::Arc::clone(&isolated),
+                shutdown: std::sync::Arc::clone(&shutdown),
+            };
+            let _abort = conn_tasks.spawn(serve_incoming_peer_connection(incoming, ctx));
         }
         conn_tasks.abort_all();
         while let Some(res) = conn_tasks.join_next().await {

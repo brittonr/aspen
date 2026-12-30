@@ -97,58 +97,112 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     )
 }
 
-fn evaluate_world_promotion_with_slot_limit(
-    input: PromotionEvalInput<'_>,
-    max_slots: usize,
+fn initial_denied_verdict(
+    candidate_gen: &str,
+    now_unix_secs: u64,
+    dedup_required: &[crate::rising_tide::RisingTideProvenanceClass],
+    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
 ) -> RisingTidePromotionVerdict {
-    let PromotionEvalInput {
-        candidate_gen,
-        expected_repo_revs,
-        required_classes,
-        receipts,
-        now_unix_secs,
-        hardware_break_glass,
-        trusted_pubkeys,
-    } = input;
-    let dedup_required = crate::surge::crypto::dedup_classes(required_classes);
-    let mut verdict = RisingTidePromotionVerdict {
+    RisingTidePromotionVerdict {
         schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_PROMOTION_VERDICT_SCHEMA),
         allowed: false,
         decision: PromotionDecision::Deny,
         candidate_generation_blake3: alloc::string::String::from(candidate_gen),
         evaluated_at_unix_secs: now_unix_secs,
-        required_classes: dedup_required.clone(),
+        required_classes: dedup_required.to_vec(),
         satisfied_classes: alloc::collections::BTreeMap::new(),
-        missing_classes: dedup_required.clone(),
+        missing_classes: dedup_required.to_vec(),
         uncovered_repos: expected_repo_revs.keys().cloned().collect(),
         rejected_receipts: alloc::vec::Vec::new(),
         reasons: alloc::vec::Vec::new(),
         break_glass_used: false,
         break_glass_approver_kind: None,
         break_glass_non_claims: alloc::vec::Vec::new(),
-    };
-
-    if trusted_pubkeys.is_empty() {
-        verdict.reasons.push(alloc::format!("{}", crate::rising_tide::RisingTideError::EmptyTrustedKeyset));
-        return verdict;
     }
+}
 
+fn record_denial_and_break_glass(
+    mut verdict: RisingTidePromotionVerdict,
+    failed_required_classes: &alloc::collections::BTreeSet<crate::rising_tide::RisingTideProvenanceClass>,
+    slot_limit_exceeded: Option<usize>,
+    break_glass: Option<(crate::rising_tide::HardwareBreakGlass, &[ed25519_dalek::VerifyingKey])>,
+) -> RisingTidePromotionVerdict {
+    if let Some(max_slots) = slot_limit_exceeded {
+        verdict.reasons.push(alloc::format!(
+            "promotion slot capacity exceeded ({max_slots}); failing closed instead of dropping receipts"
+        ));
+    }
+    for failed_class in failed_required_classes {
+        verdict.reasons.push(alloc::format!(
+            "required provenance class `{}` has an active failed latest receipt",
+            failed_class.as_str()
+        ));
+    }
+    for missing in &verdict.missing_classes {
+        verdict.reasons.push(alloc::format!("missing verified provenance class `{}`", missing.as_str()));
+    }
+    for repo in &verdict.uncovered_repos {
+        verdict
+            .reasons
+            .push(alloc::format!("expected repo `{repo}` has no verified fresh receipt matching required classes"));
+    }
+    if let Some((bg, trusted_pubkeys)) = break_glass {
+        match bg.verify(&verdict.candidate_generation_blake3, verdict.evaluated_at_unix_secs, trusted_pubkeys) {
+            Ok(_) => {
+                verdict.allowed = true;
+                verdict.decision = PromotionDecision::AllowWithBreakGlass;
+                verdict.break_glass_used = true;
+                verdict.break_glass_approver_kind = Some(bg.approver_kind);
+                verdict.break_glass_non_claims = bg.non_claims;
+                verdict.reasons.push(alloc::format!(
+                    "allowed via verified hardware break-glass ({})",
+                    verdict.break_glass_approver_kind.as_deref().unwrap_or("unknown")
+                ));
+            }
+            Err(error) => {
+                verdict.reasons.push(alloc::format!("hardware break-glass rejected: {error}"));
+            }
+        }
+    }
+    verdict
+}
+
+fn check_promotion_preconditions(
+    candidate_gen: &str,
+    dedup_required: &[crate::rising_tide::RisingTideProvenanceClass],
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
+) -> Option<alloc::string::String> {
+    if trusted_pubkeys.is_empty() {
+        return Some(alloc::format!("{}", crate::rising_tide::RisingTideError::EmptyTrustedKeyset));
+    }
     if let Err(error) = crate::surge::crypto::validate_blake3_hex(candidate_gen, "candidate_gen") {
-        verdict.reasons.push(alloc::format!("{error}"));
-        return verdict;
+        return Some(alloc::format!("{error}"));
     }
     if dedup_required.is_empty() {
-        verdict.reasons.push(alloc::string::String::from("no required provenance classes specified"));
+        return Some(alloc::string::String::from("no required provenance classes specified"));
+    }
+    None
+}
+
+pub(super) fn evaluate_world_promotion_with_slot_limit(
+    input: PromotionEvalInput<'_>,
+    max_slots: usize,
+) -> RisingTidePromotionVerdict {
+    let dedup_required = crate::surge::crypto::dedup_classes(input.required_classes);
+    let mut verdict =
+        initial_denied_verdict(input.candidate_gen, input.now_unix_secs, &dedup_required, input.expected_repo_revs);
+    if let Some(reason) = check_promotion_preconditions(input.candidate_gen, &dedup_required, input.trusted_pubkeys) {
+        verdict.reasons.push(reason);
         return verdict;
     }
 
     let (latest_by_slot, initial_rejected, slot_limit_exceeded) =
         super::bins::select_latest_promotion_slots(&super::bins::SlotSelectionInput {
-            receipts,
-            candidate_gen,
-            expected_repo_revs,
-            now_unix_secs,
-            trusted_pubkeys,
+            receipts: input.receipts,
+            candidate_gen: input.candidate_gen,
+            expected_repo_revs: input.expected_repo_revs,
+            now_unix_secs: input.now_unix_secs,
+            trusted_pubkeys: input.trusted_pubkeys,
             max_slots,
         });
     verdict.rejected_receipts.extend(initial_rejected);
@@ -162,19 +216,16 @@ fn evaluate_world_promotion_with_slot_limit(
     for failed_class in &failed_required_classes {
         verdict.satisfied_classes.remove(failed_class);
     }
-
     for refs in verdict.satisfied_classes.values_mut() {
         refs.sort();
     }
-
     verdict.missing_classes = dedup_required
         .iter()
         .copied()
         .filter(|class| !verdict.satisfied_classes.contains_key(class))
         .collect();
-
     verdict.uncovered_repos =
-        expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
+        input.expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
 
     if !slot_limit_exceeded
         && verdict.missing_classes.is_empty()
@@ -189,125 +240,10 @@ fn evaluate_world_promotion_with_slot_limit(
         return verdict;
     }
 
-    if slot_limit_exceeded {
-        verdict.reasons.push(alloc::format!(
-            "promotion slot capacity exceeded ({max_slots}); failing closed instead of dropping receipts"
-        ));
-    }
-
-    for failed_class in &failed_required_classes {
-        verdict.reasons.push(alloc::format!(
-            "required provenance class `{}` has an active failed latest receipt",
-            failed_class.as_str()
-        ));
-    }
-    for missing in &verdict.missing_classes {
-        verdict.reasons.push(alloc::format!("missing verified provenance class `{}`", missing.as_str()));
-    }
-    for repo in &verdict.uncovered_repos {
-        verdict
-            .reasons
-            .push(alloc::format!("expected repo `{repo}` has no verified fresh receipt matching required classes"));
-    }
-
-    if let Some(break_glass) = hardware_break_glass {
-        match break_glass.verify(candidate_gen, now_unix_secs, trusted_pubkeys) {
-            Ok(_) => {
-                verdict.allowed = true;
-                verdict.decision = PromotionDecision::AllowWithBreakGlass;
-                verdict.break_glass_used = true;
-                verdict.break_glass_approver_kind = Some(break_glass.approver_kind);
-                verdict.break_glass_non_claims = break_glass.non_claims;
-                verdict.reasons.push(alloc::format!(
-                    "allowed via verified hardware break-glass ({})",
-                    verdict.break_glass_approver_kind.as_deref().unwrap_or("unknown")
-                ));
-            }
-            Err(error) => {
-                verdict.reasons.push(alloc::format!("hardware break-glass rejected: {error}"));
-            }
-        }
-    }
-
-    verdict
-}
-
-#[cfg(test)]
-mod slot_bound_tests {
-    use super::*;
-
-    fn signed_receipt(
-        host: &str,
-        status: crate::rising_tide::RisingTideStatus,
-        gen_hex: &str,
-        signing_key: &ed25519_dalek::SigningKey,
-    ) -> Result<crate::rising_tide::RisingTideReceipt, crate::rising_tide::RisingTideError> {
-        let mut receipt = crate::rising_tide::RisingTideReceipt {
-            schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
-            repo: alloc::string::String::from("Aspen"),
-            git_rev: alloc::string::String::from("rev-1"),
-            host: alloc::string::String::from(host),
-            arch: alloc::string::String::from("x86_64-linux"),
-            generation_blake3: alloc::string::String::from(gen_hex),
-            provenance_class: crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm,
-            status,
-            recorded_at_unix_secs: 1_000,
-            ttl_secs: 3_600,
-            fabric_logical_tick: 1,
-            profile: Some(alloc::string::String::from("aspen-rising-tide-v1")),
-            replay_digest_blake3: Some(alloc::string::String::from(gen_hex)),
-            guest_image_closure_digest: Some(alloc::string::String::from(gen_hex)),
-            non_claims: alloc::vec![alloc::string::String::from("slot bound test")],
-            signer_key_id: alloc::string::String::new(),
-            signature_hex: alloc::string::String::new(),
-        };
-        receipt.sign_with_key(signing_key)?;
-        Ok(receipt)
-    }
-
-    #[test]
-    fn capacity_overflow_fails_closed_even_when_overflowing_receipt_is_failed() {
-        let key = ed25519_dalek::SigningKey::from_bytes(&[0x31; 32]);
-        let trusted = [key.verifying_key()];
-        let gen_hex = alloc::string::String::from(blake3::hash(b"slot-cap-gen").to_hex().as_str());
-        let expected_revs = alloc::collections::BTreeMap::from([(
-            alloc::string::String::from("Aspen"),
-            alloc::string::String::from("rev-1"),
-        )]);
-        let receipts = [
-            signed_receipt("host-a", crate::rising_tide::RisingTideStatus::Verified, &gen_hex, &key)
-                .expect("sign host-a"),
-            signed_receipt("host-b", crate::rising_tide::RisingTideStatus::Failed, &gen_hex, &key)
-                .expect("sign host-b"),
-        ];
-
-        // With max_slots = 1, slot #2 (`host-b`, Failed) overflows the slot table; gate MUST Deny.
-        let verdict = evaluate_world_promotion_with_slot_limit(
-            PromotionEvalInput {
-                candidate_gen: &gen_hex,
-                expected_repo_revs: &expected_revs,
-                required_classes: &[crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm],
-                receipts: &receipts,
-                now_unix_secs: 1_100,
-                hardware_break_glass: None,
-                trusted_pubkeys: &trusted,
-            },
-            1,
-        );
-        assert!(!verdict.allowed, "slot overflow must never fail open");
-        assert_eq!(verdict.decision, PromotionDecision::Deny);
-        assert!(
-            verdict
-                .rejected_receipts
-                .iter()
-                .any(|r| r.reason == crate::rising_tide::ReceiptRejectionReason::SlotCapacityExceeded),
-            "expected SlotCapacityExceeded in rejected_receipts: {:?}",
-            verdict.rejected_receipts
-        );
-        assert!(
-            verdict.reasons.iter().any(|r| r.contains("slot capacity exceeded")),
-            "expected capacity-exceeded reason: {:?}",
-            verdict.reasons
-        );
-    }
+    record_denial_and_break_glass(
+        verdict,
+        &failed_required_classes,
+        slot_limit_exceeded.then_some(max_slots),
+        input.hardware_break_glass.map(|bg| (bg, input.trusted_pubkeys)),
+    )
 }

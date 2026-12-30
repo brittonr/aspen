@@ -33,7 +33,9 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
             acknowledged_term,
             ..
         } => diskloss::notice::receive(transition, term, acknowledged_index, acknowledged_term),
-        Message::TimeoutNow { term, leader_id, .. } => election::handle_timeout_now(transition, from, term, leader_id),
+        Message::TimeoutNow { term, leader_id, .. } => {
+            election::handoff::handle_timeout_now(transition, from, term, leader_id)
+        }
     }
 }
 

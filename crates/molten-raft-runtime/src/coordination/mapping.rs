@@ -2,43 +2,43 @@
 //! `molten-coordination-core::replicated` domain types.
 // r[impl molten.coordination.replicated_raft_backend]
 
-pub(super) fn map_to_core_command(
+fn map_lock_and_semaphore_command(
     cmd: super::types::CoordinationCommand,
-) -> molten_coordination_core::replicated::ReplicatedCoordinationCommand {
+) -> Result<molten_coordination_core::replicated::ReplicatedCoordinationCommand, super::types::CoordinationCommand> {
     match cmd {
         super::types::CoordinationCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
             now_tick,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireLock {
+        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
             now_tick,
-        },
+        }),
         super::types::CoordinationCommand::RenewLock {
             key,
             owner,
             fence,
             lease_ticks,
             now_tick,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLock {
+        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLock {
             key,
             owner,
             fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             lease_ticks,
             now_tick,
-        },
+        }),
         super::types::CoordinationCommand::ReleaseLock { key, owner, fence } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseLock {
+            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseLock {
                 key,
                 owner,
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
-            }
+            })
         }
         super::types::CoordinationCommand::CreateSemaphore { key, capacity } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::CreateSemaphore { key, capacity }
+            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::CreateSemaphore { key, capacity })
         }
         super::types::CoordinationCommand::AcquireSemaphore {
             key,
@@ -46,20 +46,32 @@ pub(super) fn map_to_core_command(
             permits,
             lease_ticks,
             now_tick,
-        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireSemaphore {
+        } => Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireSemaphore {
             key,
             holder,
             permits,
             lease_ticks,
             now_tick,
-        },
+        }),
         super::types::CoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
-            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseSemaphore {
+            Ok(molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseSemaphore {
                 key,
                 holder,
                 fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
-            }
+            })
         }
+        other => Err(other),
+    }
+}
+
+pub(super) fn map_to_core_command(
+    cmd: super::types::CoordinationCommand,
+) -> molten_coordination_core::replicated::ReplicatedCoordinationCommand {
+    let remaining = match map_lock_and_semaphore_command(cmd) {
+        Ok(mapped) => return mapped,
+        Err(remaining) => remaining,
+    };
+    match remaining {
         super::types::CoordinationCommand::CounterAdd {
             key,
             delta,
