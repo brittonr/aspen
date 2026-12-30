@@ -58,8 +58,8 @@ pub fn verify_committed_removal(
     proof: &CommittedRemovalProof,
     context: &RemovalProofContext<'_>,
     identity: &dyn ReplicaIdentity,
-) -> Result<super::types::MembershipConfig, super::error::ReconfigError> {
-    super::validate::validate_membership_config(current_c_auth, context.min_safe_voters)?;
+) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
+    super::checks::validate_membership_config(current_c_auth, context.min_safe_voters)?;
     match proof {
         CommittedRemovalProof::QuorumReports {
             removed_voter,
@@ -98,44 +98,44 @@ fn verify_quorum_removal(
     removal_entry: &super::types::ConfigLogEntry,
     attestations: &[CommittedRemovalAttestation],
     min_safe_voters: u32,
-) -> Result<super::types::MembershipConfig, super::error::ReconfigError> {
+) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
     let auth_voters = current_c_auth.voting_members();
     if !auth_voters.contains(removed_voter) {
-        return Err(super::error::ReconfigError::UnknownMember(removed_voter.to_owned()));
+        return Err(super::fault::ReconfigError::UnknownMember(removed_voter.to_owned()));
     }
     if !removal_entry.change.removes_voting_member() || removal_entry.change.target_node() != removed_voter {
-        return Err(super::error::ReconfigError::RemovedVoterStillPresent {
+        return Err(super::fault::ReconfigError::RemovedVoterStillPresent {
             removed_voter: removed_voter.to_owned(),
         });
     }
-    super::validate::check_config_ref(&removal_entry.config.config_ref)?;
+    super::checks::check_config_ref(&removal_entry.config.config_ref)?;
     if removal_entry.config.config_ref == current_c_auth.config_ref {
-        return Err(super::error::ReconfigError::DuplicateConfigRef {
+        return Err(super::fault::ReconfigError::DuplicateConfigRef {
             config_ref: removal_entry.config.config_ref.clone(),
         });
     }
     let expected_epoch =
-        current_c_auth.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
+        current_c_auth.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
     if removal_entry.config.config_epoch != expected_epoch {
-        return Err(super::error::ReconfigError::NonMonotonicConfigEpoch {
+        return Err(super::fault::ReconfigError::NonMonotonicConfigEpoch {
             expected: expected_epoch,
             actual: removal_entry.config.config_epoch,
         });
     }
-    super::validate::validate_change_against_config(current_c_auth, min_safe_voters, None, &removal_entry.change)?;
-    let expected_config = super::validate::apply_change_to_config(
+    super::checks::validate_change_against_config(current_c_auth, min_safe_voters, None, &removal_entry.change)?;
+    let expected_config = super::checks::apply_change_to_config(
         current_c_auth,
         &removal_entry.change,
         expected_epoch,
         removal_entry.config.config_ref.clone(),
     );
     if removal_entry.config != expected_config {
-        return Err(super::error::ReconfigError::ConfigPayloadMismatch {
+        return Err(super::fault::ReconfigError::ConfigPayloadMismatch {
             log_index: removal_entry.log_index,
         });
     }
     if removal_entry.config.voting_members().contains(removed_voter) {
-        return Err(super::error::ReconfigError::RemovedVoterStillPresent {
+        return Err(super::fault::ReconfigError::RemovedVoterStillPresent {
             removed_voter: removed_voter.to_owned(),
         });
     }
@@ -155,7 +155,7 @@ fn verify_quorum_removal(
     let required_quorum = current_c_auth.quorum_count();
     let attestation_count = crate::model::count_u32(&distinct_attesters);
     if attestation_count < required_quorum {
-        return Err(super::error::ReconfigError::UnprovenCommittedRemoval {
+        return Err(super::fault::ReconfigError::UnprovenCommittedRemoval {
             removed_voter: removed_voter.to_owned(),
             required_quorum,
             attestations: attestation_count,
@@ -169,30 +169,30 @@ fn verify_snapshot_removal(
     check: &SnapshotRemovalCheck<'_>,
     context: &RemovalProofContext<'_>,
     identity: &dyn ReplicaIdentity,
-) -> Result<super::types::MembershipConfig, super::error::ReconfigError> {
+) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
     let auth_voters = current_c_auth.voting_members();
     if !auth_voters.contains(check.removed_voter) {
-        return Err(super::error::ReconfigError::UnknownMember(check.removed_voter.to_owned()));
+        return Err(super::fault::ReconfigError::UnknownMember(check.removed_voter.to_owned()));
     }
     if !auth_voters.contains(check.reporter_id) {
-        return Err(super::error::ReconfigError::UnknownMember(check.reporter_id.to_owned()));
+        return Err(super::fault::ReconfigError::UnknownMember(check.reporter_id.to_owned()));
     }
-    super::validate::validate_membership_config(&check.boundary.config, context.min_safe_voters)?;
+    super::checks::validate_membership_config(&check.boundary.config, context.min_safe_voters)?;
     if check.boundary.config.config_epoch <= current_c_auth.config_epoch {
-        return Err(super::error::ReconfigError::NonMonotonicConfigEpoch {
+        return Err(super::fault::ReconfigError::NonMonotonicConfigEpoch {
             expected: current_c_auth.config_epoch.saturating_add(1),
             actual: check.boundary.config.config_epoch,
         });
     }
     if check.boundary.config.voting_members().contains(check.removed_voter) {
-        return Err(super::error::ReconfigError::RemovedVoterStillPresent {
+        return Err(super::fault::ReconfigError::RemovedVoterStillPresent {
             removed_voter: check.removed_voter.to_owned(),
         });
     }
     let expected_snapshot_ref =
         identity
             .snapshot_ref(check.snapshot)
-            .map_err(|_| super::error::ReconfigError::SnapshotBoundaryMismatch {
+            .map_err(|_| super::fault::ReconfigError::SnapshotBoundaryMismatch {
                 detail: "unable to compute canonical snapshot ref",
             })?;
     let is_binding_valid = check.snapshot.snapshot_ref == expected_snapshot_ref
@@ -205,7 +205,7 @@ fn verify_snapshot_removal(
         && check.snapshot.last_included_index > crate::model::INITIAL_COMMIT_INDEX
         && check.snapshot.last_included_term > crate::model::INITIAL_TERM;
     if !is_binding_valid {
-        return Err(super::error::ReconfigError::SnapshotBoundaryMismatch {
+        return Err(super::fault::ReconfigError::SnapshotBoundaryMismatch {
             detail: "snapshot identity, binding, or boundary disagrees with SnapshotConfigBoundary",
         });
     }

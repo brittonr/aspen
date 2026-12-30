@@ -155,7 +155,7 @@ pub(super) fn retry(
         effects: Vec::with_capacity(state.membership.voters.len().saturating_add(1)),
         persist_hard_state: false,
         identity,
-        dynamic_payload: dynamic::DynamicMessagePayload::default(),
+        dynamic_payload: elastic::DynamicMessagePayload::default(),
     };
     match fence_term {
         None if fence::is_floor_complete(&transition.next) => fence::complete_floor(&mut transition)?,

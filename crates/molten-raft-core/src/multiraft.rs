@@ -6,12 +6,12 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-mod error;
-mod router;
+mod fault;
+mod mux;
 mod types;
 
-pub use error::MultiRaftError;
-pub use router::MultiRaftRouter;
+pub use fault::MultiRaftError;
+pub use mux::MultiRaftRouter;
 pub use types::MAX_MULTIRAFT_GROUPS;
 pub use types::MultiRaftEnvelope;
 pub use types::MultiRaftGroupEntry;

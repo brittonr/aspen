@@ -7,13 +7,14 @@
 //! using strictly injected logical time.
 
 mod machine;
-mod namespace;
 mod receipts;
 mod retract;
+#[path = "namespace.rs"]
+mod scope;
 #[cfg(test)]
 mod tests;
 
 pub use self::machine::*;
-pub use self::namespace::*;
 pub use self::receipts::*;
 pub use self::retract::*;
+pub use self::scope::*;

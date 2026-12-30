@@ -28,7 +28,7 @@ pub(super) struct AdvanceJobStageInput<'a> {
     pub(super) stage_ref: String,
 }
 
-impl super::machine::ReplicatedCoordinationMachine {
+impl super::engine::ReplicatedCoordinationMachine {
     pub(super) fn apply_barrier(
         &mut self,
         log_index: u64,

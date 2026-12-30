@@ -396,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn terminal_status_preserves_failure_phase_reason_and_cancel_schedule() {
+    fn terminal_outcome_preserves_failure_phase_reason_and_cancel_schedule() {
         let failures = [
             super::super::continuation::Failure::Trap("same".into()),
             super::super::continuation::Failure::Uncertain("same".into()),

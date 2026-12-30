@@ -9,8 +9,10 @@
 //! - Proven committed-removal `C_auth` advancement during disk-loss rebuild.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-pub(super) mod sync;
-pub(super) mod validate;
+#[path = "dynamic/validate.rs"]
+pub(super) mod checks;
+#[path = "dynamic/sync.rs"]
+pub(super) mod mirror;
 
 use super::*;
 #[cfg(not(test))]
@@ -90,7 +92,7 @@ pub(super) fn handle_propose_config_change(
 
     let entry = ReplicatedEntry::config_change(index, next.current_term, request_ref, config_ref);
     next.log.push(entry.clone());
-    sync::sync_state_from_dynamic(&mut next);
+    mirror::sync_state_from_dynamic(&mut next);
     if is_add_learner {
         next.next_index.insert(target_node, INITIAL_LOG_INDEX);
     }
@@ -106,8 +108,8 @@ pub(super) fn handle_propose_config_change(
     let append_effects = support::append_effects_for_all(&next)?;
     let read_budget =
         next.profile.max_effects_per_step.saturating_sub(effects.len()).saturating_sub(append_effects.len());
-    effects.extend(sync::cancel_stale_reads(&mut next, read_budget));
-    sync::clear_stale_quorum_state(&mut next);
+    effects.extend(mirror::cancel_stale_reads(&mut next, read_budget));
+    mirror::clear_stale_quorum_state(&mut next);
     effects.extend(append_effects);
     finish(next, effects)
 }
@@ -123,7 +125,7 @@ pub(super) fn handle_dynamic_message(
     if !state.engine_profile.is_dynamic() {
         return Err(crate::denial::ReplicaError::Denied("Raft message uses a substituted group binding"));
     }
-    validate::validate_dynamic_message_payload(&envelope.message, &config_entries, snapshot_config.as_ref())?;
+    checks::validate_dynamic_message_payload(&envelope.message, &config_entries, snapshot_config.as_ref())?;
     handle_message_with_payload(
         state,
         envelope,
@@ -181,7 +183,7 @@ pub(super) fn handle_advance_rebuild_config(
     if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
         dynamic.advance_authoritative_config(new_c_auth).map_err(reconfig_to_replica_error)?;
     }
-    sync::sync_state_from_dynamic(&mut transition.next);
+    mirror::sync_state_from_dynamic(&mut transition.next);
     if let ReplicaRejoin::Rebuilding(rebuild) = &mut transition.next.rejoin
         && let RebuildPhase::Floor { reports, .. } = &mut rebuild.phase
     {

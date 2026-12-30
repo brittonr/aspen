@@ -5,7 +5,7 @@
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> Result<(), String> {
-    let store = crate::store::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?;
+    let store = crate::storage::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?;
     let mut host = super::super::MultiRaftNodeHost::new(store);
 
     let static3_cfg = super::static_config(
@@ -40,7 +40,7 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
     // Static groups MUST forbid dynamic reconfiguration fail-closed.
     let reconfig_static = host.propose_reconfig(
         molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
-        crate::identity::labeled_ref("req", "static-reconfig"),
+        crate::naming::labeled_ref("req", "static-reconfig"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &super::auth_for(molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane),
     );
@@ -145,7 +145,7 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
 #[test]
 fn multiraft_groups_isolate_redb_namespaces_state_and_generation_fences() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|err| err.to_string())?;
-    let store = crate::store::MultiRaftRedbStore::open(dir.path()).map_err(|err| err.to_string())?;
+    let store = crate::storage::MultiRaftRedbStore::open(dir.path()).map_err(|err| err.to_string())?;
     let mut host = super::super::MultiRaftNodeHost::new(store);
 
     let g1 = molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane;

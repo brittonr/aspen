@@ -55,7 +55,7 @@ fn denied_startup_decision() -> StartupProductionDecision {
 // r[verify molten.authority.zero_downtime_hot_renewal]
 // r[verify molten.node_runtime.in_place_credential_reload]
 #[test]
-fn hot_reload_rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
+fn rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
     let startup = admitted_startup_decision();
     let hub = OperationalGrantHub::new(sample_grant(1, 1_000, 4_000), startup.clone(), sample_policy(), 1_500)
         .expect("init hub");
@@ -121,7 +121,7 @@ fn hot_reload_rotates_in_place_coalesces_watch_and_keeps_startup_decision_immuta
 // r[verify molten.authority.zero_downtime_hot_renewal]
 // r[verify molten.node_runtime.in_place_credential_reload]
 #[test]
-fn hot_reload_cannot_overturn_startup_production_bound_denial() {
+fn cannot_overturn_startup_production_bound_denial() {
     let denied = denied_startup_decision();
     assert!(!denied.is_admitted());
     let hub = OperationalGrantHub::new(sample_grant(1, 1_000, 4_000), denied.clone(), sample_policy(), 1_500)

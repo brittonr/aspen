@@ -5,9 +5,11 @@
 //! `ReadMode::Lease` fail-closed.
 // r[impl molten.coordination.replicated_raft_backend]
 
-mod backend;
+#[path = "backend.rs"]
+mod adapter;
+#[path = "machine.rs"]
+mod engine;
 mod extensions;
-mod machine;
 mod mapping;
 mod outcomes;
 mod types;
@@ -15,10 +17,10 @@ mod types;
 #[cfg(test)]
 mod tests;
 
-pub use backend::LocalOnlyCoordinationBackend;
-pub use backend::ReplicatedCoordinationBackend;
-pub use machine::ReplicatedCoordinationMachine;
-pub use machine::ReplicatedCoordinationStateMachine;
+pub use adapter::LocalOnlyCoordinationBackend;
+pub use adapter::ReplicatedCoordinationBackend;
+pub use engine::ReplicatedCoordinationMachine;
+pub use engine::ReplicatedCoordinationStateMachine;
 pub use outcomes::AppliedCoordinationResult;
 pub use outcomes::CoordinationBackendError;
 pub use outcomes::CoordinationDenial;

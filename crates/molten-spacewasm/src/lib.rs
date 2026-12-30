@@ -10,11 +10,17 @@ pub mod admission;
 // symbols and implements `spacewasm::WasmMemoryAllocator`.
 pub mod allocation;
 #[forbid(unsafe_code)]
+mod audit;
+#[forbid(unsafe_code)]
 pub mod authority;
+// Implements NASA SpaceWasm's raw-pointer `WasmStream` chunk loan contract.
+mod chunkloan;
 #[forbid(unsafe_code)]
 pub mod continuation;
 #[forbid(unsafe_code)]
-pub mod engine;
+pub mod engine {
+    pub use crate::runner::*;
+}
 #[forbid(unsafe_code)]
 pub mod evidence;
 #[forbid(unsafe_code)]
@@ -24,33 +30,64 @@ mod fixtureauthority;
 #[forbid(unsafe_code)]
 mod fixtureeffects;
 #[forbid(unsafe_code)]
-pub mod guest_sdk;
+#[path = "store_path.rs"]
+mod fsguard;
+#[forbid(unsafe_code)]
+pub mod guest_sdk {
+    pub use crate::sdk::*;
+}
 #[forbid(unsafe_code)]
 pub mod host;
 #[forbid(unsafe_code)]
-pub mod inspection;
+pub mod inspection {
+    pub use crate::audit::*;
+}
 #[forbid(unsafe_code)]
-mod machine;
+mod migration;
 #[forbid(unsafe_code)]
 pub mod operator;
+#[forbid(unsafe_code)]
+mod playback;
+#[forbid(unsafe_code)]
+mod preset;
 // Sends `SIGKILL` to the isolated verifier process group via `extern "C" { fn kill(...) }` on drop.
 mod process;
 #[forbid(unsafe_code)]
-pub mod profile;
+pub mod profile {
+    pub use crate::preset::*;
+}
 #[forbid(unsafe_code)]
 pub mod receipt;
 #[forbid(unsafe_code)]
-pub mod replay;
+pub mod replay {
+    pub use crate::playback::*;
+}
 #[forbid(unsafe_code)]
-pub mod shadow_rebase;
+mod runner;
+#[forbid(unsafe_code)]
+mod runtime;
+#[forbid(unsafe_code)]
+mod sdk;
+#[forbid(unsafe_code)]
+pub mod shadow_rebase {
+    pub use crate::migration::*;
+}
 #[forbid(unsafe_code)]
 pub mod status;
 #[forbid(unsafe_code)]
-pub mod store_path;
-// Implements NASA SpaceWasm's raw-pointer `WasmStream` chunk loan contract.
-pub mod stream;
+pub mod store_path {
+    pub use crate::fsguard::*;
+}
 #[forbid(unsafe_code)]
-pub mod wasmtime_host;
+pub mod stream {
+    pub use crate::chunkloan::*;
+}
+#[forbid(unsafe_code)]
+mod vm;
+#[forbid(unsafe_code)]
+pub mod wasmtime_host {
+    pub use crate::runtime::*;
+}
 
 /// Losslessly widen `usize` to `u64`, statically enforced at compile time (`usize::BITS <= 64`).
 pub(crate) const fn usize_to_u64(value: usize) -> u64 {

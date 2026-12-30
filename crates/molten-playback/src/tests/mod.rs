@@ -7,7 +7,8 @@ type TestCase = hegel::TestCase;
 mod compare;
 mod coverage;
 mod effectlog;
-mod fixture;
 mod freshness;
-mod multiturn;
+#[path = "multiturn.rs"]
+mod sequence;
+mod specimen;
 mod worldpromotion;

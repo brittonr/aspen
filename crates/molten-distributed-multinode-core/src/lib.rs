@@ -6,8 +6,15 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
-pub mod chaos_harness;
+mod adversary;
+pub mod chaos_harness {
+    pub use crate::adversary::*;
+}
 pub mod distributed_core;
 pub mod federation_hints;
 pub mod multinode_core;
-pub mod remote_traversal;
+pub mod remote_traversal {
+    pub use crate::walk::*;
+}
+#[path = "remote_traversal/mod.rs"]
+mod walk;

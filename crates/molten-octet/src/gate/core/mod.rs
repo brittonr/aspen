@@ -1,6 +1,9 @@
-pub(super) mod baseline;
-pub(super) mod baseline_records;
 pub(super) mod models;
 pub(super) mod operations;
-pub(super) mod scope;
+#[path = "scope.rs"]
+pub(super) mod target;
 pub(super) mod types;
+#[path = "baseline.rs"]
+pub(super) mod waiver;
+#[path = "baseline_records.rs"]
+pub(super) mod waivercodec;

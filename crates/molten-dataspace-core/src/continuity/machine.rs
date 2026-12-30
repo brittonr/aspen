@@ -1,9 +1,9 @@
 //! Pure `#![no_std]` Continuity dataspace replica: transport-authenticated admission,
 //! namespace-isolated observers, `onix.mesh.lens.v1` queries, bounded state, and canonical hashing.
 
-use super::namespace::*;
 use super::receipts::*;
 use super::retract::*;
+use super::scope::*;
 use crate::federated::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]

@@ -307,7 +307,7 @@ mod tests {
 
     // r[verify molten.spacewasm_core.receipts]
     #[test]
-    fn early_finish_receipt_distinguishes_grant_and_cumulative_work() {
+    fn early_finish_distinguishes_grant_and_cumulative_work() {
         let reference = molten_preserves_shell::content_ref_from_bytes(b"facts");
         let binding = super::super::continuation::Binding {
             actor: "actor".into(),

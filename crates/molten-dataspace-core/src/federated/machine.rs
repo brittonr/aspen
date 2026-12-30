@@ -3,8 +3,8 @@
 use alloc::collections::*;
 
 use super::faults::*;
-use super::interest::*;
-use super::session::*;
+use super::filter::*;
+use super::tenure::*;
 use super::*;
 use crate::datum::*;
 #[cfg(not(test))]
@@ -234,7 +234,7 @@ impl FederatedDataspaceState {
         grant: &FederatedNamespaceGrant,
         observer: FederatedObserver,
     ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
-        let max_pattern_bytes = super::interest::usize_to_u64(self.interest_policy.max_pattern_bytes);
+        let max_pattern_bytes = super::filter::usize_to_u64(self.interest_policy.max_pattern_bytes);
         let parsed = validate_interest_pattern(&observer.pattern, max_pattern_bytes)?;
         admit_observer_against_grant(grant, &observer, &parsed, self.logical_tick)?;
         self.apply_observe(observer)
@@ -248,7 +248,7 @@ impl FederatedDataspaceState {
     ) -> Result<Vec<FederatedNotification>, FederatedDataspaceError> {
         check_token("observer_node", &observer.observer_node)?;
         check_token("facet_id", &observer.facet_id)?;
-        let max_pattern_bytes = super::interest::usize_to_u64(self.interest_policy.max_pattern_bytes);
+        let max_pattern_bytes = super::filter::usize_to_u64(self.interest_policy.max_pattern_bytes);
         validate_interest_pattern(&observer.pattern, max_pattern_bytes)?;
         let is_new_observer = !self.observers.contains(&observer);
         if is_new_observer && self.observers.len() >= MAX_FEDERATED_OBSERVERS {

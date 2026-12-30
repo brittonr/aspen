@@ -33,7 +33,7 @@ pub(super) fn validate_replica_state(
         }
         // r[impl molten.consensus.dynamic_membership_and_multiraft]
         RaftEngineProfile::Dynamic => {
-            dynamic::validate::validate_dynamic_state(state)?;
+            elastic::checks::validate_dynamic_state(state)?;
         }
     }
     diskloss::validate(state)?;

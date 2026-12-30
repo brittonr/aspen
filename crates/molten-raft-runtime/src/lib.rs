@@ -13,13 +13,36 @@
 
 #![forbid(unsafe_code)]
 
-pub mod coordination;
-pub mod identity;
-pub mod multiraft;
-pub mod node;
-pub mod store;
-pub mod transport;
-pub mod wire;
+#[path = "coordination/mod.rs"]
+mod control;
+pub mod coordination {
+    pub use crate::control::*;
+}
+pub mod identity {
+    pub use crate::naming::*;
+}
+mod member;
+pub mod multiraft {
+    pub use crate::sharded::*;
+}
+mod naming;
+mod network;
+pub mod node {
+    pub use crate::member::*;
+}
+mod protocol;
+#[path = "multiraft/mod.rs"]
+mod sharded;
+mod storage;
+pub mod store {
+    pub use crate::storage::*;
+}
+pub mod transport {
+    pub use crate::network::*;
+}
+pub mod wire {
+    pub use crate::protocol::*;
+}
 
 #[cfg(test)]
 mod tests;

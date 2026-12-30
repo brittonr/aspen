@@ -5,7 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl super::state::DynamicMembershipState {
+impl super::machine::DynamicMembershipState {
     pub const fn config_epoch(&self) -> u64 {
         self.active_config.config_epoch
     }
@@ -137,11 +137,11 @@ impl super::state::DynamicMembershipState {
         &self,
         from_voter: &str,
         to_node: &str,
-    ) -> Result<Vec<super::types::ConfigChange>, super::error::ReconfigError> {
-        super::validate::check_node_id(from_voter)?;
-        super::validate::check_node_id(to_node)?;
+    ) -> Result<Vec<super::types::ConfigChange>, super::fault::ReconfigError> {
+        super::checks::check_node_id(from_voter)?;
+        super::checks::check_node_id(to_node)?;
         if from_voter == to_node {
-            return Err(super::error::ReconfigError::AlreadyMember {
+            return Err(super::fault::ReconfigError::AlreadyMember {
                 node_id: to_node.to_owned(),
                 role: crate::model::MemberRole::Voter,
             });
@@ -149,24 +149,24 @@ impl super::state::DynamicMembershipState {
         match self.role_of(from_voter) {
             Some(crate::model::MemberRole::Voter) => {}
             Some(role) => {
-                return Err(super::error::ReconfigError::NotVoter {
+                return Err(super::fault::ReconfigError::NotVoter {
                     node_id: from_voter.to_owned(),
                     role,
                 });
             }
-            None => return Err(super::error::ReconfigError::UnknownMember(from_voter.to_owned())),
+            None => return Err(super::fault::ReconfigError::UnknownMember(from_voter.to_owned())),
         }
 
         let mut plan = Vec::new();
         match self.role_of(to_node) {
             None => {
                 if self.voting_count().saturating_add(1) > super::types::MAX_DYNAMIC_VOTERS {
-                    return Err(super::error::ReconfigError::VoterLimitExceeded {
+                    return Err(super::fault::ReconfigError::VoterLimitExceeded {
                         max_voters: super::types::MAX_DYNAMIC_VOTERS,
                     });
                 }
                 if self.learners().len().saturating_add(1) > crate::model::MAX_STATIC_LEARNERS {
-                    return Err(super::error::ReconfigError::LearnerLimitExceeded {
+                    return Err(super::fault::ReconfigError::LearnerLimitExceeded {
                         max_learners: crate::model::MAX_STATIC_LEARNERS,
                     });
                 }
@@ -176,7 +176,7 @@ impl super::state::DynamicMembershipState {
             }
             Some(crate::model::MemberRole::Learner) => {
                 if self.voting_count().saturating_add(1) > super::types::MAX_DYNAMIC_VOTERS {
-                    return Err(super::error::ReconfigError::VoterLimitExceeded {
+                    return Err(super::fault::ReconfigError::VoterLimitExceeded {
                         max_voters: super::types::MAX_DYNAMIC_VOTERS,
                     });
                 }
@@ -184,7 +184,7 @@ impl super::state::DynamicMembershipState {
                 plan.push(super::types::ConfigChange::DemoteToLearner(from_voter.to_owned()));
             }
             Some(role) => {
-                return Err(super::error::ReconfigError::AlreadyMember {
+                return Err(super::fault::ReconfigError::AlreadyMember {
                     node_id: to_node.to_owned(),
                     role,
                 });

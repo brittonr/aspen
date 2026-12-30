@@ -1,12 +1,12 @@
 //! Log replication, truncation, snapshot compaction/installation, and authoritative `C_auth`
-//! advancement on [`super::state::DynamicMembershipState`].
+//! advancement on [`super::machine::DynamicMembershipState`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl super::state::DynamicMembershipState {
+impl super::machine::DynamicMembershipState {
     /// Append a replicated [`super::types::ConfigLogEntry`] from a leader, deterministically
     /// reconstructing effective membership from `snapshot_boundary + retained_suffix` and
     /// cancelling stale quorum rounds if the active configuration changed.
@@ -14,7 +14,7 @@ impl super::state::DynamicMembershipState {
         &mut self,
         entry: super::types::ConfigLogEntry,
         commit_index: u64,
-    ) -> Result<Vec<super::rounds::QuorumRound>, super::error::ReconfigError> {
+    ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
         let mut candidate_log = self.config_log.clone();
         candidate_log.insert(entry.log_index, entry);
         self.apply_reconstructed_log(candidate_log, commit_index)
@@ -39,7 +39,7 @@ impl super::state::DynamicMembershipState {
         &mut self,
         truncated_to_index: u64,
         commit_index: u64,
-    ) -> Result<Vec<super::rounds::QuorumRound>, super::error::ReconfigError> {
+    ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
         let mut candidate_log = self.config_log.clone();
         candidate_log.retain(|index, _| *index <= truncated_to_index);
         let cancelled = self.apply_reconstructed_log(candidate_log, commit_index)?;
@@ -59,8 +59,8 @@ impl super::state::DynamicMembershipState {
         boundary: super::types::SnapshotConfigBoundary,
         commit_index: u64,
         is_suffix_retained: bool,
-    ) -> Result<Vec<super::rounds::QuorumRound>, super::error::ReconfigError> {
-        super::validate::validate_membership_config(&boundary.config, self.min_safe_voters)?;
+    ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
+        super::checks::validate_membership_config(&boundary.config, self.min_safe_voters)?;
         let retained: Vec<super::types::ConfigLogEntry> = if is_suffix_retained {
             self.config_log
                 .values()
@@ -70,7 +70,7 @@ impl super::state::DynamicMembershipState {
         } else {
             Vec::new()
         };
-        let reconstructed = super::reconstruct::reconstruct_from_snapshot_and_suffix(
+        let reconstructed = super::replay::reconstruct_from_snapshot_and_suffix(
             &boundary,
             &retained,
             commit_index,
@@ -100,9 +100,9 @@ impl super::state::DynamicMembershipState {
         &mut self,
         last_included_index: u64,
         last_included_term: u64,
-    ) -> Result<super::types::SnapshotConfigBoundary, super::error::ReconfigError> {
+    ) -> Result<super::types::SnapshotConfigBoundary, super::fault::ReconfigError> {
         let suffix: Vec<super::types::ConfigLogEntry> = self.config_log.values().cloned().collect();
-        let boundary_config = super::reconstruct::config_at_index(
+        let boundary_config = super::replay::config_at_index(
             &self.snapshot_boundary,
             &suffix,
             last_included_index,
@@ -123,10 +123,10 @@ impl super::state::DynamicMembershipState {
     pub fn advance_authoritative_config(
         &mut self,
         new_c_auth: super::types::MembershipConfig,
-    ) -> Result<Vec<super::rounds::QuorumRound>, super::error::ReconfigError> {
-        super::validate::validate_membership_config(&new_c_auth, self.min_safe_voters)?;
+    ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
+        super::checks::validate_membership_config(&new_c_auth, self.min_safe_voters)?;
         if new_c_auth.config_epoch <= self.committed_config.config_epoch {
-            return Err(super::error::ReconfigError::NonMonotonicConfigEpoch {
+            return Err(super::fault::ReconfigError::NonMonotonicConfigEpoch {
                 expected: self.committed_config.config_epoch.saturating_add(1),
                 actual: new_c_auth.config_epoch,
             });
@@ -148,13 +148,13 @@ impl super::state::DynamicMembershipState {
         &mut self,
         candidate_log: alloc::collections::BTreeMap<u64, super::types::ConfigLogEntry>,
         commit_index: u64,
-    ) -> Result<Vec<super::rounds::QuorumRound>, super::error::ReconfigError> {
+    ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
         let suffix: Vec<super::types::ConfigLogEntry> = candidate_log
             .values()
             .filter(|entry| entry.log_index > self.snapshot_boundary.last_included_index)
             .cloned()
             .collect();
-        let reconstructed = super::reconstruct::reconstruct_from_snapshot_and_suffix(
+        let reconstructed = super::replay::reconstruct_from_snapshot_and_suffix(
             &self.snapshot_boundary,
             &suffix,
             commit_index,

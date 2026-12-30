@@ -5,15 +5,15 @@
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
 /// Multi-Raft host multiplexing isolated Raft groups by `(group_id, profile_id, generation)`
-/// over one shared [`crate::store::MultiRaftRedbStore`].
+/// over one shared [`crate::storage::MultiRaftRedbStore`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 pub struct MultiRaftNodeHost {
-    identity: crate::identity::MoltenRaftIdentity,
+    identity: crate::naming::MoltenRaftIdentity,
     router: molten_raft_core::multiraft::MultiRaftRouter,
-    store: crate::store::MultiRaftRedbStore,
+    store: crate::storage::MultiRaftRedbStore,
     groups:
-        std::collections::BTreeMap<molten_raft_core::multiraft::MultiRaftGroupId, super::persist::GroupStorageContext>,
+        std::collections::BTreeMap<molten_raft_core::multiraft::MultiRaftGroupId, super::commit::GroupStorageContext>,
 }
 
 impl std::fmt::Debug for MultiRaftNodeHost {
@@ -24,9 +24,9 @@ impl std::fmt::Debug for MultiRaftNodeHost {
 
 impl MultiRaftNodeHost {
     #[must_use]
-    pub fn new(store: crate::store::MultiRaftRedbStore) -> Self {
+    pub fn new(store: crate::storage::MultiRaftRedbStore) -> Self {
         Self {
-            identity: crate::identity::MoltenRaftIdentity,
+            identity: crate::naming::MoltenRaftIdentity,
             router: molten_raft_core::multiraft::MultiRaftRouter::new(),
             store,
             groups: std::collections::BTreeMap::new(),
@@ -34,7 +34,7 @@ impl MultiRaftNodeHost {
     }
 
     pub fn in_memory() -> Result<Self, super::types::MultiRaftRuntimeError> {
-        Ok(Self::new(crate::store::MultiRaftRedbStore::in_memory()?))
+        Ok(Self::new(crate::storage::MultiRaftRedbStore::in_memory()?))
     }
 
     /// Register a static (`live-raft-static-v1` / `live-raft-static-5-v1`) or dynamic
@@ -46,11 +46,11 @@ impl MultiRaftNodeHost {
         &mut self,
         cfg: super::types::MultiRaftGroupConfig,
     ) -> Result<molten_raft_core::multiraft::MultiRaftGroupSummary, super::types::MultiRaftRuntimeError> {
-        let command_schema_ref = crate::identity::labeled_ref("molten-raft-command-schema", &cfg.command_schema);
+        let command_schema_ref = crate::naming::labeled_ref("molten-raft-command-schema", &cfg.command_schema);
         let (base_replica, initial_config) = super::registration::build_initial_group_state(&cfg, &self.identity)?;
         let ns_store = self.store.open_group(cfg.routing_key)?;
         let loaded = ns_store.load_group_state()?;
-        let recovered = super::persist::apply_loaded_group_state(
+        let recovered = super::commit::apply_loaded_group_state(
             base_replica,
             loaded,
             initial_config.as_ref(),
@@ -60,7 +60,7 @@ impl MultiRaftNodeHost {
 
         let group_id = cfg.routing_key.group_id;
         self.router.register_scoped_group(cfg.routing_key, recovered.replica, None)?;
-        self.groups.insert(group_id, super::persist::GroupStorageContext {
+        self.groups.insert(group_id, super::commit::GroupStorageContext {
             store: ns_store,
             payloads: recovered.payloads,
             snapshot_bytes: recovered.snapshot_bytes,
@@ -99,15 +99,15 @@ impl MultiRaftNodeHost {
         self.groups.get(&group_id).map(|ctx| ctx.store.table_namespace())
     }
 
-    /// Extract a verifiable [`super::learner::LearnerSnapshotBundle`] from this host's persisted
+    /// Extract a verifiable [`super::catchup::LearnerSnapshotBundle`] from this host's persisted
     /// snapshot on `group_id`.
     pub fn export_learner_snapshot_bundle(
         &self,
         group_id: molten_raft_core::multiraft::MultiRaftGroupId,
-    ) -> Result<super::learner::LearnerSnapshotBundle, super::types::MultiRaftRuntimeError> {
+    ) -> Result<super::catchup::LearnerSnapshotBundle, super::types::MultiRaftRuntimeError> {
         let state = self.router.group_state(group_id).ok_or(unknown_group(group_id))?;
         let bytes = self.groups.get(&group_id).and_then(|ctx| ctx.snapshot_bytes.as_deref());
-        super::learner::extract_learner_snapshot_bundle(state, bytes)
+        super::catchup::extract_learner_snapshot_bundle(state, bytes)
     }
 
     /// Step a local event on `group_id`, persisting effects atomically to its Redb namespace.
@@ -164,7 +164,7 @@ impl MultiRaftNodeHost {
         request_ref: String,
         payload: Vec<u8>,
     ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
-        let command_ref = crate::identity::content_ref_bytes(&payload);
+        let command_ref = crate::naming::content_ref_bytes(&payload);
         let command_schema_ref = {
             let ctx = self.groups.get_mut(&group_id).ok_or(unknown_group(group_id))?;
             ctx.payloads.insert(command_ref.clone(), payload);
@@ -200,7 +200,7 @@ impl MultiRaftNodeHost {
         }
         let state = self.router.group_state(group_id).ok_or(unknown_group(group_id))?;
         if let molten_raft_core::reconfig::ConfigChange::PromoteVoter(ref learner_id) = change {
-            super::learner::ensure_learner_caught_up_for_promotion(state, learner_id)?;
+            super::catchup::ensure_learner_caught_up_for_promotion(state, learner_id)?;
         }
         let next_config_ref = super::registration::derive_next_config_ref(&self.identity, state, &change)?;
         let report = self.step_group(group_id, molten_raft_core::model::ReplicaEvent::ProposeConfigChange {
@@ -231,9 +231,9 @@ impl MultiRaftNodeHost {
         &mut self,
         group_id: molten_raft_core::multiraft::MultiRaftGroupId,
         leader_state: &molten_raft_core::model::ReplicaState,
-        bundle: &super::learner::LearnerSnapshotBundle,
+        bundle: &super::catchup::LearnerSnapshotBundle,
     ) -> Result<
-        (super::learner::LearnerCatchUpReceipt, super::types::MultiRaftStepReport),
+        (super::catchup::LearnerCatchUpReceipt, super::types::MultiRaftStepReport),
         super::types::MultiRaftRuntimeError,
     > {
         let learner_id = self
@@ -241,7 +241,7 @@ impl MultiRaftNodeHost {
             .group_state(group_id)
             .map(|state| state.node_id.clone())
             .ok_or(unknown_group(group_id))?;
-        let (event, receipt) = super::learner::build_learner_install_event(leader_state, &learner_id, bundle)?;
+        let (event, receipt) = super::catchup::build_learner_install_event(leader_state, &learner_id, bundle)?;
         let report = self.step_group_with_snapshot(group_id, event, Some(&bundle.bytes))?;
         Ok((receipt, report))
     }
@@ -253,7 +253,7 @@ impl MultiRaftNodeHost {
         group_id: molten_raft_core::multiraft::MultiRaftGroupId,
         snapshot_bytes: Vec<u8>,
     ) -> Result<super::types::MultiRaftStepReport, super::types::MultiRaftRuntimeError> {
-        let application_state_ref = crate::identity::content_ref_bytes(&snapshot_bytes);
+        let application_state_ref = crate::naming::content_ref_bytes(&snapshot_bytes);
         self.step_group_with_snapshot(
             group_id,
             molten_raft_core::model::ReplicaEvent::CreateSnapshot { application_state_ref },
@@ -299,9 +299,9 @@ impl MultiRaftNodeHost {
         let output = self.router.route_event(group_id, event, &self.identity)?;
         let next_state = self.router.group_state(group_id).ok_or(unknown_group(group_id))?;
         let ctx = self.groups.get_mut(&group_id).ok_or(unknown_group(group_id))?;
-        super::persist::persist_step_effects(ctx, next_state, &output.effects, transient_snapshot_bytes)?;
+        super::commit::persist_step_effects(ctx, next_state, &output.effects, transient_snapshot_bytes)?;
         let outbound_frames =
-            super::persist::collect_outbound_frames(output.routing_key, ctx, next_state, &output.effects);
+            super::commit::collect_outbound_frames(output.routing_key, ctx, next_state, &output.effects);
         Ok(super::types::MultiRaftStepReport {
             group_id,
             routing_key: output.routing_key,

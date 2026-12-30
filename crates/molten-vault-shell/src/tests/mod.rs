@@ -1,11 +1,11 @@
 use base64::Engine;
 
-mod http;
-mod iroh;
+mod meshlink;
 mod persistence;
-mod threshold_uki;
+mod rest;
 #[cfg(unix)]
-mod unix_socket;
+mod uds;
+mod unseal;
 
 fn decode_b64(value: &serde_json::Value, field: &str) -> Vec<u8> {
     let encoded = value.get(field).and_then(serde_json::Value::as_str).expect("base64 field present");

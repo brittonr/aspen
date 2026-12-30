@@ -134,7 +134,7 @@ pub enum CoordinationBackendError {
     LeaseReadDenied { reason: String },
     LinearizableDeniedInLocalOnlyMode { reason: String },
     Denied(CoordinationDenial),
-    Runtime(crate::node::RuntimeError),
+    Runtime(crate::member::RuntimeError),
     Codec(String),
 }
 
@@ -154,10 +154,10 @@ impl std::fmt::Display for CoordinationBackendError {
 
 impl std::error::Error for CoordinationBackendError {}
 
-impl From<crate::node::RuntimeError> for CoordinationBackendError {
-    fn from(err: crate::node::RuntimeError) -> Self {
+impl From<crate::member::RuntimeError> for CoordinationBackendError {
+    fn from(err: crate::member::RuntimeError) -> Self {
         match err {
-            crate::node::RuntimeError::UnsupportedReadMode {
+            crate::member::RuntimeError::UnsupportedReadMode {
                 mode: molten_raft_core::model::ReadMode::Lease,
                 reason,
             } => Self::LeaseReadDenied { reason },

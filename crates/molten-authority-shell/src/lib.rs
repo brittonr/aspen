@@ -5,14 +5,24 @@
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod hot_reload;
+#[path = "state_view.rs"]
+mod inspect;
 pub mod noble_admit;
 pub mod nominal;
-pub mod nonce_store;
 #[cfg(test)]
 mod parity;
-pub mod state_view;
+#[path = "nonce_store.rs"]
+mod redemption;
 #[cfg(test)]
 mod tests;
+
+pub mod nonce_store {
+    pub use crate::redemption::*;
+}
+
+pub mod state_view {
+    pub use crate::inspect::*;
+}
 
 pub use hot_reload::ActiveOperationalGrantSet;
 pub use hot_reload::OperationalGrantHub;
@@ -20,13 +30,13 @@ pub use hot_reload::OperationalGrantWatcher;
 pub use hot_reload::StartupProductionDecision;
 pub use hot_reload::StartupProductionDecisionInput;
 pub use hot_reload::StartupProductionOutcome;
+pub use inspect::NamespaceReadView;
+pub use inspect::NodeStateSummary;
+pub use inspect::NodeStateView;
+pub use inspect::ReadonlyEntrySummary;
 pub use molten_actions::authority_kernel_failure;
-pub use nonce_store::DurableNonceStore;
-pub use nonce_store::NonceStoreError;
-pub use state_view::NamespaceReadView;
-pub use state_view::NodeStateSummary;
-pub use state_view::NodeStateView;
-pub use state_view::ReadonlyEntrySummary;
+pub use redemption::DurableNonceStore;
+pub use redemption::NonceStoreError;
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;

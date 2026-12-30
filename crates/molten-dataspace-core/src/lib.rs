@@ -45,16 +45,24 @@ pub(crate) mod prelude {
 use crate::prelude::*;
 
 pub mod carrier;
-pub mod continuity;
+pub mod continuity {
+    pub use crate::lineage::*;
+}
 pub mod dataspace;
 #[path = "value.rs"]
 pub mod datum;
 pub mod denial;
 pub mod fault;
-pub mod federated;
+pub mod federated {
+    pub use crate::mesh::*;
+}
 pub mod ingress;
 #[path = "turn/mod.rs"]
 pub mod journal;
+#[path = "continuity/mod.rs"]
+mod lineage;
+#[path = "federated.rs"]
+mod mesh;
 mod packed;
 pub mod predicates;
 pub mod spine;

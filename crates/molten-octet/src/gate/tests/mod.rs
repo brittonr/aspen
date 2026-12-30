@@ -1,10 +1,14 @@
 use super::*;
 
-mod baseline;
-mod corpus;
+#[path = "corpus.rs"]
+mod archive;
 mod denials;
-mod self_referential_pubkey;
-mod strict_profile;
+#[path = "strict_profile.rs"]
+mod hardening;
+#[path = "self_referential_pubkey.rs"]
+mod trustlint;
+#[path = "baseline.rs"]
+mod waivers;
 
-use self::baseline::*;
-use self::strict_profile::*;
+use self::hardening::*;
+use self::waivers::*;

@@ -5,7 +5,7 @@
 use super::faults::*;
 use super::machine::*;
 use super::model::*;
-use super::session::*;
+use super::tenure::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

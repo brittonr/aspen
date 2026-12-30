@@ -4,21 +4,24 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-mod host;
-mod learner;
-mod persist;
+#[path = "learner.rs"]
+mod catchup;
+#[path = "persist.rs"]
+mod commit;
+#[path = "host.rs"]
+mod mux;
 mod registration;
 mod types;
 
 #[cfg(test)]
 mod tests;
 
-pub use host::MultiRaftNodeHost;
-pub use learner::LearnerCatchUpReceipt;
-pub use learner::LearnerSnapshotBundle;
-pub use learner::build_learner_install_event;
-pub use learner::ensure_learner_caught_up_for_promotion;
-pub use learner::verify_learner_snapshot_bundle;
+pub use catchup::LearnerCatchUpReceipt;
+pub use catchup::LearnerSnapshotBundle;
+pub use catchup::build_learner_install_event;
+pub use catchup::ensure_learner_caught_up_for_promotion;
+pub use catchup::verify_learner_snapshot_bundle;
+pub use mux::MultiRaftNodeHost;
 pub use types::MultiRaftGroupConfig;
 pub use types::MultiRaftReconfigReceipt;
 pub use types::MultiRaftRuntimeError;

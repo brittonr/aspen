@@ -2,7 +2,8 @@
 //! isolation tests.
 
 mod isolation;
-mod reconfig;
+#[path = "reconfig.rs"]
+mod membership;
 
 pub(super) const NODE_A: &str = "node-a";
 pub(super) const NODE_B: &str = "node-b";
@@ -59,7 +60,7 @@ pub(super) fn static_config(
 pub(super) fn auth_for(group_id: molten_raft_core::multiraft::MultiRaftGroupId) -> super::ReconfigAuthorization {
     super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
-        capability_ref: crate::identity::labeled_ref("reconfig-cap", &group_id.as_label()),
+        capability_ref: crate::naming::labeled_ref("reconfig-cap", &group_id.as_label()),
         authorized_group_id: group_id,
     }
 }
@@ -149,7 +150,7 @@ pub(super) fn build_dynamic_cluster(
         .iter()
         .map(|&node| {
             let mut host = super::MultiRaftNodeHost::new(
-                crate::store::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?,
+                crate::storage::MultiRaftRedbStore::in_memory().map_err(|err| err.to_string())?,
             );
             let cfg = dynamic_config(group_id, node, voters, &[])?;
             let _ = host.register_group(cfg).map_err(|err| err.to_string())?;

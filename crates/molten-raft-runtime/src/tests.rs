@@ -159,7 +159,7 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
 fn tampered_wire_frame_is_rejected_as_unauthenticated() -> Result<(), String> {
     let key = crate::ClusterKey::from_secret(&[0x11_u8; 32]).map_err(|e| e.to_string())?;
     let wrong_key = crate::ClusterKey::from_secret(&[0x22_u8; 32]).map_err(|e| e.to_string())?;
-    let frame = crate::wire::RuntimeFrame {
+    let frame = crate::protocol::RuntimeFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
             group_binding_ref: crate::labeled_ref("group", "g"),
             service_generation: 1,
@@ -178,10 +178,10 @@ fn tampered_wire_frame_is_rejected_as_unauthenticated() -> Result<(), String> {
         bootstrap_seed: false,
         genesis_seed: None,
     };
-    let encoded = crate::wire::encode_frame(&key, &frame).map_err(|e| e.to_string())?;
-    let decoded = crate::wire::decode_frame(&key, &encoded).map_err(|e| e.to_string())?;
+    let encoded = crate::protocol::encode_frame(&key, &frame).map_err(|e| e.to_string())?;
+    let decoded = crate::protocol::decode_frame(&key, &encoded).map_err(|e| e.to_string())?;
     assert_eq!(decoded.envelope.from, "voter-a");
-    assert!(crate::wire::decode_frame(&wrong_key, &encoded).is_err());
+    assert!(crate::protocol::decode_frame(&wrong_key, &encoded).is_err());
     Ok(())
 }
 
@@ -480,7 +480,7 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
     let ta = node_a.telemetry();
     assert_eq!(ta.commit_index, 1);
     assert_eq!(ta.last_log_index, 1);
-    let expected_token = crate::node::compute_fencing_token(ta.term, 1).map_err(|e| e.to_string())?;
+    let expected_token = crate::member::compute_fencing_token(ta.term, 1).map_err(|e| e.to_string())?;
     assert_eq!(ta.fencing_token, Some(expected_token));
     assert_eq!(ta.term_start_index, Some(1));
     assert!(ta.term_start_entry_ref.is_some());

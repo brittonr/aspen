@@ -39,8 +39,8 @@ impl DynamicMembershipState {
     pub fn from_config(
         initial: super::types::MembershipConfig,
         min_safe_voters: u32,
-    ) -> Result<Self, super::error::ReconfigError> {
-        super::validate::validate_membership_config(&initial, min_safe_voters)?;
+    ) -> Result<Self, super::fault::ReconfigError> {
+        super::checks::validate_membership_config(&initial, min_safe_voters)?;
         let learner_vec: Vec<super::types::NodeId> = initial.learners.iter().cloned().collect();
         let rounds = super::rounds::QuorumRoundTracker::new(initial.config_epoch, initial.config_ref.clone());
         let snapshot_boundary = super::types::SnapshotConfigBoundary {
@@ -72,8 +72,8 @@ impl DynamicMembershipState {
         witnesses: impl IntoIterator<Item = super::types::NodeId>,
         learners: impl IntoIterator<Item = super::types::NodeId>,
         min_safe_voters: u32,
-    ) -> Result<Self, super::error::ReconfigError> {
-        let validated = super::validate::validate_initial_members(voters, witnesses, learners, min_safe_voters)?;
+    ) -> Result<Self, super::fault::ReconfigError> {
+        let validated = super::checks::validate_initial_members(voters, witnesses, learners, min_safe_voters)?;
         let initial = super::types::MembershipConfig {
             config_epoch: 1,
             config_ref: super::types::INITIAL_DYNAMIC_CONFIG_REF.to_owned(),
@@ -89,7 +89,7 @@ impl DynamicMembershipState {
         voters: impl IntoIterator<Item = super::types::NodeId>,
         witnesses: impl IntoIterator<Item = super::types::NodeId>,
         learners: impl IntoIterator<Item = super::types::NodeId>,
-    ) -> Result<Self, super::error::ReconfigError> {
+    ) -> Result<Self, super::fault::ReconfigError> {
         Self::new(voters, witnesses, learners, super::types::DEFAULT_MIN_SAFE_VOTERS)
     }
 
@@ -100,8 +100,8 @@ impl DynamicMembershipState {
         retained_suffix_configs: Vec<super::types::ConfigLogEntry>,
         commit_index: u64,
         min_safe_voters: u32,
-    ) -> Result<Self, super::error::ReconfigError> {
-        let reconstructed = super::reconstruct::reconstruct_from_snapshot_and_suffix(
+    ) -> Result<Self, super::fault::ReconfigError> {
+        let reconstructed = super::replay::reconstruct_from_snapshot_and_suffix(
             &snapshot_boundary,
             &retained_suffix_configs,
             commit_index,
@@ -156,12 +156,12 @@ impl DynamicMembershipState {
     pub fn propose_with_barrier(
         &mut self,
         request: ProposeConfigRequest,
-    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
+    ) -> Result<super::types::MembershipTransition, super::fault::ReconfigError> {
         if request.term == crate::model::INITIAL_TERM
             || request.commit_index == crate::model::INITIAL_COMMIT_INDEX
             || request.commit_term != request.term
         {
-            return Err(super::error::ReconfigError::CurrentTermCommitRequired {
+            return Err(super::fault::ReconfigError::CurrentTermCommitRequired {
                 term: request.term,
                 commit_index: request.commit_index,
             });
@@ -176,9 +176,9 @@ impl DynamicMembershipState {
         log_index: u64,
         term: u64,
         change: super::types::ConfigChange,
-    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
+    ) -> Result<super::types::MembershipTransition, super::fault::ReconfigError> {
         let next_epoch =
-            self.active_config.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
+            self.active_config.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
         let synthetic_ref = deterministic_epoch_ref(next_epoch, log_index, term);
         self.propose_unchecked_barrier(log_index, term, change, synthetic_ref)
     }
@@ -187,12 +187,12 @@ impl DynamicMembershipState {
     pub fn commit(
         &mut self,
         commit_index: u64,
-    ) -> Result<Option<super::types::PendingConfigChange>, super::error::ReconfigError> {
+    ) -> Result<Option<super::types::PendingConfigChange>, super::fault::ReconfigError> {
         let Some(in_flight) = self.pending.as_ref() else {
             return Ok(None);
         };
         if commit_index < in_flight.log_index {
-            return Err(super::error::ReconfigError::CommitIndexBeforePending {
+            return Err(super::fault::ReconfigError::CommitIndexBeforePending {
                 commit_index,
                 pending_index: in_flight.log_index,
             });
@@ -220,29 +220,29 @@ impl DynamicMembershipState {
         term: u64,
         change: super::types::ConfigChange,
         next_config_ref: String,
-    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
+    ) -> Result<super::types::MembershipTransition, super::fault::ReconfigError> {
         if let Some(in_flight) = &self.pending {
-            return Err(super::error::ReconfigError::PendingChangeInFlight {
+            return Err(super::fault::ReconfigError::PendingChangeInFlight {
                 pending_index: in_flight.log_index,
                 pending_term: in_flight.term,
             });
         }
         if log_index == 0 || log_index <= self.last_config_log_index {
-            return Err(super::error::ReconfigError::LogIndexNotMonotonic {
+            return Err(super::fault::ReconfigError::LogIndexNotMonotonic {
                 last_index: self.last_config_log_index,
                 proposed_index: log_index,
             });
         }
-        super::validate::check_config_ref(&next_config_ref)?;
+        super::checks::check_config_ref(&next_config_ref)?;
         if next_config_ref == self.active_config.config_ref {
-            return Err(super::error::ReconfigError::DuplicateConfigRef {
+            return Err(super::fault::ReconfigError::DuplicateConfigRef {
                 config_ref: next_config_ref,
             });
         }
         let next_epoch =
-            self.active_config.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
+            self.active_config.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
         let tracker = self.require_learner_caught_up.then_some(&self.learner_tracker);
-        super::validate::validate_change_against_config(&self.active_config, self.min_safe_voters, tracker, &change)?;
+        super::checks::validate_change_against_config(&self.active_config, self.min_safe_voters, tracker, &change)?;
 
         let previous_epoch = self.active_config.config_epoch;
         let previous_config_ref = self.active_config.config_ref.clone();
@@ -250,7 +250,7 @@ impl DynamicMembershipState {
         let previous_quorum = self.active_config.quorum_count();
 
         let next_config =
-            super::validate::apply_change_to_config(&self.active_config, &change, next_epoch, next_config_ref.clone());
+            super::checks::apply_change_to_config(&self.active_config, &change, next_epoch, next_config_ref.clone());
         self.update_learner_tracker_for_change(&change, log_index);
 
         let entry = super::types::ConfigLogEntry {

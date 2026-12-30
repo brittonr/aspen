@@ -96,7 +96,7 @@ pub enum MultiRaftRuntimeError {
     Router(molten_raft_core::multiraft::MultiRaftError),
     Replica(molten_raft_core::denial::ReplicaError),
     Reconfig(molten_raft_core::reconfig::ReconfigError),
-    Runtime(crate::node::RuntimeError),
+    Runtime(crate::member::RuntimeError),
     MixedProfileDenied {
         group_id: molten_raft_core::multiraft::MultiRaftGroupId,
         expected: molten_raft_core::model::RaftEngineProfile,
@@ -222,8 +222,8 @@ impl From<molten_raft_core::reconfig::ReconfigError> for MultiRaftRuntimeError {
     }
 }
 
-impl From<crate::node::RuntimeError> for MultiRaftRuntimeError {
-    fn from(err: crate::node::RuntimeError) -> Self {
+impl From<crate::member::RuntimeError> for MultiRaftRuntimeError {
+    fn from(err: crate::member::RuntimeError) -> Self {
         Self::Runtime(err)
     }
 }

@@ -44,7 +44,11 @@ pub mod identity;
 pub mod model;
 pub mod multiraft;
 pub mod ports;
-pub mod reconfig;
+pub mod reconfig {
+    pub use crate::topology::*;
+}
+#[path = "reconfig.rs"]
+mod topology;
 pub mod transition;
 
 #[cfg(test)]

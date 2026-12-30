@@ -1,8 +1,8 @@
 //! Authenticated, fence-bounded lease-bound convergent retraction transitions (`#![no_std]`).
 
 use super::machine::*;
-use super::namespace::*;
 use super::receipts::*;
+use super::scope::*;
 use crate::federated::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]

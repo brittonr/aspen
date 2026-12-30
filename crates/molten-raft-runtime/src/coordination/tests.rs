@@ -74,7 +74,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     let leader = cluster.get(leader_idx).and_then(Option::as_ref).ok_or("missing leader")?;
     let (_, lock_outcome) = leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "lock-a"),
+            crate::naming::labeled_ref("coord-req", "lock-a"),
             super::CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-a".to_owned(),
@@ -92,11 +92,11 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
 
     let (_, svc_outcome) = leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "svc-a"),
+            crate::naming::labeled_ref("coord-req", "svc-a"),
             super::CoordinationCommand::RegisterService {
                 service_id: "scheduler".to_owned(),
                 instance_id: "inst-1".to_owned(),
-                endpoint_ref: crate::identity::labeled_ref("endpoint", "inst-1"),
+                endpoint_ref: crate::naming::labeled_ref("endpoint", "inst-1"),
                 metadata: std::collections::BTreeMap::from([("zone".to_owned(), "us-west".to_owned())]),
                 lease_ticks: 100,
                 now_tick: 10,
@@ -109,7 +109,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
 
     let (_, job_outcome) = leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "job-a"),
+            crate::naming::labeled_ref("coord-req", "job-a"),
             super::CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-a".to_owned(),
@@ -129,7 +129,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     // Planted negative: ReadMode::Lease MUST deny fail-closed on the leader.
     let lease_err = leader
         .read(
-            crate::identity::labeled_ref("coord-read", "lease-deny"),
+            crate::naming::labeled_ref("coord-read", "lease-deny"),
             molten_raft_core::model::ReadMode::Lease,
             timeout,
         )
@@ -153,7 +153,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     //    lease, service registration, and job ownership.
     let linear_read = new_leader
         .read(
-            crate::identity::labeled_ref("coord-read", "post-failover"),
+            crate::naming::labeled_ref("coord-read", "post-failover"),
             molten_raft_core::model::ReadMode::Linearizable,
             timeout,
         )
@@ -171,7 +171,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     // ReadMode::LocalStale also succeeds cleanly.
     let stale_read = new_leader
         .read(
-            crate::identity::labeled_ref("coord-read", "local-stale"),
+            crate::naming::labeled_ref("coord-read", "local-stale"),
             molten_raft_core::model::ReadMode::LocalStale,
             timeout,
         )
@@ -182,7 +182,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     // 4. Competing lock acquire by Client B MUST be denied while Client A's lease is active.
     let compete = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "lock-b-early"),
+            crate::naming::labeled_ref("coord-req", "lock-b-early"),
             super::CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-b".to_owned(),
@@ -200,7 +200,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     // 5. Advance logical tick past expiry -> Client B acquires lock & job in the new term.
     let _ = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "expire-120"),
+            crate::naming::labeled_ref("coord-req", "expire-120"),
             super::CoordinationCommand::ExpireTick { now_tick: 120 },
             timeout,
         )
@@ -208,7 +208,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
         .map_err(|err| err.to_string())?;
     let (_, lock_b) = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "lock-b-ok"),
+            crate::naming::labeled_ref("coord-req", "lock-b-ok"),
             super::CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-b".to_owned(),
@@ -227,7 +227,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
 
     let _ = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "job-b-ok"),
+            crate::naming::labeled_ref("coord-req", "job-b-ok"),
             super::CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-b".to_owned(),
@@ -244,7 +244,7 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
     //    deterministically on both lock and Job DAG operations.
     let stale_lock_renew = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "stale-lock-a"),
+            crate::naming::labeled_ref("coord-req", "stale-lock-a"),
             super::CoordinationCommand::RenewLock {
                 key: "k".to_owned(),
                 owner: "client-a".to_owned(),
@@ -265,12 +265,12 @@ async fn replicated_coordination_survives_leader_kill_enforces_linearizable_read
 
     let stale_job_stage = new_leader
         .execute(
-            crate::identity::labeled_ref("coord-req", "stale-job-a"),
+            crate::naming::labeled_ref("coord-req", "stale-job-a"),
             super::CoordinationCommand::AdvanceJobStage {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-a".to_owned(),
                 fence: job_a_fence,
-                stage_ref: crate::identity::labeled_ref("stage", "stale"),
+                stage_ref: crate::naming::labeled_ref("stage", "stale"),
             },
             timeout,
         )

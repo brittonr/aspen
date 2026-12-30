@@ -131,7 +131,7 @@ pub fn lint_rust_source_for_self_referential_pubkey(
     file_label: &str,
     source: &str,
 ) -> Vec<SelfReferentialPubkeyFinding> {
-    let tokens = match super::rust_lexer::tokenize_rust(source) {
+    let tokens = match super::scanner::tokenize_rust(source) {
         Ok(tokens) => tokens,
         Err(exceeded) => {
             return vec![bound_exceeded_finding(
@@ -143,8 +143,8 @@ pub fn lint_rust_source_for_self_referential_pubkey(
             )];
         }
     };
-    let deserializable_types = super::rust_parser::collect_deserializable_types(&tokens);
-    let functions = match super::rust_parser::collect_functions(&tokens, None) {
+    let deserializable_types = super::syntax::collect_deserializable_types(&tokens);
+    let functions = match super::syntax::collect_functions(&tokens, None) {
         Ok(functions) => functions,
         Err(exceeded) => {
             return vec![bound_exceeded_finding(
@@ -336,15 +336,15 @@ struct TaintState {
 struct CallSite<'a> {
     file_label: &'a str,
     symbol: &'a str,
-    tokens: &'a [super::rust_lexer::Token],
+    tokens: &'a [super::scanner::Token],
     callee_idx: usize,
     callee: &'a str,
-    args: &'a [super::rust_lexer::Token],
+    args: &'a [super::scanner::Token],
 }
 
 fn analyze_function(
     file_label: &str,
-    function: &super::rust_parser::ParsedFunction<'_>,
+    function: &super::syntax::ParsedFunction<'_>,
     deserializable_types: &std::collections::BTreeSet<String>,
     findings: &mut FindingSink,
 ) {
@@ -369,20 +369,20 @@ fn analyze_function(
 }
 
 struct BlockScanFrame<'a> {
-    stmts: Vec<&'a [super::rust_lexer::Token]>,
+    stmts: Vec<&'a [super::scanner::Token]>,
     stmt_idx: usize,
     scan_idx: usize,
     is_stmt_analyzed: bool,
 }
 
 fn find_next_nested_block<'a>(
-    stmt: &'a [super::rust_lexer::Token],
+    stmt: &'a [super::scanner::Token],
     scan_idx: &mut usize,
-) -> Option<(&'a [super::rust_lexer::Token], u64)> {
+) -> Option<(&'a [super::scanner::Token], u64)> {
     while *scan_idx < stmt.len() {
         let idx = *scan_idx;
         if stmt[idx].is_punct('{')
-            && let Some(close) = super::rust_lexer::find_matching_delim(stmt, idx, '{', '}')
+            && let Some(close) = super::scanner::find_matching_delim(stmt, idx, '{', '}')
         {
             *scan_idx = close.saturating_add(1);
             return Some((&stmt[idx + 1..close], stmt[idx].line));
@@ -395,9 +395,9 @@ fn find_next_nested_block<'a>(
 fn build_block_frame<'a>(
     file_label: &str,
     symbol: &str,
-    inner_tokens: &'a [super::rust_lexer::Token],
+    inner_tokens: &'a [super::scanner::Token],
 ) -> std::result::Result<BlockScanFrame<'a>, SelfReferentialPubkeyFinding> {
-    let stmts = super::rust_parser::split_top_level(inner_tokens, ';')
+    let stmts = super::syntax::split_top_level(inner_tokens, ';')
         .map_err(|exceeded| bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit))?;
     Ok(BlockScanFrame {
         stmts,
@@ -410,7 +410,7 @@ fn build_block_frame<'a>(
 fn analyze_block(
     file_label: &str,
     symbol: &str,
-    tokens: &[super::rust_lexer::Token],
+    tokens: &[super::scanner::Token],
     state: &mut TaintState,
     findings: &mut FindingSink,
 ) {
@@ -468,16 +468,16 @@ fn analyze_block(
 fn process_let_statement(
     file_label: &str,
     symbol: &str,
-    stmt: &[super::rust_lexer::Token],
+    stmt: &[super::scanner::Token],
     state: &mut TaintState,
     findings: &mut FindingSink,
 ) {
-    let Some(eq_pos) = super::rust_parser::find_top_level_punct(stmt, '=') else {
+    let Some(eq_pos) = super::syntax::find_top_level_punct(stmt, '=') else {
         return;
     };
     let pat = &stmt[1..eq_pos];
     let rhs = &stmt[eq_pos + 1..];
-    let bound_names = match super::rust_parser::extract_bound_identifiers(pat) {
+    let bound_names = match super::syntax::extract_bound_identifiers(pat) {
         Ok(names) => names,
         Err(exceeded) => {
             findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.limit));
@@ -516,7 +516,7 @@ fn process_let_statement(
 fn scan_calls_in_tokens(
     file_label: &str,
     symbol: &str,
-    tokens: &[super::rust_lexer::Token],
+    tokens: &[super::scanner::Token],
     state: &TaintState,
     findings: &mut FindingSink,
 ) {
@@ -524,7 +524,7 @@ fn scan_calls_in_tokens(
     while idx < tokens.len() {
         if tokens[idx].is_punct('(')
             && idx > 0
-            && let Some(close_paren) = super::rust_lexer::find_matching_delim(tokens, idx, '(', ')')
+            && let Some(close_paren) = super::scanner::find_matching_delim(tokens, idx, '(', ')')
             && let Some(callee) = tokens[idx - 1].as_ident()
         {
             let site = CallSite {
@@ -550,7 +550,7 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
     let line = site.tokens[site.callee_idx].line;
 
     if is_verify_call && site.callee_idx >= 2 && site.tokens[site.callee_idx - 1].is_punct('.') {
-        let receiver = super::rust_parser::extract_receiver_slice(site.tokens, site.callee_idx - 1);
+        let receiver = super::syntax::extract_receiver_slice(site.tokens, site.callee_idx - 1);
         if is_pinned_root_expression(receiver, state) {
             return;
         }
@@ -560,14 +560,14 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
                 file: site.file_label.to_owned(),
                 line,
                 symbol: site.symbol.to_owned(),
-                offending_expression: format!("{}.{}(...)", super::rust_parser::render_tokens(receiver), site.callee),
+                offending_expression: format!("{}.{}(...)", super::syntax::render_tokens(receiver), site.callee),
                 remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
             });
             return;
         }
     }
 
-    let args = match super::rust_parser::split_top_level(site.args, ',') {
+    let args = match super::syntax::split_top_level(site.args, ',') {
         Ok(args) => args,
         Err(exceeded) => {
             findings.push(bound_exceeded_finding(
@@ -590,7 +590,7 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
                 file: site.file_label.to_owned(),
                 line,
                 symbol: site.symbol.to_owned(),
-                offending_expression: format!("{}({})", site.callee, super::rust_parser::render_tokens(arg)),
+                offending_expression: format!("{}({})", site.callee, super::syntax::render_tokens(arg)),
                 remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
             });
             return;
@@ -598,13 +598,13 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
     }
 }
 
-fn is_pinned_root_expression(tokens: &[super::rust_lexer::Token], state: &TaintState) -> bool {
+fn is_pinned_root_expression(tokens: &[super::scanner::Token], state: &TaintState) -> bool {
     // 1. Safe allowlist lookup on an already-pinned variable: `<pinned_var>.lookup(...)` or
     //    `<pinned_var>.find_matching_root(...)`. The argument is the untrusted key hint being checked
     //    against the pinned set, and the return value is the pinned root itself.
     for (idx, tok) in tokens.iter().enumerate() {
         if tok.is_punct('.')
-            && let Some(method) = tokens.get(idx + 1).and_then(super::rust_lexer::Token::as_ident)
+            && let Some(method) = tokens.get(idx + 1).and_then(super::scanner::Token::as_ident)
             && SAFE_PINNED_LOOKUP_METHODS.contains(&method)
             && idx > 0
             && tokens[idx - 1].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv))
@@ -627,15 +627,15 @@ fn is_pinned_root_expression(tokens: &[super::rust_lexer::Token], state: &TaintS
         && tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| PINNED_ANCHOR_CONSTRUCTORS.contains(&id)))
 }
 
-fn is_deserialization_expression(tokens: &[super::rust_lexer::Token]) -> bool {
+fn is_deserialization_expression(tokens: &[super::scanner::Token]) -> bool {
     tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| DESERIALIZE_CALLEES.contains(&id)))
 }
 
-fn rhs_mentions_untrusted_var(tokens: &[super::rust_lexer::Token], state: &TaintState) -> bool {
+fn rhs_mentions_untrusted_var(tokens: &[super::scanner::Token], state: &TaintState) -> bool {
     tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)))
 }
 
-fn expression_carries_tainted_pubkey(tokens: &[super::rust_lexer::Token], state: &TaintState) -> bool {
+fn expression_carries_tainted_pubkey(tokens: &[super::scanner::Token], state: &TaintState) -> bool {
     for (idx, tok) in tokens.iter().enumerate() {
         if let Some(ident) = tok.as_ident() {
             if TAINT_SOURCE_CALLEES.contains(&ident) && is_call_invocation_at(tokens, idx) {
@@ -648,7 +648,7 @@ fn expression_carries_tainted_pubkey(tokens: &[super::rust_lexer::Token], state:
             }
         }
         if tok.is_punct('.')
-            && let Some(field) = tokens.get(idx + 1).and_then(super::rust_lexer::Token::as_ident)
+            && let Some(field) = tokens.get(idx + 1).and_then(super::scanner::Token::as_ident)
             && PUBKEY_FIELD_NAMES.contains(&field)
             && idx > 0
         {
@@ -666,12 +666,12 @@ fn expression_carries_tainted_pubkey(tokens: &[super::rust_lexer::Token], state:
     false
 }
 
-fn is_call_invocation_at(tokens: &[super::rust_lexer::Token], ident_idx: usize) -> bool {
+fn is_call_invocation_at(tokens: &[super::scanner::Token], ident_idx: usize) -> bool {
     let mut next = ident_idx.saturating_add(1);
     if tokens.get(next).is_some_and(|tok| tok.is_punct('(')) {
         return true;
     }
-    if tokens.get(next).is_some_and(|tok| matches!(tok.kind, super::rust_lexer::TokenKind::ColonColon))
+    if tokens.get(next).is_some_and(|tok| matches!(tok.kind, super::scanner::TokenKind::ColonColon))
         && tokens.get(next + 1).is_some_and(|tok| tok.is_punct('<'))
     {
         next += 2;
@@ -689,6 +689,6 @@ fn is_call_invocation_at(tokens: &[super::rust_lexer::Token], ident_idx: usize) 
     false
 }
 
-fn tokens_mention_any(tokens: &[super::rust_lexer::Token], needles: &[&str]) -> bool {
+fn tokens_mention_any(tokens: &[super::scanner::Token], needles: &[&str]) -> bool {
     tokens.iter().any(|tok| tok.as_ident().is_some_and(|id| needles.contains(&id)))
 }

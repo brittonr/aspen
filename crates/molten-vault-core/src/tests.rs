@@ -264,15 +264,15 @@ fn capability_token_authorization_is_fail_closed() {
 
 #[test]
 fn gf256_field_inverses_and_arithmetic_exhaustive() {
-    assert_eq!(crate::threshold::gf256_inv(0), 0);
+    assert_eq!(crate::shamir::gf256_inv(0), 0);
     for a in 1..=255_u8 {
-        let inv = crate::threshold::gf256_inv(a);
-        assert_eq!(crate::threshold::gf256_mul(a, inv), 1, "a={a}, inv={inv}");
-        assert_eq!(crate::threshold::gf256_div(a, a), 1, "a={a}");
+        let inv = crate::shamir::gf256_inv(a);
+        assert_eq!(crate::shamir::gf256_mul(a, inv), 1, "a={a}, inv={inv}");
+        assert_eq!(crate::shamir::gf256_div(a, a), 1, "a={a}");
     }
     // Verify known AES GF(256) test vector: 0x57 * 0x83 == 0xc1.
-    assert_eq!(crate::threshold::gf256_mul(0x57, 0x83), 0xc1);
-    assert_eq!(crate::threshold::gf256_div(0xc1, 0x83), 0x57);
+    assert_eq!(crate::shamir::gf256_mul(0x57, 0x83), 0xc1);
+    assert_eq!(crate::shamir::gf256_div(0xc1, 0x83), 0x57);
 }
 
 #[test]

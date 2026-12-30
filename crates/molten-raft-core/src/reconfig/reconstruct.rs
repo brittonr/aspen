@@ -29,8 +29,8 @@ pub fn reconstruct_from_snapshot_and_suffix(
     retained_suffix_configs: &[super::types::ConfigLogEntry],
     commit_index: u64,
     min_safe_voters: u32,
-) -> Result<ReconstructedMembership, super::error::ReconfigError> {
-    super::validate::validate_membership_config(&snapshot_boundary.config, min_safe_voters)?;
+) -> Result<ReconstructedMembership, super::fault::ReconfigError> {
+    super::checks::validate_membership_config(&snapshot_boundary.config, min_safe_voters)?;
     let mut committed_config = snapshot_boundary.config.clone();
     let mut active_config = snapshot_boundary.config.clone();
     let mut pending: Option<super::types::PendingConfigChange> = None;
@@ -38,7 +38,7 @@ pub fn reconstruct_from_snapshot_and_suffix(
 
     for entry in retained_suffix_configs {
         if entry.log_index == 0 || entry.log_index <= last_index {
-            return Err(super::error::ReconfigError::LogIndexNotMonotonic {
+            return Err(super::fault::ReconfigError::LogIndexNotMonotonic {
                 last_index,
                 proposed_index: entry.log_index,
             });
@@ -51,7 +51,7 @@ pub fn reconstruct_from_snapshot_and_suffix(
             continue;
         }
         if let Some(existing_pending) = &pending {
-            return Err(super::error::ReconfigError::PendingChangeInFlight {
+            return Err(super::fault::ReconfigError::PendingChangeInFlight {
                 pending_index: existing_pending.log_index,
                 pending_term: existing_pending.term,
             });
@@ -84,10 +84,10 @@ fn verify_bootstrap_suffix_entry(
     entry: &super::types::ConfigLogEntry,
     commit_index: u64,
     min_safe_voters: u32,
-) -> Result<Option<super::types::PendingConfigChange>, super::error::ReconfigError> {
-    super::validate::validate_membership_config(&entry.config, min_safe_voters)?;
+) -> Result<Option<super::types::PendingConfigChange>, super::fault::ReconfigError> {
+    super::checks::validate_membership_config(&entry.config, min_safe_voters)?;
     if entry.config.config_epoch == snapshot_boundary.config.config_epoch && entry.config != snapshot_boundary.config {
-        return Err(super::error::ReconfigError::ConfigPayloadMismatch {
+        return Err(super::fault::ReconfigError::ConfigPayloadMismatch {
             log_index: entry.log_index,
         });
     }
@@ -107,29 +107,29 @@ fn verify_suffix_step(
     active_config: &super::types::MembershipConfig,
     entry: &super::types::ConfigLogEntry,
     min_safe_voters: u32,
-) -> Result<super::types::MembershipConfig, super::error::ReconfigError> {
-    super::validate::check_config_ref(&entry.config.config_ref)?;
+) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
+    super::checks::check_config_ref(&entry.config.config_ref)?;
     if entry.config.config_ref == active_config.config_ref {
-        return Err(super::error::ReconfigError::DuplicateConfigRef {
+        return Err(super::fault::ReconfigError::DuplicateConfigRef {
             config_ref: entry.config.config_ref.clone(),
         });
     }
-    let expected_epoch = active_config.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
+    let expected_epoch = active_config.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
     if entry.config.config_epoch != expected_epoch {
-        return Err(super::error::ReconfigError::NonMonotonicConfigEpoch {
+        return Err(super::fault::ReconfigError::NonMonotonicConfigEpoch {
             expected: expected_epoch,
             actual: entry.config.config_epoch,
         });
     }
-    super::validate::validate_change_against_config(active_config, min_safe_voters, None, &entry.change)?;
-    let expected_config = super::validate::apply_change_to_config(
+    super::checks::validate_change_against_config(active_config, min_safe_voters, None, &entry.change)?;
+    let expected_config = super::checks::apply_change_to_config(
         active_config,
         &entry.change,
         expected_epoch,
         entry.config.config_ref.clone(),
     );
     if entry.config != expected_config {
-        return Err(super::error::ReconfigError::ConfigPayloadMismatch {
+        return Err(super::fault::ReconfigError::ConfigPayloadMismatch {
             log_index: entry.log_index,
         });
     }
@@ -144,9 +144,9 @@ pub fn config_at_index(
     retained_suffix_configs: &[super::types::ConfigLogEntry],
     target_index: u64,
     min_safe_voters: u32,
-) -> Result<super::types::MembershipConfig, super::error::ReconfigError> {
+) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
     if target_index < snapshot_boundary.last_included_index {
-        return Err(super::error::ReconfigError::SnapshotBoundaryMismatch {
+        return Err(super::fault::ReconfigError::SnapshotBoundaryMismatch {
             detail: "target index precedes snapshot boundary",
         });
     }

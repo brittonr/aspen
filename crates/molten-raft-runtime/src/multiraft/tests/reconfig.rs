@@ -14,7 +14,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
     let prop = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .propose_command(group_id, crate::identity::labeled_ref("req", "cmd-1"), b"payload-1".to_vec())
+        .propose_command(group_id, crate::naming::labeled_ref("req", "cmd-1"), b"payload-1".to_vec())
         .map_err(|err| err.to_string())?;
     super::deliver_all(&mut hosts, prop.outbound_frames)?;
     let hb = hosts
@@ -30,7 +30,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "add-d"),
+            crate::naming::labeled_ref("req", "add-d"),
             molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
             &auth,
         )
@@ -46,7 +46,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
     // Negative check: promoting uncaught-up learner node-d MUST deny fail-closed.
     let early_promote = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::identity::labeled_ref("req", "early-promote-d"),
+        crate::naming::labeled_ref("req", "early-promote-d"),
         molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_D.to_owned()),
         &auth,
     );
@@ -79,7 +79,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
 
     // Onboard learner D on durable Redb and install verified snapshot + catch-up heartbeat.
     let dir_d = tempfile::tempdir().map_err(|err| err.to_string())?;
-    let store_d = crate::store::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
+    let store_d = crate::storage::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
     let mut host_d = super::super::MultiRaftNodeHost::new(store_d);
     let _ = host_d
         .register_group(super::dynamic_config(
@@ -108,7 +108,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "prom-d"),
+            crate::naming::labeled_ref("req", "prom-d"),
             molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_D.to_owned()),
             &auth,
         )
@@ -128,7 +128,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "add-e"),
+            crate::naming::labeled_ref("req", "add-e"),
             molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
             &auth,
         )
@@ -183,7 +183,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "prom-e"),
+            crate::naming::labeled_ref("req", "prom-e"),
             molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_E.to_owned()),
             &auth,
         )
@@ -203,7 +203,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "rem-e"),
+            crate::naming::labeled_ref("req", "rem-e"),
             molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_E.to_owned()),
             &auth,
         )
@@ -223,7 +223,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "rem-d"),
+            crate::naming::labeled_ref("req", "rem-d"),
             molten_raft_core::reconfig::ConfigChange::RemoveVoter(super::NODE_D.to_owned()),
             &auth,
         )
@@ -258,7 +258,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
         .membership
         .config_epoch;
     let _ = hosts.remove(super::NODE_D);
-    let reopened_store_d = crate::store::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
+    let reopened_store_d = crate::storage::MultiRaftRedbStore::open(dir_d.path()).map_err(|err| err.to_string())?;
     let mut recovered_d = super::super::MultiRaftNodeHost::new(reopened_store_d);
     let summary_d = recovered_d
         .register_group(super::dynamic_config(
@@ -274,7 +274,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
     // ReadMode::Lease MUST deny fail-closed on MultiRaftNodeHost as well.
     let lease_err = hosts.get_mut(super::NODE_A).ok_or("missing A")?.read_index(
         group_id,
-        crate::identity::labeled_ref("read", "lease-deny"),
+        crate::naming::labeled_ref("read", "lease-deny"),
         molten_raft_core::model::ReadMode::Lease,
     );
     assert!(matches!(
@@ -298,7 +298,7 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
     super::elect_leader(&mut hosts, group_id, super::NODE_A, false)?;
     let premature = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::identity::labeled_ref("req", "premature"),
+        crate::naming::labeled_ref("req", "premature"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &auth,
     );
@@ -307,12 +307,12 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
     // Unauthorized actor / wrong-group capability MUST deny fail-closed.
     let wrong_group_auth = super::super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
-        capability_ref: crate::identity::labeled_ref("reconfig-cap", "wrong"),
+        capability_ref: crate::naming::labeled_ref("reconfig-cap", "wrong"),
         authorized_group_id: molten_raft_core::multiraft::MultiRaftGroupId::ControlPlane,
     };
     let unauth = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::identity::labeled_ref("req", "unauth"),
+        crate::naming::labeled_ref("req", "unauth"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &wrong_group_auth,
     );
@@ -330,14 +330,14 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::identity::labeled_ref("req", "first-add"),
+            crate::naming::labeled_ref("req", "first-add"),
             molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
             &auth,
         )
         .map_err(|err| err.to_string())?;
     let overlap = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::identity::labeled_ref("req", "overlap-add"),
+        crate::naming::labeled_ref("req", "overlap-add"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
         &auth,
     );

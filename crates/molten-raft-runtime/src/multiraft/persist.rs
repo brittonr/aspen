@@ -6,7 +6,7 @@
 use molten_raft_core::identity::ReplicaIdentity as _;
 
 pub(super) struct GroupStorageContext {
-    pub(super) store: crate::store::GroupNamespaceStore,
+    pub(super) store: crate::storage::GroupNamespaceStore,
     pub(super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) snapshot_bytes: Option<Vec<u8>>,
     pub(super) command_schema_ref: String,
@@ -77,7 +77,7 @@ pub(super) fn persist_step_effects(
     let snapshot_tuple = match &snapshot_effect {
         Some((snap, retain_suffix)) => {
             let bytes = snap_bytes_opt.ok_or_else(|| {
-                crate::node::RuntimeError::Storage(format!(
+                crate::member::RuntimeError::Storage(format!(
                     "missing snapshot bytes for group {} at index {}",
                     ctx.store.table_namespace(),
                     snap.last_included_index
@@ -89,7 +89,7 @@ pub(super) fn persist_step_effects(
     };
 
     let hard_state = needs_hard_state.then(|| build_hard_state(next_state));
-    let batch = crate::store::GroupStepBatch {
+    let batch = crate::storage::GroupStepBatch {
         truncate_from,
         entries: &entries,
         payloads: &ctx.payloads,
@@ -172,10 +172,10 @@ pub(super) struct RecoveredGroupRuntime {
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 pub(super) fn apply_loaded_group_state(
     mut replica: molten_raft_core::model::ReplicaState,
-    loaded: crate::store::LoadedGroupState,
+    loaded: crate::storage::LoadedGroupState,
     initial_config: Option<&molten_raft_core::reconfig::MembershipConfig>,
     min_safe_voters: u32,
-    identity: &crate::identity::MoltenRaftIdentity,
+    identity: &crate::naming::MoltenRaftIdentity,
 ) -> Result<RecoveredGroupRuntime, super::types::MultiRaftRuntimeError> {
     let Some(hard) = loaded.hard_state else {
         return Ok(RecoveredGroupRuntime {
@@ -247,11 +247,11 @@ pub(super) fn apply_loaded_group_state(
             term: replica.current_term,
             sequence: replica.election_timer_sequence,
         })
-        .map_err(|err| crate::node::RuntimeError::Storage(format!("recovered timer ref: {err:?}")))?;
+        .map_err(|err| crate::member::RuntimeError::Storage(format!("recovered timer ref: {err:?}")))?;
 
     if let Some(cause) = hard.rebuild_cause {
         let round_ref =
-            crate::identity::labeled_ref("multiraft-rebuild", &format!("{}-{}", replica.node_id, replica.current_term));
+            crate::naming::labeled_ref("multiraft-rebuild", &format!("{}-{}", replica.node_id, replica.current_term));
         replica = molten_raft_core::transition::begin_rebuild(&replica, cause.into(), round_ref, identity)?;
     } else {
         molten_raft_core::transition::validate_recovered_replica_state(&replica, identity)?;
@@ -264,17 +264,17 @@ pub(super) fn apply_loaded_group_state(
     })
 }
 
-fn build_hard_state(state: &molten_raft_core::model::ReplicaState) -> crate::store::PersistedHardState {
+fn build_hard_state(state: &molten_raft_core::model::ReplicaState) -> crate::storage::PersistedHardState {
     let rebuild_cause = match &state.rejoin {
         molten_raft_core::model::ReplicaRejoin::Rebuilding(rebuild) => {
-            Some(crate::store::PersistedRebuildCause::from(rebuild.cause))
+            Some(crate::storage::PersistedRebuildCause::from(rebuild.cause))
         }
         molten_raft_core::model::ReplicaRejoin::VoteFenced { .. } => {
-            Some(crate::store::PersistedRebuildCause::Detected)
+            Some(crate::storage::PersistedRebuildCause::Detected)
         }
         molten_raft_core::model::ReplicaRejoin::Voter | molten_raft_core::model::ReplicaRejoin::Recovering(_) => None,
     };
-    crate::store::PersistedHardState {
+    crate::storage::PersistedHardState {
         current_term: state.current_term,
         voted_for: state.voted_for.clone(),
         commit_index: state.commit_index,

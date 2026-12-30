@@ -3,7 +3,7 @@
 //! roundtrip).
 
 #[test]
-fn replicated_locks_reject_stale_fences_and_expire_deterministically_by_logical_tick() {
+fn locks_reject_stale_fences_and_expire_deterministically_by_logical_tick() {
     let mut state = crate::replicated::ReplicatedCoordinationState::new();
 
     // Node A acquires mutex lock at tick 100 with lease 50 (expires at tick 150).
@@ -161,7 +161,7 @@ fn replicated_locks_reject_stale_fences_and_expire_deterministically_by_logical_
 }
 
 #[test]
-fn replicated_semaphores_counters_elections_and_snapshot_roundtrip_are_byte_identical() {
+fn semaphores_counters_elections_and_snapshot_roundtrip_are_byte_identical() {
     let mut state = crate::replicated::ReplicatedCoordinationState::new();
 
     // Semaphore: capacity 3, two holders take 2 + 1 permits; third holder denied.
@@ -312,7 +312,7 @@ fn replicated_semaphores_counters_elections_and_snapshot_roundtrip_are_byte_iden
 }
 
 #[test]
-fn replicated_fencing_rejects_forged_future_tokens_and_released_or_expired_tokens() {
+fn fencing_rejects_forged_future_tokens_and_released_or_expired_tokens() {
     let mut state = crate::replicated::ReplicatedCoordinationState::new();
     let grant = state
         .apply_committed(1, 1, crate::replicated::ReplicatedCoordinationCommand::AcquireLock {

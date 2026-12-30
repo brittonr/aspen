@@ -1,4 +1,4 @@
-//! Live [`ReplicatedCoordinationBackend`] over replicated [`crate::node::RaftNode`] and clearly
+//! Live [`ReplicatedCoordinationBackend`] over replicated [`crate::member::RaftNode`] and clearly
 //! separated single-process [`LocalOnlyCoordinationBackend`].
 // r[impl molten.coordination.replicated_raft_backend]
 
@@ -7,8 +7,8 @@
 /// `ReadMode::Lease` fail-closed.
 // r[impl molten.coordination.replicated_raft_backend]
 pub struct ReplicatedCoordinationBackend {
-    node: crate::node::RaftNode,
-    state_machine: std::sync::Arc<super::machine::ReplicatedCoordinationStateMachine>,
+    node: crate::member::RaftNode,
+    state_machine: std::sync::Arc<super::engine::ReplicatedCoordinationStateMachine>,
 }
 
 impl std::fmt::Debug for ReplicatedCoordinationBackend {
@@ -22,9 +22,11 @@ impl std::fmt::Debug for ReplicatedCoordinationBackend {
 
 impl ReplicatedCoordinationBackend {
     /// Start a live replicated Raft coordination replica backed by Iroh QUIC and Redb.
-    pub async fn start(config: crate::node::RaftNodeConfig) -> Result<Self, super::outcomes::CoordinationBackendError> {
-        let state_machine = std::sync::Arc::new(super::machine::ReplicatedCoordinationStateMachine::new());
-        let node = crate::node::RaftNode::start(
+    pub async fn start(
+        config: crate::member::RaftNodeConfig,
+    ) -> Result<Self, super::outcomes::CoordinationBackendError> {
+        let state_machine = std::sync::Arc::new(super::engine::ReplicatedCoordinationStateMachine::new());
+        let node = crate::member::RaftNode::start(
             config,
             std::sync::Arc::clone(&state_machine) as std::sync::Arc<dyn crate::RaftStateMachine>,
         )
@@ -32,12 +34,12 @@ impl ReplicatedCoordinationBackend {
         Ok(Self { node, state_machine })
     }
 
-    /// Attach a [`ReplicatedCoordinationBackend`] to an already-started [`crate::node::RaftNode`] +
-    /// state machine.
+    /// Attach a [`ReplicatedCoordinationBackend`] to an already-started [`crate::member::RaftNode`]
+    /// + state machine.
     #[must_use]
     pub fn from_parts(
-        node: crate::node::RaftNode,
-        state_machine: std::sync::Arc<super::machine::ReplicatedCoordinationStateMachine>,
+        node: crate::member::RaftNode,
+        state_machine: std::sync::Arc<super::engine::ReplicatedCoordinationStateMachine>,
     ) -> Self {
         Self { node, state_machine }
     }
@@ -48,12 +50,12 @@ impl ReplicatedCoordinationBackend {
     }
 
     #[must_use]
-    pub fn telemetry(&self) -> crate::node::RaftTelemetry {
+    pub fn telemetry(&self) -> crate::member::RaftTelemetry {
         self.node.telemetry()
     }
 
     #[must_use]
-    pub const fn node(&self) -> &crate::node::RaftNode {
+    pub const fn node(&self) -> &crate::member::RaftNode {
         &self.node
     }
 
@@ -65,7 +67,7 @@ impl ReplicatedCoordinationBackend {
         command: super::types::CoordinationCommand,
         timeout: std::time::Duration,
     ) -> Result<
-        (crate::node::CommitOutcome, super::outcomes::CoordinationOutcome),
+        (crate::member::CommitOutcome, super::outcomes::CoordinationOutcome),
         super::outcomes::CoordinationBackendError,
     > {
         let payload = serde_json::to_vec(&command)
@@ -122,7 +124,7 @@ impl ReplicatedCoordinationBackend {
 // r[impl molten.coordination.replicated_raft_backend]
 #[derive(Debug)]
 pub struct LocalOnlyCoordinationBackend {
-    machine: std::sync::Mutex<super::machine::ReplicatedCoordinationMachine>,
+    machine: std::sync::Mutex<super::engine::ReplicatedCoordinationMachine>,
     next_index: std::sync::Mutex<u64>,
 }
 
@@ -136,7 +138,7 @@ impl LocalOnlyCoordinationBackend {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            machine: std::sync::Mutex::new(super::machine::ReplicatedCoordinationMachine::new()),
+            machine: std::sync::Mutex::new(super::engine::ReplicatedCoordinationMachine::new()),
             next_index: std::sync::Mutex::new(1),
         }
     }

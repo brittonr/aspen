@@ -6,12 +6,13 @@
 
 #[cfg(test)]
 mod audit;
-mod canonical;
-mod continuity;
+#[path = "continuity.rs"]
+mod channel;
 #[cfg(test)]
-mod continuity_tests;
+mod channeltests;
 mod encode;
 mod port;
+mod projection;
 #[cfg(test)]
 mod tests;
 
@@ -25,5 +26,5 @@ pub use molten_core::fabric::*;
 )]
 pub use port::*;
 
-pub use self::canonical::*;
-pub use self::continuity::*;
+pub use self::channel::*;
+pub use self::projection::*;

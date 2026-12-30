@@ -12,68 +12,72 @@
 //! - On Iroh ALPN `/onix/secrets/1`, peer Ed25519 `EndpointId` is verified against the configured
 //!   peer map; any machine-identity mismatch fails closed with `403 secret_machine_spoof`.
 
-pub mod break_glass;
 pub mod cli;
-pub mod client;
-pub mod http;
-pub mod iroh;
-pub mod persist;
-pub mod service;
-pub mod store;
+#[path = "break_glass.rs"]
+mod emergency;
+mod handler;
+mod ledger;
+mod listener;
+mod meshlink;
+pub mod persist {
+    pub use crate::storage::*;
+}
+mod requester;
+mod storage;
 #[cfg(unix)]
-pub mod unix_socket;
+mod uds;
 
 #[cfg(test)]
 mod tests;
 
-pub use break_glass::BREAK_GLASS_AUDIT_LOG_FILENAME;
-pub use break_glass::LOCAL_RECOVERY_ANCHOR_FILENAME;
-pub use break_glass::LocalBreakGlassRunner;
-pub use break_glass::LocalHardwareKeyRecoveryInput;
-pub use break_glass::LocalOfflineShareRecoveryInput;
-pub use client::VaultClientReply;
-pub use client::VaultHttpClient;
-pub use http::MEASURED_UKI_HEADER;
-pub use http::VaultHttpServer;
-pub use iroh::ALPN_ONIX_SECRETS_V1;
-pub use iroh::VaultIrohClient;
-pub use iroh::VaultIrohServer;
-pub use iroh::load_iroh_secret_key;
-pub use persist::DeterministicVaultRng;
-pub use persist::OsVaultRng;
-pub use persist::SplitKekSummary;
-pub use persist::VAULT_AUDIT_LOG_FILENAME;
-pub use persist::VAULT_CATALOG_FILENAME;
-pub use persist::VAULT_CATALOG_SCHEMA;
-pub use persist::VAULT_STATE_FILENAME;
-pub use persist::VaultRng;
-pub use persist::generate_envelope_entropy;
-pub use persist::generate_envelope_entropy_with;
-pub use persist::load_kek_file;
-pub use persist::load_kek_from_shares;
-pub use persist::load_kek_share_file;
-pub use persist::load_uki_policy_file;
-pub use persist::read_bounded_declarative_config_file;
-pub use persist::read_bounded_regular_file;
-pub use persist::reject_immutable_store_path;
-pub use persist::write_kek_shares_dir;
-pub use persist::write_shares_dir_with;
-pub use service::VaultAuthorityService;
-pub use service::VaultFetchRequest;
-pub use store::VaultHealthSummary;
-pub use store::VaultStore;
+pub use emergency::BREAK_GLASS_AUDIT_LOG_FILENAME;
+pub use emergency::LOCAL_RECOVERY_ANCHOR_FILENAME;
+pub use emergency::LocalBreakGlassRunner;
+pub use emergency::LocalHardwareKeyRecoveryInput;
+pub use emergency::LocalOfflineShareRecoveryInput;
+pub use handler::VaultAuthorityService;
+pub use handler::VaultFetchRequest;
+pub use ledger::VaultHealthSummary;
+pub use ledger::VaultStore;
+pub use listener::MEASURED_UKI_HEADER;
+pub use listener::VaultHttpServer;
+pub use meshlink::ALPN_ONIX_SECRETS_V1;
+pub use meshlink::VaultIrohClient;
+pub use meshlink::VaultIrohServer;
+pub use meshlink::load_iroh_secret_key;
+pub use requester::VaultClientReply;
+pub use requester::VaultHttpClient;
+pub use storage::DeterministicVaultRng;
+pub use storage::OsVaultRng;
+pub use storage::SplitKekSummary;
+pub use storage::VAULT_AUDIT_LOG_FILENAME;
+pub use storage::VAULT_CATALOG_FILENAME;
+pub use storage::VAULT_CATALOG_SCHEMA;
+pub use storage::VAULT_STATE_FILENAME;
+pub use storage::VaultRng;
+pub use storage::generate_envelope_entropy;
+pub use storage::generate_envelope_entropy_with;
+pub use storage::load_kek_file;
+pub use storage::load_kek_from_shares;
+pub use storage::load_kek_share_file;
+pub use storage::load_uki_policy_file;
+pub use storage::read_bounded_declarative_config_file;
+pub use storage::read_bounded_regular_file;
+pub use storage::reject_immutable_store_path;
+pub use storage::write_kek_shares_dir;
+pub use storage::write_shares_dir_with;
 #[cfg(unix)]
-pub use unix_socket::PeerCredential;
+pub use uds::PeerCredential;
 #[cfg(unix)]
-pub use unix_socket::PeerCredentialPolicy;
+pub use uds::PeerCredentialPolicy;
 #[cfg(unix)]
-pub use unix_socket::UNIX_SOCKET_MODE;
+pub use uds::UNIX_SOCKET_MODE;
 #[cfg(unix)]
-pub use unix_socket::VaultUnixServer;
+pub use uds::VaultUnixServer;
 #[cfg(unix)]
-pub use unix_socket::send_unix_http_request;
+pub use uds::send_unix_http_request;
 #[cfg(unix)]
-pub use unix_socket::validate_symlink_safe_socket_path;
+pub use uds::validate_symlink_safe_socket_path;
 
 /// Default HTTP server URL used by `molten vault` CLI subcommands.
 pub const DEFAULT_VAULT_SERVER_URL: &str = "http://127.0.0.1:8443";
@@ -180,7 +184,7 @@ impl VaultPeerMap {
         allowed_roots: &[&str],
     ) -> core::result::Result<Self, String> {
         let raw =
-            persist::files::read_bounded_declarative_config_file_with_roots(path, MAX_PEER_MAP_BYTES, allowed_roots)?;
+            storage::files::read_bounded_declarative_config_file_with_roots(path, MAX_PEER_MAP_BYTES, allowed_roots)?;
         Self::parse_json_bytes(path, &raw)
     }
 

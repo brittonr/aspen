@@ -5,10 +5,10 @@
 mod barrier;
 mod bounds;
 mod diskloss;
-mod dynamic;
+mod elastic;
+mod grouprouting;
 mod liveness;
 mod properties;
-mod reconfig_multiraft;
 mod rejoin;
 mod roles;
 mod steps;

@@ -32,13 +32,13 @@ pub fn verify_learner_snapshot_bundle(
     learner_id: &str,
     bundle: &LearnerSnapshotBundle,
 ) -> Result<LearnerCatchUpReceipt, super::types::MultiRaftRuntimeError> {
-    if bundle.bytes.len() > crate::wire::MAX_SNAPSHOT_BYTES {
+    if bundle.bytes.len() > crate::protocol::MAX_SNAPSHOT_BYTES {
         return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotTooLarge {
             bytes: bundle.bytes.len(),
-            max_bytes: crate::wire::MAX_SNAPSHOT_BYTES,
+            max_bytes: crate::protocol::MAX_SNAPSHOT_BYTES,
         });
     }
-    let actual_ref = crate::identity::content_ref_bytes(&bundle.bytes);
+    let actual_ref = crate::naming::content_ref_bytes(&bundle.bytes);
     if actual_ref != bundle.snapshot.application_state_ref {
         return Err(super::types::MultiRaftRuntimeError::LearnerSnapshotDigestMismatch {
             expected: bundle.snapshot.application_state_ref.clone(),

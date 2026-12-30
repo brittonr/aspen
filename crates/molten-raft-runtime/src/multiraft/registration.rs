@@ -15,7 +15,7 @@ const MULTIRAFT_REQUEST_RETENTION: u64 = 2_048;
 /// dynamic group.
 pub(super) fn build_initial_group_state(
     cfg: &super::types::MultiRaftGroupConfig,
-    identity: &crate::identity::MoltenRaftIdentity,
+    identity: &crate::naming::MoltenRaftIdentity,
 ) -> Result<
     (molten_raft_core::model::ReplicaState, Option<molten_raft_core::reconfig::MembershipConfig>),
     super::types::MultiRaftRuntimeError,
@@ -31,7 +31,7 @@ pub(super) fn build_initial_group_state(
             }
             molten_raft_core::admission::validate_profile(&profile, voter_count)?;
             let voters: Vec<String> = cfg.initial_voters.iter().cloned().collect();
-            let membership_ref = crate::identity::labeled_ref("molten-raft-membership", &voters.join(","));
+            let membership_ref = crate::naming::labeled_ref("molten-raft-membership", &voters.join(","));
             let binding = molten_raft_core::admission::MembershipBinding {
                 membership_ref: &membership_ref,
                 config_epoch: 1,
@@ -63,7 +63,7 @@ pub(super) fn build_initial_group_state(
             };
             let initial_config_ref = identity
                 .membership_config_ref(&config)
-                .map_err(|err| crate::node::RuntimeError::Config(format!("derive initial config_ref: {err:?}")))?;
+                .map_err(|err| crate::member::RuntimeError::Config(format!("derive initial config_ref: {err:?}")))?;
             config.config_ref = initial_config_ref.clone();
             let binding = molten_raft_core::admission::DynamicMembershipBinding {
                 config_ref: &initial_config_ref,
@@ -85,7 +85,7 @@ pub(super) fn build_initial_group_state(
 
 /// Derive the canonical packed-Preserves BLAKE3 `config_ref` for the next §4.1 config change.
 pub(super) fn derive_next_config_ref(
-    identity: &crate::identity::MoltenRaftIdentity,
+    identity: &crate::naming::MoltenRaftIdentity,
     state: &molten_raft_core::model::ReplicaState,
     change: &molten_raft_core::reconfig::ConfigChange,
 ) -> Result<String, super::types::MultiRaftRuntimeError> {
@@ -120,7 +120,7 @@ pub(super) fn derive_next_config_ref(
     }
     identity
         .membership_config_ref(&preview)
-        .map_err(|err| crate::node::RuntimeError::Config(format!("derive next config_ref: {err:?}")).into())
+        .map_err(|err| crate::member::RuntimeError::Config(format!("derive next config_ref: {err:?}")).into())
 }
 
 /// Validate an inbound [`super::types::ScopedWireFrame`] fail-closed against the target group's
@@ -157,7 +157,7 @@ pub(super) fn validate_scoped_frame_ingress(
         });
     }
     for (command_ref, bytes) in &frame.command_payloads {
-        let actual_ref = crate::identity::content_ref_bytes(bytes);
+        let actual_ref = crate::naming::content_ref_bytes(bytes);
         if &actual_ref != command_ref {
             return Err(super::types::MultiRaftRuntimeError::PayloadDigestMismatch {
                 command_ref: command_ref.clone(),
@@ -171,18 +171,18 @@ pub(super) fn validate_scoped_frame_ingress(
 fn build_replica_profile(cfg: &super::types::MultiRaftGroupConfig) -> molten_raft_core::model::ReplicaProfile {
     let group_label = format!("{}:{}", cfg.routing_key.redb_table_namespace(), cfg.group_name);
     molten_raft_core::model::ReplicaProfile {
-        profile_ref: crate::identity::labeled_ref("profile", &group_label),
-        group_binding_ref: crate::identity::labeled_ref("molten-raft-group", &group_label),
+        profile_ref: crate::naming::labeled_ref("profile", &group_label),
+        group_binding_ref: crate::naming::labeled_ref("molten-raft-group", &group_label),
         service_generation: cfg.routing_key.generation,
-        protocol_ref: crate::identity::labeled_ref("protocol", cfg.routing_key.profile_id()),
-        durable_log_ref: crate::identity::labeled_ref("durable-log", &format!("{group_label}:{}", cfg.node_id)),
-        snapshot_store_ref: crate::identity::labeled_ref("snapshot-store", &format!("{group_label}:{}", cfg.node_id)),
-        timer_profile_ref: crate::identity::labeled_ref("timer", &group_label),
-        entropy_profile_ref: crate::identity::labeled_ref("entropy", &format!("{group_label}:{}", cfg.node_id)),
-        placement_ref: crate::identity::labeled_ref("placement", &format!("{group_label}:{}", cfg.node_id)),
-        fencing_ref: crate::identity::labeled_ref("fencing", &group_label),
-        supervision_ref: crate::identity::labeled_ref("supervision", &group_label),
-        resource_profile_ref: crate::identity::labeled_ref("resource", &group_label),
+        protocol_ref: crate::naming::labeled_ref("protocol", cfg.routing_key.profile_id()),
+        durable_log_ref: crate::naming::labeled_ref("durable-log", &format!("{group_label}:{}", cfg.node_id)),
+        snapshot_store_ref: crate::naming::labeled_ref("snapshot-store", &format!("{group_label}:{}", cfg.node_id)),
+        timer_profile_ref: crate::naming::labeled_ref("timer", &group_label),
+        entropy_profile_ref: crate::naming::labeled_ref("entropy", &format!("{group_label}:{}", cfg.node_id)),
+        placement_ref: crate::naming::labeled_ref("placement", &format!("{group_label}:{}", cfg.node_id)),
+        fencing_ref: crate::naming::labeled_ref("fencing", &group_label),
+        supervision_ref: crate::naming::labeled_ref("supervision", &group_label),
+        resource_profile_ref: crate::naming::labeled_ref("resource", &group_label),
         fencing_epoch: cfg.fencing_epoch.max(1),
         heartbeat_ticks: MULTIRAFT_HEARTBEAT_TICKS,
         election_min_ticks: MULTIRAFT_ELECTION_MIN_TICKS,

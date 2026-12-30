@@ -85,7 +85,7 @@ fn install(transition: &mut MessagePlan<'_>, snapshot: ReplicaSnapshot) -> crate
     transition.next.last_applied = snapshot.last_included_index;
     transition.next.completed_requests.clone_from(&snapshot.completed_requests);
     transition.next.snapshot = Some(snapshot.clone());
-    dynamic::sync::on_snapshot_installed(transition, &snapshot, has_matching_boundary)?;
+    elastic::mirror::on_snapshot_installed(transition, &snapshot, has_matching_boundary)?;
     transition.effects.push(ReplicaEffect::PersistSnapshot {
         snapshot: snapshot.clone(),
         is_suffix_retained: has_matching_boundary,
@@ -136,7 +136,7 @@ pub(super) fn handle_response(transition: &mut MessagePlan<'_>, input: ResponseI
                 .learner_tracker_mut()
                 .record_append_ack(&input.follower_id, input.snapshot_index, commit_index);
         }
-        dynamic::sync::sync_state_from_dynamic(&mut transition.next);
+        elastic::mirror::sync_state_from_dynamic(&mut transition.next);
         transition.next.next_index.insert(input.follower_id.clone(), next_index);
         transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);
         return Ok(());

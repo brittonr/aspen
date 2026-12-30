@@ -6,10 +6,10 @@
 // r[impl molten.remote_dataspace.live_federated_mesh_sync]
 
 use super::faults::*;
-use super::interest::*;
+use super::filter::*;
 use super::machine::*;
 use super::model::*;
-use super::session::*;
+use super::tenure::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -268,7 +268,7 @@ fn sync_metadata_only(
 }
 
 pub(super) fn append_len_str<B: Extend<u8>>(buf: &mut B, text: &str) {
-    let text_len = super::interest::usize_to_u64(text.len());
+    let text_len = super::filter::usize_to_u64(text.len());
     buf.extend(text_len.to_le_bytes());
     buf.extend(text.as_bytes().iter().copied());
 }

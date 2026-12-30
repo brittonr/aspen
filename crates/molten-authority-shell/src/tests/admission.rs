@@ -179,7 +179,7 @@ fn cleanup_honors_revocation_target_kind() {
 
 // r[verify molten.authority.independent_currentness_and_revocation_bounds]
 #[test]
-fn capability_scope_admission_checks_scope_validity_revocation_and_records_non_claim() {
+fn capability_scope_checks_validity_revocation_and_records_non_claim() {
     let subject = ref_for("principal-job");
     let context_value = scoped_context(&subject, &[], None, Some(5));
     let pass = admit_capability_scope(&context_value, "read", "catalog:public", 1, &[]).expect("scope pass");

@@ -5,17 +5,17 @@
 use crate::prelude::*;
 mod barrier;
 mod diskloss;
+mod flavor;
 mod input;
 mod output;
-mod profile;
 mod status;
 mod voters;
 
 pub use barrier::*;
 pub use diskloss::*;
+pub use flavor::*;
 pub use input::*;
 pub use output::*;
-pub use profile::*;
 pub use status::*;
 pub use voters::*;
 

@@ -5,7 +5,7 @@
 // r[verify molten.spacewasm_core.materialization]
 #[test]
 #[ignore = "requires real independently pinned Mantle/Octet/ChaosControl artifacts"]
-fn configured_replay_smoke() {
+fn configured_replay_end_to_end() {
     let root = cap_std::fs::Dir::open_ambient_dir(
         std::env::var_os("SPACEWASM_ROOT").expect("SPACEWASM_ROOT"),
         cap_std::ambient_authority(),

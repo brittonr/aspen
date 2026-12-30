@@ -3,11 +3,11 @@
 
 mod acks;
 mod canvass;
+mod handover;
 mod outage;
 mod pending;
 mod quintet;
 mod quorum;
-mod transfer;
 mod voters;
 
 use super::*;

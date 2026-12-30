@@ -29,7 +29,7 @@ impl Drop for TempRoot {
 
 // r[verify molten.operator_workflow.consolidated_cli_and_readonly_status]
 #[test]
-fn node_state_view_reads_readonly_state_root_with_zero_writes() {
+fn readonly_root_serves_zero_write_queries() {
     let temp = TempRoot::create("readonly-view");
     let root = molten_node_host::node_state::DirectoryRoot::open(&temp.path).expect("open root");
     let receipts = root.receipts().expect("receipts ns");
@@ -63,7 +63,7 @@ fn node_state_view_reads_readonly_state_root_with_zero_writes() {
 
 // r[verify molten.peer_bootstrap.single_step_cluster_join]
 #[test]
-fn durable_nonce_store_blocks_concurrent_double_redemption_and_post_restart_replay() {
+fn durable_store_blocks_concurrent_double_redemption_and_post_restart_replay() {
     let temp = TempRoot::create("nonce-store");
     let root = molten_node_host::node_state::DirectoryRoot::open(&temp.path).expect("open root");
     let secret = ref_for("cluster-secret");

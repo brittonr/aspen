@@ -55,6 +55,7 @@ pub mod checks;
 #[path = "timing/time.rs"]
 pub mod chronology;
 pub mod committed;
+mod consensus;
 pub mod dedup;
 pub mod denial;
 pub mod digest;
@@ -68,7 +69,9 @@ pub mod pipeline;
 pub mod projection;
 pub mod refcheck;
 pub mod regime;
-pub mod replicated;
+pub mod replicated {
+    pub use crate::consensus::*;
+}
 pub mod roster;
 pub mod scripted;
 pub mod tally;

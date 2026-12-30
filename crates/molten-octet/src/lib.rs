@@ -5,6 +5,7 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
-mod gate;
+#[path = "gate/mod.rs"]
+mod verdict;
 
-pub use self::gate::*;
+pub use self::verdict::*;

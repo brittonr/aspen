@@ -9,7 +9,8 @@
 use crate::prelude::*;
 mod client;
 mod diskloss;
-mod dynamic;
+#[path = "transition/dynamic.rs"]
+mod elastic;
 mod election;
 mod message;
 mod rejoin;
@@ -19,7 +20,7 @@ pub mod wire;
 
 pub use diskloss::begin_rebuild;
 pub use diskloss::is_rebuild_caught_up;
-pub use dynamic::has_committed_in_current_term;
+pub use elastic::has_committed_in_current_term;
 pub use election::StaleTimerEvent;
 pub use election::quorum::acknowledgement_window;
 pub use election::quorum::is_cut_off_leader;
@@ -34,7 +35,7 @@ pub(crate) struct MessagePlan<'a> {
     pub effects: Vec<ReplicaEffect>,
     pub persist_hard_state: bool,
     pub identity: &'a dyn crate::identity::ReplicaIdentity,
-    pub dynamic_payload: dynamic::DynamicMessagePayload,
+    pub dynamic_payload: elastic::DynamicMessagePayload,
 }
 
 // r[impl molten.fabric_consistency.live_raft]
@@ -66,12 +67,12 @@ pub fn apply_replica_event(
             request_ref,
             change,
             config_ref,
-        } => dynamic::handle_propose_config_change(state, request_ref, change, config_ref)?,
+        } => elastic::handle_propose_config_change(state, request_ref, change, config_ref)?,
         ReplicaEvent::DynamicMessage {
             envelope,
             config_entries,
             snapshot_config,
-        } => dynamic::handle_dynamic_message(
+        } => elastic::handle_dynamic_message(
             state,
             envelope,
             config_entries,
@@ -79,7 +80,7 @@ pub fn apply_replica_event(
             identity,
         )?,
         ReplicaEvent::AdvanceRebuildConfig { proof } => {
-            dynamic::handle_advance_rebuild_config(state, *proof, identity)?
+            elastic::handle_advance_rebuild_config(state, *proof, identity)?
         }
     };
     validation::validate(&transition, identity)?;
@@ -91,13 +92,13 @@ fn handle_message(
     envelope: ReplicaMessageEnvelope,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaTransition> {
-    handle_message_with_payload(state, envelope, dynamic::DynamicMessagePayload::default(), identity)
+    handle_message_with_payload(state, envelope, elastic::DynamicMessagePayload::default(), identity)
 }
 
 pub(super) fn handle_message_with_payload(
     state: &ReplicaState,
     envelope: ReplicaMessageEnvelope,
-    dynamic_payload: dynamic::DynamicMessagePayload,
+    dynamic_payload: elastic::DynamicMessagePayload,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;

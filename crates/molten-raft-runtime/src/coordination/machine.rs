@@ -2,7 +2,7 @@
 //! distributed barriers, service registries, and fenced Job DAG ownership.
 // r[impl molten.coordination.replicated_raft_backend]
 
-use crate::node::RaftStateMachine;
+use crate::member::RaftStateMachine;
 
 /// Pure deterministic coordination state machine composed over
 /// [`molten_coordination_core::replicated::ReplicatedCoordinationState`].

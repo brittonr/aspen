@@ -8,17 +8,19 @@
 
 #![forbid(unsafe_code)]
 
-mod child;
-mod live_coord;
-mod raft_dynamic;
+#[path = "live_coord.rs"]
+mod cluster;
+#[path = "raft_dynamic.rs"]
+mod elastic;
 mod support;
+mod worker;
 
 /// Distinct OS child process entrypoint running a live Iroh+Redb `ReplicatedCoordinationBackend`.
 /// Returns `Ok(())` immediately when invoked without the explicit child-config env var.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn c3_distinct_process_raft_node_role() -> support::TestResult<()> {
-    let Some(cfg_path) = std::env::var_os(child::CHILD_CONFIG_ENV) else {
+    let Some(cfg_path) = std::env::var_os(worker::CHILD_CONFIG_ENV) else {
         return Ok(());
     };
-    child::run_child_raft_node(&std::path::PathBuf::from(cfg_path)).await
+    worker::run_child_raft_node(&std::path::PathBuf::from(cfg_path)).await
 }

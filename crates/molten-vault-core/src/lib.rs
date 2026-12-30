@@ -9,24 +9,44 @@
 extern crate alloc;
 
 pub mod attest;
-pub mod break_glass_recovery;
+mod boot;
+pub mod break_glass_recovery {
+    pub use crate::emergency::*;
+}
 pub mod crypto;
-pub mod frost_custody;
+#[path = "break_glass_recovery.rs"]
+mod emergency;
+mod escrow;
+pub mod frost_custody {
+    pub use crate::escrow::*;
+}
+#[path = "store_path.rs"]
+mod fsguard;
+mod hardware;
 pub mod identity;
 pub mod journal;
 pub mod ledger;
 pub mod policy;
 pub mod replicated;
-pub mod silicon_to_commit;
-pub mod store_path;
-pub mod threshold;
+mod shamir;
+pub mod silicon_to_commit {
+    pub use crate::hardware::*;
+}
+pub mod store_path {
+    pub use crate::fsguard::*;
+}
+pub mod threshold {
+    pub use crate::shamir::*;
+}
 pub mod tokens;
-pub mod uki_attest;
+pub mod uki_attest {
+    pub use crate::boot::*;
+}
 
 #[cfg(test)]
-mod tests;
+mod hardening;
 #[cfg(test)]
-mod tests_zero_trust;
+mod tests;
 
 pub use attest::CONFIDENTIAL_LABEL_SECRET;
 pub use attest::RevealReceiptInput;

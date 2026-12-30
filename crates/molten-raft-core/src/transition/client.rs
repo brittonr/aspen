@@ -182,7 +182,7 @@ pub(super) fn handle_create_snapshot(
             .ok_or(crate::denial::ReplicaError::Denied("dynamic Raft replica lacks dynamic membership state"))?;
         let boundary = dynamic
             .compact_snapshot(next.last_applied, last_included_term)
-            .map_err(dynamic::reconfig_to_replica_error)?;
+            .map_err(elastic::reconfig_to_replica_error)?;
         (boundary.config.config_ref, boundary.config.config_epoch)
     } else {
         (state.membership.membership_ref.clone(), state.membership.config_epoch)

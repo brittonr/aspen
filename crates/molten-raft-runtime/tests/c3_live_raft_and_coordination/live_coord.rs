@@ -4,8 +4,8 @@
 
 // r[verify molten.coordination.replicated_raft_backend]
 
-use super::child::*;
 use super::support::*;
+use super::worker::*;
 
 async fn wait_for_node_leader(
     node: &molten_raft_runtime::ReplicatedCoordinationBackend,

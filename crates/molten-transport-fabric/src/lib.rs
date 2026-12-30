@@ -5,8 +5,20 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+#[path = "revocation.rs"]
+mod evict;
 pub mod fabric;
-pub mod hybrid_pq_mesh;
-pub mod revocation;
+pub mod hybrid_pq_mesh {
+    pub use crate::tunnel::*;
+}
+pub mod revocation {
+    pub use crate::evict::*;
+}
 pub mod transport;
-pub mod unix_peercred;
+#[path = "hybrid_pq_mesh.rs"]
+mod tunnel;
+#[path = "unix_peercred.rs"]
+mod uds;
+pub mod unix_peercred {
+    pub use crate::uds::*;
+}
