@@ -1,31 +1,11 @@
 //! Read-only inspection, quorum intersection checks, and zero-downtime voter handoff planning.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use super::error::ReconfigError;
-use super::rounds::QuorumRound;
-use super::rounds::QuorumRoundTracker;
-use super::state::DynamicMembershipState;
-use super::types::ConfigChange;
-use super::types::ConfigLogEntry;
-use super::types::MAX_DYNAMIC_VOTERS;
-use super::types::MembershipConfig;
-use super::types::MembershipSnapshot;
-use super::types::NodeId;
-use super::types::PendingConfigChange;
-use super::types::SnapshotConfigBoundary;
-use super::validate::check_node_id;
-use crate::model::ClusterMemberConfig;
-use crate::model::LearnerReplicationTracker;
-use crate::model::MAX_STATIC_LEARNERS;
-use crate::model::MemberRole;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-impl DynamicMembershipState {
+impl super::state::DynamicMembershipState {
     pub const fn config_epoch(&self) -> u64 {
         self.active_config.config_epoch
     }
@@ -46,39 +26,39 @@ impl DynamicMembershipState {
         self.min_safe_voters
     }
 
-    pub fn active_config(&self) -> &MembershipConfig {
+    pub fn active_config(&self) -> &super::types::MembershipConfig {
         &self.active_config
     }
 
-    pub fn committed_config(&self) -> &MembershipConfig {
+    pub fn committed_config(&self) -> &super::types::MembershipConfig {
         &self.committed_config
     }
 
-    pub fn snapshot_boundary(&self) -> &SnapshotConfigBoundary {
+    pub fn snapshot_boundary(&self) -> &super::types::SnapshotConfigBoundary {
         &self.snapshot_boundary
     }
 
-    pub fn config_log(&self) -> &BTreeMap<u64, ConfigLogEntry> {
+    pub fn config_log(&self) -> &alloc::collections::BTreeMap<u64, super::types::ConfigLogEntry> {
         &self.config_log
     }
 
-    pub fn voters(&self) -> &BTreeSet<NodeId> {
+    pub fn voters(&self) -> &alloc::collections::BTreeSet<super::types::NodeId> {
         &self.active_config.voters
     }
 
-    pub fn witnesses(&self) -> &BTreeSet<NodeId> {
+    pub fn witnesses(&self) -> &alloc::collections::BTreeSet<super::types::NodeId> {
         &self.active_config.witnesses
     }
 
-    pub fn learners(&self) -> &BTreeSet<NodeId> {
+    pub fn learners(&self) -> &alloc::collections::BTreeSet<super::types::NodeId> {
         &self.active_config.learners
     }
 
-    pub fn committed_snapshot(&self) -> MembershipSnapshot {
+    pub fn committed_snapshot(&self) -> super::types::MembershipSnapshot {
         self.committed_config.to_snapshot()
     }
 
-    pub fn pending(&self) -> Option<&PendingConfigChange> {
+    pub fn pending(&self) -> Option<&super::types::PendingConfigChange> {
         self.pending.as_ref()
     }
 
@@ -86,15 +66,15 @@ impl DynamicMembershipState {
         self.pending.is_some()
     }
 
-    pub fn learner_tracker(&self) -> &LearnerReplicationTracker {
+    pub fn learner_tracker(&self) -> &crate::model::LearnerReplicationTracker {
         &self.learner_tracker
     }
 
-    pub fn rounds(&self) -> &QuorumRoundTracker {
+    pub fn rounds(&self) -> &super::rounds::QuorumRoundTracker {
         &self.rounds
     }
 
-    pub fn last_cancelled_rounds(&self) -> &[QuorumRound] {
+    pub fn last_cancelled_rounds(&self) -> &[super::rounds::QuorumRound] {
         &self.last_cancelled_rounds
     }
 
@@ -109,20 +89,20 @@ impl DynamicMembershipState {
     }
 
     /// Sorted voting members (`voters` union `witnesses`).
-    pub fn voting_members(&self) -> BTreeSet<NodeId> {
+    pub fn voting_members(&self) -> alloc::collections::BTreeSet<super::types::NodeId> {
         self.active_config.voting_members()
     }
 
     /// Every node appearing in the active, committed, or snapshot boundary configuration.
-    pub fn known_members(&self) -> BTreeSet<NodeId> {
+    pub fn known_members(&self) -> alloc::collections::BTreeSet<super::types::NodeId> {
         let mut known = self.active_config.all_members();
         known.extend(self.committed_config.all_members());
         known.extend(self.snapshot_boundary.config.all_members());
         known
     }
 
-    /// Lookup a node's active [`MemberRole`].
-    pub fn role_of(&self, node_id: &str) -> Option<MemberRole> {
+    /// Lookup a node's active [`crate::model::MemberRole`].
+    pub fn role_of(&self, node_id: &str) -> Option<crate::model::MemberRole> {
         self.active_config.role_of(node_id)
     }
 
@@ -153,54 +133,58 @@ impl DynamicMembershipState {
     /// - If `to_node` is not yet a member: `[AddLearner(to), PromoteVoter(to),
     ///   DemoteToLearner(from)]`
     /// - If `to_node` is already a learner: `[PromoteVoter(to), DemoteToLearner(from)]`
-    pub fn plan_voter_handoff(&self, from_voter: &str, to_node: &str) -> Result<Vec<ConfigChange>, ReconfigError> {
-        check_node_id(from_voter)?;
-        check_node_id(to_node)?;
+    pub fn plan_voter_handoff(
+        &self,
+        from_voter: &str,
+        to_node: &str,
+    ) -> Result<Vec<super::types::ConfigChange>, super::error::ReconfigError> {
+        super::validate::check_node_id(from_voter)?;
+        super::validate::check_node_id(to_node)?;
         if from_voter == to_node {
-            return Err(ReconfigError::AlreadyMember {
+            return Err(super::error::ReconfigError::AlreadyMember {
                 node_id: to_node.to_owned(),
-                role: MemberRole::Voter,
+                role: crate::model::MemberRole::Voter,
             });
         }
         match self.role_of(from_voter) {
-            Some(MemberRole::Voter) => {}
+            Some(crate::model::MemberRole::Voter) => {}
             Some(role) => {
-                return Err(ReconfigError::NotVoter {
+                return Err(super::error::ReconfigError::NotVoter {
                     node_id: from_voter.to_owned(),
                     role,
                 });
             }
-            None => return Err(ReconfigError::UnknownMember(from_voter.to_owned())),
+            None => return Err(super::error::ReconfigError::UnknownMember(from_voter.to_owned())),
         }
 
         let mut plan = Vec::new();
         match self.role_of(to_node) {
             None => {
-                if self.voting_count().saturating_add(1) > MAX_DYNAMIC_VOTERS {
-                    return Err(ReconfigError::VoterLimitExceeded {
-                        max_voters: MAX_DYNAMIC_VOTERS,
+                if self.voting_count().saturating_add(1) > super::types::MAX_DYNAMIC_VOTERS {
+                    return Err(super::error::ReconfigError::VoterLimitExceeded {
+                        max_voters: super::types::MAX_DYNAMIC_VOTERS,
                     });
                 }
-                if self.learners().len().saturating_add(1) > MAX_STATIC_LEARNERS {
-                    return Err(ReconfigError::LearnerLimitExceeded {
-                        max_learners: MAX_STATIC_LEARNERS,
+                if self.learners().len().saturating_add(1) > crate::model::MAX_STATIC_LEARNERS {
+                    return Err(super::error::ReconfigError::LearnerLimitExceeded {
+                        max_learners: crate::model::MAX_STATIC_LEARNERS,
                     });
                 }
-                plan.push(ConfigChange::AddLearner(to_node.to_owned()));
-                plan.push(ConfigChange::PromoteVoter(to_node.to_owned()));
-                plan.push(ConfigChange::DemoteToLearner(from_voter.to_owned()));
+                plan.push(super::types::ConfigChange::AddLearner(to_node.to_owned()));
+                plan.push(super::types::ConfigChange::PromoteVoter(to_node.to_owned()));
+                plan.push(super::types::ConfigChange::DemoteToLearner(from_voter.to_owned()));
             }
-            Some(MemberRole::Learner) => {
-                if self.voting_count().saturating_add(1) > MAX_DYNAMIC_VOTERS {
-                    return Err(ReconfigError::VoterLimitExceeded {
-                        max_voters: MAX_DYNAMIC_VOTERS,
+            Some(crate::model::MemberRole::Learner) => {
+                if self.voting_count().saturating_add(1) > super::types::MAX_DYNAMIC_VOTERS {
+                    return Err(super::error::ReconfigError::VoterLimitExceeded {
+                        max_voters: super::types::MAX_DYNAMIC_VOTERS,
                     });
                 }
-                plan.push(ConfigChange::PromoteVoter(to_node.to_owned()));
-                plan.push(ConfigChange::DemoteToLearner(from_voter.to_owned()));
+                plan.push(super::types::ConfigChange::PromoteVoter(to_node.to_owned()));
+                plan.push(super::types::ConfigChange::DemoteToLearner(from_voter.to_owned()));
             }
             Some(role) => {
-                return Err(ReconfigError::AlreadyMember {
+                return Err(super::error::ReconfigError::AlreadyMember {
                     node_id: to_node.to_owned(),
                     role,
                 });
@@ -209,9 +193,9 @@ impl DynamicMembershipState {
         Ok(plan)
     }
 
-    /// Project the active dynamic membership into a [`ClusterMemberConfig`].
-    pub fn to_cluster_member_config(&self, membership_ref: String) -> ClusterMemberConfig {
-        ClusterMemberConfig {
+    /// Project the active dynamic membership into a [`crate::model::ClusterMemberConfig`].
+    pub fn to_cluster_member_config(&self, membership_ref: String) -> crate::model::ClusterMemberConfig {
+        crate::model::ClusterMemberConfig {
             membership_ref,
             config_epoch: self.active_config.config_epoch,
             voters: self.active_config.voters.iter().cloned().collect(),

@@ -1,18 +1,10 @@
 //! Error and status types for [`super::AspenVcsStore`].
 
-use std::fmt;
-
-use molten_vcs_core::VcsDigest;
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::VcsStateError;
-use serde::Deserialize;
-use serde::Serialize;
-
 /// Typed fail-closed errors returned by [`super::AspenVcsStore`] and bridge operations.
 #[derive(Debug)]
 pub enum VcsStoreError {
-    Model(VcsModelError),
-    State(VcsStateError),
+    Model(molten_vcs_core::VcsModelError),
+    State(molten_vcs_core::VcsStateError),
     Io {
         context: String,
         message: String,
@@ -23,8 +15,8 @@ pub enum VcsStoreError {
     },
     IntegrityMismatch {
         object_kind: &'static str,
-        expected: VcsDigest,
-        actual: VcsDigest,
+        expected: molten_vcs_core::VcsDigest,
+        actual: molten_vcs_core::VcsDigest,
     },
     SymlinkRejected {
         path: String,
@@ -53,20 +45,20 @@ pub enum VcsStoreError {
     },
 }
 
-impl From<VcsModelError> for VcsStoreError {
-    fn from(err: VcsModelError) -> Self {
+impl From<molten_vcs_core::VcsModelError> for VcsStoreError {
+    fn from(err: molten_vcs_core::VcsModelError) -> Self {
         Self::Model(err)
     }
 }
 
-impl From<VcsStateError> for VcsStoreError {
-    fn from(err: VcsStateError) -> Self {
+impl From<molten_vcs_core::VcsStateError> for VcsStoreError {
+    fn from(err: molten_vcs_core::VcsStateError) -> Self {
         Self::State(err)
     }
 }
 
-impl fmt::Display for VcsStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl std::fmt::Display for VcsStoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Model(err) => write!(f, "{err}"),
             Self::State(err) => write!(f, "{err}"),
@@ -105,13 +97,13 @@ impl fmt::Display for VcsStoreError {
 impl std::error::Error for VcsStoreError {}
 
 /// Read-only status summary emitted by `aspen-vcs status`.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct VcsStoreStatus {
     pub schema: String,
     pub store_dir: String,
     pub last_applied_index: u64,
     pub last_applied_term: u64,
-    pub state_digest: VcsDigest,
+    pub state_digest: molten_vcs_core::VcsDigest,
     pub refs_count: usize,
     pub commits_count: usize,
     pub jj_repos_count: usize,

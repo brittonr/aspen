@@ -1,46 +1,36 @@
-use std::collections::BTreeMap;
-use std::sync::Mutex;
-
 use molten_raft_core::identity::ReplicaIdentity as _;
-use molten_raft_core::model::ReplicaSnapshot;
-use molten_raft_core::model::ReplicatedEntry;
 
-use super::TermFence;
-use super::compute_fencing_token;
-use super::restore_snapshot_fence;
-use crate::identity::MoltenRaftIdentity;
-use crate::identity::labeled_ref;
-use crate::store::PersistedHardState;
-
-fn snapshot_at(index: u64, term: u64) -> ReplicaSnapshot {
-    ReplicaSnapshot {
-        snapshot_ref: labeled_ref("snapshot", &format!("{term}:{index}")),
-        group_binding_ref: labeled_ref("group", "test"),
-        membership_ref: labeled_ref("membership", "test"),
+fn snapshot_at(index: u64, term: u64) -> molten_raft_core::model::ReplicaSnapshot {
+    molten_raft_core::model::ReplicaSnapshot {
+        snapshot_ref: crate::identity::labeled_ref("snapshot", &format!("{term}:{index}")),
+        group_binding_ref: crate::identity::labeled_ref("group", "test"),
+        membership_ref: crate::identity::labeled_ref("membership", "test"),
         config_epoch: 1,
         fencing_epoch: 1,
         last_included_index: index,
         last_included_term: term,
-        application_state_ref: labeled_ref("app", &format!("{term}:{index}")),
-        completed_requests: BTreeMap::new(),
+        application_state_ref: crate::identity::labeled_ref("app", &format!("{term}:{index}")),
+        completed_requests: std::collections::BTreeMap::new(),
     }
 }
 
 #[test]
 fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> Result<(), String> {
-    let identity = MoltenRaftIdentity;
+    let identity = crate::identity::MoltenRaftIdentity;
     let snap = snapshot_at(1, 3);
     let mut term_fence = None;
     let mut highest = 0;
 
-    restore_snapshot_fence(&identity, &snap, 3, &mut term_fence, &mut highest);
+    super::recovery::replay::restore_snapshot_fence(&identity, &snap, 3, &mut term_fence, &mut highest);
 
-    let expected_token = compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
-    let expected_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(1, 3)).map_err(|err| format!("{err:?}"))?;
+    let expected_token = super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+    let expected_ref = identity
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(1, 3))
+        .map_err(|err| format!("{err:?}"))?;
     assert_eq!(highest, expected_token);
     assert_eq!(
         term_fence,
-        Some(TermFence {
+        Some(super::TermFence {
             term: 3,
             term_start_index: 1,
             token: expected_token,
@@ -52,19 +42,21 @@ fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> R
 
 #[test]
 fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<(), String> {
-    let identity = MoltenRaftIdentity;
+    let identity = crate::identity::MoltenRaftIdentity;
     let snap = snapshot_at(7, 1);
     let mut term_fence = None;
     let mut highest = 0;
 
-    restore_snapshot_fence(&identity, &snap, 1, &mut term_fence, &mut highest);
+    super::recovery::replay::restore_snapshot_fence(&identity, &snap, 1, &mut term_fence, &mut highest);
 
-    let expected_token = compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
-    let expected_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(1, 1)).map_err(|err| format!("{err:?}"))?;
+    let expected_token = super::compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+    let expected_ref = identity
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(1, 1))
+        .map_err(|err| format!("{err:?}"))?;
     assert_eq!(highest, expected_token);
     assert_eq!(
         term_fence,
-        Some(TermFence {
+        Some(super::TermFence {
             term: 1,
             term_start_index: 1,
             token: expected_token,
@@ -76,10 +68,12 @@ fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<
 
 #[test]
 fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_highest() -> Result<(), String> {
-    let identity = MoltenRaftIdentity;
-    let existing_token = compute_fencing_token(2, 6).map_err(|err| err.to_string())?;
-    let existing_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(6, 2)).map_err(|err| format!("{err:?}"))?;
-    let existing = TermFence {
+    let identity = crate::identity::MoltenRaftIdentity;
+    let existing_token = super::compute_fencing_token(2, 6).map_err(|err| err.to_string())?;
+    let existing_ref = identity
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(6, 2))
+        .map_err(|err| format!("{err:?}"))?;
+    let existing = super::TermFence {
         term: 2,
         term_start_index: 6,
         token: existing_token,
@@ -88,7 +82,7 @@ fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_h
     let mut term_fence = Some(existing.clone());
     let mut highest = existing_token;
 
-    restore_snapshot_fence(&identity, &snapshot_at(12, 2), 2, &mut term_fence, &mut highest);
+    super::recovery::replay::restore_snapshot_fence(&identity, &snapshot_at(12, 2), 2, &mut term_fence, &mut highest);
 
     assert_eq!(term_fence, Some(existing));
     assert_eq!(highest, existing_token);
@@ -97,13 +91,13 @@ fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_h
 
 #[test]
 fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_current_fence() -> Result<(), String> {
-    let identity = MoltenRaftIdentity;
+    let identity = crate::identity::MoltenRaftIdentity;
     let mut term_fence = None;
     let mut highest = 0;
 
-    restore_snapshot_fence(&identity, &snapshot_at(5, 1), 2, &mut term_fence, &mut highest);
+    super::recovery::replay::restore_snapshot_fence(&identity, &snapshot_at(5, 1), 2, &mut term_fence, &mut highest);
 
-    let expected_token = compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+    let expected_token = super::compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
     assert_eq!(highest, expected_token);
     assert!(term_fence.is_none());
     Ok(())
@@ -111,18 +105,18 @@ fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_curren
 
 #[test]
 fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() -> Result<(), String> {
-    let identity = MoltenRaftIdentity;
+    let identity = crate::identity::MoltenRaftIdentity;
     let snap = snapshot_at(10, 2);
     let mut term_fence = None;
-    let mut highest = compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+    let mut highest = super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
 
-    restore_snapshot_fence(&identity, &snap, 2, &mut term_fence, &mut highest);
+    super::recovery::replay::restore_snapshot_fence(&identity, &snap, 2, &mut term_fence, &mut highest);
 
-    let snap_token = compute_fencing_token(2, 10).map_err(|err| err.to_string())?;
-    assert_eq!(highest, compute_fencing_token(3, 1).map_err(|err| err.to_string())?);
+    let snap_token = super::compute_fencing_token(2, 10).map_err(|err| err.to_string())?;
+    assert_eq!(highest, super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?);
     assert_eq!(
         term_fence,
-        Some(TermFence {
+        Some(super::TermFence {
             term: 2,
             term_start_index: 10,
             token: snap_token,
@@ -135,8 +129,8 @@ fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() ->
 struct FaultStore {
     fail_hard_state: std::sync::atomic::AtomicBool,
     fail_persist_entries: std::sync::atomic::AtomicBool,
-    saved_hard_states: Mutex<Vec<PersistedHardState>>,
-    op_log: Mutex<Vec<&'static str>>,
+    saved_hard_states: std::sync::Mutex<Vec<crate::store::PersistedHardState>>,
+    op_log: std::sync::Mutex<Vec<&'static str>>,
 }
 
 impl FaultStore {
@@ -144,8 +138,8 @@ impl FaultStore {
         Self {
             fail_hard_state: std::sync::atomic::AtomicBool::new(fail_hard_state),
             fail_persist_entries: std::sync::atomic::AtomicBool::new(false),
-            saved_hard_states: Mutex::new(Vec::new()),
-            op_log: Mutex::new(Vec::new()),
+            saved_hard_states: std::sync::Mutex::new(Vec::new()),
+            op_log: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -153,14 +147,14 @@ impl FaultStore {
         Self {
             fail_hard_state: std::sync::atomic::AtomicBool::new(false),
             fail_persist_entries: std::sync::atomic::AtomicBool::new(true),
-            saved_hard_states: Mutex::new(Vec::new()),
-            op_log: Mutex::new(Vec::new()),
+            saved_hard_states: std::sync::Mutex::new(Vec::new()),
+            op_log: std::sync::Mutex::new(Vec::new()),
         }
     }
 }
 
 impl super::RaftStorageBackend for FaultStore {
-    fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), super::RuntimeError> {
+    fn save_hard_state(&self, hard_state: &crate::store::PersistedHardState) -> Result<(), super::RuntimeError> {
         if let Ok(mut guard) = self.op_log.lock() {
             guard.push("save_hard_state");
         }
@@ -173,7 +167,7 @@ impl super::RaftStorageBackend for FaultStore {
         Ok(())
     }
 
-    fn persist_step_atomic(&self, batch: &super::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
+    fn persist_step_atomic(&self, batch: &crate::store::RaftStepBatch<'_>) -> Result<(), super::RuntimeError> {
         if batch.truncate_from.is_some() || !batch.entries.is_empty() {
             if let Ok(mut guard) = self.op_log.lock() {
                 guard.push("persist_entries");
@@ -204,7 +198,7 @@ impl super::RaftStorageBackend for FaultStore {
     fn save_genesis_seed(
         &self,
         _seed: &crate::wire::GenesisSeedPayload,
-        _hard_state: &PersistedHardState,
+        _hard_state: &crate::store::PersistedHardState,
     ) -> Result<(), super::RuntimeError> {
         Ok(())
     }
@@ -215,20 +209,20 @@ impl super::RaftStorageBackend for FaultStore {
         _snapshot_term: u64,
         _application_state_ref: &str,
         _bytes: &[u8],
-        _hard_state: &PersistedHardState,
+        _hard_state: &crate::store::PersistedHardState,
     ) -> Result<(), super::RuntimeError> {
         Ok(())
     }
 }
 
 struct RecordingTransport {
-    sent: Mutex<Vec<crate::wire::RuntimeFrame>>,
+    sent: std::sync::Mutex<Vec<crate::wire::RuntimeFrame>>,
 }
 
 impl RecordingTransport {
     fn new() -> Self {
         Self {
-            sent: Mutex::new(Vec::new()),
+            sent: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -247,14 +241,14 @@ impl super::RaftTransportBackend for RecordingTransport {
 
 struct FaultStateMachine {
     fail_at_index: Option<u64>,
-    applied_indices: Mutex<Vec<u64>>,
+    applied_indices: std::sync::Mutex<Vec<u64>>,
 }
 
 impl FaultStateMachine {
     fn new(fail_at_index: Option<u64>) -> Self {
         Self {
             fail_at_index,
-            applied_indices: Mutex::new(Vec::new()),
+            applied_indices: std::sync::Mutex::new(Vec::new()),
         }
     }
 }
@@ -288,9 +282,9 @@ fn test_driver(
     store: FaultStore,
     transport: RecordingTransport,
     state_machine: std::sync::Arc<dyn super::RaftStateMachine>,
-) -> Result<super::RuntimeDriver<FaultStore, RecordingTransport>, String> {
+) -> Result<super::driver::RuntimeDriver<FaultStore, RecordingTransport>, String> {
     let local_addr = std::net::SocketAddr::from(([127, 0, 0, 1], 19999));
-    let mut peers = BTreeMap::new();
+    let mut peers = std::collections::BTreeMap::new();
     peers.insert("node-b".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20001)));
     peers.insert("node-c".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20002)));
     let config = super::RaftNodeConfig {
@@ -307,25 +301,25 @@ fn test_driver(
         preferred_leader: None,
         bootstrap_mode: super::BootstrapMode::Immediate,
         rebuild_on_empty: false,
-        relay_policy: super::MeshRelayPolicy::Disabled,
+        relay_policy: crate::transport::MeshRelayPolicy::Disabled,
     };
-    let identity = MoltenRaftIdentity;
-    let group_binding_ref = labeled_ref("group", &config.group_name);
-    let membership_ref = labeled_ref("membership", &config.group_name);
+    let identity = crate::identity::MoltenRaftIdentity;
+    let group_binding_ref = crate::identity::labeled_ref("group", &config.group_name);
+    let membership_ref = crate::identity::labeled_ref("membership", &config.group_name);
     let profile = molten_raft_core::model::ReplicaProfile {
-        profile_ref: labeled_ref("profile", &config.group_name),
+        profile_ref: crate::identity::labeled_ref("profile", &config.group_name),
         group_binding_ref: group_binding_ref.clone(),
         service_generation: super::SERVICE_GENERATION,
-        protocol_ref: labeled_ref("protocol", "raft-v1"),
-        durable_log_ref: labeled_ref("log", &config.group_name),
-        snapshot_store_ref: labeled_ref("snapshot-store", &config.group_name),
-        timer_profile_ref: labeled_ref("timer", &config.group_name),
-        entropy_profile_ref: labeled_ref("entropy", &config.group_name),
-        placement_ref: labeled_ref("placement", &config.group_name),
-        fencing_ref: labeled_ref("fencing", &config.group_name),
+        protocol_ref: crate::identity::labeled_ref("protocol", "raft-v1"),
+        durable_log_ref: crate::identity::labeled_ref("log", &config.group_name),
+        snapshot_store_ref: crate::identity::labeled_ref("snapshot-store", &config.group_name),
+        timer_profile_ref: crate::identity::labeled_ref("timer", &config.group_name),
+        entropy_profile_ref: crate::identity::labeled_ref("entropy", &config.group_name),
+        placement_ref: crate::identity::labeled_ref("placement", &config.group_name),
+        fencing_ref: crate::identity::labeled_ref("fencing", &config.group_name),
         fencing_epoch: super::FENCING_EPOCH,
-        supervision_ref: labeled_ref("supervision", &config.group_name),
-        resource_profile_ref: labeled_ref("resource", &config.group_name),
+        supervision_ref: crate::identity::labeled_ref("supervision", &config.group_name),
+        resource_profile_ref: crate::identity::labeled_ref("resource", &config.group_name),
         heartbeat_ticks: super::HEARTBEAT_TICKS,
         election_min_ticks: super::ELECTION_MIN_TICKS,
         election_max_ticks: super::ELECTION_MAX_TICKS,
@@ -345,7 +339,7 @@ fn test_driver(
     let counters = std::sync::Arc::new(crate::transport::TransportCounters::default());
     let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let initial_telemetry = super::build_telemetry(&super::TelemetryInput {
+    let initial_telemetry = super::telemetry::build_telemetry(&super::telemetry::TelemetryInput {
         replica: &replica,
         local_addr,
         preferred_leader: None,
@@ -362,18 +356,18 @@ fn test_driver(
         isolated: &isolated,
         last_error: None,
     });
-    Ok(super::RuntimeDriver {
+    Ok(super::driver::RuntimeDriver {
         config,
         local_addr,
         tick_ms: 50,
-        command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+        command_schema_ref: crate::identity::labeled_ref("schema", "test.cmd.v1"),
         identity,
         replica,
         store,
         transport,
         counters,
         state_machine,
-        payloads: BTreeMap::new(),
+        payloads: std::collections::BTreeMap::new(),
         pending_snapshot_bytes: None,
         has_genesis_seed: false,
         seeded: true,
@@ -395,11 +389,11 @@ fn test_driver(
         heartbeat_ticks_elapsed: 0,
         non_preferred_leader_ticks: 0,
         transfer_cooldown_ticks: 0,
-        pending_proposals: BTreeMap::new(),
-        pending_reads: BTreeMap::new(),
+        pending_proposals: std::collections::BTreeMap::new(),
+        pending_reads: std::collections::BTreeMap::new(),
         dropped_replies: 0,
-        telemetry: std::sync::Arc::new(super::SharedTelemetry {
-            snapshot: Mutex::new(initial_telemetry),
+        telemetry: std::sync::Arc::new(super::backend::SharedTelemetry {
+            snapshot: std::sync::Mutex::new(initial_telemetry),
         }),
         isolated,
         shutdown,
@@ -464,19 +458,19 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
     driver.payloads.insert(cmd2_ref.clone(), payload2);
 
     let entries = vec![
-        ReplicatedEntry {
+        molten_raft_core::model::ReplicatedEntry {
             index: 1,
             term: 1,
-            request_ref: labeled_ref("req", "1"),
+            request_ref: crate::identity::labeled_ref("req", "1"),
             command_ref: cmd1_ref,
-            command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+            command_schema_ref: crate::identity::labeled_ref("schema", "test.cmd.v1"),
         },
-        ReplicatedEntry {
+        molten_raft_core::model::ReplicatedEntry {
             index: 2,
             term: 1,
-            request_ref: labeled_ref("req", "2"),
+            request_ref: crate::identity::labeled_ref("req", "2"),
             command_ref: cmd2_ref,
-            command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+            command_schema_ref: crate::identity::labeled_ref("schema", "test.cmd.v1"),
         },
     ];
 
@@ -501,12 +495,12 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
     let transport_b = RecordingTransport::new();
     let sm_b = std::sync::Arc::new(FaultStateMachine::new(None));
     let mut driver_b = test_driver(store_b, transport_b, sm_b)?;
-    let missing_entry = ReplicatedEntry {
+    let missing_entry = molten_raft_core::model::ReplicatedEntry {
         index: 1,
         term: 1,
-        request_ref: labeled_ref("req", "missing"),
-        command_ref: labeled_ref("cmd", "not-in-payloads"),
-        command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+        request_ref: crate::identity::labeled_ref("req", "missing"),
+        command_ref: crate::identity::labeled_ref("cmd", "not-in-payloads"),
+        command_schema_ref: crate::identity::labeled_ref("schema", "test.cmd.v1"),
     };
     let res_b = driver_b.apply_committed_entries(&[missing_entry]);
     assert!(res_b.is_err(), "missing payload must halt apply");
@@ -521,12 +515,12 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
 fn higher_term_append_entries_persists_entries_before_hard_state_and_halts_on_entry_failure() -> Result<(), String> {
     let payload = b"cmd-ordered".to_vec();
     let cmd_ref = crate::identity::content_ref_bytes(&payload);
-    let entry = ReplicatedEntry {
+    let entry = molten_raft_core::model::ReplicatedEntry {
         index: 1,
         term: 1,
-        request_ref: labeled_ref("req", "ordered-1"),
+        request_ref: crate::identity::labeled_ref("req", "ordered-1"),
         command_ref: cmd_ref.clone(),
-        command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+        command_schema_ref: crate::identity::labeled_ref("schema", "test.cmd.v1"),
     };
 
     // Case A: Higher-term AppendEntries with entries + leader_commit must execute

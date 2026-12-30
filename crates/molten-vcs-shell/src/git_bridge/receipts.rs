@@ -1,7 +1,3 @@
-use molten_vcs_core::VcsDigest;
-use serde::Deserialize;
-use serde::Serialize;
-
 const MIGRATION_RECEIPT_DOMAIN: &[u8] = b"aspen.vcs.migration-receipt.v1\0";
 pub(super) const FLEET_RECEIPT_DOMAIN: &[u8] = b"aspen.vcs.fleet-migration-receipt.v1\0";
 
@@ -10,8 +6,8 @@ pub(super) const FLEET_RECEIPT_DOMAIN: &[u8] = b"aspen.vcs.fleet-migration-recei
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct MigrationReceiptV1 {
     pub schema: String,
     pub repo: String,
@@ -20,8 +16,8 @@ pub struct MigrationReceiptV1 {
     pub blobs_imported: u64,
     pub refs_imported: u64,
     pub cobs_imported: u64,
-    pub state_digest: VcsDigest,
-    pub receipt_digest: VcsDigest,
+    pub state_digest: molten_vcs_core::VcsDigest,
+    pub receipt_digest: molten_vcs_core::VcsDigest,
 }
 
 pub(super) struct MigrationCounts {
@@ -33,7 +29,7 @@ pub(super) struct MigrationCounts {
 }
 
 impl MigrationReceiptV1 {
-    pub(super) fn build(repo: String, counts: MigrationCounts, state_digest: VcsDigest) -> Self {
+    pub(super) fn build(repo: String, counts: MigrationCounts, state_digest: molten_vcs_core::VcsDigest) -> Self {
         let MigrationCounts {
             commits_imported,
             trees_imported,
@@ -41,7 +37,7 @@ impl MigrationReceiptV1 {
             refs_imported,
             cobs_imported,
         } = counts;
-        let receipt_digest = VcsDigest::of_domain_parts(MIGRATION_RECEIPT_DOMAIN, &[
+        let receipt_digest = molten_vcs_core::VcsDigest::of_domain_parts(MIGRATION_RECEIPT_DOMAIN, &[
             repo.as_bytes(),
             &commits_imported.to_le_bytes(),
             &trees_imported.to_le_bytes(),
@@ -69,8 +65,8 @@ impl MigrationReceiptV1 {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct FleetMigrationReceiptV1 {
     pub schema: String,
     pub repos: Vec<MigrationReceiptV1>,
@@ -78,8 +74,8 @@ pub struct FleetMigrationReceiptV1 {
     pub total_blobs: u64,
     pub total_refs: u64,
     pub total_cobs: u64,
-    pub final_state_digest: VcsDigest,
-    pub receipt_digest: VcsDigest,
+    pub final_state_digest: molten_vcs_core::VcsDigest,
+    pub receipt_digest: molten_vcs_core::VcsDigest,
 }
 
 /// Receipt returned by [`super::export_git_ref`] and [`super::export_commit_tree`].
@@ -87,14 +83,14 @@ pub struct FleetMigrationReceiptV1 {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct ExportTreeReceiptV1 {
     pub schema: String,
     pub repo: String,
     pub ref_name: String,
-    pub commit_digest: VcsDigest,
-    pub tree_digest: VcsDigest,
+    pub commit_digest: molten_vcs_core::VcsDigest,
+    pub tree_digest: molten_vcs_core::VcsDigest,
     pub files_exported: u64,
     pub bytes_exported: u64,
 }

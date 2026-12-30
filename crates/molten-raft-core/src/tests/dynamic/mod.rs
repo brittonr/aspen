@@ -9,28 +9,32 @@ mod profiles;
 mod reconfig;
 mod rounds_and_snapshots;
 
-use std::collections::BTreeSet;
-
 use super::*;
-use crate::admission::initial_dynamic_state;
-use crate::reconfig::ConfigChange;
-use crate::reconfig::ConfigLogEntry;
-use crate::reconfig::DEFAULT_MIN_SAFE_VOTERS;
-use crate::reconfig::MembershipConfig;
 
-pub(super) fn dynamic_config(epoch: u64, label: &str, voters: &[&str], learners: &[&str]) -> MembershipConfig {
-    MembershipConfig {
+pub(super) fn dynamic_config(
+    epoch: u64,
+    label: &str,
+    voters: &[&str],
+    learners: &[&str],
+) -> crate::reconfig::MembershipConfig {
+    crate::reconfig::MembershipConfig {
         config_epoch: epoch,
         config_ref: test_ref(label),
         voters: voters.iter().map(|id| (*id).to_owned()).collect(),
-        witnesses: BTreeSet::new(),
+        witnesses: std::collections::BTreeSet::new(),
         learners: learners.iter().map(|id| (*id).to_owned()).collect(),
     }
 }
 
-pub(super) fn dynamic_node(node_id: &str, config: MembershipConfig) -> ReplicaState {
-    initial_dynamic_state(node_id.to_owned(), config, DEFAULT_MIN_SAFE_VOTERS, profile(), &TestIdentity)
-        .expect("initial dynamic state")
+pub(super) fn dynamic_node(node_id: &str, config: crate::reconfig::MembershipConfig) -> ReplicaState {
+    crate::admission::initial_dynamic_state(
+        node_id.to_owned(),
+        config,
+        crate::reconfig::DEFAULT_MIN_SAFE_VOTERS,
+        profile(),
+        &TestIdentity,
+    )
+    .expect("initial dynamic state")
 }
 
 /// Elect `leader_id` in a 3-voter dynamic group and return `(leader, followers)` BEFORE the
@@ -121,7 +125,7 @@ pub(super) fn replicate_dynamic_step(
         }) else {
             continue;
         };
-        let cfg_entries: Vec<ConfigLogEntry> = match &append.message {
+        let cfg_entries: Vec<crate::reconfig::ConfigLogEntry> = match &append.message {
             Message::AppendEntries { entries, .. } => entries
                 .iter()
                 .filter(|e| e.is_config_change())
@@ -151,7 +155,7 @@ pub(super) fn propose_and_commit_config(
     followers: Vec<ReplicaState>,
     req_label: &str,
     cfg_label: &str,
-    change: ConfigChange,
+    change: crate::reconfig::ConfigChange,
 ) -> (ReplicaState, Vec<ReplicaState>) {
     let step = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref(req_label),

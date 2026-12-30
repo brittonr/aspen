@@ -1,39 +1,9 @@
 //! Copy-on-write agent workspace materializer backed by Aspen CAS + [`VcsStateMachine`].
 //!
 //! Materializes an immutable `VcsCommit` tree directly from BLAKE3 CAS (zero `git clone` / SSH),
-//! tracks modified/added/deleted files as a compact [`OverlayDelta`], flushes only changed blobs
-//! back to CAS, and enforces monotonic lease fencing + expiration inside [`VcsStateMachine`].
-
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
-
-use molten_vcs_core::MAX_TREE_ENTRIES;
-use molten_vcs_core::OverlayDelta;
-use molten_vcs_core::VcsApplyOutcome;
-use molten_vcs_core::VcsCommand;
-use molten_vcs_core::VcsCommit;
-use molten_vcs_core::VcsDigest;
-use molten_vcs_core::VcsFileMode;
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::VcsStateError;
-use molten_vcs_core::VcsTree;
-use molten_vcs_core::VcsTreeEntry;
-use molten_vcs_core::validate_identifier;
-use molten_vcs_core::validate_ref_name;
-use molten_vcs_core::validate_repo_name;
-use serde::Deserialize;
-use serde::Serialize;
-
-use crate::git_bridge::export_commit_tree;
-use crate::store::AspenVcsStore;
-use crate::store::MAX_BLOB_BYTES;
-use crate::store::MAX_TRAVERSAL_DEPTH;
-use crate::store::VcsStoreError;
-use crate::store::read_regular_file_bounded;
-use crate::store::reject_if_symlink;
-use crate::store::write_verified_file;
+//! tracks modified/added/deleted files as a compact [`molten_vcs_core::OverlayDelta`], flushes only
+//! changed blobs back to CAS, and enforces monotonic lease fencing + expiration inside
+//! [`VcsStateMachine`].
 
 /// Manifest file written inside materialized workspaces (excluded from overlay scans).
 pub const WORKSPACE_MANIFEST_FILENAME: &str = ".aspen-workspace.json";
@@ -45,15 +15,15 @@ pub const MAX_WORKSPACE_MANIFEST_BYTES: usize = 64 * 1024;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct WorkspaceManifest {
     pub schema: String,
     pub workspace_id: String,
     pub repo: String,
     pub base_ref: String,
-    pub base_commit: VcsDigest,
-    pub base_tree: VcsDigest,
+    pub base_commit: molten_vcs_core::VcsDigest,
+    pub base_tree: molten_vcs_core::VcsDigest,
     pub agent_id: String,
     pub fence_token: u64,
     pub acquired_tick: u64,
@@ -65,17 +35,17 @@ pub struct WorkspaceManifest {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct FlushWorkspaceReceiptV1 {
     pub schema: String,
     pub workspace_id: String,
     pub repo: String,
     pub agent_id: String,
     pub fence_token: u64,
-    pub base_commit: VcsDigest,
-    pub new_commit: VcsDigest,
-    pub new_tree: VcsDigest,
+    pub base_commit: molten_vcs_core::VcsDigest,
+    pub new_commit: molten_vcs_core::VcsDigest,
+    pub new_tree: molten_vcs_core::VcsDigest,
     pub upserts_count: usize,
     pub deletes_count: usize,
 }
@@ -85,8 +55,8 @@ pub struct FlushWorkspaceReceiptV1 {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct ReapWorkspacesReceiptV1 {
     pub schema: String,
     pub now_tick: u64,
@@ -103,15 +73,15 @@ pub struct LeaseProvisionRequest<'a> {
     pub agent_id: &'a str,
     pub now_tick: u64,
     pub lease_ttl_ticks: u64,
-    pub dir: &'a Path,
+    pub dir: &'a std::path::Path,
 }
 
 /// Creates a copy-on-write agent workspace for `(repo_name, ref_name)` with an auto-generated
 /// deterministic `workspace_id`.
 pub fn create_workspace(
     request: &LeaseProvisionRequest<'_>,
-    store: &mut AspenVcsStore,
-) -> Result<WorkspaceManifest, VcsStoreError> {
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<WorkspaceManifest, crate::store::VcsStoreError> {
     let next_seq = store.state().next_fence_token.saturating_add(1);
     let workspace_id = format!("ws-{}-{next_seq}", request.agent_id);
     create_workspace_with_id(&workspace_id, request, store)
@@ -121,8 +91,8 @@ pub fn create_workspace(
 pub fn create_workspace_with_id(
     workspace_id: &str,
     request: &LeaseProvisionRequest<'_>,
-    store: &mut AspenVcsStore,
-) -> Result<WorkspaceManifest, VcsStoreError> {
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<WorkspaceManifest, crate::store::VcsStoreError> {
     let LeaseProvisionRequest {
         repo_name,
         ref_name,
@@ -131,13 +101,13 @@ pub fn create_workspace_with_id(
         lease_ttl_ticks,
         dir: workspace_dir,
     } = *request;
-    validate_identifier("workspace_id", workspace_id)?;
-    validate_repo_name(repo_name)?;
-    validate_ref_name(ref_name)?;
-    validate_identifier("agent_id", agent_id)?;
+    molten_vcs_core::validate_identifier("workspace_id", workspace_id)?;
+    molten_vcs_core::validate_repo_name(repo_name)?;
+    molten_vcs_core::validate_ref_name(ref_name)?;
+    molten_vcs_core::validate_identifier("agent_id", agent_id)?;
 
     let Some(ref_rec) = store.state().get_ref(repo_name, ref_name) else {
-        return Err(VcsStoreError::RefNotFound {
+        return Err(crate::store::VcsStoreError::RefNotFound {
             repo: repo_name.to_string(),
             ref_name: ref_name.to_string(),
         });
@@ -146,7 +116,7 @@ pub fn create_workspace_with_id(
     let base_commit = store.get_commit(&base_commit_digest)?;
     let base_tree_digest = base_commit.tree_digest.clone();
 
-    let receipt = store.apply_command(VcsCommand::AcquireWorkspaceLease {
+    let receipt = store.apply_command(molten_vcs_core::VcsCommand::AcquireWorkspaceLease {
         workspace_id: workspace_id.to_string(),
         repo: repo_name.to_string(),
         base_ref: ref_name.to_string(),
@@ -156,20 +126,20 @@ pub fn create_workspace_with_id(
         lease_ttl_ticks,
     })?;
     let (fence_token, expires_at_tick) = match receipt.outcome {
-        VcsApplyOutcome::WorkspaceLeaseAcquired {
+        molten_vcs_core::VcsApplyOutcome::WorkspaceLeaseAcquired {
             fence_token,
             expires_at_tick,
             ..
         } => (fence_token, expires_at_tick),
         other => {
-            return Err(VcsStoreError::InvalidData {
+            return Err(crate::store::VcsStoreError::InvalidData {
                 context: "AcquireWorkspaceLease outcome".to_string(),
                 message: format!("unexpected outcome: {other:?}"),
             });
         }
     };
 
-    export_commit_tree(repo_name, ref_name, &base_commit_digest, workspace_dir, store)?;
+    crate::git_bridge::export_commit_tree(repo_name, ref_name, &base_commit_digest, workspace_dir, store)?;
 
     let manifest = WorkspaceManifest {
         schema: "aspen.vcs.workspace-manifest.v1".to_string(),
@@ -183,37 +153,41 @@ pub fn create_workspace_with_id(
         acquired_tick: now_tick,
         expires_at_tick,
     };
-    let manifest_bytes = serde_json::to_vec_pretty(&manifest).map_err(|err| VcsStoreError::InvalidData {
-        context: "encode workspace manifest".to_string(),
-        message: err.to_string(),
-    })?;
-    write_verified_file(workspace_dir, WORKSPACE_MANIFEST_FILENAME, &manifest_bytes)?;
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(|err| crate::store::VcsStoreError::InvalidData {
+            context: "encode workspace manifest".to_string(),
+            message: err.to_string(),
+        })?;
+    crate::store::write_verified_file(workspace_dir, WORKSPACE_MANIFEST_FILENAME, &manifest_bytes)?;
     Ok(manifest)
 }
 
 /// Scans `workspace_dir` against its base tree, flushes modified/added blobs to CAS as an
-/// [`OverlayDelta`], enforces lease validity & fence token in [`VcsStateMachine`], and records a
-/// new [`VcsCommit`].
+/// [`molten_vcs_core::OverlayDelta`], enforces lease validity & fence token in [`VcsStateMachine`],
+/// and records a new [`molten_vcs_core::VcsCommit`].
 pub fn flush_workspace(
     workspace_id: &str,
-    workspace_dir: &Path,
+    workspace_dir: &std::path::Path,
     commit_msg: &str,
     now_tick: u64,
-    store: &mut AspenVcsStore,
-) -> Result<FlushWorkspaceReceiptV1, VcsStoreError> {
-    validate_identifier("workspace_id", workspace_id)?;
-    reject_if_symlink(workspace_dir)?;
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<FlushWorkspaceReceiptV1, crate::store::VcsStoreError> {
+    molten_vcs_core::validate_identifier("workspace_id", workspace_id)?;
+    crate::store::reject_if_symlink(workspace_dir)?;
 
     let manifest_path = workspace_dir.join(WORKSPACE_MANIFEST_FILENAME);
-    let manifest_bytes =
-        read_regular_file_bounded(&manifest_path, MAX_WORKSPACE_MANIFEST_BYTES as u64, "workspace_manifest")?;
+    let manifest_bytes = crate::store::read_regular_file_bounded(
+        &manifest_path,
+        MAX_WORKSPACE_MANIFEST_BYTES as u64,
+        "workspace_manifest",
+    )?;
     let manifest: WorkspaceManifest =
-        serde_json::from_slice(&manifest_bytes).map_err(|err| VcsStoreError::InvalidData {
+        serde_json::from_slice(&manifest_bytes).map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "decode workspace manifest".to_string(),
             message: err.to_string(),
         })?;
     if manifest.workspace_id != workspace_id {
-        return Err(VcsStoreError::InvalidData {
+        return Err(crate::store::VcsStoreError::InvalidData {
             context: "workspace manifest check".to_string(),
             message: format!("manifest workspace_id `{}` != requested `{workspace_id}`", manifest.workspace_id),
         });
@@ -225,45 +199,45 @@ pub fn flush_workspace(
         .workspaces
         .get(workspace_id)
         .ok_or_else(|| {
-            VcsStoreError::State(VcsStateError::WorkspaceNotFound {
+            crate::store::VcsStoreError::State(molten_vcs_core::VcsStateError::WorkspaceNotFound {
                 workspace_id: workspace_id.to_string(),
             })
         })?
         .clone();
     if !lease.active {
-        return Err(VcsStoreError::State(VcsStateError::WorkspaceInactive {
+        return Err(crate::store::VcsStoreError::State(molten_vcs_core::VcsStateError::WorkspaceInactive {
             workspace_id: workspace_id.to_string(),
         }));
     }
     if lease.agent_id != manifest.agent_id {
-        return Err(VcsStoreError::State(VcsStateError::WorkspaceOwnerMismatch {
+        return Err(crate::store::VcsStoreError::State(molten_vcs_core::VcsStateError::WorkspaceOwnerMismatch {
             workspace_id: workspace_id.to_string(),
             expected_agent: lease.agent_id,
             actual_agent: manifest.agent_id,
         }));
     }
     if lease.fence_token != manifest.fence_token {
-        return Err(VcsStoreError::State(VcsStateError::StaleFenceToken {
+        return Err(crate::store::VcsStoreError::State(molten_vcs_core::VcsStateError::StaleFenceToken {
             workspace_id: workspace_id.to_string(),
             expected: lease.fence_token,
             actual: manifest.fence_token,
         }));
     }
     if now_tick >= lease.expires_at_tick {
-        return Err(VcsStoreError::State(VcsStateError::WorkspaceLeaseExpired {
+        return Err(crate::store::VcsStoreError::State(molten_vcs_core::VcsStateError::WorkspaceLeaseExpired {
             workspace_id: workspace_id.to_string(),
             expires_at_tick: lease.expires_at_tick,
             now_tick,
         }));
     }
     if manifest.repo != lease.repo {
-        return Err(VcsStoreError::InvalidData {
+        return Err(crate::store::VcsStoreError::InvalidData {
             context: "workspace manifest check".to_string(),
             message: format!("manifest repo `{}` != authoritative lease repo `{}`", manifest.repo, lease.repo),
         });
     }
     if manifest.base_commit != lease.base_commit {
-        return Err(VcsStoreError::InvalidData {
+        return Err(crate::store::VcsStoreError::InvalidData {
             context: "workspace manifest check".to_string(),
             message: format!(
                 "manifest base_commit `{}` != authoritative lease base_commit `{}`",
@@ -273,7 +247,7 @@ pub fn flush_workspace(
     }
     let authoritative_base_tree = store.get_commit(&lease.base_commit)?.tree_digest;
     if manifest.base_tree != authoritative_base_tree {
-        return Err(VcsStoreError::InvalidData {
+        return Err(crate::store::VcsStoreError::InvalidData {
             context: "workspace manifest check".to_string(),
             message: format!(
                 "manifest base_tree `{}` != authoritative commit tree `{authoritative_base_tree}`",
@@ -283,21 +257,21 @@ pub fn flush_workspace(
     }
 
     let base_tree = store.get_tree(&authoritative_base_tree)?;
-    let base_by_path: BTreeMap<String, VcsTreeEntry> =
+    let base_by_path: std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry> =
         base_tree.entries.iter().map(|entry| (entry.path.clone(), entry.clone())).collect();
 
     let (seen_paths, upserts) = scan_and_stage_workspace_changes(workspace_dir, workspace_dir, &base_by_path, store)?;
 
-    let mut deletes: BTreeSet<String> = BTreeSet::new();
+    let mut deletes: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for base_path in base_by_path.keys() {
         if !seen_paths.contains(base_path) {
             deletes.insert(base_path.clone());
         }
     }
 
-    let delta = OverlayDelta { upserts, deletes };
-    let new_tree: VcsTree = delta.apply_to_tree(&base_tree)?;
-    let new_commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+    let delta = molten_vcs_core::OverlayDelta { upserts, deletes };
+    let new_tree: molten_vcs_core::VcsTree = delta.apply_to_tree(&base_tree)?;
+    let new_commit = molten_vcs_core::VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
         parents: vec![lease.base_commit.clone()],
         tree_digest: new_tree.digest.clone(),
         author: format!("agent:{}", lease.agent_id),
@@ -313,9 +287,9 @@ pub fn flush_workspace(
     // can never leave `last_flush_commit` pointing at a missing commit object!
     let new_tree_digest = store.put_tree(&new_tree)?;
     let new_commit_digest = store.put_commit(&new_commit)?;
-    store.apply_command(VcsCommand::RegisterCommit { commit: new_commit })?;
+    store.apply_command(molten_vcs_core::VcsCommand::RegisterCommit { commit: new_commit })?;
 
-    store.apply_command(VcsCommand::FlushWorkspaceOverlay {
+    store.apply_command(molten_vcs_core::VcsCommand::FlushWorkspaceOverlay {
         workspace_id: workspace_id.to_string(),
         agent_id: lease.agent_id.clone(),
         fence_token: lease.fence_token,
@@ -339,12 +313,15 @@ pub fn flush_workspace(
 }
 
 /// Expires all active workspace leases whose `expires_at_tick <= now_tick`.
-pub fn reap_workspaces(now_tick: u64, store: &mut AspenVcsStore) -> Result<ReapWorkspacesReceiptV1, VcsStoreError> {
-    let receipt = store.apply_command(VcsCommand::ExpireWorkspaceLeases { now_tick })?;
+pub fn reap_workspaces(
+    now_tick: u64,
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<ReapWorkspacesReceiptV1, crate::store::VcsStoreError> {
+    let receipt = store.apply_command(molten_vcs_core::VcsCommand::ExpireWorkspaceLeases { now_tick })?;
     let expired_workspace_ids = match receipt.outcome {
-        VcsApplyOutcome::WorkspaceLeasesExpired { expired_workspace_ids } => expired_workspace_ids,
+        molten_vcs_core::VcsApplyOutcome::WorkspaceLeasesExpired { expired_workspace_ids } => expired_workspace_ids,
         other => {
-            return Err(VcsStoreError::InvalidData {
+            return Err(crate::store::VcsStoreError::InvalidData {
                 context: "ExpireWorkspaceLeases outcome".to_string(),
                 message: format!("unexpected outcome: {other:?}"),
             });
@@ -358,43 +335,49 @@ pub fn reap_workspaces(now_tick: u64, store: &mut AspenVcsStore) -> Result<ReapW
 }
 
 fn scan_and_stage_workspace_changes(
-    dir: &Path,
-    root: &Path,
-    base_by_path: &BTreeMap<String, VcsTreeEntry>,
-    store: &AspenVcsStore,
-) -> Result<(BTreeSet<String>, BTreeMap<String, VcsTreeEntry>), VcsStoreError> {
-    let mut seen_paths: BTreeSet<String> = BTreeSet::new();
-    let mut upserts_vec: Vec<(String, VcsTreeEntry)> = Vec::with_capacity(64);
-    let max_blob_bytes = MAX_BLOB_BYTES as u64;
+    dir: &std::path::Path,
+    root: &std::path::Path,
+    base_by_path: &std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry>,
+    store: &crate::store::AspenVcsStore,
+) -> Result<
+    (
+        std::collections::BTreeSet<String>,
+        std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry>,
+    ),
+    crate::store::VcsStoreError,
+> {
+    let mut seen_paths: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut upserts_vec: Vec<(String, molten_vcs_core::VcsTreeEntry)> = Vec::with_capacity(64);
+    let max_blob_bytes = crate::store::MAX_BLOB_BYTES as u64;
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
     while let Some((current_dir, depth)) = stack.pop() {
-        if depth > MAX_TRAVERSAL_DEPTH {
-            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+        if depth > crate::store::MAX_TRAVERSAL_DEPTH {
+            return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
                 kind: "workspace_depth".to_string(),
                 actual: depth,
-                max: MAX_TRAVERSAL_DEPTH,
+                max: crate::store::MAX_TRAVERSAL_DEPTH,
             }));
         }
-        let dir_meta = fs::symlink_metadata(&current_dir).map_err(|err| VcsStoreError::Io {
+        let dir_meta = std::fs::symlink_metadata(&current_dir).map_err(|err| crate::store::VcsStoreError::Io {
             context: format!("symlink_metadata {}", current_dir.display()),
             message: err.to_string(),
         })?;
         if dir_meta.file_type().is_symlink() || !dir_meta.file_type().is_dir() {
-            return Err(VcsStoreError::SymlinkRejected {
+            return Err(crate::store::VcsStoreError::SymlinkRejected {
                 path: current_dir.display().to_string(),
             });
         }
-        let mut entries: Vec<_> = fs::read_dir(&current_dir)
-            .map_err(|err| VcsStoreError::Io {
+        let mut entries: Vec<_> = std::fs::read_dir(&current_dir)
+            .map_err(|err| crate::store::VcsStoreError::Io {
                 context: format!("read_dir {}", current_dir.display()),
                 message: err.to_string(),
             })?
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|err| VcsStoreError::Io {
+            .map_err(|err| crate::store::VcsStoreError::Io {
                 context: format!("read_dir entry {}", current_dir.display()),
                 message: err.to_string(),
             })?;
-        entries.sort_by_key(fs::DirEntry::file_name);
+        entries.sort_by_key(std::fs::DirEntry::file_name);
 
         let mut subdirs = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -404,43 +387,43 @@ fn scan_and_stage_workspace_changes(
                 continue;
             }
             let path = entry.path();
-            let meta = fs::symlink_metadata(&path).map_err(|err| VcsStoreError::Io {
+            let meta = std::fs::symlink_metadata(&path).map_err(|err| crate::store::VcsStoreError::Io {
                 context: format!("symlink_metadata {}", path.display()),
                 message: err.to_string(),
             })?;
             if meta.file_type().is_symlink() {
-                return Err(VcsStoreError::SymlinkRejected {
+                return Err(crate::store::VcsStoreError::SymlinkRejected {
                     path: path.display().to_string(),
                 });
             }
             if meta.file_type().is_dir() {
                 subdirs.push((path, depth.saturating_add(1)));
             } else if meta.file_type().is_file() {
-                if seen_paths.len() >= MAX_TREE_ENTRIES {
-                    return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+                if seen_paths.len() >= molten_vcs_core::MAX_TREE_ENTRIES {
+                    return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
                         kind: "tree_entries".to_string(),
                         actual: seen_paths.len().saturating_add(1),
-                        max: MAX_TREE_ENTRIES,
+                        max: molten_vcs_core::MAX_TREE_ENTRIES,
                     }));
                 }
-                let bytes = read_regular_file_bounded(&path, max_blob_bytes, "workspace_file")?;
+                let bytes = crate::store::read_regular_file_bounded(&path, max_blob_bytes, "workspace_file")?;
                 let rel = path
                     .strip_prefix(root)
-                    .map_err(|err| VcsStoreError::InvalidData {
+                    .map_err(|err| crate::store::VcsStoreError::InvalidData {
                         context: "strip workspace root".to_string(),
                         message: err.to_string(),
                     })?
                     .to_string_lossy()
                     .replace('\\', "/");
-                let digest = VcsDigest::of_bytes(&bytes);
+                let digest = molten_vcs_core::VcsDigest::of_bytes(&bytes);
                 let size_bytes = bytes.len() as u64;
                 let is_unchanged = base_by_path
                     .get(&rel)
                     .is_some_and(|base_entry| base_entry.blob_digest == digest && base_entry.size_bytes == size_bytes);
                 if !is_unchanged {
                     let stored = store.put_blob(&bytes)?;
-                    let mode = base_by_path.get(&rel).map_or(VcsFileMode::Regular, |e| e.mode);
-                    let tree_entry = VcsTreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
+                    let mode = base_by_path.get(&rel).map_or(molten_vcs_core::VcsFileMode::Regular, |e| e.mode);
+                    let tree_entry = molten_vcs_core::VcsTreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
                     upserts_vec.push((rel.clone(), tree_entry));
                 }
                 seen_paths.insert(rel);
@@ -450,6 +433,6 @@ fn scan_and_stage_workspace_changes(
             stack.push(sub);
         }
     }
-    let upserts: BTreeMap<String, VcsTreeEntry> = upserts_vec.into_iter().collect();
+    let upserts: std::collections::BTreeMap<String, molten_vcs_core::VcsTreeEntry> = upserts_vec.into_iter().collect();
     Ok((seen_paths, upserts))
 }

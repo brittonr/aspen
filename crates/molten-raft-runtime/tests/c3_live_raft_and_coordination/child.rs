@@ -1,32 +1,18 @@
 //! Distinct-OS-process live Raft node launcher for multi-process cluster testing.
 
-use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::path::Path;
-use std::path::PathBuf;
-use std::time::Duration;
-
-use molten_raft_runtime::BootstrapMode;
-use molten_raft_runtime::ClusterKey;
-use molten_raft_runtime::MeshRelayPolicy;
-use molten_raft_runtime::RaftNodeConfig;
-use molten_raft_runtime::ReplicatedCoordinationBackend;
-
-use super::support::TestResult;
-
 pub const CHILD_CONFIG_ENV: &str = "MOLTEN_C3_LIVE_RAFT_CHILD_CONFIG";
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ChildRaftConfig {
     pub group_name: String,
     pub node_id: String,
-    pub listen_addr: SocketAddr,
-    pub peers: BTreeMap<String, SocketAddr>,
+    pub listen_addr: std::net::SocketAddr,
+    pub peers: std::collections::BTreeMap<String, std::net::SocketAddr>,
     pub secret_seed: u8,
-    pub state_dir: PathBuf,
+    pub state_dir: std::path::PathBuf,
     pub preferred_leader: Option<String>,
-    pub ready_file: PathBuf,
-    pub stop_file: PathBuf,
+    pub ready_file: std::path::PathBuf,
+    pub stop_file: std::path::PathBuf,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -41,7 +27,7 @@ pub struct SpawnedRaftChild {
     finished: bool,
 }
 
-fn terminate_child(child: &mut std::process::Child) -> TestResult<()> {
+fn terminate_child(child: &mut std::process::Child) -> super::support::TestResult<()> {
     if let Err(err) = child.kill()
         && err.kind() != std::io::ErrorKind::InvalidInput
     {
@@ -51,7 +37,7 @@ fn terminate_child(child: &mut std::process::Child) -> TestResult<()> {
 }
 
 impl SpawnedRaftChild {
-    pub fn kill_abruptly(mut self) -> TestResult<()> {
+    pub fn kill_abruptly(mut self) -> super::support::TestResult<()> {
         terminate_child(&mut self.child)?;
         self.finished = true;
         Ok(())
@@ -67,7 +53,10 @@ impl Drop for SpawnedRaftChild {
     }
 }
 
-pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<SpawnedRaftChild> {
+pub async fn spawn_raft_child(
+    dir: &std::path::Path,
+    cfg: ChildRaftConfig,
+) -> super::support::TestResult<SpawnedRaftChild> {
     let cfg_path = dir.join(format!("raft-child-{}.json", cfg.node_id));
     let ready_file = cfg.ready_file.clone();
     std::fs::write(&cfg_path, serde_json::to_vec(&cfg).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
@@ -84,7 +73,7 @@ pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<Sp
     const READY_TIMEOUT_SECS: u64 = 12;
     const READY_POLL_MS: u64 = 20;
     const MAX_READY_POLLS: usize = 664;
-    let ready_result = tokio::time::timeout(Duration::from_secs(READY_TIMEOUT_SECS), async {
+    let ready_result = tokio::time::timeout(std::time::Duration::from_secs(READY_TIMEOUT_SECS), async {
         for _ in 0..MAX_READY_POLLS {
             if ready_file.exists() {
                 let raw = std::fs::read(&ready_file).map_err(|e| e.to_string())?;
@@ -93,7 +82,7 @@ pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<Sp
             if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
                 return Err(format!("raft child exited before ready: {status}"));
             }
-            tokio::time::sleep(Duration::from_millis(READY_POLL_MS)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(READY_POLL_MS)).await;
         }
         Ok(None)
     })
@@ -117,11 +106,11 @@ pub async fn spawn_raft_child(dir: &Path, cfg: ChildRaftConfig) -> TestResult<Sp
     })
 }
 
-pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
+pub async fn run_child_raft_node(cfg_path: &std::path::Path) -> super::support::TestResult<()> {
     let raw = std::fs::read(cfg_path).map_err(|e| e.to_string())?;
     let cfg: ChildRaftConfig = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
-    let key = ClusterKey::from_secret(&[cfg.secret_seed; 32]).map_err(|e| e.to_string())?;
-    let node_cfg = RaftNodeConfig {
+    let key = molten_raft_runtime::ClusterKey::from_secret(&[cfg.secret_seed; 32]).map_err(|e| e.to_string())?;
+    let node_cfg = molten_raft_runtime::RaftNodeConfig {
         group_name: cfg.group_name,
         command_schema: "aspen.coordination.v1".to_owned(),
         node_id: cfg.node_id.clone(),
@@ -129,15 +118,17 @@ pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
         peers: cfg.peers,
         key,
         state_dir: Some(cfg.state_dir),
-        tick: Duration::from_millis(30),
-        commit_timeout: Duration::from_secs(4),
+        tick: std::time::Duration::from_millis(30),
+        commit_timeout: std::time::Duration::from_secs(4),
         snapshot_threshold: 64,
         preferred_leader: cfg.preferred_leader,
-        bootstrap_mode: BootstrapMode::Immediate,
+        bootstrap_mode: molten_raft_runtime::BootstrapMode::Immediate,
         rebuild_on_empty: false,
-        relay_policy: MeshRelayPolicy::Disabled,
+        relay_policy: molten_raft_runtime::MeshRelayPolicy::Disabled,
     };
-    let backend = ReplicatedCoordinationBackend::start(node_cfg).await.map_err(|e| e.to_string())?;
+    let backend = molten_raft_runtime::ReplicatedCoordinationBackend::start(node_cfg)
+        .await
+        .map_err(|e| e.to_string())?;
     let ready = ChildRaftReady {
         pid: std::process::id(),
         node_id: cfg.node_id,
@@ -146,9 +137,9 @@ pub async fn run_child_raft_node(cfg_path: &Path) -> TestResult<()> {
     std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
 
-    let is_timed_out = tokio::time::timeout(Duration::from_secs(35), async {
+    let is_timed_out = tokio::time::timeout(std::time::Duration::from_secs(35), async {
         while !cfg.stop_file.exists() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })
     .await

@@ -1,34 +1,26 @@
 //! Bounded persistent QUIC peer connection cache (`molten/mesh-pool/2`) and transport telemetry
 //! counters.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
-use std::time::Duration;
-
-use crate::node::RuntimeError;
-
 const DEFAULT_POOL_MAX_PEERS: usize = 64;
 const DEFAULT_POOL_MAX_STREAMS_PER_CONN: u64 = 1_024;
 const DEFAULT_POOL_MAX_CONCURRENT_BIDI: u32 = 64;
 const DEFAULT_POOL_MAX_CONCURRENT_UNI: u32 = 128;
-const DEFAULT_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_POOL_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Shared transport counters exposed in [`crate::RaftTelemetry`].
 #[derive(Debug, Default)]
 pub struct TransportCounters {
-    pub frames_received: AtomicU64,
-    pub frames_rejected: AtomicU64,
-    pub frames_dropped: AtomicU64,
-    pub frames_unauthenticated: AtomicU64,
-    pub pool_hits: AtomicU64,
-    pub pool_misses: AtomicU64,
-    pub pool_evictions: AtomicU64,
-    pub pool_reconnects: AtomicU64,
-    pub handshakes_completed: AtomicU64,
-    pub digest_acks_verified: AtomicU64,
-    pub digest_acks_rejected: AtomicU64,
+    pub frames_received: std::sync::atomic::AtomicU64,
+    pub frames_rejected: std::sync::atomic::AtomicU64,
+    pub frames_dropped: std::sync::atomic::AtomicU64,
+    pub frames_unauthenticated: std::sync::atomic::AtomicU64,
+    pub pool_hits: std::sync::atomic::AtomicU64,
+    pub pool_misses: std::sync::atomic::AtomicU64,
+    pub pool_evictions: std::sync::atomic::AtomicU64,
+    pub pool_reconnects: std::sync::atomic::AtomicU64,
+    pub handshakes_completed: std::sync::atomic::AtomicU64,
+    pub digest_acks_verified: std::sync::atomic::AtomicU64,
+    pub digest_acks_rejected: std::sync::atomic::AtomicU64,
 }
 
 /// Bounded limits for [`PeerConnectionPool`].
@@ -38,7 +30,7 @@ pub struct PeerPoolLimits {
     pub max_streams_per_connection: u64,
     pub max_concurrent_bidi_streams: u32,
     pub max_concurrent_uni_streams: u32,
-    pub idle_timeout: Duration,
+    pub idle_timeout: std::time::Duration,
 }
 
 impl Default for PeerPoolLimits {
@@ -55,25 +47,27 @@ impl Default for PeerPoolLimits {
 
 impl PeerPoolLimits {
     /// Validate all pool and QUIC stream bounds fail-closed.
-    pub fn validate(&self) -> Result<(), RuntimeError> {
+    pub fn validate(&self) -> Result<(), crate::node::RuntimeError> {
         if self.max_peers == 0 || self.max_peers > 1_024 {
-            return Err(RuntimeError::Config("peer pool max_peers must be within 1..=1024".to_owned()));
+            return Err(crate::node::RuntimeError::Config("peer pool max_peers must be within 1..=1024".to_owned()));
         }
         if self.max_streams_per_connection == 0 {
-            return Err(RuntimeError::Config("peer pool max_streams_per_connection must be non-zero".to_owned()));
+            return Err(crate::node::RuntimeError::Config(
+                "peer pool max_streams_per_connection must be non-zero".to_owned(),
+            ));
         }
         if self.max_concurrent_bidi_streams == 0 || self.max_concurrent_bidi_streams > 1_024 {
-            return Err(RuntimeError::Config(
+            return Err(crate::node::RuntimeError::Config(
                 "peer pool max_concurrent_bidi_streams must be within 1..=1024".to_owned(),
             ));
         }
         if self.max_concurrent_uni_streams == 0 || self.max_concurrent_uni_streams > 1_024 {
-            return Err(RuntimeError::Config(
+            return Err(crate::node::RuntimeError::Config(
                 "peer pool max_concurrent_uni_streams must be within 1..=1024".to_owned(),
             ));
         }
         if self.idle_timeout.is_zero() {
-            return Err(RuntimeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
+            return Err(crate::node::RuntimeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
         }
         Ok(())
     }
@@ -88,19 +82,22 @@ struct PooledPeerEntry {
 /// Bounded persistent QUIC peer connection cache (`molten/mesh-pool/2`).
 pub struct PeerConnectionPool {
     limits: PeerPoolLimits,
-    cache: tokio::sync::Mutex<BTreeMap<iroh::EndpointId, PooledPeerEntry>>,
-    touch_seq: AtomicU64,
-    counters: Arc<TransportCounters>,
+    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh::EndpointId, PooledPeerEntry>>,
+    touch_seq: std::sync::atomic::AtomicU64,
+    counters: std::sync::Arc<TransportCounters>,
 }
 
 impl PeerConnectionPool {
     /// Create a new validated bounded connection pool backed by `counters`.
-    pub fn new(limits: PeerPoolLimits, counters: Arc<TransportCounters>) -> Result<Self, RuntimeError> {
+    pub fn new(
+        limits: PeerPoolLimits,
+        counters: std::sync::Arc<TransportCounters>,
+    ) -> Result<Self, crate::node::RuntimeError> {
         limits.validate()?;
         Ok(Self {
             limits,
-            cache: tokio::sync::Mutex::new(BTreeMap::new()),
-            touch_seq: AtomicU64::new(0),
+            cache: tokio::sync::Mutex::new(std::collections::BTreeMap::new()),
+            touch_seq: std::sync::atomic::AtomicU64::new(0),
             counters,
         })
     }
@@ -112,8 +109,8 @@ impl PeerConnectionPool {
         endpoint: &iroh::Endpoint,
         peer_addr: &iroh::EndpointAddr,
         alpn: &[u8],
-        connect_timeout: Duration,
-    ) -> Result<(iroh::endpoint::Connection, bool), RuntimeError> {
+        connect_timeout: std::time::Duration,
+    ) -> Result<(iroh::endpoint::Connection, bool), crate::node::RuntimeError> {
         let mut has_replaced_stale = false;
         {
             let mut cache = self.cache.lock().await;
@@ -122,14 +119,15 @@ impl PeerConnectionPool {
                     && entry.streams_used < self.limits.max_streams_per_connection
                 {
                     entry.streams_used = entry.streams_used.saturating_add(1);
-                    entry.last_touch_seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-                    self.counters.pool_hits.fetch_add(1, Ordering::Relaxed);
+                    entry.last_touch_seq =
+                        self.touch_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
+                    self.counters.pool_hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return Ok((entry.connection.clone(), true));
                 }
                 if let Some(stale) = cache.remove(&peer_addr.id) {
                     stale.connection.close(0u8.into(), b"mesh-pool-rotated");
                 }
-                self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+                self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 has_replaced_stale = true;
             }
         }
@@ -137,17 +135,19 @@ impl PeerConnectionPool {
         let conn = connect_peer(endpoint, peer_addr, alpn, connect_timeout).await?;
         if conn.remote_id() != peer_addr.id {
             conn.close(1u8.into(), b"unauthenticated-peer");
-            self.counters.frames_unauthenticated.fetch_add(1, Ordering::Relaxed);
-            return Err(RuntimeError::Unauthenticated("peer remote_id mismatch during pooled dial".to_owned()));
+            self.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return Err(crate::node::RuntimeError::Unauthenticated(
+                "peer remote_id mismatch during pooled dial".to_owned(),
+            ));
         }
 
-        self.counters.pool_misses.fetch_add(1, Ordering::Relaxed);
-        self.counters.handshakes_completed.fetch_add(1, Ordering::Relaxed);
+        self.counters.pool_misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.counters.handshakes_completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if has_replaced_stale {
-            self.counters.pool_reconnects.fetch_add(1, Ordering::Relaxed);
+            self.counters.pool_reconnects.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
 
-        let seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        let seq = self.touch_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
         {
             let mut cache = self.cache.lock().await;
             if !cache.contains_key(&peer_addr.id) {
@@ -158,7 +158,7 @@ impl PeerConnectionPool {
                         if let Some(evicted) = cache.remove(&evict_id) {
                             evicted.connection.close(0u8.into(), b"mesh-pool-capacity-evict");
                         }
-                        self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+                        self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     } else {
                         break;
                     }
@@ -170,7 +170,7 @@ impl PeerConnectionPool {
                 last_touch_seq: seq,
             }) {
                 previous.connection.close(0u8.into(), b"mesh-pool-replaced");
-                self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+                self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
 
@@ -185,7 +185,7 @@ impl PeerConnectionPool {
             && let Some(removed) = cache.remove(peer_id)
         {
             removed.connection.close(0u8.into(), b"mesh-pool-broken");
-            self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+            self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
@@ -194,7 +194,7 @@ impl PeerConnectionPool {
         let mut cache = self.cache.lock().await;
         if let Some(removed) = cache.remove(peer_id) {
             removed.connection.close(0u8.into(), b"mesh-pool-evicted");
-            self.counters.pool_evictions.fetch_add(1, Ordering::Relaxed);
+            self.counters.pool_evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             true
         } else {
             false
@@ -213,7 +213,7 @@ impl PeerConnectionPool {
             count = count.saturating_add(1);
         }
         if count > 0 {
-            self.counters.pool_evictions.fetch_add(count, Ordering::Relaxed);
+            self.counters.pool_evictions.fetch_add(count, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
@@ -232,10 +232,10 @@ async fn connect_peer(
     endpoint: &iroh::Endpoint,
     peer_addr: &iroh::EndpointAddr,
     alpn: &[u8],
-    timeout: Duration,
-) -> Result<iroh::endpoint::Connection, RuntimeError> {
+    timeout: std::time::Duration,
+) -> Result<iroh::endpoint::Connection, crate::node::RuntimeError> {
     tokio::time::timeout(timeout, endpoint.connect(peer_addr.clone(), alpn))
         .await
-        .map_err(|_| RuntimeError::Timeout("timed out dialing peer".to_owned()))?
-        .map_err(|err| RuntimeError::Transport(format!("dial peer failed: {err}")))
+        .map_err(|_| crate::node::RuntimeError::Timeout("timed out dialing peer".to_owned()))?
+        .map_err(|err| crate::node::RuntimeError::Transport(format!("dial peer failed: {err}")))
 }

@@ -2,16 +2,9 @@
 //! [`super::ReplicatedCoordinationBackend`] and [`super::LocalOnlyCoordinationBackend`].
 // r[impl molten.coordination.replicated_raft_backend]
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use molten_coordination_core::replicated::RaftFenceToken;
-use serde::Deserialize;
-use serde::Serialize;
-
 /// Execution mode distinguishing live replicated Raft coordination from single-process local-only
 /// coordination so local-only state can never silently substitute for replicated consensus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CoordinationExecutionMode {
     ReplicatedRaft,
     LocalOnlySingleProcess,
@@ -28,7 +21,7 @@ impl CoordinationExecutionMode {
 }
 
 /// Read modes admitted strictly by [`super::LocalOnlyCoordinationBackend`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LocalOnlyReadMode {
     LocalCommitted,
     LocalStale,
@@ -45,15 +38,26 @@ impl LocalOnlyReadMode {
 }
 
 /// Serializable mirror of [`molten_coordination_core::replicated::RaftFenceToken`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
 pub struct WireFenceToken {
     pub term: u64,
     pub log_index: u64,
     pub sequence: u64,
 }
 
-impl From<RaftFenceToken> for WireFenceToken {
-    fn from(token: RaftFenceToken) -> Self {
+impl From<molten_coordination_core::replicated::RaftFenceToken> for WireFenceToken {
+    fn from(token: molten_coordination_core::replicated::RaftFenceToken) -> Self {
         Self {
             term: token.term,
             log_index: token.log_index,
@@ -62,7 +66,7 @@ impl From<RaftFenceToken> for WireFenceToken {
     }
 }
 
-impl From<WireFenceToken> for RaftFenceToken {
+impl From<WireFenceToken> for molten_coordination_core::replicated::RaftFenceToken {
     fn from(token: WireFenceToken) -> Self {
         Self {
             term: token.term,
@@ -74,7 +78,7 @@ impl From<WireFenceToken> for RaftFenceToken {
 
 /// Deterministic command replicated through Raft for coordination primitives, service registries,
 /// barriers, and Job DAG ownership.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CoordinationCommand {
     AcquireLock {
         key: String,
@@ -150,7 +154,7 @@ pub enum CoordinationCommand {
         service_id: String,
         instance_id: String,
         endpoint_ref: String,
-        metadata: BTreeMap<String, String>,
+        metadata: std::collections::BTreeMap<String, String>,
         lease_ticks: u64,
         now_tick: u64,
     },
@@ -180,27 +184,27 @@ pub enum CoordinationCommand {
 }
 
 /// Active service registry entry backed by a fenced Raft lease.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ServiceRegistrationEntry {
     pub service_id: String,
     pub instance_id: String,
     pub endpoint_ref: String,
-    pub metadata: BTreeMap<String, String>,
+    pub metadata: std::collections::BTreeMap<String, String>,
     pub fence: WireFenceToken,
     pub lease_expires_tick: u64,
 }
 
 /// Distributed barrier state entry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BarrierStateEntry {
     pub barrier_id: String,
     pub required_participants: u64,
-    pub arrived: BTreeSet<String>,
+    pub arrived: std::collections::BTreeSet<String>,
     pub released: bool,
 }
 
 /// Active fenced Job DAG ownership entry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JobOwnershipEntry {
     pub job_id: String,
     pub owner_id: String,

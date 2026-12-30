@@ -1,17 +1,7 @@
 //! Serializable Redb persistence records and batch write descriptors for `molten-raft-runtime`.
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::model::RebuildCause;
-use molten_raft_core::model::ReplicaSnapshot;
-use molten_raft_core::model::ReplicatedEntry;
-use serde::Deserialize;
-use serde::Serialize;
-
-use crate::wire::GenesisSeedPayload;
-
 /// Persisted Raft hard state and local durability boundaries.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PersistedHardState {
     pub current_term: u64,
     pub voted_for: Option<String>,
@@ -39,22 +29,22 @@ const fn default_none<T>() -> Option<T> {
 }
 
 /// Serializable mirror of `molten_raft_core::model::RebuildCause`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PersistedRebuildCause {
     EmptyStart,
     Detected,
 }
 
-impl From<RebuildCause> for PersistedRebuildCause {
-    fn from(value: RebuildCause) -> Self {
+impl From<molten_raft_core::model::RebuildCause> for PersistedRebuildCause {
+    fn from(value: molten_raft_core::model::RebuildCause) -> Self {
         match value {
-            RebuildCause::EmptyStart => Self::EmptyStart,
-            RebuildCause::Detected => Self::Detected,
+            molten_raft_core::model::RebuildCause::EmptyStart => Self::EmptyStart,
+            molten_raft_core::model::RebuildCause::Detected => Self::Detected,
         }
     }
 }
 
-impl From<PersistedRebuildCause> for RebuildCause {
+impl From<PersistedRebuildCause> for molten_raft_core::model::RebuildCause {
     fn from(value: PersistedRebuildCause) -> Self {
         match value {
             PersistedRebuildCause::EmptyStart => Self::EmptyStart,
@@ -63,7 +53,7 @@ impl From<PersistedRebuildCause> for RebuildCause {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct StoredEntry {
     pub(super) index: u64,
     pub(super) term: u64,
@@ -72,8 +62,8 @@ pub(super) struct StoredEntry {
     pub(super) command_schema_ref: String,
 }
 
-impl From<&ReplicatedEntry> for StoredEntry {
-    fn from(entry: &ReplicatedEntry) -> Self {
+impl From<&molten_raft_core::model::ReplicatedEntry> for StoredEntry {
+    fn from(entry: &molten_raft_core::model::ReplicatedEntry) -> Self {
         Self {
             index: entry.index,
             term: entry.term,
@@ -84,7 +74,7 @@ impl From<&ReplicatedEntry> for StoredEntry {
     }
 }
 
-impl From<StoredEntry> for ReplicatedEntry {
+impl From<StoredEntry> for molten_raft_core::model::ReplicatedEntry {
     fn from(entry: StoredEntry) -> Self {
         Self {
             index: entry.index,
@@ -96,7 +86,7 @@ impl From<StoredEntry> for ReplicatedEntry {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct StoredSnapshot {
     pub(super) snapshot_ref: String,
     pub(super) group_binding_ref: String,
@@ -106,11 +96,11 @@ pub(super) struct StoredSnapshot {
     pub(super) last_included_index: u64,
     pub(super) last_included_term: u64,
     pub(super) application_state_ref: String,
-    pub(super) completed_requests: BTreeMap<String, u64>,
+    pub(super) completed_requests: std::collections::BTreeMap<String, u64>,
 }
 
-impl From<&ReplicaSnapshot> for StoredSnapshot {
-    fn from(snap: &ReplicaSnapshot) -> Self {
+impl From<&molten_raft_core::model::ReplicaSnapshot> for StoredSnapshot {
+    fn from(snap: &molten_raft_core::model::ReplicaSnapshot) -> Self {
         Self {
             snapshot_ref: snap.snapshot_ref.clone(),
             group_binding_ref: snap.group_binding_ref.clone(),
@@ -125,7 +115,7 @@ impl From<&ReplicaSnapshot> for StoredSnapshot {
     }
 }
 
-impl From<StoredSnapshot> for ReplicaSnapshot {
+impl From<StoredSnapshot> for molten_raft_core::model::ReplicaSnapshot {
     fn from(snap: StoredSnapshot) -> Self {
         Self {
             snapshot_ref: snap.snapshot_ref,
@@ -141,7 +131,7 @@ impl From<StoredSnapshot> for ReplicaSnapshot {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct StoredGenesisSeedMeta {
     pub(super) snapshot_index: u64,
     pub(super) snapshot_term: u64,
@@ -152,26 +142,26 @@ pub(super) struct StoredGenesisSeedMeta {
 #[derive(Clone, Debug)]
 pub struct LoadedStoreState {
     pub hard_state: Option<PersistedHardState>,
-    pub log: Vec<ReplicatedEntry>,
-    pub payloads: BTreeMap<String, Vec<u8>>,
-    pub snapshot: Option<(ReplicaSnapshot, Vec<u8>)>,
-    pub genesis_seed: Option<GenesisSeedPayload>,
+    pub log: Vec<molten_raft_core::model::ReplicatedEntry>,
+    pub payloads: std::collections::BTreeMap<String, Vec<u8>>,
+    pub snapshot: Option<(molten_raft_core::model::ReplicaSnapshot, Vec<u8>)>,
+    pub genesis_seed: Option<crate::wire::GenesisSeedPayload>,
 }
 
 /// Recovered Raft metadata without eagerly materializing large snapshot/genesis blobs in RAM.
 #[derive(Clone, Debug)]
 pub struct LoadedStoreMetadata {
     pub hard_state: Option<PersistedHardState>,
-    pub log: Vec<ReplicatedEntry>,
-    pub payloads: BTreeMap<String, Vec<u8>>,
-    pub snapshot: Option<ReplicaSnapshot>,
+    pub log: Vec<molten_raft_core::model::ReplicatedEntry>,
+    pub payloads: std::collections::BTreeMap<String, Vec<u8>>,
+    pub snapshot: Option<molten_raft_core::model::ReplicaSnapshot>,
     pub has_genesis_seed: bool,
 }
 
 /// Optional verified snapshot write included in an atomic Raft step commit.
 #[derive(Clone, Debug)]
 pub struct AtomicSnapshotWrite<'a> {
-    pub snapshot: &'a ReplicaSnapshot,
+    pub snapshot: &'a molten_raft_core::model::ReplicaSnapshot,
     pub bytes: &'a [u8],
     pub retain_suffix: bool,
 }
@@ -185,8 +175,8 @@ pub struct AtomicSnapshotWrite<'a> {
 #[derive(Clone, Debug)]
 pub struct RaftStepBatch<'a> {
     pub truncate_from: Option<u64>,
-    pub entries: &'a [ReplicatedEntry],
-    pub payloads: &'a BTreeMap<String, Vec<u8>>,
+    pub entries: &'a [molten_raft_core::model::ReplicatedEntry],
+    pub payloads: &'a std::collections::BTreeMap<String, Vec<u8>>,
     pub snapshot: Option<AtomicSnapshotWrite<'a>>,
     pub hard_state: Option<&'a PersistedHardState>,
 }

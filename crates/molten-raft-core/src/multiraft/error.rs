@@ -2,43 +2,39 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-use super::types::MultiRaftGroupId;
-use crate::denial::ReplicaError;
-use crate::model::RaftEngineProfile;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::reconfig::ReconfigError;
 
 /// Typed errors returned by [`super::MultiRaftRouter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MultiRaftError {
-    DuplicateGroup(MultiRaftGroupId),
+    DuplicateGroup(super::types::MultiRaftGroupId),
     DuplicateGroupBindingRef {
-        group_id: MultiRaftGroupId,
-        existing_group: MultiRaftGroupId,
+        group_id: super::types::MultiRaftGroupId,
+        existing_group: super::types::MultiRaftGroupId,
         group_binding_ref: String,
     },
-    UnknownGroup(MultiRaftGroupId),
+    UnknownGroup(super::types::MultiRaftGroupId),
     InvalidGeneration {
-        group_id: MultiRaftGroupId,
+        group_id: super::types::MultiRaftGroupId,
     },
     UnknownProfile {
-        group_id: MultiRaftGroupId,
+        group_id: super::types::MultiRaftGroupId,
         profile_id: String,
     },
     ProfileMismatch {
-        group_id: MultiRaftGroupId,
-        expected_profile: RaftEngineProfile,
-        actual_profile: RaftEngineProfile,
+        group_id: super::types::MultiRaftGroupId,
+        expected_profile: crate::model::RaftEngineProfile,
+        actual_profile: crate::model::RaftEngineProfile,
     },
     GenerationMismatch {
-        group_id: MultiRaftGroupId,
+        group_id: super::types::MultiRaftGroupId,
         expected_generation: u64,
         actual_generation: u64,
     },
     GroupBindingMismatch {
-        group_id: MultiRaftGroupId,
+        group_id: super::types::MultiRaftGroupId,
         expected_binding_ref: String,
         actual_binding_ref: String,
     },
@@ -46,12 +42,12 @@ pub enum MultiRaftError {
         max_groups: usize,
     },
     StaticProfileForbidsReconfig {
-        group_id: MultiRaftGroupId,
-        profile: RaftEngineProfile,
+        group_id: super::types::MultiRaftGroupId,
+        profile: crate::model::RaftEngineProfile,
     },
-    DynamicMembershipUnavailable(MultiRaftGroupId),
-    Replica(ReplicaError),
-    Reconfig(ReconfigError),
+    DynamicMembershipUnavailable(super::types::MultiRaftGroupId),
+    Replica(crate::denial::ReplicaError),
+    Reconfig(crate::reconfig::ReconfigError),
 }
 
 impl core::fmt::Display for MultiRaftError {
@@ -133,14 +129,14 @@ impl core::error::Error for MultiRaftError {
     }
 }
 
-impl From<ReplicaError> for MultiRaftError {
-    fn from(error: ReplicaError) -> Self {
+impl From<crate::denial::ReplicaError> for MultiRaftError {
+    fn from(error: crate::denial::ReplicaError) -> Self {
         Self::Replica(error)
     }
 }
 
-impl From<ReconfigError> for MultiRaftError {
-    fn from(error: ReconfigError) -> Self {
+impl From<crate::reconfig::ReconfigError> for MultiRaftError {
+    fn from(error: crate::reconfig::ReconfigError) -> Self {
         Self::Reconfig(error)
     }
 }

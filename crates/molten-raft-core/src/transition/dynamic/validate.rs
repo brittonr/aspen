@@ -5,8 +5,6 @@ use super::super::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::reconfig::ConfigLogEntry;
-use crate::reconfig::SnapshotConfigBoundary;
 
 /// Validate a `live-raft-dynamic-v1` replica's membership, snapshot boundary, and config log
 /// invariants.
@@ -39,7 +37,7 @@ pub(in crate::transition) fn validate_dynamic_state(state: &ReplicaState) -> cra
 
 fn validate_dynamic_snapshot_boundary(
     state: &ReplicaState,
-    boundary: &SnapshotConfigBoundary,
+    boundary: &crate::reconfig::SnapshotConfigBoundary,
 ) -> crate::denial::Result<()> {
     match &state.snapshot {
         Some(snapshot) => {
@@ -68,8 +66,8 @@ fn validate_dynamic_snapshot_boundary(
 /// [`Message`] variant.
 pub(super) fn validate_dynamic_message_payload(
     message: &Message,
-    config_entries: &[ConfigLogEntry],
-    snapshot_config: Option<&SnapshotConfigBoundary>,
+    config_entries: &[crate::reconfig::ConfigLogEntry],
+    snapshot_config: Option<&crate::reconfig::SnapshotConfigBoundary>,
 ) -> crate::denial::Result<()> {
     match message {
         Message::AppendEntries { entries, .. } => {

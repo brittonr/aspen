@@ -1,36 +1,20 @@
 //! Protected branch policy and replicated ref, op-log, COB, overlay, and lease record types.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-use alloc::format;
-use alloc::string::String;
 use alloc::string::ToString;
-use alloc::vec::Vec;
-
-use serde::Deserialize;
-use serde::Serialize;
-
-use super::VcsStateError;
-use crate::model::MAX_TREE_ENTRIES;
-use crate::model::VcsDigest;
-use crate::model::VcsModelError;
-use crate::model::VcsTree;
-use crate::model::VcsTreeEntry;
-use crate::model::validate_relative_path;
 
 /// Proof-carrying merge bundle required to advance protected branches.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct ProofCarryingMergeBundle {
-    pub cairn_receipt_blake3: VcsDigest,
-    pub octet_receipt_blake3: VcsDigest,
-    pub valence_receipt_blake3: Option<VcsDigest>,
-    pub ucan_grant_digest: VcsDigest,
-    pub se_approval_digest: Option<VcsDigest>,
+    pub cairn_receipt_blake3: crate::model::VcsDigest,
+    pub octet_receipt_blake3: crate::model::VcsDigest,
+    pub valence_receipt_blake3: Option<crate::model::VcsDigest>,
+    pub ucan_grant_digest: crate::model::VcsDigest,
+    pub se_approval_digest: Option<crate::model::VcsDigest>,
 }
 
 /// Branch protection policy enforced inside [`super::VcsStateMachine`].
@@ -38,13 +22,13 @@ pub struct ProofCarryingMergeBundle {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct ProtectedBranchPolicy {
-    pub protected_refs: BTreeSet<String>,
+    pub protected_refs: alloc::collections::BTreeSet<alloc::string::String>,
     pub require_valence_receipt: bool,
-    pub protected_path_prefixes: BTreeSet<String>,
-    pub revoked_ucan_grants: BTreeSet<VcsDigest>,
+    pub protected_path_prefixes: alloc::collections::BTreeSet<alloc::string::String>,
+    pub revoked_ucan_grants: alloc::collections::BTreeSet<crate::model::VcsDigest>,
 }
 
 impl Default for ProtectedBranchPolicy {
@@ -58,14 +42,14 @@ impl ProtectedBranchPolicy {
     /// `refs/heads/molten`.
     #[must_use]
     pub fn standard() -> Self {
-        let mut protected_refs = BTreeSet::new();
+        let mut protected_refs = alloc::collections::BTreeSet::new();
         protected_refs.insert("refs/heads/main".to_string());
         protected_refs.insert("refs/heads/molten".to_string());
         Self {
             protected_refs,
             require_valence_receipt: false,
-            protected_path_prefixes: BTreeSet::new(),
-            revoked_ucan_grants: BTreeSet::new(),
+            protected_path_prefixes: alloc::collections::BTreeSet::new(),
+            revoked_ucan_grants: alloc::collections::BTreeSet::new(),
         }
     }
 
@@ -77,7 +61,7 @@ impl ProtectedBranchPolicy {
 
     /// Returns `true` if any touched path matches a configured protected path prefix.
     #[must_use]
-    pub fn requires_se_approval(&self, touched_paths: &[String]) -> bool {
+    pub fn requires_se_approval(&self, touched_paths: &[alloc::string::String]) -> bool {
         if self.protected_path_prefixes.is_empty() {
             return false;
         }
@@ -97,27 +81,27 @@ impl ProtectedBranchPolicy {
         repo: &str,
         ref_name: &str,
         bundle: Option<&ProofCarryingMergeBundle>,
-        touched_paths: &[String],
-    ) -> Result<(), VcsStateError> {
+        touched_paths: &[alloc::string::String],
+    ) -> Result<(), super::VcsStateError> {
         let Some(bundle) = bundle else {
-            return Err(VcsStateError::ProtectedBranchProofMissing {
+            return Err(super::VcsStateError::ProtectedBranchProofMissing {
                 repo: repo.to_string(),
                 ref_name: ref_name.to_string(),
             });
         };
         if self.revoked_ucan_grants.contains(&bundle.ucan_grant_digest) {
-            return Err(VcsStateError::RevokedUcanGrant {
+            return Err(super::VcsStateError::RevokedUcanGrant {
                 grant_digest: bundle.ucan_grant_digest.clone(),
             });
         }
         if self.require_valence_receipt && bundle.valence_receipt_blake3.is_none() {
-            return Err(VcsStateError::ValenceReceiptMissing {
+            return Err(super::VcsStateError::ValenceReceiptMissing {
                 repo: repo.to_string(),
                 ref_name: ref_name.to_string(),
             });
         }
         if self.requires_se_approval(touched_paths) && bundle.se_approval_digest.is_none() {
-            return Err(VcsStateError::ProtectedPathApprovalMissing {
+            return Err(super::VcsStateError::ProtectedPathApprovalMissing {
                 repo: repo.to_string(),
                 ref_name: ref_name.to_string(),
             });
@@ -131,12 +115,12 @@ impl ProtectedBranchPolicy {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct RefRecord {
-    pub repo: String,
-    pub ref_name: String,
-    pub commit_digest: VcsDigest,
+    pub repo: alloc::string::String,
+    pub ref_name: alloc::string::String,
+    pub commit_digest: crate::model::VcsDigest,
     pub updated_log_index: u64,
     pub updated_term: u64,
     pub last_proof: Option<ProofCarryingMergeBundle>,
@@ -147,15 +131,15 @@ pub struct RefRecord {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct JjOperation {
-    pub repo: String,
-    pub op_id: VcsDigest,
-    pub parent_ops: Vec<VcsDigest>,
-    pub view_digest: VcsDigest,
-    pub working_copy_commit: VcsDigest,
-    pub origin_node: String,
+    pub repo: alloc::string::String,
+    pub op_id: crate::model::VcsDigest,
+    pub parent_ops: alloc::vec::Vec<crate::model::VcsDigest>,
+    pub view_digest: crate::model::VcsDigest,
+    pub working_copy_commit: crate::model::VcsDigest,
+    pub origin_node: alloc::string::String,
     pub log_index: u64,
     pub term: u64,
 }
@@ -166,12 +150,12 @@ pub struct JjOperation {
 #[derive(Default)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct JjOpLogState {
-    pub operations: BTreeMap<VcsDigest, JjOperation>,
-    pub op_heads: BTreeSet<VcsDigest>,
-    pub referenced_as_parent: BTreeSet<VcsDigest>,
+    pub operations: alloc::collections::BTreeMap<crate::model::VcsDigest, JjOperation>,
+    pub op_heads: alloc::collections::BTreeSet<crate::model::VcsDigest>,
+    pub referenced_as_parent: alloc::collections::BTreeSet<crate::model::VcsDigest>,
 }
 
 /// Replicated Radicle Collaborative Object (COB) record with monotonic epoch fencing.
@@ -179,70 +163,75 @@ pub struct JjOpLogState {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct CobRecord {
-    pub repo: String,
-    pub cob_type: String,
-    pub object_id: String,
+    pub repo: alloc::string::String,
+    pub cob_type: alloc::string::String,
+    pub object_id: alloc::string::String,
     pub epoch: u64,
-    pub actor_id: String,
-    pub payload_digest: VcsDigest,
-    pub payload_json: String,
+    pub actor_id: alloc::string::String,
+    pub payload_digest: crate::model::VcsDigest,
+    pub payload_json: alloc::string::String,
     pub updated_log_index: u64,
     pub updated_term: u64,
 }
 
-/// Compact sorted overlay delta representing copy-on-write edits over a base [`VcsTree`].
+/// Compact sorted overlay delta representing copy-on-write edits over a base
+/// [`crate::model::VcsTree`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Default)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct OverlayDelta {
-    pub upserts: BTreeMap<String, VcsTreeEntry>,
-    pub deletes: BTreeSet<String>,
+    pub upserts: alloc::collections::BTreeMap<alloc::string::String, crate::model::VcsTreeEntry>,
+    pub deletes: alloc::collections::BTreeSet<alloc::string::String>,
 }
 
 impl OverlayDelta {
     /// Validates every path in `upserts` and `deletes` and rejects overlapping keys.
-    pub fn validate(&self) -> Result<(), VcsModelError> {
+    pub fn validate(&self) -> Result<(), crate::model::VcsModelError> {
         for (key, entry) in &self.upserts {
-            validate_relative_path(key)?;
-            validate_relative_path(&entry.path)?;
+            crate::model::validate_relative_path(key)?;
+            crate::model::validate_relative_path(&entry.path)?;
             if key != &entry.path {
-                return Err(VcsModelError::InvalidPath {
+                return Err(crate::model::VcsModelError::InvalidPath {
                     path: key.clone(),
-                    reason: format!("overlay map key `{key}` mismatches entry path `{}`", entry.path),
+                    reason: alloc::format!("overlay map key `{key}` mismatches entry path `{}`", entry.path),
                 });
             }
             if self.deletes.contains(key) {
-                return Err(VcsModelError::DuplicateTreePath { path: key.clone() });
+                return Err(crate::model::VcsModelError::DuplicateTreePath { path: key.clone() });
             }
         }
         for path in &self.deletes {
-            validate_relative_path(path)?;
+            crate::model::validate_relative_path(path)?;
         }
         Ok(())
     }
 
-    /// Applies this overlay delta on top of `base_tree`, yielding a canonical [`VcsTree`].
-    pub fn apply_to_tree(&self, base_tree: &VcsTree) -> Result<VcsTree, VcsModelError> {
+    /// Applies this overlay delta on top of `base_tree`, yielding a canonical
+    /// [`crate::model::VcsTree`].
+    pub fn apply_to_tree(
+        &self,
+        base_tree: &crate::model::VcsTree,
+    ) -> Result<crate::model::VcsTree, crate::model::VcsModelError> {
         self.validate()?;
-        if base_tree.entries.len() > MAX_TREE_ENTRIES {
-            return Err(VcsModelError::PayloadTooLarge {
+        if base_tree.entries.len() > crate::model::MAX_TREE_ENTRIES {
+            return Err(crate::model::VcsModelError::PayloadTooLarge {
                 kind: "base_tree_entries".to_string(),
                 actual: base_tree.entries.len(),
-                max: MAX_TREE_ENTRIES,
+                max: crate::model::MAX_TREE_ENTRIES,
             });
         }
-        if self.upserts.len() > MAX_TREE_ENTRIES {
-            return Err(VcsModelError::PayloadTooLarge {
+        if self.upserts.len() > crate::model::MAX_TREE_ENTRIES {
+            return Err(crate::model::VcsModelError::PayloadTooLarge {
                 kind: "overlay_upserts".to_string(),
                 actual: self.upserts.len(),
-                max: MAX_TREE_ENTRIES,
+                max: crate::model::MAX_TREE_ENTRIES,
             });
         }
         let merged = base_tree
@@ -251,8 +240,8 @@ impl OverlayDelta {
             .filter(|entry| !self.deletes.contains(&entry.path))
             .map(|entry| (entry.path.clone(), entry.clone()))
             .chain(self.upserts.iter().map(|(path, entry)| (path.clone(), entry.clone())))
-            .collect::<BTreeMap<String, VcsTreeEntry>>();
-        VcsTree::from_entries(merged.into_values().collect())
+            .collect::<alloc::collections::BTreeMap<alloc::string::String, crate::model::VcsTreeEntry>>();
+        crate::model::VcsTree::from_entries(merged.into_values().collect())
     }
 }
 
@@ -261,19 +250,19 @@ impl OverlayDelta {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct VirtualWorkspaceLease {
-    pub workspace_id: String,
-    pub repo: String,
-    pub base_ref: String,
-    pub base_commit: VcsDigest,
-    pub agent_id: String,
+    pub workspace_id: alloc::string::String,
+    pub repo: alloc::string::String,
+    pub base_ref: alloc::string::String,
+    pub base_commit: crate::model::VcsDigest,
+    pub agent_id: alloc::string::String,
     pub fence_token: u64,
     pub acquired_tick: u64,
     pub expires_at_tick: u64,
     pub active: bool,
-    pub last_flush_commit: Option<VcsDigest>,
+    pub last_flush_commit: Option<crate::model::VcsDigest>,
     pub accumulated_delta: OverlayDelta,
 }
 
@@ -283,9 +272,9 @@ pub struct VirtualWorkspaceLease {
 #[derive(Default)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct MissingObjectsDelta {
-    pub missing_locally: BTreeSet<VcsDigest>,
-    pub missing_remotely: BTreeSet<VcsDigest>,
+    pub missing_locally: alloc::collections::BTreeSet<crate::model::VcsDigest>,
+    pub missing_remotely: alloc::collections::BTreeSet<crate::model::VcsDigest>,
 }

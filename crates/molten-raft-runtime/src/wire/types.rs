@@ -1,14 +1,7 @@
 //! Serializable serde wire representations for Raft entries, snapshots, messages, and frame
 //! metadata bodies.
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::model::ReplicaSnapshot;
-use molten_raft_core::model::ReplicatedEntry;
-use serde::Deserialize;
-use serde::Serialize;
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct WireEntry {
     pub(super) index: u64,
     pub(super) term: u64,
@@ -17,8 +10,8 @@ pub(super) struct WireEntry {
     pub(super) command_schema_ref: String,
 }
 
-impl From<&ReplicatedEntry> for WireEntry {
-    fn from(entry: &ReplicatedEntry) -> Self {
+impl From<&molten_raft_core::model::ReplicatedEntry> for WireEntry {
+    fn from(entry: &molten_raft_core::model::ReplicatedEntry) -> Self {
         Self {
             index: entry.index,
             term: entry.term,
@@ -29,7 +22,7 @@ impl From<&ReplicatedEntry> for WireEntry {
     }
 }
 
-impl From<WireEntry> for ReplicatedEntry {
+impl From<WireEntry> for molten_raft_core::model::ReplicatedEntry {
     fn from(entry: WireEntry) -> Self {
         Self {
             index: entry.index,
@@ -41,7 +34,7 @@ impl From<WireEntry> for ReplicatedEntry {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct WireSnapshot {
     pub(super) snapshot_ref: String,
     pub(super) group_binding_ref: String,
@@ -51,11 +44,11 @@ pub(super) struct WireSnapshot {
     pub(super) last_included_index: u64,
     pub(super) last_included_term: u64,
     pub(super) application_state_ref: String,
-    pub(super) completed_requests: BTreeMap<String, u64>,
+    pub(super) completed_requests: std::collections::BTreeMap<String, u64>,
 }
 
-impl From<&ReplicaSnapshot> for WireSnapshot {
-    fn from(snap: &ReplicaSnapshot) -> Self {
+impl From<&molten_raft_core::model::ReplicaSnapshot> for WireSnapshot {
+    fn from(snap: &molten_raft_core::model::ReplicaSnapshot) -> Self {
         Self {
             snapshot_ref: snap.snapshot_ref.clone(),
             group_binding_ref: snap.group_binding_ref.clone(),
@@ -70,7 +63,7 @@ impl From<&ReplicaSnapshot> for WireSnapshot {
     }
 }
 
-impl From<WireSnapshot> for ReplicaSnapshot {
+impl From<WireSnapshot> for molten_raft_core::model::ReplicaSnapshot {
     fn from(snap: WireSnapshot) -> Self {
         Self {
             snapshot_ref: snap.snapshot_ref,
@@ -86,7 +79,7 @@ impl From<WireSnapshot> for ReplicaSnapshot {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) enum WireMessage {
     RecoveryQuery {
         term: u64,
@@ -208,7 +201,7 @@ pub(super) enum WireMessage {
     },
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct WireGenesisSeedMeta {
     pub(super) snapshot_index: u64,
     pub(super) snapshot_term: u64,
@@ -216,14 +209,14 @@ pub(super) struct WireGenesisSeedMeta {
     pub(super) byte_len: usize,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct WireFrameBody {
     pub(super) group_binding_ref: String,
     pub(super) service_generation: u64,
     pub(super) from: String,
     pub(super) to: String,
     pub(super) message: WireMessage,
-    pub(super) command_payloads: BTreeMap<String, Vec<u8>>,
+    pub(super) command_payloads: std::collections::BTreeMap<String, Vec<u8>>,
     #[serde(default = "default_none")]
     pub(super) snapshot_byte_len: Option<usize>,
     #[serde(default = "default_true")]

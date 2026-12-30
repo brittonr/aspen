@@ -2,26 +2,17 @@
 //! boundaries.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use std::collections::BTreeSet;
-
-use molten_raft_core::reconfig::ConfigChange;
-use molten_raft_core::reconfig::ConfigLogEntry;
-use molten_raft_core::reconfig::MembershipConfig;
-use molten_raft_core::reconfig::SnapshotConfigBoundary;
-use serde::Deserialize;
-use serde::Serialize;
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct StoredMembershipConfig {
     pub(crate) config_epoch: u64,
     pub(crate) config_ref: String,
-    pub(crate) voters: BTreeSet<String>,
-    pub(crate) witnesses: BTreeSet<String>,
-    pub(crate) learners: BTreeSet<String>,
+    pub(crate) voters: std::collections::BTreeSet<String>,
+    pub(crate) witnesses: std::collections::BTreeSet<String>,
+    pub(crate) learners: std::collections::BTreeSet<String>,
 }
 
-impl From<&MembershipConfig> for StoredMembershipConfig {
-    fn from(cfg: &MembershipConfig) -> Self {
+impl From<&molten_raft_core::reconfig::MembershipConfig> for StoredMembershipConfig {
+    fn from(cfg: &molten_raft_core::reconfig::MembershipConfig) -> Self {
         Self {
             config_epoch: cfg.config_epoch,
             config_ref: cfg.config_ref.clone(),
@@ -32,7 +23,7 @@ impl From<&MembershipConfig> for StoredMembershipConfig {
     }
 }
 
-impl From<StoredMembershipConfig> for MembershipConfig {
+impl From<StoredMembershipConfig> for molten_raft_core::reconfig::MembershipConfig {
     fn from(cfg: StoredMembershipConfig) -> Self {
         Self {
             config_epoch: cfg.config_epoch,
@@ -44,7 +35,7 @@ impl From<StoredMembershipConfig> for MembershipConfig {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum StoredConfigChange {
     AddLearner(String),
     PromoteVoter(String),
@@ -53,19 +44,19 @@ pub(crate) enum StoredConfigChange {
     RemoveMember(String),
 }
 
-impl From<&ConfigChange> for StoredConfigChange {
-    fn from(change: &ConfigChange) -> Self {
+impl From<&molten_raft_core::reconfig::ConfigChange> for StoredConfigChange {
+    fn from(change: &molten_raft_core::reconfig::ConfigChange) -> Self {
         match change {
-            ConfigChange::AddLearner(id) => Self::AddLearner(id.clone()),
-            ConfigChange::PromoteVoter(id) => Self::PromoteVoter(id.clone()),
-            ConfigChange::RemoveVoter(id) => Self::RemoveVoter(id.clone()),
-            ConfigChange::DemoteToLearner(id) => Self::DemoteToLearner(id.clone()),
-            ConfigChange::RemoveMember(id) => Self::RemoveMember(id.clone()),
+            molten_raft_core::reconfig::ConfigChange::AddLearner(id) => Self::AddLearner(id.clone()),
+            molten_raft_core::reconfig::ConfigChange::PromoteVoter(id) => Self::PromoteVoter(id.clone()),
+            molten_raft_core::reconfig::ConfigChange::RemoveVoter(id) => Self::RemoveVoter(id.clone()),
+            molten_raft_core::reconfig::ConfigChange::DemoteToLearner(id) => Self::DemoteToLearner(id.clone()),
+            molten_raft_core::reconfig::ConfigChange::RemoveMember(id) => Self::RemoveMember(id.clone()),
         }
     }
 }
 
-impl From<StoredConfigChange> for ConfigChange {
+impl From<StoredConfigChange> for molten_raft_core::reconfig::ConfigChange {
     fn from(change: StoredConfigChange) -> Self {
         match change {
             StoredConfigChange::AddLearner(id) => Self::AddLearner(id),
@@ -77,7 +68,7 @@ impl From<StoredConfigChange> for ConfigChange {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct StoredConfigLogEntry {
     pub(crate) log_index: u64,
     pub(crate) term: u64,
@@ -85,8 +76,8 @@ pub(crate) struct StoredConfigLogEntry {
     pub(crate) config: StoredMembershipConfig,
 }
 
-impl From<&ConfigLogEntry> for StoredConfigLogEntry {
-    fn from(entry: &ConfigLogEntry) -> Self {
+impl From<&molten_raft_core::reconfig::ConfigLogEntry> for StoredConfigLogEntry {
+    fn from(entry: &molten_raft_core::reconfig::ConfigLogEntry) -> Self {
         Self {
             log_index: entry.log_index,
             term: entry.term,
@@ -96,26 +87,26 @@ impl From<&ConfigLogEntry> for StoredConfigLogEntry {
     }
 }
 
-impl From<StoredConfigLogEntry> for ConfigLogEntry {
+impl From<StoredConfigLogEntry> for molten_raft_core::reconfig::ConfigLogEntry {
     fn from(entry: StoredConfigLogEntry) -> Self {
         Self {
             log_index: entry.log_index,
             term: entry.term,
-            change: ConfigChange::from(entry.change),
-            config: MembershipConfig::from(entry.config),
+            change: molten_raft_core::reconfig::ConfigChange::from(entry.change),
+            config: molten_raft_core::reconfig::MembershipConfig::from(entry.config),
         }
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct StoredSnapshotConfigBoundary {
     pub(crate) last_included_index: u64,
     pub(crate) last_included_term: u64,
     pub(crate) config: StoredMembershipConfig,
 }
 
-impl From<&SnapshotConfigBoundary> for StoredSnapshotConfigBoundary {
-    fn from(boundary: &SnapshotConfigBoundary) -> Self {
+impl From<&molten_raft_core::reconfig::SnapshotConfigBoundary> for StoredSnapshotConfigBoundary {
+    fn from(boundary: &molten_raft_core::reconfig::SnapshotConfigBoundary) -> Self {
         Self {
             last_included_index: boundary.last_included_index,
             last_included_term: boundary.last_included_term,
@@ -124,12 +115,12 @@ impl From<&SnapshotConfigBoundary> for StoredSnapshotConfigBoundary {
     }
 }
 
-impl From<StoredSnapshotConfigBoundary> for SnapshotConfigBoundary {
+impl From<StoredSnapshotConfigBoundary> for molten_raft_core::reconfig::SnapshotConfigBoundary {
     fn from(boundary: StoredSnapshotConfigBoundary) -> Self {
         Self {
             last_included_index: boundary.last_included_index,
             last_included_term: boundary.last_included_term,
-            config: MembershipConfig::from(boundary.config),
+            config: molten_raft_core::reconfig::MembershipConfig::from(boundary.config),
         }
     }
 }

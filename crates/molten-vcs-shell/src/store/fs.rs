@@ -1,63 +1,58 @@
 //! Fail-closed symlink-rejecting filesystem helpers and bounded regular-file reads.
 
-use std::fs;
-use std::fs::File;
 use std::io::Read;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::validate_relative_path;
-
-use super::error::VcsStoreError;
 
 /// Reads a regular, non-symlink file strictly bounded to at most `max_bytes`.
 ///
 /// Fails closed with `SymlinkRejected` if `path` is a symlink or non-regular file, and with
 /// `VcsModelError::PayloadTooLarge` if either `metadata.len()` or the bytes read via
 /// `Read::take(max_bytes + 1)` exceed `max_bytes`.
-pub fn read_regular_file_bounded(path: &Path, max_bytes: u64, kind: &str) -> Result<Vec<u8>, VcsStoreError> {
-    let meta = fs::symlink_metadata(path).map_err(|err| VcsStoreError::Io {
+pub fn read_regular_file_bounded(
+    path: &std::path::Path,
+    max_bytes: u64,
+    kind: &str,
+) -> Result<Vec<u8>, super::error::VcsStoreError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("symlink_metadata {}", path.display()),
         message: err.to_string(),
     })?;
     if meta.file_type().is_symlink() || !meta.file_type().is_file() {
-        return Err(VcsStoreError::SymlinkRejected {
+        return Err(super::error::VcsStoreError::SymlinkRejected {
             path: path.display().to_string(),
         });
     }
-    let max_bytes_usize = usize::try_from(max_bytes).map_err(|err| VcsStoreError::Io {
+    let max_bytes_usize = usize::try_from(max_bytes).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("convert max_bytes for {}", path.display()),
         message: err.to_string(),
     })?;
     let meta_len = match usize::try_from(meta.len()) {
         Ok(len) if len <= max_bytes_usize => len,
         Ok(len) => {
-            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+            return Err(super::error::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
                 kind: kind.to_string(),
                 actual: len,
                 max: max_bytes_usize,
             }));
         }
         Err(_) => {
-            return Err(VcsStoreError::Io {
+            return Err(super::error::VcsStoreError::Io {
                 context: format!("file length exceeds addressable usize {}", path.display()),
                 message: format!("length {} exceeds usize::MAX", meta.len()),
             });
         }
     };
-    let file = File::open(path).map_err(|err| VcsStoreError::Io {
+    let file = std::fs::File::open(path).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("open {}", path.display()),
         message: err.to_string(),
     })?;
     let mut limited = file.take(max_bytes.saturating_add(1));
     let mut bytes = Vec::with_capacity(meta_len);
-    limited.read_to_end(&mut bytes).map_err(|err| VcsStoreError::Io {
+    limited.read_to_end(&mut bytes).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("read {}", path.display()),
         message: err.to_string(),
     })?;
     if bytes.len() > max_bytes_usize {
-        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+        return Err(super::error::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
             kind: kind.to_string(),
             actual: bytes.len(),
             max: max_bytes_usize,
@@ -67,14 +62,14 @@ pub fn read_regular_file_bounded(path: &Path, max_bytes: u64, kind: &str) -> Res
 }
 
 /// Ensures `path` is not a symlink (if it exists).
-pub fn reject_if_symlink(path: &Path) -> Result<(), VcsStoreError> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() => Err(VcsStoreError::SymlinkRejected {
+pub fn reject_if_symlink(path: &std::path::Path) -> Result<(), super::error::VcsStoreError> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err(super::error::VcsStoreError::SymlinkRejected {
             path: path.display().to_string(),
         }),
         Ok(_) => Ok(()),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(VcsStoreError::Io {
+        Err(err) => Err(super::error::VcsStoreError::Io {
             context: format!("symlink_metadata {}", path.display()),
             message: err.to_string(),
         }),
@@ -82,25 +77,25 @@ pub fn reject_if_symlink(path: &Path) -> Result<(), VcsStoreError> {
 }
 
 /// Creates directory `dir` (and parents) while verifying `dir` itself is not a symlink.
-pub fn ensure_dir_no_symlink(dir: &Path) -> Result<(), VcsStoreError> {
-    if let Ok(meta) = fs::symlink_metadata(dir) {
+pub fn ensure_dir_no_symlink(dir: &std::path::Path) -> Result<(), super::error::VcsStoreError> {
+    if let Ok(meta) = std::fs::symlink_metadata(dir) {
         if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-            return Err(VcsStoreError::SymlinkRejected {
+            return Err(super::error::VcsStoreError::SymlinkRejected {
                 path: dir.display().to_string(),
             });
         }
         return Ok(());
     }
-    fs::create_dir_all(dir).map_err(|err| VcsStoreError::Io {
+    std::fs::create_dir_all(dir).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("create_dir_all {}", dir.display()),
         message: err.to_string(),
     })?;
-    let meta = fs::symlink_metadata(dir).map_err(|err| VcsStoreError::Io {
+    let meta = std::fs::symlink_metadata(dir).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("verify dir {}", dir.display()),
         message: err.to_string(),
     })?;
     if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-        return Err(VcsStoreError::SymlinkRejected {
+        return Err(super::error::VcsStoreError::SymlinkRejected {
             path: dir.display().to_string(),
         });
     }
@@ -109,8 +104,11 @@ pub fn ensure_dir_no_symlink(dir: &Path) -> Result<(), VcsStoreError> {
 
 /// Validates `rel_path` and checks every existing path component beneath `base_dir` is NOT a
 /// symlink.
-pub fn resolve_safe_child_path(base_dir: &Path, rel_path: &str) -> Result<PathBuf, VcsStoreError> {
-    validate_relative_path(rel_path)?;
+pub fn resolve_safe_child_path(
+    base_dir: &std::path::Path,
+    rel_path: &str,
+) -> Result<std::path::PathBuf, super::error::VcsStoreError> {
+    molten_vcs_core::validate_relative_path(rel_path)?;
     reject_if_symlink(base_dir)?;
     let mut cursor = base_dir.to_path_buf();
     for segment in rel_path.split('/') {
@@ -122,7 +120,11 @@ pub fn resolve_safe_child_path(base_dir: &Path, rel_path: &str) -> Result<PathBu
 
 /// Safely creates parent directories and writes `bytes` to `base_dir / rel_path`, rejecting
 /// symlinks.
-pub fn write_verified_file(base_dir: &Path, rel_path: &str, bytes: &[u8]) -> Result<PathBuf, VcsStoreError> {
+pub fn write_verified_file(
+    base_dir: &std::path::Path,
+    rel_path: &str,
+    bytes: &[u8],
+) -> Result<std::path::PathBuf, super::error::VcsStoreError> {
     let dest = resolve_safe_child_path(base_dir, rel_path)?;
     if let Some(parent) = dest.parent() {
         let mut cursor = base_dir.to_path_buf();
@@ -134,7 +136,7 @@ pub fn write_verified_file(base_dir: &Path, rel_path: &str, bytes: &[u8]) -> Res
         }
     }
     reject_if_symlink(&dest)?;
-    fs::write(&dest, bytes).map_err(|err| VcsStoreError::Io {
+    std::fs::write(&dest, bytes).map_err(|err| super::error::VcsStoreError::Io {
         context: format!("write materialized file {}", dest.display()),
         message: err.to_string(),
     })?;

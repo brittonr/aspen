@@ -3,11 +3,6 @@
 //! and removed-leader step-down on commit.
 
 use super::*;
-use crate::reconfig::ConfigChange;
-use crate::reconfig::DynamicMembershipState;
-use crate::reconfig::ProposeConfigRequest;
-use crate::reconfig::ReconfigError;
-use crate::transition::has_committed_in_current_term;
 
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
@@ -17,12 +12,12 @@ fn premature_reconfiguration_before_current_term_commit_denies_fail_closed() {
     assert_eq!(leader.log.len(), 1);
     assert!(leader.log[0].is_leader_noop());
     assert_eq!(leader.commit_index, 0);
-    assert!(!has_committed_in_current_term(&leader));
+    assert!(!crate::transition::has_committed_in_current_term(&leader));
 
     // Appending the no-op alone MUST NOT satisfy the current-term commit barrier.
     let err = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("premature-reconfig-req"),
-        change: ConfigChange::AddLearner(NODE_D.into()),
+        change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
         config_ref: test_ref("premature-cfg-2"),
     })
     .expect_err("premature reconfiguration before current-term commit must deny");
@@ -30,17 +25,18 @@ fn premature_reconfiguration_before_current_term_commit_denies_fail_closed() {
 
     // Pure DynamicMembershipState::propose_with_barrier also denies when commit_term < term.
     let mut mem =
-        DynamicMembershipState::new_ha([NODE_A.into(), NODE_B.into(), NODE_C.into()], [], []).expect("ha membership");
+        crate::reconfig::DynamicMembershipState::new_ha([NODE_A.into(), NODE_B.into(), NODE_C.into()], [], [])
+            .expect("ha membership");
     assert_eq!(
-        mem.propose_with_barrier(ProposeConfigRequest {
+        mem.propose_with_barrier(crate::reconfig::ProposeConfigRequest {
             log_index: 2,
             term: 3,
             commit_index: 1,
             commit_term: 2,
-            change: ConfigChange::AddLearner(NODE_D.into()),
+            change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
             next_config_ref: test_ref("cfg-epoch-2"),
         }),
-        Err(ReconfigError::CurrentTermCommitRequired {
+        Err(crate::reconfig::ReconfigError::CurrentTermCommitRequired {
             term: 3,
             commit_index: 1,
         })
@@ -52,12 +48,12 @@ fn premature_reconfiguration_before_current_term_commit_denies_fail_closed() {
 fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invariants() {
     let (leader, followers) = elect_dynamic_uncommitted(&[NODE_A, NODE_B, NODE_C], NODE_A);
     let (leader, followers) = commit_dynamic_noop(leader, followers);
-    assert!(has_committed_in_current_term(&leader));
+    assert!(crate::transition::has_committed_in_current_term(&leader));
 
     // 1. AddLearner(node-d) -> epoch 2 (still 3 voters).
     let add_d = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("req-add-d"),
-        change: ConfigChange::AddLearner(NODE_D.into()),
+        change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
         config_ref: test_ref("cfg-2-add-d"),
     })
     .expect("add learner d");
@@ -65,7 +61,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
     // Overlapping reconfiguration while AddLearner(node-d) is uncommitted MUST deny fail-closed.
     let overlap = apply_replica_event(&add_d.next, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("req-overlap"),
-        change: ConfigChange::AddLearner(NODE_E.into()),
+        change: crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
         config_ref: test_ref("cfg-overlap"),
     })
     .expect_err("overlapping uncommitted config change must deny");
@@ -78,7 +74,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
     // Promoting node-d BEFORE it has caught up MUST deny fail-closed.
     let uncaught_err = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("req-early-promote-d"),
-        change: ConfigChange::PromoteVoter(NODE_D.into()),
+        change: crate::reconfig::ConfigChange::PromoteVoter(NODE_D.into()),
         config_ref: test_ref("cfg-3-promote-d"),
     })
     .expect_err("promoting uncaught-up learner must deny");
@@ -97,7 +93,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
         followers,
         "req-promote-d",
         "cfg-3-promote-d",
-        ConfigChange::PromoteVoter(NODE_D.into()),
+        crate::reconfig::ConfigChange::PromoteVoter(NODE_D.into()),
     );
     assert_eq!(leader.membership.voters.len(), 4);
     assert_eq!(leader.membership.config_epoch, 3);
@@ -109,7 +105,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
         followers,
         "req-add-e",
         "cfg-4-add-e",
-        ConfigChange::AddLearner(NODE_E.into()),
+        crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
     );
     let learner_e = dynamic_node(NODE_E, leader.dynamic_membership.as_ref().expect("dyn").active_config().clone());
     followers.push(learner_e);
@@ -120,7 +116,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
         followers,
         "req-promote-e",
         "cfg-5-promote-e",
-        ConfigChange::PromoteVoter(NODE_E.into()),
+        crate::reconfig::ConfigChange::PromoteVoter(NODE_E.into()),
     );
     assert_eq!(leader.membership.voters.len(), 5);
     assert_eq!(leader.membership.config_epoch, 5);
@@ -132,7 +128,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
         followers,
         "req-remove-e",
         "cfg-6-remove-e",
-        ConfigChange::RemoveVoter(NODE_E.into()),
+        crate::reconfig::ConfigChange::RemoveVoter(NODE_E.into()),
     );
     assert_eq!(leader.membership.voters.len(), 4);
     assert_eq!(leader.membership.config_epoch, 6);
@@ -144,7 +140,7 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
         followers,
         "req-remove-d",
         "cfg-7-remove-d",
-        ConfigChange::RemoveVoter(NODE_D.into()),
+        crate::reconfig::ConfigChange::RemoveVoter(NODE_D.into()),
     );
     assert_eq!(leader.membership.voters.len(), 3);
     assert_eq!(leader.membership.config_epoch, 7);
@@ -163,7 +159,7 @@ fn removed_leader_does_not_count_itself_and_steps_down_on_commit() {
     // Leader node-a proposes removing ITSELF -> C_new = {node-b, node-c, node-d} (quorum = 2).
     let remove_self = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("req-remove-leader-a"),
-        change: ConfigChange::RemoveVoter(NODE_A.into()),
+        change: crate::reconfig::ConfigChange::RemoveVoter(NODE_A.into()),
         config_ref: test_ref("cfg-2-no-a"),
     })
     .expect("propose self removal");

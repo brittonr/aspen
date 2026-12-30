@@ -5,56 +5,22 @@ mod effects;
 mod envelope;
 mod handlers;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
-
-use effects::partition_effects;
-use molten_raft_core::model::ReplicaEvent;
-use molten_raft_core::model::ReplicaLifecycle;
-use molten_raft_core::model::ReplicaRejoin;
-use molten_raft_core::model::ReplicaRole;
-use molten_raft_core::model::ReplicaState;
-use molten_raft_core::transition::apply_replica_event;
-use molten_raft_core::transition::is_cut_off_leader;
-use tokio::sync::mpsc;
-use tokio::sync::oneshot;
-
-use super::RaftNodeConfig;
 use super::RaftStateMachine;
-use super::RuntimeError;
-use super::TermFence;
-use super::backend::DriverCommand;
-use super::backend::PendingProposal;
-use super::backend::PendingRead;
 use super::backend::RaftStorageBackend;
 use super::backend::RaftTransportBackend;
-use super::backend::SharedTelemetry;
-use super::backend::cmd_tx_seed;
-use super::backend::deterministic_election_ticks;
-use super::telemetry::TelemetryInput;
-use super::telemetry::build_telemetry;
-use crate::identity::MoltenRaftIdentity;
-use crate::store::RedbRaftStore;
-use crate::transport::IrohRaftTransport;
-use crate::transport::TransportCounters;
-use crate::wire::RuntimeFrame;
 
-pub(super) struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
-    pub(super) config: RaftNodeConfig,
-    pub(super) local_addr: SocketAddr,
+pub(super) struct RuntimeDriver<S = crate::store::RedbRaftStore, T = crate::transport::IrohRaftTransport> {
+    pub(super) config: super::RaftNodeConfig,
+    pub(super) local_addr: std::net::SocketAddr,
     pub(super) tick_ms: u64,
     pub(super) command_schema_ref: String,
-    pub(super) identity: MoltenRaftIdentity,
-    pub(super) replica: ReplicaState,
+    pub(super) identity: crate::identity::MoltenRaftIdentity,
+    pub(super) replica: molten_raft_core::model::ReplicaState,
     pub(super) store: S,
     pub(super) transport: T,
-    pub(super) counters: Arc<TransportCounters>,
-    pub(super) state_machine: Arc<dyn RaftStateMachine>,
-    pub(super) payloads: BTreeMap<String, Vec<u8>>,
+    pub(super) counters: std::sync::Arc<crate::transport::TransportCounters>,
+    pub(super) state_machine: std::sync::Arc<dyn RaftStateMachine>,
+    pub(super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     /// Transient snapshot bytes held only during an in-flight snapshot create/install step
     /// and cleared immediately afterward so cold snapshot blobs never remain pinned in RAM.
     pub(super) pending_snapshot_bytes: Option<Vec<u8>>,
@@ -62,8 +28,8 @@ pub(super) struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
     pub(super) seeded: bool,
     pub(super) is_bootstrap_seed: bool,
     pub(super) needs_genesis_snapshot: bool,
-    pub(super) peers_known_seeded: BTreeSet<String>,
-    pub(super) term_fence: Option<TermFence>,
+    pub(super) peers_known_seeded: std::collections::BTreeSet<String>,
+    pub(super) term_fence: Option<super::TermFence>,
     pub(super) highest_fencing_token: u64,
     pub(super) applied_commits: u64,
     /// Last log index durably and successfully applied to `state_machine` (never advances on
@@ -82,39 +48,39 @@ pub(super) struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
     pub(super) heartbeat_ticks_elapsed: u64,
     pub(super) non_preferred_leader_ticks: u64,
     pub(super) transfer_cooldown_ticks: u64,
-    pub(super) pending_proposals: BTreeMap<String, PendingProposal>,
-    pub(super) pending_reads: BTreeMap<String, PendingRead>,
+    pub(super) pending_proposals: std::collections::BTreeMap<String, super::backend::PendingProposal>,
+    pub(super) pending_reads: std::collections::BTreeMap<String, super::backend::PendingRead>,
     pub(super) dropped_replies: u64,
-    pub(super) telemetry: Arc<SharedTelemetry>,
-    pub(super) isolated: Arc<AtomicBool>,
-    pub(super) shutdown: Arc<AtomicBool>,
+    pub(super) telemetry: std::sync::Arc<super::backend::SharedTelemetry>,
+    pub(super) isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(super) shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-pub(super) fn send_reply_counted<V>(reply: oneshot::Sender<V>, value: V, dropped_replies: &mut u64) {
+pub(super) fn send_reply_counted<V>(reply: tokio::sync::oneshot::Sender<V>, value: V, dropped_replies: &mut u64) {
     if reply.send(value).is_err() {
         *dropped_replies = dropped_replies.saturating_add(1);
     }
 }
 
-impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
+impl RuntimeDriver<crate::store::RedbRaftStore, crate::transport::IrohRaftTransport> {
     pub(super) async fn run(
         mut self,
-        mut ingress_rx: mpsc::Receiver<RuntimeFrame>,
-        mut cmd_rx: mpsc::Receiver<DriverCommand>,
+        mut ingress_rx: tokio::sync::mpsc::Receiver<crate::wire::RuntimeFrame>,
+        mut cmd_rx: tokio::sync::mpsc::Receiver<super::backend::DriverCommand>,
     ) {
         let mut ticker = tokio::time::interval(self.config.tick);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         // If starting in rebuilding mode, kick off initial recovery query immediately.
-        if matches!(self.replica.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        if matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Rebuilding(_)) {
             let timer_ref = self.replica.active_election_timer_ref.clone();
-            self.step(ReplicaEvent::ElectionTimeout { timer_ref });
+            self.step(molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
         }
         self.publish_telemetry();
 
-        let mut shutdown_ack: Option<oneshot::Sender<()>> = None;
+        let mut shutdown_ack: Option<tokio::sync::oneshot::Sender<()>> = None;
         loop {
-            if self.shutdown.load(Ordering::Acquire) {
+            if self.shutdown.load(std::sync::atomic::Ordering::Acquire) {
                 break;
             }
             tokio::select! {
@@ -129,17 +95,17 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
                 }
                 maybe_cmd = cmd_rx.recv() => {
                     match maybe_cmd {
-                        Some(DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
+                        Some(super::backend::DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
                             self.on_propose(expected_fence, request_ref, payload, reply);
                         }
-                        Some(DriverCommand::ReadIndex { request_ref, mode, reply }) => {
+                        Some(super::backend::DriverCommand::ReadIndex { request_ref, mode, reply }) => {
                             self.on_read_index(request_ref, mode, reply);
                         }
-                        Some(DriverCommand::TransferLeadership { target_id, reply }) => {
+                        Some(super::backend::DriverCommand::TransferLeadership { target_id, reply }) => {
                             let res = self.on_transfer_request(target_id);
                             self.send_reply(reply, res);
                         }
-                        Some(DriverCommand::Shutdown { ack }) => {
+                        Some(super::backend::DriverCommand::Shutdown { ack }) => {
                             shutdown_ack = Some(ack);
                             break;
                         }
@@ -149,9 +115,9 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
             }
             self.publish_telemetry();
         }
-        self.replica.lifecycle = ReplicaLifecycle::Stopped;
+        self.replica.lifecycle = molten_raft_core::model::ReplicaLifecycle::Stopped;
         self.publish_telemetry();
-        self.fail_all_pending(RuntimeError::ShuttingDown);
+        self.fail_all_pending(super::RuntimeError::ShuttingDown);
         self.transport.close().await;
         // Release Redb's exclusive database lock before acknowledging shutdown so
         // immediate restarts or store inspections never race `drop(self.store)`.
@@ -163,12 +129,12 @@ impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
 }
 
 impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
-    pub(super) fn halted_error(&self) -> Option<RuntimeError> {
+    pub(super) fn halted_error(&self) -> Option<super::RuntimeError> {
         if let Some(ref reason) = self.storage_halted {
-            return Some(RuntimeError::Storage(format!("raft storage halted: {reason}")));
+            return Some(super::RuntimeError::Storage(format!("raft storage halted: {reason}")));
         }
         if let Some(ref reason) = self.apply_halted {
-            return Some(RuntimeError::Apply(format!("raft apply halted: {reason}")));
+            return Some(super::RuntimeError::Apply(format!("raft apply halted: {reason}")));
         }
         None
     }
@@ -177,26 +143,26 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         self.storage_halted.is_some() || self.apply_halted.is_some()
     }
 
-    pub(super) fn halt_on_storage_error(&mut self, err: &RuntimeError) {
+    pub(super) fn halt_on_storage_error(&mut self, err: &super::RuntimeError) {
         let msg = err.to_string();
         self.storage_halted = Some(msg.clone());
         self.last_error = Some(msg);
         self.fail_all_pending(err.clone());
     }
 
-    pub(super) fn halt_on_apply_error(&mut self, msg: String) -> RuntimeError {
-        let err = RuntimeError::Apply(msg.clone());
+    pub(super) fn halt_on_apply_error(&mut self, msg: String) -> super::RuntimeError {
+        let err = super::RuntimeError::Apply(msg.clone());
         self.apply_halted = Some(msg.clone());
         self.last_error = Some(msg);
         err
     }
 
-    pub(super) fn step(&mut self, event: ReplicaEvent) {
+    pub(super) fn step(&mut self, event: molten_raft_core::model::ReplicaEvent) {
         if self.is_halted() {
             return;
         }
         let prev_role = self.replica.role;
-        match apply_replica_event(&self.replica, event, &self.identity) {
+        match molten_raft_core::transition::apply_replica_event(&self.replica, event, &self.identity) {
             Ok(transition) => {
                 // Raft §5.2/§5.4 persistence-before-send invariant:
                 // Execute EVERY durability effect (`PersistHardState`, `PersistRebuildMarker`,
@@ -204,7 +170,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 // BEFORE committing `self.replica = transition.next` and BEFORE executing any
                 // `ReplicaEffect::Send` network frame. Any storage error aborts the step
                 // immediately and fences this replica (`storage_halted`).
-                let (persistence_effects, post_persist_effects) = partition_effects(transition.effects);
+                let (persistence_effects, post_persist_effects) = effects::partition_effects(transition.effects);
                 if let Err(err) = self.execute_persistence_batch(&transition.next, persistence_effects) {
                     self.halt_on_storage_error(&err);
                     return;
@@ -225,7 +191,9 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                         return;
                     }
                 }
-                if prev_role == ReplicaRole::Leader && self.replica.role != ReplicaRole::Leader {
+                if prev_role == molten_raft_core::model::ReplicaRole::Leader
+                    && self.replica.role != molten_raft_core::model::ReplicaRole::Leader
+                {
                     self.peers_known_seeded.clear();
                     self.fail_pending_leadership_lost();
                 }
@@ -240,10 +208,10 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
     }
 
     pub(super) fn leader_ready(&self) -> bool {
-        self.replica.role == ReplicaRole::Leader
+        self.replica.role == molten_raft_core::model::ReplicaRole::Leader
             && self.seeded
             && !self.needs_genesis_snapshot
-            && !is_cut_off_leader(&self.replica)
+            && !molten_raft_core::transition::is_cut_off_leader(&self.replica)
             && self.replica.quorum_confirmed_term == Some(self.replica.current_term)
             && self.term_fence.as_ref().is_some_and(|f| f.term == self.replica.current_term)
     }
@@ -253,13 +221,13 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
             .replica
             .election_timer_sequence
             .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(cmd_tx_seed(self.local_addr));
+            .wrapping_add(super::backend::cmd_tx_seed(self.local_addr));
         let is_deprioritized = self.config.preferred_leader.as_deref().is_some_and(|pref| pref != self.replica.node_id);
         self.election_timeout_ticks =
-            deterministic_election_ticks(&self.replica.membership.voters, salt, is_deprioritized);
+            super::backend::deterministic_election_ticks(&self.replica.membership.voters, salt, is_deprioritized);
     }
 
-    pub(super) fn send_reply<V>(&mut self, reply: oneshot::Sender<V>, value: V) {
+    pub(super) fn send_reply<V>(&mut self, reply: tokio::sync::oneshot::Sender<V>, value: V) {
         send_reply_counted(reply, value, &mut self.dropped_replies);
     }
 
@@ -268,7 +236,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         for (_, pending) in drained {
             self.send_reply(
                 pending.reply,
-                Err(RuntimeError::LeadershipLost {
+                Err(super::RuntimeError::LeadershipLost {
                     term: pending.term,
                     log_index: pending.log_index,
                 }),
@@ -278,7 +246,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         for (_, pending) in drained_reads {
             self.send_reply(
                 pending.reply,
-                Err(RuntimeError::LeadershipLost {
+                Err(super::RuntimeError::LeadershipLost {
                     term: pending.term,
                     log_index: self.verified_last_applied,
                 }),
@@ -286,7 +254,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         }
     }
 
-    pub(super) fn fail_all_pending(&mut self, err: RuntimeError) {
+    pub(super) fn fail_all_pending(&mut self, err: super::RuntimeError) {
         let drained = std::mem::take(&mut self.pending_proposals);
         for (_, pending) in drained {
             self.send_reply(pending.reply, Err(err.clone()));
@@ -298,7 +266,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
     }
 
     pub(super) fn publish_telemetry(&self) {
-        let next = build_telemetry(&TelemetryInput {
+        let next = super::telemetry::build_telemetry(&super::telemetry::TelemetryInput {
             replica: &self.replica,
             local_addr: self.local_addr,
             preferred_leader: self.config.preferred_leader.as_deref(),

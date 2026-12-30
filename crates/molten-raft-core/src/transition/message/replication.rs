@@ -62,7 +62,7 @@ pub(super) fn handle_append_entries(
         retained_before,
     })?;
     let merged = suffix::merge_entries(&mut transition.next, input.prev_log_index, input.entries, first_change)?;
-    dynamic::on_follower_log_merged(transition, merged.truncate_from, &merged.appended)?;
+    dynamic::sync::on_follower_log_merged(transition, merged.truncate_from, &merged.appended)?;
     push_log_effects(transition, merged.truncate_from, merged.appended);
     apply_leader_commit(transition, input.leader_commit.min(merged.acknowledged_index));
     push_append_response(transition, &input.from, true, input.prev_log_index, merged.acknowledged_index)?;
@@ -118,7 +118,7 @@ fn handle_learner_append_response(
             transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);
         }
     }
-    dynamic::sync_state_from_dynamic(&mut transition.next);
+    dynamic::sync::sync_state_from_dynamic(&mut transition.next);
     Ok(())
 }
 
@@ -228,7 +228,7 @@ fn apply_leader_commit(transition: &mut MessagePlan<'_>, leader_commit: u64) {
     if !entries.is_empty() && transition.next.member_role.applies_state_machine() {
         transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
     }
-    dynamic::on_commit_advanced(transition);
+    dynamic::sync::on_commit_advanced(transition);
 }
 
 /// Commit through the highest quorum-replicated current-term index, at most as many entries as the
@@ -274,7 +274,7 @@ fn advance_leader_commit(transition: &mut MessagePlan<'_>) {
             committed_index: Some(entry.index),
         }
     }));
-    dynamic::on_commit_advanced(transition);
+    dynamic::sync::on_commit_advanced(transition);
 }
 
 // r[impl molten.project.release_overflow_checks]

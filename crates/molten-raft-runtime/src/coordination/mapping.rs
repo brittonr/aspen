@@ -2,210 +2,249 @@
 //! `molten-coordination-core::replicated` domain types.
 // r[impl molten.coordination.replicated_raft_backend]
 
-use molten_coordination_core::replicated::RaftFenceToken;
-use molten_coordination_core::replicated::ReplicatedCoordinationCommand;
-use molten_coordination_core::replicated::ReplicatedCoordinationError;
-use molten_coordination_core::replicated::ReplicatedCoordinationOutcome;
-
-use super::outcomes::CoordinationDenial;
-use super::outcomes::CoordinationOutcome;
-use super::types::CoordinationCommand;
-use super::types::WireFenceToken;
-
-pub(super) fn map_to_core_command(cmd: CoordinationCommand) -> ReplicatedCoordinationCommand {
+pub(super) fn map_to_core_command(
+    cmd: super::types::CoordinationCommand,
+) -> molten_coordination_core::replicated::ReplicatedCoordinationCommand {
     match cmd {
-        CoordinationCommand::AcquireLock {
+        super::types::CoordinationCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
             now_tick,
-        } => ReplicatedCoordinationCommand::AcquireLock {
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireLock {
             key,
             owner,
             lease_ticks,
             now_tick,
         },
-        CoordinationCommand::RenewLock {
+        super::types::CoordinationCommand::RenewLock {
             key,
             owner,
             fence,
             lease_ticks,
             now_tick,
-        } => ReplicatedCoordinationCommand::RenewLock {
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLock {
             key,
             owner,
-            fence: RaftFenceToken::from(fence),
+            fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             lease_ticks,
             now_tick,
         },
-        CoordinationCommand::ReleaseLock { key, owner, fence } => ReplicatedCoordinationCommand::ReleaseLock {
-            key,
-            owner,
-            fence: RaftFenceToken::from(fence),
-        },
-        CoordinationCommand::CreateSemaphore { key, capacity } => {
-            ReplicatedCoordinationCommand::CreateSemaphore { key, capacity }
-        }
-        CoordinationCommand::AcquireSemaphore {
-            key,
-            holder,
-            permits,
-            lease_ticks,
-            now_tick,
-        } => ReplicatedCoordinationCommand::AcquireSemaphore {
-            key,
-            holder,
-            permits,
-            lease_ticks,
-            now_tick,
-        },
-        CoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
-            ReplicatedCoordinationCommand::ReleaseSemaphore {
+        super::types::CoordinationCommand::ReleaseLock { key, owner, fence } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseLock {
                 key,
-                holder,
-                fence: RaftFenceToken::from(fence),
+                owner,
+                fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             }
         }
-        CoordinationCommand::CounterAdd {
+        super::types::CoordinationCommand::CreateSemaphore { key, capacity } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::CreateSemaphore { key, capacity }
+        }
+        super::types::CoordinationCommand::AcquireSemaphore {
+            key,
+            holder,
+            permits,
+            lease_ticks,
+            now_tick,
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::AcquireSemaphore {
+            key,
+            holder,
+            permits,
+            lease_ticks,
+            now_tick,
+        },
+        super::types::CoordinationCommand::ReleaseSemaphore { key, holder, fence } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ReleaseSemaphore {
+                key,
+                holder,
+                fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
+            }
+        }
+        super::types::CoordinationCommand::CounterAdd {
             key,
             delta,
             fence_resource,
-        } => ReplicatedCoordinationCommand::CounterAdd {
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::CounterAdd {
             key,
             delta,
-            fence_resource: fence_resource.map(|(res, tok)| (res, RaftFenceToken::from(tok))),
+            fence_resource: fence_resource
+                .map(|(res, tok)| (res, molten_coordination_core::replicated::RaftFenceToken::from(tok))),
         },
-        CoordinationCommand::CounterCompareAndSwap { key, expected, next } => {
-            ReplicatedCoordinationCommand::CounterCompareAndSwap { key, expected, next }
-        }
-        CoordinationCommand::CampaignLeader {
-            group,
-            candidate,
-            lease_ticks,
-            now_tick,
-        } => ReplicatedCoordinationCommand::CampaignLeader {
-            group,
-            candidate,
-            lease_ticks,
-            now_tick,
-        },
-        CoordinationCommand::RenewLeader {
-            group,
-            leader,
-            fence,
-            lease_ticks,
-            now_tick,
-        } => ReplicatedCoordinationCommand::RenewLeader {
-            group,
-            leader,
-            fence: RaftFenceToken::from(fence),
-            lease_ticks,
-            now_tick,
-        },
-        CoordinationCommand::StepDownLeader { group, leader, fence } => ReplicatedCoordinationCommand::StepDownLeader {
-            group,
-            leader,
-            fence: RaftFenceToken::from(fence),
-        },
-        CoordinationCommand::ExpireTick { now_tick } => ReplicatedCoordinationCommand::ExpireTick { now_tick },
-        _ => ReplicatedCoordinationCommand::ExpireTick { now_tick: 0 },
-    }
-}
-
-pub(super) fn map_core_outcome(outcome: ReplicatedCoordinationOutcome) -> CoordinationOutcome {
-    match outcome {
-        ReplicatedCoordinationOutcome::LockGranted {
-            key,
-            owner,
-            fence,
-            lease_expires_tick,
-        } => CoordinationOutcome::LockGranted {
-            key,
-            owner,
-            fence: WireFenceToken::from(fence),
-            lease_expires_tick,
-        },
-        ReplicatedCoordinationOutcome::LockReleased { key, owner, fence } => CoordinationOutcome::LockReleased {
-            key,
-            owner,
-            fence: WireFenceToken::from(fence),
-        },
-        ReplicatedCoordinationOutcome::TickExpired(summary) => CoordinationOutcome::TickExpired {
-            now_tick: summary.now_tick,
-            total_expired: summary.total_expired(),
-        },
-        ReplicatedCoordinationOutcome::SemaphoreConfigured { key, capacity } => {
-            CoordinationOutcome::SemaphoreConfigured { key, capacity }
-        }
-        ReplicatedCoordinationOutcome::SemaphoreGranted {
-            key,
-            holder,
-            permits,
-            fence,
-            lease_expires_tick,
-        } => CoordinationOutcome::SemaphoreGranted {
-            key,
-            holder,
-            permits,
-            fence: WireFenceToken::from(fence),
-            lease_expires_tick,
-        },
-        ReplicatedCoordinationOutcome::SemaphoreReleased { key, holder, fence } => {
-            CoordinationOutcome::SemaphoreReleased {
+        super::types::CoordinationCommand::CounterCompareAndSwap { key, expected, next } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::CounterCompareAndSwap {
                 key,
-                holder,
-                fence: WireFenceToken::from(fence),
+                expected,
+                next,
             }
         }
-        ReplicatedCoordinationOutcome::CounterUpdated { key, value } => {
-            CoordinationOutcome::CounterUpdated { key, value }
-        }
-        ReplicatedCoordinationOutcome::LeaderElected {
+        super::types::CoordinationCommand::CampaignLeader {
+            group,
+            candidate,
+            lease_ticks,
+            now_tick,
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::CampaignLeader {
+            group,
+            candidate,
+            lease_ticks,
+            now_tick,
+        },
+        super::types::CoordinationCommand::RenewLeader {
             group,
             leader,
             fence,
-            lease_expires_tick,
-        } => CoordinationOutcome::LeaderElected {
+            lease_ticks,
+            now_tick,
+        } => molten_coordination_core::replicated::ReplicatedCoordinationCommand::RenewLeader {
             group,
             leader,
-            fence: WireFenceToken::from(fence),
-            lease_expires_tick,
+            fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
+            lease_ticks,
+            now_tick,
         },
-        ReplicatedCoordinationOutcome::LeaderSteppedDown { group, leader, fence } => {
-            CoordinationOutcome::LeaderSteppedDown {
+        super::types::CoordinationCommand::StepDownLeader { group, leader, fence } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::StepDownLeader {
                 group,
                 leader,
-                fence: WireFenceToken::from(fence),
+                fence: molten_coordination_core::replicated::RaftFenceToken::from(fence),
             }
         }
+        super::types::CoordinationCommand::ExpireTick { now_tick } => {
+            molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick }
+        }
+        _ => molten_coordination_core::replicated::ReplicatedCoordinationCommand::ExpireTick { now_tick: 0 },
     }
 }
 
-pub(super) fn map_core_error(err: ReplicatedCoordinationError) -> CoordinationDenial {
+fn to_wire_fence(fence: molten_coordination_core::replicated::RaftFenceToken) -> super::types::WireFenceToken {
+    super::types::WireFenceToken::from(fence)
+}
+
+fn lock_granted_outcome(
+    key: String,
+    owner: String,
+    fence: molten_coordination_core::replicated::RaftFenceToken,
+    lease_expires_tick: u64,
+) -> super::outcomes::CoordinationOutcome {
+    super::outcomes::CoordinationOutcome::LockGranted {
+        key,
+        owner,
+        fence: to_wire_fence(fence),
+        lease_expires_tick,
+    }
+}
+
+fn leader_elected_outcome(
+    group: String,
+    leader: String,
+    fence: molten_coordination_core::replicated::RaftFenceToken,
+    lease_expires_tick: u64,
+) -> super::outcomes::CoordinationOutcome {
+    super::outcomes::CoordinationOutcome::LeaderElected {
+        group,
+        leader,
+        fence: to_wire_fence(fence),
+        lease_expires_tick,
+    }
+}
+
+pub(super) fn map_core_outcome(
+    outcome: molten_coordination_core::replicated::ReplicatedCoordinationOutcome,
+) -> super::outcomes::CoordinationOutcome {
+    match outcome {
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LockGranted {
+            key,
+            owner,
+            fence,
+            lease_expires_tick,
+        } => lock_granted_outcome(key, owner, fence, lease_expires_tick),
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LockReleased { key, owner, fence } => {
+            super::outcomes::CoordinationOutcome::LockReleased {
+                key,
+                owner,
+                fence: to_wire_fence(fence),
+            }
+        }
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::TickExpired(summary) => {
+            super::outcomes::CoordinationOutcome::TickExpired {
+                now_tick: summary.now_tick,
+                total_expired: summary.total_expired(),
+            }
+        }
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreConfigured { key, capacity } => {
+            super::outcomes::CoordinationOutcome::SemaphoreConfigured { key, capacity }
+        }
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreGranted {
+            key,
+            holder,
+            permits,
+            fence,
+            lease_expires_tick,
+        } => super::outcomes::CoordinationOutcome::SemaphoreGranted {
+            key,
+            holder,
+            permits,
+            fence: to_wire_fence(fence),
+            lease_expires_tick,
+        },
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::SemaphoreReleased {
+            key,
+            holder,
+            fence,
+        } => super::outcomes::CoordinationOutcome::SemaphoreReleased {
+            key,
+            holder,
+            fence: to_wire_fence(fence),
+        },
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::CounterUpdated { key, value } => {
+            super::outcomes::CoordinationOutcome::CounterUpdated { key, value }
+        }
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LeaderElected {
+            group,
+            leader,
+            fence,
+            lease_expires_tick,
+        } => leader_elected_outcome(group, leader, fence, lease_expires_tick),
+        molten_coordination_core::replicated::ReplicatedCoordinationOutcome::LeaderSteppedDown {
+            group,
+            leader,
+            fence,
+        } => super::outcomes::CoordinationOutcome::LeaderSteppedDown {
+            group,
+            leader,
+            fence: to_wire_fence(fence),
+        },
+    }
+}
+
+pub(super) fn map_core_error(
+    err: molten_coordination_core::replicated::ReplicatedCoordinationError,
+) -> super::outcomes::CoordinationDenial {
     match err {
-        ReplicatedCoordinationError::LockHeldByOther {
+        molten_coordination_core::replicated::ReplicatedCoordinationError::LockHeldByOther {
             key,
             holder,
             lease_expires_tick,
-        } => CoordinationDenial::LockHeld {
+        } => super::outcomes::CoordinationDenial::LockHeld {
             key,
             holder,
             expires_tick: lease_expires_tick,
         },
-        ReplicatedCoordinationError::StaleFenceToken {
+        molten_coordination_core::replicated::ReplicatedCoordinationError::StaleFenceToken {
             resource,
             expected,
             presented,
-        } => CoordinationDenial::StaleFenceToken {
+        } => super::outcomes::CoordinationDenial::StaleFenceToken {
             resource,
-            presented: WireFenceToken::from(presented),
-            highest_known: WireFenceToken::from(expected),
+            presented: super::types::WireFenceToken::from(presented),
+            highest_known: super::types::WireFenceToken::from(expected),
         },
-        ReplicatedCoordinationError::OwnerMismatch { expected, presented } => CoordinationDenial::OwnerMismatch {
-            resource: "coordination".to_owned(),
-            expected,
-            presented,
-        },
-        other => CoordinationDenial::Rejected(other.to_string()),
+        molten_coordination_core::replicated::ReplicatedCoordinationError::OwnerMismatch { expected, presented } => {
+            super::outcomes::CoordinationDenial::OwnerMismatch {
+                resource: "coordination".to_owned(),
+                expected,
+                presented,
+            }
+        }
+        other => super::outcomes::CoordinationDenial::Rejected(other.to_string()),
     }
 }

@@ -3,39 +3,11 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::identity::ElectionTimer;
 use molten_raft_core::identity::ReplicaIdentity as _;
-use molten_raft_core::model::MemberRole;
-use molten_raft_core::model::Message;
-use molten_raft_core::model::ReplicaEffect;
-use molten_raft_core::model::ReplicaRejoin;
-use molten_raft_core::model::ReplicaSnapshot;
-use molten_raft_core::model::ReplicaState;
-use molten_raft_core::model::ReplicatedEntry;
-use molten_raft_core::multiraft::MultiRaftRoutingKey;
-use molten_raft_core::reconfig::ConfigLogEntry;
-use molten_raft_core::reconfig::DynamicMembershipState;
-use molten_raft_core::reconfig::MembershipConfig;
-use molten_raft_core::reconfig::SnapshotConfigBoundary;
-use molten_raft_core::transition::begin_rebuild;
-use molten_raft_core::transition::validate_recovered_replica_state;
-
-use super::types::MultiRaftRuntimeError;
-use super::types::ScopedWireFrame;
-use crate::identity::MoltenRaftIdentity;
-use crate::identity::labeled_ref;
-use crate::node::RuntimeError;
-use crate::store::GroupNamespaceStore;
-use crate::store::GroupStepBatch;
-use crate::store::LoadedGroupState;
-use crate::store::PersistedHardState;
-use crate::store::PersistedRebuildCause;
 
 pub(super) struct GroupStorageContext {
-    pub(super) store: GroupNamespaceStore,
-    pub(super) payloads: BTreeMap<String, Vec<u8>>,
+    pub(super) store: crate::store::GroupNamespaceStore,
+    pub(super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) snapshot_bytes: Option<Vec<u8>>,
     pub(super) command_schema_ref: String,
 }
@@ -44,25 +16,25 @@ pub(super) struct GroupStorageContext {
 /// namespace before any outbound network frames are emitted.
 pub(super) fn persist_step_effects(
     ctx: &mut GroupStorageContext,
-    next_state: &ReplicaState,
-    effects: &[ReplicaEffect],
+    next_state: &molten_raft_core::model::ReplicaState,
+    effects: &[molten_raft_core::model::ReplicaEffect],
     transient_snapshot_bytes: Option<&[u8]>,
-) -> Result<(), MultiRaftRuntimeError> {
+) -> Result<(), super::types::MultiRaftRuntimeError> {
     let total_entries: usize = effects
         .iter()
         .map(|effect| match effect {
-            ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
+            molten_raft_core::model::ReplicaEffect::PersistEntries { entries: batch, .. } => batch.len(),
             _ => 0,
         })
         .sum();
     let mut truncate_from: Option<u64> = None;
-    let mut entries: Vec<ReplicatedEntry> = Vec::with_capacity(total_entries);
-    let mut snapshot_effect: Option<(ReplicaSnapshot, bool)> = None;
+    let mut entries: Vec<molten_raft_core::model::ReplicatedEntry> = Vec::with_capacity(total_entries);
+    let mut snapshot_effect: Option<(molten_raft_core::model::ReplicaSnapshot, bool)> = None;
     let mut needs_hard_state = false;
 
     for effect in effects {
         match effect {
-            ReplicaEffect::PersistEntries {
+            molten_raft_core::model::ReplicaEffect::PersistEntries {
                 truncate_from: tf,
                 entries: batch,
             } => {
@@ -71,16 +43,16 @@ pub(super) fn persist_step_effects(
                 }
                 entries.extend(batch.iter().cloned());
             }
-            ReplicaEffect::PersistSnapshot {
+            molten_raft_core::model::ReplicaEffect::PersistSnapshot {
                 snapshot,
                 is_suffix_retained,
             } => {
                 snapshot_effect = Some((snapshot.clone(), *is_suffix_retained));
                 needs_hard_state = true;
             }
-            ReplicaEffect::PersistHardState { .. }
-            | ReplicaEffect::PersistRebuildMarker { .. }
-            | ReplicaEffect::PersistCommit { .. } => {
+            molten_raft_core::model::ReplicaEffect::PersistHardState { .. }
+            | molten_raft_core::model::ReplicaEffect::PersistRebuildMarker { .. }
+            | molten_raft_core::model::ReplicaEffect::PersistCommit { .. } => {
                 needs_hard_state = true;
             }
             _ => {}
@@ -91,7 +63,7 @@ pub(super) fn persist_step_effects(
         return Ok(());
     }
 
-    let mut config_entries: Vec<ConfigLogEntry> = Vec::with_capacity(entries.len());
+    let mut config_entries: Vec<molten_raft_core::reconfig::ConfigLogEntry> = Vec::with_capacity(entries.len());
     if let Some(dynamic) = next_state.dynamic_membership.as_ref() {
         for entry in &entries {
             if let Some(cfg_entry) = dynamic.config_log().get(&entry.index) {
@@ -105,7 +77,7 @@ pub(super) fn persist_step_effects(
     let snapshot_tuple = match &snapshot_effect {
         Some((snap, retain_suffix)) => {
             let bytes = snap_bytes_opt.ok_or_else(|| {
-                RuntimeError::Storage(format!(
+                crate::node::RuntimeError::Storage(format!(
                     "missing snapshot bytes for group {} at index {}",
                     ctx.store.table_namespace(),
                     snap.last_included_index
@@ -117,7 +89,7 @@ pub(super) fn persist_step_effects(
     };
 
     let hard_state = needs_hard_state.then(|| build_hard_state(next_state));
-    let batch = GroupStepBatch {
+    let batch = crate::store::GroupStepBatch {
         truncate_from,
         entries: &entries,
         payloads: &ctx.payloads,
@@ -134,26 +106,27 @@ pub(super) fn persist_step_effects(
     Ok(())
 }
 
-/// Package all `ReplicaEffect::Send` envelopes from a step into [`ScopedWireFrame`]s carrying
-/// `(group_id, profile_id, generation)`, command payloads, and dynamic config metadata.
+/// Package all `ReplicaEffect::Send` envelopes from a step into [`super::types::ScopedWireFrame`]s
+/// carrying `(group_id, profile_id, generation)`, command payloads, and dynamic config metadata.
 pub(super) fn collect_outbound_frames(
-    routing_key: MultiRaftRoutingKey,
+    routing_key: molten_raft_core::multiraft::MultiRaftRoutingKey,
     ctx: &GroupStorageContext,
-    next_state: &ReplicaState,
-    effects: &[ReplicaEffect],
-) -> Vec<ScopedWireFrame> {
+    next_state: &molten_raft_core::model::ReplicaState,
+    effects: &[molten_raft_core::model::ReplicaEffect],
+) -> Vec<super::types::ScopedWireFrame> {
     let mut frames = Vec::with_capacity(effects.len());
     for effect in effects {
-        let ReplicaEffect::Send { envelope } = effect else {
+        let molten_raft_core::model::ReplicaEffect::Send { envelope } = effect else {
             continue;
         };
-        let mut command_payloads = BTreeMap::new();
+        let mut command_payloads = std::collections::BTreeMap::new();
         let mut config_entries = Vec::new();
         let mut snapshot_config = None;
         let mut snapshot_bytes = None;
 
         match &envelope.message {
-            Message::AppendEntries { entries, .. } | Message::RecoveryReport { entries, .. } => {
+            molten_raft_core::model::Message::AppendEntries { entries, .. }
+            | molten_raft_core::model::Message::RecoveryReport { entries, .. } => {
                 for entry in entries {
                     if let Some(bytes) = ctx.payloads.get(&entry.command_ref) {
                         command_payloads.insert(entry.command_ref.clone(), bytes.clone());
@@ -165,7 +138,7 @@ pub(super) fn collect_outbound_frames(
                     }
                 }
             }
-            Message::InstallSnapshot { .. } => {
+            molten_raft_core::model::Message::InstallSnapshot { .. } => {
                 if let Some(dynamic) = next_state.dynamic_membership.as_ref() {
                     snapshot_config = Some(dynamic.snapshot_boundary().clone());
                 }
@@ -174,7 +147,7 @@ pub(super) fn collect_outbound_frames(
             _ => {}
         }
 
-        frames.push(ScopedWireFrame {
+        frames.push(super::types::ScopedWireFrame {
             routing_key,
             envelope: envelope.clone(),
             command_payloads,
@@ -187,22 +160,23 @@ pub(super) fn collect_outbound_frames(
 }
 
 pub(super) struct RecoveredGroupRuntime {
-    pub(super) replica: ReplicaState,
-    pub(super) payloads: BTreeMap<String, Vec<u8>>,
+    pub(super) replica: molten_raft_core::model::ReplicaState,
+    pub(super) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(super) snapshot_bytes: Option<Vec<u8>>,
 }
 
-/// Recover a registered group's [`ReplicaState`] from its isolated Redb namespace,
-/// reconstructing `DynamicMembershipState` deterministically from `SnapshotConfigBoundary`
-/// plus every retained suffix [`ConfigLogEntry`].
+/// Recover a registered group's [`molten_raft_core::model::ReplicaState`] from its isolated Redb
+/// namespace, reconstructing `DynamicMembershipState` deterministically from
+/// `SnapshotConfigBoundary` plus every retained suffix
+/// [`molten_raft_core::reconfig::ConfigLogEntry`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 pub(super) fn apply_loaded_group_state(
-    mut replica: ReplicaState,
-    loaded: LoadedGroupState,
-    initial_config: Option<&MembershipConfig>,
+    mut replica: molten_raft_core::model::ReplicaState,
+    loaded: crate::store::LoadedGroupState,
+    initial_config: Option<&molten_raft_core::reconfig::MembershipConfig>,
     min_safe_voters: u32,
-    identity: &MoltenRaftIdentity,
-) -> Result<RecoveredGroupRuntime, MultiRaftRuntimeError> {
+    identity: &crate::identity::MoltenRaftIdentity,
+) -> Result<RecoveredGroupRuntime, super::types::MultiRaftRuntimeError> {
     let Some(hard) = loaded.hard_state else {
         return Ok(RecoveredGroupRuntime {
             replica,
@@ -227,25 +201,26 @@ pub(super) fn apply_loaded_group_state(
             Some(boundary) => boundary,
             None => {
                 let init_cfg = initial_config.cloned().ok_or_else(|| {
-                    MultiRaftRuntimeError::InvalidGroupConfig(
+                    super::types::MultiRaftRuntimeError::InvalidGroupConfig(
                         "dynamic recovery requires initial or snapshot config boundary".to_owned(),
                     )
                 })?;
-                SnapshotConfigBoundary {
+                molten_raft_core::reconfig::SnapshotConfigBoundary {
                     last_included_index: 0,
                     last_included_term: 0,
                     config: init_cfg,
                 }
             }
         };
-        let reconstructed = DynamicMembershipState::reconstruct(
+        let reconstructed = molten_raft_core::reconfig::DynamicMembershipState::reconstruct(
             boundary,
             loaded.config_entries,
             replica.commit_index,
             min_safe_voters,
         )?;
         replica.membership = reconstructed.active_config().to_static_membership();
-        replica.member_role = reconstructed.role_of(&replica.node_id).unwrap_or(MemberRole::Learner);
+        replica.member_role =
+            reconstructed.role_of(&replica.node_id).unwrap_or(molten_raft_core::model::MemberRole::Learner);
         replica.learners = reconstructed.learner_tracker().progress.clone();
         replica.dynamic_membership = Some(reconstructed);
     }
@@ -265,20 +240,21 @@ pub(super) fn apply_loaded_group_state(
         .map(|entry| (entry.request_ref.clone(), entry.index));
     replica.completed_requests = snapshot_completed.chain(log_completed).collect();
     replica.active_election_timer_ref = identity
-        .election_timer_ref(&ElectionTimer {
+        .election_timer_ref(&molten_raft_core::identity::ElectionTimer {
             group_binding_ref: &replica.profile.group_binding_ref,
             node_id: &replica.node_id,
             service_generation: replica.profile.service_generation,
             term: replica.current_term,
             sequence: replica.election_timer_sequence,
         })
-        .map_err(|err| RuntimeError::Storage(format!("recovered timer ref: {err:?}")))?;
+        .map_err(|err| crate::node::RuntimeError::Storage(format!("recovered timer ref: {err:?}")))?;
 
     if let Some(cause) = hard.rebuild_cause {
-        let round_ref = labeled_ref("multiraft-rebuild", &format!("{}-{}", replica.node_id, replica.current_term));
-        replica = begin_rebuild(&replica, cause.into(), round_ref, identity)?;
+        let round_ref =
+            crate::identity::labeled_ref("multiraft-rebuild", &format!("{}-{}", replica.node_id, replica.current_term));
+        replica = molten_raft_core::transition::begin_rebuild(&replica, cause.into(), round_ref, identity)?;
     } else {
-        validate_recovered_replica_state(&replica, identity)?;
+        molten_raft_core::transition::validate_recovered_replica_state(&replica, identity)?;
     }
 
     Ok(RecoveredGroupRuntime {
@@ -288,19 +264,23 @@ pub(super) fn apply_loaded_group_state(
     })
 }
 
-fn build_hard_state(state: &ReplicaState) -> PersistedHardState {
+fn build_hard_state(state: &molten_raft_core::model::ReplicaState) -> crate::store::PersistedHardState {
     let rebuild_cause = match &state.rejoin {
-        ReplicaRejoin::Rebuilding(rebuild) => Some(PersistedRebuildCause::from(rebuild.cause)),
-        ReplicaRejoin::VoteFenced { .. } => Some(PersistedRebuildCause::Detected),
-        ReplicaRejoin::Voter | ReplicaRejoin::Recovering(_) => None,
+        molten_raft_core::model::ReplicaRejoin::Rebuilding(rebuild) => {
+            Some(crate::store::PersistedRebuildCause::from(rebuild.cause))
+        }
+        molten_raft_core::model::ReplicaRejoin::VoteFenced { .. } => {
+            Some(crate::store::PersistedRebuildCause::Detected)
+        }
+        molten_raft_core::model::ReplicaRejoin::Voter | molten_raft_core::model::ReplicaRejoin::Recovering(_) => None,
     };
-    PersistedHardState {
+    crate::store::PersistedHardState {
         current_term: state.current_term,
         voted_for: state.voted_for.clone(),
         commit_index: state.commit_index,
         last_applied: state.last_applied,
         highest_fencing_token: 0,
-        recovery_required: matches!(state.rejoin, ReplicaRejoin::Recovering(_)),
+        recovery_required: matches!(state.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
         rebuild_cause,
         seeded: true,
         is_bootstrap_seed: false,

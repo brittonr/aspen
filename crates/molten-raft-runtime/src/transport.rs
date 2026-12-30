@@ -20,8 +20,6 @@ mod relay;
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
-
 /// Dedicated ALPN for `molten-raft-runtime` direct QUIC peering.
 pub const RAFT_RUNTIME_ALPN: &[u8] = b"molten/raft-runtime/v1";
 
@@ -40,9 +38,9 @@ pub const MAX_SELF_HOSTED_RELAY_URLS: usize = 8;
 /// Maximum byte length of a single self-hosted relay URL.
 pub const MAX_RELAY_URL_BYTES: usize = 256;
 
-const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
-const IO_TIMEOUT: Duration = Duration::from_secs(5);
-const SNAPSHOT_IO_TIMEOUT: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
+const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+const SNAPSHOT_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const CONTROL_CHANNEL_CAPACITY: usize = 256;
 const INGRESS_CHANNEL_CAPACITY: usize = 512;
 

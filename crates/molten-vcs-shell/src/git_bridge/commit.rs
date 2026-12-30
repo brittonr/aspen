@@ -1,23 +1,3 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::path::Path;
-
-use molten_vcs_core::MAX_TREE_ENTRIES;
-use molten_vcs_core::VcsCommand;
-use molten_vcs_core::VcsCommit;
-use molten_vcs_core::VcsDigest;
-use molten_vcs_core::VcsFileMode;
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::VcsTree;
-use molten_vcs_core::VcsTreeEntry;
-use molten_vcs_core::validate_git_oid;
-
-use super::process::MAX_GIT_META_BYTES;
-use super::process::run_git;
-use crate::store::AspenVcsStore;
-use crate::store::MAX_BLOB_BYTES;
-use crate::store::VcsStoreError;
-
 const MAX_COMMIT_PARENTS: usize = 256;
 
 pub(super) struct SingleCommitStats {
@@ -26,39 +6,43 @@ pub(super) struct SingleCommitStats {
 }
 
 pub(super) struct ImportTracker<'a> {
-    pub(super) seen_blobs: &'a mut BTreeSet<VcsDigest>,
-    pub(super) seen_trees: &'a mut BTreeSet<VcsDigest>,
-    pub(super) store: &'a mut AspenVcsStore,
+    pub(super) seen_blobs: &'a mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    pub(super) seen_trees: &'a mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
+    pub(super) store: &'a mut crate::store::AspenVcsStore,
 }
 
 pub(super) fn import_single_commit(
     repo_name: &str,
-    git_dir: &Path,
+    git_dir: &std::path::Path,
     commit_oid: &str,
     tracker: &mut ImportTracker<'_>,
-) -> Result<SingleCommitStats, VcsStoreError> {
+) -> Result<SingleCommitStats, crate::store::VcsStoreError> {
     let seen_blobs = &mut *tracker.seen_blobs;
     let seen_trees = &mut *tracker.seen_trees;
     let store = &mut *tracker.store;
-    let meta_raw =
-        run_git(git_dir, &["show", "-s", "--format=%P%x00%an <%ae>%x00%at%x00%B", commit_oid], MAX_GIT_META_BYTES)?;
+    let meta_raw = super::process::run_git(
+        git_dir,
+        &["show", "-s", "--format=%P%x00%an <%ae>%x00%at%x00%B", commit_oid],
+        super::process::MAX_GIT_META_BYTES,
+    )?;
     let mut parts = meta_raw.splitn(4, |b| *b == 0);
     let (Some(parents_b), Some(author_b), Some(ts_b), Some(msg_b)) =
         (parts.next(), parts.next(), parts.next(), parts.next())
     else {
-        return Err(VcsStoreError::InvalidData {
+        return Err(crate::store::VcsStoreError::InvalidData {
             context: format!("git show {commit_oid}"),
             message: "malformed commit metadata record".to_string(),
         });
     };
 
-    let parents_str = String::from_utf8(parents_b.to_vec()).map_err(|err| VcsStoreError::InvalidData {
-        context: "commit parents utf8".to_string(),
-        message: err.to_string(),
-    })?;
+    let parents_str =
+        String::from_utf8(parents_b.to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
+            context: "commit parents utf8".to_string(),
+            message: err.to_string(),
+        })?;
     let parent_oids: Vec<&str> = parents_str.split_whitespace().collect();
     if parent_oids.len() > MAX_COMMIT_PARENTS {
-        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
             kind: "commit_parents".to_string(),
             actual: parent_oids.len(),
             max: MAX_COMMIT_PARENTS,
@@ -66,9 +50,9 @@ pub(super) fn import_single_commit(
     }
     let mut parents = Vec::with_capacity(parent_oids.len());
     for parent_git_oid in parent_oids {
-        validate_git_oid(parent_git_oid)?;
+        molten_vcs_core::validate_git_oid(parent_git_oid)?;
         let Some(parent_aspen) = store.lookup_aspen_by_git(repo_name, parent_git_oid)? else {
-            return Err(VcsStoreError::InvalidData {
+            return Err(crate::store::VcsStoreError::InvalidData {
                 context: format!("resolve parent {parent_git_oid} of {commit_oid}"),
                 message: "parent commit not yet imported".to_string(),
             });
@@ -86,13 +70,14 @@ pub(super) fn import_single_commit(
     let timestamp_epoch = ts_str.parse::<u64>().unwrap_or(0);
     let message = String::from_utf8_lossy(msg_b).trim_end_matches('\n').to_string();
 
-    let ls_tree_raw = run_git(git_dir, &["ls-tree", "-r", "-z", commit_oid], MAX_GIT_META_BYTES)?;
+    let ls_tree_raw =
+        super::process::run_git(git_dir, &["ls-tree", "-r", "-z", commit_oid], super::process::MAX_GIT_META_BYTES)?;
     let ls_tree_count = ls_tree_raw.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
-    if ls_tree_count > MAX_TREE_ENTRIES {
-        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+    if ls_tree_count > molten_vcs_core::MAX_TREE_ENTRIES {
+        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
             kind: "tree_entries".to_string(),
             actual: ls_tree_count,
-            max: MAX_TREE_ENTRIES,
+            max: molten_vcs_core::MAX_TREE_ENTRIES,
         }));
     }
     let mut entries = Vec::with_capacity(ls_tree_count);
@@ -107,9 +92,11 @@ pub(super) fn import_single_commit(
             continue;
         };
         let header = String::from_utf8_lossy(&record[..tab_pos]);
-        let path_str = String::from_utf8(record[tab_pos + 1..].to_vec()).map_err(|err| VcsStoreError::InvalidData {
-            context: format!("ls-tree path utf8 in {commit_oid}"),
-            message: err.to_string(),
+        let path_str = String::from_utf8(record[tab_pos + 1..].to_vec()).map_err(|err| {
+            crate::store::VcsStoreError::InvalidData {
+                context: format!("ls-tree path utf8 in {commit_oid}"),
+                message: err.to_string(),
+            }
         })?;
 
         let mut hdr_parts = header.split_whitespace();
@@ -120,16 +107,17 @@ pub(super) fn import_single_commit(
         if obj_type != "blob" {
             continue;
         }
-        let Some(mode) = VcsFileMode::from_git_mode(mode_str) else {
+        let Some(mode) = molten_vcs_core::VcsFileMode::from_git_mode(mode_str) else {
             continue;
         };
-        validate_git_oid(blob_oid)?;
+        molten_vcs_core::validate_git_oid(blob_oid)?;
 
-        let blob_bytes = run_git(git_dir, &["cat-file", "blob", blob_oid], MAX_BLOB_BYTES as u64)?;
-        let expected_digest = VcsDigest::of_bytes(&blob_bytes);
+        let blob_bytes =
+            super::process::run_git(git_dir, &["cat-file", "blob", blob_oid], crate::store::MAX_BLOB_BYTES as u64)?;
+        let expected_digest = molten_vcs_core::VcsDigest::of_bytes(&blob_bytes);
         let stored_digest = store.put_blob(&blob_bytes)?;
         if stored_digest != expected_digest {
-            return Err(VcsStoreError::IntegrityMismatch {
+            return Err(crate::store::VcsStoreError::IntegrityMismatch {
                 object_kind: "blob",
                 expected: expected_digest,
                 actual: stored_digest,
@@ -143,15 +131,15 @@ pub(super) fn import_single_commit(
             registered_digests.push(stored_digest.clone());
         }
 
-        let entry = VcsTreeEntry::new(path_str, stored_digest, mode, blob_bytes.len() as u64)?;
+        let entry = molten_vcs_core::VcsTreeEntry::new(path_str, stored_digest, mode, blob_bytes.len() as u64)?;
         entries.push(entry);
     }
 
-    let tree = VcsTree::from_entries(entries)?;
+    let tree = molten_vcs_core::VcsTree::from_entries(entries)?;
     let tree_digest = store.put_tree(&tree)?;
     let trees_added = u64::from(seen_trees.insert(tree_digest.clone()));
 
-    let commit = VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
+    let commit = molten_vcs_core::VcsCommit::new(molten_vcs_core::VcsRevisionDraft {
         parents,
         tree_digest,
         author,
@@ -163,11 +151,11 @@ pub(super) fn import_single_commit(
     store.record_git_mapping(repo_name, commit_oid, &commit_digest)?;
 
     if !registered_digests.is_empty() {
-        store.apply_command(VcsCommand::RegisterObjects {
+        store.apply_command(molten_vcs_core::VcsCommand::RegisterObjects {
             digests: registered_digests,
         })?;
     }
-    store.apply_command(VcsCommand::RegisterCommit { commit })?;
+    store.apply_command(molten_vcs_core::VcsCommand::RegisterCommit { commit })?;
 
     Ok(SingleCommitStats {
         trees_added,
@@ -177,10 +165,10 @@ pub(super) fn import_single_commit(
 
 /// Computes the sorted list of relative paths added, modified, or deleted between two commits.
 pub(super) fn compute_touched_paths(
-    store: &AspenVcsStore,
-    old_commit_digest: &VcsDigest,
-    new_commit_digest: &VcsDigest,
-) -> Result<Vec<String>, VcsStoreError> {
+    store: &crate::store::AspenVcsStore,
+    old_commit_digest: &molten_vcs_core::VcsDigest,
+    new_commit_digest: &molten_vcs_core::VcsDigest,
+) -> Result<Vec<String>, crate::store::VcsStoreError> {
     let old_commit = store.get_commit(old_commit_digest)?;
     let new_commit = store.get_commit(new_commit_digest)?;
     if old_commit.tree_digest == new_commit.tree_digest {
@@ -189,12 +177,12 @@ pub(super) fn compute_touched_paths(
     let old_tree = store.get_tree(&old_commit.tree_digest)?;
     let new_tree = store.get_tree(&new_commit.tree_digest)?;
 
-    let old_by_path: BTreeMap<&str, &VcsTreeEntry> =
+    let old_by_path: std::collections::BTreeMap<&str, &molten_vcs_core::VcsTreeEntry> =
         old_tree.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
-    let new_by_path: BTreeMap<&str, &VcsTreeEntry> =
+    let new_by_path: std::collections::BTreeMap<&str, &molten_vcs_core::VcsTreeEntry> =
         new_tree.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
 
-    let mut touched = BTreeSet::new();
+    let mut touched = std::collections::BTreeSet::new();
     for (path, old_entry) in &old_by_path {
         match new_by_path.get(path) {
             None => {

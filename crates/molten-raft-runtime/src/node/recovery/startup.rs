@@ -1,143 +1,117 @@
 //! Startup profile/membership validation and Redb metadata/hard-state recovery for
 //! [`crate::node::RaftNode`].
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::sync::Arc;
-
-use molten_raft_core::admission::MembershipBinding;
-use molten_raft_core::admission::initial_state;
-use molten_raft_core::admission::validate_membership;
-use molten_raft_core::admission::validate_profile;
 use molten_raft_core::identity::ReplicaIdentity as _;
-use molten_raft_core::model::MAX_REPLICA_LOG_ENTRIES;
-use molten_raft_core::model::MAX_REPLICA_MESSAGE_ENTRIES;
-use molten_raft_core::model::ReplicaProfile;
-use molten_raft_core::model::ReplicaState;
-use molten_raft_core::model::StaticMembership;
-use molten_raft_core::model::StaticVoterCount;
-use molten_raft_core::transition::begin_rebuild;
-use molten_raft_core::transition::validate_recovered_replica_state;
 
-use super::replay::replay_recovered_state_machine;
-use crate::identity::MoltenRaftIdentity;
-use crate::identity::labeled_ref;
-use crate::node::BootstrapMode;
-use crate::node::CONFIG_EPOCH;
-use crate::node::EFFECT_LIMIT;
-use crate::node::ELECTION_MAX_TICKS;
-use crate::node::ELECTION_MIN_TICKS;
-use crate::node::FENCING_EPOCH;
-use crate::node::HEARTBEAT_TICKS;
-use crate::node::REQUEST_RETENTION;
-use crate::node::RaftNodeConfig;
 use crate::node::RaftStateMachine;
-use crate::node::RuntimeError;
-use crate::node::SERVICE_GENERATION;
-use crate::node::TermFence;
-use crate::store::RedbRaftStore;
 
 pub(in crate::node) struct RecoveredStartupState {
     pub(in crate::node) voter_list: Vec<String>,
     pub(in crate::node) command_schema_ref: String,
-    pub(in crate::node) identity: MoltenRaftIdentity,
-    pub(in crate::node) replica: ReplicaState,
-    pub(in crate::node) store: RedbRaftStore,
-    pub(in crate::node) payloads: BTreeMap<String, Vec<u8>>,
+    pub(in crate::node) identity: crate::identity::MoltenRaftIdentity,
+    pub(in crate::node) replica: molten_raft_core::model::ReplicaState,
+    pub(in crate::node) store: crate::store::RedbRaftStore,
+    pub(in crate::node) payloads: std::collections::BTreeMap<String, Vec<u8>>,
     pub(in crate::node) has_genesis_seed: bool,
     pub(in crate::node) seeded: bool,
     pub(in crate::node) is_bootstrap_seed: bool,
     pub(in crate::node) needs_genesis_snapshot: bool,
-    pub(in crate::node) term_fence: Option<TermFence>,
+    pub(in crate::node) term_fence: Option<crate::node::TermFence>,
     pub(in crate::node) highest_fencing_token: u64,
     pub(in crate::node) applied_commits: u64,
 }
 
 pub(in crate::node) fn recover_startup_state(
-    config: &RaftNodeConfig,
-    state_machine: &Arc<dyn RaftStateMachine>,
-) -> Result<RecoveredStartupState, RuntimeError> {
-    let mut all_voters: BTreeSet<String> = config.peers.keys().cloned().collect();
+    config: &crate::node::RaftNodeConfig,
+    state_machine: &std::sync::Arc<dyn RaftStateMachine>,
+) -> Result<RecoveredStartupState, crate::node::RuntimeError> {
+    let mut all_voters: std::collections::BTreeSet<String> = config.peers.keys().cloned().collect();
     all_voters.insert(config.node_id.clone());
     let voter_list: Vec<String> = all_voters.into_iter().collect();
     let voter_count = match voter_list.len() {
-        3 => StaticVoterCount::Three,
-        5 => StaticVoterCount::Five,
+        3 => molten_raft_core::model::StaticVoterCount::Three,
+        5 => molten_raft_core::model::StaticVoterCount::Five,
         other => {
-            return Err(RuntimeError::Config(format!("molten-raft-core requires 3 or 5 voters, got {other}")));
+            return Err(crate::node::RuntimeError::Config(format!(
+                "molten-raft-core requires 3 or 5 voters, got {other}"
+            )));
         }
     };
 
     if let Some(pref) = &config.preferred_leader
         && !voter_list.contains(pref)
     {
-        return Err(RuntimeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
+        return Err(crate::node::RuntimeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
     }
 
-    let group_binding_ref = labeled_ref("molten-raft-group", &config.group_name);
-    let membership_ref = labeled_ref("molten-raft-membership", &voter_list.join(","));
-    let command_schema_ref = labeled_ref("molten-raft-command-schema", &config.command_schema);
+    let group_binding_ref = crate::identity::labeled_ref("molten-raft-group", &config.group_name);
+    let membership_ref = crate::identity::labeled_ref("molten-raft-membership", &voter_list.join(","));
+    let command_schema_ref = crate::identity::labeled_ref("molten-raft-command-schema", &config.command_schema);
 
-    let profile = ReplicaProfile {
-        profile_ref: labeled_ref("profile", &config.group_name),
+    let profile = molten_raft_core::model::ReplicaProfile {
+        profile_ref: crate::identity::labeled_ref("profile", &config.group_name),
         group_binding_ref,
-        service_generation: SERVICE_GENERATION,
-        protocol_ref: labeled_ref("protocol", "molten-raft-runtime-v1"),
-        durable_log_ref: labeled_ref("durable-log", &config.node_id),
-        snapshot_store_ref: labeled_ref("snapshot-store", &config.node_id),
-        timer_profile_ref: labeled_ref("timer", &config.group_name),
-        entropy_profile_ref: labeled_ref("entropy", &config.node_id),
-        placement_ref: labeled_ref("placement", &config.node_id),
-        fencing_ref: labeled_ref("fencing", &config.group_name),
-        supervision_ref: labeled_ref("supervision", &config.group_name),
-        resource_profile_ref: labeled_ref("resource", &config.group_name),
-        fencing_epoch: FENCING_EPOCH,
-        heartbeat_ticks: HEARTBEAT_TICKS,
-        election_min_ticks: ELECTION_MIN_TICKS,
-        election_max_ticks: ELECTION_MAX_TICKS,
-        max_log_entries: MAX_REPLICA_LOG_ENTRIES,
-        snapshot_threshold_entries: config.snapshot_threshold.clamp(1, MAX_REPLICA_LOG_ENTRIES.saturating_sub(1)),
-        request_retention_entries: REQUEST_RETENTION,
-        max_message_entries: MAX_REPLICA_MESSAGE_ENTRIES,
-        max_effects_per_step: EFFECT_LIMIT,
+        service_generation: crate::node::SERVICE_GENERATION,
+        protocol_ref: crate::identity::labeled_ref("protocol", "molten-raft-runtime-v1"),
+        durable_log_ref: crate::identity::labeled_ref("durable-log", &config.node_id),
+        snapshot_store_ref: crate::identity::labeled_ref("snapshot-store", &config.node_id),
+        timer_profile_ref: crate::identity::labeled_ref("timer", &config.group_name),
+        entropy_profile_ref: crate::identity::labeled_ref("entropy", &config.node_id),
+        placement_ref: crate::identity::labeled_ref("placement", &config.node_id),
+        fencing_ref: crate::identity::labeled_ref("fencing", &config.group_name),
+        supervision_ref: crate::identity::labeled_ref("supervision", &config.group_name),
+        resource_profile_ref: crate::identity::labeled_ref("resource", &config.group_name),
+        fencing_epoch: crate::node::FENCING_EPOCH,
+        heartbeat_ticks: crate::node::HEARTBEAT_TICKS,
+        election_min_ticks: crate::node::ELECTION_MIN_TICKS,
+        election_max_ticks: crate::node::ELECTION_MAX_TICKS,
+        max_log_entries: molten_raft_core::model::MAX_REPLICA_LOG_ENTRIES,
+        snapshot_threshold_entries: config
+            .snapshot_threshold
+            .clamp(1, molten_raft_core::model::MAX_REPLICA_LOG_ENTRIES.saturating_sub(1)),
+        request_retention_entries: crate::node::REQUEST_RETENTION,
+        max_message_entries: molten_raft_core::model::MAX_REPLICA_MESSAGE_ENTRIES,
+        max_effects_per_step: crate::node::EFFECT_LIMIT,
     };
-    validate_profile(&profile, voter_count).map_err(|err| RuntimeError::Config(format!("invalid profile: {err:?}")))?;
+    molten_raft_core::admission::validate_profile(&profile, voter_count)
+        .map_err(|err| crate::node::RuntimeError::Config(format!("invalid profile: {err:?}")))?;
 
-    let binding = MembershipBinding {
+    let binding = molten_raft_core::admission::MembershipBinding {
         membership_ref: &membership_ref,
-        config_epoch: CONFIG_EPOCH,
+        config_epoch: crate::node::CONFIG_EPOCH,
         voter_count,
     };
-    let membership = validate_membership(
+    let membership = molten_raft_core::admission::validate_membership(
         &config.node_id,
-        StaticMembership {
+        molten_raft_core::model::StaticMembership {
             membership_ref: membership_ref.clone(),
-            config_epoch: CONFIG_EPOCH,
+            config_epoch: crate::node::CONFIG_EPOCH,
             voters: voter_list.clone(),
         },
         &binding,
     )
-    .map_err(|err| RuntimeError::Config(format!("invalid membership: {err:?}")))?;
+    .map_err(|err| crate::node::RuntimeError::Config(format!("invalid membership: {err:?}")))?;
 
     let store = match &config.state_dir {
-        Some(dir) => RedbRaftStore::open(dir)?,
-        None => RedbRaftStore::in_memory()?,
+        Some(dir) => crate::store::RedbRaftStore::open(dir)?,
+        None => crate::store::RedbRaftStore::in_memory()?,
     };
     let loaded = store.load_metadata()?;
-    let identity = MoltenRaftIdentity;
+    let identity = crate::identity::MoltenRaftIdentity;
 
-    let mut replica = initial_state(config.node_id.clone(), membership, profile, &identity)
-        .map_err(|err| RuntimeError::Config(format!("init replica state: {err:?}")))?;
+    let mut replica =
+        molten_raft_core::admission::initial_state(config.node_id.clone(), membership, profile, &identity)
+            .map_err(|err| crate::node::RuntimeError::Config(format!("init replica state: {err:?}")))?;
 
     let payloads = loaded.payloads;
     let has_genesis_seed = loaded.has_genesis_seed;
     let mut highest_fencing_token: u64 = 0;
     let mut applied_commits: u64 = 0;
-    let mut term_fence: Option<TermFence> = None;
+    let mut term_fence: Option<crate::node::TermFence> = None;
 
     let (initial_seeded, is_bootstrap_seed) = match config.bootstrap_mode {
-        BootstrapMode::Immediate => (true, false),
-        BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
+        crate::node::BootstrapMode::Immediate => (true, false),
+        crate::node::BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
     };
     let mut is_seeded = initial_seeded;
     let mut has_bootstrap_seed = is_bootstrap_seed;
@@ -155,8 +129,8 @@ pub(in crate::node) fn recover_startup_state(
             replica.snapshot = Some(snap);
         }
         is_seeded = match config.bootstrap_mode {
-            BootstrapMode::Immediate => true,
-            BootstrapMode::GenesisSeed { is_seed } => {
+            crate::node::BootstrapMode::Immediate => true,
+            crate::node::BootstrapMode::GenesisSeed { is_seed } => {
                 hard.seeded || is_seed || replica.snapshot.is_some() || has_genesis_seed
             }
         };
@@ -165,7 +139,7 @@ pub(in crate::node) fn recover_startup_state(
         if let (Some(start_index), Some(entry_ref), Some(token)) =
             (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
         {
-            term_fence = Some(TermFence {
+            term_fence = Some(crate::node::TermFence {
                 term: replica.current_term,
                 term_start_index: start_index,
                 token,
@@ -200,22 +174,28 @@ pub(in crate::node) fn recover_startup_state(
                 term: replica.current_term,
                 sequence: replica.election_timer_sequence,
             })
-            .map_err(|err| RuntimeError::Storage(format!("timer ref: {err:?}")))?;
+            .map_err(|err| crate::node::RuntimeError::Storage(format!("timer ref: {err:?}")))?;
         if let Some(cause) = hard.rebuild_cause {
-            let round_ref = labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
-            replica = begin_rebuild(&replica, cause.into(), round_ref, &identity)
-                .map_err(|err| RuntimeError::Storage(format!("resume rebuild: {err:?}")))?;
+            let round_ref =
+                crate::identity::labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
+            replica = molten_raft_core::transition::begin_rebuild(&replica, cause.into(), round_ref, &identity)
+                .map_err(|err| crate::node::RuntimeError::Storage(format!("resume rebuild: {err:?}")))?;
         } else {
-            validate_recovered_replica_state(&replica, &identity)
-                .map_err(|err| RuntimeError::Storage(format!("validate recovered state: {err:?}")))?;
+            molten_raft_core::transition::validate_recovered_replica_state(&replica, &identity)
+                .map_err(|err| crate::node::RuntimeError::Storage(format!("validate recovered state: {err:?}")))?;
         }
     } else if config.rebuild_on_empty {
-        let round_ref = labeled_ref("rebuild-empty", &config.node_id);
-        replica = begin_rebuild(&replica, molten_raft_core::model::RebuildCause::EmptyStart, round_ref, &identity)
-            .map_err(|err| RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
+        let round_ref = crate::identity::labeled_ref("rebuild-empty", &config.node_id);
+        replica = molten_raft_core::transition::begin_rebuild(
+            &replica,
+            molten_raft_core::model::RebuildCause::EmptyStart,
+            round_ref,
+            &identity,
+        )
+        .map_err(|err| crate::node::RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
     }
 
-    replay_recovered_state_machine(
+    super::replay::replay_recovered_state_machine(
         &super::replay::StateMachineRestoreInput {
             identity: &identity,
             replica: &replica,

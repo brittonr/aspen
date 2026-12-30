@@ -3,15 +3,9 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 // r[impl molten.consensus.live_raft_static_voter_counts]
 
-use crate::model::RaftEngineProfile;
-use crate::model::ReplicaEffect;
-use crate::model::ReplicaMessageEnvelope;
-use crate::model::ReplicaRole;
-use crate::model::ReplicaState;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::reconfig::DynamicMembershipState;
 
 /// Static bound on simultaneously hosted Raft consensus groups per [`super::MultiRaftRouter`].
 pub const MAX_MULTIRAFT_GROUPS: usize = 64;
@@ -71,7 +65,7 @@ impl core::fmt::Display for MultiRaftGroupId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MultiRaftRoutingKey {
     pub group_id: MultiRaftGroupId,
-    pub profile: RaftEngineProfile,
+    pub profile: crate::model::RaftEngineProfile,
     pub generation: u64,
 }
 
@@ -79,7 +73,7 @@ impl MultiRaftRoutingKey {
     /// Construct a validated routing key requiring a positive `generation`.
     pub fn new(
         group_id: MultiRaftGroupId,
-        profile: RaftEngineProfile,
+        profile: crate::model::RaftEngineProfile,
         generation: u64,
     ) -> Result<Self, super::MultiRaftError> {
         if generation == 0 {
@@ -98,11 +92,12 @@ impl MultiRaftRoutingKey {
         profile_id: &str,
         generation: u64,
     ) -> Result<Self, super::MultiRaftError> {
-        let profile =
-            RaftEngineProfile::from_profile_id(profile_id).ok_or_else(|| super::MultiRaftError::UnknownProfile {
+        let profile = crate::model::RaftEngineProfile::from_profile_id(profile_id).ok_or_else(|| {
+            super::MultiRaftError::UnknownProfile {
                 group_id,
                 profile_id: profile_id.to_owned(),
-            })?;
+            }
+        })?;
         Self::new(group_id, profile, generation)
     }
 
@@ -119,13 +114,13 @@ impl MultiRaftRoutingKey {
     }
 }
 
-/// Group-scoped Multi-Raft envelope binding a canonical [`ReplicaMessageEnvelope`] to its
-/// [`MultiRaftRoutingKey`].
+/// Group-scoped Multi-Raft envelope binding a canonical [`crate::model::ReplicaMessageEnvelope`] to
+/// its [`MultiRaftRoutingKey`].
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiRaftEnvelope {
     pub routing_key: MultiRaftRoutingKey,
-    pub envelope: ReplicaMessageEnvelope,
+    pub envelope: crate::model::ReplicaMessageEnvelope,
 }
 
 /// Compact read-only summary of one hosted consensus group.
@@ -135,7 +130,7 @@ pub struct MultiRaftGroupSummary {
     pub routing_key: MultiRaftRoutingKey,
     pub group_binding_ref: String,
     pub node_id: String,
-    pub role: ReplicaRole,
+    pub role: crate::model::ReplicaRole,
     pub current_term: u64,
     pub commit_index: u64,
     pub last_log_index: u64,
@@ -148,8 +143,8 @@ pub struct MultiRaftGroupSummary {
 pub struct MultiRaftGroupEntry {
     pub group_id: MultiRaftGroupId,
     pub routing_key: MultiRaftRoutingKey,
-    pub state: ReplicaState,
-    pub dynamic_membership: Option<DynamicMembershipState>,
+    pub state: crate::model::ReplicaState,
+    pub dynamic_membership: Option<crate::reconfig::DynamicMembershipState>,
 }
 
 impl MultiRaftGroupEntry {
@@ -162,7 +157,7 @@ impl MultiRaftGroupEntry {
             .dynamic_membership
             .as_ref()
             .or(self.state.dynamic_membership.as_ref())
-            .map_or(self.state.membership.config_epoch, DynamicMembershipState::config_epoch);
+            .map_or(self.state.membership.config_epoch, crate::reconfig::DynamicMembershipState::config_epoch);
         let config_ref = self
             .dynamic_membership
             .as_ref()
@@ -188,6 +183,6 @@ impl MultiRaftGroupEntry {
 pub struct MultiRaftStepOutput {
     pub group_id: MultiRaftGroupId,
     pub routing_key: MultiRaftRoutingKey,
-    pub effects: Vec<ReplicaEffect>,
+    pub effects: Vec<crate::model::ReplicaEffect>,
     pub summary: MultiRaftGroupSummary,
 }

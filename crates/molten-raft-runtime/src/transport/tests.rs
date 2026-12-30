@@ -1,41 +1,27 @@
-use std::collections::BTreeMap;
-use std::net::IpAddr;
-use std::net::Ipv4Addr;
-use std::net::SocketAddr;
-use std::net::UdpSocket;
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
-use std::time::Duration;
-
-use molten_raft_core::model::Message;
-use molten_raft_core::model::ReplicaMessageEnvelope;
-
 use super::*;
-use crate::wire::ClusterKey;
-use crate::wire::RuntimeFrame;
-use crate::wire::encode_frame;
 
-fn free_udp_addr() -> Result<SocketAddr, String> {
-    let sock = UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)).map_err(|e| e.to_string())?;
+fn free_udp_addr() -> Result<std::net::SocketAddr, String> {
+    let sock =
+        std::net::UdpSocket::bind(std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0))
+            .map_err(|e| e.to_string())?;
     sock.local_addr().map_err(|e| e.to_string())
 }
 
-fn sample_frame(from: &str, to: &str, term: u64) -> RuntimeFrame {
-    RuntimeFrame {
-        envelope: ReplicaMessageEnvelope {
+fn sample_frame(from: &str, to: &str, term: u64) -> crate::wire::RuntimeFrame {
+    crate::wire::RuntimeFrame {
+        envelope: molten_raft_core::model::ReplicaMessageEnvelope {
             group_binding_ref: crate::identity::labeled_ref("group", "pool-test"),
             service_generation: 1,
             from: from.to_owned(),
             to: to.to_owned(),
-            message: Message::TimeoutNow {
+            message: molten_raft_core::model::Message::TimeoutNow {
                 term,
                 leader_id: from.to_owned(),
                 config_epoch: 1,
                 fencing_epoch: 1,
             },
         },
-        command_payloads: BTreeMap::new(),
+        command_payloads: std::collections::BTreeMap::new(),
         snapshot_bytes: None,
         sender_seeded: true,
         bootstrap_seed: false,
@@ -101,7 +87,7 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
     assert!(forged.to_iroh_relay_mode().is_err());
 
     // Zero or out-of-range PeerPoolLimits must fail closed in validate() and PeerConnectionPool::new().
-    let counters = Arc::new(TransportCounters::default());
+    let counters = std::sync::Arc::new(TransportCounters::default());
     for bad_limits in [
         PeerPoolLimits {
             max_peers: 0,
@@ -120,13 +106,13 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
             ..PeerPoolLimits::default()
         },
         PeerPoolLimits {
-            idle_timeout: Duration::ZERO,
+            idle_timeout: std::time::Duration::ZERO,
             ..PeerPoolLimits::default()
         },
     ] {
         assert!(bad_limits.validate().is_err(), "expected {bad_limits:?} to fail closed");
         assert!(
-            PeerConnectionPool::new(bad_limits, Arc::clone(&counters)).is_err(),
+            PeerConnectionPool::new(bad_limits, std::sync::Arc::clone(&counters)).is_err(),
             "expected PeerConnectionPool::new({bad_limits:?}) to fail closed"
         );
     }
@@ -146,10 +132,10 @@ fn mesh_relay_policy_rejects_invalid_and_admits_https_urls() -> Result<(), Strin
 
 #[tokio::test]
 async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_digest_ack() -> Result<(), String> {
-    let key = ClusterKey::from_secret(&[0x55_u8; 32]).map_err(|e| e.to_string())?;
+    let key = crate::wire::ClusterKey::from_secret(&[0x55_u8; 32]).map_err(|e| e.to_string())?;
     let addr_a = free_udp_addr()?;
     let addr_b = free_udp_addr()?;
-    let mut peers = BTreeMap::new();
+    let mut peers = std::collections::BTreeMap::new();
     peers.insert("node-a".to_owned(), addr_a);
     peers.insert("node-b".to_owned(), addr_b);
 
@@ -166,8 +152,8 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
             key: key.clone(),
             relay_policy: &MeshRelayPolicy::Disabled,
             pool_limits: zero_limits,
-            isolated: Arc::new(AtomicBool::new(false)),
-            shutdown: Arc::new(AtomicBool::new(false)),
+            isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         })
         .await
         .is_err(),
@@ -181,8 +167,8 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
         key: key.clone(),
         relay_policy: &MeshRelayPolicy::Disabled,
         pool_limits: PeerPoolLimits::default(),
-        isolated: Arc::new(AtomicBool::new(false)),
-        shutdown: Arc::new(AtomicBool::new(false)),
+        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -194,8 +180,8 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
         key: key.clone(),
         relay_policy: &MeshRelayPolicy::Disabled,
         pool_limits: PeerPoolLimits::default(),
-        isolated: Arc::new(AtomicBool::new(false)),
-        shutdown: Arc::new(AtomicBool::new(false)),
+        isolated: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        shutdown: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -203,28 +189,34 @@ async fn pooled_raft_transport_reuses_connections_evicts_broken_and_verifies_dig
     // Send 5 frames over the pooled bi-stream path; expect 1 QUIC handshake + 4 pool hits!
     for term in 1..=5_u64 {
         let frame = sample_frame("node-a", "node-b", term);
-        let encoded = encode_frame(&key, &frame).map_err(|e| e.to_string())?;
-        let ack = tx_a.send_frame_with_digest_ack(&frame, Duration::from_secs(5)).await.map_err(|e| e.to_string())?;
+        let encoded = crate::wire::encode_frame(&key, &frame).map_err(|e| e.to_string())?;
+        let ack = tx_a
+            .send_frame_with_digest_ack(&frame, std::time::Duration::from_secs(5))
+            .await
+            .map_err(|e| e.to_string())?;
         assert_eq!(ack, compute_compact_digest_ack(&encoded));
-        let received = tokio::time::timeout(Duration::from_secs(5), rx_b.recv())
+        let received = tokio::time::timeout(std::time::Duration::from_secs(5), rx_b.recv())
             .await
             .map_err(|_| "timed out waiting for ingress frame".to_owned())?
             .ok_or_else(|| "ingress channel closed".to_owned())?;
         assert_eq!(received.envelope.from, "node-a");
     }
 
-    assert_eq!(tx_a.counters().handshakes_completed.load(Ordering::Relaxed), 1);
-    assert_eq!(tx_a.counters().pool_hits.load(Ordering::Relaxed), 4);
-    assert_eq!(tx_a.counters().digest_acks_verified.load(Ordering::Relaxed), 5);
+    assert_eq!(tx_a.counters().handshakes_completed.load(std::sync::atomic::Ordering::Relaxed), 1);
+    assert_eq!(tx_a.counters().pool_hits.load(std::sync::atomic::Ordering::Relaxed), 4);
+    assert_eq!(tx_a.counters().digest_acks_verified.load(std::sync::atomic::Ordering::Relaxed), 5);
 
     // Simulate broken/evicted connection -> next frame cleanly reconnects.
     let peer_b_id = key.derive_iroh_endpoint_id("node-b");
     assert!(tx_a.connection_pool().evict_peer(&peer_b_id).await);
     let frame6 = sample_frame("node-a", "node-b", 6);
-    let _ack6 = tx_a.send_frame_with_digest_ack(&frame6, Duration::from_secs(5)).await.map_err(|e| e.to_string())?;
-    assert_eq!(tx_a.counters().handshakes_completed.load(Ordering::Relaxed), 2);
-    assert!(tx_a.counters().pool_evictions.load(Ordering::Relaxed) >= 1);
-    assert_eq!(tx_a.counters().digest_acks_verified.load(Ordering::Relaxed), 6);
+    let _ack6 = tx_a
+        .send_frame_with_digest_ack(&frame6, std::time::Duration::from_secs(5))
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(tx_a.counters().handshakes_completed.load(std::sync::atomic::Ordering::Relaxed), 2);
+    assert!(tx_a.counters().pool_evictions.load(std::sync::atomic::Ordering::Relaxed) >= 1);
+    assert_eq!(tx_a.counters().digest_acks_verified.load(std::sync::atomic::Ordering::Relaxed), 6);
 
     tx_a.close().await;
     tx_b.close().await;

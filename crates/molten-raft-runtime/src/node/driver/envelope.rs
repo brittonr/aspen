@@ -1,26 +1,13 @@
 //! Outbound Raft envelope framing and hard-state snapshot construction for
 //! [`super::RuntimeDriver`].
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::model::Message;
-use molten_raft_core::model::ReplicaMessageEnvelope;
-use molten_raft_core::model::ReplicaRejoin;
-use molten_raft_core::model::ReplicaState;
-
-use super::RuntimeDriver;
-use crate::node::BootstrapMode;
 use crate::node::backend::RaftStorageBackend;
 use crate::node::backend::RaftTransportBackend;
-use crate::store::PersistedHardState;
-use crate::store::PersistedRebuildCause;
-use crate::wire::GenesisSeedPayload;
-use crate::wire::RuntimeFrame;
 
-impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
-    pub(super) fn send_envelope(&self, envelope: ReplicaMessageEnvelope) {
-        let mut command_payloads = BTreeMap::new();
-        if let Message::AppendEntries { ref entries, .. } = envelope.message {
+impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> {
+    pub(super) fn send_envelope(&self, envelope: molten_raft_core::model::ReplicaMessageEnvelope) {
+        let mut command_payloads = std::collections::BTreeMap::new();
+        if let molten_raft_core::model::Message::AppendEntries { ref entries, .. } = envelope.message {
             for entry in entries {
                 if !entry.is_leader_noop()
                     && let Some(bytes) = self.payloads.get(&entry.command_ref)
@@ -29,14 +16,14 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 }
             }
         }
-        let snapshot_bytes = if matches!(envelope.message, Message::InstallSnapshot { .. }) {
+        let snapshot_bytes = if matches!(envelope.message, molten_raft_core::model::Message::InstallSnapshot { .. }) {
             self.pending_snapshot_bytes.clone().or_else(|| self.store.load_snapshot_bytes().ok().flatten())
         } else {
             None
         };
-        let genesis_seed = if matches!(self.config.bootstrap_mode, BootstrapMode::GenesisSeed { .. })
+        let genesis_seed = if matches!(self.config.bootstrap_mode, crate::node::BootstrapMode::GenesisSeed { .. })
             && self.seeded
-            && matches!(envelope.message, Message::AppendEntries { .. })
+            && matches!(envelope.message, molten_raft_core::model::Message::AppendEntries { .. })
             && !self.peers_known_seeded.contains(&envelope.to)
         {
             let persisted_seed = if self.has_genesis_seed {
@@ -48,7 +35,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
                 let snap = self.replica.snapshot.as_ref()?;
                 let bytes =
                     self.pending_snapshot_bytes.clone().or_else(|| self.store.load_snapshot_bytes().ok().flatten())?;
-                Some(GenesisSeedPayload {
+                Some(crate::wire::GenesisSeedPayload {
                     snapshot_index: snap.last_included_index,
                     snapshot_term: snap.last_included_term,
                     application_state_ref: snap.application_state_ref.clone(),
@@ -58,7 +45,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         } else {
             None
         };
-        let frame = RuntimeFrame {
+        let frame = crate::wire::RuntimeFrame {
             envelope,
             command_payloads,
             snapshot_bytes,
@@ -74,23 +61,25 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
         term: u64,
         voted_for: Option<String>,
         recovery_required: bool,
-    ) -> PersistedHardState {
+    ) -> crate::store::PersistedHardState {
         self.hard_state_snapshot_for(&self.replica, term, voted_for, recovery_required)
     }
 
     pub(super) fn hard_state_snapshot_for(
         &self,
-        replica: &ReplicaState,
+        replica: &molten_raft_core::model::ReplicaState,
         term: u64,
         voted_for: Option<String>,
         recovery_required: bool,
-    ) -> PersistedHardState {
+    ) -> crate::store::PersistedHardState {
         let rebuild_cause = match &replica.rejoin {
-            ReplicaRejoin::Rebuilding(rebuild) => Some(PersistedRebuildCause::from(rebuild.cause)),
+            molten_raft_core::model::ReplicaRejoin::Rebuilding(rebuild) => {
+                Some(crate::store::PersistedRebuildCause::from(rebuild.cause))
+            }
             _ => None,
         };
         let active_fence = self.term_fence.as_ref().filter(|f| f.term == term);
-        PersistedHardState {
+        crate::store::PersistedHardState {
             current_term: term,
             voted_for,
             commit_index: replica.commit_index,

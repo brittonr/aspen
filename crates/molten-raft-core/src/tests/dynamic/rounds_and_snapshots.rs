@@ -3,27 +3,19 @@
 //! reconstruction.
 
 use super::*;
-use crate::reconfig::ConfigChange;
-use crate::reconfig::ConfigLogEntry;
-use crate::reconfig::DynamicMembershipState;
-use crate::reconfig::ProposeConfigRequest;
-use crate::reconfig::QuorumGrant;
-use crate::reconfig::QuorumRoundKind;
-use crate::reconfig::SnapshotConfigBoundary;
-use crate::reconfig::reconstruct_from_snapshot_and_suffix;
 
 // r[verify molten.consensus.dynamic_membership_and_multiraft]
 #[test]
 fn config_bound_quorum_rounds_cancel_on_append_truncation_and_snapshot_discarding_stale_credit() {
     let cfg1 = dynamic_config(1, "round-cfg-1", &[NODE_A, NODE_B, NODE_C], &[]);
-    let mut dyn_state = DynamicMembershipState::from_config(cfg1.clone(), 3).expect("init dyn");
+    let mut dyn_state = crate::reconfig::DynamicMembershipState::from_config(cfg1.clone(), 3).expect("init dyn");
 
     // Open all four quorum round classes bound to (epoch=1, cfg1).
     for kind in [
-        QuorumRoundKind::PreVote,
-        QuorumRoundKind::RequestVote,
-        QuorumRoundKind::AppendCommit,
-        QuorumRoundKind::ReadProbe,
+        crate::reconfig::QuorumRoundKind::PreVote,
+        crate::reconfig::QuorumRoundKind::RequestVote,
+        crate::reconfig::QuorumRoundKind::AppendCommit,
+        crate::reconfig::QuorumRoundKind::ReadProbe,
     ] {
         assert!(dyn_state.rounds_mut().open_round(kind, "r-1".into(), 2, [NODE_A.to_owned()]));
     }
@@ -31,12 +23,12 @@ fn config_bound_quorum_rounds_cancel_on_append_truncation_and_snapshot_discardin
 
     // Proposing a config entry cancels all 4 open rounds bound to cfg1.
     dyn_state
-        .propose_with_barrier(ProposeConfigRequest {
+        .propose_with_barrier(crate::reconfig::ProposeConfigRequest {
             log_index: 5,
             term: 2,
             commit_index: 4,
             commit_term: 2,
-            change: ConfigChange::AddLearner(NODE_D.into()),
+            change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
             next_config_ref: test_ref("round-cfg-2"),
         })
         .expect("propose cfg2");
@@ -47,13 +39,13 @@ fn config_bound_quorum_rounds_cancel_on_append_truncation_and_snapshot_discardin
     assert!(
         dyn_state
             .rounds_mut()
-            .open_round(QuorumRoundKind::AppendCommit, "r-2".into(), 2, [NODE_A.to_owned()])
+            .open_round(crate::reconfig::QuorumRoundKind::AppendCommit, "r-2".into(), 2, [NODE_A.to_owned()])
     );
     let active_cfg2 = dyn_state.active_config().clone();
     // Stale grant from epoch 1 MUST add zero credit even while cfg2 is active.
     assert!(!dyn_state.rounds_mut().record_grant(
-        &QuorumGrant {
-            kind: QuorumRoundKind::AppendCommit,
+        &crate::reconfig::QuorumGrant {
+            kind: crate::reconfig::QuorumRoundKind::AppendCommit,
             round_id: "r-2",
             voter_id: NODE_B,
             term: 2,
@@ -70,8 +62,8 @@ fn config_bound_quorum_rounds_cancel_on_append_truncation_and_snapshot_discardin
     assert_eq!(dyn_state.config_ref(), cfg1.config_ref);
     let restored_cfg = dyn_state.active_config().clone();
     assert!(!dyn_state.rounds_mut().record_grant(
-        &QuorumGrant {
-            kind: QuorumRoundKind::AppendCommit,
+        &crate::reconfig::QuorumGrant {
+            kind: crate::reconfig::QuorumRoundKind::AppendCommit,
             round_id: "r-2",
             voter_id: NODE_B,
             term: 2,
@@ -85,12 +77,12 @@ fn config_bound_quorum_rounds_cancel_on_append_truncation_and_snapshot_discardin
     assert!(
         dyn_state
             .rounds_mut()
-            .open_round(QuorumRoundKind::ReadProbe, "read-1".into(), 3, [NODE_A.to_owned()])
+            .open_round(crate::reconfig::QuorumRoundKind::ReadProbe, "read-1".into(), 3, [NODE_A.to_owned()])
     );
     let snap_cfg = dynamic_config(3, "round-cfg-snap-3", &[NODE_A, NODE_B, NODE_C, NODE_D], &[]);
     let cancelled_on_snap = dyn_state
         .install_snapshot(
-            SnapshotConfigBoundary {
+            crate::reconfig::SnapshotConfigBoundary {
                 last_included_index: 10,
                 last_included_term: 3,
                 config: snap_cfg,
@@ -121,7 +113,7 @@ fn replica_discards_stale_config_read_and_append_credit_and_cancels_reads_on_rec
     // Propose a config change (epoch 2): the in-flight read bound to epoch 1 MUST be cancelled.
     let reconfig = apply_replica_event(&read_started.next, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("req-cancel-read"),
-        change: ConfigChange::AddLearner(NODE_D.into()),
+        change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
         config_ref: test_ref("cfg-epoch-2-cancel-read"),
     })
     .expect("reconfig cancels read");
@@ -224,28 +216,29 @@ fn snapshot_boundary_plus_retained_suffix_reconstructs_effective_membership_dete
     let cfg2 = dynamic_config(2, "snap-cfg-2", &[NODE_A, NODE_B, NODE_C], &[NODE_D]);
     let cfg3 = dynamic_config(3, "snap-cfg-3", &[NODE_A, NODE_B, NODE_C, NODE_D], &[]);
 
-    let boundary = SnapshotConfigBoundary {
+    let boundary = crate::reconfig::SnapshotConfigBoundary {
         last_included_index: 4,
         last_included_term: 2,
         config: cfg2.clone(),
     };
-    let suffix = vec![ConfigLogEntry {
+    let suffix = vec![crate::reconfig::ConfigLogEntry {
         log_index: 7,
         term: 2,
-        change: ConfigChange::PromoteVoter(NODE_D.into()),
+        change: crate::reconfig::ConfigChange::PromoteVoter(NODE_D.into()),
         config: cfg3.clone(),
     }];
 
     // Reconstruct when suffix entry 7 is uncommitted (commit_index = 5): committed = cfg2, active =
     // cfg3.
-    let rec_uncommitted =
-        reconstruct_from_snapshot_and_suffix(&boundary, &suffix, 5, 3).expect("reconstruct uncommitted");
+    let rec_uncommitted = crate::reconfig::reconstruct_from_snapshot_and_suffix(&boundary, &suffix, 5, 3)
+        .expect("reconstruct uncommitted");
     assert_eq!(rec_uncommitted.committed_config, cfg2);
     assert_eq!(rec_uncommitted.active_config, cfg3);
     assert!(rec_uncommitted.pending.is_some());
 
     // Reconstruct when suffix entry 7 is committed (commit_index = 7): both committed & active = cfg3.
-    let rec_committed = reconstruct_from_snapshot_and_suffix(&boundary, &suffix, 7, 3).expect("reconstruct committed");
+    let rec_committed =
+        crate::reconfig::reconstruct_from_snapshot_and_suffix(&boundary, &suffix, 7, 3).expect("reconstruct committed");
     assert_eq!(rec_committed.committed_config, cfg3);
     assert_eq!(rec_committed.active_config, cfg3);
     assert!(rec_committed.pending.is_none());
@@ -259,7 +252,7 @@ fn snapshot_boundary_plus_retained_suffix_reconstructs_effective_membership_dete
         followers,
         "snap-add-d",
         "snap-live-cfg-2",
-        ConfigChange::AddLearner(NODE_D.into()),
+        crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
     );
     assert_eq!(leader.commit_index, 2);
     assert_eq!(leader.membership.config_epoch, 2);
@@ -267,7 +260,7 @@ fn snapshot_boundary_plus_retained_suffix_reconstructs_effective_membership_dete
     // Append uncommitted AddLearner(node-e) at index 3 (epoch 3), then snapshot at last_applied = 2!
     let pending_e = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
         request_ref: test_ref("snap-add-e"),
-        change: ConfigChange::AddLearner(NODE_E.into()),
+        change: crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
         config_ref: test_ref("snap-live-cfg-3"),
     })
     .expect("uncommitted add-e")
@@ -288,13 +281,13 @@ fn snapshot_boundary_plus_retained_suffix_reconstructs_effective_membership_dete
     assert!(snap_step.next.learners.contains_key(NODE_E));
 
     // Follower InstallSnapshot with matching boundary retains suffix config; non-matching discards it.
-    let mut follower_mem = DynamicMembershipState::from_config(cfg1, 3).expect("follower dyn");
+    let mut follower_mem = crate::reconfig::DynamicMembershipState::from_config(cfg1, 3).expect("follower dyn");
     follower_mem
         .append_replicated_config(
-            ConfigLogEntry {
+            crate::reconfig::ConfigLogEntry {
                 log_index: 4,
                 term: 2,
-                change: ConfigChange::AddLearner(NODE_D.into()),
+                change: crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
                 config: cfg2.clone(),
             },
             4,
@@ -302,10 +295,10 @@ fn snapshot_boundary_plus_retained_suffix_reconstructs_effective_membership_dete
         .expect("follower cfg2");
     follower_mem
         .append_replicated_config(
-            ConfigLogEntry {
+            crate::reconfig::ConfigLogEntry {
                 log_index: 7,
                 term: 2,
-                change: ConfigChange::PromoteVoter(NODE_D.into()),
+                change: crate::reconfig::ConfigChange::PromoteVoter(NODE_D.into()),
                 config: cfg3.clone(),
             },
             5,

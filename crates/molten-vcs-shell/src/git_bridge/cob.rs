@@ -1,20 +1,5 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::path::Path;
-
-use molten_vcs_core::MAX_TREE_ENTRIES;
-use molten_vcs_core::VcsDigest;
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::validate_git_oid;
-
-use super::process::MAX_GIT_META_BYTES;
-use super::process::run_git;
-use crate::store::AspenVcsStore;
-use crate::store::MAX_BLOB_BYTES;
-use crate::store::VcsStoreError;
-
 pub(super) struct ObjectExtractTarget<'a> {
-    pub(super) git_dir: &'a Path,
+    pub(super) git_dir: &'a std::path::Path,
     pub(super) obj_type: &'a str,
     pub(super) git_oid: &'a str,
     pub(super) actor_id: &'a str,
@@ -22,19 +7,19 @@ pub(super) struct ObjectExtractTarget<'a> {
 
 pub(super) fn extract_cob_payload_json(
     target: &ObjectExtractTarget<'_>,
-    seen_blobs: &mut BTreeSet<VcsDigest>,
+    seen_blobs: &mut std::collections::BTreeSet<molten_vcs_core::VcsDigest>,
     blobs_imported: &mut u64,
-    store: &mut AspenVcsStore,
-) -> Result<String, VcsStoreError> {
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<String, crate::store::VcsStoreError> {
     let ObjectExtractTarget {
         git_dir,
         obj_type,
         git_oid,
         actor_id,
     } = *target;
-    let max_blob_bytes = MAX_BLOB_BYTES as u64;
+    let max_blob_bytes = crate::store::MAX_BLOB_BYTES as u64;
     if obj_type == "blob" {
-        let bytes = run_git(git_dir, &["cat-file", "blob", git_oid], max_blob_bytes)?;
+        let bytes = super::process::run_git(git_dir, &["cat-file", "blob", git_oid], max_blob_bytes)?;
         let digest = store.put_blob(&bytes)?;
         if seen_blobs.insert(digest.clone()) {
             *blobs_imported = blobs_imported.saturating_add(1);
@@ -50,20 +35,21 @@ pub(super) fn extract_cob_payload_json(
             "blob_digest": digest,
             "size_bytes": bytes.len(),
         }))
-        .map_err(|err| VcsStoreError::InvalidData {
+        .map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "encode COB blob envelope".to_string(),
             message: err.to_string(),
         });
     }
 
     if obj_type == "commit" {
-        let ls_tree = run_git(git_dir, &["ls-tree", "-r", "-z", git_oid], MAX_GIT_META_BYTES)?;
+        let ls_tree =
+            super::process::run_git(git_dir, &["ls-tree", "-r", "-z", git_oid], super::process::MAX_GIT_META_BYTES)?;
         let record_count = ls_tree.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
-        if record_count > MAX_TREE_ENTRIES {
-            return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+        if record_count > molten_vcs_core::MAX_TREE_ENTRIES {
+            return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
                 kind: "cob_tree_entries".to_string(),
                 actual: record_count,
-                max: MAX_TREE_ENTRIES,
+                max: molten_vcs_core::MAX_TREE_ENTRIES,
             }));
         }
         let mut entries_vec: Vec<(String, serde_json::Value)> = Vec::with_capacity(record_count);
@@ -83,8 +69,8 @@ pub(super) fn extract_cob_payload_json(
             if entry_type != "blob" {
                 continue;
             }
-            validate_git_oid(entry_oid)?;
-            let blob_bytes = run_git(git_dir, &["cat-file", "blob", entry_oid], max_blob_bytes)?;
+            molten_vcs_core::validate_git_oid(entry_oid)?;
+            let blob_bytes = super::process::run_git(git_dir, &["cat-file", "blob", entry_oid], max_blob_bytes)?;
             let blob_digest = store.put_blob(&blob_bytes)?;
             if seen_blobs.insert(blob_digest.clone()) {
                 *blobs_imported = blobs_imported.saturating_add(1);
@@ -101,13 +87,13 @@ pub(super) fn extract_cob_payload_json(
                 }),
             ));
         }
-        let entries_map: BTreeMap<String, serde_json::Value> = entries_vec.into_iter().collect();
+        let entries_map: std::collections::BTreeMap<String, serde_json::Value> = entries_vec.into_iter().collect();
         return serde_json::to_string(&serde_json::json!({
             "git_oid": git_oid,
             "actor_id": actor_id,
             "entries": entries_map,
         }))
-        .map_err(|err| VcsStoreError::InvalidData {
+        .map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "encode COB commit envelope".to_string(),
             message: err.to_string(),
         });
@@ -118,7 +104,7 @@ pub(super) fn extract_cob_payload_json(
         "object_type": obj_type,
         "actor_id": actor_id,
     }))
-    .map_err(|err| VcsStoreError::InvalidData {
+    .map_err(|err| crate::store::VcsStoreError::InvalidData {
         context: "encode COB fallback envelope".to_string(),
         message: err.to_string(),
     })

@@ -2,14 +2,6 @@
 //! (`live-raft-dynamic-v1`).
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use alloc::collections::BTreeSet;
-
-use crate::denial::IdentityError;
-use crate::model::ClusterMemberConfig;
-use crate::model::MemberRole;
-use crate::model::StaticMembership;
-use crate::model::count_u32;
-use crate::model::majority_quorum_u32;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -31,7 +23,7 @@ pub const INITIAL_DYNAMIC_CONFIG_REF: &str = "blake3:576eff5d93d31f20a4142b3771a
 pub trait MembershipConfigIdentity {
     /// Compute the canonical content ref (`blake3:<64 lowercase hex>`) for `config` over
     /// `(config_epoch, voters, witnesses, learners)`.
-    fn membership_config_ref(&self, config: &MembershipConfig) -> Result<String, IdentityError>;
+    fn membership_config_ref(&self, config: &MembershipConfig) -> Result<String, crate::denial::IdentityError>;
 }
 
 /// Single-server membership transition (Raft dissertation §4.1).
@@ -86,24 +78,24 @@ impl ConfigChange {
 pub struct MembershipConfig {
     pub config_epoch: u64,
     pub config_ref: String,
-    pub voters: BTreeSet<NodeId>,
-    pub witnesses: BTreeSet<NodeId>,
-    pub learners: BTreeSet<NodeId>,
+    pub voters: alloc::collections::BTreeSet<NodeId>,
+    pub witnesses: alloc::collections::BTreeSet<NodeId>,
+    pub learners: alloc::collections::BTreeSet<NodeId>,
 }
 
 impl MembershipConfig {
     /// Total voting members (`voters + witnesses`); learners never inflate quorum.
     pub fn voting_count(&self) -> u32 {
-        count_u32(&self.voters).saturating_add(count_u32(&self.witnesses))
+        crate::model::count_u32(&self.voters).saturating_add(crate::model::count_u32(&self.witnesses))
     }
 
     /// Strict-majority quorum over the voting cohort (`voters + witnesses`).
     pub fn quorum_count(&self) -> u32 {
-        majority_quorum_u32(self.voting_count())
+        crate::model::majority_quorum_u32(self.voting_count())
     }
 
     /// Canonical sorted voting members (`voters` union `witnesses`).
-    pub fn voting_members(&self) -> BTreeSet<NodeId> {
+    pub fn voting_members(&self) -> alloc::collections::BTreeSet<NodeId> {
         self.voters.union(&self.witnesses).cloned().collect()
     }
 
@@ -113,35 +105,36 @@ impl MembershipConfig {
     }
 
     /// Every known member (`voters` union `witnesses` union `learners`).
-    pub fn all_members(&self) -> BTreeSet<NodeId> {
+    pub fn all_members(&self) -> alloc::collections::BTreeSet<NodeId> {
         self.voters.union(&self.witnesses).cloned().chain(self.learners.iter().cloned()).collect()
     }
 
-    /// Lookup a node's [`MemberRole`] in this configuration.
-    pub fn role_of(&self, node_id: &str) -> Option<MemberRole> {
+    /// Lookup a node's [`crate::model::MemberRole`] in this configuration.
+    pub fn role_of(&self, node_id: &str) -> Option<crate::model::MemberRole> {
         if self.voters.contains(node_id) {
-            Some(MemberRole::Voter)
+            Some(crate::model::MemberRole::Voter)
         } else if self.witnesses.contains(node_id) {
-            Some(MemberRole::Witness)
+            Some(crate::model::MemberRole::Witness)
         } else if self.learners.contains(node_id) {
-            Some(MemberRole::Learner)
+            Some(crate::model::MemberRole::Learner)
         } else {
             None
         }
     }
 
-    /// Project the voting cohort into a [`StaticMembership`] carrying `(config_epoch, config_ref)`.
-    pub fn to_static_membership(&self) -> StaticMembership {
-        StaticMembership {
+    /// Project the voting cohort into a [`crate::model::StaticMembership`] carrying `(config_epoch,
+    /// config_ref)`.
+    pub fn to_static_membership(&self) -> crate::model::StaticMembership {
+        crate::model::StaticMembership {
             membership_ref: self.config_ref.clone(),
             config_epoch: self.config_epoch,
             voters: self.voting_members_vec(),
         }
     }
 
-    /// Project into a [`ClusterMemberConfig`].
-    pub fn to_cluster_member_config(&self) -> ClusterMemberConfig {
-        ClusterMemberConfig {
+    /// Project into a [`crate::model::ClusterMemberConfig`].
+    pub fn to_cluster_member_config(&self) -> crate::model::ClusterMemberConfig {
+        crate::model::ClusterMemberConfig {
             membership_ref: self.config_ref.clone(),
             config_epoch: self.config_epoch,
             voters: self.voters.iter().cloned().collect(),
@@ -195,21 +188,21 @@ pub struct PendingConfigChange {
 pub struct MembershipSnapshot {
     pub config_epoch: u64,
     pub config_ref: String,
-    pub voters: BTreeSet<NodeId>,
-    pub witnesses: BTreeSet<NodeId>,
-    pub learners: BTreeSet<NodeId>,
+    pub voters: alloc::collections::BTreeSet<NodeId>,
+    pub witnesses: alloc::collections::BTreeSet<NodeId>,
+    pub learners: alloc::collections::BTreeSet<NodeId>,
 }
 
 impl MembershipSnapshot {
     pub fn voting_count(&self) -> u32 {
-        count_u32(&self.voters).saturating_add(count_u32(&self.witnesses))
+        crate::model::count_u32(&self.voters).saturating_add(crate::model::count_u32(&self.witnesses))
     }
 
     pub fn quorum_count(&self) -> u32 {
-        majority_quorum_u32(self.voting_count())
+        crate::model::majority_quorum_u32(self.voting_count())
     }
 
-    pub fn voting_members(&self) -> BTreeSet<NodeId> {
+    pub fn voting_members(&self) -> alloc::collections::BTreeSet<NodeId> {
         self.voters.union(&self.witnesses).cloned().collect()
     }
 

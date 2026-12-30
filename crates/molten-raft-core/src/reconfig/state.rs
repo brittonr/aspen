@@ -2,31 +2,6 @@
 //! (`live-raft-dynamic-v1`).
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use alloc::collections::BTreeMap;
-
-use super::error::ReconfigError;
-use super::reconstruct::reconstruct_from_snapshot_and_suffix;
-use super::rounds::QuorumRound;
-use super::rounds::QuorumRoundTracker;
-use super::types::ConfigChange;
-use super::types::ConfigLogEntry;
-use super::types::DEFAULT_MIN_SAFE_VOTERS;
-use super::types::INITIAL_DYNAMIC_CONFIG_REF;
-use super::types::MembershipConfig;
-use super::types::MembershipTransition;
-use super::types::NodeId;
-use super::types::PendingConfigChange;
-use super::types::SnapshotConfigBoundary;
-use super::validate::apply_change_to_config;
-use super::validate::check_config_ref;
-use super::validate::validate_change_against_config;
-use super::validate::validate_initial_members;
-use super::validate::validate_membership_config;
-use crate::model::INITIAL_COMMIT_INDEX;
-use crate::model::INITIAL_LOG_INDEX;
-use crate::model::INITIAL_TERM;
-use crate::model::LearnerProgress;
-use crate::model::LearnerReplicationTracker;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -38,7 +13,7 @@ pub struct ProposeConfigRequest {
     pub term: u64,
     pub commit_index: u64,
     pub commit_term: u64,
-    pub change: ConfigChange,
+    pub change: super::types::ConfigChange,
     pub next_config_ref: String,
 }
 
@@ -47,38 +22,45 @@ pub struct ProposeConfigRequest {
 pub struct DynamicMembershipState {
     pub(super) min_safe_voters: u32,
     pub(super) require_learner_caught_up: bool,
-    pub(super) snapshot_boundary: SnapshotConfigBoundary,
-    pub(super) config_log: BTreeMap<u64, ConfigLogEntry>,
-    pub(super) committed_config: MembershipConfig,
-    pub(super) active_config: MembershipConfig,
-    pub(super) pending: Option<PendingConfigChange>,
+    pub(super) snapshot_boundary: super::types::SnapshotConfigBoundary,
+    pub(super) config_log: alloc::collections::BTreeMap<u64, super::types::ConfigLogEntry>,
+    pub(super) committed_config: super::types::MembershipConfig,
+    pub(super) active_config: super::types::MembershipConfig,
+    pub(super) pending: Option<super::types::PendingConfigChange>,
     pub(super) last_config_log_index: u64,
-    pub(super) learner_tracker: LearnerReplicationTracker,
-    pub(super) rounds: QuorumRoundTracker,
-    pub(super) last_cancelled_rounds: Vec<QuorumRound>,
+    pub(super) learner_tracker: crate::model::LearnerReplicationTracker,
+    pub(super) rounds: super::rounds::QuorumRoundTracker,
+    pub(super) last_cancelled_rounds: Vec<super::rounds::QuorumRound>,
 }
 
 impl DynamicMembershipState {
-    /// Construct a dynamic membership state from a validated initial [`MembershipConfig`].
-    pub fn from_config(initial: MembershipConfig, min_safe_voters: u32) -> Result<Self, ReconfigError> {
-        validate_membership_config(&initial, min_safe_voters)?;
-        let learner_vec: Vec<NodeId> = initial.learners.iter().cloned().collect();
-        let rounds = QuorumRoundTracker::new(initial.config_epoch, initial.config_ref.clone());
-        let snapshot_boundary = SnapshotConfigBoundary {
-            last_included_index: INITIAL_COMMIT_INDEX,
-            last_included_term: INITIAL_TERM,
+    /// Construct a dynamic membership state from a validated initial
+    /// [`super::types::MembershipConfig`].
+    pub fn from_config(
+        initial: super::types::MembershipConfig,
+        min_safe_voters: u32,
+    ) -> Result<Self, super::error::ReconfigError> {
+        super::validate::validate_membership_config(&initial, min_safe_voters)?;
+        let learner_vec: Vec<super::types::NodeId> = initial.learners.iter().cloned().collect();
+        let rounds = super::rounds::QuorumRoundTracker::new(initial.config_epoch, initial.config_ref.clone());
+        let snapshot_boundary = super::types::SnapshotConfigBoundary {
+            last_included_index: crate::model::INITIAL_COMMIT_INDEX,
+            last_included_term: crate::model::INITIAL_TERM,
             config: initial.clone(),
         };
         Ok(Self {
             min_safe_voters,
             require_learner_caught_up: true,
             snapshot_boundary,
-            config_log: BTreeMap::new(),
+            config_log: alloc::collections::BTreeMap::new(),
             committed_config: initial.clone(),
             active_config: initial,
             pending: None,
-            last_config_log_index: INITIAL_COMMIT_INDEX,
-            learner_tracker: LearnerReplicationTracker::new_for_learners(&learner_vec, INITIAL_LOG_INDEX),
+            last_config_log_index: crate::model::INITIAL_COMMIT_INDEX,
+            learner_tracker: crate::model::LearnerReplicationTracker::new_for_learners(
+                &learner_vec,
+                crate::model::INITIAL_LOG_INDEX,
+            ),
             rounds,
             last_cancelled_rounds: Vec::new(),
         })
@@ -86,15 +68,15 @@ impl DynamicMembershipState {
 
     /// Construct a dynamic membership state with explicit `min_safe_voters` floor.
     pub fn new(
-        voters: impl IntoIterator<Item = NodeId>,
-        witnesses: impl IntoIterator<Item = NodeId>,
-        learners: impl IntoIterator<Item = NodeId>,
+        voters: impl IntoIterator<Item = super::types::NodeId>,
+        witnesses: impl IntoIterator<Item = super::types::NodeId>,
+        learners: impl IntoIterator<Item = super::types::NodeId>,
         min_safe_voters: u32,
-    ) -> Result<Self, ReconfigError> {
-        let validated = validate_initial_members(voters, witnesses, learners, min_safe_voters)?;
-        let initial = MembershipConfig {
+    ) -> Result<Self, super::error::ReconfigError> {
+        let validated = super::validate::validate_initial_members(voters, witnesses, learners, min_safe_voters)?;
+        let initial = super::types::MembershipConfig {
             config_epoch: 1,
-            config_ref: INITIAL_DYNAMIC_CONFIG_REF.to_owned(),
+            config_ref: super::types::INITIAL_DYNAMIC_CONFIG_REF.to_owned(),
             voters: validated.voters,
             witnesses: validated.witnesses,
             learners: validated.learners,
@@ -104,30 +86,30 @@ impl DynamicMembershipState {
 
     /// Construct a high-availability dynamic membership enforcing at least 3 voting members.
     pub fn new_ha(
-        voters: impl IntoIterator<Item = NodeId>,
-        witnesses: impl IntoIterator<Item = NodeId>,
-        learners: impl IntoIterator<Item = NodeId>,
-    ) -> Result<Self, ReconfigError> {
-        Self::new(voters, witnesses, learners, DEFAULT_MIN_SAFE_VOTERS)
+        voters: impl IntoIterator<Item = super::types::NodeId>,
+        witnesses: impl IntoIterator<Item = super::types::NodeId>,
+        learners: impl IntoIterator<Item = super::types::NodeId>,
+    ) -> Result<Self, super::error::ReconfigError> {
+        Self::new(voters, witnesses, learners, super::types::DEFAULT_MIN_SAFE_VOTERS)
     }
 
     /// Reconstruct a [`DynamicMembershipState`] deterministically from a snapshot boundary
     /// configuration PLUS every configuration entry in the retained log suffix.
     pub fn reconstruct(
-        snapshot_boundary: SnapshotConfigBoundary,
-        retained_suffix_configs: Vec<ConfigLogEntry>,
+        snapshot_boundary: super::types::SnapshotConfigBoundary,
+        retained_suffix_configs: Vec<super::types::ConfigLogEntry>,
         commit_index: u64,
         min_safe_voters: u32,
-    ) -> Result<Self, ReconfigError> {
-        let reconstructed = reconstruct_from_snapshot_and_suffix(
+    ) -> Result<Self, super::error::ReconfigError> {
+        let reconstructed = super::reconstruct::reconstruct_from_snapshot_and_suffix(
             &snapshot_boundary,
             &retained_suffix_configs,
             commit_index,
             min_safe_voters,
         )?;
-        let learner_vec: Vec<NodeId> = reconstructed.active_config.learners.iter().cloned().collect();
-        let next_index = reconstructed.last_config_log_index.saturating_add(1).max(INITIAL_LOG_INDEX);
-        let rounds = QuorumRoundTracker::new(
+        let learner_vec: Vec<super::types::NodeId> = reconstructed.active_config.learners.iter().cloned().collect();
+        let next_index = reconstructed.last_config_log_index.saturating_add(1).max(crate::model::INITIAL_LOG_INDEX);
+        let rounds = super::rounds::QuorumRoundTracker::new(
             reconstructed.active_config.config_epoch,
             reconstructed.active_config.config_ref.clone(),
         );
@@ -135,7 +117,7 @@ impl DynamicMembershipState {
             .into_iter()
             .take(crate::model::MAX_REPLICA_LOG_ENTRIES)
             .map(|entry| (entry.log_index, entry))
-            .collect::<BTreeMap<_, _>>();
+            .collect::<alloc::collections::BTreeMap<_, _>>();
         Ok(Self {
             min_safe_voters,
             require_learner_caught_up: true,
@@ -145,24 +127,25 @@ impl DynamicMembershipState {
             active_config: reconstructed.active_config,
             pending: reconstructed.pending,
             last_config_log_index: reconstructed.last_config_log_index,
-            learner_tracker: LearnerReplicationTracker::new_for_learners(&learner_vec, next_index),
+            learner_tracker: crate::model::LearnerReplicationTracker::new_for_learners(&learner_vec, next_index),
             rounds,
             last_cancelled_rounds: Vec::new(),
         })
     }
 
     /// Enable or disable requiring a learner to be marked caught-up in
-    /// [`LearnerReplicationTracker`] before [`ConfigChange::PromoteVoter`] is admitted.
+    /// [`crate::model::LearnerReplicationTracker`] before
+    /// [`super::types::ConfigChange::PromoteVoter`] is admitted.
     pub fn with_require_learner_caught_up(mut self, is_required: bool) -> Self {
         self.require_learner_caught_up = is_required;
         self
     }
 
-    pub fn learner_tracker_mut(&mut self) -> &mut LearnerReplicationTracker {
+    pub fn learner_tracker_mut(&mut self) -> &mut crate::model::LearnerReplicationTracker {
         &mut self.learner_tracker
     }
 
-    pub fn rounds_mut(&mut self) -> &mut QuorumRoundTracker {
+    pub fn rounds_mut(&mut self) -> &mut super::rounds::QuorumRoundTracker {
         &mut self.rounds
     }
 
@@ -173,12 +156,12 @@ impl DynamicMembershipState {
     pub fn propose_with_barrier(
         &mut self,
         request: ProposeConfigRequest,
-    ) -> Result<MembershipTransition, ReconfigError> {
-        if request.term == INITIAL_TERM
-            || request.commit_index == INITIAL_COMMIT_INDEX
+    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
+        if request.term == crate::model::INITIAL_TERM
+            || request.commit_index == crate::model::INITIAL_COMMIT_INDEX
             || request.commit_term != request.term
         {
-            return Err(ReconfigError::CurrentTermCommitRequired {
+            return Err(super::error::ReconfigError::CurrentTermCommitRequired {
                 term: request.term,
                 commit_index: request.commit_index,
             });
@@ -192,20 +175,24 @@ impl DynamicMembershipState {
         &mut self,
         log_index: u64,
         term: u64,
-        change: ConfigChange,
-    ) -> Result<MembershipTransition, ReconfigError> {
-        let next_epoch = self.active_config.config_epoch.checked_add(1).ok_or(ReconfigError::EpochOverflow)?;
+        change: super::types::ConfigChange,
+    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
+        let next_epoch =
+            self.active_config.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
         let synthetic_ref = deterministic_epoch_ref(next_epoch, log_index, term);
         self.propose_unchecked_barrier(log_index, term, change, synthetic_ref)
     }
 
     /// Commit any pending configuration change whose `log_index <= commit_index`.
-    pub fn commit(&mut self, commit_index: u64) -> Result<Option<PendingConfigChange>, ReconfigError> {
+    pub fn commit(
+        &mut self,
+        commit_index: u64,
+    ) -> Result<Option<super::types::PendingConfigChange>, super::error::ReconfigError> {
         let Some(in_flight) = self.pending.as_ref() else {
             return Ok(None);
         };
         if commit_index < in_flight.log_index {
-            return Err(ReconfigError::CommitIndexBeforePending {
+            return Err(super::error::ReconfigError::CommitIndexBeforePending {
                 commit_index,
                 pending_index: in_flight.log_index,
             });
@@ -217,7 +204,7 @@ impl DynamicMembershipState {
 
     /// Advance commit index without failing when a pending configuration entry lies above
     /// `commit_index`. Returns `Some(committed_change)` if this call committed the pending entry.
-    pub fn advance_commit(&mut self, commit_index: u64) -> Option<PendingConfigChange> {
+    pub fn advance_commit(&mut self, commit_index: u64) -> Option<super::types::PendingConfigChange> {
         let is_ready = self.pending.as_ref().is_some_and(|in_flight| commit_index >= in_flight.log_index);
         if !is_ready {
             return None;
@@ -231,46 +218,48 @@ impl DynamicMembershipState {
         &mut self,
         log_index: u64,
         term: u64,
-        change: ConfigChange,
+        change: super::types::ConfigChange,
         next_config_ref: String,
-    ) -> Result<MembershipTransition, ReconfigError> {
+    ) -> Result<super::types::MembershipTransition, super::error::ReconfigError> {
         if let Some(in_flight) = &self.pending {
-            return Err(ReconfigError::PendingChangeInFlight {
+            return Err(super::error::ReconfigError::PendingChangeInFlight {
                 pending_index: in_flight.log_index,
                 pending_term: in_flight.term,
             });
         }
         if log_index == 0 || log_index <= self.last_config_log_index {
-            return Err(ReconfigError::LogIndexNotMonotonic {
+            return Err(super::error::ReconfigError::LogIndexNotMonotonic {
                 last_index: self.last_config_log_index,
                 proposed_index: log_index,
             });
         }
-        check_config_ref(&next_config_ref)?;
+        super::validate::check_config_ref(&next_config_ref)?;
         if next_config_ref == self.active_config.config_ref {
-            return Err(ReconfigError::DuplicateConfigRef {
+            return Err(super::error::ReconfigError::DuplicateConfigRef {
                 config_ref: next_config_ref,
             });
         }
-        let next_epoch = self.active_config.config_epoch.checked_add(1).ok_or(ReconfigError::EpochOverflow)?;
+        let next_epoch =
+            self.active_config.config_epoch.checked_add(1).ok_or(super::error::ReconfigError::EpochOverflow)?;
         let tracker = self.require_learner_caught_up.then_some(&self.learner_tracker);
-        validate_change_against_config(&self.active_config, self.min_safe_voters, tracker, &change)?;
+        super::validate::validate_change_against_config(&self.active_config, self.min_safe_voters, tracker, &change)?;
 
         let previous_epoch = self.active_config.config_epoch;
         let previous_config_ref = self.active_config.config_ref.clone();
         let previous_voting_count = self.active_config.voting_count();
         let previous_quorum = self.active_config.quorum_count();
 
-        let next_config = apply_change_to_config(&self.active_config, &change, next_epoch, next_config_ref.clone());
+        let next_config =
+            super::validate::apply_change_to_config(&self.active_config, &change, next_epoch, next_config_ref.clone());
         self.update_learner_tracker_for_change(&change, log_index);
 
-        let entry = ConfigLogEntry {
+        let entry = super::types::ConfigLogEntry {
             log_index,
             term,
             change: change.clone(),
             config: next_config.clone(),
         };
-        let pending = PendingConfigChange {
+        let pending = super::types::PendingConfigChange {
             log_index,
             term,
             config_epoch: next_epoch,
@@ -283,7 +272,7 @@ impl DynamicMembershipState {
         self.pending = Some(pending.clone());
         self.last_cancelled_rounds = self.rounds.on_config_changed(next_epoch, next_config_ref.clone());
 
-        Ok(MembershipTransition {
+        Ok(super::types::MembershipTransition {
             pending,
             previous_epoch,
             new_epoch: next_epoch,
@@ -296,23 +285,23 @@ impl DynamicMembershipState {
         })
     }
 
-    fn update_learner_tracker_for_change(&mut self, change: &ConfigChange, log_index: u64) {
+    fn update_learner_tracker_for_change(&mut self, change: &super::types::ConfigChange, log_index: u64) {
         match change {
-            ConfigChange::AddLearner(node_id) => {
-                self.learner_tracker.progress.insert(node_id.clone(), LearnerProgress {
-                    next_index: log_index.saturating_add(1).max(INITIAL_LOG_INDEX),
+            super::types::ConfigChange::AddLearner(node_id) => {
+                self.learner_tracker.progress.insert(node_id.clone(), crate::model::LearnerProgress {
+                    next_index: log_index.saturating_add(1).max(crate::model::INITIAL_LOG_INDEX),
                     match_index: 0,
                     caught_up: false,
                 });
             }
-            ConfigChange::PromoteVoter(node_id)
-            | ConfigChange::RemoveVoter(node_id)
-            | ConfigChange::RemoveMember(node_id) => {
+            super::types::ConfigChange::PromoteVoter(node_id)
+            | super::types::ConfigChange::RemoveVoter(node_id)
+            | super::types::ConfigChange::RemoveMember(node_id) => {
                 self.learner_tracker.progress.remove(node_id);
             }
-            ConfigChange::DemoteToLearner(node_id) => {
-                self.learner_tracker.progress.insert(node_id.clone(), LearnerProgress {
-                    next_index: log_index.saturating_add(1).max(INITIAL_LOG_INDEX),
+            super::types::ConfigChange::DemoteToLearner(node_id) => {
+                self.learner_tracker.progress.insert(node_id.clone(), crate::model::LearnerProgress {
+                    next_index: log_index.saturating_add(1).max(crate::model::INITIAL_LOG_INDEX),
                     match_index: log_index,
                     caught_up: true,
                 });

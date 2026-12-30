@@ -1,8 +1,6 @@
 //! Deterministic refusal errors for Raft §4.1 dynamic membership reconfiguration.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use super::types::NodeId;
-use crate::model::MemberRole;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -11,7 +9,7 @@ use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReconfigError {
     InvalidNodeId {
-        node_id: NodeId,
+        node_id: super::types::NodeId,
         detail: &'static str,
     },
     InvalidConfigRef {
@@ -24,7 +22,7 @@ pub enum ReconfigError {
         min_safe_voters: u32,
         initial_voting_count: u32,
     },
-    DuplicateInitialMember(NodeId),
+    DuplicateInitialMember(super::types::NodeId),
     CurrentTermCommitRequired {
         term: u64,
         commit_index: u64,
@@ -42,19 +40,19 @@ pub enum ReconfigError {
         actual: u64,
     },
     AlreadyMember {
-        node_id: NodeId,
-        role: MemberRole,
+        node_id: super::types::NodeId,
+        role: crate::model::MemberRole,
     },
-    UnknownMember(NodeId),
+    UnknownMember(super::types::NodeId),
     NotLearner {
-        node_id: NodeId,
-        role: MemberRole,
+        node_id: super::types::NodeId,
+        role: crate::model::MemberRole,
     },
     NotVoter {
-        node_id: NodeId,
-        role: MemberRole,
+        node_id: super::types::NodeId,
+        role: crate::model::MemberRole,
     },
-    LearnerNotCaughtUp(NodeId),
+    LearnerNotCaughtUp(super::types::NodeId),
     QuorumWouldDropBelowMinimum {
         current_voters: u32,
         min_voters: u32,
@@ -77,12 +75,12 @@ pub enum ReconfigError {
         detail: &'static str,
     },
     UnprovenCommittedRemoval {
-        removed_voter: NodeId,
+        removed_voter: super::types::NodeId,
         required_quorum: u32,
         attestations: u32,
     },
     RemovedVoterStillPresent {
-        removed_voter: NodeId,
+        removed_voter: super::types::NodeId,
     },
     EpochOverflow,
 }

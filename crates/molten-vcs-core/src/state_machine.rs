@@ -13,11 +13,6 @@ mod records;
 mod snapshot;
 mod workspace;
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-use alloc::string::String;
-use alloc::vec::Vec;
-
 pub use commands::VcsApplyOutcome;
 pub use commands::VcsApplyReceipt;
 pub use commands::VcsCommand;
@@ -31,10 +26,6 @@ pub use records::ProofCarryingMergeBundle;
 pub use records::ProtectedBranchPolicy;
 pub use records::RefRecord;
 pub use records::VirtualWorkspaceLease;
-use serde::Deserialize;
-use serde::Serialize;
-
-use crate::model::VcsDigest;
 
 /// Current snapshot schema version embedded in canonical Preserves envelopes.
 pub const VCS_SNAPSHOT_SCHEMA_VERSION: u64 = 1;
@@ -48,28 +39,29 @@ pub const MAX_COB_PAYLOAD_BYTES: usize = 1_048_576;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct VcsStateMachine {
     pub last_applied_index: u64,
     pub last_applied_term: u64,
     pub policy: ProtectedBranchPolicy,
     /// Map of `(repo, ref_name)` -> [`RefRecord`].
-    pub refs: BTreeMap<(String, String), RefRecord>,
+    pub refs: alloc::collections::BTreeMap<(alloc::string::String, alloc::string::String), RefRecord>,
     /// Commit parent DAG for fast-forward ancestry checks (`commit_digest` -> `parents`).
-    pub commit_parents: BTreeMap<VcsDigest, Vec<VcsDigest>>,
+    pub commit_parents: alloc::collections::BTreeMap<crate::model::VcsDigest, alloc::vec::Vec<crate::model::VcsDigest>>,
     /// Map of `commit_digest` -> `tree_digest` for known commits.
-    pub commit_trees: BTreeMap<VcsDigest, VcsDigest>,
+    pub commit_trees: alloc::collections::BTreeMap<crate::model::VcsDigest, crate::model::VcsDigest>,
     /// Per-repository Jujutsu operation DAG and conflict-free head set.
-    pub jj_ops: BTreeMap<String, JjOpLogState>,
+    pub jj_ops: alloc::collections::BTreeMap<alloc::string::String, JjOpLogState>,
     /// Map of `(repo, cob_type, object_id)` -> [`CobRecord`].
-    pub cobs: BTreeMap<(String, String, String), CobRecord>,
+    pub cobs:
+        alloc::collections::BTreeMap<(alloc::string::String, alloc::string::String, alloc::string::String), CobRecord>,
     /// Monotonic fence token counter for virtual workspaces.
     pub next_fence_token: u64,
     /// Map of `workspace_id` -> [`VirtualWorkspaceLease`].
-    pub workspaces: BTreeMap<String, VirtualWorkspaceLease>,
+    pub workspaces: alloc::collections::BTreeMap<alloc::string::String, VirtualWorkspaceLease>,
     /// Registered content-addressed object digests (blobs, trees, commits) for set reconciliation.
-    pub known_objects: BTreeSet<VcsDigest>,
+    pub known_objects: alloc::collections::BTreeSet<crate::model::VcsDigest>,
 }
 
 impl Default for VcsStateMachine {
@@ -86,14 +78,14 @@ impl VcsStateMachine {
             last_applied_index: 0,
             last_applied_term: 0,
             policy,
-            refs: BTreeMap::new(),
-            commit_parents: BTreeMap::new(),
-            commit_trees: BTreeMap::new(),
-            jj_ops: BTreeMap::new(),
-            cobs: BTreeMap::new(),
+            refs: alloc::collections::BTreeMap::new(),
+            commit_parents: alloc::collections::BTreeMap::new(),
+            commit_trees: alloc::collections::BTreeMap::new(),
+            jj_ops: alloc::collections::BTreeMap::new(),
+            cobs: alloc::collections::BTreeMap::new(),
             next_fence_token: 0,
-            workspaces: BTreeMap::new(),
-            known_objects: BTreeSet::new(),
+            workspaces: alloc::collections::BTreeMap::new(),
+            known_objects: alloc::collections::BTreeSet::new(),
         }
     }
 

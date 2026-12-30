@@ -3,11 +3,9 @@
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
 use super::super::*;
-use super::reconfig_to_replica_error;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::reconfig::QuorumRoundKind;
 
 /// Synchronize `ReplicaState` membership, role, and learner progress from `dynamic_membership`.
 pub(in crate::transition) fn sync_state_from_dynamic(state: &mut ReplicaState) {
@@ -43,7 +41,7 @@ pub(super) fn cancel_stale_reads(state: &mut ReplicaState, max_outcomes: usize) 
     let pending: Vec<PendingReplicaRead> = state.pending_reads.values().cloned().collect();
     state.pending_reads.clear();
     if let Some(dynamic) = state.dynamic_membership.as_mut() {
-        let _cancelled = dynamic.rounds_mut().cancel_kind(QuorumRoundKind::ReadProbe);
+        let _cancelled = dynamic.rounds_mut().cancel_kind(crate::reconfig::QuorumRoundKind::ReadProbe);
     }
     let mut outcomes = Vec::with_capacity(pending.len().min(max_outcomes));
     for read in pending.into_iter().take(max_outcomes) {
@@ -126,7 +124,7 @@ pub(in crate::transition) fn on_follower_log_merged(
     if let Some(cut_from) = truncate_from {
         let keep_through = cut_from.saturating_sub(NEXT_LOG_INDEX_STEP);
         if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
-            dynamic.truncate_suffix(keep_through, commit_index).map_err(reconfig_to_replica_error)?;
+            dynamic.truncate_suffix(keep_through, commit_index).map_err(super::reconfig_to_replica_error)?;
         }
     }
 
@@ -142,7 +140,7 @@ pub(in crate::transition) fn on_follower_log_merged(
                 "dynamic Raft config entry requires verified MembershipConfig payload",
             ))?;
         if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
-            dynamic.append_replicated_config(matched, commit_index).map_err(reconfig_to_replica_error)?;
+            dynamic.append_replicated_config(matched, commit_index).map_err(super::reconfig_to_replica_error)?;
         }
     }
 
@@ -183,7 +181,7 @@ pub(in crate::transition) fn on_snapshot_installed(
     if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
         dynamic
             .install_snapshot(boundary, commit_index, is_suffix_retained)
-            .map_err(reconfig_to_replica_error)?;
+            .map_err(super::reconfig_to_replica_error)?;
     }
     sync_state_from_dynamic(&mut transition.next);
     if transition.next.membership.membership_ref != previous_ref

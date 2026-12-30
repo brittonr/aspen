@@ -1,90 +1,77 @@
 //! Multi-Raft command, apply outcome, and receipt definitions for [`super::VcsStateMachine`].
 
-use alloc::collections::BTreeSet;
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use serde::Deserialize;
-use serde::Serialize;
-
-use super::OverlayDelta;
-use super::ProofCarryingMergeBundle;
-use super::ProtectedBranchPolicy;
-use crate::model::VcsCommit;
-use crate::model::VcsDigest;
-
 /// Replicated Multi-Raft commands applied to [`super::VcsStateMachine`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub enum VcsCommand {
     RegisterCommit {
-        commit: VcsCommit,
+        commit: crate::model::VcsCommit,
     },
     RegisterObjects {
-        digests: Vec<VcsDigest>,
+        digests: alloc::vec::Vec<crate::model::VcsDigest>,
     },
     SetPolicy {
-        policy: ProtectedBranchPolicy,
+        policy: super::ProtectedBranchPolicy,
     },
     RevokeUcanGrant {
-        grant_digest: VcsDigest,
+        grant_digest: crate::model::VcsDigest,
     },
     BootstrapImportRef {
-        repo: String,
-        ref_name: String,
-        commit_digest: VcsDigest,
-        git_oid: String,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        commit_digest: crate::model::VcsDigest,
+        git_oid: alloc::string::String,
     },
     AdvanceRef {
-        repo: String,
-        ref_name: String,
-        expected_old: Option<VcsDigest>,
-        new_commit: VcsDigest,
-        proof_bundle: Option<ProofCarryingMergeBundle>,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        expected_old: Option<crate::model::VcsDigest>,
+        new_commit: crate::model::VcsDigest,
+        proof_bundle: Option<super::ProofCarryingMergeBundle>,
         allow_force: bool,
-        touched_paths: Vec<String>,
+        touched_paths: alloc::vec::Vec<alloc::string::String>,
     },
     AppendJjOp {
-        repo: String,
-        op_id: VcsDigest,
-        parent_ops: Vec<VcsDigest>,
-        view_digest: VcsDigest,
-        working_copy_commit: VcsDigest,
-        origin_node: String,
+        repo: alloc::string::String,
+        op_id: crate::model::VcsDigest,
+        parent_ops: alloc::vec::Vec<crate::model::VcsDigest>,
+        view_digest: crate::model::VcsDigest,
+        working_copy_commit: crate::model::VcsDigest,
+        origin_node: alloc::string::String,
     },
     UpsertCob {
-        repo: String,
-        cob_type: String,
-        object_id: String,
-        actor_id: String,
+        repo: alloc::string::String,
+        cob_type: alloc::string::String,
+        object_id: alloc::string::String,
+        actor_id: alloc::string::String,
         expected_epoch: u64,
-        payload_digest: VcsDigest,
-        payload_json: String,
+        payload_digest: crate::model::VcsDigest,
+        payload_json: alloc::string::String,
     },
     AcquireWorkspaceLease {
-        workspace_id: String,
-        repo: String,
-        base_ref: String,
-        base_commit: VcsDigest,
-        agent_id: String,
+        workspace_id: alloc::string::String,
+        repo: alloc::string::String,
+        base_ref: alloc::string::String,
+        base_commit: crate::model::VcsDigest,
+        agent_id: alloc::string::String,
         now_tick: u64,
         lease_ttl_ticks: u64,
     },
     FlushWorkspaceOverlay {
-        workspace_id: String,
-        agent_id: String,
+        workspace_id: alloc::string::String,
+        agent_id: alloc::string::String,
         fence_token: u64,
         now_tick: u64,
-        delta: OverlayDelta,
-        new_commit: VcsDigest,
+        delta: super::OverlayDelta,
+        new_commit: crate::model::VcsDigest,
     },
     ReleaseWorkspaceLease {
-        workspace_id: String,
-        agent_id: String,
+        workspace_id: alloc::string::String,
+        agent_id: alloc::string::String,
         fence_token: u64,
     },
     ExpireWorkspaceLeases {
@@ -97,52 +84,52 @@ pub enum VcsCommand {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub enum VcsApplyOutcome {
     CommitRegistered {
-        commit_digest: VcsDigest,
+        commit_digest: crate::model::VcsDigest,
     },
     ObjectsRegistered {
         count: usize,
     },
     PolicyUpdated,
     UcanGrantRevoked {
-        grant_digest: VcsDigest,
+        grant_digest: crate::model::VcsDigest,
     },
     RefAdvanced {
-        repo: String,
-        ref_name: String,
-        old_commit: Option<VcsDigest>,
-        new_commit: VcsDigest,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        old_commit: Option<crate::model::VcsDigest>,
+        new_commit: crate::model::VcsDigest,
     },
     JjOpAppended {
-        repo: String,
-        op_id: VcsDigest,
-        op_heads: BTreeSet<VcsDigest>,
+        repo: alloc::string::String,
+        op_id: crate::model::VcsDigest,
+        op_heads: alloc::collections::BTreeSet<crate::model::VcsDigest>,
     },
     CobUpserted {
-        repo: String,
-        cob_type: String,
-        object_id: String,
+        repo: alloc::string::String,
+        cob_type: alloc::string::String,
+        object_id: alloc::string::String,
         new_epoch: u64,
     },
     WorkspaceLeaseAcquired {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
         fence_token: u64,
         expires_at_tick: u64,
     },
     WorkspaceOverlayFlushed {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
         fence_token: u64,
-        new_commit: VcsDigest,
+        new_commit: crate::model::VcsDigest,
     },
     WorkspaceLeaseReleased {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
         fence_token: u64,
     },
     WorkspaceLeasesExpired {
-        expired_workspace_ids: Vec<String>,
+        expired_workspace_ids: alloc::vec::Vec<alloc::string::String>,
     },
 }
 
@@ -151,11 +138,11 @@ pub enum VcsApplyOutcome {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub struct VcsApplyReceipt {
     pub log_index: u64,
     pub term: u64,
-    pub state_digest: VcsDigest,
+    pub state_digest: crate::model::VcsDigest,
     pub outcome: VcsApplyOutcome,
 }

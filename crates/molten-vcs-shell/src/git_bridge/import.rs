@@ -1,53 +1,27 @@
-use std::collections::BTreeSet;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_vcs_core::ProofCarryingMergeBundle;
-use molten_vcs_core::VcsCommand;
-use molten_vcs_core::VcsDigest;
-use molten_vcs_core::VcsModelError;
-use molten_vcs_core::validate_git_oid;
-use molten_vcs_core::validate_ref_name;
-use molten_vcs_core::validate_repo_name;
-
 const MAX_IMPORT_REFS: usize = 1_000_000;
-
-use super::cob::extract_cob_payload_json;
-use super::cob::parse_radicle_cob_ref;
-use super::commit::compute_touched_paths;
-use super::commit::import_single_commit;
-use super::process::MAX_GIT_META_BYTES;
-use super::process::peel_tag_to_commit;
-use super::process::resolve_git_dir;
-use super::process::run_git;
-use super::receipts::FLEET_RECEIPT_DOMAIN;
-use super::receipts::FleetMigrationReceiptV1;
-use super::receipts::MigrationReceiptV1;
-use crate::store::AspenVcsStore;
-use crate::store::VcsStoreError;
 
 /// Imports refs (`refs/heads/*`, `refs/tags/*`), reachable commits, trees, blobs, and Radicle COB
 /// refs (`refs/namespaces/*/refs/cobs/*`) from a Git repository into Aspen CAS + `VcsStateMachine`.
 pub fn import_git_repo(
     repo_name: &str,
-    git_dir: &Path,
-    store: &mut AspenVcsStore,
-) -> Result<MigrationReceiptV1, VcsStoreError> {
+    git_dir: &std::path::Path,
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<super::receipts::MigrationReceiptV1, crate::store::VcsStoreError> {
     import_git_repo_with_proof(repo_name, git_dir, None, store)
 }
 
-/// Imports a Git repository, optionally supplying a [`ProofCarryingMergeBundle`] for advancing
-/// already-existing protected branches.
+/// Imports a Git repository, optionally supplying a [`molten_vcs_core::ProofCarryingMergeBundle`]
+/// for advancing already-existing protected branches.
 pub fn import_git_repo_with_proof(
     repo_name: &str,
-    git_dir: &Path,
-    proof_bundle: Option<ProofCarryingMergeBundle>,
-    store: &mut AspenVcsStore,
-) -> Result<MigrationReceiptV1, VcsStoreError> {
-    validate_repo_name(repo_name)?;
-    let resolved_git_dir = resolve_git_dir(git_dir)?;
+    git_dir: &std::path::Path,
+    proof_bundle: Option<molten_vcs_core::ProofCarryingMergeBundle>,
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<super::receipts::MigrationReceiptV1, crate::store::VcsStoreError> {
+    molten_vcs_core::validate_repo_name(repo_name)?;
+    let resolved_git_dir = super::process::resolve_git_dir(git_dir)?;
 
-    let refs_raw = run_git(
+    let refs_raw = super::process::run_git(
         &resolved_git_dir,
         &[
             "for-each-ref",
@@ -57,12 +31,12 @@ pub fn import_git_repo_with_proof(
             "refs/tags",
             "refs/namespaces",
         ],
-        MAX_GIT_META_BYTES,
+        super::process::MAX_GIT_META_BYTES,
     )?;
 
     let ref_line_count = refs_raw.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count();
     if ref_line_count > MAX_IMPORT_REFS {
-        return Err(VcsStoreError::Model(VcsModelError::PayloadTooLarge {
+        return Err(crate::store::VcsStoreError::Model(molten_vcs_core::VcsModelError::PayloadTooLarge {
             kind: "git_import_refs".to_string(),
             actual: ref_line_count,
             max: MAX_IMPORT_REFS,
@@ -77,27 +51,27 @@ pub fn import_git_repo_with_proof(
         }
         let mut parts = line.split(|b| *b == 0);
         let (Some(ref_b), Some(type_b), Some(oid_b)) = (parts.next(), parts.next(), parts.next()) else {
-            return Err(VcsStoreError::InvalidData {
+            return Err(crate::store::VcsStoreError::InvalidData {
                 context: "git for-each-ref".to_string(),
                 message: "malformed for-each-ref record".to_string(),
             });
         };
-        let ref_name = String::from_utf8(ref_b.to_vec()).map_err(|err| VcsStoreError::InvalidData {
+        let ref_name = String::from_utf8(ref_b.to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "git ref name utf8".to_string(),
             message: err.to_string(),
         })?;
-        let obj_type = String::from_utf8(type_b.to_vec()).map_err(|err| VcsStoreError::InvalidData {
+        let obj_type = String::from_utf8(type_b.to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "git object type utf8".to_string(),
             message: err.to_string(),
         })?;
-        let git_oid = String::from_utf8(oid_b.to_vec()).map_err(|err| VcsStoreError::InvalidData {
+        let git_oid = String::from_utf8(oid_b.to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "git oid utf8".to_string(),
             message: err.to_string(),
         })?;
-        validate_ref_name(&ref_name)?;
-        validate_git_oid(&git_oid)?;
+        molten_vcs_core::validate_ref_name(&ref_name)?;
+        molten_vcs_core::validate_git_oid(&git_oid)?;
 
-        if parse_radicle_cob_ref(&ref_name).is_some() {
+        if super::cob::parse_radicle_cob_ref(&ref_name).is_some() {
             cob_refs.push((ref_name, obj_type, git_oid));
         } else if ref_name.starts_with("refs/heads/") || ref_name.starts_with("refs/tags/") {
             standard_refs.push((ref_name, obj_type, git_oid));
@@ -109,46 +83,50 @@ pub fn import_git_repo_with_proof(
     let mut blobs_imported = 0u64;
     let mut refs_imported = 0u64;
     let mut cobs_imported = 0u64;
-    let mut seen_blobs: BTreeSet<VcsDigest> = BTreeSet::new();
-    let mut seen_trees: BTreeSet<VcsDigest> = BTreeSet::new();
+    let mut seen_blobs: std::collections::BTreeSet<molten_vcs_core::VcsDigest> = std::collections::BTreeSet::new();
+    let mut seen_trees: std::collections::BTreeSet<molten_vcs_core::VcsDigest> = std::collections::BTreeSet::new();
 
     for (ref_name, obj_type, raw_oid) in standard_refs {
         let target_commit_oid = if obj_type == "commit" {
             raw_oid
         } else if obj_type == "tag" {
-            peel_tag_to_commit(&resolved_git_dir, &raw_oid)?
+            super::process::peel_tag_to_commit(&resolved_git_dir, &raw_oid)?
         } else {
             continue;
         };
 
-        let rev_list_raw = run_git(
+        let rev_list_raw = super::process::run_git(
             &resolved_git_dir,
             &["rev-list", "--reverse", "--topo-order", &target_commit_oid],
-            MAX_GIT_META_BYTES,
+            super::process::MAX_GIT_META_BYTES,
         )?;
-        let rev_list_str = String::from_utf8(rev_list_raw).map_err(|err| VcsStoreError::InvalidData {
+        let rev_list_str = String::from_utf8(rev_list_raw).map_err(|err| crate::store::VcsStoreError::InvalidData {
             context: "git rev-list utf8".to_string(),
             message: err.to_string(),
         })?;
 
         for commit_oid in rev_list_str.lines().filter(|l| !l.is_empty()) {
-            validate_git_oid(commit_oid)?;
+            molten_vcs_core::validate_git_oid(commit_oid)?;
             if store.lookup_aspen_by_git(repo_name, commit_oid)?.is_some() {
                 continue;
             }
-            let imported =
-                import_single_commit(repo_name, &resolved_git_dir, commit_oid, &mut super::commit::ImportTracker {
+            let imported = super::commit::import_single_commit(
+                repo_name,
+                &resolved_git_dir,
+                commit_oid,
+                &mut super::commit::ImportTracker {
                     seen_blobs: &mut seen_blobs,
                     seen_trees: &mut seen_trees,
                     store,
-                })?;
+                },
+            )?;
             commits_imported = commits_imported.saturating_add(1);
             trees_imported = trees_imported.saturating_add(imported.trees_added);
             blobs_imported = blobs_imported.saturating_add(imported.blobs_added);
         }
 
         let Some(head_digest) = store.lookup_aspen_by_git(repo_name, &target_commit_oid)? else {
-            return Err(VcsStoreError::InvalidData {
+            return Err(crate::store::VcsStoreError::InvalidData {
                 context: "resolve imported head commit".to_string(),
                 message: format!("commit {target_commit_oid} missing after import"),
             });
@@ -157,7 +135,7 @@ pub fn import_git_repo_with_proof(
         let existing = store.state().get_ref(repo_name, &ref_name).map(|r| r.commit_digest.clone());
         match existing {
             None => {
-                store.apply_command(VcsCommand::BootstrapImportRef {
+                store.apply_command(molten_vcs_core::VcsCommand::BootstrapImportRef {
                     repo: repo_name.to_string(),
                     ref_name: ref_name.clone(),
                     commit_digest: head_digest,
@@ -167,8 +145,8 @@ pub fn import_git_repo_with_proof(
             }
             Some(old) if old == head_digest => {}
             Some(old) => {
-                let touched_paths = compute_touched_paths(store, &old, &head_digest)?;
-                store.apply_command(VcsCommand::AdvanceRef {
+                let touched_paths = super::commit::compute_touched_paths(store, &old, &head_digest)?;
+                store.apply_command(molten_vcs_core::VcsCommand::AdvanceRef {
                     repo: repo_name.to_string(),
                     ref_name: ref_name.clone(),
                     expected_old: Some(old),
@@ -183,10 +161,10 @@ pub fn import_git_repo_with_proof(
     }
 
     for (ref_name, obj_type, git_oid) in cob_refs {
-        let Some((actor_id, cob_type, object_id)) = parse_radicle_cob_ref(&ref_name) else {
+        let Some((actor_id, cob_type, object_id)) = super::cob::parse_radicle_cob_ref(&ref_name) else {
             continue;
         };
-        let payload_json = extract_cob_payload_json(
+        let payload_json = super::cob::extract_cob_payload_json(
             &super::cob::ObjectExtractTarget {
                 git_dir: &resolved_git_dir,
                 obj_type: &obj_type,
@@ -197,7 +175,7 @@ pub fn import_git_repo_with_proof(
             &mut blobs_imported,
             store,
         )?;
-        let payload_digest = VcsDigest::of_bytes(payload_json.as_bytes());
+        let payload_digest = molten_vcs_core::VcsDigest::of_bytes(payload_json.as_bytes());
         let current = store.state().get_cob(repo_name, &cob_type, &object_id);
         if let Some(existing) = current
             && existing.payload_digest == payload_digest
@@ -205,7 +183,7 @@ pub fn import_git_repo_with_proof(
             continue;
         }
         let expected_epoch = current.map_or(0, |c| c.epoch);
-        store.apply_command(VcsCommand::UpsertCob {
+        store.apply_command(molten_vcs_core::VcsCommand::UpsertCob {
             repo: repo_name.to_string(),
             cob_type,
             object_id,
@@ -218,7 +196,7 @@ pub fn import_git_repo_with_proof(
     }
 
     let state_digest = store.state().state_digest();
-    Ok(MigrationReceiptV1::build(
+    Ok(super::receipts::MigrationReceiptV1::build(
         repo_name.to_string(),
         super::receipts::MigrationCounts {
             commits_imported,
@@ -232,11 +210,11 @@ pub fn import_git_repo_with_proof(
 }
 
 /// Batch imports multiple `(repo_name, git_dir)` repositories and emits
-/// [`FleetMigrationReceiptV1`].
+/// [`super::receipts::FleetMigrationReceiptV1`].
 pub fn migrate_fleet(
-    repos: &[(String, PathBuf)],
-    store: &mut AspenVcsStore,
-) -> Result<FleetMigrationReceiptV1, VcsStoreError> {
+    repos: &[(String, std::path::PathBuf)],
+    store: &mut crate::store::AspenVcsStore,
+) -> Result<super::receipts::FleetMigrationReceiptV1, crate::store::VcsStoreError> {
     let mut receipts = Vec::with_capacity(repos.len());
     let mut total_commits = 0u64;
     let mut total_blobs = 0u64;
@@ -254,15 +232,15 @@ pub fn migrate_fleet(
 
     let final_state_digest = store.state().state_digest();
     let mut hasher = blake3::Hasher::new();
-    hasher.update(FLEET_RECEIPT_DOMAIN);
+    hasher.update(super::receipts::FLEET_RECEIPT_DOMAIN);
     hasher.update(&(receipts.len() as u64).to_le_bytes());
     for receipt in &receipts {
         hasher.update(receipt.receipt_digest.as_str().as_bytes());
     }
     hasher.update(final_state_digest.as_str().as_bytes());
-    let receipt_digest = VcsDigest::parse(hasher.finalize().to_hex().as_str())?;
+    let receipt_digest = molten_vcs_core::VcsDigest::parse(hasher.finalize().to_hex().as_str())?;
 
-    Ok(FleetMigrationReceiptV1 {
+    Ok(super::receipts::FleetMigrationReceiptV1 {
         schema: "aspen.vcs.fleet-migration-receipt.v1".to_string(),
         repos: receipts,
         total_commits,

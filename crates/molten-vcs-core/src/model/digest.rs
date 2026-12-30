@@ -1,12 +1,8 @@
 //! Canonical VCS model error enum and validated lowercase 64-hex BLAKE3 [`VcsDigest`].
 
-use alloc::string::String;
 use alloc::string::ToString;
-use core::fmt;
 
-use serde::Deserialize;
 use serde::Deserializer;
-use serde::Serialize;
 use serde::Serializer;
 
 /// Errors produced while validating or constructing canonical VCS model objects.
@@ -14,23 +10,50 @@ use serde::Serializer;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub enum VcsModelError {
-    InvalidDigest { value: String },
-    InvalidPath { path: String, reason: String },
-    DuplicateTreePath { path: String },
-    InvalidIdentifier { kind: String, value: String },
-    InvalidGitOid { value: String },
-    BlobDigestMismatch { expected: VcsDigest, actual: VcsDigest },
-    CommitDigestMismatch { expected: VcsDigest, actual: VcsDigest },
-    TreeDigestMismatch { expected: VcsDigest, actual: VcsDigest },
-    PayloadTooLarge { kind: String, actual: usize, max: usize },
-    Serialization { message: String },
+    InvalidDigest {
+        value: alloc::string::String,
+    },
+    InvalidPath {
+        path: alloc::string::String,
+        reason: alloc::string::String,
+    },
+    DuplicateTreePath {
+        path: alloc::string::String,
+    },
+    InvalidIdentifier {
+        kind: alloc::string::String,
+        value: alloc::string::String,
+    },
+    InvalidGitOid {
+        value: alloc::string::String,
+    },
+    BlobDigestMismatch {
+        expected: VcsDigest,
+        actual: VcsDigest,
+    },
+    CommitDigestMismatch {
+        expected: VcsDigest,
+        actual: VcsDigest,
+    },
+    TreeDigestMismatch {
+        expected: VcsDigest,
+        actual: VcsDigest,
+    },
+    PayloadTooLarge {
+        kind: alloc::string::String,
+        actual: usize,
+        max: usize,
+    },
+    Serialization {
+        message: alloc::string::String,
+    },
 }
 
-impl fmt::Display for VcsModelError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for VcsModelError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidDigest { value } => {
                 write!(f, "invalid lowercase 64-hex BLAKE3 digest: {value}")
@@ -74,10 +97,10 @@ impl core::error::Error for VcsModelError {}
 #[derive(Ord)]
 #[derive(PartialEq)]
 #[derive(PartialOrd)]
-pub struct VcsDigest(String);
+pub struct VcsDigest(alloc::string::String);
 
 impl VcsDigest {
-    pub(super) const fn from_validated_hex(raw: String) -> Self {
+    pub(super) const fn from_validated_hex(raw: alloc::string::String) -> Self {
         Self(raw)
     }
 
@@ -122,21 +145,21 @@ impl VcsDigest {
     }
 }
 
-impl fmt::Display for VcsDigest {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for VcsDigest {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-impl Serialize for VcsDigest {
+impl serde::Serialize for VcsDigest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.0)
     }
 }
 
-impl<'de> Deserialize<'de> for VcsDigest {
+impl<'de> serde::Deserialize<'de> for VcsDigest {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = String::deserialize(deserializer)?;
+        let raw = alloc::string::String::deserialize(deserializer)?;
         Self::parse(&raw).map_err(serde::de::Error::custom)
     }
 }

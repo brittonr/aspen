@@ -1,12 +1,5 @@
 //! Shared cluster key derivation, MAC authentication, and decoded runtime frame types.
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::model::Message;
-use molten_raft_core::model::ReplicaMessageEnvelope;
-
-use crate::node::RuntimeError;
-
 /// Maximum authenticated frame size (80 MiB, leaving room for 72 MiB snapshots + framing).
 pub const MAX_FRAME_BYTES: usize = 80 * 1024 * 1024;
 /// Maximum application snapshot payload size (72 MiB).
@@ -29,9 +22,11 @@ impl std::fmt::Debug for ClusterKey {
 
 impl ClusterKey {
     /// Derive a cluster key from raw secret bytes (`>= 32` bytes required).
-    pub fn from_secret(secret: &[u8]) -> Result<Self, RuntimeError> {
+    pub fn from_secret(secret: &[u8]) -> Result<Self, crate::node::RuntimeError> {
         if secret.len() < MIN_SECRET_BYTES {
-            return Err(RuntimeError::Config(format!("cluster secret must be at least {MIN_SECRET_BYTES} bytes")));
+            return Err(crate::node::RuntimeError::Config(format!(
+                "cluster secret must be at least {MIN_SECRET_BYTES} bytes"
+            )));
         }
         let mut hasher = blake3::Hasher::new_derive_key(MAC_DOMAIN);
         hasher.update(secret);
@@ -82,9 +77,9 @@ pub struct GenesisSeedPayload {
 /// Decoded, authenticated runtime frame delivered between Raft peers.
 #[derive(Clone, Debug)]
 pub struct RuntimeFrame {
-    pub envelope: ReplicaMessageEnvelope,
+    pub envelope: molten_raft_core::model::ReplicaMessageEnvelope,
     /// Content-addressed command payloads (`command_ref -> raw bytes`) attached to `AppendEntries`.
-    pub command_payloads: BTreeMap<String, Vec<u8>>,
+    pub command_payloads: std::collections::BTreeMap<String, Vec<u8>>,
     /// Content-addressed snapshot image bytes attached to `InstallSnapshot`.
     pub snapshot_bytes: Option<Vec<u8>>,
     /// Whether the sender has completed genesis seeding (or runs in `Immediate` mode).
@@ -100,6 +95,7 @@ impl RuntimeFrame {
     /// lane).
     #[must_use]
     pub const fn is_snapshot(&self) -> bool {
-        matches!(self.envelope.message, Message::InstallSnapshot { .. }) || self.genesis_seed.is_some()
+        matches!(self.envelope.message, molten_raft_core::model::Message::InstallSnapshot { .. })
+            || self.genesis_seed.is_some()
     }
 }

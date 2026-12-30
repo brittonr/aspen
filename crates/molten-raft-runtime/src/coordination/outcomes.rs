@@ -2,32 +2,19 @@
 //! [`super::ReplicatedCoordinationBackend`].
 // r[impl molten.coordination.replicated_raft_backend]
 
-use std::collections::BTreeMap;
-
-use molten_raft_core::model::ReadMode;
-use serde::Deserialize;
-use serde::Serialize;
-
-use super::types::BarrierStateEntry;
-use super::types::CoordinationExecutionMode;
-use super::types::JobOwnershipEntry;
-use super::types::ServiceRegistrationEntry;
-use super::types::WireFenceToken;
-use crate::node::RuntimeError;
-
 /// Deterministic success outcome returned by applying a [`super::CoordinationCommand`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CoordinationOutcome {
     LockGranted {
         key: String,
         owner: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
         lease_expires_tick: u64,
     },
     LockReleased {
         key: String,
         owner: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
     },
     TickExpired {
         now_tick: u64,
@@ -41,13 +28,13 @@ pub enum CoordinationOutcome {
         key: String,
         holder: String,
         permits: u64,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
         lease_expires_tick: u64,
     },
     SemaphoreReleased {
         key: String,
         holder: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
     },
     CounterUpdated {
         key: String,
@@ -56,13 +43,13 @@ pub enum CoordinationOutcome {
     LeaderElected {
         group: String,
         leader: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
         lease_expires_tick: u64,
     },
     LeaderSteppedDown {
         group: String,
         leader: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
     },
     BarrierUpdated {
         barrier_id: String,
@@ -70,23 +57,23 @@ pub enum CoordinationOutcome {
         required_participants: u64,
         released: bool,
     },
-    ServiceRegistered(ServiceRegistrationEntry),
+    ServiceRegistered(super::types::ServiceRegistrationEntry),
     ServiceDeregistered {
         service_id: String,
         instance_id: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
     },
-    JobOwnershipClaimed(JobOwnershipEntry),
-    JobStageAdvanced(JobOwnershipEntry),
+    JobOwnershipClaimed(super::types::JobOwnershipEntry),
+    JobStageAdvanced(super::types::JobOwnershipEntry),
     JobOwnershipReleased {
         job_id: String,
         owner_id: String,
-        fence: WireFenceToken,
+        fence: super::types::WireFenceToken,
     },
 }
 
 /// Deterministic application-level denial returned inside a committed Raft response.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CoordinationDenial {
     LockHeld {
         key: String,
@@ -95,8 +82,8 @@ pub enum CoordinationDenial {
     },
     StaleFenceToken {
         resource: String,
-        presented: WireFenceToken,
-        highest_known: WireFenceToken,
+        presented: super::types::WireFenceToken,
+        highest_known: super::types::WireFenceToken,
     },
     OwnerMismatch {
         resource: String,
@@ -110,30 +97,30 @@ pub enum CoordinationDenial {
 }
 
 /// Wire response returned by [`super::ReplicatedCoordinationStateMachine::apply`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AppliedCoordinationResult {
     Applied(CoordinationOutcome),
     Denied(CoordinationDenial),
 }
 
 /// Serializable read-only snapshot of coordination state returned by read barriers.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CoordinationSnapshotView {
     pub last_applied_index: u64,
     pub last_applied_term: u64,
     pub logical_tick: u64,
-    pub locks: BTreeMap<String, (String, WireFenceToken, u64)>,
-    pub counters: BTreeMap<String, i64>,
-    pub elections: BTreeMap<String, (String, WireFenceToken, u64)>,
-    pub services: BTreeMap<String, ServiceRegistrationEntry>,
-    pub barriers: BTreeMap<String, BarrierStateEntry>,
-    pub jobs: BTreeMap<String, JobOwnershipEntry>,
+    pub locks: std::collections::BTreeMap<String, (String, super::types::WireFenceToken, u64)>,
+    pub counters: std::collections::BTreeMap<String, i64>,
+    pub elections: std::collections::BTreeMap<String, (String, super::types::WireFenceToken, u64)>,
+    pub services: std::collections::BTreeMap<String, super::types::ServiceRegistrationEntry>,
+    pub barriers: std::collections::BTreeMap<String, super::types::BarrierStateEntry>,
+    pub jobs: std::collections::BTreeMap<String, super::types::JobOwnershipEntry>,
 }
 
 /// Receipt proving how a coordination read was served (`linearizable`, `local-stale`, etc.).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CoordinationReadReceipt {
-    pub execution_mode: CoordinationExecutionMode,
+    pub execution_mode: super::types::CoordinationExecutionMode,
     pub read_mode: String,
     pub observed_index: u64,
     pub observed_term: u64,
@@ -147,7 +134,7 @@ pub enum CoordinationBackendError {
     LeaseReadDenied { reason: String },
     LinearizableDeniedInLocalOnlyMode { reason: String },
     Denied(CoordinationDenial),
-    Runtime(RuntimeError),
+    Runtime(crate::node::RuntimeError),
     Codec(String),
 }
 
@@ -167,11 +154,11 @@ impl std::fmt::Display for CoordinationBackendError {
 
 impl std::error::Error for CoordinationBackendError {}
 
-impl From<RuntimeError> for CoordinationBackendError {
-    fn from(err: RuntimeError) -> Self {
+impl From<crate::node::RuntimeError> for CoordinationBackendError {
+    fn from(err: crate::node::RuntimeError) -> Self {
         match err {
-            RuntimeError::UnsupportedReadMode {
-                mode: ReadMode::Lease,
+            crate::node::RuntimeError::UnsupportedReadMode {
+                mode: molten_raft_core::model::ReadMode::Lease,
                 reason,
             } => Self::LeaseReadDenied { reason },
             other => Self::Runtime(other),

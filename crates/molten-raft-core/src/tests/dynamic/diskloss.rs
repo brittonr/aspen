@@ -5,12 +5,6 @@
 //! unproven subset floors.
 
 use super::*;
-use crate::reconfig::CommittedRemovalAttestation;
-use crate::reconfig::CommittedRemovalProof;
-use crate::reconfig::ConfigChange;
-use crate::reconfig::ConfigLogEntry;
-use crate::reconfig::SnapshotConfigBoundary;
-use crate::transition::begin_rebuild;
 
 pub(super) fn recovery_report(
     from: &str,
@@ -48,8 +42,13 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
     let c_auth_4 = dynamic_config(1, "rebuild-c-auth-4", &[NODE_A, NODE_B, NODE_C, NODE_D], &[]);
     let c_auth_3 = dynamic_config(2, "rebuild-c-auth-3", &[NODE_B, NODE_C, NODE_D], &[]);
     let round = test_ref("rebuild-round-d");
-    let node_d = begin_rebuild(&dynamic_node(NODE_D, c_auth_4), RebuildCause::EmptyStart, round.clone(), &TestIdentity)
-        .expect("node-d rebuild");
+    let node_d = crate::transition::begin_rebuild(
+        &dynamic_node(NODE_D, c_auth_4),
+        RebuildCause::EmptyStart,
+        round.clone(),
+        &TestIdentity,
+    )
+    .expect("node-d rebuild");
 
     // Nonempty reports from only {node-b, node-c} (subset of C_auth_4 missing node-a) keep Floor!
     let step_b = apply_replica_event(&node_d, ReplicaEvent::Message {
@@ -69,22 +68,22 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
     ));
 
     // Unproven subset removal proof (only 2 attestations < quorum(4) = 3) MUST deny fail-closed!
-    let removal_entry = ConfigLogEntry {
+    let removal_entry = crate::reconfig::ConfigLogEntry {
         log_index: 9,
         term: 4,
-        change: ConfigChange::RemoveVoter(NODE_A.into()),
+        change: crate::reconfig::ConfigChange::RemoveVoter(NODE_A.into()),
         config: c_auth_3.clone(),
     };
-    let subset_proof = CommittedRemovalProof::QuorumReports {
+    let subset_proof = crate::reconfig::CommittedRemovalProof::QuorumReports {
         removed_voter: NODE_A.into(),
         removal_entry: Box::new(removal_entry.clone()),
         attestations: vec![
-            CommittedRemovalAttestation {
+            crate::reconfig::CommittedRemovalAttestation {
                 voter_id: NODE_B.into(),
                 commit_index: 10,
                 reported_term: 4,
             },
-            CommittedRemovalAttestation {
+            crate::reconfig::CommittedRemovalAttestation {
                 voter_id: NODE_C.into(),
                 commit_index: 10,
                 reported_term: 5,
@@ -109,11 +108,11 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
         application_state_ref: test_ref("app-10"),
         completed_requests: std::collections::BTreeMap::new(),
     };
-    let tampered_proof = CommittedRemovalProof::SnapshotBoundary {
+    let tampered_proof = crate::reconfig::CommittedRemovalProof::SnapshotBoundary {
         removed_voter: NODE_A.into(),
         reporter_id: NODE_B.into(),
         snapshot: Box::new(tampered_snapshot),
-        boundary: Box::new(SnapshotConfigBoundary {
+        boundary: Box::new(crate::reconfig::SnapshotConfigBoundary {
             last_included_index: 10,
             last_included_term: 4,
             config: c_auth_3,
@@ -129,21 +128,21 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
     // Valid quorum proof (3 distinct voters of C_auth_4 attesting committed removal of node-a)
     // advances C_auth to {node-b, node-c, node-d} and immediately completes the floor -> Fenced at
     // fence_term = max(own=5, reported=5) + 1 = 6 (strictly one above!).
-    let valid_proof = CommittedRemovalProof::QuorumReports {
+    let valid_proof = crate::reconfig::CommittedRemovalProof::QuorumReports {
         removed_voter: NODE_A.into(),
         removal_entry: Box::new(removal_entry),
         attestations: vec![
-            CommittedRemovalAttestation {
+            crate::reconfig::CommittedRemovalAttestation {
                 voter_id: NODE_A.into(),
                 commit_index: 9,
                 reported_term: 4,
             },
-            CommittedRemovalAttestation {
+            crate::reconfig::CommittedRemovalAttestation {
                 voter_id: NODE_B.into(),
                 commit_index: 10,
                 reported_term: 4,
             },
-            CommittedRemovalAttestation {
+            crate::reconfig::CommittedRemovalAttestation {
                 voter_id: NODE_C.into(),
                 commit_index: 10,
                 reported_term: 5,
@@ -194,8 +193,13 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
     // Restart before admission MUST resume from Floor phase keeping durable term 6, so next fence
     // is max(own=6, reported=6) + 1 = 7!
     let restart_round = test_ref("rebuild-round-d-restarted");
-    let resumed = begin_rebuild(&fenced_step.next, RebuildCause::EmptyStart, restart_round.clone(), &TestIdentity)
-        .expect("restart resumes rebuild in Floor phase");
+    let resumed = crate::transition::begin_rebuild(
+        &fenced_step.next,
+        RebuildCause::EmptyStart,
+        restart_round.clone(),
+        &TestIdentity,
+    )
+    .expect("restart resumes rebuild in Floor phase");
     assert_eq!(resumed.current_term, 6);
     assert!(matches!(
         resumed.rejoin,

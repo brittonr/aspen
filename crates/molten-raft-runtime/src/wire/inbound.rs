@@ -1,15 +1,9 @@
-//! Inbound conversion from [`WireMessage`] to `molten_raft_core::model::Message`.
+//! Inbound conversion from [`super::types::WireMessage`] to `molten_raft_core::model::Message`.
 
-use molten_raft_core::model::Message;
-use molten_raft_core::model::ReplicaSnapshot;
-use molten_raft_core::model::ReplicatedEntry;
-
-use super::types::WireMessage;
-
-impl From<WireMessage> for Message {
-    fn from(message: WireMessage) -> Self {
+impl From<super::types::WireMessage> for molten_raft_core::model::Message {
+    fn from(message: super::types::WireMessage) -> Self {
         match message {
-            WireMessage::RecoveryQuery {
+            super::types::WireMessage::RecoveryQuery {
                 term,
                 requester_id,
                 round_ref,
@@ -26,7 +20,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::RecoveryReport {
+            super::types::WireMessage::RecoveryReport {
                 term,
                 peer_id,
                 round_ref,
@@ -46,12 +40,12 @@ impl From<WireMessage> for Message {
                 from_index,
                 last_log_index,
                 commit_index,
-                entries: entries.into_iter().map(ReplicatedEntry::from).collect(),
-                snapshot: snapshot.map(|s| Box::new(ReplicaSnapshot::from(*s))),
+                entries: entries.into_iter().map(molten_raft_core::model::ReplicatedEntry::from).collect(),
+                snapshot: snapshot.map(|s| Box::new(molten_raft_core::model::ReplicaSnapshot::from(*s))),
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::RequestVote {
+            super::types::WireMessage::RequestVote {
                 term,
                 candidate_id,
                 last_log_index,
@@ -66,7 +60,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::VoteResponse {
+            super::types::WireMessage::VoteResponse {
                 term,
                 voter_id,
                 granted,
@@ -79,7 +73,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::PreVote {
+            super::types::WireMessage::PreVote {
                 term,
                 candidate_id,
                 round_ref,
@@ -96,7 +90,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::PreVoteResponse {
+            super::types::WireMessage::PreVoteResponse {
                 term,
                 voter_id,
                 round_ref,
@@ -111,7 +105,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::AppendEntries {
+            super::types::WireMessage::AppendEntries {
                 term,
                 leader_id,
                 prev_log_index,
@@ -125,12 +119,12 @@ impl From<WireMessage> for Message {
                 leader_id,
                 prev_log_index,
                 prev_log_term,
-                entries: entries.into_iter().map(ReplicatedEntry::from).collect(),
+                entries: entries.into_iter().map(molten_raft_core::model::ReplicatedEntry::from).collect(),
                 leader_commit,
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::AppendResponse {
+            super::types::WireMessage::AppendResponse {
                 term,
                 follower_id,
                 success,
@@ -149,7 +143,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::ReadProbe {
+            super::types::WireMessage::ReadProbe {
                 term,
                 leader_id,
                 request_ref,
@@ -164,7 +158,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::ReadAcknowledgement {
+            super::types::WireMessage::ReadAcknowledgement {
                 term,
                 follower_id,
                 request_ref,
@@ -177,7 +171,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::InstallSnapshot {
+            super::types::WireMessage::InstallSnapshot {
                 term,
                 leader_id,
                 snapshot,
@@ -186,11 +180,11 @@ impl From<WireMessage> for Message {
             } => Self::InstallSnapshot {
                 term,
                 leader_id,
-                snapshot: Box::new(ReplicaSnapshot::from(*snapshot)),
+                snapshot: Box::new(molten_raft_core::model::ReplicaSnapshot::from(*snapshot)),
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::SnapshotResponse {
+            super::types::WireMessage::SnapshotResponse {
                 term,
                 follower_id,
                 snapshot_index,
@@ -205,7 +199,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::RebuildRequired {
+            super::types::WireMessage::RebuildRequired {
                 term,
                 leader_id,
                 acknowledged_index,
@@ -220,7 +214,7 @@ impl From<WireMessage> for Message {
                 config_epoch,
                 fencing_epoch,
             },
-            WireMessage::TimeoutNow {
+            super::types::WireMessage::TimeoutNow {
                 term,
                 leader_id,
                 config_epoch,

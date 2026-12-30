@@ -2,25 +2,20 @@
 //! (`crate::reconfig`) and deterministic Multi-Raft group routing (`crate::multiraft`).
 
 use super::*;
-use crate::admission::initial_dynamic_state;
-use crate::multiraft::MultiRaftError;
-use crate::multiraft::MultiRaftGroupId;
-use crate::multiraft::MultiRaftRouter;
-use crate::reconfig::ConfigChange;
-use crate::reconfig::DEFAULT_MIN_SAFE_VOTERS;
-use crate::reconfig::DynamicMembershipState;
-use crate::reconfig::MembershipConfig;
-use crate::reconfig::ReconfigError;
 
 #[test]
 fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback() {
-    let mut mem =
-        DynamicMembershipState::new_ha(["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()], [], [])
-            .expect("valid 3-voter HA membership");
+    let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
+        ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
+        [],
+        [],
+    )
+    .expect("valid 3-voter HA membership");
 
     // First config change: AddLearner(aspen2) at log index 10, term 2.
-    let transition =
-        mem.propose(10, 2, ConfigChange::AddLearner("aspen2".into())).expect("first config change admitted");
+    let transition = mem
+        .propose(10, 2, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
+        .expect("first config change admitted");
     assert_eq!(transition.previous_epoch, 1);
     assert_eq!(transition.new_epoch, 2);
     assert!(mem.has_pending());
@@ -28,16 +23,16 @@ fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback
 
     // Any second config change before index 10 commits MUST be rejected (Raft §4.1).
     let overlap_err = mem
-        .propose(11, 2, ConfigChange::PromoteVoter("aspen2".into()))
+        .propose(11, 2, crate::reconfig::ConfigChange::PromoteVoter("aspen2".into()))
         .expect_err("overlapping config change must be rejected");
-    assert_eq!(overlap_err, ReconfigError::PendingChangeInFlight {
+    assert_eq!(overlap_err, crate::reconfig::ReconfigError::PendingChangeInFlight {
         pending_index: 10,
         pending_term: 2,
     });
 
     // Committing below pending index 10 must also be rejected.
     let early_commit = mem.commit(9).expect_err("commit before pending index must fail");
-    assert_eq!(early_commit, ReconfigError::CommitIndexBeforePending {
+    assert_eq!(early_commit, crate::reconfig::ReconfigError::CommitIndexBeforePending {
         commit_index: 9,
         pending_index: 10,
     });
@@ -49,7 +44,8 @@ fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback
     assert_eq!(mem.role_of("aspen2"), None);
 
     // After rollback, a new config change at index 10 (term 3) is admitted cleanly.
-    mem.propose(10, 3, ConfigChange::AddLearner("aspen2".into())).expect("re-propose after rollback");
+    mem.propose(10, 3, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
+        .expect("re-propose after rollback");
     let committed = mem.commit(10).expect("commit pending change").expect("committed entry");
     assert_eq!(committed.log_index, 10);
     assert_eq!(committed.term, 3);
@@ -60,21 +56,24 @@ fn raft_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_rollback
 
 #[test]
 fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
-    let mut mem =
-        DynamicMembershipState::new_ha(["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()], [], [])
-            .expect("valid 3-voter HA membership");
+    let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
+        ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
+        [],
+        [],
+    )
+    .expect("valid 3-voter HA membership");
 
     // Refuses demoting or removing a voter when voting cohort would drop below min_safe_voters (3).
     assert_eq!(
-        mem.propose(1, 1, ConfigChange::DemoteToLearner("aspen3".into())),
-        Err(ReconfigError::QuorumWouldDropBelowMinimum {
+        mem.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("aspen3".into())),
+        Err(crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum {
             current_voters: 3,
             min_voters: 3,
         })
     );
     assert_eq!(
-        mem.propose(1, 1, ConfigChange::RemoveMember("aspen3".into())),
-        Err(ReconfigError::QuorumWouldDropBelowMinimum {
+        mem.propose(1, 1, crate::reconfig::ConfigChange::RemoveMember("aspen3".into())),
+        Err(crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum {
             current_voters: 3,
             min_voters: 3,
         })
@@ -82,12 +81,12 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 
     // Refuses PromoteVoter on unknown node or existing voter.
     assert_eq!(
-        mem.propose(1, 1, ConfigChange::PromoteVoter("ghost".into())),
-        Err(ReconfigError::UnknownMember("ghost".into()))
+        mem.propose(1, 1, crate::reconfig::ConfigChange::PromoteVoter("ghost".into())),
+        Err(crate::reconfig::ReconfigError::UnknownMember("ghost".into()))
     );
     assert_eq!(
-        mem.propose(1, 1, ConfigChange::PromoteVoter("aspen1".into())),
-        Err(ReconfigError::NotLearner {
+        mem.propose(1, 1, crate::reconfig::ConfigChange::PromoteVoter("aspen1".into())),
+        Err(crate::reconfig::ReconfigError::NotLearner {
             node_id: "aspen1".into(),
             role: MemberRole::Voter,
         })
@@ -95,28 +94,32 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 
     // Refuses AddLearner on existing member.
     assert_eq!(
-        mem.propose(1, 1, ConfigChange::AddLearner("aspen1".into())),
-        Err(ReconfigError::AlreadyMember {
+        mem.propose(1, 1, crate::reconfig::ConfigChange::AddLearner("aspen1".into())),
+        Err(crate::reconfig::ReconfigError::AlreadyMember {
             node_id: "aspen1".into(),
             role: MemberRole::Voter,
         })
     );
 
     // Refuses DemoteToLearner on witness or last eligible full voter.
-    let mut single_voter_with_witnesses =
-        DynamicMembershipState::new(["aspen1".to_string()], ["witness1".to_string(), "witness2".to_string()], [], 2)
-            .expect("1 voter + 2 witnesses");
+    let mut single_voter_with_witnesses = crate::reconfig::DynamicMembershipState::new(
+        ["aspen1".to_string()],
+        ["witness1".to_string(), "witness2".to_string()],
+        [],
+        2,
+    )
+    .expect("1 voter + 2 witnesses");
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, ConfigChange::DemoteToLearner("aspen1".into())),
-        Err(ReconfigError::NoEligibleLeaderWouldRemain)
+        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("aspen1".into())),
+        Err(crate::reconfig::ReconfigError::NoEligibleLeaderWouldRemain)
     );
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, ConfigChange::RemoveMember("aspen1".into())),
-        Err(ReconfigError::NoEligibleLeaderWouldRemain)
+        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::RemoveMember("aspen1".into())),
+        Err(crate::reconfig::ReconfigError::NoEligibleLeaderWouldRemain)
     );
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, ConfigChange::DemoteToLearner("witness1".into())),
-        Err(ReconfigError::NotVoter {
+        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("witness1".into())),
+        Err(crate::reconfig::ReconfigError::NotVoter {
             node_id: "witness1".into(),
             role: MemberRole::Witness,
         })
@@ -125,16 +128,19 @@ fn raft_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 
 #[test]
 fn raft_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_every_step() {
-    let mut mem =
-        DynamicMembershipState::new_ha(["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()], [], [])
-            .expect("3-voter cluster");
+    let mut mem = crate::reconfig::DynamicMembershipState::new_ha(
+        ["aspen1".to_string(), "aspen3".to_string(), "aspen4".to_string()],
+        [],
+        [],
+    )
+    .expect("3-voter cluster");
 
     // Planner produces the exact expand-before-shrink single-server sequence.
     let plan = mem.plan_voter_handoff("aspen3", "aspen2").expect("handoff plan");
     assert_eq!(plan, vec![
-        ConfigChange::AddLearner("aspen2".into()),
-        ConfigChange::PromoteVoter("aspen2".into()),
-        ConfigChange::DemoteToLearner("aspen3".into()),
+        crate::reconfig::ConfigChange::AddLearner("aspen2".into()),
+        crate::reconfig::ConfigChange::PromoteVoter("aspen2".into()),
+        crate::reconfig::ConfigChange::DemoteToLearner("aspen3".into()),
     ]);
 
     // Step 1: AddLearner(aspen2)
@@ -146,7 +152,10 @@ fn raft_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at_eve
     mem.commit(10).expect("commit AddLearner");
 
     // PromoteVoter before catch-up MUST fail closed by default (zero opt-in required).
-    assert_eq!(mem.propose(11, 2, plan[1].clone()), Err(ReconfigError::LearnerNotCaughtUp("aspen2".into())));
+    assert_eq!(
+        mem.propose(11, 2, plan[1].clone()),
+        Err(crate::reconfig::ReconfigError::LearnerNotCaughtUp("aspen2".into()))
+    );
 
     // Learner catches up to commit index 10.
     assert!(mem.learner_tracker_mut().record_append_ack("aspen2", 10, 10));
@@ -182,52 +191,73 @@ fn group_state(group_tag: &str) -> crate::denial::Result<ReplicaState> {
     let mut prof = profile();
     prof.group_binding_ref = test_ref(&format!("group-binding-{group_tag}"));
     prof.profile_ref = test_ref(&format!("profile-{group_tag}"));
-    let cfg = MembershipConfig {
+    let cfg = crate::reconfig::MembershipConfig {
         config_epoch: 1,
         config_ref: test_ref(&format!("membership-{group_tag}")),
         voters: ["node-a", "node-b", "node-c"].into_iter().map(str::to_owned).collect(),
         witnesses: std::collections::BTreeSet::new(),
         learners: std::collections::BTreeSet::new(),
     };
-    initial_dynamic_state("node-a".into(), cfg, DEFAULT_MIN_SAFE_VOTERS, prof, &TestIdentity)
+    crate::admission::initial_dynamic_state(
+        "node-a".into(),
+        cfg,
+        crate::reconfig::DEFAULT_MIN_SAFE_VOTERS,
+        prof,
+        &TestIdentity,
+    )
 }
 
 #[test]
 fn multiraft_router_isolates_terms_logs_envelopes_and_reconfig_across_groups() {
-    let mut router = MultiRaftRouter::new();
+    let mut router = crate::multiraft::MultiRaftRouter::new();
     let groups = [
-        (MultiRaftGroupId::ControlPlane, "control-plane"),
-        (MultiRaftGroupId::Vault, "vault"),
-        (MultiRaftGroupId::Schedules, "schedules"),
-        (MultiRaftGroupId::Dataspace, "dataspace"),
-        (MultiRaftGroupId::KilnFleet, "kiln-fleet"),
-        (MultiRaftGroupId::Custom(42), "custom-42"),
+        (crate::multiraft::MultiRaftGroupId::ControlPlane, "control-plane"),
+        (crate::multiraft::MultiRaftGroupId::Vault, "vault"),
+        (crate::multiraft::MultiRaftGroupId::Schedules, "schedules"),
+        (crate::multiraft::MultiRaftGroupId::Dataspace, "dataspace"),
+        (crate::multiraft::MultiRaftGroupId::KilnFleet, "kiln-fleet"),
+        (crate::multiraft::MultiRaftGroupId::Custom(42), "custom-42"),
     ];
 
     for (group_id, tag) in groups {
-        let dyn_mem =
-            DynamicMembershipState::new_ha(["node-a".to_string(), "node-b".to_string(), "node-c".to_string()], [], [])
-                .expect("ha membership");
+        let dyn_mem = crate::reconfig::DynamicMembershipState::new_ha(
+            ["node-a".to_string(), "node-b".to_string(), "node-c".to_string()],
+            [],
+            [],
+        )
+        .expect("ha membership");
         router
             .register_group(group_id, group_state(tag).expect("initial group state"), Some(dyn_mem))
             .expect("register group");
     }
     assert_eq!(router.group_count(), 6);
-    assert_eq!(MultiRaftGroupId::Custom(42).as_label(), "custom:42");
+    assert_eq!(crate::multiraft::MultiRaftGroupId::Custom(42).as_label(), "custom:42");
 
     // Duplicate group registration or duplicate binding_ref MUST fail.
     assert_eq!(
-        router.register_group(MultiRaftGroupId::Vault, group_state("vault-dup").expect("vault-dup state"), None,),
-        Err(MultiRaftError::DuplicateGroup(MultiRaftGroupId::Vault))
+        router.register_group(
+            crate::multiraft::MultiRaftGroupId::Vault,
+            group_state("vault-dup").expect("vault-dup state"),
+            None,
+        ),
+        Err(crate::multiraft::MultiRaftError::DuplicateGroup(crate::multiraft::MultiRaftGroupId::Vault))
     );
     assert!(matches!(
-        router.register_group(MultiRaftGroupId::Custom(99), group_state("vault").expect("vault state"), None,),
-        Err(MultiRaftError::DuplicateGroupBindingRef { .. })
+        router.register_group(
+            crate::multiraft::MultiRaftGroupId::Custom(99),
+            group_state("vault").expect("vault state"),
+            None,
+        ),
+        Err(crate::multiraft::MultiRaftError::DuplicateGroupBindingRef { .. })
     ));
 
     // Advance Vault to term 3 and commit log entry 1 via AppendEntries routed through route_envelope.
-    let vault_binding =
-        router.group_state(MultiRaftGroupId::Vault).expect("vault state").profile.group_binding_ref.clone();
+    let vault_binding = router
+        .group_state(crate::multiraft::MultiRaftGroupId::Vault)
+        .expect("vault state")
+        .profile
+        .group_binding_ref
+        .clone();
     let vault_entry = ReplicatedEntry {
         index: 1,
         term: 3,
@@ -255,35 +285,35 @@ fn multiraft_router_isolates_terms_logs_envelopes_and_reconfig_across_groups() {
     // Routing Vault's envelope explicitly to ControlPlane MUST be rejected (zero cross-group bleed).
     let mismatch = router
         .route_event(
-            MultiRaftGroupId::ControlPlane,
+            crate::multiraft::MultiRaftGroupId::ControlPlane,
             ReplicaEvent::Message {
                 envelope: vault_envelope.clone(),
             },
             &TestIdentity,
         )
         .expect_err("cross-group envelope must be rejected");
-    assert!(matches!(mismatch, MultiRaftError::GroupBindingMismatch {
-        group_id: MultiRaftGroupId::ControlPlane,
+    assert!(matches!(mismatch, crate::multiraft::MultiRaftError::GroupBindingMismatch {
+        group_id: crate::multiraft::MultiRaftGroupId::ControlPlane,
         ..
     }));
 
     // Auto-routing delivers the envelope strictly to Vault.
     let step = router.route_envelope(vault_envelope, &TestIdentity).expect("vault envelope routed");
-    assert_eq!(step.group_id, MultiRaftGroupId::Vault);
+    assert_eq!(step.group_id, crate::multiraft::MultiRaftGroupId::Vault);
     assert_eq!(step.summary.current_term, 3);
     assert_eq!(step.summary.commit_index, 1);
     assert_eq!(step.summary.last_log_index, 1);
 
     // Advance Schedules independently to term 7 via RequestVote.
     let sched_binding = router
-        .group_state(MultiRaftGroupId::Schedules)
+        .group_state(crate::multiraft::MultiRaftGroupId::Schedules)
         .expect("schedules state")
         .profile
         .group_binding_ref
         .clone();
     let sched_step = router
         .route_event(
-            MultiRaftGroupId::Schedules,
+            crate::multiraft::MultiRaftGroupId::Schedules,
             ReplicaEvent::Message {
                 envelope: ReplicaMessageEnvelope {
                     group_binding_ref: sched_binding,
@@ -307,24 +337,31 @@ fn multiraft_router_isolates_terms_logs_envelopes_and_reconfig_across_groups() {
 
     // Reconfigure KilnFleet membership independently without affecting any other group.
     router
-        .propose_config_change(MultiRaftGroupId::KilnFleet, 1, 1, ConfigChange::AddLearner("node-d".into()))
+        .propose_config_change(
+            crate::multiraft::MultiRaftGroupId::KilnFleet,
+            1,
+            1,
+            crate::reconfig::ConfigChange::AddLearner("node-d".into()),
+        )
         .expect("kiln-fleet add learner");
-    router.commit_config_change(MultiRaftGroupId::KilnFleet, 1).expect("kiln-fleet commit");
+    router
+        .commit_config_change(crate::multiraft::MultiRaftGroupId::KilnFleet, 1)
+        .expect("kiln-fleet commit");
 
     // Verify complete isolation across all 6 groups.
     let summaries = router.summaries();
-    assert_eq!(summaries[&MultiRaftGroupId::ControlPlane].current_term, 0);
-    assert_eq!(summaries[&MultiRaftGroupId::ControlPlane].commit_index, 0);
-    assert_eq!(summaries[&MultiRaftGroupId::ControlPlane].config_epoch, 1);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].commit_index, 0);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::ControlPlane].config_epoch, 1);
 
-    assert_eq!(summaries[&MultiRaftGroupId::Vault].current_term, 3);
-    assert_eq!(summaries[&MultiRaftGroupId::Vault].commit_index, 1);
-    assert_eq!(summaries[&MultiRaftGroupId::Vault].last_log_index, 1);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].current_term, 3);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].commit_index, 1);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Vault].last_log_index, 1);
 
-    assert_eq!(summaries[&MultiRaftGroupId::Schedules].current_term, 7);
-    assert_eq!(summaries[&MultiRaftGroupId::Schedules].commit_index, 0);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Schedules].current_term, 7);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Schedules].commit_index, 0);
 
-    assert_eq!(summaries[&MultiRaftGroupId::Dataspace].current_term, 0);
-    assert_eq!(summaries[&MultiRaftGroupId::KilnFleet].config_epoch, 2);
-    assert_eq!(summaries[&MultiRaftGroupId::Custom(42)].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Dataspace].current_term, 0);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::KilnFleet].config_epoch, 2);
+    assert_eq!(summaries[&crate::multiraft::MultiRaftGroupId::Custom(42)].current_term, 0);
 }

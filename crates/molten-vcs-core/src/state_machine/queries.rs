@@ -1,29 +1,20 @@
-//! Read-only ancestry, ref, op-head, COB, and set-reconciliation queries for [`VcsStateMachine`].
+//! Read-only ancestry, ref, op-head, COB, and set-reconciliation queries for
+//! [`super::VcsStateMachine`].
 
-use alloc::collections::BTreeSet;
 use alloc::string::ToString;
-use alloc::vec;
-use alloc::vec::Vec;
 
-use super::CobRecord;
-use super::MAX_ANCESTRY_WALK_STEPS;
-use super::MissingObjectsDelta;
-use super::RefRecord;
-use super::VcsStateMachine;
-use crate::model::VcsDigest;
-
-impl VcsStateMachine {
+impl super::VcsStateMachine {
     /// Returns `true` if `ancestor` is reachable from `descendant` via `commit_parents`.
     #[must_use]
-    pub fn is_ancestor(&self, ancestor: &VcsDigest, descendant: &VcsDigest) -> bool {
+    pub fn is_ancestor(&self, ancestor: &crate::model::VcsDigest, descendant: &crate::model::VcsDigest) -> bool {
         if ancestor == descendant {
             return true;
         }
-        let mut visited = BTreeSet::new();
-        let mut stack = vec![descendant.clone()];
+        let mut visited = alloc::collections::BTreeSet::new();
+        let mut stack = alloc::vec![descendant.clone()];
         let mut steps = 0usize;
         while let Some(current) = stack.pop() {
-            if steps >= MAX_ANCESTRY_WALK_STEPS {
+            if steps >= super::MAX_ANCESTRY_WALK_STEPS {
                 return false;
             }
             steps += 1;
@@ -46,25 +37,25 @@ impl VcsStateMachine {
 
     /// Looks up a ref record by `(repo, ref_name)`.
     #[must_use]
-    pub fn get_ref(&self, repo: &str, ref_name: &str) -> Option<&RefRecord> {
+    pub fn get_ref(&self, repo: &str, ref_name: &str) -> Option<&super::RefRecord> {
         self.refs.get(&(repo.to_string(), ref_name.to_string()))
     }
 
     /// Returns the conflict-free `jj` op heads set for `repo`.
     #[must_use]
-    pub fn jj_op_heads(&self, repo: &str) -> BTreeSet<VcsDigest> {
+    pub fn jj_op_heads(&self, repo: &str) -> alloc::collections::BTreeSet<crate::model::VcsDigest> {
         self.jj_ops.get(repo).map(|state| state.op_heads.clone()).unwrap_or_default()
     }
 
     /// Looks up a COB record by `(repo, cob_type, object_id)`.
     #[must_use]
-    pub fn get_cob(&self, repo: &str, cob_type: &str, object_id: &str) -> Option<&CobRecord> {
+    pub fn get_cob(&self, repo: &str, cob_type: &str, object_id: &str) -> Option<&super::CobRecord> {
         self.cobs.get(&(repo.to_string(), cob_type.to_string(), object_id.to_string()))
     }
 
     /// Lists all COBs for `repo` (optionally filtered by `cob_type`).
     #[must_use]
-    pub fn list_cobs(&self, repo: &str, cob_type: Option<&str>) -> Vec<&CobRecord> {
+    pub fn list_cobs(&self, repo: &str, cob_type: Option<&str>) -> alloc::vec::Vec<&super::CobRecord> {
         self.cobs
             .values()
             .filter(|rec| rec.repo == repo && cob_type.is_none_or(|t| rec.cob_type == t))
@@ -73,7 +64,7 @@ impl VcsStateMachine {
 
     /// Returns all known content-addressed object digests referenced by this state machine.
     #[must_use]
-    pub fn known_object_digests(&self) -> BTreeSet<VcsDigest> {
+    pub fn known_object_digests(&self) -> alloc::collections::BTreeSet<crate::model::VcsDigest> {
         let mut all = self.known_objects.clone();
         for rec in self.refs.values() {
             all.insert(rec.commit_digest.clone());
@@ -96,11 +87,14 @@ impl VcsStateMachine {
 
     /// Computes bidirectional set-reconciliation missing object deltas against `remote_digests`.
     #[must_use]
-    pub fn compute_missing_objects(&self, remote_digests: &BTreeSet<VcsDigest>) -> MissingObjectsDelta {
+    pub fn compute_missing_objects(
+        &self,
+        remote_digests: &alloc::collections::BTreeSet<crate::model::VcsDigest>,
+    ) -> super::MissingObjectsDelta {
         let local = self.known_object_digests();
         let missing_locally = remote_digests.difference(&local).cloned().collect();
         let missing_remotely = local.difference(remote_digests).cloned().collect();
-        MissingObjectsDelta {
+        super::MissingObjectsDelta {
             missing_locally,
             missing_remotely,
         }

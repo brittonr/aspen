@@ -28,17 +28,7 @@ const COMMAND_CHANNEL_CAPACITY: usize = 256;
 use backend::RaftStorageBackend;
 #[cfg(test)]
 use backend::RaftTransportBackend;
-#[cfg(test)]
-use backend::SharedTelemetry;
-#[cfg(test)]
-use driver::RuntimeDriver;
 pub use handle::RaftNode;
-#[cfg(test)]
-use recovery::restore_snapshot_fence;
-#[cfg(test)]
-use telemetry::TelemetryInput;
-#[cfg(test)]
-use telemetry::build_telemetry;
 pub use types::AppliedCommand;
 pub use types::BootstrapMode;
 pub use types::CommitOutcome;
@@ -49,8 +39,3 @@ pub use types::ReadBarrierOutcome;
 pub use types::RuntimeError;
 pub use types::TermFence;
 pub use types::compute_fencing_token;
-
-#[cfg(test)]
-use crate::store::RaftStepBatch;
-#[cfg(test)]
-use crate::transport::MeshRelayPolicy;

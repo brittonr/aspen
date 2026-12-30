@@ -1,80 +1,54 @@
 //! Bind configuration and Iroh QUIC endpoint + peer egress/ingress bootstrapping for
 //! [`super::IrohRaftTransport`].
 
-use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-
-use tokio::sync::mpsc;
-
-use super::CONTROL_CHANNEL_CAPACITY;
-use super::INGRESS_CHANNEL_CAPACITY;
-use super::IrohRaftTransport;
-use super::MESH_POOL_ALPN;
-use super::MeshRelayPolicy;
-use super::PeerConnectionPool;
-use super::PeerPoolLimits;
-use super::RAFT_RUNTIME_ALPN;
-use super::TransportCounters;
-use super::endpoint::PeerHandle;
-use super::io::ControlSenderConfig;
-use super::io::IngressLoopConfig;
-use super::io::LatestSnapshotSlot;
-use super::io::SnapshotSenderConfig;
-use super::io::spawn_control_sender;
-use super::io::spawn_ingress_loop;
-use super::io::spawn_snapshot_sender;
-use crate::node::RuntimeError;
-use crate::wire::ClusterKey;
-use crate::wire::RuntimeFrame;
-
-/// Explicit bind configuration for [`IrohRaftTransport::bind_with_relay_policy`].
+/// Explicit bind configuration for [`super::IrohRaftTransport::bind_with_relay_policy`].
 #[derive(Clone, Debug)]
 pub struct RaftTransportBindConfig<'a> {
     pub node_id: &'a str,
-    pub bind_addr: SocketAddr,
-    pub peer_addrs: &'a BTreeMap<String, SocketAddr>,
-    pub key: ClusterKey,
-    pub relay_policy: &'a MeshRelayPolicy,
-    pub pool_limits: PeerPoolLimits,
-    pub isolated: Arc<AtomicBool>,
-    pub shutdown: Arc<AtomicBool>,
+    pub bind_addr: std::net::SocketAddr,
+    pub peer_addrs: &'a std::collections::BTreeMap<String, std::net::SocketAddr>,
+    pub key: crate::wire::ClusterKey,
+    pub relay_policy: &'a super::MeshRelayPolicy,
+    pub pool_limits: super::PeerPoolLimits,
+    pub isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// Explicit direct-QUIC bind configuration for [`IrohRaftTransport::bind`].
+/// Explicit direct-QUIC bind configuration for [`super::IrohRaftTransport::bind`].
 #[derive(Clone, Debug)]
 pub struct DirectQuicConfig<'a> {
     pub node_id: &'a str,
-    pub bind_addr: SocketAddr,
-    pub peer_addrs: &'a BTreeMap<String, SocketAddr>,
-    pub key: ClusterKey,
-    pub isolated: Arc<AtomicBool>,
-    pub shutdown: Arc<AtomicBool>,
+    pub bind_addr: std::net::SocketAddr,
+    pub peer_addrs: &'a std::collections::BTreeMap<String, std::net::SocketAddr>,
+    pub key: crate::wire::ClusterKey,
+    pub isolated: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-impl IrohRaftTransport {
+impl super::IrohRaftTransport {
     /// Bind the local Iroh QUIC endpoint with direct-QUIC fast-path (`MeshRelayPolicy::Disabled`)
     /// and spawn ingress + per-peer pooled egress tasks.
-    pub async fn bind(config: DirectQuicConfig<'_>) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
+    pub async fn bind(
+        config: DirectQuicConfig<'_>,
+    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::wire::RuntimeFrame>), crate::node::RuntimeError> {
         Self::bind_with_relay_policy(RaftTransportBindConfig {
             node_id: config.node_id,
             bind_addr: config.bind_addr,
             peer_addrs: config.peer_addrs,
             key: config.key,
-            relay_policy: &MeshRelayPolicy::Disabled,
-            pool_limits: PeerPoolLimits::default(),
+            relay_policy: &super::MeshRelayPolicy::Disabled,
+            pool_limits: super::PeerPoolLimits::default(),
             isolated: config.isolated,
             shutdown: config.shutdown,
         })
         .await
     }
 
-    /// Bind the local Iroh QUIC endpoint with an explicit validated [`MeshRelayPolicy`] and
-    /// bounded [`PeerPoolLimits`].
+    /// Bind the local Iroh QUIC endpoint with an explicit validated [`super::MeshRelayPolicy`] and
+    /// bounded [`super::PeerPoolLimits`].
     pub async fn bind_with_relay_policy(
         config: RaftTransportBindConfig<'_>,
-    ) -> Result<(Self, mpsc::Receiver<RuntimeFrame>), RuntimeError> {
+    ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::wire::RuntimeFrame>), crate::node::RuntimeError> {
         let RaftTransportBindConfig {
             node_id,
             bind_addr,
@@ -91,7 +65,7 @@ impl IrohRaftTransport {
         let idle = pool_limits
             .idle_timeout
             .try_into()
-            .map_err(|err| RuntimeError::Config(format!("invalid pool idle timeout: {err}")))?;
+            .map_err(|err| crate::node::RuntimeError::Config(format!("invalid pool idle timeout: {err}")))?;
         let transport_cfg = iroh::endpoint::QuicTransportConfig::builder()
             .max_concurrent_bidi_streams(pool_limits.max_concurrent_bidi_streams.into())
             .max_concurrent_uni_streams(pool_limits.max_concurrent_uni_streams.into())
@@ -104,28 +78,28 @@ impl IrohRaftTransport {
             .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
             .clear_ip_transports()
             .bind_addr(bind_addr)
-            .map_err(|error| RuntimeError::Transport(format!("configure iroh bind_addr: {error}")))?
+            .map_err(|error| crate::node::RuntimeError::Transport(format!("configure iroh bind_addr: {error}")))?
             .secret_key(secret_key)
             .transport_config(transport_cfg)
-            .alpns(vec![MESH_POOL_ALPN.to_vec(), RAFT_RUNTIME_ALPN.to_vec()])
+            .alpns(vec![super::MESH_POOL_ALPN.to_vec(), super::RAFT_RUNTIME_ALPN.to_vec()])
             .bind()
             .await
-            .map_err(|error| RuntimeError::Transport(format!("bind iroh endpoint: {error}")))?;
+            .map_err(|error| crate::node::RuntimeError::Transport(format!("bind iroh endpoint: {error}")))?;
 
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
 
         const MAX_RAFT_TRANSPORT_PEERS: usize = 64;
         if peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
-            return Err(RuntimeError::Transport(format!(
+            return Err(crate::node::RuntimeError::Transport(format!(
                 "raft transport peer count exceeds maximum: {} > {MAX_RAFT_TRANSPORT_PEERS}",
                 peer_addrs.len()
             )));
         }
 
-        let counters = Arc::new(TransportCounters::default());
-        let pool = Arc::new(PeerConnectionPool::new(pool_limits, Arc::clone(&counters))?);
+        let counters = std::sync::Arc::new(super::TransportCounters::default());
+        let pool = std::sync::Arc::new(super::PeerConnectionPool::new(pool_limits, std::sync::Arc::clone(&counters))?);
         let mut allowed_sender_entries: Vec<(iroh::EndpointId, String)> = Vec::with_capacity(peer_addrs.len());
-        let mut peer_entries: Vec<(String, PeerHandle)> = Vec::with_capacity(peer_addrs.len());
+        let mut peer_entries: Vec<(String, super::endpoint::PeerHandle)> = Vec::with_capacity(peer_addrs.len());
         let mut tasks: Vec<tokio::task::JoinHandle<()>> =
             Vec::with_capacity(peer_addrs.len().saturating_mul(2).saturating_add(1));
 
@@ -136,8 +110,8 @@ impl IrohRaftTransport {
             let remote_id = key.derive_iroh_endpoint_id(peer_id);
             allowed_sender_entries.push((remote_id, peer_id.clone()));
 
-            let (control_tx, control_rx) = mpsc::channel::<Vec<u8>>(CONTROL_CHANNEL_CAPACITY);
-            let snapshot_slot = Arc::new(LatestSnapshotSlot::default());
+            let (control_tx, control_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(super::CONTROL_CHANNEL_CAPACITY);
+            let snapshot_slot = std::sync::Arc::new(super::io::LatestSnapshotSlot::default());
 
             let mut transport_addrs = Vec::with_capacity(validated_relays.len().saturating_add(1));
             transport_addrs.push(iroh::TransportAddr::Ip(*peer_socket));
@@ -146,43 +120,45 @@ impl IrohRaftTransport {
             }
             let peer_addr = iroh::EndpointAddr::from_parts(remote_id, transport_addrs);
 
-            tasks.push(spawn_control_sender(ControlSenderConfig {
+            tasks.push(super::io::spawn_control_sender(super::io::ControlSenderConfig {
                 endpoint: endpoint.clone(),
-                pool: Arc::clone(&pool),
+                pool: std::sync::Arc::clone(&pool),
                 peer_addr: peer_addr.clone(),
                 rx: control_rx,
-                isolated: Arc::clone(&isolated),
-                shutdown: Arc::clone(&shutdown),
+                isolated: std::sync::Arc::clone(&isolated),
+                shutdown: std::sync::Arc::clone(&shutdown),
             }));
-            tasks.push(spawn_snapshot_sender(SnapshotSenderConfig {
+            tasks.push(super::io::spawn_snapshot_sender(super::io::SnapshotSenderConfig {
                 endpoint: endpoint.clone(),
-                pool: Arc::clone(&pool),
+                pool: std::sync::Arc::clone(&pool),
                 peer_addr: peer_addr.clone(),
-                slot: Arc::clone(&snapshot_slot),
-                counters: Arc::clone(&counters),
-                isolated: Arc::clone(&isolated),
-                shutdown: Arc::clone(&shutdown),
+                slot: std::sync::Arc::clone(&snapshot_slot),
+                counters: std::sync::Arc::clone(&counters),
+                isolated: std::sync::Arc::clone(&isolated),
+                shutdown: std::sync::Arc::clone(&shutdown),
             }));
 
-            peer_entries.push((peer_id.clone(), PeerHandle {
+            peer_entries.push((peer_id.clone(), super::endpoint::PeerHandle {
                 endpoint_addr: peer_addr,
                 control_tx,
                 snapshot_slot,
             }));
         }
-        let allowed_senders: BTreeMap<iroh::EndpointId, String> = allowed_sender_entries.into_iter().collect();
-        let peers: BTreeMap<String, PeerHandle> = peer_entries.into_iter().collect();
+        let allowed_senders: std::collections::BTreeMap<iroh::EndpointId, String> =
+            allowed_sender_entries.into_iter().collect();
+        let peers: std::collections::BTreeMap<String, super::endpoint::PeerHandle> = peer_entries.into_iter().collect();
 
-        let (ingress_tx, ingress_rx) = mpsc::channel::<RuntimeFrame>(INGRESS_CHANNEL_CAPACITY);
-        tasks.push(spawn_ingress_loop(IngressLoopConfig {
+        let (ingress_tx, ingress_rx) =
+            tokio::sync::mpsc::channel::<crate::wire::RuntimeFrame>(super::INGRESS_CHANNEL_CAPACITY);
+        tasks.push(super::io::spawn_ingress_loop(super::io::IngressLoopConfig {
             endpoint: endpoint.clone(),
             local_node_id: node_id.to_owned(),
             key: key.clone(),
-            allowed_senders: Arc::new(allowed_senders),
+            allowed_senders: std::sync::Arc::new(allowed_senders),
             ingress_tx,
-            counters: Arc::clone(&counters),
-            isolated: Arc::clone(&isolated),
-            shutdown: Arc::clone(&shutdown),
+            counters: std::sync::Arc::clone(&counters),
+            isolated: std::sync::Arc::clone(&isolated),
+            shutdown: std::sync::Arc::clone(&shutdown),
         }));
 
         Ok((

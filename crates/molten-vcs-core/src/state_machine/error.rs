@@ -1,23 +1,14 @@
 //! Typed fail-closed error definitions for [`super::VcsStateMachine`].
 
-use alloc::string::String;
-use core::fmt;
-
-use serde::Deserialize;
-use serde::Serialize;
-
-use crate::model::VcsDigest;
-use crate::model::VcsModelError;
-
 /// Typed fail-closed errors from [`super::VcsStateMachine::apply_committed`].
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
-#[derive(Serialize)]
-#[derive(Deserialize)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 pub enum VcsStateError {
-    Model(VcsModelError),
+    Model(crate::model::VcsModelError),
     StaleLogIndex {
         last_applied: u64,
         incoming: u64,
@@ -27,97 +18,97 @@ pub enum VcsStateError {
         incoming: u64,
     },
     CasMismatch {
-        repo: String,
-        ref_name: String,
-        expected: Option<VcsDigest>,
-        actual: Option<VcsDigest>,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        expected: Option<crate::model::VcsDigest>,
+        actual: Option<crate::model::VcsDigest>,
     },
     RefAlreadyExists {
-        repo: String,
-        ref_name: String,
-        existing_commit: VcsDigest,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        existing_commit: crate::model::VcsDigest,
     },
     ProtectedBranchProofMissing {
-        repo: String,
-        ref_name: String,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
     },
     RevokedUcanGrant {
-        grant_digest: VcsDigest,
+        grant_digest: crate::model::VcsDigest,
     },
     ValenceReceiptMissing {
-        repo: String,
-        ref_name: String,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
     },
     ProtectedPathApprovalMissing {
-        repo: String,
-        ref_name: String,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
     },
     NonFastForward {
-        repo: String,
-        ref_name: String,
-        old_commit: VcsDigest,
-        new_commit: VcsDigest,
+        repo: alloc::string::String,
+        ref_name: alloc::string::String,
+        old_commit: crate::model::VcsDigest,
+        new_commit: crate::model::VcsDigest,
     },
     ConflictingJjOpId {
-        repo: String,
-        op_id: VcsDigest,
+        repo: alloc::string::String,
+        op_id: crate::model::VcsDigest,
     },
     SelfParentJjOp {
-        repo: String,
-        op_id: VcsDigest,
+        repo: alloc::string::String,
+        op_id: crate::model::VcsDigest,
     },
     CobEpochMismatch {
-        repo: String,
-        cob_type: String,
-        object_id: String,
+        repo: alloc::string::String,
+        cob_type: alloc::string::String,
+        object_id: alloc::string::String,
         expected: u64,
         actual: u64,
     },
     CobPayloadDigestMismatch {
-        expected: VcsDigest,
-        actual: VcsDigest,
+        expected: crate::model::VcsDigest,
+        actual: crate::model::VcsDigest,
     },
     WorkspaceLeaseConflict {
-        workspace_id: String,
-        holder_agent_id: String,
+        workspace_id: alloc::string::String,
+        holder_agent_id: alloc::string::String,
     },
     WorkspaceNotFound {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
     },
     WorkspaceInactive {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
     },
     WorkspaceOwnerMismatch {
-        workspace_id: String,
-        expected_agent: String,
-        actual_agent: String,
+        workspace_id: alloc::string::String,
+        expected_agent: alloc::string::String,
+        actual_agent: alloc::string::String,
     },
     StaleFenceToken {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
         expected: u64,
         actual: u64,
     },
     WorkspaceLeaseExpired {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
         expires_at_tick: u64,
         now_tick: u64,
     },
     InvalidLeaseTtl {
-        workspace_id: String,
+        workspace_id: alloc::string::String,
     },
     ArithmeticOverflow {
-        field: String,
+        field: alloc::string::String,
     },
 }
 
-impl From<VcsModelError> for VcsStateError {
-    fn from(err: VcsModelError) -> Self {
+impl From<crate::model::VcsModelError> for VcsStateError {
+    fn from(err: crate::model::VcsModelError) -> Self {
         Self::Model(err)
     }
 }
 
-impl fmt::Display for VcsStateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for VcsStateError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Model(err) => write!(f, "{err}"),
             Self::StaleLogIndex { last_applied, incoming } => {

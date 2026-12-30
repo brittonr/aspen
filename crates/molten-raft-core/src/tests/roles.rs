@@ -2,10 +2,7 @@
 //! `ClusterMemberConfig` validation, and `LearnerReplicationTracker`.
 
 use super::*;
-use crate::admission::MembershipBinding;
-use crate::admission::initial_state_with_role;
 use crate::identity::ReplicaIdentity;
-use crate::transition::apply_replica_event;
 
 #[test]
 fn member_role_capabilities_distinguish_voter_learner_and_witness() {
@@ -32,7 +29,7 @@ fn member_role_capabilities_distinguish_voter_learner_and_witness() {
 #[test]
 fn cluster_member_config_preserves_odd_parity_quorum_and_tracks_learners_without_inflating_quorum() {
     let mem_ref = test_ref("membership-role-3");
-    let binding = MembershipBinding {
+    let binding = crate::admission::MembershipBinding {
         membership_ref: &mem_ref,
         config_epoch: 1,
         voter_count: StaticVoterCount::Three,
@@ -142,7 +139,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
     let prof = profile();
 
     // 1. Learner role: ElectionTimeout re-arms timer without starting PreVote or election.
-    let learner = initial_state_with_role(
+    let learner = crate::admission::initial_state_with_role(
         "node-b".into(),
         mem.clone(),
         prof.clone(),
@@ -153,7 +150,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
         &TestIdentity,
     )
     .expect("learner initial state");
-    let timeout = apply_replica_event(
+    let timeout = crate::transition::apply_replica_event(
         &learner,
         ReplicaEvent::ElectionTimeout {
             timer_ref: learner.active_election_timer_ref.clone(),
@@ -167,7 +164,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
     assert!(!timeout.effects.iter().any(|e| matches!(e, ReplicaEffect::Send { .. })));
 
     // Learner denies both PreVote and RequestVote.
-    let prevote_resp = apply_replica_event(
+    let prevote_resp = crate::transition::apply_replica_event(
         &learner,
         ReplicaEvent::Message {
             envelope: role_envelope(&learner, "node-a", Message::PreVote {
@@ -189,7 +186,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
             if matches!(envelope.message, Message::PreVoteResponse { granted: false, .. })
     )));
 
-    let vote_resp = apply_replica_event(
+    let vote_resp = crate::transition::apply_replica_event(
         &learner,
         ReplicaEvent::Message {
             envelope: role_envelope(&learner, "node-a", Message::RequestVote {
@@ -213,7 +210,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
 
     // 2. Witness role: ElectionTimeout does NOT start campaign, but DOES grant RequestVote and
     // replicates log entries while skipping ApplyCommitted (zero state-machine weight).
-    let witness = initial_state_with_role(
+    let witness = crate::admission::initial_state_with_role(
         "node-c".into(),
         mem,
         prof,
@@ -224,7 +221,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
         &TestIdentity,
     )
     .expect("witness initial state");
-    let witness_timeout = apply_replica_event(
+    let witness_timeout = crate::transition::apply_replica_event(
         &witness,
         ReplicaEvent::ElectionTimeout {
             timer_ref: witness.active_election_timer_ref.clone(),
@@ -236,7 +233,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
     assert!(witness_timeout.next.pre_vote.is_none());
     assert!(!witness_timeout.effects.iter().any(|e| matches!(e, ReplicaEffect::Send { .. })));
 
-    let witness_vote = apply_replica_event(
+    let witness_vote = crate::transition::apply_replica_event(
         &witness,
         ReplicaEvent::Message {
             envelope: role_envelope(&witness, "node-a", Message::RequestVote {
@@ -266,7 +263,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
         command_ref: test_ref("cmd-witness-1"),
         command_schema_ref: test_ref("schema-1"),
     };
-    let witness_append = apply_replica_event(
+    let witness_append = crate::transition::apply_replica_event(
         &witness_vote.next,
         ReplicaEvent::Message {
             envelope: role_envelope(&witness_vote.next, "node-a", Message::AppendEntries {
@@ -300,7 +297,7 @@ fn learner_never_campaigns_or_grants_votes_and_witness_votes_without_applying_st
 fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restore() {
     let mem = membership();
     let prof = profile();
-    let learner = initial_state_with_role(
+    let learner = crate::admission::initial_state_with_role(
         "node-c".into(),
         mem.clone(),
         prof.clone(),
@@ -311,7 +308,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
         &TestIdentity,
     )
     .expect("learner initial state");
-    let witness = initial_state_with_role(
+    let witness = crate::admission::initial_state_with_role(
         "node-c".into(),
         mem,
         prof,
@@ -326,7 +323,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
     // Advance both Learner and Witness to term 1 via a leader heartbeat from node-a so
     // TimeoutNow arrives at current_term (term 1) from the current-term leader.
     let heartbeat = |state: &ReplicaState| {
-        apply_replica_event(
+        crate::transition::apply_replica_event(
             state,
             ReplicaEvent::Message {
                 envelope: role_envelope(state, "node-a", Message::AppendEntries {
@@ -352,7 +349,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
 
     // TimeoutNow on Learner at current term must be a no-op (stays Follower, term unchanged, zero
     // Sends).
-    let learner_timeout_now = apply_replica_event(
+    let learner_timeout_now = crate::transition::apply_replica_event(
         &learner_t1,
         ReplicaEvent::Message {
             envelope: role_envelope(&learner_t1, "node-a", Message::TimeoutNow {
@@ -375,7 +372,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
 
     // TimeoutNow on Witness at current term must also be a no-op (stays Follower, term unchanged, zero
     // Sends).
-    let witness_timeout_now = apply_replica_event(
+    let witness_timeout_now = crate::transition::apply_replica_event(
         &witness_t1,
         ReplicaEvent::Message {
             envelope: role_envelope(&witness_t1, "node-a", Message::TimeoutNow {
@@ -409,7 +406,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
         fencing_epoch: witness.profile.fencing_epoch,
     };
     snapshot.snapshot_ref = TestIdentity.snapshot_ref(&snapshot).expect("snapshot ref");
-    let witness_snap = apply_replica_event(
+    let witness_snap = crate::transition::apply_replica_event(
         &witness,
         ReplicaEvent::Message {
             envelope: role_envelope(&witness, "node-a", Message::InstallSnapshot {
@@ -436,7 +433,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
     let mut bad_learner = learner.clone();
     bad_learner.voted_for = Some("node-a".into());
     assert!(
-        apply_replica_event(
+        crate::transition::apply_replica_event(
             &bad_learner,
             ReplicaEvent::ElectionTimeout {
                 timer_ref: bad_learner.active_election_timer_ref.clone(),
@@ -449,7 +446,7 @@ fn timeout_now_is_noop_for_learner_and_witness_and_witness_snapshot_skips_restor
     let mut bad_witness = witness;
     bad_witness.role = ReplicaRole::Candidate;
     assert!(
-        apply_replica_event(
+        crate::transition::apply_replica_event(
             &bad_witness,
             ReplicaEvent::ElectionTimeout {
                 timer_ref: bad_witness.active_election_timer_ref.clone(),

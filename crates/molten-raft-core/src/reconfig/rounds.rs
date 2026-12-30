@@ -6,11 +6,6 @@
 //! configuration are cancelled immediately so zero stale quorum credit survives.
 // r[impl molten.consensus.dynamic_membership_and_multiraft]
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use super::types::MembershipConfig;
-use super::types::NodeId;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -53,7 +48,7 @@ pub struct QuorumRound {
     pub term: u64,
     pub config_epoch: u64,
     pub config_ref: String,
-    pub grants: BTreeSet<NodeId>,
+    pub grants: alloc::collections::BTreeSet<super::types::NodeId>,
 }
 
 /// Tracks all in-flight config-bound quorum rounds and cancels stale rounds whenever active
@@ -62,7 +57,7 @@ pub struct QuorumRound {
 pub struct QuorumRoundTracker {
     active_config_epoch: u64,
     active_config_ref: String,
-    rounds: BTreeMap<QuorumRoundKey, QuorumRound>,
+    rounds: alloc::collections::BTreeMap<QuorumRoundKey, QuorumRound>,
 }
 
 /// One peer grant arriving for a config-bound quorum round.
@@ -81,7 +76,7 @@ impl QuorumRoundTracker {
         Self {
             active_config_epoch,
             active_config_ref,
-            rounds: BTreeMap::new(),
+            rounds: alloc::collections::BTreeMap::new(),
         }
     }
 
@@ -112,7 +107,7 @@ impl QuorumRoundTracker {
         kind: QuorumRoundKind,
         round_id: String,
         term: u64,
-        initial_grants: impl IntoIterator<Item = NodeId>,
+        initial_grants: impl IntoIterator<Item = super::types::NodeId>,
     ) -> bool {
         let key = QuorumRoundKey {
             kind,
@@ -140,7 +135,7 @@ impl QuorumRoundTracker {
     /// is an active voting member, AND the distinct grants now reach
     /// `active_config.quorum_count()`. Stale or mismatched grants add zero credit and return
     /// `false`.
-    pub fn record_grant(&mut self, grant: &QuorumGrant<'_>, active_config: &MembershipConfig) -> bool {
+    pub fn record_grant(&mut self, grant: &QuorumGrant<'_>, active_config: &super::types::MembershipConfig) -> bool {
         if grant.config_epoch != self.active_config_epoch
             || grant.config_ref != self.active_config_ref
             || active_config.config_epoch != self.active_config_epoch

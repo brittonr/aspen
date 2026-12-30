@@ -1,27 +1,5 @@
 //! Shared receipt, UDP port helper, and Multi-Raft cluster builders for C3 live tests.
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-use std::net::IpAddr;
-use std::net::Ipv4Addr;
-use std::net::SocketAddr;
-use std::net::UdpSocket;
-
-use molten_raft_runtime::MultiRaftGroupConfig;
-use molten_raft_runtime::MultiRaftNodeHost;
-use molten_raft_runtime::MultiRaftRedbStore;
-use molten_raft_runtime::ReconfigAuthorization;
-use molten_raft_runtime::ScopedWireFrame;
-use molten_raft_runtime::labeled_ref;
-use molten_raft_runtime::molten_raft_core::model::Message;
-use molten_raft_runtime::molten_raft_core::model::RaftEngineProfile;
-use molten_raft_runtime::molten_raft_core::model::ReplicaEvent;
-use molten_raft_runtime::molten_raft_core::model::ReplicaRole;
-use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId;
-use molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey;
-use molten_raft_runtime::molten_raft_core::reconfig::DEFAULT_MIN_SAFE_VOTERS;
-
 pub type TestResult<T> = core::result::Result<T, String>;
 
 pub const RECEIPT_SCHEMA: &str = "molten-c3-live-raft-coord-receipt-v1";
@@ -57,67 +35,79 @@ pub fn record_and_verify_receipt(receipt: &C3LiveReceipt) -> TestResult<String> 
     Ok(receipt_ref)
 }
 
-pub fn free_udp_addr() -> TestResult<SocketAddr> {
-    let sock = UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)).map_err(|e| e.to_string())?;
+pub fn free_udp_addr() -> TestResult<std::net::SocketAddr> {
+    let sock =
+        std::net::UdpSocket::bind(std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0))
+            .map_err(|e| e.to_string())?;
     sock.local_addr().map_err(|e| e.to_string())
 }
 
 pub fn dynamic_config(
-    group_id: MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
     node_id: &str,
     voters: &[&str],
     learners: &[&str],
-) -> TestResult<MultiRaftGroupConfig> {
-    let routing_key = MultiRaftRoutingKey::new(group_id, RaftEngineProfile::Dynamic, 1).map_err(|e| e.to_string())?;
-    Ok(MultiRaftGroupConfig {
+) -> TestResult<molten_raft_runtime::MultiRaftGroupConfig> {
+    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey::new(
+        group_id,
+        molten_raft_runtime::molten_raft_core::model::RaftEngineProfile::Dynamic,
+        1,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(molten_raft_runtime::MultiRaftGroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("dyn-{}", group_id.as_label()),
         command_schema: "test.c3.dynamic.v1".to_owned(),
         initial_voters: voters.iter().map(|s| (*s).to_owned()).collect(),
         initial_learners: learners.iter().map(|s| (*s).to_owned()).collect(),
-        min_safe_voters: DEFAULT_MIN_SAFE_VOTERS,
+        min_safe_voters: molten_raft_runtime::molten_raft_core::reconfig::DEFAULT_MIN_SAFE_VOTERS,
         snapshot_threshold: 128,
         fencing_epoch: 1,
     })
 }
 
 pub fn static_config(
-    group_id: MultiRaftGroupId,
-    profile: RaftEngineProfile,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+    profile: molten_raft_runtime::molten_raft_core::model::RaftEngineProfile,
     node_id: &str,
     voters: &[&str],
-) -> TestResult<MultiRaftGroupConfig> {
-    let routing_key = MultiRaftRoutingKey::new(group_id, profile, 1).map_err(|e| e.to_string())?;
-    Ok(MultiRaftGroupConfig {
+) -> TestResult<molten_raft_runtime::MultiRaftGroupConfig> {
+    let routing_key = molten_raft_runtime::molten_raft_core::multiraft::MultiRaftRoutingKey::new(group_id, profile, 1)
+        .map_err(|e| e.to_string())?;
+    Ok(molten_raft_runtime::MultiRaftGroupConfig {
         routing_key,
         node_id: node_id.to_owned(),
         group_name: format!("static-{}", group_id.as_label()),
         command_schema: "test.c3.static.v1".to_owned(),
         initial_voters: voters.iter().map(|s| (*s).to_owned()).collect(),
-        initial_learners: BTreeSet::new(),
+        initial_learners: std::collections::BTreeSet::new(),
         min_safe_voters: 3,
         snapshot_threshold: 128,
         fencing_epoch: 1,
     })
 }
 
-pub fn auth_for(group_id: MultiRaftGroupId) -> ReconfigAuthorization {
-    ReconfigAuthorization {
+pub fn auth_for(
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
+) -> molten_raft_runtime::ReconfigAuthorization {
+    molten_raft_runtime::ReconfigAuthorization {
         actor_id: "operator-c3".to_owned(),
-        capability_ref: labeled_ref("reconfig-cap", &group_id.as_label()),
+        capability_ref: molten_raft_runtime::labeled_ref("reconfig-cap", &group_id.as_label()),
         authorized_group_id: group_id,
     }
 }
 
 pub fn build_dynamic_cluster(
-    group_id: MultiRaftGroupId,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
     voters: &[&str],
-) -> TestResult<BTreeMap<String, MultiRaftNodeHost>> {
+) -> TestResult<std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>> {
     voters
         .iter()
         .map(|&node| {
-            let mut host = MultiRaftNodeHost::new(MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?);
+            let mut host = molten_raft_runtime::MultiRaftNodeHost::new(
+                molten_raft_runtime::MultiRaftRedbStore::in_memory().map_err(|e| e.to_string())?,
+            );
             let cfg = dynamic_config(group_id, node, voters, &[])?;
             let _ = host.register_group(cfg).map_err(|e| e.to_string())?;
             Ok((node.to_owned(), host))
@@ -125,8 +115,11 @@ pub fn build_dynamic_cluster(
         .collect()
 }
 
-pub fn deliver_all(hosts: &mut BTreeMap<String, MultiRaftNodeHost>, initial: Vec<ScopedWireFrame>) -> TestResult<()> {
-    let mut queue: VecDeque<ScopedWireFrame> = initial.into_iter().collect();
+pub fn deliver_all(
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    initial: Vec<molten_raft_runtime::ScopedWireFrame>,
+) -> TestResult<()> {
+    let mut queue: std::collections::VecDeque<molten_raft_runtime::ScopedWireFrame> = initial.into_iter().collect();
     let mut steps = 0usize;
     while let Some(frame) = queue.pop_front() {
         steps = steps.saturating_add(1);
@@ -145,8 +138,8 @@ pub fn deliver_all(hosts: &mut BTreeMap<String, MultiRaftNodeHost>, initial: Vec
 }
 
 pub fn elect_leader(
-    hosts: &mut BTreeMap<String, MultiRaftNodeHost>,
-    group_id: MultiRaftGroupId,
+    hosts: &mut std::collections::BTreeMap<String, molten_raft_runtime::MultiRaftNodeHost>,
+    group_id: molten_raft_runtime::molten_raft_core::multiraft::MultiRaftGroupId,
     leader_id: &str,
     commit_noop: bool,
 ) -> TestResult<()> {
@@ -159,20 +152,24 @@ pub fn elect_leader(
     let start = hosts
         .get_mut(leader_id)
         .ok_or_else(|| format!("missing host {leader_id}"))?
-        .step_group(group_id, ReplicaEvent::ElectionTimeout { timer_ref })
+        .step_group(group_id, molten_raft_runtime::molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref })
         .map_err(|e| e.to_string())?;
     if commit_noop {
         deliver_all(hosts, start.outbound_frames)?;
         let hb = hosts
             .get_mut(leader_id)
             .ok_or_else(|| format!("missing host {leader_id}"))?
-            .step_group(group_id, ReplicaEvent::HeartbeatTimeout)
+            .step_group(group_id, molten_raft_runtime::molten_raft_core::model::ReplicaEvent::HeartbeatTimeout)
             .map_err(|e| e.to_string())?;
         deliver_all(hosts, hb.outbound_frames)?;
     } else {
-        let mut queue: VecDeque<ScopedWireFrame> = start.outbound_frames.into_iter().collect();
+        let mut queue: std::collections::VecDeque<molten_raft_runtime::ScopedWireFrame> =
+            start.outbound_frames.into_iter().collect();
         while let Some(frame) = queue.pop_front() {
-            if matches!(frame.envelope.message, Message::AppendEntries { .. }) {
+            if matches!(
+                frame.envelope.message,
+                molten_raft_runtime::molten_raft_core::model::Message::AppendEntries { .. }
+            ) {
                 continue;
             }
             let target = frame.envelope.to.clone();
@@ -189,7 +186,7 @@ pub fn elect_leader(
         .and_then(|h| h.group_state(group_id))
         .ok_or_else(|| format!("missing host {leader_id}"))?
         .role;
-    if role != ReplicaRole::Leader {
+    if role != molten_raft_runtime::molten_raft_core::model::ReplicaRole::Leader {
         return Err(format!("expected {leader_id} to be Leader, got {role:?}"));
     }
     Ok(())

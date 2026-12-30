@@ -1,17 +1,6 @@
 //! Public configuration, state-machine trait, error, fencing, and telemetry types for
 //! [`super::RaftNode`].
 
-use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::path::PathBuf;
-use std::time::Duration;
-
-use molten_raft_core::model::ReadMode;
-use serde::Serialize;
-
-use crate::transport::MeshRelayPolicy;
-use crate::wire::ClusterKey;
-
 /// Cluster bootstrap policy for fresh voters at Raft genesis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BootstrapMode {
@@ -25,7 +14,7 @@ pub enum BootstrapMode {
 }
 
 /// Active leader fencing token derived from the current term's committed leader no-op entry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct TermFence {
     pub term: u64,
     pub term_start_index: u64,
@@ -65,7 +54,7 @@ pub enum RuntimeError {
         log_index: u64,
     },
     UnsupportedReadMode {
-        mode: ReadMode,
+        mode: molten_raft_core::model::ReadMode,
         reason: String,
     },
     Timeout(String),
@@ -133,14 +122,14 @@ pub struct RaftNodeConfig {
     pub group_name: String,
     pub command_schema: String,
     pub node_id: String,
-    pub listen_addr: SocketAddr,
-    pub peers: BTreeMap<String, SocketAddr>,
-    pub key: ClusterKey,
+    pub listen_addr: std::net::SocketAddr,
+    pub peers: std::collections::BTreeMap<String, std::net::SocketAddr>,
+    pub key: crate::wire::ClusterKey,
     /// Optional durable state directory (`dir/raft.redb`). When `None`, uses Redb's
     /// `InMemoryBackend`.
-    pub state_dir: Option<PathBuf>,
-    pub tick: Duration,
-    pub commit_timeout: Duration,
+    pub state_dir: Option<std::path::PathBuf>,
+    pub tick: std::time::Duration,
+    pub commit_timeout: std::time::Duration,
     pub snapshot_threshold: usize,
     pub preferred_leader: Option<String>,
     /// Bootstrap policy for fresh voters at Raft genesis.
@@ -150,12 +139,12 @@ pub struct RaftNodeConfig {
     pub rebuild_on_empty: bool,
     /// Explicit, validated relay roaming policy (`Disabled` for direct LAN fast-path or
     /// `SelfHosted { relay_urls }` for NAT/WAN traversal via `mesh-relay-v1`).
-    pub relay_policy: MeshRelayPolicy,
+    pub relay_policy: crate::transport::MeshRelayPolicy,
 }
 
 /// Receipt of one completed Raft read barrier (`ReadMode::Linearizable` or `ReadMode::LocalStale`).
 // r[impl molten.coordination.replicated_raft_backend]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ReadBarrierOutcome {
     pub node_id: String,
     pub term: u64,
@@ -164,7 +153,7 @@ pub struct ReadBarrierOutcome {
 }
 
 /// Receipt of one committed and locally applied client command.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CommitOutcome {
     pub leader_node: String,
     pub term: u64,
@@ -176,7 +165,7 @@ pub struct CommitOutcome {
 }
 
 /// Summary of a recently applied entry kept in telemetry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AppliedCommand {
     pub log_index: u64,
     pub term: u64,
@@ -185,7 +174,7 @@ pub struct AppliedCommand {
 }
 
 /// Live consensus and transport telemetry exported by [`super::RaftNode::telemetry`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RaftTelemetry {
     pub node_id: String,
     pub listen: String,
