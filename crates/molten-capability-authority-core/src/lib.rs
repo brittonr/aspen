@@ -45,18 +45,42 @@ mod carrier;
 
 pub mod actions;
 pub mod cadence;
-pub mod continuity_lease;
+#[path = "continuity_lease.rs"]
+mod session;
+pub mod continuity_lease {
+    pub use super::session::*;
+}
 pub mod credential;
 pub mod delegation;
 pub mod denial;
-pub mod fleet_policy;
-pub mod hot_rotation;
+#[path = "fleet_policy/mod.rs"]
+mod governance;
+pub mod fleet_policy {
+    pub use super::governance::*;
+}
+#[path = "hot_rotation.rs"]
+mod rollover;
+pub mod hot_rotation {
+    pub use super::rollover::*;
+}
+#[path = "join_token.rs"]
+mod enrollment;
 pub mod isolation;
-pub mod join_token;
-pub mod noble_admit_core;
+pub mod join_token {
+    pub use super::enrollment::*;
+}
+#[path = "noble_admit_core/mod.rs"]
+mod gatekeeper;
+pub mod noble_admit_core {
+    pub use super::gatekeeper::*;
+}
 pub mod onboarding;
 pub mod wire;
-pub mod zero_trust;
+#[path = "zero_trust/mod.rs"]
+mod zt;
+pub mod zero_trust {
+    pub use super::zt::*;
+}
 
 pub use crate::fleet_policy::QuorumAuthPolicy;
 pub use crate::noble_admit_core::PinnedTrustRoot;

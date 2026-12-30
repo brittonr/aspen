@@ -1,10 +1,6 @@
 //! Cryptographic key/signature helpers, canonical encoding primitives, and shared receipt
 //! rejection records for Rising-Tide verification.
 
-use super::RisingTideError;
-use super::RisingTideProvenanceClass;
-use super::RisingTideReceipt;
-
 const BLAKE3_HEX_LEN: usize = 64;
 const ED25519_PUBKEY_HEX_LEN: usize = 64;
 const ED25519_SIG_HEX_LEN: usize = 128;
@@ -44,7 +40,7 @@ pub struct RejectedReceipt {
     pub receipt_blake3: alloc::string::String,
     pub repo: alloc::string::String,
     pub host: alloc::string::String,
-    pub provenance_class: RisingTideProvenanceClass,
+    pub provenance_class: super::RisingTideProvenanceClass,
     pub reason: ReceiptRejectionReason,
     pub detail: alloc::string::String,
 }
@@ -55,26 +51,26 @@ pub fn verifying_key_id(key: &ed25519_dalek::VerifyingKey) -> alloc::string::Str
 }
 
 /// Parses an Ed25519 verifying key from either `<64-hex>` or `ed25519:<64-hex>`.
-pub fn parse_verifying_key_id(raw: &str) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+pub fn parse_verifying_key_id(raw: &str) -> Result<ed25519_dalek::VerifyingKey, super::RisingTideError> {
     let hex_part = raw.strip_prefix("ed25519:").unwrap_or(raw);
     if hex_part.len() != ED25519_PUBKEY_HEX_LEN {
-        return Err(RisingTideError::InvalidSignerKeyId(alloc::format!(
+        return Err(super::RisingTideError::InvalidSignerKeyId(alloc::format!(
             "expected {ED25519_PUBKEY_HEX_LEN} lowercase hex chars, got {}",
             hex_part.len()
         )));
     }
     let bytes: [u8; 32] = decode_lowercase_hex_array(hex_part)
-        .map_err(|detail| RisingTideError::InvalidSignerKeyId(alloc::string::String::from(detail)))?;
+        .map_err(|detail| super::RisingTideError::InvalidSignerKeyId(alloc::string::String::from(detail)))?;
     ed25519_dalek::VerifyingKey::from_bytes(&bytes)
-        .map_err(|error| RisingTideError::InvalidSignerKeyId(alloc::format!("{error}")))
+        .map_err(|error| super::RisingTideError::InvalidSignerKeyId(alloc::format!("{error}")))
 }
 
 pub(super) fn verify_receipt_integrity_and_trust(
-    receipt: &RisingTideReceipt,
+    receipt: &super::RisingTideReceipt,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+) -> Result<ed25519_dalek::VerifyingKey, super::RisingTideError> {
     if trusted_pubkeys.is_empty() {
-        return Err(RisingTideError::EmptyTrustedKeyset);
+        return Err(super::RisingTideError::EmptyTrustedKeyset);
     }
     receipt.validate_fields()?;
     let claimed_key = parse_verifying_key_id(&receipt.signer_key_id)?;
@@ -83,20 +79,20 @@ pub(super) fn verify_receipt_integrity_and_trust(
         .find(|candidate| {
             molten_preserves_core::kamacite_v2::constant_time_eq(candidate.as_bytes(), claimed_key.as_bytes())
         })
-        .ok_or_else(|| RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()))?;
+        .ok_or_else(|| super::RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()))?;
     receipt.verify_signature_with_key(pinned_key)?;
     Ok(*pinned_key)
 }
 
-pub(super) fn map_integrity_error(error: &RisingTideError) -> ReceiptRejectionReason {
+pub(super) fn map_integrity_error(error: &super::RisingTideError) -> ReceiptRejectionReason {
     match error {
-        RisingTideError::EmptyNonClaims | RisingTideError::BlankNonClaim { .. } => {
+        super::RisingTideError::EmptyNonClaims | super::RisingTideError::BlankNonClaim { .. } => {
             ReceiptRejectionReason::EmptyNonClaims
         }
-        RisingTideError::InvalidSignature(_) | RisingTideError::InvalidSignerKeyId(_) => {
+        super::RisingTideError::InvalidSignature(_) | super::RisingTideError::InvalidSignerKeyId(_) => {
             ReceiptRejectionReason::InvalidSignature
         }
-        RisingTideError::EmptyTrustedKeyset | RisingTideError::UntrustedSigner(_) => {
+        super::RisingTideError::EmptyTrustedKeyset | super::RisingTideError::UntrustedSigner(_) => {
             ReceiptRejectionReason::UntrustedSigner
         }
         _ => ReceiptRejectionReason::InvalidFields,
@@ -112,21 +108,23 @@ pub(super) fn verify_ed25519_strict(
     key: &ed25519_dalek::VerifyingKey,
     payload: &[u8],
     signature_hex: &str,
-) -> Result<(), RisingTideError> {
+) -> Result<(), super::RisingTideError> {
     if signature_hex.len() != ED25519_SIG_HEX_LEN {
-        return Err(RisingTideError::InvalidSignature(alloc::format!(
+        return Err(super::RisingTideError::InvalidSignature(alloc::format!(
             "expected {ED25519_SIG_HEX_LEN} lowercase hex chars, got {}",
             signature_hex.len()
         )));
     }
     let sig_bytes: [u8; 64] = decode_lowercase_hex_array(signature_hex)
-        .map_err(|detail| RisingTideError::InvalidSignature(alloc::string::String::from(detail)))?;
+        .map_err(|detail| super::RisingTideError::InvalidSignature(alloc::string::String::from(detail)))?;
     let signature = ed25519_dalek::Signature::from_bytes(&sig_bytes);
     key.verify_strict(payload, &signature)
-        .map_err(|error| RisingTideError::InvalidSignature(alloc::format!("{error}")))
+        .map_err(|error| super::RisingTideError::InvalidSignature(alloc::format!("{error}")))
 }
 
-pub(super) fn dedup_classes(classes: &[RisingTideProvenanceClass]) -> alloc::vec::Vec<RisingTideProvenanceClass> {
+pub(super) fn dedup_classes(
+    classes: &[super::RisingTideProvenanceClass],
+) -> alloc::vec::Vec<super::RisingTideProvenanceClass> {
     let mut unique = alloc::collections::BTreeSet::new();
     for &class in classes {
         unique.insert(class);
@@ -134,35 +132,35 @@ pub(super) fn dedup_classes(classes: &[RisingTideProvenanceClass]) -> alloc::vec
     unique.into_iter().collect()
 }
 
-pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), RisingTideError> {
+pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::RisingTideError> {
     if value.trim().is_empty() {
-        Err(RisingTideError::EmptyField(field))
+        Err(super::RisingTideError::EmptyField(field))
     } else {
         Ok(())
     }
 }
 
-pub(super) fn validate_non_claims(non_claims: &[alloc::string::String]) -> Result<(), RisingTideError> {
+pub(super) fn validate_non_claims(non_claims: &[alloc::string::String]) -> Result<(), super::RisingTideError> {
     if non_claims.is_empty() {
-        return Err(RisingTideError::EmptyNonClaims);
+        return Err(super::RisingTideError::EmptyNonClaims);
     }
     for (index, item) in non_claims.iter().enumerate() {
         if item.trim().is_empty() {
-            return Err(RisingTideError::BlankNonClaim { index });
+            return Err(super::RisingTideError::BlankNonClaim { index });
         }
     }
     Ok(())
 }
 
-pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), RisingTideError> {
+pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), super::RisingTideError> {
     if value.len() != BLAKE3_HEX_LEN {
-        return Err(RisingTideError::InvalidHexDigest {
+        return Err(super::RisingTideError::InvalidHexDigest {
             field,
             detail: "must be exactly 64 lowercase hex characters",
         });
     }
     if !value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-        return Err(RisingTideError::InvalidHexDigest {
+        return Err(super::RisingTideError::InvalidHexDigest {
             field,
             detail: "must contain only lowercase hex digits 0-9a-f",
         });

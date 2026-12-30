@@ -10,7 +10,7 @@ use crate::no_std_prelude::*;
 #[cfg(feature = "std")]
 mod props;
 
-fn pool_bounds(capacity: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {
+fn mesh_bounds(capacity: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {
     MeshPoolBounds {
         capacity: PeerPoolCapacity::new(capacity).expect("valid capacity"),
         stream_budget: StreamBudget {
@@ -24,7 +24,7 @@ fn pool_bounds(capacity: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBou
     }
 }
 
-fn pool_key(peer: &str, generation: u64) -> PoolConnectionKey {
+fn conn_key(peer: &str, generation: u64) -> PoolConnectionKey {
     PoolConnectionKey {
         endpoint_id: MeshEndpointId::new(peer).expect("endpoint id"),
         alpn: MeshAlpn::mesh_pool_v2(),
@@ -32,7 +32,7 @@ fn pool_key(peer: &str, generation: u64) -> PoolConnectionKey {
     }
 }
 
-fn mesh_pool_profile() -> TransportProfile {
+fn mesh_profile() -> TransportProfile {
     let mut prof = profile(TransportAdapterKind::IrohLive, false);
     prof.profile_id = MESH_POOL_PROFILE_ID.to_string();
     prof.limits.max_sessions = 16;
@@ -40,7 +40,7 @@ fn mesh_pool_profile() -> TransportProfile {
     prof
 }
 
-fn mesh_pool_descriptor(generation: u64) -> ProtocolDescriptor {
+fn mesh_descriptor(generation: u64) -> ProtocolDescriptor {
     let mut desc = descriptor(generation, false);
     desc.alpn = MESH_POOL_V2_ALPN.to_string();
     desc.protocol_id = "mesh-pool-v2".to_string();
@@ -49,7 +49,7 @@ fn mesh_pool_descriptor(generation: u64) -> ProtocolDescriptor {
 }
 
 #[test]
-fn mesh_pool_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
+fn mesh_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
     assert_eq!(PeerPoolCapacity::new(0), Err(MeshPoolIssue::ZeroBound("peer-pool-capacity")));
     assert!(matches!(
         PeerPoolCapacity::new(MAX_PEER_POOL_CAPACITY + 1),
@@ -62,9 +62,9 @@ fn mesh_pool_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
     assert_eq!(AckDigest::from_blake3_ref(&digest.to_blake3_ref()), Ok(digest));
     assert_eq!(AckDigest::from_blake3_ref("blake3:not-hex"), Err(MeshPoolIssue::InvalidDigest));
 
-    let bounds = pool_bounds(4, 4, 2, 8);
-    let valid_profile = mesh_pool_profile();
-    let valid_desc = mesh_pool_descriptor(1);
+    let bounds = mesh_bounds(4, 4, 2, 8);
+    let valid_profile = mesh_profile();
+    let valid_desc = mesh_descriptor(1);
     assert_eq!(validate_mesh_pool_profile(&valid_profile, &valid_desc, &bounds), Ok(()));
     assert_eq!(
         validate_mesh_pool_profile(&valid_profile, &descriptor(1, false), &bounds),
@@ -97,13 +97,13 @@ fn mesh_pool_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
 }
 
 #[test]
-fn pool_reuses_connection_evicts_oldest_idle_and_fences_generations() {
+fn mesh_reuses_connection_evicts_oldest_idle_and_fences_generations() {
     let gen1 = MeshGeneration::new(1).expect("gen1");
     let gen2 = MeshGeneration::new(2).expect("gen2");
-    let state = MeshPoolState::new(pool_bounds(2, 2, 1, 8), gen1);
-    let key_a = pool_key("iroh:peerA", 1);
-    let key_b = pool_key("iroh:peerB", 1);
-    let key_c = pool_key("iroh:peerC", 1);
+    let state = MeshPoolState::new(mesh_bounds(2, 2, 1, 8), gen1);
+    let key_a = conn_key("iroh:peerA", 1);
+    let key_b = conn_key("iroh:peerB", 1);
+    let key_c = conn_key("iroh:peerC", 1);
 
     let open_a = acquire_pooled_connection(&state, &PoolAcquireRequest {
         key: key_a.clone(),

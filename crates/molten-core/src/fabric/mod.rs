@@ -26,18 +26,22 @@ pub(crate) const MAX_FABRIC_COLLECTION_ITEMS: usize = 64;
 pub(crate) const MAX_FABRIC_PORTS: usize = 128;
 pub(crate) const MAX_FABRIC_TEXT_CHARS: usize = 256;
 
-pub(crate) fn has_duplicates<T: Ord>(values: &[T]) -> bool {
-    crate::shared::has_duplicates(values)
+pub(crate) mod internal {
+    pub(crate) fn has_duplicates<T: Ord>(values: &[T]) -> bool {
+        crate::shared::has_duplicates(values)
+    }
+
+    pub(crate) fn valid_blake3_ref(value: &str) -> bool {
+        crate::shared::is_canonical_blake3_ref(value)
+    }
+
+    pub(crate) fn valid_fabric_token(value: &str) -> bool {
+        !value.is_empty()
+            && value.len() <= super::MAX_FABRIC_TEXT_CHARS
+            && value
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
+    }
 }
 
-pub(crate) fn valid_blake3_ref(value: &str) -> bool {
-    crate::shared::is_canonical_blake3_ref(value)
-}
-
-pub(crate) fn valid_fabric_token(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_FABRIC_TEXT_CHARS
-        && value
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
-}
+pub(crate) use internal::*;

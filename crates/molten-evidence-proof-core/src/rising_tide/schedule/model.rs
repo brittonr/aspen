@@ -1,14 +1,5 @@
 //! Generation-fenced Rising-Tide schedules and consensus-backed `DurableScheduleV1` bridge.
 
-use super::eval::check_schedule_eligibility;
-use crate::rising_tide::HostCapabilityProfile;
-use crate::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA;
-use crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA;
-use crate::rising_tide::RisingTideError;
-use crate::rising_tide::ScheduleSkipReason;
-use crate::rising_tide::crypto::require_non_empty;
-use crate::rising_tide::crypto::validate_blake3_hex;
-
 /// Aspen-owned generation-fenced `fabric_time` verification schedule
 /// (`aspen.rising-tide.schedule.v1`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -27,25 +18,25 @@ pub struct RisingTideSchedule {
 }
 
 impl RisingTideSchedule {
-    pub fn validate(&self) -> Result<(), RisingTideError> {
-        if self.schema != RISING_TIDE_SCHEDULE_SCHEMA {
-            return Err(RisingTideError::InvalidSchema {
-                expected: RISING_TIDE_SCHEDULE_SCHEMA,
+    pub fn validate(&self) -> Result<(), crate::rising_tide::RisingTideError> {
+        if self.schema != crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA {
+            return Err(crate::rising_tide::RisingTideError::InvalidSchema {
+                expected: crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA,
                 actual: self.schema.clone(),
             });
         }
-        require_non_empty(&self.schedule_id, "schedule_id")?;
-        require_non_empty(&self.profile, "profile")?;
+        crate::surge::crypto::require_non_empty(&self.schedule_id, "schedule_id")?;
+        crate::surge::crypto::require_non_empty(&self.profile, "profile")?;
         if self.interval_secs == 0 {
-            return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+            return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "interval_secs must be greater than zero",
             )));
         }
         if let Some(arch) = self.required_arch.as_deref() {
-            require_non_empty(arch, "required_arch")?;
+            crate::surge::crypto::require_non_empty(arch, "required_arch")?;
         }
         if let Some(receipt_ref) = self.last_receipt_blake3.as_deref() {
-            validate_blake3_hex(receipt_ref, "last_receipt_blake3")?;
+            crate::surge::crypto::validate_blake3_hex(receipt_ref, "last_receipt_blake3")?;
         }
         Ok(())
     }
@@ -58,10 +49,10 @@ impl RisingTideSchedule {
         lease_ttl_ticks: u64,
         catch_up: RisingTideCatchUpPolicy,
         fence_term: u64,
-    ) -> Result<DurableScheduleV1, RisingTideError> {
+    ) -> Result<DurableScheduleV1, crate::rising_tide::RisingTideError> {
         self.validate()?;
         if lease_ttl_ticks == 0 {
-            return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+            return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "lease_ttl_ticks must be greater than zero",
             )));
         }
@@ -73,7 +64,7 @@ impl RisingTideSchedule {
             required_capabilities.insert(alloc::format!("arch:{arch}"));
         }
         Ok(DurableScheduleV1 {
-            schema: alloc::string::String::from(RISING_TIDE_DURABLE_SCHEDULE_SCHEMA),
+            schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA),
             schedule_id: self.schedule_id.clone(),
             target_job: self.profile.clone(),
             every_ticks: self.interval_secs,
@@ -90,7 +81,7 @@ impl RisingTideSchedule {
 
     /// Reconstruct a [`RisingTideSchedule`] from its consensus-backed [`DurableScheduleV1`] bridge
     /// projection, validating schema, capability tags, and receipt digests fail-closed.
-    pub fn from_durable_schedule_v1(durable: &DurableScheduleV1) -> Result<Self, RisingTideError> {
+    pub fn from_durable_schedule_v1(durable: &DurableScheduleV1) -> Result<Self, crate::rising_tide::RisingTideError> {
         durable.validate()?;
         let mut is_required_verify_kvm = false;
         let mut required_arch = None;
@@ -99,24 +90,24 @@ impl RisingTideSchedule {
                 is_required_verify_kvm = true;
             } else if let Some(arch) = cap.strip_prefix("arch:") {
                 if arch.trim().is_empty() {
-                    return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+                    return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                         "durable schedule arch:<target> capability must specify a non-empty arch",
                     )));
                 }
                 if required_arch.is_some() {
-                    return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+                    return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                         "durable schedule must declare at most one arch:<target> capability",
                     )));
                 }
                 required_arch = Some(alloc::string::String::from(arch));
             } else {
-                return Err(RisingTideError::InvalidSchedule(alloc::format!(
+                return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::format!(
                     "unrecognized durable schedule capability `{cap}` (fail-closed)"
                 )));
             }
         }
         let schedule = Self {
-            schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),
+            schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA),
             schedule_id: durable.schedule_id.clone(),
             profile: durable.target_job.clone(),
             required_verify_kvm: is_required_verify_kvm,
@@ -171,44 +162,52 @@ pub struct DurableScheduleV1 {
 }
 
 impl DurableScheduleV1 {
-    pub fn validate(&self) -> Result<(), RisingTideError> {
-        if self.schema != RISING_TIDE_DURABLE_SCHEDULE_SCHEMA {
-            return Err(RisingTideError::InvalidSchema {
-                expected: RISING_TIDE_DURABLE_SCHEDULE_SCHEMA,
+    pub fn validate(&self) -> Result<(), crate::rising_tide::RisingTideError> {
+        if self.schema != crate::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA {
+            return Err(crate::rising_tide::RisingTideError::InvalidSchema {
+                expected: crate::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA,
                 actual: self.schema.clone(),
             });
         }
-        require_non_empty(&self.schedule_id, "schedule_id")?;
-        require_non_empty(&self.target_job, "target_job")?;
+        crate::surge::crypto::require_non_empty(&self.schedule_id, "schedule_id")?;
+        crate::surge::crypto::require_non_empty(&self.target_job, "target_job")?;
         if self.every_ticks == 0 {
-            return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+            return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "every_ticks must be greater than zero",
             )));
         }
         if self.lease_ttl_ticks == 0 {
-            return Err(RisingTideError::InvalidSchedule(alloc::string::String::from(
+            return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "lease_ttl_ticks must be greater than zero",
             )));
         }
         if let Some(receipt_ref) = self.last_receipt_ref.as_deref() {
-            validate_blake3_hex(receipt_ref, "last_receipt_ref")?;
+            crate::surge::crypto::validate_blake3_hex(receipt_ref, "last_receipt_ref")?;
         }
         Ok(())
     }
 
     /// Evaluate whether `host_caps` satisfies all capability requirements carried on this durable
     /// schedule (`verify_kvm`, `arch:<arch>`).
-    pub fn host_is_eligible(&self, host_caps: &HostCapabilityProfile, now_tick: u64) -> Result<(), RisingTideError> {
+    pub fn host_is_eligible(
+        &self,
+        host_caps: &crate::rising_tide::HostCapabilityProfile,
+        now_tick: u64,
+    ) -> Result<(), crate::rising_tide::RisingTideError> {
         let rt = RisingTideSchedule::from_durable_schedule_v1(self)?;
-        match check_schedule_eligibility(&rt, host_caps, now_tick) {
+        match super::eval::check_schedule_eligibility(&rt, host_caps, now_tick) {
             Ok(()) => Ok(()),
-            Err((ScheduleSkipReason::NotYetDue, _)) => Err(RisingTideError::ScheduleNotDue {
-                schedule_id: self.schedule_id.clone(),
-                next_due_unix_secs: self.next_due_tick,
-                now_unix_secs: now_tick,
-            }),
-            Err((ScheduleSkipReason::InvalidSchedule, detail)) => Err(RisingTideError::InvalidSchedule(detail)),
-            Err((reason, _)) => Err(RisingTideError::ScheduleNotEligible {
+            Err((crate::rising_tide::ScheduleSkipReason::NotYetDue, _)) => {
+                Err(crate::rising_tide::RisingTideError::ScheduleNotDue {
+                    schedule_id: self.schedule_id.clone(),
+                    next_due_unix_secs: self.next_due_tick,
+                    now_unix_secs: now_tick,
+                })
+            }
+            Err((crate::rising_tide::ScheduleSkipReason::InvalidSchedule, detail)) => {
+                Err(crate::rising_tide::RisingTideError::InvalidSchedule(detail))
+            }
+            Err((reason, _)) => Err(crate::rising_tide::RisingTideError::ScheduleNotEligible {
                 schedule_id: self.schedule_id.clone(),
                 reason,
             }),

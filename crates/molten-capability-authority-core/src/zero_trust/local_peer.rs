@@ -6,33 +6,6 @@
 //! explicit capability holder claims admitted via [`crate::credential::tokens::admit_capability`].
 //! OS identity alone NEVER grants ambient authority.
 
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_core::fabric_transport::local_unix_peercred::LOCAL_PEER_CRED_NON_CLAIMS;
-use molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE;
-use molten_core::fabric_transport::local_unix_peercred::LocalListenerBindingKind;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerAuthMechanism;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCredNonClaim;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation;
-use molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode;
-use molten_core::fabric_transport::local_unix_peercred::admit_local_unix_peer;
-use molten_core::fabric_transport::local_unix_peercred::validate_local_listener_binding;
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::model::PackedValue;
-
-use crate::credential::tokens::CapabilityProofset;
-use crate::credential::tokens::CapabilityRequest;
-use crate::credential::tokens::DECISION_PASS;
-use crate::credential::tokens::admit_capability;
-use crate::credential::tokens::capability_proofset_value;
-use crate::denial::AuthorityError;
-
 /// Canonical schema tag for [`LocalPeerAuthorityReceipt`].
 pub const LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA: &str = "molten.authority.local-unix-peercred-receipt.v1";
 /// Maximum admitted `(uid, unit, holder_ref)` bindings per local peer authority policy.
@@ -44,34 +17,34 @@ pub const MAX_LOCAL_PEER_HOLDER_BINDINGS: usize = 256;
 pub struct LocalPeerHolderBinding {
     pub uid: u32,
     pub required_gid: Option<u32>,
-    pub systemd_unit_ref: String,
-    pub holder_ref: String,
-    pub allowed_ports: Vec<String>,
+    pub systemd_unit_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub allowed_ports: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// Complete authority policy combining transport-level `SO_PEERCRED`/`SO_PEERPIDFD` rules with
 /// capability holder bindings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalPeerAuthorityPolicy {
-    pub transport_policy: LocalPeerAdmissionPolicy,
-    pub holder_bindings: Vec<LocalPeerHolderBinding>,
-    pub required_policy_refs: Vec<String>,
+    pub transport_policy: molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy,
+    pub holder_bindings: alloc::vec::Vec<LocalPeerHolderBinding>,
+    pub required_policy_refs: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// Complete local peer admission input combining kernel observation, capability binding, and
 /// explicit [`CapabilityProofset`] + [`CapabilityRequest`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalPeerAuthorityRequest {
-    pub observation: LocalPeerCredentialObservation,
-    pub capability_binding: LocalPeerCapabilityBinding,
-    pub proofset: Option<CapabilityProofset>,
-    pub capability_request: Option<CapabilityRequest>,
+    pub observation: molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation,
+    pub capability_binding: molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding,
+    pub proofset: Option<crate::credential::tokens::CapabilityProofset>,
+    pub capability_request: Option<crate::credential::tokens::CapabilityRequest>,
 }
 
 /// Exact typed denial reasons for local `AF_UNIX` peer authority verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalPeerAuthorityError {
-    TransportPolicyDenied(LocalPeerCredIssue),
+    TransportPolicyDenied(molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue),
     InvalidHolderPolicyBounds,
     InvalidHolderRef,
     HolderBindingNotAdmitted,
@@ -81,12 +54,12 @@ pub enum LocalPeerAuthorityError {
     HolderRefMismatch,
     CapabilityProofRefMismatch,
     RequiredPolicyRefMissing,
-    CapabilityProofsetDenied(Vec<String>),
-    AuthorityKernel(AuthorityError),
+    CapabilityProofsetDenied(alloc::vec::Vec<alloc::string::String>),
+    AuthorityKernel(crate::denial::AuthorityError),
 }
 
-impl From<AuthorityError> for LocalPeerAuthorityError {
-    fn from(err: AuthorityError) -> Self {
+impl From<crate::denial::AuthorityError> for LocalPeerAuthorityError {
+    fn from(err: crate::denial::AuthorityError) -> Self {
         Self::AuthorityKernel(err)
     }
 }
@@ -132,14 +105,14 @@ impl core::error::Error for LocalPeerAuthorityError {}
 pub struct VerifiedLocalPeerSessionWitness {
     verified_uid: u32,
     verified_gid: u32,
-    cgroup_class_ref: String,
-    systemd_unit_ref: String,
+    cgroup_class_ref: alloc::string::String,
+    systemd_unit_ref: alloc::string::String,
     socket_generation: u64,
-    auth_mechanism: LocalPeerAuthMechanism,
-    holder_ref: String,
-    requested_port: String,
-    capability_proof_ref: String,
-    receipt_ref: String,
+    auth_mechanism: molten_core::fabric_transport::local_unix_peercred::LocalPeerAuthMechanism,
+    holder_ref: alloc::string::String,
+    requested_port: alloc::string::String,
+    capability_proof_ref: alloc::string::String,
+    receipt_ref: alloc::string::String,
 }
 
 impl VerifiedLocalPeerSessionWitness {
@@ -169,7 +142,7 @@ impl VerifiedLocalPeerSessionWitness {
     }
 
     #[must_use]
-    pub const fn auth_mechanism(&self) -> LocalPeerAuthMechanism {
+    pub const fn auth_mechanism(&self) -> molten_core::fabric_transport::local_unix_peercred::LocalPeerAuthMechanism {
         self.auth_mechanism
     }
 
@@ -199,30 +172,31 @@ impl VerifiedLocalPeerSessionWitness {
 /// Never exposes raw file descriptors (`pidfd`) or ambient host filesystem paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalPeerAuthorityReceipt {
-    pub schema: String,
-    pub profile_id: String,
+    pub schema: alloc::string::String,
+    pub profile_id: alloc::string::String,
     pub verified_uid: u32,
     pub verified_gid: u32,
-    pub cgroup_class_ref: String,
-    pub systemd_unit_ref: String,
+    pub cgroup_class_ref: alloc::string::String,
+    pub systemd_unit_ref: alloc::string::String,
     pub socket_generation: u64,
-    pub holder_ref: String,
-    pub requested_port: String,
-    pub capability_proof_ref: String,
-    pub capability_admission_receipt_ref: String,
-    pub non_claims: Vec<LocalPeerCredNonClaim>,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub holder_ref: alloc::string::String,
+    pub requested_port: alloc::string::String,
+    pub capability_proof_ref: alloc::string::String,
+    pub capability_admission_receipt_ref: alloc::string::String,
+    pub non_claims: alloc::vec::Vec<molten_core::fabric_transport::local_unix_peercred::LocalPeerCredNonClaim>,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Evaluates whether `binding_kind` is allowed under `mode` (rejecting legacy loopback HTTP in
 /// `Enforce` fail-closed).
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 pub fn validate_local_listener_binding_policy(
-    binding_kind: LocalListenerBindingKind,
-    mode: LocalTransportEnforcementMode,
+    binding_kind: molten_core::fabric_transport::local_unix_peercred::LocalListenerBindingKind,
+    mode: molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode,
 ) -> core::result::Result<(), LocalPeerAuthorityError> {
-    validate_local_listener_binding(binding_kind, mode).map_err(LocalPeerAuthorityError::TransportPolicyDenied)
+    molten_core::fabric_transport::local_unix_peercred::validate_local_listener_binding(binding_kind, mode)
+        .map_err(LocalPeerAuthorityError::TransportPolicyDenied)
 }
 
 /// Pure `#![no_std]` local `AF_UNIX` peer credential + capability holder admission check.
@@ -242,9 +216,12 @@ pub fn admit_local_unix_peer_authority(
     validate_holder_policy(policy)?;
 
     // 1. Validate kernel observation + transport policy + capability binding shape.
-    let transport_receipt =
-        admit_local_unix_peer(&policy.transport_policy, &request.observation, &request.capability_binding)
-            .map_err(LocalPeerAuthorityError::TransportPolicyDenied)?;
+    let transport_receipt = molten_core::fabric_transport::local_unix_peercred::admit_local_unix_peer(
+        &policy.transport_policy,
+        &request.observation,
+        &request.capability_binding,
+    )
+    .map_err(LocalPeerAuthorityError::TransportPolicyDenied)?;
 
     // 2. Match verified (uid, unit) to an explicit admitted holder binding and verify GID + port.
     let holder_binding = resolve_holder_binding(policy, &request.observation, &request.capability_binding)?;
@@ -262,14 +239,14 @@ pub fn admit_local_unix_peer_authority(
         }
     }
 
-    let proofset_val = capability_proofset_value(proofset)?;
-    let canonical_proofset_ref = build::canonical_hash(&proofset_val);
+    let proofset_val = crate::credential::tokens::capability_proofset_value(proofset)?;
+    let canonical_proofset_ref = molten_preserves_core::build::canonical_hash(&proofset_val);
     if request.capability_binding.capability_proof_ref != canonical_proofset_ref {
         return Err(LocalPeerAuthorityError::CapabilityProofRefMismatch);
     }
 
-    let cap_receipt = admit_capability(proofset, cap_request)?;
-    if cap_receipt.decision != DECISION_PASS {
+    let cap_receipt = crate::credential::tokens::admit_capability(proofset, cap_request)?;
+    if cap_receipt.decision != crate::credential::tokens::DECISION_PASS {
         return Err(LocalPeerAuthorityError::CapabilityProofsetDenied(cap_receipt.diagnostics));
     }
 
@@ -300,7 +277,7 @@ fn validate_holder_policy(policy: &LocalPeerAuthorityPolicy) -> core::result::Re
         return Err(LocalPeerAuthorityError::InvalidHolderPolicyBounds);
     }
     for binding in &policy.holder_bindings {
-        if validate_ref(&binding.holder_ref).is_err() {
+        if molten_preserves_core::identity::validate_ref(&binding.holder_ref).is_err() {
             return Err(LocalPeerAuthorityError::InvalidHolderRef);
         }
         if binding.allowed_ports.is_empty() {
@@ -308,7 +285,7 @@ fn validate_holder_policy(policy: &LocalPeerAuthorityPolicy) -> core::result::Re
         }
     }
     for req_pol in &policy.required_policy_refs {
-        if validate_ref(req_pol).is_err() {
+        if molten_preserves_core::identity::validate_ref(req_pol).is_err() {
             return Err(LocalPeerAuthorityError::InvalidHolderPolicyBounds);
         }
     }
@@ -317,8 +294,8 @@ fn validate_holder_policy(policy: &LocalPeerAuthorityPolicy) -> core::result::Re
 
 fn resolve_holder_binding<'a>(
     policy: &'a LocalPeerAuthorityPolicy,
-    obs: &LocalPeerCredentialObservation,
-    cap: &LocalPeerCapabilityBinding,
+    obs: &molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation,
+    cap: &molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding,
 ) -> core::result::Result<&'a LocalPeerHolderBinding, LocalPeerAuthorityError> {
     let Some(binding) = policy
         .holder_bindings
@@ -343,40 +320,66 @@ fn resolve_holder_binding<'a>(
 
 fn build_local_peer_receipt(
     transport_receipt_ref: &str,
-    obs: &LocalPeerCredentialObservation,
-    cap: &LocalPeerCapabilityBinding,
+    obs: &molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation,
+    cap: &molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding,
     holder_ref: &str,
     cap_admission_receipt_ref: &str,
 ) -> LocalPeerAuthorityReceipt {
-    let value = build::record("local-unix-peercred-authority-receipt-v1", vec![
-        build::string(LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA),
-        build::record("profile", vec![build::string(LOCAL_UNIX_PEERCRED_PROFILE)]),
-        build::record("transport-receipt-ref", vec![build::string(transport_receipt_ref)]),
-        build::record("uid", vec![build::u64_value(u64::from(obs.uid))]),
-        build::record("gid", vec![build::u64_value(u64::from(obs.gid))]),
-        build::record("cgroup-class-ref", vec![build::string(&obs.cgroup_class_ref)]),
-        build::record("systemd-unit-ref", vec![build::string(&obs.systemd_unit_ref)]),
-        build::record("socket-generation", vec![build::u64_value(obs.socket_generation)]),
-        build::record("auth-mechanism", vec![build::string(obs.auth_mechanism.as_str())]),
-        build::record("holder-ref", vec![build::string(holder_ref)]),
-        build::record("requested-port", vec![build::string(&cap.requested_port)]),
-        build::record("capability-proof-ref", vec![build::string(&cap.capability_proof_ref)]),
-        build::record("capability-admission-receipt-ref", vec![build::string(cap_admission_receipt_ref)]),
+    let value = molten_preserves_core::build::record("local-unix-peercred-authority-receipt-v1", alloc::vec![
+        molten_preserves_core::build::string(LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA),
+        molten_preserves_core::build::record("profile", alloc::vec![molten_preserves_core::build::string(
+            molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE
+        )]),
+        molten_preserves_core::build::record("transport-receipt-ref", alloc::vec![
+            molten_preserves_core::build::string(transport_receipt_ref)
+        ]),
+        molten_preserves_core::build::record("uid", alloc::vec![molten_preserves_core::build::u64_value(u64::from(
+            obs.uid
+        ))]),
+        molten_preserves_core::build::record("gid", alloc::vec![molten_preserves_core::build::u64_value(u64::from(
+            obs.gid
+        ))]),
+        molten_preserves_core::build::record("cgroup-class-ref", alloc::vec![molten_preserves_core::build::string(
+            &obs.cgroup_class_ref
+        )]),
+        molten_preserves_core::build::record("systemd-unit-ref", alloc::vec![molten_preserves_core::build::string(
+            &obs.systemd_unit_ref
+        )]),
+        molten_preserves_core::build::record("socket-generation", alloc::vec![
+            molten_preserves_core::build::u64_value(obs.socket_generation)
+        ]),
+        molten_preserves_core::build::record("auth-mechanism", alloc::vec![molten_preserves_core::build::string(
+            obs.auth_mechanism.as_str()
+        )]),
+        molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+            holder_ref
+        )]),
+        molten_preserves_core::build::record("requested-port", alloc::vec![molten_preserves_core::build::string(
+            &cap.requested_port
+        )]),
+        molten_preserves_core::build::record("capability-proof-ref", alloc::vec![
+            molten_preserves_core::build::string(&cap.capability_proof_ref)
+        ]),
+        molten_preserves_core::build::record("capability-admission-receipt-ref", alloc::vec![
+            molten_preserves_core::build::string(cap_admission_receipt_ref)
+        ]),
     ]);
-    let receipt_ref = build::canonical_hash(&value);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
     LocalPeerAuthorityReceipt {
-        schema: String::from(LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA),
-        profile_id: String::from(LOCAL_UNIX_PEERCRED_PROFILE),
+        schema: alloc::string::String::from(LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA),
+        profile_id: alloc::string::String::from(
+            molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE,
+        ),
         verified_uid: obs.uid,
         verified_gid: obs.gid,
         cgroup_class_ref: obs.cgroup_class_ref.clone(),
         systemd_unit_ref: obs.systemd_unit_ref.clone(),
         socket_generation: obs.socket_generation,
-        holder_ref: String::from(holder_ref),
+        holder_ref: alloc::string::String::from(holder_ref),
         requested_port: cap.requested_port.clone(),
         capability_proof_ref: cap.capability_proof_ref.clone(),
-        capability_admission_receipt_ref: String::from(cap_admission_receipt_ref),
-        non_claims: LOCAL_PEER_CRED_NON_CLAIMS.to_vec(),
+        capability_admission_receipt_ref: alloc::string::String::from(cap_admission_receipt_ref),
+        non_claims: molten_core::fabric_transport::local_unix_peercred::LOCAL_PEER_CRED_NON_CLAIMS.to_vec(),
         value,
         receipt_ref,
     }

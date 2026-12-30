@@ -10,26 +10,6 @@
 //!   [`UnwiredNoStdLeanKernelPort`], active-kernel preservation controller, and Rust-vs-`.npkg v3`
 //!   decision-parity checker. It performs ZERO cryptographic or Lean-kernel theater in-crate.
 
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_core::fabric_transport::hybrid_pq::BundleArtifactKind;
-use molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US;
-use molten_core::fabric_transport::hybrid_pq::NO_STD_LEAN_KERNEL_VERSION;
-use molten_core::fabric_transport::hybrid_pq::NPKG_V3_BUNDLE_SCHEMA;
-use molten_core::fabric_transport::hybrid_pq::NPKG_V3_PROOF_MAGIC;
-use molten_core::fabric_transport::hybrid_pq::TARGET_NLD1_REPLAY_BUDGET_US;
-use molten_core::fabric_transport::hybrid_pq::TargetArchSlice;
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::kamacite_v2::constant_time_eq;
-use molten_preserves_core::model::PackedValue;
-
-use super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use super::containment_witness::PROTECTED_RESCUE_ALLOWLIST;
-use super::containment_witness::ProtectedRescueUnitMatch;
-
 /// Canonical schema tag for [`DecisionGateProofAdmissionReceipt`].
 pub const DECISION_GATE_PROOF_ADMISSION_SCHEMA: &str = "molten.authority.npkg-v3-decision-gate-admission-receipt.v1";
 /// Maximum byte length of an `NLD1` proof transcript payload evaluated by admission.
@@ -81,23 +61,23 @@ pub const NPKG_V3_DECISION_GATE_NON_CLAIMS: [NpkgV3DecisionGateNonClaim; 4] = [
 /// (`NLD1`) admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionGateNpkgV3Bundle {
-    pub schema: String,
-    pub artifact_kind: BundleArtifactKind,
-    pub bundle_digest_ref: String,
-    pub proof_format_magic: String,
-    pub proof_bytes: Vec<u8>,
-    pub proof_digest_ref: String,
-    pub lean_kernel_version: String,
-    pub lean_kernel_digest_ref: String,
-    pub arch_slices: Vec<TargetArchSlice>,
-    pub proved_theorems: Vec<String>,
+    pub schema: alloc::string::String,
+    pub artifact_kind: molten_core::fabric_transport::hybrid_pq::BundleArtifactKind,
+    pub bundle_digest_ref: alloc::string::String,
+    pub proof_format_magic: alloc::string::String,
+    pub proof_bytes: alloc::vec::Vec<u8>,
+    pub proof_digest_ref: alloc::string::String,
+    pub lean_kernel_version: alloc::string::String,
+    pub lean_kernel_digest_ref: alloc::string::String,
+    pub arch_slices: alloc::vec::Vec<molten_core::fabric_transport::hybrid_pq::TargetArchSlice>,
+    pub proved_theorems: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// Output returned by a wired [`NoStdLeanKernelReplayPort`] upon deterministic `NLD1` replay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Nld1ReplayVerification {
-    pub verified_proof_digest_ref: String,
-    pub verified_theorems: Vec<String>,
+    pub verified_proof_digest_ref: alloc::string::String,
+    pub verified_theorems: alloc::vec::Vec<alloc::string::String>,
     pub replay_elapsed_us: u64,
 }
 
@@ -116,7 +96,7 @@ pub enum NpkgGateError {
     MissingFatArchSlice,
     MissingRequiredLeanTheorem(&'static str),
     UnwiredLeanKernelPort,
-    Nld1ReplayFailed(String),
+    Nld1ReplayFailed(alloc::string::String),
     Nld1ReplayBudgetExceeded {
         elapsed_us: u64,
         max_us: u64,
@@ -204,26 +184,26 @@ impl NoStdLeanKernelReplayPort for UnwiredNoStdLeanKernelPort {
 /// passes `NoStdLeanKernel` (`NLD1`) replay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionGateProofAdmissionReceipt {
-    pub schema: String,
-    pub bundle_digest_ref: String,
-    pub proof_digest_ref: String,
-    pub lean_kernel_digest_ref: String,
-    pub verified_theorems: Vec<String>,
+    pub schema: alloc::string::String,
+    pub bundle_digest_ref: alloc::string::String,
+    pub proof_digest_ref: alloc::string::String,
+    pub lean_kernel_digest_ref: alloc::string::String,
+    pub verified_theorems: alloc::vec::Vec<alloc::string::String>,
     pub replay_elapsed_us: u64,
     pub within_target_budget: bool,
-    pub non_claims: Vec<NpkgV3DecisionGateNonClaim>,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub non_claims: alloc::vec::Vec<NpkgV3DecisionGateNonClaim>,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Non-constructible proof witness representing a `NoStdLeanKernel`-admitted fat `.npkg v3`
 /// authority decision-gate bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdmittedDecisionGateBundle {
-    bundle_digest_ref: String,
-    proof_digest_ref: String,
-    lean_kernel_digest_ref: String,
-    verified_theorems: Vec<String>,
+    bundle_digest_ref: alloc::string::String,
+    proof_digest_ref: alloc::string::String,
+    lean_kernel_digest_ref: alloc::string::String,
+    verified_theorems: alloc::vec::Vec<alloc::string::String>,
     replay_elapsed_us: u64,
     receipt: DecisionGateProofAdmissionReceipt,
 }
@@ -245,7 +225,7 @@ impl AdmittedDecisionGateBundle {
     }
 
     #[must_use]
-    pub fn verified_theorems(&self) -> &[String] {
+    pub fn verified_theorems(&self) -> &[alloc::string::String] {
         &self.verified_theorems
     }
 
@@ -262,9 +242,11 @@ impl AdmittedDecisionGateBundle {
 
 /// Computes the canonical `blake3:` digest of raw `NLD1` proof transcript bytes.
 #[must_use]
-pub fn compute_nld1_proof_digest_ref(proof_bytes: &[u8]) -> String {
-    let val = build::record("nld1-proof-transcript-v1", vec![PackedValue::ByteString(proof_bytes.to_vec())]);
-    build::canonical_hash(&val)
+pub fn compute_nld1_proof_digest_ref(proof_bytes: &[u8]) -> alloc::string::String {
+    let val = molten_preserves_core::build::record("nld1-proof-transcript-v1", alloc::vec![
+        molten_preserves_core::model::PackedValue::ByteString(proof_bytes.to_vec())
+    ]);
+    molten_preserves_core::build::canonical_hash(&val)
 }
 
 /// Admits a fat `x86_64`+`aarch64` `.npkg v3` decision-gate bundle through `kernel_port`
@@ -281,13 +263,16 @@ pub fn admit_decision_gate_npkg_v3_bundle(
     }
 
     let replay = kernel_port.replay_nld1_proof(bundle, expected_lean_kernel_digest_ref)?;
-    if !constant_time_eq(replay.verified_proof_digest_ref.as_bytes(), bundle.proof_digest_ref.as_bytes()) {
+    if !molten_preserves_core::kamacite_v2::constant_time_eq(
+        replay.verified_proof_digest_ref.as_bytes(),
+        bundle.proof_digest_ref.as_bytes(),
+    ) {
         return Err(NpkgGateError::TamperedNld1Proof);
     }
-    if replay.replay_elapsed_us > MAX_NLD1_REPLAY_BUDGET_US {
+    if replay.replay_elapsed_us > molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US {
         return Err(NpkgGateError::Nld1ReplayBudgetExceeded {
             elapsed_us: replay.replay_elapsed_us,
-            max_us: MAX_NLD1_REPLAY_BUDGET_US,
+            max_us: molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US,
         });
     }
     for required_theorem in REQUIRED_DECISION_GATE_LEAN_THEOREMS {
@@ -299,22 +284,13 @@ pub fn admit_decision_gate_npkg_v3_bundle(
     let mut verified_theorems = replay.verified_theorems;
     verified_theorems.sort();
     verified_theorems.dedup();
-    let is_within_target_budget = replay.replay_elapsed_us <= TARGET_NLD1_REPLAY_BUDGET_US;
+    let is_within_target_budget =
+        replay.replay_elapsed_us <= molten_core::fabric_transport::hybrid_pq::TARGET_NLD1_REPLAY_BUDGET_US;
 
-    let theorem_vals = verified_theorems.iter().map(build::string).collect();
-    let non_claim_vals = NPKG_V3_DECISION_GATE_NON_CLAIMS.iter().map(|nc| build::string(nc.as_str())).collect();
-    let value = build::record("npkg-v3-decision-gate-admission-receipt-v1", vec![
-        build::string(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
-        build::record("bundle-digest-ref", vec![build::string(&bundle.bundle_digest_ref)]),
-        build::record("proof-digest-ref", vec![build::string(&bundle.proof_digest_ref)]),
-        build::record("lean-kernel-digest-ref", vec![build::string(&bundle.lean_kernel_digest_ref)]),
-        build::record("verified-theorems", vec![build::sequence(theorem_vals)]),
-        build::record("replay-elapsed-us", vec![build::u64_value(replay.replay_elapsed_us)]),
-        build::record("within-target-budget", vec![build::bool_value(is_within_target_budget)]),
-        build::record("non-claims", vec![build::sequence(non_claim_vals)]),
-    ]);
+    let value =
+        build_admission_receipt_value(bundle, &verified_theorems, replay.replay_elapsed_us, is_within_target_budget);
     let receipt = DecisionGateProofAdmissionReceipt {
-        schema: String::from(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
+        schema: alloc::string::String::from(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
         bundle_digest_ref: bundle.bundle_digest_ref.clone(),
         proof_digest_ref: bundle.proof_digest_ref.clone(),
         lean_kernel_digest_ref: bundle.lean_kernel_digest_ref.clone(),
@@ -322,7 +298,7 @@ pub fn admit_decision_gate_npkg_v3_bundle(
         replay_elapsed_us: replay.replay_elapsed_us,
         within_target_budget: is_within_target_budget,
         non_claims: NPKG_V3_DECISION_GATE_NON_CLAIMS.to_vec(),
-        receipt_ref: build::canonical_hash(&value),
+        receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         value,
     };
 
@@ -334,6 +310,43 @@ pub fn admit_decision_gate_npkg_v3_bundle(
         replay_elapsed_us: replay.replay_elapsed_us,
         receipt,
     })
+}
+
+fn build_admission_receipt_value(
+    bundle: &DecisionGateNpkgV3Bundle,
+    verified_theorems: &[alloc::string::String],
+    replay_elapsed_us: u64,
+    is_within_target_budget: bool,
+) -> molten_preserves_core::model::PackedValue {
+    let theorem_vals = verified_theorems.iter().map(molten_preserves_core::build::string).collect();
+    let non_claim_vals = NPKG_V3_DECISION_GATE_NON_CLAIMS
+        .iter()
+        .map(|nc| molten_preserves_core::build::string(nc.as_str()))
+        .collect();
+    molten_preserves_core::build::record("npkg-v3-decision-gate-admission-receipt-v1", alloc::vec![
+        molten_preserves_core::build::string(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
+        molten_preserves_core::build::record("bundle-digest-ref", alloc::vec![molten_preserves_core::build::string(
+            &bundle.bundle_digest_ref
+        )]),
+        molten_preserves_core::build::record("proof-digest-ref", alloc::vec![molten_preserves_core::build::string(
+            &bundle.proof_digest_ref
+        )]),
+        molten_preserves_core::build::record("lean-kernel-digest-ref", alloc::vec![
+            molten_preserves_core::build::string(&bundle.lean_kernel_digest_ref)
+        ]),
+        molten_preserves_core::build::record("verified-theorems", alloc::vec![molten_preserves_core::build::sequence(
+            theorem_vals
+        )]),
+        molten_preserves_core::build::record("replay-elapsed-us", alloc::vec![
+            molten_preserves_core::build::u64_value(replay_elapsed_us)
+        ]),
+        molten_preserves_core::build::record("within-target-budget", alloc::vec![
+            molten_preserves_core::build::bool_value(is_within_target_budget)
+        ]),
+        molten_preserves_core::build::record("non-claims", alloc::vec![molten_preserves_core::build::sequence(
+            non_claim_vals
+        )]),
+    ])
 }
 
 /// Active decision-gate kernel controller guaranteeing that a denied `.unpkg` or tampered
@@ -417,7 +430,10 @@ pub fn evaluate_rust_decision_gate_probe(probe: DecisionGateProbe) -> DecisionGa
             is_standing,
             has_verified_attestation,
         } => {
-            if !is_standing && has_verified_attestation && (1..=MAX_EPHEMERAL_LEASE_TTL_SECS).contains(&ttl_secs) {
+            if !is_standing
+                && has_verified_attestation
+                && (1..=super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS).contains(&ttl_secs)
+            {
                 DecisionGateOutcome::Admit
             } else {
                 DecisionGateOutcome::Deny
@@ -438,9 +454,11 @@ pub fn evaluate_rust_decision_gate_probe(probe: DecisionGateProbe) -> DecisionGa
             is_verified_immutable_nix_store_digest,
         } => {
             let is_rescue_match = is_verified_immutable_nix_store_digest
-                && PROTECTED_RESCUE_ALLOWLIST.iter().any(|entry| match entry.unit_match {
-                    ProtectedRescueUnitMatch::Exact(exact) => unit_name == exact,
-                    ProtectedRescueUnitMatch::Prefix(prefix) => unit_name.starts_with(prefix),
+                && super::containment_witness::PROTECTED_RESCUE_ALLOWLIST.iter().any(|entry| match entry.unit_match {
+                    super::containment_witness::ProtectedRescueUnitMatch::Exact(exact) => unit_name == exact,
+                    super::containment_witness::ProtectedRescueUnitMatch::Prefix(prefix) => {
+                        unit_name.starts_with(prefix)
+                    }
                 });
             if is_rescue_match {
                 DecisionGateOutcome::ProtectedRescueExempt
@@ -517,37 +535,46 @@ fn validate_bundle_metadata_and_proof_integrity(
     expected_lean_kernel_digest_ref: &str,
 ) -> core::result::Result<(), NpkgGateError> {
     match bundle.artifact_kind {
-        BundleArtifactKind::UnpkgUnproved => return Err(NpkgGateError::UnprovedUnpkgRejected),
-        BundleArtifactKind::NpkgV3 => {}
+        molten_core::fabric_transport::hybrid_pq::BundleArtifactKind::UnpkgUnproved => {
+            return Err(NpkgGateError::UnprovedUnpkgRejected);
+        }
+        molten_core::fabric_transport::hybrid_pq::BundleArtifactKind::NpkgV3 => {}
     }
-    if bundle.schema != NPKG_V3_BUNDLE_SCHEMA {
+    if bundle.schema != molten_core::fabric_transport::hybrid_pq::NPKG_V3_BUNDLE_SCHEMA {
         return Err(NpkgGateError::InvalidBundleSchema);
     }
-    if validate_ref(&bundle.bundle_digest_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&bundle.bundle_digest_ref).is_err() {
         return Err(NpkgGateError::InvalidBundleDigestRef);
     }
-    if bundle.proof_format_magic != NPKG_V3_PROOF_MAGIC {
+    if bundle.proof_format_magic != molten_core::fabric_transport::hybrid_pq::NPKG_V3_PROOF_MAGIC {
         return Err(NpkgGateError::InvalidProofMagic);
     }
     if bundle.proof_bytes.is_empty() || bundle.proof_bytes.len() > MAX_NLD1_PROOF_BYTES {
         return Err(NpkgGateError::ProofBytesOutOfBounds);
     }
-    if validate_ref(&bundle.proof_digest_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&bundle.proof_digest_ref).is_err() {
         return Err(NpkgGateError::InvalidProofDigestRef);
     }
     let computed_proof_digest = compute_nld1_proof_digest_ref(&bundle.proof_bytes);
-    if !constant_time_eq(computed_proof_digest.as_bytes(), bundle.proof_digest_ref.as_bytes()) {
+    if !molten_preserves_core::kamacite_v2::constant_time_eq(
+        computed_proof_digest.as_bytes(),
+        bundle.proof_digest_ref.as_bytes(),
+    ) {
         return Err(NpkgGateError::TamperedNld1Proof);
     }
-    if bundle.lean_kernel_version != NO_STD_LEAN_KERNEL_VERSION {
+    if bundle.lean_kernel_version != molten_core::fabric_transport::hybrid_pq::NO_STD_LEAN_KERNEL_VERSION {
         return Err(NpkgGateError::LeanKernelVersionMismatch);
     }
-    if validate_ref(expected_lean_kernel_digest_ref).is_err()
-        || !constant_time_eq(bundle.lean_kernel_digest_ref.as_bytes(), expected_lean_kernel_digest_ref.as_bytes())
+    if molten_preserves_core::identity::validate_ref(expected_lean_kernel_digest_ref).is_err()
+        || !molten_preserves_core::kamacite_v2::constant_time_eq(
+            bundle.lean_kernel_digest_ref.as_bytes(),
+            expected_lean_kernel_digest_ref.as_bytes(),
+        )
     {
         return Err(NpkgGateError::LeanKernelDigestMismatch);
     }
-    if !bundle.arch_slices.contains(&TargetArchSlice::X86_64) || !bundle.arch_slices.contains(&TargetArchSlice::Aarch64)
+    if !bundle.arch_slices.contains(&molten_core::fabric_transport::hybrid_pq::TargetArchSlice::X86_64)
+        || !bundle.arch_slices.contains(&molten_core::fabric_transport::hybrid_pq::TargetArchSlice::Aarch64)
     {
         return Err(NpkgGateError::MissingFatArchSlice);
     }

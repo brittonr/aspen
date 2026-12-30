@@ -14,18 +14,6 @@
 //!   either a verified `2-of-4` threshold quorum witness (`RolloutEmergencyRollback`) or an
 //!   authenticated offline Break-Glass Local Recovery witness.
 
-use alloc::string::String;
-use alloc::vec;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::model::PackedValue;
-
-use super::attestation::is_valid_cohort_ref;
-use super::ephemeral_lease::ThresholdRootAction;
-use super::ephemeral_lease::VerifiedBreakGlassDrillWitness;
-use super::ephemeral_lease::VerifiedThresholdQuorumWitness;
-
 /// Canonical schema tag for [`LegacyMigrationAuditReceipt`].
 pub const LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA: &str = "molten.authority.legacy-migration-audit-receipt.v1";
 /// Canonical schema tag for [`RolloutTransitionReceipt`].
@@ -78,18 +66,18 @@ impl LegacySurfaceKind {
 /// Bounded `Audit` soak evidence required before promoting to `Enforce`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuditSoakReceipt {
-    pub cohort_id: String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
     pub soak_duration_secs: u64,
     pub unmigrated_critical_callers: u64,
     pub recorded_at_secs: u64,
-    pub receipt_ref: String,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Policy thresholds for a cohort's `Audit -> Enforce` rollout state machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZeroTrustRolloutPolicy {
-    pub cohort_id: String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
     pub min_soak_duration_secs: u64,
     pub max_receipt_age_secs: u64,
@@ -98,15 +86,15 @@ pub struct ZeroTrustRolloutPolicy {
 /// Promotion inputs evaluated by [`ZeroTrustRolloutMachine::promote_to_enforce`].
 pub struct PromoteToEnforceRequest<'a> {
     pub soak_receipt: Option<&'a AuditSoakReceipt>,
-    pub threshold_waiver: Option<&'a VerifiedThresholdQuorumWitness>,
-    pub break_glass_drill: Option<&'a VerifiedBreakGlassDrillWitness>,
+    pub threshold_waiver: Option<&'a super::ephemeral_lease::VerifiedThresholdQuorumWitness>,
+    pub break_glass_drill: Option<&'a super::ephemeral_lease::VerifiedBreakGlassDrillWitness>,
     pub now_secs: u64,
 }
 
 /// Verified authorization proof required for controlled emergency rollback `Enforce -> Audit`.
 pub enum RolloutRollbackAuthorization<'a> {
-    ThresholdQuorum(&'a VerifiedThresholdQuorumWitness),
-    AuthenticatedBreakGlass(&'a VerifiedBreakGlassDrillWitness),
+    ThresholdQuorum(&'a super::ephemeral_lease::VerifiedThresholdQuorumWitness),
+    AuthenticatedBreakGlass(&'a super::ephemeral_lease::VerifiedBreakGlassDrillWitness),
 }
 
 /// Exact typed errors emitted by [`ZeroTrustRolloutMachine`].
@@ -185,15 +173,15 @@ impl core::error::Error for RolloutTransitionError {}
 /// `Enforce`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegacyMigrationAuditReceipt {
-    pub schema: String,
-    pub cohort_id: String,
+    pub schema: alloc::string::String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
     pub phase: RolloutPhase,
     pub surface: LegacySurfaceKind,
-    pub decision: String,
-    pub caller_ref: String,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub decision: alloc::string::String,
+    pub caller_ref: alloc::string::String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Evaluation outcome of a legacy surface under the active [`RolloutPhase`].
@@ -209,17 +197,17 @@ pub enum LegacySurfaceEvaluation {
 /// `Enforce -> Audit` emergency rollback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RolloutTransitionReceipt {
-    pub schema: String,
-    pub cohort_id: String,
+    pub schema: alloc::string::String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
     pub from_phase: RolloutPhase,
     pub to_phase: RolloutPhase,
-    pub soak_receipt_ref: Option<String>,
-    pub waiver_or_rollback_witness_ref: Option<String>,
-    pub break_glass_drill_witness_ref: Option<String>,
+    pub soak_receipt_ref: Option<alloc::string::String>,
+    pub waiver_or_rollback_witness_ref: Option<alloc::string::String>,
+    pub break_glass_drill_witness_ref: Option<alloc::string::String>,
     pub transitioned_at_secs: u64,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Pure `#![no_std]` two-phase `Audit -> Enforce` rollout state machine.
@@ -231,13 +219,13 @@ pub struct RolloutTransitionReceipt {
 pub struct ZeroTrustRolloutMachine {
     policy: ZeroTrustRolloutPolicy,
     phase: RolloutPhase,
-    last_transition_receipt_ref: Option<String>,
+    last_transition_receipt_ref: Option<alloc::string::String>,
 }
 
 impl ZeroTrustRolloutMachine {
     /// Initializes a new cohort rollout machine strictly in [`RolloutPhase::Audit`].
     pub fn new(policy: ZeroTrustRolloutPolicy) -> core::result::Result<Self, RolloutTransitionError> {
-        if !is_valid_cohort_ref(&policy.cohort_id)
+        if !super::attestation::is_valid_cohort_ref(&policy.cohort_id)
             || policy.target_generation == 0
             || policy.min_soak_duration_secs == 0
             || policy.min_soak_duration_secs > MAX_AUDIT_SOAK_DURATION_SECS
@@ -276,24 +264,36 @@ impl ZeroTrustRolloutMachine {
             RolloutPhase::Audit => "shadow-audit",
             RolloutPhase::Enforce => "deny-enforced",
         };
-        let value = build::record("legacy-migration-audit-receipt-v1", vec![
-            build::string(LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA),
-            build::record("cohort-id", vec![build::string(&self.policy.cohort_id)]),
-            build::record("target-generation", vec![build::u64_value(self.policy.target_generation)]),
-            build::record("phase", vec![build::string(self.phase.as_str())]),
-            build::record("surface", vec![build::string(surface.as_str())]),
-            build::record("decision", vec![build::string(decision)]),
-            build::record("caller-ref", vec![build::string(caller_ref)]),
+        let value = molten_preserves_core::build::record("legacy-migration-audit-receipt-v1", alloc::vec![
+            molten_preserves_core::build::string(LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA),
+            molten_preserves_core::build::record("cohort-id", alloc::vec![molten_preserves_core::build::string(
+                &self.policy.cohort_id
+            )]),
+            molten_preserves_core::build::record("target-generation", alloc::vec![
+                molten_preserves_core::build::u64_value(self.policy.target_generation)
+            ]),
+            molten_preserves_core::build::record("phase", alloc::vec![molten_preserves_core::build::string(
+                self.phase.as_str()
+            )]),
+            molten_preserves_core::build::record("surface", alloc::vec![molten_preserves_core::build::string(
+                surface.as_str()
+            )]),
+            molten_preserves_core::build::record("decision", alloc::vec![molten_preserves_core::build::string(
+                decision
+            )]),
+            molten_preserves_core::build::record("caller-ref", alloc::vec![molten_preserves_core::build::string(
+                caller_ref
+            )]),
         ]);
         let receipt = LegacyMigrationAuditReceipt {
-            schema: String::from(LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA),
+            schema: alloc::string::String::from(LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA),
             cohort_id: self.policy.cohort_id.clone(),
             target_generation: self.policy.target_generation,
             phase: self.phase,
             surface,
-            decision: String::from(decision),
-            caller_ref: String::from(caller_ref),
-            receipt_ref: build::canonical_hash(&value),
+            decision: alloc::string::String::from(decision),
+            caller_ref: alloc::string::String::from(caller_ref),
+            receipt_ref: molten_preserves_core::build::canonical_hash(&value),
             value,
         };
         match self.phase {
@@ -318,14 +318,14 @@ impl ZeroTrustRolloutMachine {
         let drill = request.break_glass_drill.ok_or(RolloutTransitionError::MissingBreakGlassDrillWitness)?;
         self.verify_break_glass_drill_binding(drill, request.now_secs)?;
 
-        let waiver_ref = request.threshold_waiver.map(|w| String::from(w.witness_ref()));
+        let waiver_ref = request.threshold_waiver.map(|w| alloc::string::String::from(w.witness_ref()));
         let receipt = build_transition_receipt(TransitionReceiptInput {
             policy: &self.policy,
             from_phase: RolloutPhase::Audit,
             to_phase: RolloutPhase::Enforce,
             soak_receipt_ref: Some(soak.receipt_ref.clone()),
             waiver_or_rollback_witness_ref: waiver_ref,
-            break_glass_drill_witness_ref: Some(String::from(drill.witness_ref())),
+            break_glass_drill_witness_ref: Some(alloc::string::String::from(drill.witness_ref())),
             transitioned_at_secs: request.now_secs,
         });
         self.phase = RolloutPhase::Enforce;
@@ -345,7 +345,7 @@ impl ZeroTrustRolloutMachine {
         }
         let (waiver_or_rollback_ref, drill_ref) = match authorization {
             RolloutRollbackAuthorization::ThresholdQuorum(witness) => {
-                if witness.action() != ThresholdRootAction::RolloutEmergencyRollback {
+                if witness.action() != super::ephemeral_lease::ThresholdRootAction::RolloutEmergencyRollback {
                     return Err(RolloutTransitionError::InvalidRollbackAction);
                 }
                 if witness.cohort_id() != self.policy.cohort_id
@@ -356,7 +356,7 @@ impl ZeroTrustRolloutMachine {
                 if !self.is_fresh(witness.recorded_at_secs(), now_secs) {
                     return Err(RolloutTransitionError::RollbackWitnessStaleOrFuture);
                 }
-                (Some(String::from(witness.witness_ref())), None)
+                (Some(alloc::string::String::from(witness.witness_ref())), None)
             }
             RolloutRollbackAuthorization::AuthenticatedBreakGlass(drill) => {
                 if drill.cohort_id() != self.policy.cohort_id
@@ -367,7 +367,7 @@ impl ZeroTrustRolloutMachine {
                 if !self.is_fresh(drill.recorded_at_secs(), now_secs) {
                     return Err(RolloutTransitionError::RollbackWitnessStaleOrFuture);
                 }
-                (None, Some(String::from(drill.witness_ref())))
+                (None, Some(alloc::string::String::from(drill.witness_ref())))
             }
         };
 
@@ -388,10 +388,10 @@ impl ZeroTrustRolloutMachine {
     fn verify_soak_and_waiver(
         &self,
         soak: &AuditSoakReceipt,
-        waiver: Option<&VerifiedThresholdQuorumWitness>,
+        waiver: Option<&super::ephemeral_lease::VerifiedThresholdQuorumWitness>,
         now_secs: u64,
     ) -> core::result::Result<(), RolloutTransitionError> {
-        if validate_ref(&soak.receipt_ref).is_err() {
+        if molten_preserves_core::identity::validate_ref(&soak.receipt_ref).is_err() {
             return Err(RolloutTransitionError::InvalidSoakReceiptRef);
         }
         if soak.cohort_id != self.policy.cohort_id || soak.target_generation != self.policy.target_generation {
@@ -411,7 +411,7 @@ impl ZeroTrustRolloutMachine {
                     count: soak.unmigrated_critical_callers,
                 });
             };
-            if waiver_witness.action() != ThresholdRootAction::RolloutAuditWaiver {
+            if waiver_witness.action() != super::ephemeral_lease::ThresholdRootAction::RolloutAuditWaiver {
                 return Err(RolloutTransitionError::InvalidThresholdWaiverAction);
             }
             if waiver_witness.cohort_id() != self.policy.cohort_id
@@ -428,7 +428,7 @@ impl ZeroTrustRolloutMachine {
 
     fn verify_break_glass_drill_binding(
         &self,
-        drill: &VerifiedBreakGlassDrillWitness,
+        drill: &super::ephemeral_lease::VerifiedBreakGlassDrillWitness,
         now_secs: u64,
     ) -> core::result::Result<(), RolloutTransitionError> {
         if drill.cohort_id() != self.policy.cohort_id || drill.target_generation() != self.policy.target_generation {
@@ -449,9 +449,9 @@ struct TransitionReceiptInput<'a> {
     policy: &'a ZeroTrustRolloutPolicy,
     from_phase: RolloutPhase,
     to_phase: RolloutPhase,
-    soak_receipt_ref: Option<String>,
-    waiver_or_rollback_witness_ref: Option<String>,
-    break_glass_drill_witness_ref: Option<String>,
+    soak_receipt_ref: Option<alloc::string::String>,
+    waiver_or_rollback_witness_ref: Option<alloc::string::String>,
+    break_glass_drill_witness_ref: Option<alloc::string::String>,
     transitioned_at_secs: u64,
 }
 
@@ -465,19 +465,29 @@ fn build_transition_receipt(input: TransitionReceiptInput<'_>) -> RolloutTransit
         break_glass_drill_witness_ref,
         transitioned_at_secs,
     } = input;
-    let value = build::record("zero-trust-rollout-transition-receipt-v1", vec![
-        build::string(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
-        build::record("cohort-id", vec![build::string(&policy.cohort_id)]),
-        build::record("target-generation", vec![build::u64_value(policy.target_generation)]),
-        build::record("from-phase", vec![build::string(from_phase.as_str())]),
-        build::record("to-phase", vec![build::string(to_phase.as_str())]),
+    let value = molten_preserves_core::build::record("zero-trust-rollout-transition-receipt-v1", alloc::vec![
+        molten_preserves_core::build::string(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
+        molten_preserves_core::build::record("cohort-id", alloc::vec![molten_preserves_core::build::string(
+            &policy.cohort_id
+        )]),
+        molten_preserves_core::build::record("target-generation", alloc::vec![
+            molten_preserves_core::build::u64_value(policy.target_generation)
+        ]),
+        molten_preserves_core::build::record("from-phase", alloc::vec![molten_preserves_core::build::string(
+            from_phase.as_str()
+        )]),
+        molten_preserves_core::build::record("to-phase", alloc::vec![molten_preserves_core::build::string(
+            to_phase.as_str()
+        )]),
         optional_text_field("soak-receipt-ref", soak_receipt_ref.as_deref()),
         optional_text_field("waiver-or-rollback-witness-ref", waiver_or_rollback_witness_ref.as_deref()),
         optional_text_field("break-glass-drill-witness-ref", break_glass_drill_witness_ref.as_deref()),
-        build::record("transitioned-at-secs", vec![build::u64_value(transitioned_at_secs)]),
+        molten_preserves_core::build::record("transitioned-at-secs", alloc::vec![
+            molten_preserves_core::build::u64_value(transitioned_at_secs)
+        ]),
     ]);
     RolloutTransitionReceipt {
-        schema: String::from(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
+        schema: alloc::string::String::from(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
         cohort_id: policy.cohort_id.clone(),
         target_generation: policy.target_generation,
         from_phase,
@@ -486,14 +496,20 @@ fn build_transition_receipt(input: TransitionReceiptInput<'_>) -> RolloutTransit
         waiver_or_rollback_witness_ref,
         break_glass_drill_witness_ref,
         transitioned_at_secs,
-        receipt_ref: build::canonical_hash(&value),
+        receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         value,
     }
 }
 
-fn optional_text_field(label: &'static str, value: Option<&str>) -> PackedValue {
+fn optional_text_field(label: &'static str, value: Option<&str>) -> molten_preserves_core::model::PackedValue {
     match value {
-        Some(text) => build::record(label, vec![build::record("some", vec![build::string(text)])]),
-        None => build::record(label, vec![build::record("none", alloc::vec::Vec::new())]),
+        Some(text) => molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::record(
+            "some",
+            alloc::vec![molten_preserves_core::build::string(text)]
+        )]),
+        None => molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::record(
+            "none",
+            alloc::vec::Vec::new()
+        )]),
     }
 }

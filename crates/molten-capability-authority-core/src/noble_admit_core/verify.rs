@@ -3,20 +3,6 @@
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 
-use alloc::string::String;
-
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
-use molten_preserves_core::kamacite_v2::VeinEnvelope;
-
-use super::envelope::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN;
-use super::envelope::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA;
-use super::envelope::SourceGateTrustClaims;
-use super::error::NobleAdmitError;
-use super::pinned_root::PinnedTrustRoot;
-use super::pinned_root::PinnedTrustRootSet;
-use super::pinned_root::TrustAnchorOrigin;
-use super::pinned_root::fingerprint_public_key;
-
 /// Cryptographic scheme used by a [`TrustSignatureVerifier`] implementation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SignatureScheme {
@@ -55,21 +41,21 @@ pub trait TrustSignatureVerifier {
 
     fn verify_against_pinned_root(
         &self,
-        pinned_root: &PinnedTrustRoot,
+        pinned_root: &super::keyring::PinnedTrustRoot,
         signing_message: &[u8],
         signature: &[u8],
-    ) -> Result<(), NobleAdmitError>;
+    ) -> Result<(), super::fault::NobleAdmitError>;
 }
 
 /// Verified `source-gate-trust` admission witness bound to the externally pinned
 /// [`PinnedTrustRoot`] fingerprint and canonical Preserves v2 envelope BLAKE3 digest.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdmittedSourceGateTrust {
-    pub claims: SourceGateTrustClaims,
-    pub root_fingerprint: CanonicalBlake3Hex,
-    pub root_origin: TrustAnchorOrigin,
-    pub envelope_digest: CanonicalBlake3Hex,
-    pub payload_digest: CanonicalBlake3Hex,
+    pub claims: super::wire::SourceGateTrustClaims,
+    pub root_fingerprint: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+    pub root_origin: super::keyring::TrustAnchorOrigin,
+    pub envelope_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+    pub payload_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     pub signature_scheme: SignatureScheme,
     pub non_claims: AdmissionNonClaims,
 }
@@ -86,19 +72,19 @@ pub struct AdmittedSourceGateTrust {
 /// - invalid asymmetric cryptographic signature under `pinned_root`
 pub fn verify_source_gate_trust_envelope(
     envelope_bytes: &[u8],
-    pinned_root: &PinnedTrustRoot,
+    pinned_root: &super::keyring::PinnedTrustRoot,
     verifier: &impl TrustSignatureVerifier,
-) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+) -> Result<AdmittedSourceGateTrust, super::fault::NobleAdmitError> {
     if !verifier.scheme().is_asymmetric() {
-        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+        return Err(super::fault::NobleAdmitError::NonAsymmetricSchemeDenied);
     }
-    let envelope = VeinEnvelope::decode_canonical_for_schema(
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
-        SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
-        &VeinEnvelope::default_limits(),
+        super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+        super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
-    let claims = SourceGateTrustClaims::from_packed(envelope.payload())?;
+    let claims = super::wire::SourceGateTrustClaims::from_packed(envelope.payload())?;
     verify_decoded_claims(claims, &envelope, pinned_root, verifier)
 }
 
@@ -107,41 +93,45 @@ pub fn verify_source_gate_trust_envelope(
 /// resolving the matching pinned root in constant time and verifying strictly against it.
 pub fn verify_source_gate_trust_envelope_with_set(
     envelope_bytes: &[u8],
-    pinned_roots: &PinnedTrustRootSet,
+    pinned_roots: &super::keyring::PinnedTrustRootSet,
     verifier: &impl TrustSignatureVerifier,
-) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+) -> Result<AdmittedSourceGateTrust, super::fault::NobleAdmitError> {
     if !verifier.scheme().is_asymmetric() {
-        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+        return Err(super::fault::NobleAdmitError::NonAsymmetricSchemeDenied);
     }
-    let envelope = VeinEnvelope::decode_canonical_for_schema(
+    let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
-        SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
-        &VeinEnvelope::default_limits(),
+        super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+        super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
-    let claims = SourceGateTrustClaims::from_packed(envelope.payload())?;
+    let claims = super::wire::SourceGateTrustClaims::from_packed(envelope.payload())?;
     let Some(pinned_root) = pinned_roots.find_matching_root(&claims.claimed_signer_pubkey) else {
-        return Err(NobleAdmitError::UntrustedSignerNotInPinnedSet {
-            claimed_signer_fingerprint: String::from(fingerprint_public_key(&claims.claimed_signer_pubkey).as_hex()),
+        return Err(super::fault::NobleAdmitError::UntrustedSignerNotInPinnedSet {
+            claimed_signer_fingerprint: alloc::string::String::from(
+                super::keyring::fingerprint_public_key(&claims.claimed_signer_pubkey).as_hex(),
+            ),
         });
     };
     verify_decoded_claims(claims, &envelope, pinned_root, verifier)
 }
 
 fn verify_decoded_claims(
-    claims: SourceGateTrustClaims,
-    envelope: &VeinEnvelope,
-    pinned_root: &PinnedTrustRoot,
+    claims: super::wire::SourceGateTrustClaims,
+    envelope: &molten_preserves_core::kamacite_v2::VeinEnvelope,
+    pinned_root: &super::keyring::PinnedTrustRoot,
     verifier: &impl TrustSignatureVerifier,
-) -> Result<AdmittedSourceGateTrust, NobleAdmitError> {
+) -> Result<AdmittedSourceGateTrust, super::fault::NobleAdmitError> {
     let signature_scheme = verifier.scheme();
     if !signature_scheme.is_asymmetric() {
-        return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+        return Err(super::fault::NobleAdmitError::NonAsymmetricSchemeDenied);
     }
     if !pinned_root.matches_public_key(&claims.claimed_signer_pubkey) {
-        return Err(NobleAdmitError::UntrustedSignerRootMismatch {
-            expected_root_fingerprint: String::from(pinned_root.fingerprint_hex()),
-            claimed_signer_fingerprint: String::from(fingerprint_public_key(&claims.claimed_signer_pubkey).as_hex()),
+        return Err(super::fault::NobleAdmitError::UntrustedSignerRootMismatch {
+            expected_root_fingerprint: alloc::string::String::from(pinned_root.fingerprint_hex()),
+            claimed_signer_fingerprint: alloc::string::String::from(
+                super::keyring::fingerprint_public_key(&claims.claimed_signer_pubkey).as_hex(),
+            ),
         });
     }
     let signing_message = claims.canonical_signing_bytes();
@@ -167,7 +157,7 @@ fn verify_decoded_claims(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LegacyAuditDiagnostic {
     pub is_admitted: bool,
-    pub raw_bytes_blake3: CanonicalBlake3Hex,
+    pub raw_bytes_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     pub byte_len: u64,
     pub is_utf8_json_object: bool,
     pub reason: &'static str,
@@ -184,7 +174,7 @@ pub fn inspect_legacy_json_audit_only(raw_bytes: &[u8]) -> LegacyAuditDiagnostic
     let byte_len = raw_bytes.len() as u64;
     LegacyAuditDiagnostic {
         is_admitted: false,
-        raw_bytes_blake3: CanonicalBlake3Hex::of_bytes(raw_bytes),
+        raw_bytes_blake3: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(raw_bytes),
         byte_len,
         is_utf8_json_object,
         reason: "legacy JSON source-gate-trust is read-only audit diagnostic and can never feed admission",

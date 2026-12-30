@@ -45,47 +45,140 @@ use crate::no_std_prelude::*;
 pub mod accumulate;
 pub mod addressable_actor;
 pub mod cluster_harness;
-pub mod codec;
-pub mod collaboration_scope;
+#[path = "codec.rs"]
+mod wirefmt;
+pub mod codec {
+    pub use super::wirefmt::*;
+}
+#[path = "collaboration_scope/mod.rs"]
+mod team;
+pub mod collaboration_scope {
+    pub use super::team::*;
+}
 pub mod committed_stream;
-pub mod compute_capacity;
-pub mod consensus_recovery;
+#[path = "compute_capacity/mod.rs"]
+mod headroom;
+pub mod compute_capacity {
+    pub use super::headroom::*;
+}
+#[path = "consensus_recovery/mod.rs"]
+mod quorumfix;
+pub mod consensus_recovery {
+    pub use super::quorumfix::*;
+}
 pub mod content_replication;
-pub mod content_store_adapter;
+#[path = "content_store_adapter/mod.rs"]
+mod csa;
+pub mod content_store_adapter {
+    pub use super::csa::*;
+}
 pub mod coordination_delivery;
 pub mod dag_sync;
 #[cfg(feature = "executable-extents")]
-pub mod executable_extent;
-pub mod fabric;
-pub mod fabric_crypto_identity;
-pub mod fabric_durability;
+#[path = "executable_extent/mod.rs"]
+mod exbin;
+#[cfg(feature = "executable-extents")]
+pub mod executable_extent {
+    pub use super::exbin::*;
+}
+#[path = "fabric/mod.rs"]
+mod loom;
+pub mod fabric {
+    pub(crate) use super::loom::internal::*;
+    pub use super::loom::*;
+}
+#[path = "fabric_crypto_identity/mod.rs"]
+mod keystore;
+pub mod fabric_crypto_identity {
+    pub use super::keystore::*;
+}
+#[path = "fabric_durability/mod.rs"]
+mod persist;
+pub mod fabric_durability {
+    pub use super::persist::*;
+}
 pub mod fabric_execution;
-pub mod fabric_membership;
-pub mod fabric_observability;
-pub mod fabric_simulation;
-pub mod fabric_time;
-pub mod fabric_transport;
+#[path = "fabric_membership/mod.rs"]
+mod roster;
+pub mod fabric_membership {
+    pub use super::roster::*;
+}
+#[path = "fabric_observability/mod.rs"]
+mod watchtower;
+pub mod fabric_observability {
+    pub use super::watchtower::*;
+}
+#[path = "fabric_simulation/mod.rs"]
+mod sim;
+pub mod fabric_simulation {
+    pub use super::sim::*;
+}
+#[path = "fabric_time/mod.rs"]
+mod chronos;
+pub mod fabric_time {
+    pub use super::chronos::*;
+}
+#[path = "fabric_transport/mod.rs"]
+mod xport;
+pub mod fabric_transport {
+    pub use super::xport::*;
+}
 pub mod federation;
-pub mod fleet_domain_types;
+#[path = "fleet_domain_types/mod.rs"]
+mod ktypes;
+pub mod fleet_domain_types {
+    pub use super::ktypes::*;
+}
 #[cfg(feature = "std")]
-pub mod live_binding;
-pub mod marble_store;
+#[path = "live_binding/mod.rs"]
+mod livepin;
+#[cfg(feature = "std")]
+pub mod live_binding {
+    pub use super::livepin::*;
+}
+#[path = "marble_store/mod.rs"]
+mod vaultdir;
+pub mod marble_store {
+    pub use super::vaultdir::*;
+}
 pub mod node_ingress;
 pub mod nominal;
 pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
-pub mod protocol_oracle;
+#[path = "protocol_oracle/mod.rs"]
+mod specchk;
+pub mod protocol_oracle {
+    pub use super::specchk::*;
+}
 // `release_dependency` republishes the internal `provenance` module.
 mod provenance;
 pub mod release_dependency {
     pub use super::provenance::*;
 }
 mod shared;
-pub mod stack;
-pub mod startup_binding;
-pub mod store_path;
-pub mod system_extension;
+#[path = "stack/mod.rs"]
+mod tier;
+pub mod stack {
+    pub use super::tier::*;
+}
+#[path = "startup_binding/mod.rs"]
+mod bootpin;
+pub mod startup_binding {
+    pub use super::bootpin::*;
+}
+#[path = "store_path.rs"]
+mod nixpath;
+pub mod store_path {
+    pub use super::nixpath::*;
+}
+#[path = "system_extension/mod.rs"]
+mod sysext;
+pub mod system_extension {
+    pub use super::sysext::*;
+}
+#[path = "world_witness/mod.rs"]
+mod notary;
 pub mod world_benchmark;
 #[cfg(feature = "std")]
 pub mod world_branch_authority;
@@ -101,7 +194,9 @@ pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 pub mod world_state_oracle;
-pub mod world_witness;
+pub mod world_witness {
+    pub use super::notary::*;
+}
 
 pub mod prelude {
     pub use crate::codec::CodecIssue;

@@ -12,8 +12,8 @@ use crate::no_std_prelude::*;
 mod budget;
 mod checks;
 mod cohort;
-mod facade;
-mod generation;
+#[path = "generation/mod.rs"]
+mod epoch;
 mod intake;
 mod ledger;
 mod native_host;
@@ -25,6 +25,8 @@ mod results;
 mod routing;
 mod stages;
 mod stepper;
+#[path = "facade/mod.rs"]
+mod surface;
 mod upgrade;
 mod verdicts;
 
@@ -39,9 +41,8 @@ mod tests;
 
 pub use budget::*;
 pub use cohort::*;
-pub use facade::*;
-pub use generation::Generation;
-pub use generation::Incarnation;
+pub use epoch::Generation;
+pub use epoch::Incarnation;
 pub use intake::*;
 pub use ledger::*;
 pub use native_host::*;
@@ -53,6 +54,7 @@ pub use results::*;
 pub use routing::*;
 pub use stages::*;
 pub use stepper::*;
+pub use surface::*;
 pub use upgrade::*;
 pub use verdicts::*;
 

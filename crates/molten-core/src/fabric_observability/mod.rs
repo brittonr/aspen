@@ -9,7 +9,8 @@
 use crate::no_std_prelude::*;
 mod aggregation;
 mod audit;
-mod ebpf;
+#[path = "ebpf/mod.rs"]
+mod kprobe;
 mod limits;
 mod model;
 mod recorder;
@@ -21,7 +22,7 @@ mod vitals;
 
 pub use aggregation::*;
 pub use audit::*;
-pub use ebpf::*;
+pub use kprobe::*;
 pub use limits::*;
 pub use model::*;
 pub use recorder::*;

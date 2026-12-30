@@ -1,19 +1,7 @@
 //! Non-deserializable [`PinnedTrustRoot`] and [`PinnedTrustRootSet`] trust anchors.
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use molten_preserves_core::kamacite_v2::CanonicalBlake3Hex;
-use molten_preserves_core::kamacite_v2::VeinEnvelope;
-use molten_preserves_core::kamacite_v2::constant_time_eq;
-use molten_preserves_core::kamacite_v2::domain_blake3_hex;
-
-use super::envelope::STORE_ATTESTATION_ENVELOPE_DOMAIN;
-use super::envelope::STORE_ATTESTATION_ENVELOPE_SCHEMA;
-use super::envelope::StoreAnchorAttestationClaims;
-use super::error::NobleAdmitError;
-use super::verify::TrustSignatureVerifier;
+use super::check::TrustSignatureVerifier;
 
 /// Domain tag for computing canonical 64-hex [`PinnedTrustRoot`] fingerprints.
 pub const PINNED_ROOT_FINGERPRINT_DOMAIN: &str = "aspen.noble-admit.pinned-trust-root.v1";
@@ -28,8 +16,8 @@ pub enum TrustAnchorOrigin {
     /// Delegated from an audited store attestation cryptographically verified under a
     /// [`TrustAnchorOrigin::CompiledAnchor`] parent (never raw trust-on-file).
     AttestedStore {
-        parent_root_fingerprint: CanonicalBlake3Hex,
-        attestation_envelope_digest: CanonicalBlake3Hex,
+        parent_root_fingerprint: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
+        attestation_envelope_digest: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     },
 }
 
@@ -72,9 +60,9 @@ pub enum TrustAnchorOrigin {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PinnedTrustRoot {
-    anchor_label: String,
+    anchor_label: alloc::string::String,
     public_key_bytes: [u8; 32],
-    fingerprint: CanonicalBlake3Hex,
+    fingerprint: molten_preserves_core::kamacite_v2::CanonicalBlake3Hex,
     origin: TrustAnchorOrigin,
 }
 
@@ -86,12 +74,12 @@ impl PinnedTrustRoot {
     pub fn from_compiled_anchor(
         anchor_label: &'static str,
         public_key_bytes: &'static [u8; 32],
-    ) -> Result<Self, NobleAdmitError> {
+    ) -> Result<Self, super::fault::NobleAdmitError> {
         validate_anchor_label(anchor_label)?;
         validate_nonzero_key(public_key_bytes)?;
         let fingerprint = fingerprint_public_key(public_key_bytes);
         Ok(Self {
-            anchor_label: String::from(anchor_label),
+            anchor_label: alloc::string::String::from(anchor_label),
             public_key_bytes: *public_key_bytes,
             fingerprint,
             origin: TrustAnchorOrigin::CompiledAnchor,
@@ -109,24 +97,26 @@ impl PinnedTrustRoot {
         compiled_parent: &Self,
         attestation_envelope_bytes: &[u8],
         verifier: &impl TrustSignatureVerifier,
-    ) -> Result<Self, NobleAdmitError> {
+    ) -> Result<Self, super::fault::NobleAdmitError> {
         if !verifier.scheme().is_asymmetric() {
-            return Err(NobleAdmitError::NonAsymmetricSchemeDenied);
+            return Err(super::fault::NobleAdmitError::NonAsymmetricSchemeDenied);
         }
         if compiled_parent.origin != TrustAnchorOrigin::CompiledAnchor {
-            return Err(NobleAdmitError::ParentAnchorNotCompiled);
+            return Err(super::fault::NobleAdmitError::ParentAnchorNotCompiled);
         }
-        let envelope = VeinEnvelope::decode_canonical_for_schema(
+        let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
             attestation_envelope_bytes,
-            STORE_ATTESTATION_ENVELOPE_SCHEMA,
-            STORE_ATTESTATION_ENVELOPE_DOMAIN,
-            &VeinEnvelope::default_limits(),
+            super::wire::STORE_ATTESTATION_ENVELOPE_SCHEMA,
+            super::wire::STORE_ATTESTATION_ENVELOPE_DOMAIN,
+            &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
         )?;
-        let claims = StoreAnchorAttestationClaims::from_packed(envelope.payload())?;
+        let claims = super::wire::StoreAnchorAttestationClaims::from_packed(envelope.payload())?;
         if !compiled_parent.matches_public_key(&claims.parent_signer_pubkey) {
-            return Err(NobleAdmitError::UntrustedSignerRootMismatch {
-                expected_root_fingerprint: String::from(compiled_parent.fingerprint_hex()),
-                claimed_signer_fingerprint: String::from(fingerprint_public_key(&claims.parent_signer_pubkey).as_hex()),
+            return Err(super::fault::NobleAdmitError::UntrustedSignerRootMismatch {
+                expected_root_fingerprint: alloc::string::String::from(compiled_parent.fingerprint_hex()),
+                claimed_signer_fingerprint: alloc::string::String::from(
+                    fingerprint_public_key(&claims.parent_signer_pubkey).as_hex(),
+                ),
             });
         }
         let signing_message = claims.canonical_signing_bytes();
@@ -154,7 +144,7 @@ impl PinnedTrustRoot {
         &self.public_key_bytes
     }
 
-    pub fn fingerprint(&self) -> &CanonicalBlake3Hex {
+    pub fn fingerprint(&self) -> &molten_preserves_core::kamacite_v2::CanonicalBlake3Hex {
         &self.fingerprint
     }
 
@@ -168,7 +158,7 @@ impl PinnedTrustRoot {
 
     /// Constant-time public-key equality check against `candidate`.
     pub fn matches_public_key(&self, candidate: &[u8; 32]) -> bool {
-        constant_time_eq(&self.public_key_bytes, candidate)
+        molten_preserves_core::kamacite_v2::constant_time_eq(&self.public_key_bytes, candidate)
     }
 }
 
@@ -209,18 +199,18 @@ impl PinnedTrustRoot {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PinnedTrustRootSet {
-    roots: Vec<PinnedTrustRoot>,
+    roots: alloc::vec::Vec<PinnedTrustRoot>,
 }
 
 impl PinnedTrustRootSet {
     /// Builds a validated pinned root set from externally constructed [`PinnedTrustRoot`]s.
-    pub fn from_pinned_roots(roots: Vec<PinnedTrustRoot>) -> Result<Self, NobleAdmitError> {
+    pub fn from_pinned_roots(roots: alloc::vec::Vec<PinnedTrustRoot>) -> Result<Self, super::fault::NobleAdmitError> {
         if roots.is_empty() {
-            return Err(NobleAdmitError::EmptyPinnedRootSet);
+            return Err(super::fault::NobleAdmitError::EmptyPinnedRootSet);
         }
         if roots.len() > MAX_PINNED_TRUST_ROOTS {
             let limit = u64::try_from(MAX_PINNED_TRUST_ROOTS).unwrap_or(64);
-            return Err(NobleAdmitError::PinnedRootSetTooLarge { limit });
+            return Err(super::fault::NobleAdmitError::PinnedRootSetTooLarge { limit });
         }
         Ok(Self { roots })
     }
@@ -243,24 +233,28 @@ impl PinnedTrustRootSet {
     }
 }
 
-pub(super) fn fingerprint_public_key(public_key_bytes: &[u8; 32]) -> CanonicalBlake3Hex {
-    domain_blake3_hex(PINNED_ROOT_FINGERPRINT_DOMAIN, public_key_bytes)
+pub(super) fn fingerprint_public_key(
+    public_key_bytes: &[u8; 32],
+) -> molten_preserves_core::kamacite_v2::CanonicalBlake3Hex {
+    molten_preserves_core::kamacite_v2::domain_blake3_hex(PINNED_ROOT_FINGERPRINT_DOMAIN, public_key_bytes)
 }
 
-fn validate_anchor_label(label: &str) -> Result<(), NobleAdmitError> {
+fn validate_anchor_label(label: &str) -> Result<(), super::fault::NobleAdmitError> {
     if label.trim().is_empty() || label.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
-        return Err(NobleAdmitError::InvalidTrustAnchor("anchor_label must be non-empty printable UTF-8"));
+        return Err(super::fault::NobleAdmitError::InvalidTrustAnchor(
+            "anchor_label must be non-empty printable UTF-8",
+        ));
     }
     Ok(())
 }
 
-fn validate_nonzero_key(key: &[u8; 32]) -> Result<(), NobleAdmitError> {
+fn validate_nonzero_key(key: &[u8; 32]) -> Result<(), super::fault::NobleAdmitError> {
     let mut or_all = 0_u8;
     for &byte in key {
         or_all |= byte;
     }
     if or_all == 0 {
-        return Err(NobleAdmitError::InvalidTrustAnchor("public_key_bytes must not be all-zero"));
+        return Err(super::fault::NobleAdmitError::InvalidTrustAnchor("public_key_bytes must not be all-zero"));
     }
     Ok(())
 }

@@ -4,8 +4,6 @@
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]
 // r[verify molten.preserves.mantle_coord_and_rising_tide_envelopes]
 
-use molten_preserves_core::kamacite_v2::VeinEnvelopeError;
-
 use super::super::*;
 use super::*;
 
@@ -25,7 +23,7 @@ fn sample_replay_record(replay_id: &str) -> FlakeReplayRecord {
 }
 
 #[test]
-fn mantle_coord_envelopes_round_trip_and_bind_gc_receipt_digests() {
+fn mantle_coord_round_trip_and_bind_gc_receipt_digests() {
     let lease = sample_lease("build-active-1", &["/nix/store/aaa-active-build"], 1_000, 10_000);
     let plan = sample_plan(&["/nix/store/zzz-stale-pkg"], 5_000);
     let mut index = FlakeReplayIndex::new();
@@ -126,7 +124,10 @@ fn mutated_flake_replay_or_lease_envelope_and_trailing_bytes_deny_fail_closed() 
         protected_paths: &[],
     })
     .expect_err("mutated FlakeReplayRecord must deny fail-closed");
-    assert!(matches!(err, MantleCoordError::Envelope(VeinEnvelopeError::PayloadDigestMismatch { .. })));
+    assert!(matches!(
+        err,
+        MantleCoordError::Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError::PayloadDigestMismatch { .. })
+    ));
 
     // Single-byte mutation inside MantleGcLease envelope.
     let mut mutated_lease = lease_env.to_canonical_bytes();
@@ -142,7 +143,10 @@ fn mutated_flake_replay_or_lease_envelope_and_trailing_bytes_deny_fail_closed() 
         protected_paths: &[],
     })
     .expect_err("mutated lease envelope must deny fail-closed");
-    assert!(matches!(lease_err, MantleCoordError::Envelope(VeinEnvelopeError::PayloadDigestMismatch { .. })));
+    assert!(matches!(
+        lease_err,
+        MantleCoordError::Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError::PayloadDigestMismatch { .. })
+    ));
 
     // Trailing bytes on plan envelope deny fail-closed.
     let mut trailing_plan = plan_env.to_canonical_bytes();
@@ -156,7 +160,10 @@ fn mutated_flake_replay_or_lease_envelope_and_trailing_bytes_deny_fail_closed() 
         protected_paths: &[],
     })
     .expect_err("trailing bytes must deny fail-closed");
-    assert!(matches!(trail_err, MantleCoordError::Envelope(VeinEnvelopeError::Decode(_))));
+    assert!(matches!(
+        trail_err,
+        MantleCoordError::Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError::Decode(_))
+    ));
 
     // Uppercase or double-prefixed b3:b3: plan digest denies fail-closed at encode time.
     let mut bad_plan = plan.clone();

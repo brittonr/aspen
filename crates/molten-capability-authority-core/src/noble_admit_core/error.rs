@@ -1,11 +1,6 @@
 //! Fail-closed error types for `noble-admit-core` trust-root admission.
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 
-use alloc::string::String;
-
-use molten_preserves_core::kamacite_v2::CanonicalDigestError;
-use molten_preserves_core::kamacite_v2::VeinEnvelopeError;
-
 /// Fail-closed admission error returned by `noble-admit-core`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NobleAdmitError {
@@ -15,25 +10,25 @@ pub enum NobleAdmitError {
     PinnedRootSetTooLarge {
         limit: u64,
     },
-    Envelope(VeinEnvelopeError),
+    Envelope(molten_preserves_core::kamacite_v2::VeinEnvelopeError),
     InvalidDigest {
         field: &'static str,
-        error: CanonicalDigestError,
+        error: molten_preserves_core::kamacite_v2::CanonicalDigestError,
     },
     MalformedClaim(&'static str),
     UntrustedSignerRootMismatch {
-        expected_root_fingerprint: String,
-        claimed_signer_fingerprint: String,
+        expected_root_fingerprint: alloc::string::String,
+        claimed_signer_fingerprint: alloc::string::String,
     },
     UntrustedSignerNotInPinnedSet {
-        claimed_signer_fingerprint: String,
+        claimed_signer_fingerprint: alloc::string::String,
     },
     NonAsymmetricSchemeDenied,
     SignatureVerificationFailed(&'static str),
 }
 
-impl From<VeinEnvelopeError> for NobleAdmitError {
-    fn from(error: VeinEnvelopeError) -> Self {
+impl From<molten_preserves_core::kamacite_v2::VeinEnvelopeError> for NobleAdmitError {
+    fn from(error: molten_preserves_core::kamacite_v2::VeinEnvelopeError) -> Self {
         Self::Envelope(error)
     }
 }

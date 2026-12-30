@@ -9,15 +9,6 @@
 //! adapter (TPM2/UKI, Apple Secure Enclave + Face ID, physical FIDO2/YubiKey PIV, or Android
 //! StrongBox) is wired.
 
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::kamacite_v2::constant_time_eq;
-use molten_preserves_core::model::PackedValue;
-
 /// Hard upper bound on production ephemeral capability / Continuity lease TTL in seconds (`15m`).
 pub const MAX_EPHEMERAL_LEASE_TTL_SECS: u64 = 900;
 /// Maximum allowed age (in seconds) of hardware attestation evidence relative to `now_secs` (5m).
@@ -57,9 +48,9 @@ impl HardwareAttestationRootKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UntrustedHardwareAttestationEvidence {
     pub root_kind: HardwareAttestationRootKind,
-    pub cohort_ref: String,
-    pub request_digest_ref: String,
-    pub attestation_payload_bytes: Vec<u8>,
+    pub cohort_ref: alloc::string::String,
+    pub request_digest_ref: alloc::string::String,
+    pub attestation_payload_bytes: alloc::vec::Vec<u8>,
     pub attested_at_secs: u64,
 }
 
@@ -73,7 +64,7 @@ pub enum HardwareAttestationError {
     RequestDigestMismatch,
     TimestampInFuture,
     AttestationExpired,
-    CryptographicVerificationFailed(String),
+    CryptographicVerificationFailed(alloc::string::String),
 }
 
 impl core::fmt::Display for HardwareAttestationError {
@@ -158,9 +149,9 @@ impl HardwareAttestationVerifierPort for UnwiredHardwareAttestationVerifier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedHardwareAttestationWitness {
     root_kind: HardwareAttestationRootKind,
-    cohort_ref: String,
-    request_digest_ref: String,
-    attestation_digest_ref: String,
+    cohort_ref: alloc::string::String,
+    request_digest_ref: alloc::string::String,
+    attestation_digest_ref: alloc::string::String,
     attested_at_secs: u64,
 }
 
@@ -193,7 +184,10 @@ impl VerifiedHardwareAttestationWitness {
     /// Returns `true` iff this witness matches `expected_request_digest_ref` in constant time.
     #[must_use]
     pub fn matches_request_digest(&self, expected_request_digest_ref: &str) -> bool {
-        constant_time_eq(self.request_digest_ref.as_bytes(), expected_request_digest_ref.as_bytes())
+        molten_preserves_core::kamacite_v2::constant_time_eq(
+            self.request_digest_ref.as_bytes(),
+            expected_request_digest_ref.as_bytes(),
+        )
     }
 
     /// Returns `true` iff this witness is fresh (not future-dated and within
@@ -221,7 +215,9 @@ pub fn verify_hardware_attestation_evidence(
     if !is_valid_cohort_ref(&evidence.cohort_ref) {
         return Err(HardwareAttestationError::InvalidCohortRef);
     }
-    if validate_ref(&evidence.request_digest_ref).is_err() || validate_ref(expected_request_digest_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&evidence.request_digest_ref).is_err()
+        || molten_preserves_core::identity::validate_ref(expected_request_digest_ref).is_err()
+    {
         return Err(HardwareAttestationError::InvalidRequestDigestRef);
     }
     if evidence.attestation_payload_bytes.is_empty()
@@ -229,7 +225,10 @@ pub fn verify_hardware_attestation_evidence(
     {
         return Err(HardwareAttestationError::PayloadLengthOutOfBounds);
     }
-    if !constant_time_eq(evidence.request_digest_ref.as_bytes(), expected_request_digest_ref.as_bytes()) {
+    if !molten_preserves_core::kamacite_v2::constant_time_eq(
+        evidence.request_digest_ref.as_bytes(),
+        expected_request_digest_ref.as_bytes(),
+    ) {
         return Err(HardwareAttestationError::RequestDigestMismatch);
     }
     if evidence.attested_at_secs > now_secs {
@@ -243,14 +242,14 @@ pub fn verify_hardware_attestation_evidence(
 
     // Hash the verified evidence into a canonical Preserves digest without retaining raw payload
     // bytes on the witness or in any downstream receipt.
-    let payload_record = build::record("verified-hw-attestation-v1", vec![
-        build::string(evidence.root_kind.as_str()),
-        build::string(&evidence.cohort_ref),
-        build::string(&evidence.request_digest_ref),
-        build::u64_value(evidence.attested_at_secs),
-        PackedValue::ByteString(evidence.attestation_payload_bytes.clone()),
+    let payload_record = molten_preserves_core::build::record("verified-hw-attestation-v1", alloc::vec![
+        molten_preserves_core::build::string(evidence.root_kind.as_str()),
+        molten_preserves_core::build::string(&evidence.cohort_ref),
+        molten_preserves_core::build::string(&evidence.request_digest_ref),
+        molten_preserves_core::build::u64_value(evidence.attested_at_secs),
+        molten_preserves_core::model::PackedValue::ByteString(evidence.attestation_payload_bytes.clone()),
     ]);
-    let attestation_digest_ref = build::canonical_hash(&payload_record);
+    let attestation_digest_ref = molten_preserves_core::build::canonical_hash(&payload_record);
 
     Ok(VerifiedHardwareAttestationWitness {
         root_kind: evidence.root_kind,

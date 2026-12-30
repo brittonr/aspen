@@ -1,30 +1,16 @@
 //! Top-level deterministic projection of Rising-Tide receipts into the 9-repo × 6-column fleet
 //! capability matrix.
 
-use super::FleetCapabilityMatrix;
-use super::MatrixColumn;
-use super::RepoCapabilityRow;
-use super::cells::build_provenance_cell;
-use super::cells::build_world_promotion_cell;
-use crate::rising_tide::RISING_TIDE_MATRIX_SCHEMA;
-use crate::rising_tide::RISING_TIDE_REPOS;
-use crate::rising_tide::ReceiptRejectionReason;
-use crate::rising_tide::RejectedReceipt;
-use crate::rising_tide::RisingTideProvenanceClass;
-use crate::rising_tide::RisingTideReceipt;
-use crate::rising_tide::crypto::map_integrity_error;
-use crate::rising_tide::crypto::verify_receipt_integrity_and_trust;
-
 /// Projects signed Rising-Tide receipts into the deterministic 9-repo × 6-column fleet capability
 /// matrix (`OnixOS`, `Mantle`, `Aspen`, `Kiln`, `Noble`, `ChaosControl`, `Tile`, `Onix-Mesh`,
 /// `Onix-Darwin`), requiring a non-empty `trusted_pubkeys` trust-root allowlist.
 pub fn project_fleet_capability_matrix(
-    receipts: &[RisingTideReceipt],
+    receipts: &[crate::rising_tide::RisingTideReceipt],
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> FleetCapabilityMatrix {
+) -> super::FleetCapabilityMatrix {
     project_fleet_capability_matrix_with_trusted_keys(
         receipts,
         expected_repo_revs,
@@ -40,12 +26,12 @@ const MAX_RISING_TIDE_MATRIX_SLOTS: usize = 16_384;
 /// Same projection as [`project_fleet_capability_matrix`], requiring signer key membership in a
 /// non-empty `trusted_pubkeys` trust-root set.
 pub fn project_fleet_capability_matrix_with_trusted_keys(
-    receipts: &[RisingTideReceipt],
+    receipts: &[crate::rising_tide::RisingTideReceipt],
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> FleetCapabilityMatrix {
+) -> super::FleetCapabilityMatrix {
     project_fleet_capability_matrix_with_slot_limit(
         &FleetInput {
             receipts,
@@ -59,14 +45,17 @@ pub fn project_fleet_capability_matrix_with_trusted_keys(
 }
 
 struct FleetInput<'a> {
-    receipts: &'a [RisingTideReceipt],
+    receipts: &'a [crate::rising_tide::RisingTideReceipt],
     expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &'a [ed25519_dalek::VerifyingKey],
 }
 
-fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_slots: usize) -> FleetCapabilityMatrix {
+fn project_fleet_capability_matrix_with_slot_limit(
+    input: &FleetInput<'_>,
+    max_slots: usize,
+) -> super::FleetCapabilityMatrix {
     let FleetInput {
         receipts,
         expected_repo_revs,
@@ -80,24 +69,26 @@ fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_s
     // Keep latest valid receipt per (repo, provenance_class, host) ordered by
     // (recorded_at_unix_secs, fabric_logical_tick, receipt_blake3).
     let mut latest_by_slot: alloc::collections::BTreeMap<
-        (&str, RisingTideProvenanceClass, alloc::string::String),
-        (alloc::string::String, &RisingTideReceipt),
+        (&str, crate::rising_tide::RisingTideProvenanceClass, alloc::string::String),
+        (alloc::string::String, &crate::rising_tide::RisingTideReceipt),
     > = alloc::collections::BTreeMap::new();
 
     for receipt in receipts {
         let receipt_id = receipt.receipt_blake3();
-        if let Err(error) = verify_receipt_integrity_and_trust(receipt, trusted_pubkeys) {
-            rejected_receipts.push(RejectedReceipt {
+        if let Err(error) = crate::surge::crypto::verify_receipt_integrity_and_trust(receipt, trusted_pubkeys) {
+            rejected_receipts.push(crate::rising_tide::RejectedReceipt {
                 receipt_blake3: receipt_id,
                 repo: receipt.repo.clone(),
                 host: receipt.host.clone(),
                 provenance_class: receipt.provenance_class,
-                reason: map_integrity_error(&error),
+                reason: crate::surge::crypto::map_integrity_error(&error),
                 detail: alloc::format!("{error}"),
             });
             continue;
         }
-        let Some(canonical_repo) = RISING_TIDE_REPOS.iter().copied().find(|repo| *repo == receipt.repo.as_str()) else {
+        let Some(canonical_repo) =
+            crate::rising_tide::RISING_TIDE_REPOS.iter().copied().find(|repo| *repo == receipt.repo.as_str())
+        else {
             unmapped_receipt_blake3s.push(receipt_id);
             continue;
         };
@@ -112,12 +103,12 @@ fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_s
         } else if latest_by_slot.len() < max_slots {
             latest_by_slot.insert(key, (receipt_id, receipt));
         } else {
-            rejected_receipts.push(RejectedReceipt {
+            rejected_receipts.push(crate::rising_tide::RejectedReceipt {
                 receipt_blake3: receipt_id,
                 repo: receipt.repo.clone(),
                 host: receipt.host.clone(),
                 provenance_class: receipt.provenance_class,
-                reason: ReceiptRejectionReason::SlotCapacityExceeded,
+                reason: crate::rising_tide::ReceiptRejectionReason::SlotCapacityExceeded,
                 detail: alloc::format!("matrix slot capacity exceeded ({max_slots}); receipt rejected fail-closed"),
             });
         }
@@ -125,34 +116,40 @@ fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_s
 
     unmapped_receipt_blake3s.sort();
 
-    let mut rows = alloc::vec::Vec::with_capacity(RISING_TIDE_REPOS.len());
-    for repo in RISING_TIDE_REPOS {
-        let mut cells: alloc::collections::BTreeMap<MatrixColumn, super::MatrixCell> = RisingTideProvenanceClass::ALL
-            .into_iter()
-            .map(|class| {
-                let matching: alloc::vec::Vec<(&str, &RisingTideReceipt)> = latest_by_slot
-                    .iter()
-                    .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
-                    .map(|(_, (id, receipt))| (id.as_str(), *receipt))
-                    .collect();
-                let cell = build_provenance_cell(&matching, expected_repo_revs, expected_host_gens, now_unix_secs);
-                (MatrixColumn::from_provenance(class), cell)
-            })
-            .collect();
-        let promotion_cell = build_world_promotion_cell(&cells);
-        cells.insert(MatrixColumn::WorldPromotion, promotion_cell);
+    let mut rows = alloc::vec::Vec::with_capacity(crate::rising_tide::RISING_TIDE_REPOS.len());
+    for repo in crate::rising_tide::RISING_TIDE_REPOS {
+        let mut cells: alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell> =
+            crate::rising_tide::RisingTideProvenanceClass::ALL
+                .into_iter()
+                .map(|class| {
+                    let matching: alloc::vec::Vec<(&str, &crate::rising_tide::RisingTideReceipt)> = latest_by_slot
+                        .iter()
+                        .filter(|((slot_repo, slot_class, _), _)| *slot_repo == repo && *slot_class == class)
+                        .map(|(_, (id, receipt))| (id.as_str(), *receipt))
+                        .collect();
+                    let cell = super::cells::build_provenance_cell(
+                        &matching,
+                        expected_repo_revs,
+                        expected_host_gens,
+                        now_unix_secs,
+                    );
+                    (super::MatrixColumn::from_provenance(class), cell)
+                })
+                .collect();
+        let promotion_cell = super::cells::build_world_promotion_cell(&cells);
+        cells.insert(super::MatrixColumn::WorldPromotion, promotion_cell);
 
-        rows.push(RepoCapabilityRow {
+        rows.push(super::RepoCapabilityRow {
             repo: alloc::string::String::from(repo),
             expected_git_rev: expected_repo_revs.get(repo).cloned(),
             cells,
         });
     }
 
-    FleetCapabilityMatrix {
-        schema: alloc::string::String::from(RISING_TIDE_MATRIX_SCHEMA),
+    super::FleetCapabilityMatrix {
+        schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_MATRIX_SCHEMA),
         evaluated_at_unix_secs: now_unix_secs,
-        columns: alloc::vec::Vec::from(MatrixColumn::ALL),
+        columns: alloc::vec::Vec::from(super::MatrixColumn::ALL),
         rows,
         rejected_receipts,
         unmapped_receipt_blake3s,
@@ -162,23 +159,21 @@ fn project_fleet_capability_matrix_with_slot_limit(input: &FleetInput<'_>, max_s
 #[cfg(test)]
 mod slot_bound_tests {
     use super::*;
-    use crate::rising_tide::RISING_TIDE_RECEIPT_SCHEMA;
-    use crate::rising_tide::RisingTideStatus;
 
     #[test]
-    fn matrix_slot_capacity_overflow_records_rejected_receipt_fail_closed() {
+    fn capacity_overflow_records_rejected_receipt_fail_closed() {
         let key = ed25519_dalek::SigningKey::from_bytes(&[0x32; 32]);
         let trusted = [key.verifying_key()];
         let gen_hex = alloc::string::String::from(blake3::hash(b"matrix-slot-gen").to_hex().as_str());
-        let mut r1 = RisingTideReceipt {
-            schema: alloc::string::String::from(RISING_TIDE_RECEIPT_SCHEMA),
+        let mut r1 = crate::rising_tide::RisingTideReceipt {
+            schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
             repo: alloc::string::String::from("Aspen"),
             git_rev: alloc::string::String::from("rev-1"),
             host: alloc::string::String::from("host-a"),
             arch: alloc::string::String::from("x86_64-linux"),
             generation_blake3: gen_hex.clone(),
-            provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
-            status: RisingTideStatus::Verified,
+            provenance_class: crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm,
+            status: crate::rising_tide::RisingTideStatus::Verified,
             recorded_at_unix_secs: 1_000,
             ttl_secs: 3_600,
             fabric_logical_tick: 1,
@@ -207,7 +202,10 @@ mod slot_bound_tests {
             1,
         );
         assert!(
-            matrix.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::SlotCapacityExceeded),
+            matrix
+                .rejected_receipts
+                .iter()
+                .any(|r| r.reason == crate::rising_tide::ReceiptRejectionReason::SlotCapacityExceeded),
             "expected SlotCapacityExceeded rejection: {:?}",
             matrix.rejected_receipts
         );

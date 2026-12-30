@@ -5,23 +5,6 @@
 //! auto-containment policy updates, and that NO runtime policy update can remove, weaken, or
 //! override ANY entry of [`PROTECTED_RESCUE_ALLOWLIST`].
 
-use alloc::collections::BTreeSet;
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::model::PackedValue;
-
-use super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use super::attestation::VerifiedHardwareAttestationWitness;
-use crate::credential::tokens::CapabilityProofset;
-use crate::credential::tokens::CapabilityRequest;
-use crate::credential::tokens::DECISION_PASS;
-use crate::credential::tokens::admit_capability;
-use crate::denial::AuthorityError;
-
 /// Canonical schema tag for [`AutoContainmentPolicyAdmissionReceipt`].
 pub const AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA: &str = "molten.authority.ebpf-auto-containment-policy-witness.v1";
 /// Required capability ability string for admitting or rotating auto-containment policies.
@@ -110,53 +93,67 @@ pub const PROTECTED_RESCUE_ALLOWLIST: &[ProtectedRescueAllowlistEntry] = &[
 /// Generation-pinned immutable `/nix/store/...` rescue binary digest submitted in a policy update.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PinnedRescueDigestBinding {
-    pub rescue_id: String,
-    pub immutable_store_path: String,
-    pub binary_digest_ref: String,
+    pub rescue_id: alloc::string::String,
+    pub immutable_store_path: alloc::string::String,
+    pub binary_digest_ref: alloc::string::String,
 }
 
 /// Authority-gated request to admit an eBPF auto-containment policy update.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoContainmentPolicyAuthorityRequest {
-    pub policy_ref: String,
+    pub policy_ref: alloc::string::String,
     pub is_enabled: bool,
     pub forbids_bpf_loader_mutation: bool,
     pub is_override_builtin_rescue_requested: bool,
-    pub requested_allowlist_removals: Vec<String>,
-    pub pinned_rescue_digests: Vec<PinnedRescueDigestBinding>,
+    pub requested_allowlist_removals: alloc::vec::Vec<alloc::string::String>,
+    pub pinned_rescue_digests: alloc::vec::Vec<PinnedRescueDigestBinding>,
     pub revocation_slo_ms: u64,
     pub granted_at_secs: u64,
     pub expires_at_secs: u64,
-    pub authority_proofset: CapabilityProofset,
-    pub authority_request: CapabilityRequest,
+    pub authority_proofset: crate::credential::tokens::CapabilityProofset,
+    pub authority_request: crate::credential::tokens::CapabilityRequest,
 }
 
 impl AutoContainmentPolicyAuthorityRequest {
     /// Deterministic canonical `blake3:` digest of the policy update payload bound by hardware
     /// attestation.
     #[must_use]
-    pub fn canonical_policy_update_digest_ref(&self) -> String {
+    pub fn canonical_policy_update_digest_ref(&self) -> alloc::string::String {
         let pins = self
             .pinned_rescue_digests
             .iter()
             .map(|p| {
-                build::record("pinned-rescue", vec![
-                    build::string(&p.rescue_id),
-                    build::string(&p.immutable_store_path),
-                    build::string(&p.binary_digest_ref),
+                molten_preserves_core::build::record("pinned-rescue", alloc::vec![
+                    molten_preserves_core::build::string(&p.rescue_id),
+                    molten_preserves_core::build::string(&p.immutable_store_path),
+                    molten_preserves_core::build::string(&p.binary_digest_ref),
                 ])
             })
             .collect();
-        let value = build::record("auto-containment-policy-update-v1", vec![
-            build::record("policy-ref", vec![build::string(&self.policy_ref)]),
-            build::record("enabled", vec![build::bool_value(self.is_enabled)]),
-            build::record("forbids-bpf-loader-mutation", vec![build::bool_value(self.forbids_bpf_loader_mutation)]),
-            build::record("revocation-slo-ms", vec![build::u64_value(self.revocation_slo_ms)]),
-            build::record("granted-at-secs", vec![build::u64_value(self.granted_at_secs)]),
-            build::record("expires-at-secs", vec![build::u64_value(self.expires_at_secs)]),
-            build::record("pinned-rescue-digests", vec![build::sequence(pins)]),
+        let value = molten_preserves_core::build::record("auto-containment-policy-update-v1", alloc::vec![
+            molten_preserves_core::build::record("policy-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.policy_ref
+            )]),
+            molten_preserves_core::build::record("enabled", alloc::vec![molten_preserves_core::build::bool_value(
+                self.is_enabled
+            )]),
+            molten_preserves_core::build::record("forbids-bpf-loader-mutation", alloc::vec![
+                molten_preserves_core::build::bool_value(self.forbids_bpf_loader_mutation)
+            ]),
+            molten_preserves_core::build::record("revocation-slo-ms", alloc::vec![
+                molten_preserves_core::build::u64_value(self.revocation_slo_ms)
+            ]),
+            molten_preserves_core::build::record("granted-at-secs", alloc::vec![
+                molten_preserves_core::build::u64_value(self.granted_at_secs)
+            ]),
+            molten_preserves_core::build::record("expires-at-secs", alloc::vec![
+                molten_preserves_core::build::u64_value(self.expires_at_secs)
+            ]),
+            molten_preserves_core::build::record("pinned-rescue-digests", alloc::vec![
+                molten_preserves_core::build::sequence(pins)
+            ]),
         ]);
-        build::canonical_hash(&value)
+        molten_preserves_core::build::canonical_hash(&value)
     }
 }
 
@@ -173,15 +170,15 @@ pub enum ContainmentAuthorityWitnessError {
     InvalidAuthorityGrantWindow,
     AuthorityGrantTtlExceedsCeiling,
     WrongCapabilityAbility,
-    CapabilityProofsetDenied(Vec<String>),
+    CapabilityProofsetDenied(alloc::vec::Vec<alloc::string::String>),
     MissingHardwareAttestationWitness,
     HardwareAttestationDigestMismatch,
     HardwareAttestationStaleOrFuture,
-    AuthorityKernel(AuthorityError),
+    AuthorityKernel(crate::denial::AuthorityError),
 }
 
-impl From<AuthorityError> for ContainmentAuthorityWitnessError {
-    fn from(err: AuthorityError) -> Self {
+impl From<crate::denial::AuthorityError> for ContainmentAuthorityWitnessError {
+    fn from(err: crate::denial::AuthorityError) -> Self {
         Self::AuthorityKernel(err)
     }
 }
@@ -231,15 +228,15 @@ impl core::error::Error for ContainmentAuthorityWitnessError {}
 /// Canonical Preserves receipt emitted upon verified auto-containment policy authority admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoContainmentPolicyAdmissionReceipt {
-    pub schema: String,
-    pub policy_ref: String,
-    pub holder_ref: String,
-    pub capability_receipt_ref: String,
-    pub attestation_digest_ref: String,
+    pub schema: alloc::string::String,
+    pub policy_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub capability_receipt_ref: alloc::string::String,
+    pub attestation_digest_ref: alloc::string::String,
     pub revocation_slo_ms: u64,
     pub expires_at_secs: u64,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Non-constructible proof witness certifying that an eBPF auto-containment policy update (and its
@@ -257,17 +254,17 @@ pub struct AutoContainmentPolicyAdmissionReceipt {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoContainmentPolicyAuthorityWitness {
-    policy_ref: String,
-    holder_ref: String,
-    capability_receipt_ref: String,
-    attestation_digest_ref: String,
+    policy_ref: alloc::string::String,
+    holder_ref: alloc::string::String,
+    capability_receipt_ref: alloc::string::String,
+    attestation_digest_ref: alloc::string::String,
     is_enabled: bool,
     forbids_bpf_loader_mutation: bool,
     revocation_slo_ms: u64,
     granted_at_secs: u64,
     expires_at_secs: u64,
-    pinned_rescue_digests: Vec<PinnedRescueDigestBinding>,
-    witness_ref: String,
+    pinned_rescue_digests: alloc::vec::Vec<PinnedRescueDigestBinding>,
+    witness_ref: alloc::string::String,
 }
 
 impl AutoContainmentPolicyAuthorityWitness {
@@ -338,7 +335,7 @@ impl AutoContainmentPolicyAuthorityWitness {
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 pub fn admit_auto_containment_policy_authority(
     request: &AutoContainmentPolicyAuthorityRequest,
-    attestation: Option<&VerifiedHardwareAttestationWitness>,
+    attestation: Option<&super::attestation::VerifiedHardwareAttestationWitness>,
     now_secs: u64,
 ) -> core::result::Result<
     (AutoContainmentPolicyAuthorityWitness, AutoContainmentPolicyAdmissionReceipt),
@@ -349,8 +346,9 @@ pub fn admit_auto_containment_policy_authority(
         return Err(ContainmentAuthorityWitnessError::WrongCapabilityAbility);
     }
 
-    let cap_receipt = admit_capability(&request.authority_proofset, &request.authority_request)?;
-    if cap_receipt.decision != DECISION_PASS {
+    let cap_receipt =
+        crate::credential::tokens::admit_capability(&request.authority_proofset, &request.authority_request)?;
+    if cap_receipt.decision != crate::credential::tokens::DECISION_PASS {
         return Err(ContainmentAuthorityWitnessError::CapabilityProofsetDenied(cap_receipt.diagnostics));
     }
 
@@ -365,23 +363,14 @@ pub fn admit_auto_containment_policy_authority(
         return Err(ContainmentAuthorityWitnessError::HardwareAttestationStaleOrFuture);
     }
 
-    let value = build::record("auto-containment-policy-authority-witness-v1", vec![
-        build::string(AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA),
-        build::record("policy-ref", vec![build::string(&request.policy_ref)]),
-        build::record("holder-ref", vec![build::string(&request.authority_request.holder_ref)]),
-        build::record("capability-receipt-ref", vec![build::string(&cap_receipt.receipt_ref)]),
-        build::record("attestation-digest-ref", vec![build::string(hw_witness.attestation_digest_ref())]),
-        build::record("forbids-bpf-loader-mutation", vec![build::bool_value(true)]),
-        build::record("revocation-slo-ms", vec![build::u64_value(request.revocation_slo_ms)]),
-        build::record("expires-at-secs", vec![build::u64_value(request.expires_at_secs)]),
-    ]);
-    let witness_ref = build::canonical_hash(&value);
+    let value = build_admission_value(request, &cap_receipt.receipt_ref, hw_witness.attestation_digest_ref());
+    let witness_ref = molten_preserves_core::build::canonical_hash(&value);
 
     let witness = AutoContainmentPolicyAuthorityWitness {
         policy_ref: request.policy_ref.clone(),
         holder_ref: request.authority_request.holder_ref.clone(),
         capability_receipt_ref: cap_receipt.receipt_ref.clone(),
-        attestation_digest_ref: String::from(hw_witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(hw_witness.attestation_digest_ref()),
         is_enabled: request.is_enabled,
         forbids_bpf_loader_mutation: true,
         revocation_slo_ms: request.revocation_slo_ms,
@@ -391,11 +380,11 @@ pub fn admit_auto_containment_policy_authority(
         witness_ref: witness_ref.clone(),
     };
     let receipt = AutoContainmentPolicyAdmissionReceipt {
-        schema: String::from(AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA),
+        schema: alloc::string::String::from(AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA),
         policy_ref: request.policy_ref.clone(),
         holder_ref: request.authority_request.holder_ref.clone(),
         capability_receipt_ref: cap_receipt.receipt_ref,
-        attestation_digest_ref: String::from(hw_witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(hw_witness.attestation_digest_ref()),
         revocation_slo_ms: request.revocation_slo_ms,
         expires_at_secs: request.expires_at_secs,
         value,
@@ -404,11 +393,42 @@ pub fn admit_auto_containment_policy_authority(
     Ok((witness, receipt))
 }
 
+fn build_admission_value(
+    request: &AutoContainmentPolicyAuthorityRequest,
+    capability_receipt_ref: &str,
+    attestation_digest_ref: &str,
+) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record("auto-containment-policy-authority-witness-v1", alloc::vec![
+        molten_preserves_core::build::string(AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA),
+        molten_preserves_core::build::record("policy-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.policy_ref
+        )]),
+        molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.authority_request.holder_ref
+        )]),
+        molten_preserves_core::build::record("capability-receipt-ref", alloc::vec![
+            molten_preserves_core::build::string(capability_receipt_ref)
+        ]),
+        molten_preserves_core::build::record("attestation-digest-ref", alloc::vec![
+            molten_preserves_core::build::string(attestation_digest_ref)
+        ]),
+        molten_preserves_core::build::record("forbids-bpf-loader-mutation", alloc::vec![
+            molten_preserves_core::build::bool_value(true)
+        ]),
+        molten_preserves_core::build::record("revocation-slo-ms", alloc::vec![
+            molten_preserves_core::build::u64_value(request.revocation_slo_ms)
+        ]),
+        molten_preserves_core::build::record("expires-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            request.expires_at_secs
+        )]),
+    ])
+}
+
 fn validate_policy_invariants(
     request: &AutoContainmentPolicyAuthorityRequest,
     now_secs: u64,
 ) -> core::result::Result<(), ContainmentAuthorityWitnessError> {
-    if validate_ref(&request.policy_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.policy_ref).is_err() {
         return Err(ContainmentAuthorityWitnessError::InvalidPolicyRef);
     }
     if !request.forbids_bpf_loader_mutation {
@@ -423,7 +443,9 @@ fn validate_policy_invariants(
     {
         return Err(ContainmentAuthorityWitnessError::InvalidAuthorityGrantWindow);
     }
-    if request.expires_at_secs.saturating_sub(request.granted_at_secs) > MAX_EPHEMERAL_LEASE_TTL_SECS {
+    if request.expires_at_secs.saturating_sub(request.granted_at_secs)
+        > super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS
+    {
         return Err(ContainmentAuthorityWitnessError::AuthorityGrantTtlExceedsCeiling);
     }
     if request.is_override_builtin_rescue_requested {
@@ -440,7 +462,7 @@ fn validate_policy_invariants(
 fn validate_pinned_rescue_digests(
     pins: &[PinnedRescueDigestBinding],
 ) -> core::result::Result<(), ContainmentAuthorityWitnessError> {
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     for pin in pins {
         if !seen.insert(pin.rescue_id.as_str()) {
             return Err(ContainmentAuthorityWitnessError::DuplicatePinnedRescueEntry);
@@ -448,7 +470,7 @@ fn validate_pinned_rescue_digests(
         let Some(entry) = PROTECTED_RESCUE_ALLOWLIST.iter().find(|e| e.rescue_id == pin.rescue_id) else {
             return Err(ContainmentAuthorityWitnessError::UnknownOrInvalidPinnedRescueDigest);
         };
-        if validate_ref(&pin.binary_digest_ref).is_err() {
+        if molten_preserves_core::identity::validate_ref(&pin.binary_digest_ref).is_err() {
             return Err(ContainmentAuthorityWitnessError::UnknownOrInvalidPinnedRescueDigest);
         }
         if !is_clean_immutable_store_binary(

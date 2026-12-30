@@ -2,14 +2,15 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod checks;
-mod continuity;
 #[cfg(test)]
 mod continuity_tests;
+#[path = "continuity.rs"]
+mod handoff;
 #[cfg(test)]
 mod tests;
 
 pub use checks::*;
-pub use continuity::*;
+pub use handoff::*;
 
 pub const FABRIC_PORT_DESCRIPTOR_SCHEMA: &str = "molten.fabric.port-descriptor.v1";
 pub const FABRIC_PORT_REGISTRY_SCHEMA: &str = "molten.fabric.port-registry.v1";

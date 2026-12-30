@@ -1,7 +1,9 @@
 //! Generation-fenced Rising-Tide schedules, `DurableScheduleV1` bridge, and host eligibility
 //! evaluation.
 
+#[path = "schedule/eval.rs"]
 mod eval;
+#[path = "schedule/model.rs"]
 mod model;
 
 pub use eval::HostCapabilityProfile;

@@ -6,13 +6,29 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub mod hybrid_pq;
+#[path = "hybrid_pq.rs"]
+mod pqwire;
+pub mod hybrid_pq {
+    pub use super::pqwire::*;
+}
 mod intake;
 mod interprocess;
 mod lan;
-pub mod local_unix_peercred;
-pub mod mesh_pool;
-pub mod mesh_relay;
+#[path = "local_unix_peercred.rs"]
+mod udsauth;
+pub mod local_unix_peercred {
+    pub use super::udsauth::*;
+}
+#[path = "mesh_pool/mod.rs"]
+mod mpool;
+pub mod mesh_pool {
+    pub use super::mpool::*;
+}
+#[path = "mesh_relay/mod.rs"]
+mod mrelay;
+pub mod mesh_relay {
+    pub use super::mrelay::*;
+}
 mod model;
 mod transition;
 mod validation;

@@ -29,7 +29,7 @@ fn anti_substitution_matrix_enforces_strict_slot_isolation() {
 }
 
 #[test]
-fn receipt_sign_verify_and_tamper_detection() {
+fn sign_verify_and_tamper_detection() {
     let key = test_signing_key(7);
     let generation = test_gen_hex("gen-1");
     let receipt = make_signed_receipt(
@@ -46,7 +46,7 @@ fn receipt_sign_verify_and_tamper_detection() {
 
     let pinned_key = key.verifying_key();
     receipt.verify_signature_with_key(&pinned_key).expect("explicit verifying key matches");
-    let verified_key = crate::rising_tide::crypto::verify_receipt_integrity_and_trust(&receipt, &[pinned_key])
+    let verified_key = crate::surge::crypto::verify_receipt_integrity_and_trust(&receipt, &[pinned_key])
         .expect("pinned trust set verifies");
     assert_eq!(verified_key.to_bytes(), pinned_key.to_bytes());
 
@@ -56,7 +56,7 @@ fn receipt_sign_verify_and_tamper_detection() {
         Err(RisingTideError::UntrustedSigner(_))
     ));
     assert!(matches!(
-        crate::rising_tide::crypto::verify_receipt_integrity_and_trust(&receipt, &[other_key.verifying_key()]),
+        crate::surge::crypto::verify_receipt_integrity_and_trust(&receipt, &[other_key.verifying_key()]),
         Err(RisingTideError::UntrustedSigner(_))
     ));
 

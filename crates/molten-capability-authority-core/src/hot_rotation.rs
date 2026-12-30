@@ -4,14 +4,6 @@
 //! renewal window so nodes rotate grants smoothly in-place before expiry (eliminating external
 //! 12-hour systemd renewal timers) while preserving monotonic epoch and revocation continuity.
 
-use alloc::collections::BTreeSet;
-use alloc::format;
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use molten_preserves_core::identity::domain_ref;
-use molten_preserves_core::identity::validate_ref;
-
 pub use crate::cadence::*;
 
 /// Default operational grant lifetime: 24 hours (86,400 seconds).
@@ -24,16 +16,16 @@ pub const UCAN_HOT_ROTATION_PLAN_DOMAIN: &str = "aspen.authority.ucan-hot-rotati
 /// Active operational UCAN grant state tracked by a running Aspen node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UcanGrantState {
-    pub grant_id: String,
-    pub grant_ref: String,
-    pub subject_ref: String,
-    pub issuer_ref: String,
-    pub scope: String,
+    pub grant_id: alloc::string::String,
+    pub grant_ref: alloc::string::String,
+    pub subject_ref: alloc::string::String,
+    pub issuer_ref: alloc::string::String,
+    pub scope: alloc::string::String,
     pub epoch: u64,
     pub issued_at_secs: u64,
     pub expires_at_secs: u64,
     pub revocation_epoch: u64,
-    pub parent_grant_ref: Option<String>,
+    pub parent_grant_ref: Option<alloc::string::String>,
 }
 
 /// Policy governing in-place operational grant hot rotation.
@@ -59,7 +51,7 @@ impl Default for UcanHotRotationPolicy {
 pub enum HotRotationDenial {
     InvalidPolicy(&'static str),
     InvalidGrant(&'static str),
-    GrantRevoked { target_ref: String },
+    GrantRevoked { target_ref: alloc::string::String },
     GrantExpired { expired_at_secs: u64, now_secs: u64 },
     EpochRegression { grant_epoch: u64, min_epoch: u64 },
 }
@@ -68,17 +60,17 @@ pub enum HotRotationDenial {
 /// window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UcanHotRotationPlan {
-    pub previous_grant_id: String,
-    pub previous_grant_ref: String,
-    pub next_grant_id: String,
-    pub subject_ref: String,
-    pub issuer_ref: String,
-    pub scope: String,
+    pub previous_grant_id: alloc::string::String,
+    pub previous_grant_ref: alloc::string::String,
+    pub next_grant_id: alloc::string::String,
+    pub subject_ref: alloc::string::String,
+    pub issuer_ref: alloc::string::String,
+    pub scope: alloc::string::String,
     pub next_epoch: u64,
     pub next_issued_at_secs: u64,
     pub next_expires_at_secs: u64,
     pub carried_revocation_epoch: u64,
-    pub plan_digest_blake3: String,
+    pub plan_digest_blake3: alloc::string::String,
 }
 
 /// Result of evaluating an operational grant for in-place hot rotation at `now_secs`.
@@ -102,7 +94,7 @@ pub struct HotRotationEvalInput<'a> {
     pub policy: &'a UcanHotRotationPolicy,
     pub now_secs: u64,
     pub min_epoch: u64,
-    pub revoked_refs: &'a BTreeSet<String>,
+    pub revoked_refs: &'a alloc::collections::BTreeSet<alloc::string::String>,
     pub cluster_revocation_epoch: u64,
 }
 
@@ -173,7 +165,7 @@ pub fn evaluate_hot_rotation(input: &HotRotationEvalInput<'_>) -> UcanHotRotatio
         return UcanHotRotationDecision::Denied(HotRotationDenial::InvalidGrant("grant expiry overflow"));
     };
     let carried_revocation_epoch = grant.revocation_epoch.max(input.cluster_revocation_epoch);
-    let next_grant_id = format!("{}-e{next_epoch}", base_grant_prefix(&grant.grant_id));
+    let next_grant_id = alloc::format!("{}-e{next_epoch}", base_grant_prefix(&grant.grant_id));
     let plan_digest_blake3 = compute_rotation_plan_digest(&PlanDigestInput {
         grant,
         next_grant_id: &next_grant_id,
@@ -202,14 +194,14 @@ fn validate_grant_state(grant: &UcanGrantState) -> core::result::Result<(), &'st
     if grant.grant_id.is_empty() || grant.scope.is_empty() {
         return Err("grant_id and scope must not be empty");
     }
-    if validate_ref(&grant.grant_ref).is_err()
-        || validate_ref(&grant.subject_ref).is_err()
-        || validate_ref(&grant.issuer_ref).is_err()
+    if molten_preserves_core::identity::validate_ref(&grant.grant_ref).is_err()
+        || molten_preserves_core::identity::validate_ref(&grant.subject_ref).is_err()
+        || molten_preserves_core::identity::validate_ref(&grant.issuer_ref).is_err()
     {
         return Err("grant_ref, subject_ref, and issuer_ref must be canonical blake3 refs");
     }
     if let Some(parent) = &grant.parent_grant_ref
-        && validate_ref(parent).is_err()
+        && molten_preserves_core::identity::validate_ref(parent).is_err()
     {
         return Err("parent_grant_ref must be a canonical blake3 ref");
     }
@@ -219,7 +211,10 @@ fn validate_grant_state(grant: &UcanGrantState) -> core::result::Result<(), &'st
     Ok(())
 }
 
-fn first_revoked_ref(grant: &UcanGrantState, revoked_refs: &BTreeSet<String>) -> Option<String> {
+fn first_revoked_ref(
+    grant: &UcanGrantState,
+    revoked_refs: &alloc::collections::BTreeSet<alloc::string::String>,
+) -> Option<alloc::string::String> {
     if revoked_refs.contains(&grant.grant_id) {
         return Some(grant.grant_id.clone());
     }
@@ -256,8 +251,8 @@ struct PlanDigestInput<'a> {
     carried_revocation_epoch: u64,
 }
 
-fn compute_rotation_plan_digest(input: &PlanDigestInput<'_>) -> String {
-    let mut bytes = Vec::new();
+fn compute_rotation_plan_digest(input: &PlanDigestInput<'_>) -> alloc::string::String {
+    let mut bytes = alloc::vec::Vec::new();
     for field in [
         input.grant.grant_id.as_str(),
         input.grant.grant_ref.as_str(),
@@ -273,7 +268,7 @@ fn compute_rotation_plan_digest(input: &PlanDigestInput<'_>) -> String {
     bytes.extend_from_slice(&input.next_issued_at_secs.to_le_bytes());
     bytes.extend_from_slice(&input.next_expires_at_secs.to_le_bytes());
     bytes.extend_from_slice(&input.carried_revocation_epoch.to_le_bytes());
-    domain_ref(UCAN_HOT_ROTATION_PLAN_DOMAIN, &bytes).into_string()
+    molten_preserves_core::identity::domain_ref(UCAN_HOT_ROTATION_PLAN_DOMAIN, &bytes).into_string()
 }
 
 #[cfg(test)]
@@ -286,11 +281,11 @@ mod tests {
 
     fn sample_grant() -> UcanGrantState {
         UcanGrantState {
-            grant_id: String::from("node-aspen1-op-e3"),
-            grant_ref: String::from(GRANT_REF),
-            subject_ref: String::from(SUBJECT_REF),
-            issuer_ref: String::from(ISSUER_REF),
-            scope: String::from("cluster:aspen/node:aspen1"),
+            grant_id: alloc::string::String::from("node-aspen1-op-e3"),
+            grant_ref: alloc::string::String::from(GRANT_REF),
+            subject_ref: alloc::string::String::from(SUBJECT_REF),
+            issuer_ref: alloc::string::String::from(ISSUER_REF),
+            scope: alloc::string::String::from("cluster:aspen/node:aspen1"),
             epoch: 3,
             issued_at_secs: 1_000,
             expires_at_secs: 1_000 + DEFAULT_OPERATIONAL_GRANT_TTL_SECS,
@@ -303,7 +298,7 @@ mod tests {
     fn hot_rotation_triggers_strictly_inside_renewal_window_and_refuses_revoked_or_expired() {
         let grant = sample_grant();
         let policy = UcanHotRotationPolicy::default();
-        let empty_revocations = BTreeSet::new();
+        let empty_revocations = alloc::collections::BTreeSet::new();
         let window_start = grant.expires_at_secs - policy.rotation_lead_secs;
 
         // Before renewal window -> KeepCurrent.
@@ -361,8 +356,8 @@ mod tests {
         );
 
         // Revoked grant ref -> Denied(GrantRevoked) even inside renewal window.
-        let mut revoked = BTreeSet::new();
-        revoked.insert(String::from(GRANT_REF));
+        let mut revoked = alloc::collections::BTreeSet::new();
+        revoked.insert(alloc::string::String::from(GRANT_REF));
         assert_eq!(
             evaluate_hot_rotation(&HotRotationEvalInput {
                 grant: &grant,
@@ -373,7 +368,7 @@ mod tests {
                 cluster_revocation_epoch: 9,
             }),
             UcanHotRotationDecision::Denied(HotRotationDenial::GrantRevoked {
-                target_ref: String::from(GRANT_REF),
+                target_ref: alloc::string::String::from(GRANT_REF),
             })
         );
 

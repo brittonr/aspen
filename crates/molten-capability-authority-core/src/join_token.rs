@@ -3,14 +3,6 @@
 //! Pure `#![no_std]` + `alloc`: rejects expired, replayed (by token ID or nonce), tampered, or
 //! wrong-cluster join tokens fail-closed.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use molten_preserves_core::identity::domain_ref;
-use molten_preserves_core::identity::validate_ref;
-
 pub use crate::onboarding::*;
 
 /// Domain separation context for computing [`ClusterJoinToken::digest_blake3`].
@@ -71,13 +63,13 @@ pub struct JoinTokenIssueInput<'a> {
 /// epoch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClusterJoinToken {
-    pub token_id: String,
-    pub cluster_id: String,
+    pub token_id: alloc::string::String,
+    pub cluster_id: alloc::string::String,
     pub role: JoinRole,
     pub expires_at_epoch: u64,
-    pub nonce_blake3: String,
-    pub issuer_ref: String,
-    pub digest_blake3: String,
+    pub nonce_blake3: alloc::string::String,
+    pub issuer_ref: alloc::string::String,
+    pub digest_blake3: alloc::string::String,
 }
 
 impl ClusterJoinToken {
@@ -98,12 +90,12 @@ impl ClusterJoinToken {
 
         let digest_blake3 = compute_join_token_digest(input);
         Ok(Self {
-            token_id: String::from(input.token_id),
-            cluster_id: String::from(input.cluster_id),
+            token_id: alloc::string::String::from(input.token_id),
+            cluster_id: alloc::string::String::from(input.cluster_id),
             role: input.role,
             expires_at_epoch: input.expires_at_epoch,
-            nonce_blake3: String::from(input.nonce_blake3),
-            issuer_ref: String::from(input.issuer_ref),
+            nonce_blake3: alloc::string::String::from(input.nonce_blake3),
+            issuer_ref: alloc::string::String::from(input.issuer_ref),
             digest_blake3,
         })
     }
@@ -143,23 +135,23 @@ impl ClusterJoinToken {
 /// Recorded single-use redemption receipt stored in [`JoinTokenLedger`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinTokenRedemption {
-    pub token_id: String,
-    pub cluster_id: String,
-    pub node_id: String,
+    pub token_id: alloc::string::String,
+    pub cluster_id: alloc::string::String,
+    pub node_id: alloc::string::String,
     pub role: JoinRole,
-    pub nonce_blake3: String,
+    pub nonce_blake3: alloc::string::String,
     pub redeemed_at_epoch: u64,
-    pub token_digest_blake3: String,
+    pub token_digest_blake3: alloc::string::String,
 }
 
 /// Fail-closed single-use redemption ledger for [`ClusterJoinToken`] instances belonging to one
 /// cluster.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinTokenLedger {
-    cluster_id: String,
-    cluster_secret_ref: String,
-    redeemed_by_id: BTreeMap<String, JoinTokenRedemption>,
-    redeemed_nonces: BTreeSet<String>,
+    cluster_id: alloc::string::String,
+    cluster_secret_ref: alloc::string::String,
+    redeemed_by_id: alloc::collections::BTreeMap<alloc::string::String, JoinTokenRedemption>,
+    redeemed_nonces: alloc::collections::BTreeSet<alloc::string::String>,
 }
 
 impl JoinTokenLedger {
@@ -172,10 +164,10 @@ impl JoinTokenLedger {
         validate_join_slug("cluster_id", cluster_id)?;
         check_canonical_ref(cluster_secret_ref, "cluster_secret_ref")?;
         Ok(Self {
-            cluster_id: String::from(cluster_id),
-            cluster_secret_ref: String::from(cluster_secret_ref),
-            redeemed_by_id: BTreeMap::new(),
-            redeemed_nonces: BTreeSet::new(),
+            cluster_id: alloc::string::String::from(cluster_id),
+            cluster_secret_ref: alloc::string::String::from(cluster_secret_ref),
+            redeemed_by_id: alloc::collections::BTreeMap::new(),
+            redeemed_nonces: alloc::collections::BTreeSet::new(),
         })
     }
 
@@ -199,7 +191,7 @@ impl JoinTokenLedger {
 
     /// All recorded redemptions in deterministic `token_id` order.
     #[must_use]
-    pub fn redemptions(&self) -> Vec<JoinTokenRedemption> {
+    pub fn redemptions(&self) -> alloc::vec::Vec<JoinTokenRedemption> {
         self.redeemed_by_id.values().cloned().collect()
     }
 
@@ -236,7 +228,7 @@ impl JoinTokenLedger {
         let receipt = JoinTokenRedemption {
             token_id: token.token_id.clone(),
             cluster_id: token.cluster_id.clone(),
-            node_id: String::from(node_id),
+            node_id: alloc::string::String::from(node_id),
             role: token.role,
             nonce_blake3: token.nonce_blake3.clone(),
             redeemed_at_epoch: now_epoch,
@@ -290,14 +282,14 @@ fn validate_join_slug(field: &'static str, value: &str) -> crate::denial::Result
 }
 
 fn check_canonical_ref(value: &str, field: &'static str) -> crate::denial::Result<()> {
-    validate_ref(value).map_err(|error| crate::denial::AuthorityError::ContentRef {
+    molten_preserves_core::identity::validate_ref(value).map_err(|error| crate::denial::AuthorityError::ContentRef {
         context: crate::denial::RefContext::Expected(field),
-        value: String::from(value),
+        value: alloc::string::String::from(value),
         error,
     })
 }
 
-fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> String {
+fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> alloc::string::String {
     let head = [
         input.token_id.as_bytes(),
         input.cluster_id.as_bytes(),
@@ -314,7 +306,7 @@ fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> String {
         .map(|field| field.len().saturating_add(8))
         .sum::<usize>()
         .saturating_add(8);
-    let mut bytes = Vec::with_capacity(capacity);
+    let mut bytes = alloc::vec::Vec::with_capacity(capacity);
     for field in head {
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);
@@ -324,7 +316,7 @@ fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> String {
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);
     }
-    domain_ref(CLUSTER_JOIN_TOKEN_DOMAIN, &bytes).into_string()
+    molten_preserves_core::identity::domain_ref(CLUSTER_JOIN_TOKEN_DOMAIN, &bytes).into_string()
 }
 
 fn ct_eq_str(a: &str, b: &str) -> bool {
@@ -374,7 +366,7 @@ mod tests {
 
         // Tampered digest fails closed.
         let mut tampered_digest = token.clone();
-        tampered_digest.digest_blake3 = String::from(ISSUER_REF);
+        tampered_digest.digest_blake3 = alloc::string::String::from(ISSUER_REF);
         assert!(ledger.redeem(&tampered_digest, "node-a", 50).is_err());
 
         // Wrong cluster fails closed.

@@ -3,15 +3,9 @@
 //!
 //! r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
-use alloc::collections::BTreeSet;
-
-use super::FailureObservationClass;
-use super::MAX_MEMBERSHIP_ITEMS;
-use super::strictly_ordered_by;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::shared::FramedHasher;
 
 pub const COMMITTED_EPOCH_TOKEN_SCHEMA: &str = "molten.fabric.membership.committed-epoch-token.v1";
 
@@ -50,7 +44,7 @@ pub enum ProbeAuthStatus {
 pub struct AdvisoryLivenessNotice {
     pub subject_node_id: String,
     pub reporter_node_id: String,
-    pub class: FailureObservationClass,
+    pub class: super::FailureObservationClass,
     pub observed_at_ticks: u64,
     pub auth_status: ProbeAuthStatus,
     pub authority_class: EpochAuthorityClass,
@@ -178,15 +172,17 @@ pub fn validate_committed_epoch_token(token: &CommittedEpochToken) -> Result<(),
     if !crate::fabric::valid_blake3_ref(&token.commit_receipt_ref) {
         return Err(EpochAuthorityIssue::MalformedCommitReceiptRef);
     }
-    if token.active_nodes.len() > MAX_MEMBERSHIP_ITEMS || token.unavailable_nodes.len() > MAX_MEMBERSHIP_ITEMS {
+    if token.active_nodes.len() > super::MAX_MEMBERSHIP_ITEMS
+        || token.unavailable_nodes.len() > super::MAX_MEMBERSHIP_ITEMS
+    {
         return Err(EpochAuthorityIssue::CollectionLimitExceeded);
     }
-    if !strictly_ordered_by(&token.active_nodes, String::as_str)
-        || !strictly_ordered_by(&token.unavailable_nodes, String::as_str)
+    if !super::strictly_ordered_by(&token.active_nodes, String::as_str)
+        || !super::strictly_ordered_by(&token.unavailable_nodes, String::as_str)
     {
         return Err(EpochAuthorityIssue::NodesNotStrictlyOrdered);
     }
-    let mut active_set = BTreeSet::new();
+    let mut active_set = alloc::collections::BTreeSet::new();
     for node in &token.active_nodes {
         if !crate::fabric::valid_fabric_token(node) {
             return Err(EpochAuthorityIssue::MalformedNodeId);
@@ -242,13 +238,13 @@ pub fn select_deterministic_actor_owner(
     if !crate::fabric::valid_blake3_ref(actor_key_digest) {
         return Err(EpochAuthorityIssue::MalformedActorKeyDigest);
     }
-    let excluded: BTreeSet<&str> = excluded_nodes.iter().copied().collect();
+    let excluded: alloc::collections::BTreeSet<&str> = excluded_nodes.iter().copied().collect();
     let mut best: Option<(String, &str)> = None;
     for node_id in &token.active_nodes {
         if excluded.contains(node_id.as_str()) {
             continue;
         }
-        let mut framed = FramedHasher::new(ACTOR_PLACEMENT_SCORE_DOMAIN);
+        let mut framed = crate::shared::FramedHasher::new(ACTOR_PLACEMENT_SCORE_DOMAIN);
         framed.text("actor-key-digest", actor_key_digest);
         framed.text("node-id", node_id);
         let score = framed.finish();

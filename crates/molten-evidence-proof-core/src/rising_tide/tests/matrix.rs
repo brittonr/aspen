@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn fleet_capability_matrix_projects_9_repos_by_6_columns_deterministically() {
+fn fleet_capability_grid_projects_9_repos_by_6_columns_deterministically() {
     let key = test_signing_key(33);
     let gen_desktop = test_gen_hex("desktop-gen-v1");
     let gen_mac = test_gen_hex("mac-gen-v1");
@@ -116,7 +116,7 @@ fn fleet_capability_matrix_projects_9_repos_by_6_columns_deterministically() {
 }
 
 #[test]
-fn matrix_rejects_tampered_untrusted_and_handles_superseding_and_ttl() {
+fn grid_rejects_tampered_untrusted_and_handles_superseding_and_ttl() {
     let trusted_key = test_signing_key(41);
     let untrusted_key = test_signing_key(42);
     let gen_a = test_gen_hex("gen-a");

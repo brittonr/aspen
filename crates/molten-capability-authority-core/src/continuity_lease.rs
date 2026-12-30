@@ -12,27 +12,10 @@
 //!   revoked delegations, or ambient transport-identity claims deny fail-closed and emit canonical
 //!   Preserves denial receipts while excluding private key and raw biometric material.
 
-use alloc::boxed::Box;
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_core::fabric::CONTINUITY_WORKSPACE_PORT_IDS;
-use molten_core::fabric::MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF;
-use molten_core::fabric::MESH_LEASE_PORT_ID;
-use molten_core::fabric::MESH_LEASE_REQUEST_SCHEMA_REF;
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::model::PackedValue;
-
-use crate::zero_trust::attestation::HardwareAttestationRootKind;
-use crate::zero_trust::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use crate::zero_trust::attestation::VerifiedHardwareAttestationWitness;
-
 /// Canonical schema tag for Continuity lease denial Preserves receipts.
 pub const MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF: &str = "onix.mesh.lease.denial-receipt.v1";
 /// Hard upper bound on `onix.mesh.lease.v1` Continuity UCAN lease TTL in seconds (`<= 15m`).
-pub const MAX_CONTINUITY_LEASE_TTL_SECS: u64 = MAX_EPHEMERAL_LEASE_TTL_SECS;
+pub const MAX_CONTINUITY_LEASE_TTL_SECS: u64 = crate::zero_trust::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS;
 /// Maximum number of target ports, operation classes, caveats, or delegation chain links.
 pub const MAX_LEASE_LIST_ITEMS: usize = 32;
 /// Maximum byte length of a Continuity namespace scope string.
@@ -55,34 +38,34 @@ pub const KNOWN_CONTINUITY_CAVEATS: [&str; 6] = [
 /// Parent Continuity delegation bounding every child lease minted or attenuated from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParentContinuityDelegation {
-    pub delegation_ref: String,
-    pub issuer_ref: String,
-    pub allowed_ports: Vec<String>,
-    pub namespace_prefix: String,
-    pub allowed_operation_classes: Vec<String>,
+    pub delegation_ref: alloc::string::String,
+    pub issuer_ref: alloc::string::String,
+    pub allowed_ports: alloc::vec::Vec<alloc::string::String>,
+    pub namespace_prefix: alloc::string::String,
+    pub allowed_operation_classes: alloc::vec::Vec<alloc::string::String>,
     pub max_bytes: u64,
     pub max_items: u64,
     pub expires_at_secs: u64,
-    pub revocation_chain_refs: Vec<String>,
-    pub required_caveats: Vec<String>,
+    pub revocation_chain_refs: alloc::vec::Vec<alloc::string::String>,
+    pub required_caveats: alloc::vec::Vec<alloc::string::String>,
 }
 
 /// `onix.mesh.lease.v1` request assertion specifying exact target ports, dataspace namespace,
 /// operation classes, resource bounds, caveats, revocation ref, and finite expiry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeaseRequestAssertion {
-    pub schema: String,
-    pub lease_port_id: String,
-    pub parent_delegation_ref: String,
-    pub holder_ref: String,
-    pub revocation_ref: String,
-    pub target_ports: Vec<String>,
-    pub namespace_scope: String,
-    pub operation_classes: Vec<String>,
+    pub schema: alloc::string::String,
+    pub lease_port_id: alloc::string::String,
+    pub parent_delegation_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub revocation_ref: alloc::string::String,
+    pub target_ports: alloc::vec::Vec<alloc::string::String>,
+    pub namespace_scope: alloc::string::String,
+    pub operation_classes: alloc::vec::Vec<alloc::string::String>,
     pub max_bytes: u64,
     pub max_items: u64,
     pub expires_at_secs: u64,
-    pub caveats: Vec<String>,
+    pub caveats: alloc::vec::Vec<alloc::string::String>,
     pub is_ambient_transport_identity_claim: bool,
 }
 
@@ -90,26 +73,59 @@ impl LeaseRequestAssertion {
     /// Computes the canonical `blake3:` digest binding this request assertion and its parent
     /// delegation ref, excluding any private key or biometric payload material.
     #[must_use]
-    pub fn canonical_digest_ref(&self) -> String {
-        let ports = sorted_dedup_strings(&self.target_ports).into_iter().map(|s| build::string(&s)).collect();
-        let ops = sorted_dedup_strings(&self.operation_classes).into_iter().map(|s| build::string(&s)).collect();
-        let caveats = sorted_dedup_strings(&self.caveats).into_iter().map(|s| build::string(&s)).collect();
-        let value = build::record("onix-mesh-lease-request-assertion-v1", vec![
-            build::string(&self.schema),
-            build::record("lease-port-id", vec![build::string(&self.lease_port_id)]),
-            build::record("parent-delegation-ref", vec![build::string(&self.parent_delegation_ref)]),
-            build::record("holder-ref", vec![build::string(&self.holder_ref)]),
-            build::record("revocation-ref", vec![build::string(&self.revocation_ref)]),
-            build::record("target-ports", vec![build::sequence(ports)]),
-            build::record("namespace-scope", vec![build::string(&self.namespace_scope)]),
-            build::record("operation-classes", vec![build::sequence(ops)]),
-            build::record("max-bytes", vec![build::u64_value(self.max_bytes)]),
-            build::record("max-items", vec![build::u64_value(self.max_items)]),
-            build::record("expires-at-secs", vec![build::u64_value(self.expires_at_secs)]),
-            build::record("caveats", vec![build::sequence(caveats)]),
-            build::record("ambient-transport-claim", vec![build::bool_value(self.is_ambient_transport_identity_claim)]),
+    pub fn canonical_digest_ref(&self) -> alloc::string::String {
+        let ports = sorted_dedup_strings(&self.target_ports)
+            .into_iter()
+            .map(|s| molten_preserves_core::build::string(&s))
+            .collect();
+        let ops = sorted_dedup_strings(&self.operation_classes)
+            .into_iter()
+            .map(|s| molten_preserves_core::build::string(&s))
+            .collect();
+        let caveats = sorted_dedup_strings(&self.caveats)
+            .into_iter()
+            .map(|s| molten_preserves_core::build::string(&s))
+            .collect();
+        let value = molten_preserves_core::build::record("onix-mesh-lease-request-assertion-v1", alloc::vec![
+            molten_preserves_core::build::string(&self.schema),
+            molten_preserves_core::build::record("lease-port-id", alloc::vec![molten_preserves_core::build::string(
+                &self.lease_port_id
+            )]),
+            molten_preserves_core::build::record("parent-delegation-ref", alloc::vec![
+                molten_preserves_core::build::string(&self.parent_delegation_ref)
+            ]),
+            molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.holder_ref
+            )]),
+            molten_preserves_core::build::record("revocation-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.revocation_ref
+            )]),
+            molten_preserves_core::build::record("target-ports", alloc::vec![molten_preserves_core::build::sequence(
+                ports
+            )]),
+            molten_preserves_core::build::record("namespace-scope", alloc::vec![molten_preserves_core::build::string(
+                &self.namespace_scope
+            )]),
+            molten_preserves_core::build::record("operation-classes", alloc::vec![
+                molten_preserves_core::build::sequence(ops)
+            ]),
+            molten_preserves_core::build::record("max-bytes", alloc::vec![molten_preserves_core::build::u64_value(
+                self.max_bytes
+            )]),
+            molten_preserves_core::build::record("max-items", alloc::vec![molten_preserves_core::build::u64_value(
+                self.max_items
+            )]),
+            molten_preserves_core::build::record("expires-at-secs", alloc::vec![
+                molten_preserves_core::build::u64_value(self.expires_at_secs)
+            ]),
+            molten_preserves_core::build::record("caveats", alloc::vec![molten_preserves_core::build::sequence(
+                caveats
+            )]),
+            molten_preserves_core::build::record("ambient-transport-claim", alloc::vec![
+                molten_preserves_core::build::bool_value(self.is_ambient_transport_identity_claim)
+            ]),
         ]);
-        build::canonical_hash(&value)
+        molten_preserves_core::build::canonical_hash(&value)
     }
 }
 
@@ -132,17 +148,17 @@ pub enum ContinuityLeaseDenialKind {
         requested_expires: u64,
         parent_expires: u64,
     },
-    UnsupportedContinuityPort(String),
-    PortScopeEscalation(String),
+    UnsupportedContinuityPort(alloc::string::String),
+    PortScopeEscalation(alloc::string::String),
     InvalidNamespaceScope,
     NamespaceScopeEscalation,
-    UnsupportedOperationClass(String),
-    OperationClassEscalation(String),
+    UnsupportedOperationClass(alloc::string::String),
+    OperationClassEscalation(alloc::string::String),
     ResourceBoundEscalation(&'static str),
     CollectionBoundExceeded(&'static str),
-    UnknownCaveat(String),
-    CaveatDroppedEscalation(String),
-    LeaseOrDelegationRevoked(String),
+    UnknownCaveat(alloc::string::String),
+    CaveatDroppedEscalation(alloc::string::String),
+    LeaseOrDelegationRevoked(alloc::string::String),
     MissingHardwareAttestationWitness,
     AttestationDigestMismatch,
     AttestationStaleOrFuture,
@@ -185,51 +201,51 @@ impl ContinuityLeaseDenialKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityLeaseDenial {
     pub kind: ContinuityLeaseDenialKind,
-    pub schema: String,
-    pub decision: String,
-    pub request_digest_ref: String,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub schema: alloc::string::String,
+    pub decision: alloc::string::String,
+    pub request_digest_ref: alloc::string::String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Attenuated UCAN Continuity lease delegation carrying explicit expiry, scope, bounds, caveats,
 /// and revocation chain (zero private key or raw biometric material).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttenuatedContinuityLeaseDelegation {
-    pub lease_ref: String,
-    pub parent_delegation_ref: String,
-    pub issuer_ref: String,
-    pub holder_ref: String,
-    pub target_ports: Vec<String>,
-    pub namespace_scope: String,
-    pub operation_classes: Vec<String>,
+    pub lease_ref: alloc::string::String,
+    pub parent_delegation_ref: alloc::string::String,
+    pub issuer_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub target_ports: alloc::vec::Vec<alloc::string::String>,
+    pub namespace_scope: alloc::string::String,
+    pub operation_classes: alloc::vec::Vec<alloc::string::String>,
     pub max_bytes: u64,
     pub max_items: u64,
     pub issued_at_secs: u64,
     pub expires_at_secs: u64,
-    pub caveats: Vec<String>,
-    pub revocation_ref: String,
-    pub revocation_chain_refs: Vec<String>,
-    pub attestation_root: HardwareAttestationRootKind,
-    pub attestation_digest_ref: String,
+    pub caveats: alloc::vec::Vec<alloc::string::String>,
+    pub revocation_ref: alloc::string::String,
+    pub revocation_chain_refs: alloc::vec::Vec<alloc::string::String>,
+    pub attestation_root: crate::zero_trust::attestation::HardwareAttestationRootKind,
+    pub attestation_digest_ref: alloc::string::String,
 }
 
 /// Canonical Preserves admission receipt emitted on successful `onix.mesh.lease.v1` minting or
 /// attenuation, strictly excluding private key and biometric bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuityLeaseReceipt {
-    pub schema: String,
-    pub decision: String,
-    pub lease_ref: String,
-    pub request_digest_ref: String,
-    pub parent_delegation_ref: String,
-    pub holder_ref: String,
-    pub revocation_ref: String,
+    pub schema: alloc::string::String,
+    pub decision: alloc::string::String,
+    pub lease_ref: alloc::string::String,
+    pub request_digest_ref: alloc::string::String,
+    pub parent_delegation_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub revocation_ref: alloc::string::String,
     pub expires_at_secs: u64,
-    pub attestation_root: HardwareAttestationRootKind,
-    pub attestation_digest_ref: String,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub attestation_root: crate::zero_trust::attestation::HardwareAttestationRootKind,
+    pub attestation_digest_ref: alloc::string::String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Admitted Continuity UCAN lease paired with its canonical Preserves admission receipt.
@@ -246,28 +262,28 @@ pub struct AdmittedContinuityLease {
 pub fn admit_biometric_continuity_lease(
     parent: &ParentContinuityDelegation,
     request: &LeaseRequestAssertion,
-    attestation: Option<&VerifiedHardwareAttestationWitness>,
-    active_revocations: &[String],
+    attestation: Option<&crate::zero_trust::attestation::VerifiedHardwareAttestationWitness>,
+    active_revocations: &[alloc::string::String],
     now_secs: u64,
-) -> core::result::Result<AdmittedContinuityLease, Box<ContinuityLeaseDenial>> {
+) -> core::result::Result<AdmittedContinuityLease, alloc::boxed::Box<ContinuityLeaseDenial>> {
     let request_digest_ref = request.canonical_digest_ref();
     if let Err(kind) = validate_request_and_parent(parent, request, active_revocations, now_secs) {
-        return Err(Box::new(build_denial_receipt(kind, &request_digest_ref)));
+        return Err(alloc::boxed::Box::new(build_denial_receipt(kind, &request_digest_ref)));
     }
     let Some(witness) = attestation else {
-        return Err(Box::new(build_denial_receipt(
+        return Err(alloc::boxed::Box::new(build_denial_receipt(
             ContinuityLeaseDenialKind::MissingHardwareAttestationWitness,
             &request_digest_ref,
         )));
     };
     if !witness.matches_request_digest(&request_digest_ref) {
-        return Err(Box::new(build_denial_receipt(
+        return Err(alloc::boxed::Box::new(build_denial_receipt(
             ContinuityLeaseDenialKind::AttestationDigestMismatch,
             &request_digest_ref,
         )));
     }
     if !witness.is_fresh_at(now_secs) {
-        return Err(Box::new(build_denial_receipt(
+        return Err(alloc::boxed::Box::new(build_denial_receipt(
             ContinuityLeaseDenialKind::AttestationStaleOrFuture,
             &request_digest_ref,
         )));
@@ -282,10 +298,10 @@ pub fn admit_biometric_continuity_lease(
 pub fn attenuate_continuity_lease(
     parent_lease: &AttenuatedContinuityLeaseDelegation,
     child_request: &LeaseRequestAssertion,
-    attestation: Option<&VerifiedHardwareAttestationWitness>,
-    active_revocations: &[String],
+    attestation: Option<&crate::zero_trust::attestation::VerifiedHardwareAttestationWitness>,
+    active_revocations: &[alloc::string::String],
     now_secs: u64,
-) -> core::result::Result<AdmittedContinuityLease, Box<ContinuityLeaseDenial>> {
+) -> core::result::Result<AdmittedContinuityLease, alloc::boxed::Box<ContinuityLeaseDenial>> {
     let parent = ParentContinuityDelegation {
         delegation_ref: parent_lease.lease_ref.clone(),
         issuer_ref: parent_lease.holder_ref.clone(),
@@ -307,11 +323,14 @@ pub fn attenuate_continuity_lease(
 // r[impl molten.authority.midstream_observe_revocation]
 pub fn verify_presented_continuity_lease(
     lease: &AttenuatedContinuityLeaseDelegation,
-    active_revocations: &[String],
+    active_revocations: &[alloc::string::String],
     now_secs: u64,
-) -> core::result::Result<(), Box<ContinuityLeaseDenial>> {
+) -> core::result::Result<(), alloc::boxed::Box<ContinuityLeaseDenial>> {
     if now_secs >= lease.expires_at_secs {
-        return Err(Box::new(build_denial_receipt(ContinuityLeaseDenialKind::ExpiredOrZeroTtl, &lease.lease_ref)));
+        return Err(alloc::boxed::Box::new(build_denial_receipt(
+            ContinuityLeaseDenialKind::ExpiredOrZeroTtl,
+            &lease.lease_ref,
+        )));
     }
     for candidate in core::iter::once(&lease.lease_ref)
         .chain(core::iter::once(&lease.revocation_ref))
@@ -321,7 +340,7 @@ pub fn verify_presented_continuity_lease(
         .chain(lease.revocation_chain_refs.iter())
     {
         if active_revocations.contains(candidate) {
-            return Err(Box::new(build_denial_receipt(
+            return Err(alloc::boxed::Box::new(build_denial_receipt(
                 ContinuityLeaseDenialKind::LeaseOrDelegationRevoked(candidate.clone()),
                 &lease.lease_ref,
             )));
@@ -333,13 +352,13 @@ pub fn verify_presented_continuity_lease(
 fn validate_request_and_parent(
     parent: &ParentContinuityDelegation,
     request: &LeaseRequestAssertion,
-    active_revocations: &[String],
+    active_revocations: &[alloc::string::String],
     now_secs: u64,
 ) -> core::result::Result<(), ContinuityLeaseDenialKind> {
-    if request.schema != MESH_LEASE_REQUEST_SCHEMA_REF {
+    if request.schema != molten_core::fabric::MESH_LEASE_REQUEST_SCHEMA_REF {
         return Err(ContinuityLeaseDenialKind::InvalidRequestSchema);
     }
-    if request.lease_port_id != MESH_LEASE_PORT_ID {
+    if request.lease_port_id != molten_core::fabric::MESH_LEASE_PORT_ID {
         return Err(ContinuityLeaseDenialKind::InvalidLeasePortId);
     }
     if request.is_ambient_transport_identity_claim {
@@ -355,21 +374,21 @@ fn validate_request_and_parent(
 fn validate_refs_and_revocations(
     parent: &ParentContinuityDelegation,
     request: &LeaseRequestAssertion,
-    active_revocations: &[String],
+    active_revocations: &[alloc::string::String],
 ) -> core::result::Result<(), ContinuityLeaseDenialKind> {
-    if validate_ref(&request.revocation_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.revocation_ref).is_err() {
         return Err(ContinuityLeaseDenialKind::MissingOrInvalidRevocationRef);
     }
-    if validate_ref(&request.holder_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.holder_ref).is_err() {
         return Err(ContinuityLeaseDenialKind::InvalidContentRef("holder_ref"));
     }
-    if validate_ref(&request.parent_delegation_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.parent_delegation_ref).is_err() {
         return Err(ContinuityLeaseDenialKind::InvalidContentRef("parent_delegation_ref"));
     }
-    if validate_ref(&parent.delegation_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&parent.delegation_ref).is_err() {
         return Err(ContinuityLeaseDenialKind::InvalidContentRef("parent.delegation_ref"));
     }
-    if validate_ref(&parent.issuer_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&parent.issuer_ref).is_err() {
         return Err(ContinuityLeaseDenialKind::InvalidContentRef("parent.issuer_ref"));
     }
     if request.parent_delegation_ref != parent.delegation_ref {
@@ -379,7 +398,7 @@ fn validate_refs_and_revocations(
         return Err(ContinuityLeaseDenialKind::CollectionBoundExceeded("revocation_chain_refs"));
     }
     for r in &parent.revocation_chain_refs {
-        if validate_ref(r).is_err() {
+        if molten_preserves_core::identity::validate_ref(r).is_err() {
             return Err(ContinuityLeaseDenialKind::InvalidContentRef("parent.revocation_chain_refs"));
         }
     }
@@ -431,7 +450,7 @@ fn validate_ports_namespace_and_ops(
         return Err(ContinuityLeaseDenialKind::CollectionBoundExceeded("target_ports"));
     }
     for port in &request.target_ports {
-        if !CONTINUITY_WORKSPACE_PORT_IDS.contains(&port.as_str()) {
+        if !molten_core::fabric::CONTINUITY_WORKSPACE_PORT_IDS.contains(&port.as_str()) {
             return Err(ContinuityLeaseDenialKind::UnsupportedContinuityPort(port.clone()));
         }
         if !parent.allowed_ports.contains(port) {
@@ -489,7 +508,7 @@ fn validate_bounds_and_caveats(
 fn build_admitted_lease(
     parent: &ParentContinuityDelegation,
     request: &LeaseRequestAssertion,
-    witness: &VerifiedHardwareAttestationWitness,
+    witness: &crate::zero_trust::attestation::VerifiedHardwareAttestationWitness,
     request_digest_ref: &str,
     now_secs: u64,
 ) -> AdmittedContinuityLease {
@@ -501,39 +520,81 @@ fn build_admitted_lease(
     revocation_chain_refs.sort();
     revocation_chain_refs.dedup();
 
-    let lease_val = build::record("onix-mesh-lease-delegation-v1", vec![
-        build::record("parent-delegation-ref", vec![build::string(&parent.delegation_ref)]),
-        build::record("issuer-ref", vec![build::string(&parent.issuer_ref)]),
-        build::record("holder-ref", vec![build::string(&request.holder_ref)]),
-        build::record("target-ports", vec![build::sequence(target_ports.iter().map(build::string).collect())]),
-        build::record("namespace-scope", vec![build::string(&request.namespace_scope)]),
-        build::record("operation-classes", vec![build::sequence(
-            operation_classes.iter().map(build::string).collect(),
+    let lease_val = molten_preserves_core::build::record("onix-mesh-lease-delegation-v1", alloc::vec![
+        molten_preserves_core::build::record("parent-delegation-ref", alloc::vec![
+            molten_preserves_core::build::string(&parent.delegation_ref)
+        ]),
+        molten_preserves_core::build::record("issuer-ref", alloc::vec![molten_preserves_core::build::string(
+            &parent.issuer_ref
         )]),
-        build::record("max-bytes", vec![build::u64_value(request.max_bytes)]),
-        build::record("max-items", vec![build::u64_value(request.max_items)]),
-        build::record("issued-at-secs", vec![build::u64_value(now_secs)]),
-        build::record("expires-at-secs", vec![build::u64_value(request.expires_at_secs)]),
-        build::record("caveats", vec![build::sequence(caveats.iter().map(build::string).collect())]),
-        build::record("revocation-ref", vec![build::string(&request.revocation_ref)]),
-        build::record("attestation-root", vec![build::string(witness.root_kind().as_str())]),
-        build::record("attestation-digest-ref", vec![build::string(witness.attestation_digest_ref())]),
+        molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.holder_ref
+        )]),
+        molten_preserves_core::build::record("target-ports", alloc::vec![molten_preserves_core::build::sequence(
+            target_ports.iter().map(molten_preserves_core::build::string).collect()
+        )]),
+        molten_preserves_core::build::record("namespace-scope", alloc::vec![molten_preserves_core::build::string(
+            &request.namespace_scope
+        )]),
+        molten_preserves_core::build::record("operation-classes", alloc::vec![molten_preserves_core::build::sequence(
+            operation_classes.iter().map(molten_preserves_core::build::string).collect(),
+        )]),
+        molten_preserves_core::build::record("max-bytes", alloc::vec![molten_preserves_core::build::u64_value(
+            request.max_bytes
+        )]),
+        molten_preserves_core::build::record("max-items", alloc::vec![molten_preserves_core::build::u64_value(
+            request.max_items
+        )]),
+        molten_preserves_core::build::record("issued-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            now_secs
+        )]),
+        molten_preserves_core::build::record("expires-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            request.expires_at_secs
+        )]),
+        molten_preserves_core::build::record("caveats", alloc::vec![molten_preserves_core::build::sequence(
+            caveats.iter().map(molten_preserves_core::build::string).collect()
+        )]),
+        molten_preserves_core::build::record("revocation-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.revocation_ref
+        )]),
+        molten_preserves_core::build::record("attestation-root", alloc::vec![molten_preserves_core::build::string(
+            witness.root_kind().as_str()
+        )]),
+        molten_preserves_core::build::record("attestation-digest-ref", alloc::vec![
+            molten_preserves_core::build::string(witness.attestation_digest_ref())
+        ]),
     ]);
-    let lease_ref = build::canonical_hash(&lease_val);
+    let lease_ref = molten_preserves_core::build::canonical_hash(&lease_val);
 
-    let receipt_val = build::record("onix-mesh-lease-grant-receipt-v1", vec![
-        build::string(MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF),
-        build::record("decision", vec![build::string("pass")]),
-        build::record("lease-ref", vec![build::string(&lease_ref)]),
-        build::record("request-digest-ref", vec![build::string(request_digest_ref)]),
-        build::record("parent-delegation-ref", vec![build::string(&parent.delegation_ref)]),
-        build::record("holder-ref", vec![build::string(&request.holder_ref)]),
-        build::record("revocation-ref", vec![build::string(&request.revocation_ref)]),
-        build::record("expires-at-secs", vec![build::u64_value(request.expires_at_secs)]),
-        build::record("attestation-root", vec![build::string(witness.root_kind().as_str())]),
-        build::record("attestation-digest-ref", vec![build::string(witness.attestation_digest_ref())]),
+    let receipt_val = molten_preserves_core::build::record("onix-mesh-lease-grant-receipt-v1", alloc::vec![
+        molten_preserves_core::build::string(molten_core::fabric::MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF),
+        molten_preserves_core::build::record("decision", alloc::vec![molten_preserves_core::build::string("pass")]),
+        molten_preserves_core::build::record("lease-ref", alloc::vec![molten_preserves_core::build::string(
+            &lease_ref
+        )]),
+        molten_preserves_core::build::record("request-digest-ref", alloc::vec![molten_preserves_core::build::string(
+            request_digest_ref
+        )]),
+        molten_preserves_core::build::record("parent-delegation-ref", alloc::vec![
+            molten_preserves_core::build::string(&parent.delegation_ref)
+        ]),
+        molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.holder_ref
+        )]),
+        molten_preserves_core::build::record("revocation-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.revocation_ref
+        )]),
+        molten_preserves_core::build::record("expires-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            request.expires_at_secs
+        )]),
+        molten_preserves_core::build::record("attestation-root", alloc::vec![molten_preserves_core::build::string(
+            witness.root_kind().as_str()
+        )]),
+        molten_preserves_core::build::record("attestation-digest-ref", alloc::vec![
+            molten_preserves_core::build::string(witness.attestation_digest_ref())
+        ]),
     ]);
-    let receipt_ref = build::canonical_hash(&receipt_val);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&receipt_val);
 
     let delegation = AttenuatedContinuityLeaseDelegation {
         lease_ref: lease_ref.clone(),
@@ -551,19 +612,19 @@ fn build_admitted_lease(
         revocation_ref: request.revocation_ref.clone(),
         revocation_chain_refs,
         attestation_root: witness.root_kind(),
-        attestation_digest_ref: String::from(witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(witness.attestation_digest_ref()),
     };
     let receipt = ContinuityLeaseReceipt {
-        schema: String::from(MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF),
-        decision: String::from("pass"),
+        schema: alloc::string::String::from(molten_core::fabric::MESH_LEASE_GRANT_RECEIPT_SCHEMA_REF),
+        decision: alloc::string::String::from("pass"),
         lease_ref,
-        request_digest_ref: String::from(request_digest_ref),
+        request_digest_ref: alloc::string::String::from(request_digest_ref),
         parent_delegation_ref: parent.delegation_ref.clone(),
         holder_ref: request.holder_ref.clone(),
         revocation_ref: request.revocation_ref.clone(),
         expires_at_secs: request.expires_at_secs,
         attestation_root: witness.root_kind(),
-        attestation_digest_ref: String::from(witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(witness.attestation_digest_ref()),
         value: receipt_val,
         receipt_ref,
     };
@@ -571,18 +632,22 @@ fn build_admitted_lease(
 }
 
 fn build_denial_receipt(kind: ContinuityLeaseDenialKind, request_digest_ref: &str) -> ContinuityLeaseDenial {
-    let value = build::record("onix-mesh-lease-denial-receipt-v1", vec![
-        build::string(MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF),
-        build::record("decision", vec![build::string("deny")]),
-        build::record("reason-code", vec![build::string(kind.code())]),
-        build::record("request-digest-ref", vec![build::string(request_digest_ref)]),
+    let value = molten_preserves_core::build::record("onix-mesh-lease-denial-receipt-v1", alloc::vec![
+        molten_preserves_core::build::string(MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF),
+        molten_preserves_core::build::record("decision", alloc::vec![molten_preserves_core::build::string("deny")]),
+        molten_preserves_core::build::record("reason-code", alloc::vec![molten_preserves_core::build::string(
+            kind.code()
+        )]),
+        molten_preserves_core::build::record("request-digest-ref", alloc::vec![molten_preserves_core::build::string(
+            request_digest_ref
+        )]),
     ]);
-    let receipt_ref = build::canonical_hash(&value);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
     ContinuityLeaseDenial {
         kind,
-        schema: String::from(MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF),
-        decision: String::from("deny"),
-        request_digest_ref: String::from(request_digest_ref),
+        schema: alloc::string::String::from(MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF),
+        decision: alloc::string::String::from("deny"),
+        request_digest_ref: alloc::string::String::from(request_digest_ref),
         value,
         receipt_ref,
     }
@@ -610,7 +675,7 @@ fn namespace_is_attenuated(child: &str, parent_prefix: &str) -> bool {
     rest.starts_with('.') && rest.len() > 1
 }
 
-fn sorted_dedup_strings(values: &[String]) -> Vec<String> {
+fn sorted_dedup_strings(values: &[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String> {
     let mut out = values.to_vec();
     out.sort();
     out.dedup();

@@ -1,7 +1,5 @@
 //! Typed errors returned by Rising-Tide validation, signing, verification, and scheduling.
 
-use super::ScheduleSkipReason;
-
 /// Typed errors returned by Rising-Tide validation, signing, verification, and scheduling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RisingTideError {
@@ -26,7 +24,7 @@ pub enum RisingTideError {
     InvalidSchedule(alloc::string::String),
     ScheduleNotEligible {
         schedule_id: alloc::string::String,
-        reason: ScheduleSkipReason,
+        reason: super::ScheduleSkipReason,
     },
     ScheduleNotDue {
         schedule_id: alloc::string::String,

@@ -1,7 +1,9 @@
 //! Fail-closed Rising-Tide world promotion gate.
 
+#[path = "promotion/slots.rs"]
+mod bins;
+#[path = "promotion/gate.rs"]
 mod gate;
-mod slots;
 
 pub use gate::PromotionDecision;
 pub use gate::PromotionEvalInput;

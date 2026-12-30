@@ -4,9 +4,6 @@
 //! (`molten/mesh-pool/2`) wire ceilings, host opt-in policy, and active-generation fail-closed
 //! port router while keeping `molten-core` strictly free of UI, Wayland, or desktop semantics.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -76,7 +73,7 @@ pub struct ContinuityPortWireSpec {
 /// Continuity ports and deny unsolicited inbound frames before dispatch.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContinuityHostPolicy {
-    enabled_ports: BTreeSet<&'static str>,
+    enabled_ports: alloc::collections::BTreeSet<&'static str>,
 }
 
 /// Active service-generation binding for one admitted Continuity fabric port.
@@ -122,8 +119,8 @@ pub enum ContinuityPortIssue {
 /// fences.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContinuityPortRouter {
-    active_bindings: BTreeMap<&'static str, ContinuityActiveBinding>,
-    fenced_generations: BTreeMap<&'static str, u64>,
+    active_bindings: alloc::collections::BTreeMap<&'static str, ContinuityActiveBinding>,
+    fenced_generations: alloc::collections::BTreeMap<&'static str, u64>,
 }
 
 /// Returns the canonical wire specification for one of the four `onix.mesh.*` fabric ports.

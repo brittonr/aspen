@@ -1,20 +1,14 @@
 //! Cell state aggregation and staleness classification for the fleet capability matrix.
 
-use super::MatrixCell;
-use super::MatrixCellState;
-use super::MatrixColumn;
-use crate::rising_tide::RisingTideReceipt;
-use crate::rising_tide::RisingTideStatus;
-
 pub(super) fn build_provenance_cell(
-    entries: &[(&str, &RisingTideReceipt)],
+    entries: &[(&str, &crate::rising_tide::RisingTideReceipt)],
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
-) -> MatrixCell {
+) -> super::MatrixCell {
     if entries.is_empty() {
-        return MatrixCell {
-            state: MatrixCellState::NotRecorded,
+        return super::MatrixCell {
+            state: super::MatrixCellState::NotRecorded,
             receipt_blake3_refs: alloc::vec::Vec::new(),
             hosts: alloc::vec::Vec::new(),
             non_claims: alloc::vec::Vec::new(),
@@ -40,9 +34,9 @@ pub(super) fn build_provenance_cell(
             continue;
         }
         match receipt.status {
-            RisingTideStatus::Verified => fresh_verified.push((id, receipt)),
-            RisingTideStatus::NotApplicable => fresh_na.push((id, receipt)),
-            RisingTideStatus::Failed => {
+            crate::rising_tide::RisingTideStatus::Verified => fresh_verified.push((id, receipt)),
+            crate::rising_tide::RisingTideStatus::NotApplicable => fresh_na.push((id, receipt)),
+            crate::rising_tide::RisingTideStatus::Failed => {
                 stale_entries.push((id, receipt));
                 if stale_reasons.len() < max_reasons {
                     stale_reasons.push(alloc::format!("host `{}` recorded status=failed", receipt.host));
@@ -52,35 +46,37 @@ pub(super) fn build_provenance_cell(
     }
 
     if !fresh_verified.is_empty() && stale_entries.is_empty() {
-        return summarize_entries(MatrixCellState::Verified, &fresh_verified, alloc::vec::Vec::new());
+        return summarize_entries(super::MatrixCellState::Verified, &fresh_verified, alloc::vec::Vec::new());
     }
     if !fresh_verified.is_empty() {
         // Fresh verified receipt exists on at least one host, while another host is stale/failed.
         // Fail closed on mixed freshness by surfacing stale reasons and marking Stale.
         let mut combined = fresh_verified;
         combined.extend(stale_entries);
-        return summarize_entries(MatrixCellState::Stale, &combined, stale_reasons);
+        return summarize_entries(super::MatrixCellState::Stale, &combined, stale_reasons);
     }
     if !fresh_na.is_empty() && stale_entries.is_empty() {
-        return summarize_entries(MatrixCellState::NotApplicable, &fresh_na, alloc::vec::Vec::new());
+        return summarize_entries(super::MatrixCellState::NotApplicable, &fresh_na, alloc::vec::Vec::new());
     }
     let mut combined = stale_entries;
     combined.extend(fresh_na);
-    summarize_entries(MatrixCellState::Stale, &combined, stale_reasons)
+    summarize_entries(super::MatrixCellState::Stale, &combined, stale_reasons)
 }
 
-pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<MatrixColumn, MatrixCell>) -> MatrixCell {
+pub(super) fn build_world_promotion_cell(
+    cells: &alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell>,
+) -> super::MatrixCell {
     let live_columns = [
-        MatrixColumn::DeterministicChaosControlVm,
-        MatrixColumn::FreshPhysicalHost,
-        MatrixColumn::CrossHostLive,
+        super::MatrixColumn::DeterministicChaosControlVm,
+        super::MatrixColumn::FreshPhysicalHost,
+        super::MatrixColumn::CrossHostLive,
     ];
     let all_provenance = [
-        MatrixColumn::LoopbackUnit,
-        MatrixColumn::CassetteReplay,
-        MatrixColumn::DeterministicChaosControlVm,
-        MatrixColumn::FreshPhysicalHost,
-        MatrixColumn::CrossHostLive,
+        super::MatrixColumn::LoopbackUnit,
+        super::MatrixColumn::CassetteReplay,
+        super::MatrixColumn::DeterministicChaosControlVm,
+        super::MatrixColumn::FreshPhysicalHost,
+        super::MatrixColumn::CrossHostLive,
     ];
 
     let mut refs = alloc::collections::BTreeSet::new();
@@ -98,19 +94,19 @@ pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<Ma
         let Some(cell) = cells.get(&col) else {
             continue;
         };
-        if cell.state != MatrixCellState::NotRecorded {
+        if cell.state != super::MatrixCellState::NotRecorded {
             has_any_recorded = true;
         }
-        if cell.state == MatrixCellState::Stale {
+        if cell.state == super::MatrixCellState::Stale {
             has_any_stale = true;
             for reason in &cell.stale_reasons {
                 stale_reasons.insert(reason.clone());
             }
         }
         if live_columns.contains(&col) {
-            if cell.state == MatrixCellState::Verified {
+            if cell.state == super::MatrixCellState::Verified {
                 has_live_verified = true;
-            } else if cell.state == MatrixCellState::NotApplicable {
+            } else if cell.state == super::MatrixCellState::NotApplicable {
                 has_live_not_applicable = true;
             }
             for receipt_ref in &cell.receipt_blake3_refs {
@@ -122,7 +118,7 @@ pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<Ma
             for non_claim in &cell.non_claims {
                 non_claims.insert(non_claim.clone());
             }
-        } else if cell.state == MatrixCellState::Verified {
+        } else if cell.state == super::MatrixCellState::Verified {
             has_unit_or_cassette_verified = true;
         }
     }
@@ -134,20 +130,20 @@ pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<Ma
         has_live_not_applicable,
         has_unit_or_cassette_verified,
     ) {
-        (false, _, _, _, _) => MatrixCellState::NotRecorded,
-        (true, true, _, _, _) => MatrixCellState::Stale,
-        (true, false, true, _, _) => MatrixCellState::Verified,
-        (true, false, false, true, false) => MatrixCellState::NotApplicable,
+        (false, _, _, _, _) => super::MatrixCellState::NotRecorded,
+        (true, true, _, _, _) => super::MatrixCellState::Stale,
+        (true, false, true, _, _) => super::MatrixCellState::Verified,
+        (true, false, false, true, false) => super::MatrixCellState::NotApplicable,
         (true, false, false, _, true) => {
             non_claims.insert(alloc::string::String::from(
                 "unit/cassette provenance cannot substitute for VM/physical/cross-host promotion",
             ));
-            MatrixCellState::NotRecorded
+            super::MatrixCellState::NotRecorded
         }
-        (true, false, false, false, false) => MatrixCellState::NotRecorded,
+        (true, false, false, false, false) => super::MatrixCellState::NotRecorded,
     };
 
-    MatrixCell {
+    super::MatrixCell {
         state,
         receipt_blake3_refs: refs.into_iter().collect(),
         hosts: hosts.into_iter().collect(),
@@ -157,10 +153,10 @@ pub(super) fn build_world_promotion_cell(cells: &alloc::collections::BTreeMap<Ma
 }
 
 fn summarize_entries(
-    state: MatrixCellState,
-    entries: &[(&str, &RisingTideReceipt)],
+    state: super::MatrixCellState,
+    entries: &[(&str, &crate::rising_tide::RisingTideReceipt)],
     stale_reasons: alloc::vec::Vec<alloc::string::String>,
-) -> MatrixCell {
+) -> super::MatrixCell {
     let mut refs = alloc::collections::BTreeSet::new();
     let mut hosts = alloc::collections::BTreeSet::new();
     let mut non_claims = alloc::collections::BTreeSet::new();
@@ -177,7 +173,7 @@ fn summarize_entries(
         dedup_stale.insert(reason);
     }
 
-    MatrixCell {
+    super::MatrixCell {
         state,
         receipt_blake3_refs: refs.into_iter().collect(),
         hosts: hosts.into_iter().collect(),
@@ -187,7 +183,7 @@ fn summarize_entries(
 }
 
 fn receipt_staleness_reasons(
-    receipt: &RisingTideReceipt,
+    receipt: &crate::rising_tide::RisingTideReceipt,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,

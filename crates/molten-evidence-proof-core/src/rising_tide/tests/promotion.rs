@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures() {
+fn gate_enforces_staleness_substitution_not_applicable_and_signatures() {
     let key = test_signing_key(11);
     let generation = test_gen_hex("candidate-gen");
     let wrong_gen = test_gen_hex("old-gen");
@@ -217,7 +217,7 @@ fn promotion_gate_enforces_staleness_substitution_not_applicable_and_signatures(
 }
 
 #[test]
-fn promotion_gate_newer_failed_receipt_supersedes_older_verified_receipt() {
+fn gate_newer_failed_receipt_supersedes_older_verified_receipt() {
     let key = test_signing_key(61);
     let generation = test_gen_hex("supersede-gen");
     let mut expected_revs = alloc::collections::BTreeMap::new();

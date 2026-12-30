@@ -1,19 +1,8 @@
 //! Positive & planted-negative unit tests for Continuity `t8` biometric/hardware-key UCAN lease
 //! admission and strict non-escalating attenuation (`onix.mesh.lease.v1`).
 
-use molten_core::fabric::MESH_DROP_PORT_ID;
-use molten_core::fabric::MESH_LEASE_PORT_ID;
-use molten_core::fabric::MESH_LEASE_REQUEST_SCHEMA_REF;
-use molten_core::fabric::MESH_LENS_PORT_ID;
-
 use crate::continuity_lease::*;
-use crate::zero_trust::attestation::HardwareAttestationError;
-use crate::zero_trust::attestation::HardwareAttestationRootKind;
 use crate::zero_trust::attestation::HardwareAttestationVerifierPort;
-use crate::zero_trust::attestation::UntrustedHardwareAttestationEvidence;
-use crate::zero_trust::attestation::UnwiredHardwareAttestationVerifier;
-use crate::zero_trust::attestation::VerifiedHardwareAttestationWitness;
-use crate::zero_trust::attestation::verify_hardware_attestation_evidence;
 
 fn b3(ch: char) -> String {
     format!("blake3:{}", core::iter::repeat_n(ch, 64).collect::<String>())
@@ -30,16 +19,21 @@ impl TestBiometricOracle {
         out
     }
 
-    fn attest(&self, request: &LeaseRequestAssertion, now_secs: u64) -> VerifiedHardwareAttestationWitness {
+    fn attest(
+        &self,
+        request: &LeaseRequestAssertion,
+        now_secs: u64,
+    ) -> crate::zero_trust::attestation::VerifiedHardwareAttestationWitness {
         let digest = request.canonical_digest_ref();
-        let ev = UntrustedHardwareAttestationEvidence {
-            root_kind: HardwareAttestationRootKind::IphoneSecureEnclaveFaceId,
+        let ev = crate::zero_trust::attestation::UntrustedHardwareAttestationEvidence {
+            root_kind: crate::zero_trust::attestation::HardwareAttestationRootKind::IphoneSecureEnclaveFaceId,
             cohort_ref: "personal-mesh".to_string(),
             request_digest_ref: digest.clone(),
             attestation_payload_bytes: self.sign_request(&digest),
             attested_at_secs: now_secs - 2,
         };
-        verify_hardware_attestation_evidence(self, &ev, &digest, now_secs).expect("valid biometric attestation")
+        crate::zero_trust::attestation::verify_hardware_attestation_evidence(self, &ev, &digest, now_secs)
+            .expect("valid biometric attestation")
     }
 }
 
@@ -50,13 +44,13 @@ impl HardwareAttestationVerifierPort for TestBiometricOracle {
 
     fn verify_hardware_attestation(
         &self,
-        evidence: &UntrustedHardwareAttestationEvidence,
+        evidence: &crate::zero_trust::attestation::UntrustedHardwareAttestationEvidence,
         expected_request_digest_ref: &str,
-    ) -> Result<(), HardwareAttestationError> {
+    ) -> Result<(), crate::zero_trust::attestation::HardwareAttestationError> {
         if evidence.attestation_payload_bytes == self.sign_request(expected_request_digest_ref) {
             Ok(())
         } else {
-            Err(HardwareAttestationError::CryptographicVerificationFailed(
+            Err(crate::zero_trust::attestation::HardwareAttestationError::CryptographicVerificationFailed(
                 "biometric assertion mismatch".to_string(),
             ))
         }
@@ -67,7 +61,10 @@ fn sample_parent(now_secs: u64) -> ParentContinuityDelegation {
     ParentContinuityDelegation {
         delegation_ref: b3('1'),
         issuer_ref: b3('2'),
-        allowed_ports: vec![MESH_DROP_PORT_ID.to_string(), MESH_LENS_PORT_ID.to_string()],
+        allowed_ports: vec![
+            molten_core::fabric::MESH_DROP_PORT_ID.to_string(),
+            molten_core::fabric::MESH_LENS_PORT_ID.to_string(),
+        ],
         namespace_prefix: "continuity.personal.alice".to_string(),
         allowed_operation_classes: vec!["read".to_string(), "transfer".to_string(), "query".to_string()],
         max_bytes: 16_777_216,
@@ -80,12 +77,12 @@ fn sample_parent(now_secs: u64) -> ParentContinuityDelegation {
 
 fn sample_request(now_secs: u64) -> LeaseRequestAssertion {
     LeaseRequestAssertion {
-        schema: MESH_LEASE_REQUEST_SCHEMA_REF.to_string(),
-        lease_port_id: MESH_LEASE_PORT_ID.to_string(),
+        schema: molten_core::fabric::MESH_LEASE_REQUEST_SCHEMA_REF.to_string(),
+        lease_port_id: molten_core::fabric::MESH_LEASE_PORT_ID.to_string(),
         parent_delegation_ref: b3('1'),
         holder_ref: b3('4'),
         revocation_ref: b3('5'),
-        target_ports: vec![MESH_DROP_PORT_ID.to_string()],
+        target_ports: vec![molten_core::fabric::MESH_DROP_PORT_ID.to_string()],
         namespace_scope: "continuity.personal.alice.drop".to_string(),
         operation_classes: vec!["transfer".to_string()],
         max_bytes: 4_194_304,
@@ -102,7 +99,7 @@ fn sample_request(now_secs: u64) -> LeaseRequestAssertion {
 // r[verify molten.authority.biometric_ucan_lease_binding]
 // r[verify molten.authority.midstream_observe_revocation]
 #[test]
-fn biometric_ucan_lease_admits_attenuates_excludes_biometric_material_and_blocks_revoked_reconnect() {
+fn biometric_ucan_admits_attenuates_excludes_biometric_material_and_blocks_revoked_reconnect() {
     let now_secs = 1_700_000_000;
     let secret_marker = b"RAW-BIOMETRIC-PRIVATE-KEY-SENTINEL-DO-NOT-LEAK";
     let oracle = TestBiometricOracle {
@@ -116,7 +113,7 @@ fn biometric_ucan_lease_admits_attenuates_excludes_biometric_material_and_blocks
     let admitted = admit_biometric_continuity_lease(&parent, &req, Some(&witness), &[], now_secs)
         .expect("valid biometric lease admits");
     assert_eq!(admitted.receipt.decision, "pass");
-    assert_eq!(admitted.delegation.target_ports, vec![MESH_DROP_PORT_ID.to_string()]);
+    assert_eq!(admitted.delegation.target_ports, vec![molten_core::fabric::MESH_DROP_PORT_ID.to_string()]);
     assert_eq!(admitted.delegation.expires_at_secs, now_secs + 600);
     let encoded_receipt = molten_preserves_core::writer::encode_canonical(&admitted.receipt.value);
     assert!(
@@ -126,12 +123,12 @@ fn biometric_ucan_lease_admits_attenuates_excludes_biometric_material_and_blocks
 
     // 2. Strictly narrower child attenuation succeeds.
     let child_req = LeaseRequestAssertion {
-        schema: MESH_LEASE_REQUEST_SCHEMA_REF.to_string(),
-        lease_port_id: MESH_LEASE_PORT_ID.to_string(),
+        schema: molten_core::fabric::MESH_LEASE_REQUEST_SCHEMA_REF.to_string(),
+        lease_port_id: molten_core::fabric::MESH_LEASE_PORT_ID.to_string(),
         parent_delegation_ref: admitted.delegation.lease_ref.clone(),
         holder_ref: b3('6'),
         revocation_ref: b3('7'),
-        target_ports: vec![MESH_DROP_PORT_ID.to_string()],
+        target_ports: vec![molten_core::fabric::MESH_DROP_PORT_ID.to_string()],
         namespace_scope: "continuity.personal.alice.drop.session1".to_string(),
         operation_classes: vec!["transfer".to_string()],
         max_bytes: 1_048_576,
@@ -167,17 +164,23 @@ fn escalating_attenuation_unknown_caveat_over_900s_ttl_or_missing_attestation_de
         raw_biometric_secret: b"test-secret".to_vec(),
     };
     let mut parent = sample_parent(now_secs);
-    parent.allowed_ports = vec![MESH_LENS_PORT_ID.to_string()];
+    parent.allowed_ports = vec![molten_core::fabric::MESH_LENS_PORT_ID.to_string()];
 
     // 1. Widening port scope from `onix.mesh.lens.v1` to `onix.mesh.drop.v1` MUST deny!
     let widen_port = sample_request(now_secs);
     let w1 = oracle.attest(&widen_port, now_secs);
     let err = admit_biometric_continuity_lease(&parent, &widen_port, Some(&w1), &[], now_secs)
         .expect_err("port escalation must deny");
-    assert_eq!(err.kind, ContinuityLeaseDenialKind::PortScopeEscalation(MESH_DROP_PORT_ID.to_string()));
+    assert_eq!(
+        err.kind,
+        ContinuityLeaseDenialKind::PortScopeEscalation(molten_core::fabric::MESH_DROP_PORT_ID.to_string())
+    );
     assert_eq!(err.decision, "deny");
 
-    parent.allowed_ports = vec![MESH_DROP_PORT_ID.to_string(), MESH_LENS_PORT_ID.to_string()];
+    parent.allowed_ports = vec![
+        molten_core::fabric::MESH_DROP_PORT_ID.to_string(),
+        molten_core::fabric::MESH_LENS_PORT_ID.to_string(),
+    ];
 
     // 2. Extending expiry beyond parent delegation MUST deny!
     let mut extend_exp = sample_request(now_secs);
@@ -241,20 +244,20 @@ fn escalating_attenuation_unknown_caveat_over_900s_ttl_or_missing_attestation_de
         .expect_err("missing attestation witness must deny");
     assert_eq!(err.kind, ContinuityLeaseDenialKind::MissingHardwareAttestationWitness);
 
-    let unwired_ev = UntrustedHardwareAttestationEvidence {
-        root_kind: HardwareAttestationRootKind::IphoneSecureEnclaveFaceId,
+    let unwired_ev = crate::zero_trust::attestation::UntrustedHardwareAttestationEvidence {
+        root_kind: crate::zero_trust::attestation::HardwareAttestationRootKind::IphoneSecureEnclaveFaceId,
         cohort_ref: "personal-mesh".to_string(),
         request_digest_ref: valid_req.canonical_digest_ref(),
         attestation_payload_bytes: vec![0x01; 32],
         attested_at_secs: now_secs - 1,
     };
     assert_eq!(
-        verify_hardware_attestation_evidence(
-            &UnwiredHardwareAttestationVerifier,
+        crate::zero_trust::attestation::verify_hardware_attestation_evidence(
+            &crate::zero_trust::attestation::UnwiredHardwareAttestationVerifier,
             &unwired_ev,
             &valid_req.canonical_digest_ref(),
             now_secs
         ),
-        Err(HardwareAttestationError::UnwiredHardwareVerifier)
+        Err(crate::zero_trust::attestation::HardwareAttestationError::UnwiredHardwareVerifier)
     );
 }

@@ -12,18 +12,20 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-mod allowlist;
 mod gates;
+#[path = "locators.rs"]
+mod hintaddr;
 mod issues;
 mod keys;
-mod locators;
+#[path = "allowlist.rs"]
+mod permits;
 mod types;
 
-pub use allowlist::*;
 pub use gates::*;
+pub use hintaddr::*;
 pub use issues::*;
 pub use keys::*;
-pub use locators::*;
+pub use permits::*;
 pub use types::*;
 
 pub const MESH_RELAY_PROFILE_ID: &str = "molten-iroh-mesh-relay-v1";

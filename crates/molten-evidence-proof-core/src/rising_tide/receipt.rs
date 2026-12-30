@@ -1,19 +1,5 @@
 //! Signed, content-addressed Rising-Tide provenance receipts and provenance/status vocabulary.
 
-use super::RISING_TIDE_RECEIPT_ID_DOMAIN;
-use super::RISING_TIDE_RECEIPT_SCHEMA;
-use super::RISING_TIDE_RECEIPT_SIGNING_DOMAIN;
-use super::RisingTideError;
-use super::crypto::encode_hex;
-use super::crypto::push_len_prefixed_str;
-use super::crypto::push_opt_str;
-use super::crypto::push_str_slice;
-use super::crypto::require_non_empty;
-use super::crypto::validate_blake3_hex;
-use super::crypto::validate_non_claims;
-use super::crypto::verify_ed25519_strict;
-use super::crypto::verifying_key_id;
-
 /// Provenance class of a Rising-Tide verification receipt.
 ///
 /// Anti-substitution invariant: each class represents an orthogonal verification obligation.
@@ -79,7 +65,7 @@ impl core::fmt::Display for RisingTideProvenanceClass {
 }
 
 impl core::str::FromStr for RisingTideProvenanceClass {
-    type Err = RisingTideError;
+    type Err = super::RisingTideError;
 
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
         match raw.trim() {
@@ -92,7 +78,9 @@ impl core::str::FromStr for RisingTideProvenanceClass {
             | "DeterministicChaosControlVm" => Ok(Self::DeterministicChaosControlVm),
             "fresh_physical_host" | "fresh-physical-host" | "FreshPhysicalHost" => Ok(Self::FreshPhysicalHost),
             "cross_host_live" | "cross-host-live" | "CrossHostLive" => Ok(Self::CrossHostLive),
-            other => Err(RisingTideError::ParseError(alloc::format!("unknown RisingTideProvenanceClass `{other}`"))),
+            other => {
+                Err(super::RisingTideError::ParseError(alloc::format!("unknown RisingTideProvenanceClass `{other}`")))
+            }
         }
     }
 }
@@ -134,14 +122,14 @@ impl core::fmt::Display for RisingTideStatus {
 }
 
 impl core::str::FromStr for RisingTideStatus {
-    type Err = RisingTideError;
+    type Err = super::RisingTideError;
 
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
         match raw.trim() {
             "verified" | "Verified" => Ok(Self::Verified),
             "failed" | "Failed" => Ok(Self::Failed),
             "not_applicable" | "not-applicable" | "NotApplicable" => Ok(Self::NotApplicable),
-            other => Err(RisingTideError::ParseError(alloc::format!("unknown RisingTideStatus `{other}`"))),
+            other => Err(super::RisingTideError::ParseError(alloc::format!("unknown RisingTideStatus `{other}`"))),
         }
     }
 }
@@ -176,30 +164,30 @@ impl RisingTideReceipt {
     /// `b"aspen.rising-tide.receipt.v1\0"`.
     pub fn canonical_signing_payload(&self) -> alloc::vec::Vec<u8> {
         let mut buf = alloc::vec::Vec::with_capacity(512);
-        buf.extend_from_slice(RISING_TIDE_RECEIPT_SIGNING_DOMAIN);
-        buf = push_len_prefixed_str(buf, &self.schema);
-        buf = push_len_prefixed_str(buf, &self.repo);
-        buf = push_len_prefixed_str(buf, &self.git_rev);
-        buf = push_len_prefixed_str(buf, &self.host);
-        buf = push_len_prefixed_str(buf, &self.arch);
-        buf = push_len_prefixed_str(buf, &self.generation_blake3);
-        buf = push_len_prefixed_str(buf, self.provenance_class.as_str());
-        buf = push_len_prefixed_str(buf, self.status.as_str());
-        buf = push_opt_str(buf, self.profile.as_deref());
-        buf = push_opt_str(buf, self.replay_digest_blake3.as_deref());
-        buf = push_opt_str(buf, self.guest_image_closure_digest.as_deref());
-        buf = push_str_slice(buf, &self.non_claims);
+        buf.extend_from_slice(super::RISING_TIDE_RECEIPT_SIGNING_DOMAIN);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.schema);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.repo);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.git_rev);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.host);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.arch);
+        buf = super::crypto::push_len_prefixed_str(buf, &self.generation_blake3);
+        buf = super::crypto::push_len_prefixed_str(buf, self.provenance_class.as_str());
+        buf = super::crypto::push_len_prefixed_str(buf, self.status.as_str());
+        buf = super::crypto::push_opt_str(buf, self.profile.as_deref());
+        buf = super::crypto::push_opt_str(buf, self.replay_digest_blake3.as_deref());
+        buf = super::crypto::push_opt_str(buf, self.guest_image_closure_digest.as_deref());
+        buf = super::crypto::push_str_slice(buf, &self.non_claims);
         buf.extend_from_slice(&self.recorded_at_unix_secs.to_le_bytes());
         buf.extend_from_slice(&self.fabric_logical_tick.to_le_bytes());
         buf.extend_from_slice(&self.ttl_secs.to_le_bytes());
-        push_len_prefixed_str(buf, &self.signer_key_id)
+        super::crypto::push_len_prefixed_str(buf, &self.signer_key_id)
     }
 
     /// Content-addressed BLAKE3 receipt identifier (64 lowercase hex chars), covering the full
     /// canonical signing payload and signature.
     pub fn receipt_blake3(&self) -> alloc::string::String {
         let mut hasher = blake3::Hasher::new();
-        hasher.update(RISING_TIDE_RECEIPT_ID_DOMAIN);
+        hasher.update(super::RISING_TIDE_RECEIPT_ID_DOMAIN);
         let payload = self.canonical_signing_payload();
         hasher.update(&(payload.len() as u64).to_le_bytes());
         hasher.update(&payload);
@@ -210,56 +198,59 @@ impl RisingTideReceipt {
 
     /// Validates all structural invariants (schema, non-empty fields, canonical BLAKE3 digests,
     /// and non-empty `non_claims`).
-    pub fn validate_fields(&self) -> Result<(), RisingTideError> {
-        if self.schema != RISING_TIDE_RECEIPT_SCHEMA {
-            return Err(RisingTideError::InvalidSchema {
-                expected: RISING_TIDE_RECEIPT_SCHEMA,
+    pub fn validate_fields(&self) -> Result<(), super::RisingTideError> {
+        if self.schema != super::RISING_TIDE_RECEIPT_SCHEMA {
+            return Err(super::RisingTideError::InvalidSchema {
+                expected: super::RISING_TIDE_RECEIPT_SCHEMA,
                 actual: self.schema.clone(),
             });
         }
-        require_non_empty(&self.repo, "repo")?;
-        require_non_empty(&self.git_rev, "git_rev")?;
-        require_non_empty(&self.host, "host")?;
-        require_non_empty(&self.arch, "arch")?;
-        validate_blake3_hex(&self.generation_blake3, "generation_blake3")?;
+        super::crypto::require_non_empty(&self.repo, "repo")?;
+        super::crypto::require_non_empty(&self.git_rev, "git_rev")?;
+        super::crypto::require_non_empty(&self.host, "host")?;
+        super::crypto::require_non_empty(&self.arch, "arch")?;
+        super::crypto::validate_blake3_hex(&self.generation_blake3, "generation_blake3")?;
         if let Some(profile) = self.profile.as_deref() {
-            require_non_empty(profile, "profile")?;
+            super::crypto::require_non_empty(profile, "profile")?;
         }
         if let Some(digest) = self.replay_digest_blake3.as_deref() {
-            validate_blake3_hex(digest, "replay_digest_blake3")?;
+            super::crypto::validate_blake3_hex(digest, "replay_digest_blake3")?;
         }
         if let Some(digest) = self.guest_image_closure_digest.as_deref() {
-            validate_blake3_hex(digest, "guest_image_closure_digest")?;
+            super::crypto::validate_blake3_hex(digest, "guest_image_closure_digest")?;
         }
-        validate_non_claims(&self.non_claims)?;
-        require_non_empty(&self.signer_key_id, "signer_key_id")?;
+        super::crypto::validate_non_claims(&self.non_claims)?;
+        super::crypto::require_non_empty(&self.signer_key_id, "signer_key_id")?;
         Ok(())
     }
 
     /// Sets `signer_key_id` from `signing_key`, validates fields, and signs the canonical payload
     /// with Ed25519.
-    pub fn sign_with_key(&mut self, signing_key: &ed25519_dalek::SigningKey) -> Result<(), RisingTideError> {
-        self.signer_key_id = verifying_key_id(&signing_key.verifying_key());
+    pub fn sign_with_key(&mut self, signing_key: &ed25519_dalek::SigningKey) -> Result<(), super::RisingTideError> {
+        self.signer_key_id = super::crypto::verifying_key_id(&signing_key.verifying_key());
         self.validate_fields()?;
         let payload = self.canonical_signing_payload();
         let signature = ed25519_dalek::Signer::sign(signing_key, &payload);
-        self.signature_hex = encode_hex(&signature.to_bytes());
+        self.signature_hex = super::crypto::encode_hex(&signature.to_bytes());
         Ok(())
     }
 
     /// Validates receipt fields, confirms `signer_key_id` matches `expected_key` in constant time,
     /// and strictly verifies the Ed25519 signature directly against the externally supplied
     /// `expected_key` (never verifying against the untrusted payload key).
-    pub fn verify_signature_with_key(&self, expected_key: &ed25519_dalek::VerifyingKey) -> Result<(), RisingTideError> {
+    pub fn verify_signature_with_key(
+        &self,
+        expected_key: &ed25519_dalek::VerifyingKey,
+    ) -> Result<(), super::RisingTideError> {
         self.validate_fields()?;
-        let expected_key_id = verifying_key_id(expected_key);
+        let expected_key_id = super::crypto::verifying_key_id(expected_key);
         if !molten_preserves_core::kamacite_v2::constant_time_eq(
             self.signer_key_id.as_bytes(),
             expected_key_id.as_bytes(),
         ) {
-            return Err(RisingTideError::UntrustedSigner(self.signer_key_id.clone()));
+            return Err(super::RisingTideError::UntrustedSigner(self.signer_key_id.clone()));
         }
-        verify_ed25519_strict(expected_key, &self.canonical_signing_payload(), &self.signature_hex)
+        super::crypto::verify_ed25519_strict(expected_key, &self.canonical_signing_payload(), &self.signature_hex)
     }
 
     /// Returns `true` when `now_unix_secs` exceeds `recorded_at_unix_secs + ttl_secs`.

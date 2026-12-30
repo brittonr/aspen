@@ -1,8 +1,5 @@
 //! Data model for the 9-repo × 6-column Rising-Tide fleet capability matrix.
 
-use crate::rising_tide::RejectedReceipt;
-use crate::rising_tide::RisingTideProvenanceClass;
-
 /// The 6 deterministic columns of the Rising-Tide fleet capability matrix.
 #[derive(
     Debug,
@@ -47,13 +44,15 @@ impl MatrixColumn {
         }
     }
 
-    pub fn from_provenance(class: RisingTideProvenanceClass) -> Self {
+    pub fn from_provenance(class: crate::rising_tide::RisingTideProvenanceClass) -> Self {
         match class {
-            RisingTideProvenanceClass::LoopbackUnit => Self::LoopbackUnit,
-            RisingTideProvenanceClass::CassetteReplay => Self::CassetteReplay,
-            RisingTideProvenanceClass::DeterministicChaosControlVm => Self::DeterministicChaosControlVm,
-            RisingTideProvenanceClass::FreshPhysicalHost => Self::FreshPhysicalHost,
-            RisingTideProvenanceClass::CrossHostLive => Self::CrossHostLive,
+            crate::rising_tide::RisingTideProvenanceClass::LoopbackUnit => Self::LoopbackUnit,
+            crate::rising_tide::RisingTideProvenanceClass::CassetteReplay => Self::CassetteReplay,
+            crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm => {
+                Self::DeterministicChaosControlVm
+            }
+            crate::rising_tide::RisingTideProvenanceClass::FreshPhysicalHost => Self::FreshPhysicalHost,
+            crate::rising_tide::RisingTideProvenanceClass::CrossHostLive => Self::CrossHostLive,
         }
     }
 }
@@ -115,6 +114,6 @@ pub struct FleetCapabilityMatrix {
     pub evaluated_at_unix_secs: u64,
     pub columns: alloc::vec::Vec<MatrixColumn>,
     pub rows: alloc::vec::Vec<RepoCapabilityRow>,
-    pub rejected_receipts: alloc::vec::Vec<RejectedReceipt>,
+    pub rejected_receipts: alloc::vec::Vec<crate::rising_tide::RejectedReceipt>,
     pub unmapped_receipt_blake3s: alloc::vec::Vec<alloc::string::String>,
 }

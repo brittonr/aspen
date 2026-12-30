@@ -1,36 +1,12 @@
 //! Positive & planted-negative unit tests for Wave 2 Zero-Trust pure-core authority (`t1`, `t3`,
 //! `t6`, `t8`, `t9`, `t10`). Every negative assertion checks an exact typed error variant.
 
-use alloc::string::String;
 use alloc::string::ToString;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_core::fabric_transport::hybrid_pq::BundleArtifactKind;
-use molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US;
-use molten_core::fabric_transport::hybrid_pq::NO_STD_LEAN_KERNEL_VERSION;
-use molten_core::fabric_transport::hybrid_pq::NPKG_V3_BUNDLE_SCHEMA;
-use molten_core::fabric_transport::hybrid_pq::NPKG_V3_PROOF_MAGIC;
-use molten_core::fabric_transport::hybrid_pq::TargetArchSlice;
-use molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA;
-use molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE;
-use molten_core::fabric_transport::local_unix_peercred::LocalListenerBindingKind;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerAuthMechanism;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue;
-use molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation;
-use molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode;
-use molten_preserves_core::build;
 
 use super::*;
-use crate::credential::tokens::CapabilityProofset;
-use crate::credential::tokens::CapabilityRequest;
-use crate::credential::tokens::CapabilityToken;
-use crate::credential::tokens::capability_proofset_value;
 
-fn b3(ch: char) -> String {
-    let hex: String = core::iter::repeat_n(ch, 64).collect();
+fn b3(ch: char) -> alloc::string::String {
+    let hex: alloc::string::String = core::iter::repeat_n(ch, 64).collect();
     alloc::format!("blake3:{hex}")
 }
 
@@ -41,7 +17,7 @@ struct TestHwAttestationOracle {
 }
 
 impl TestHwAttestationOracle {
-    fn sign(&self, root: HardwareAttestationRootKind, digest: &str) -> Vec<u8> {
+    fn sign(&self, root: HardwareAttestationRootKind, digest: &str) -> alloc::vec::Vec<u8> {
         let mut out = self.secret_tag.to_vec();
         out.extend_from_slice(root.as_str().as_bytes());
         out.extend_from_slice(digest.as_bytes());
@@ -167,8 +143,8 @@ fn sample_capability_pair(
     holder_ref: &str,
     policy_ref: &str,
     at_tick: u64,
-) -> (CapabilityProofset, CapabilityRequest) {
-    let token = CapabilityToken {
+) -> (crate::credential::tokens::CapabilityProofset, crate::credential::tokens::CapabilityRequest) {
+    let token = crate::credential::tokens::CapabilityToken {
         token_kind: "authority-token".to_string(),
         issuer_ref: b3('1'),
         holder_ref: holder_ref.to_string(),
@@ -178,25 +154,25 @@ fn sample_capability_pair(
         ability: ability.to_string(),
         scope: "local-host".to_string(),
         attenuation: "attenuated".to_string(),
-        caveats: vec!["hw-attested".to_string()],
+        caveats: alloc::vec!["hw-attested".to_string()],
         expires_at_tick: at_tick + 500,
-        revoked_refs: Vec::new(),
-        policy_refs: vec![policy_ref.to_string()],
-        resource_refs: vec![b3('4')],
-        delegation_refs: vec![b3('5')],
-        evidence_refs: vec![b3('6')],
+        revoked_refs: alloc::vec::Vec::new(),
+        policy_refs: alloc::vec![policy_ref.to_string()],
+        resource_refs: alloc::vec![b3('4')],
+        delegation_refs: alloc::vec![b3('5')],
+        evidence_refs: alloc::vec![b3('6')],
     };
-    let proofset = CapabilityProofset {
+    let proofset = crate::credential::tokens::CapabilityProofset {
         holder_ref: holder_ref.to_string(),
         session_ref: b3('2'),
         context_ref: b3('3'),
-        tokens: vec![token],
-        policy_refs: vec![policy_ref.to_string()],
-        resource_refs: vec![b3('4')],
-        revocation_refs: Vec::new(),
-        evidence_refs: vec![b3('6')],
+        tokens: alloc::vec![token],
+        policy_refs: alloc::vec![policy_ref.to_string()],
+        resource_refs: alloc::vec![b3('4')],
+        revocation_refs: alloc::vec::Vec::new(),
+        evidence_refs: alloc::vec![b3('6')],
     };
-    let req = CapabilityRequest {
+    let req = crate::credential::tokens::CapabilityRequest {
         holder_ref: holder_ref.to_string(),
         session_ref: b3('2'),
         context_ref: b3('3'),
@@ -204,10 +180,10 @@ fn sample_capability_pair(
         ability: ability.to_string(),
         scope: "local-host".to_string(),
         at_tick,
-        required_policy_refs: vec![policy_ref.to_string()],
-        required_resource_refs: vec![b3('4')],
+        required_policy_refs: alloc::vec![policy_ref.to_string()],
+        required_resource_refs: alloc::vec![b3('4')],
         required_token_kind: Some("authority-token".to_string()),
-        caveat_context: vec!["hw-attested".to_string()],
+        caveat_context: alloc::vec!["hw-attested".to_string()],
     };
     (proofset, req)
 }
@@ -218,39 +194,42 @@ fn t1_local_unix_peercred_binds_provenance_to_capability_and_forbids_ambient_os_
     let holder_ref = b3('a');
     let policy_ref = b3('b');
     let (proofset, cap_req) = sample_capability_pair("fabric-control", &holder_ref, &policy_ref, 100);
-    let proofset_ref = build::canonical_hash(&capability_proofset_value(&proofset).expect("encode proofset"));
+    let proofset_ref = molten_preserves_core::build::canonical_hash(
+        &crate::credential::tokens::capability_proofset_value(&proofset).expect("encode proofset"),
+    );
 
     let policy = LocalPeerAuthorityPolicy {
-        transport_policy: LocalPeerAdmissionPolicy {
-            profile_id: LOCAL_UNIX_PEERCRED_PROFILE.to_string(),
-            allowed_uids: vec![1000],
-            allowed_cgroup_prefixes: vec!["system.slice/aspen-agent.service".to_string()],
-            allowed_units: vec!["aspen-agent.service".to_string()],
+        transport_policy: molten_core::fabric_transport::local_unix_peercred::LocalPeerAdmissionPolicy {
+            profile_id: molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_PROFILE.to_string(),
+            allowed_uids: alloc::vec![1000],
+            allowed_cgroup_prefixes: alloc::vec!["system.slice/aspen-agent.service".to_string()],
+            allowed_units: alloc::vec!["aspen-agent.service".to_string()],
             expected_socket_generation: 7,
             requires_pidfd_verification: true,
-            enforcement_mode: LocalTransportEnforcementMode::Enforce,
+            enforcement_mode:
+                molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode::Enforce,
         },
-        holder_bindings: vec![LocalPeerHolderBinding {
+        holder_bindings: alloc::vec![LocalPeerHolderBinding {
             uid: 1000,
             required_gid: Some(1000),
             systemd_unit_ref: "aspen-agent.service".to_string(),
             holder_ref: holder_ref.clone(),
-            allowed_ports: vec!["molten.fabric.control.v1".to_string()],
+            allowed_ports: alloc::vec!["molten.fabric.control.v1".to_string()],
         }],
-        required_policy_refs: vec![policy_ref],
+        required_policy_refs: alloc::vec![policy_ref],
     };
-    let obs = LocalPeerCredentialObservation {
-        schema: LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_string(),
+    let obs = molten_core::fabric_transport::local_unix_peercred::LocalPeerCredentialObservation {
+        schema: molten_core::fabric_transport::local_unix_peercred::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_string(),
         uid: 1000,
         gid: 1000,
         pid: 4242,
         cgroup_class_ref: "system.slice/aspen-agent.service".to_string(),
         systemd_unit_ref: "aspen-agent.service".to_string(),
         socket_generation: 7,
-        auth_mechanism: LocalPeerAuthMechanism::SoPeerCredAndPidfd,
+        auth_mechanism: molten_core::fabric_transport::local_unix_peercred::LocalPeerAuthMechanism::SoPeerCredAndPidfd,
         is_pidfd_verified: true,
     };
-    let binding = LocalPeerCapabilityBinding {
+    let binding = molten_core::fabric_transport::local_unix_peercred::LocalPeerCapabilityBinding {
         capability_proof_ref: proofset_ref,
         holder_uid: 1000,
         holder_unit_ref: "aspen-agent.service".to_string(),
@@ -273,10 +252,12 @@ fn t1_local_unix_peercred_binds_provenance_to_capability_and_forbids_ambient_os_
     // Negative 1: Loopback HTTP forbidden in Enforce.
     assert_eq!(
         validate_local_listener_binding_policy(
-            LocalListenerBindingKind::LoopbackHttpLegacy,
-            LocalTransportEnforcementMode::Enforce
+            molten_core::fabric_transport::local_unix_peercred::LocalListenerBindingKind::LoopbackHttpLegacy,
+            molten_core::fabric_transport::local_unix_peercred::LocalTransportEnforcementMode::Enforce
         ),
-        Err(LocalPeerAuthorityError::TransportPolicyDenied(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce))
+        Err(LocalPeerAuthorityError::TransportPolicyDenied(
+            molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce
+        ))
     );
 
     // Negative 2: OS peer credentials alone (no capability proofset) NEVER grant ambient authority.
@@ -316,7 +297,9 @@ fn t1_local_unix_peercred_binds_provenance_to_capability_and_forbids_ambient_os_
             proofset: Some(proofset.clone()),
             capability_request: Some(cap_req.clone()),
         }),
-        Err(LocalPeerAuthorityError::TransportPolicyDenied(LocalPeerCredIssue::StaleSocketGeneration))
+        Err(LocalPeerAuthorityError::TransportPolicyDenied(
+            molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue::StaleSocketGeneration
+        ))
     );
 
     // Negative 5: Proofset holder_ref mismatch denies fail-closed.
@@ -533,7 +516,7 @@ fn t6_t8_two_phase_audit_to_enforce_requires_clean_soak_and_offline_break_glass_
         cohort_id: "prod-fleet-a".to_string(),
         target_generation: 9,
         primary_pocket_anchor: RootCustodyDomain::IphoneSecureEnclaveFaceId,
-        participating_domains: vec![
+        participating_domains: alloc::vec![
             RootCustodyDomain::IphoneSecureEnclaveFaceId,
             RootCustodyDomain::PhysicalFido2YubiKey,
         ],
@@ -555,15 +538,18 @@ fn t9_npkg_v3_decision_gate_admits_proved_bundle_verifies_parity_and_denies_unpk
     let kernel_digest = b3('1');
     let proof_bytes = b"NLD1-lean435-anti-lockout-and-non-escalation-transcript".to_vec();
     let valid_bundle = DecisionGateNpkgV3Bundle {
-        schema: NPKG_V3_BUNDLE_SCHEMA.to_string(),
-        artifact_kind: BundleArtifactKind::NpkgV3,
+        schema: molten_core::fabric_transport::hybrid_pq::NPKG_V3_BUNDLE_SCHEMA.to_string(),
+        artifact_kind: molten_core::fabric_transport::hybrid_pq::BundleArtifactKind::NpkgV3,
         bundle_digest_ref: b3('2'),
-        proof_format_magic: NPKG_V3_PROOF_MAGIC.to_string(),
+        proof_format_magic: molten_core::fabric_transport::hybrid_pq::NPKG_V3_PROOF_MAGIC.to_string(),
         proof_digest_ref: compute_nld1_proof_digest_ref(&proof_bytes),
         proof_bytes,
-        lean_kernel_version: NO_STD_LEAN_KERNEL_VERSION.to_string(),
+        lean_kernel_version: molten_core::fabric_transport::hybrid_pq::NO_STD_LEAN_KERNEL_VERSION.to_string(),
         lean_kernel_digest_ref: kernel_digest.clone(),
-        arch_slices: vec![TargetArchSlice::X86_64, TargetArchSlice::Aarch64],
+        arch_slices: alloc::vec![
+            molten_core::fabric_transport::hybrid_pq::TargetArchSlice::X86_64,
+            molten_core::fabric_transport::hybrid_pq::TargetArchSlice::Aarch64
+        ],
         proved_theorems: REQUIRED_DECISION_GATE_LEAN_THEOREMS.iter().map(|s| (*s).to_string()).collect(),
     };
     let kernel_port = TestLeanKernelPort {
@@ -599,7 +585,7 @@ fn t9_npkg_v3_decision_gate_admits_proved_bundle_verifies_parity_and_denies_unpk
 
     // Negative 2: Unproved .unpkg bundle denies fail-closed without replacing active kernel!
     let mut unpkg = valid_bundle.clone();
-    unpkg.artifact_kind = BundleArtifactKind::UnpkgUnproved;
+    unpkg.artifact_kind = molten_core::fabric_transport::hybrid_pq::BundleArtifactKind::UnpkgUnproved;
     assert_eq!(
         controller.try_activate(&unpkg, &kernel_digest, &kernel_port),
         Err(NpkgGateError::UnprovedUnpkgRejected)
@@ -630,14 +616,14 @@ fn t9_npkg_v3_decision_gate_admits_proved_bundle_verifies_parity_and_denies_unpk
 
     // Negative 5: Replay budget exceeded denies fail-closed!
     let slow_port = TestLeanKernelPort {
-        elapsed_us: MAX_NLD1_REPLAY_BUDGET_US + 1,
+        elapsed_us: molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US + 1,
         drop_theorem: None,
     };
     assert_eq!(
         controller.try_activate(&valid_bundle, &kernel_digest, &slow_port),
         Err(NpkgGateError::Nld1ReplayBudgetExceeded {
-            elapsed_us: MAX_NLD1_REPLAY_BUDGET_US + 1,
-            max_us: MAX_NLD1_REPLAY_BUDGET_US,
+            elapsed_us: molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US + 1,
+            max_us: molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US,
         })
     );
 }
@@ -651,7 +637,7 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
         is_hardware_backed: true,
         secret_tag: [0x11, 0x22, 0x33, 0x44],
     };
-    let pins: Vec<PinnedRescueDigestBinding> = PROTECTED_RESCUE_ALLOWLIST
+    let pins: alloc::vec::Vec<PinnedRescueDigestBinding> = PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| PinnedRescueDigestBinding {
             rescue_id: entry.rescue_id.to_string(),
@@ -671,7 +657,7 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
         is_enabled: true,
         forbids_bpf_loader_mutation: true,
         is_override_builtin_rescue_requested: false,
-        requested_allowlist_removals: Vec::new(),
+        requested_allowlist_removals: alloc::vec::Vec::new(),
         pinned_rescue_digests: pins,
         revocation_slo_ms: 100,
         granted_at_secs: now_secs,
@@ -693,7 +679,7 @@ fn t10_auto_containment_policy_authority_witness_enforces_capability_attestation
     // Negative 1: Attempting to strip `onixos-rescue-iroh` denies with
     // ProtectedRescueInvariantViolation!
     let mut strip_rescue = req.clone();
-    strip_rescue.requested_allowlist_removals = vec!["onixos-rescue-iroh".to_string()];
+    strip_rescue.requested_allowlist_removals = alloc::vec!["onixos-rescue-iroh".to_string()];
     assert_eq!(
         admit_auto_containment_policy_authority(&strip_rescue, Some(&hw_witness), now_secs),
         Err(ContainmentAuthorityWitnessError::ProtectedRescueInvariantViolation)

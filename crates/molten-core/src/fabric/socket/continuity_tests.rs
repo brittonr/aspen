@@ -8,7 +8,7 @@ const CONFORMANCE_REF: &str = "blake3:111111111111111111111111111111111111111111
 // r[verify molten.fabric_transport.continuity_workspace_port_registry]
 // r[verify molten.fabric_transport.continuity_workspace_workload_neutrality]
 #[test]
-fn default_host_policy_advertises_zero_continuity_ports_and_denies_unsolicited_frames() {
+fn default_host_policy_advertises_zero_handoff_ports_and_denies_unsolicited_frames() {
     let policy = ContinuityHostPolicy::default_off();
     assert!(policy.advertised_ports().is_empty());
 
@@ -50,7 +50,7 @@ fn default_host_policy_advertises_zero_continuity_ports_and_denies_unsolicited_f
 
 // r[verify molten.fabric_transport.continuity_workspace_port_registry]
 #[test]
-fn explicitly_admitted_continuity_port_resolves_and_binds_over_iroh_mesh_pool_v2() {
+fn explicitly_admitted_handoff_port_resolves_and_binds_over_iroh_mesh_pool_v2() {
     let mut policy = ContinuityHostPolicy::default_off();
     policy.enable_port(CONTINUITY_DATASPACE_PORT_ID).expect("valid port opt-in");
     assert_eq!(policy.advertised_ports(), vec![CONTINUITY_DATASPACE_PORT_ID]);
@@ -147,7 +147,7 @@ fn version_mismatch_duplicate_active_and_over_authorizing_bindings_deny_without_
 
 // r[verify molten.fabric_transport.continuity_workspace_workload_neutrality]
 #[test]
-fn continuity_port_definitions_remain_strictly_workload_neutral() {
+fn handoff_port_definitions_remain_strictly_workload_neutral() {
     let source = include_str!("continuity.rs");
     for forbidden in [
         "wl_surface",

@@ -1,32 +1,26 @@
 //! Per-slot receipt selection, anti-substitution checking, and freshness validation for world
 //! promotion.
 
-use crate::rising_tide::ReceiptRejectionReason;
-use crate::rising_tide::RejectedReceipt;
-use crate::rising_tide::RisingTideProvenanceClass;
-use crate::rising_tide::RisingTideReceipt;
-use crate::rising_tide::RisingTideStatus;
-use crate::rising_tide::crypto::map_integrity_error;
-use crate::rising_tide::crypto::verify_receipt_integrity_and_trust;
-
 pub(super) type PromotionSlotMap<'a> = alloc::collections::BTreeMap<
-    (&'a str, RisingTideProvenanceClass, &'a str),
-    (alloc::string::String, &'a RisingTideReceipt),
+    (&'a str, crate::rising_tide::RisingTideProvenanceClass, &'a str),
+    (alloc::string::String, &'a crate::rising_tide::RisingTideReceipt),
 >;
 
 pub(super) struct AppliedSlots {
     pub(super) covered_repos: alloc::collections::BTreeSet<alloc::string::String>,
-    pub(super) failed_required_classes: alloc::collections::BTreeSet<RisingTideProvenanceClass>,
-    pub(super) satisfied_classes:
-        alloc::collections::BTreeMap<RisingTideProvenanceClass, alloc::vec::Vec<alloc::string::String>>,
-    pub(super) rejected_receipts: alloc::vec::Vec<RejectedReceipt>,
+    pub(super) failed_required_classes: alloc::collections::BTreeSet<crate::rising_tide::RisingTideProvenanceClass>,
+    pub(super) satisfied_classes: alloc::collections::BTreeMap<
+        crate::rising_tide::RisingTideProvenanceClass,
+        alloc::vec::Vec<alloc::string::String>,
+    >,
+    pub(super) rejected_receipts: alloc::vec::Vec<crate::rising_tide::RejectedReceipt>,
 }
 
 /// Maximum distinct `(repo, provenance_class, host)` slots retained during promotion evaluation.
 pub(super) const MAX_PROMOTION_SLOTS: usize = 16_384;
 
 pub(super) struct SlotSelectionInput<'a> {
-    pub(super) receipts: &'a [RisingTideReceipt],
+    pub(super) receipts: &'a [crate::rising_tide::RisingTideReceipt],
     pub(super) candidate_gen: &'a str,
     pub(super) expected_repo_revs: &'a alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     pub(super) now_unix_secs: u64,
@@ -36,7 +30,7 @@ pub(super) struct SlotSelectionInput<'a> {
 
 pub(super) fn select_latest_promotion_slots<'a>(
     input: &SlotSelectionInput<'a>,
-) -> (PromotionSlotMap<'a>, alloc::vec::Vec<RejectedReceipt>, bool) {
+) -> (PromotionSlotMap<'a>, alloc::vec::Vec<crate::rising_tide::RejectedReceipt>, bool) {
     let SlotSelectionInput {
         receipts,
         candidate_gen,
@@ -72,12 +66,12 @@ pub(super) fn select_latest_promotion_slots<'a>(
                     latest_by_slot.insert(slot_key, (receipt_id, receipt));
                 } else {
                     is_slot_limit_exceeded = true;
-                    rejected_out.push(RejectedReceipt {
+                    rejected_out.push(crate::rising_tide::RejectedReceipt {
                         receipt_blake3: receipt_id,
                         repo: receipt.repo.clone(),
                         host: receipt.host.clone(),
                         provenance_class: receipt.provenance_class,
-                        reason: ReceiptRejectionReason::SlotCapacityExceeded,
+                        reason: crate::rising_tide::ReceiptRejectionReason::SlotCapacityExceeded,
                         detail: alloc::format!("promotion slot capacity exceeded ({max_slots}); failing closed"),
                     });
                 }
@@ -90,28 +84,28 @@ pub(super) fn select_latest_promotion_slots<'a>(
 
 pub(super) fn apply_promotion_slots(
     latest_by_slot: &PromotionSlotMap<'_>,
-    required_classes: &[RisingTideProvenanceClass],
+    required_classes: &[crate::rising_tide::RisingTideProvenanceClass],
 ) -> AppliedSlots {
     let mut covered_repos = alloc::collections::BTreeSet::new();
     let mut failed_required_classes = alloc::collections::BTreeSet::new();
     let mut satisfied_classes: alloc::collections::BTreeMap<
-        RisingTideProvenanceClass,
+        crate::rising_tide::RisingTideProvenanceClass,
         alloc::vec::Vec<alloc::string::String>,
     > = alloc::collections::BTreeMap::new();
     let mut rejected_receipts = alloc::vec::Vec::with_capacity(latest_by_slot.len());
     for (receipt_id, receipt) in latest_by_slot.values() {
-        let matched: alloc::vec::Vec<RisingTideProvenanceClass> = required_classes
+        let matched: alloc::vec::Vec<crate::rising_tide::RisingTideProvenanceClass> = required_classes
             .iter()
             .copied()
             .filter(|required| receipt.provenance_class.can_satisfy(*required))
             .collect();
         if matched.is_empty() {
-            rejected_receipts.push(RejectedReceipt {
+            rejected_receipts.push(crate::rising_tide::RejectedReceipt {
                 receipt_blake3: receipt_id.clone(),
                 repo: receipt.repo.clone(),
                 host: receipt.host.clone(),
                 provenance_class: receipt.provenance_class,
-                reason: ReceiptRejectionReason::ProvenanceSubstitution,
+                reason: crate::rising_tide::ReceiptRejectionReason::ProvenanceSubstitution,
                 detail: alloc::format!(
                     "provenance class `{}` cannot satisfy any required class",
                     receipt.provenance_class.as_str()
@@ -120,7 +114,7 @@ pub(super) fn apply_promotion_slots(
             continue;
         }
         match receipt.status {
-            RisingTideStatus::Verified => {
+            crate::rising_tide::RisingTideStatus::Verified => {
                 covered_repos.insert(receipt.repo.clone());
                 for class in matched {
                     let entry = satisfied_classes.entry(class).or_default();
@@ -129,16 +123,16 @@ pub(super) fn apply_promotion_slots(
                     }
                 }
             }
-            RisingTideStatus::Failed => {
+            crate::rising_tide::RisingTideStatus::Failed => {
                 for class in matched {
                     failed_required_classes.insert(class);
                 }
-                rejected_receipts.push(RejectedReceipt {
+                rejected_receipts.push(crate::rising_tide::RejectedReceipt {
                     receipt_blake3: receipt_id.clone(),
                     repo: receipt.repo.clone(),
                     host: receipt.host.clone(),
                     provenance_class: receipt.provenance_class,
-                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    reason: crate::rising_tide::ReceiptRejectionReason::StatusNotVerified,
                     detail: alloc::format!(
                         "latest receipt for ({}, {}, {}) has status `failed`; blocks promotion",
                         receipt.repo,
@@ -147,13 +141,13 @@ pub(super) fn apply_promotion_slots(
                     ),
                 });
             }
-            RisingTideStatus::NotApplicable => {
-                rejected_receipts.push(RejectedReceipt {
+            crate::rising_tide::RisingTideStatus::NotApplicable => {
+                rejected_receipts.push(crate::rising_tide::RejectedReceipt {
                     receipt_blake3: receipt_id.clone(),
                     repo: receipt.repo.clone(),
                     host: receipt.host.clone(),
                     provenance_class: receipt.provenance_class,
-                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    reason: crate::rising_tide::ReceiptRejectionReason::StatusNotVerified,
                     detail: alloc::string::String::from(
                         "receipt status is `not_applicable`; only `verified` satisfies world promotion",
                     ),
@@ -170,29 +164,31 @@ pub(super) fn apply_promotion_slots(
 }
 
 fn check_receipt_freshness_for_promotion(
-    receipt: &RisingTideReceipt,
+    receipt: &crate::rising_tide::RisingTideReceipt,
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
     trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
-) -> Result<alloc::string::String, RejectedReceipt> {
+) -> Result<alloc::string::String, crate::rising_tide::RejectedReceipt> {
     let receipt_id = receipt.receipt_blake3();
-    let reject = |reason: ReceiptRejectionReason, detail: alloc::string::String| RejectedReceipt {
-        receipt_blake3: receipt_id.clone(),
-        repo: receipt.repo.clone(),
-        host: receipt.host.clone(),
-        provenance_class: receipt.provenance_class,
-        reason,
-        detail,
+    let reject = |reason: crate::rising_tide::ReceiptRejectionReason, detail: alloc::string::String| {
+        crate::rising_tide::RejectedReceipt {
+            receipt_blake3: receipt_id.clone(),
+            repo: receipt.repo.clone(),
+            host: receipt.host.clone(),
+            provenance_class: receipt.provenance_class,
+            reason,
+            detail,
+        }
     };
 
-    if let Err(error) = verify_receipt_integrity_and_trust(receipt, trusted_pubkeys) {
-        let reason = map_integrity_error(&error);
+    if let Err(error) = crate::surge::crypto::verify_receipt_integrity_and_trust(receipt, trusted_pubkeys) {
+        let reason = crate::surge::crypto::map_integrity_error(&error);
         return Err(reject(reason, alloc::format!("{error}")));
     }
     if receipt.generation_blake3 != candidate_gen {
         return Err(reject(
-            ReceiptRejectionReason::GenerationMismatch,
+            crate::rising_tide::ReceiptRejectionReason::GenerationMismatch,
             alloc::format!("receipt generation `{}` != candidate `{candidate_gen}`", receipt.generation_blake3),
         ));
     }
@@ -200,13 +196,13 @@ fn check_receipt_freshness_for_promotion(
         match expected_repo_revs.get(&receipt.repo) {
             None => {
                 return Err(reject(
-                    ReceiptRejectionReason::UnexpectedRepo,
+                    crate::rising_tide::ReceiptRejectionReason::UnexpectedRepo,
                     alloc::format!("repo `{}` is not in expected_repo_revs", receipt.repo),
                 ));
             }
             Some(expected_rev) if expected_rev != &receipt.git_rev => {
                 return Err(reject(
-                    ReceiptRejectionReason::GitRevMismatch,
+                    crate::rising_tide::ReceiptRejectionReason::GitRevMismatch,
                     alloc::format!(
                         "repo `{}` git_rev `{}` != expected `{expected_rev}`",
                         receipt.repo,
@@ -219,7 +215,7 @@ fn check_receipt_freshness_for_promotion(
     }
     if receipt.is_ttl_expired(now_unix_secs) {
         return Err(reject(
-            ReceiptRejectionReason::TtlExpired,
+            crate::rising_tide::ReceiptRejectionReason::TtlExpired,
             alloc::format!(
                 "receipt expired at {} (now={now_unix_secs})",
                 receipt.recorded_at_unix_secs.saturating_add(receipt.ttl_secs)

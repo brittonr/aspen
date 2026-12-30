@@ -2,15 +2,9 @@
 //!
 //! r[impl molten.addressable_actor.location_transparent_cluster_mesh]
 
-use serde::Deserialize;
-use serde::Serialize;
-
-use super::super::ACTOR_KEY_SCHEMA;
-use super::super::ActorKey;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::shared::FramedHasher;
 
 pub const ACTOR_URI_SCHEME: &str = "actor://";
 pub const MAX_ACTOR_NAMESPACE_BYTES: usize = 64;
@@ -20,7 +14,7 @@ pub const MAX_ACTOR_LOGICAL_REQUEST_ID_BYTES: usize = 192;
 const ACTOR_URI_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-uri.v1";
 
 /// Structured fail-closed issue returned by generic cluster actor mesh laws.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ActorMeshIssue {
     SchemaMismatch,
@@ -76,7 +70,7 @@ pub struct ActorUriParts<'a> {
 }
 
 /// Validated generic `actor://<namespace>/<key>` URI addressing any admitted actor kind.
-#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, serde::Deserialize, Eq, Ord, PartialEq, PartialOrd, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActorUri {
     namespace: String,
@@ -125,19 +119,19 @@ impl ActorUri {
 
     #[must_use]
     pub fn uri_ref(&self) -> String {
-        let mut framed = FramedHasher::new(ACTOR_URI_IDENTITY_DOMAIN);
+        let mut framed = crate::shared::FramedHasher::new(ACTOR_URI_IDENTITY_DOMAIN);
         framed.text("namespace", &self.namespace);
         framed.text("key", &self.key);
         framed.finish()
     }
 
     /// Projects this generic URI into an [`ActorKey`] under an admitted `namespace_ref`.
-    pub fn to_actor_key(&self, namespace_ref: &str) -> Result<ActorKey, ActorMeshIssue> {
+    pub fn to_actor_key(&self, namespace_ref: &str) -> Result<super::super::ActorKey, ActorMeshIssue> {
         if !crate::fabric::valid_blake3_ref(namespace_ref) {
             return Err(ActorMeshIssue::MalformedCommitReceiptRef);
         }
-        Ok(ActorKey {
-            schema: ACTOR_KEY_SCHEMA.to_string(),
+        Ok(super::super::ActorKey {
+            schema: super::super::ACTOR_KEY_SCHEMA.to_string(),
             namespace_ref: namespace_ref.to_string(),
             actor_type: self.namespace.clone(),
             key: self.key.clone(),

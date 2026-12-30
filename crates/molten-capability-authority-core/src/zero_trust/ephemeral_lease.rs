@@ -2,20 +2,6 @@
 //! TTL ceiling, Zero-Trust `t3`) plus `2-of-4` threshold root quorum and offline Break-Glass Local
 //! Recovery drill witnesses (`t6`).
 
-use alloc::collections::BTreeSet;
-use alloc::string::String;
-use alloc::vec;
-use alloc::vec::Vec;
-
-use molten_preserves_core::build;
-use molten_preserves_core::identity::validate_ref;
-use molten_preserves_core::model::PackedValue;
-
-use super::attestation::HardwareAttestationRootKind;
-use super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use super::attestation::VerifiedHardwareAttestationWitness;
-use super::attestation::is_valid_cohort_ref;
-
 /// Canonical schema tag for [`EphemeralLeaseAdmissionReceipt`].
 pub const EPHEMERAL_LEASE_ADMISSION_RECEIPT_SCHEMA: &str = "molten.authority.ephemeral-lease-admission-receipt.v1";
 /// Canonical schema tag for [`VerifiedThresholdQuorumWitness`] digest preimages.
@@ -28,11 +14,11 @@ pub const MAX_BREAK_GLASS_DRILL_AGE_SECS: u64 = 604_800;
 /// Untrusted request for an ephemeral `<= 15m` hardware-attested Aspen capability lease.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EphemeralCapabilityLeaseRequest {
-    pub principal_ref: String,
-    pub holder_ref: String,
-    pub revocation_ref: String,
-    pub scope: String,
-    pub ability: String,
+    pub principal_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub revocation_ref: alloc::string::String,
+    pub scope: alloc::string::String,
+    pub ability: alloc::string::String,
     pub requested_ttl_secs: u64,
     pub is_standing_credential: bool,
     pub now_secs: u64,
@@ -42,17 +28,31 @@ impl EphemeralCapabilityLeaseRequest {
     /// Deterministic canonical `blake3:` digest over the lease request parameters bound by
     /// hardware attestation.
     #[must_use]
-    pub fn canonical_digest_ref(&self) -> String {
-        let value = build::record("ephemeral-capability-lease-request-v1", vec![
-            build::record("principal-ref", vec![build::string(&self.principal_ref)]),
-            build::record("holder-ref", vec![build::string(&self.holder_ref)]),
-            build::record("revocation-ref", vec![build::string(&self.revocation_ref)]),
-            build::record("scope", vec![build::string(&self.scope)]),
-            build::record("ability", vec![build::string(&self.ability)]),
-            build::record("requested-ttl-secs", vec![build::u64_value(self.requested_ttl_secs)]),
-            build::record("standing", vec![build::bool_value(self.is_standing_credential)]),
+    pub fn canonical_digest_ref(&self) -> alloc::string::String {
+        let value = molten_preserves_core::build::record("ephemeral-capability-lease-request-v1", alloc::vec![
+            molten_preserves_core::build::record("principal-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.principal_ref
+            )]),
+            molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.holder_ref
+            )]),
+            molten_preserves_core::build::record("revocation-ref", alloc::vec![molten_preserves_core::build::string(
+                &self.revocation_ref
+            )]),
+            molten_preserves_core::build::record("scope", alloc::vec![molten_preserves_core::build::string(
+                &self.scope
+            )]),
+            molten_preserves_core::build::record("ability", alloc::vec![molten_preserves_core::build::string(
+                &self.ability
+            )]),
+            molten_preserves_core::build::record("requested-ttl-secs", alloc::vec![
+                molten_preserves_core::build::u64_value(self.requested_ttl_secs)
+            ]),
+            molten_preserves_core::build::record("standing", alloc::vec![molten_preserves_core::build::bool_value(
+                self.is_standing_credential
+            )]),
         ]);
-        build::canonical_hash(&value)
+        molten_preserves_core::build::canonical_hash(&value)
     }
 }
 
@@ -109,16 +109,16 @@ impl core::error::Error for EphemeralLeaseError {}
 /// and finite `<= 900s` expiry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdmittedEphemeralCapabilityLease {
-    lease_ref: String,
-    principal_ref: String,
-    holder_ref: String,
-    revocation_ref: String,
-    scope: String,
-    ability: String,
+    lease_ref: alloc::string::String,
+    principal_ref: alloc::string::String,
+    holder_ref: alloc::string::String,
+    revocation_ref: alloc::string::String,
+    scope: alloc::string::String,
+    ability: alloc::string::String,
     issued_at_secs: u64,
     expires_at_secs: u64,
-    attestation_root: HardwareAttestationRootKind,
-    attestation_digest_ref: String,
+    attestation_root: super::attestation::HardwareAttestationRootKind,
+    attestation_digest_ref: alloc::string::String,
 }
 
 impl AdmittedEphemeralCapabilityLease {
@@ -163,7 +163,7 @@ impl AdmittedEphemeralCapabilityLease {
     }
 
     #[must_use]
-    pub const fn attestation_root(&self) -> HardwareAttestationRootKind {
+    pub const fn attestation_root(&self) -> super::attestation::HardwareAttestationRootKind {
         self.attestation_root
     }
 
@@ -176,17 +176,17 @@ impl AdmittedEphemeralCapabilityLease {
 /// Canonical redacted Preserves receipt emitted upon ephemeral capability lease admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EphemeralLeaseAdmissionReceipt {
-    pub schema: String,
-    pub lease_ref: String,
-    pub principal_ref: String,
-    pub holder_ref: String,
-    pub revocation_ref: String,
+    pub schema: alloc::string::String,
+    pub lease_ref: alloc::string::String,
+    pub principal_ref: alloc::string::String,
+    pub holder_ref: alloc::string::String,
+    pub revocation_ref: alloc::string::String,
     pub ttl_secs: u64,
     pub expires_at_secs: u64,
-    pub attestation_root: HardwareAttestationRootKind,
-    pub attestation_digest_ref: String,
-    pub value: PackedValue,
-    pub receipt_ref: String,
+    pub attestation_root: super::attestation::HardwareAttestationRootKind,
+    pub attestation_digest_ref: alloc::string::String,
+    pub value: molten_preserves_core::model::PackedValue,
+    pub receipt_ref: alloc::string::String,
 }
 
 /// Admits an ephemeral Aspen capability lease fail-closed (`<= 900s` TTL, zero standing
@@ -195,8 +195,8 @@ pub struct EphemeralLeaseAdmissionReceipt {
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 pub fn admit_ephemeral_capability_lease(
     request: &EphemeralCapabilityLeaseRequest,
-    attestation: Option<&VerifiedHardwareAttestationWitness>,
-    active_revocations: &[String],
+    attestation: Option<&super::attestation::VerifiedHardwareAttestationWitness>,
+    active_revocations: &[alloc::string::String],
 ) -> core::result::Result<(AdmittedEphemeralCapabilityLease, EphemeralLeaseAdmissionReceipt), EphemeralLeaseError> {
     if request.is_standing_credential {
         return Err(EphemeralLeaseError::StandingCredentialForbidden);
@@ -204,19 +204,19 @@ pub fn admit_ephemeral_capability_lease(
     if request.requested_ttl_secs == 0 {
         return Err(EphemeralLeaseError::ZeroTtlForbidden);
     }
-    if request.requested_ttl_secs > MAX_EPHEMERAL_LEASE_TTL_SECS {
+    if request.requested_ttl_secs > super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS {
         return Err(EphemeralLeaseError::TtlExceedsFifteenMinuteCeiling {
             requested_secs: request.requested_ttl_secs,
-            max_secs: MAX_EPHEMERAL_LEASE_TTL_SECS,
+            max_secs: super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS,
         });
     }
-    if validate_ref(&request.principal_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.principal_ref).is_err() {
         return Err(EphemeralLeaseError::InvalidContentRef("principal_ref"));
     }
-    if validate_ref(&request.holder_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.holder_ref).is_err() {
         return Err(EphemeralLeaseError::InvalidContentRef("holder_ref"));
     }
-    if validate_ref(&request.revocation_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&request.revocation_ref).is_err() {
         return Err(EphemeralLeaseError::InvalidContentRef("revocation_ref"));
     }
     if request.scope.trim().is_empty() {
@@ -248,19 +248,37 @@ pub fn admit_ephemeral_capability_lease(
         .checked_add(request.requested_ttl_secs)
         .ok_or(EphemeralLeaseError::ExpiryTimestampOverflow)?;
 
-    let lease_value = build::record("admitted-ephemeral-capability-lease-v1", vec![
-        build::string(EPHEMERAL_LEASE_ADMISSION_RECEIPT_SCHEMA),
-        build::record("principal-ref", vec![build::string(&request.principal_ref)]),
-        build::record("holder-ref", vec![build::string(&request.holder_ref)]),
-        build::record("revocation-ref", vec![build::string(&request.revocation_ref)]),
-        build::record("scope", vec![build::string(&request.scope)]),
-        build::record("ability", vec![build::string(&request.ability)]),
-        build::record("issued-at-secs", vec![build::u64_value(request.now_secs)]),
-        build::record("expires-at-secs", vec![build::u64_value(expires_at_secs)]),
-        build::record("attestation-root", vec![build::string(witness.root_kind().as_str())]),
-        build::record("attestation-digest-ref", vec![build::string(witness.attestation_digest_ref())]),
+    let lease_value = molten_preserves_core::build::record("admitted-ephemeral-capability-lease-v1", alloc::vec![
+        molten_preserves_core::build::string(EPHEMERAL_LEASE_ADMISSION_RECEIPT_SCHEMA),
+        molten_preserves_core::build::record("principal-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.principal_ref
+        )]),
+        molten_preserves_core::build::record("holder-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.holder_ref
+        )]),
+        molten_preserves_core::build::record("revocation-ref", alloc::vec![molten_preserves_core::build::string(
+            &request.revocation_ref
+        )]),
+        molten_preserves_core::build::record("scope", alloc::vec![molten_preserves_core::build::string(
+            &request.scope
+        )]),
+        molten_preserves_core::build::record("ability", alloc::vec![molten_preserves_core::build::string(
+            &request.ability
+        )]),
+        molten_preserves_core::build::record("issued-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            request.now_secs
+        )]),
+        molten_preserves_core::build::record("expires-at-secs", alloc::vec![molten_preserves_core::build::u64_value(
+            expires_at_secs
+        )]),
+        molten_preserves_core::build::record("attestation-root", alloc::vec![molten_preserves_core::build::string(
+            witness.root_kind().as_str()
+        )]),
+        molten_preserves_core::build::record("attestation-digest-ref", alloc::vec![
+            molten_preserves_core::build::string(witness.attestation_digest_ref())
+        ]),
     ]);
-    let lease_ref = build::canonical_hash(&lease_value);
+    let lease_ref = molten_preserves_core::build::canonical_hash(&lease_value);
 
     let lease = AdmittedEphemeralCapabilityLease {
         lease_ref: lease_ref.clone(),
@@ -272,10 +290,10 @@ pub fn admit_ephemeral_capability_lease(
         issued_at_secs: request.now_secs,
         expires_at_secs,
         attestation_root: witness.root_kind(),
-        attestation_digest_ref: String::from(witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(witness.attestation_digest_ref()),
     };
     let receipt = EphemeralLeaseAdmissionReceipt {
-        schema: String::from(EPHEMERAL_LEASE_ADMISSION_RECEIPT_SCHEMA),
+        schema: alloc::string::String::from(EPHEMERAL_LEASE_ADMISSION_RECEIPT_SCHEMA),
         lease_ref: lease_ref.clone(),
         principal_ref: request.principal_ref.clone(),
         holder_ref: request.holder_ref.clone(),
@@ -283,7 +301,7 @@ pub fn admit_ephemeral_capability_lease(
         ttl_secs: request.requested_ttl_secs,
         expires_at_secs,
         attestation_root: witness.root_kind(),
-        attestation_digest_ref: String::from(witness.attestation_digest_ref()),
+        attestation_digest_ref: alloc::string::String::from(witness.attestation_digest_ref()),
         value: lease_value,
         receipt_ref: lease_ref,
     };
@@ -349,11 +367,11 @@ impl ThresholdRootAction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdRootApprovalClaim {
     pub action: ThresholdRootAction,
-    pub cohort_id: String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
     pub primary_pocket_anchor: RootCustodyDomain,
-    pub participating_domains: Vec<RootCustodyDomain>,
-    pub quorum_receipt_ref: String,
+    pub participating_domains: alloc::vec::Vec<RootCustodyDomain>,
+    pub quorum_receipt_ref: alloc::string::String,
     pub recorded_at_secs: u64,
 }
 
@@ -361,12 +379,12 @@ pub struct ThresholdRootApprovalClaim {
 /// [`BreakGlassDrillVerifierPort`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakGlassDrillReceiptClaim {
-    pub node_id: String,
-    pub cohort_id: String,
+    pub node_id: alloc::string::String,
+    pub cohort_id: alloc::string::String,
     pub target_generation: u64,
-    pub receipt_ref: String,
-    pub capability_ref: String,
-    pub recovery_method: String,
+    pub receipt_ref: alloc::string::String,
+    pub capability_ref: alloc::string::String,
+    pub recovery_method: alloc::string::String,
     pub ttl_secs: u64,
     pub is_delegable: bool,
     pub requires_network: bool,
@@ -391,7 +409,7 @@ pub enum ThresholdWitnessError {
     BreakGlassTtlExceedsCeiling,
     BreakGlassRotationRequired,
     ReceiptInFutureOrExpired,
-    VerifierDenied(String),
+    VerifierDenied(alloc::string::String),
 }
 
 impl core::fmt::Display for ThresholdWitnessError {
@@ -495,12 +513,12 @@ impl BreakGlassDrillVerifierPort for UnwiredBreakGlassDrillVerifier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedThresholdQuorumWitness {
     action: ThresholdRootAction,
-    cohort_id: String,
+    cohort_id: alloc::string::String,
     target_generation: u64,
-    participating_domains: Vec<RootCustodyDomain>,
-    quorum_receipt_ref: String,
+    participating_domains: alloc::vec::Vec<RootCustodyDomain>,
+    quorum_receipt_ref: alloc::string::String,
     recorded_at_secs: u64,
-    witness_ref: String,
+    witness_ref: alloc::string::String,
 }
 
 impl VerifiedThresholdQuorumWitness {
@@ -544,13 +562,13 @@ impl VerifiedThresholdQuorumWitness {
 /// Recovery drill succeeded for `target_generation`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedBreakGlassDrillWitness {
-    node_id: String,
-    cohort_id: String,
+    node_id: alloc::string::String,
+    cohort_id: alloc::string::String,
     target_generation: u64,
-    receipt_ref: String,
-    capability_ref: String,
+    receipt_ref: alloc::string::String,
+    capability_ref: alloc::string::String,
     recorded_at_secs: u64,
-    witness_ref: String,
+    witness_ref: alloc::string::String,
 }
 
 impl VerifiedBreakGlassDrillWitness {
@@ -600,7 +618,7 @@ pub fn admit_threshold_root_quorum_witness(
     if !verifier.is_threshold_verifier_wired() {
         return Err(ThresholdWitnessError::UnwiredThresholdVerifier);
     }
-    if !is_valid_cohort_ref(&claim.cohort_id) {
+    if !super::attestation::is_valid_cohort_ref(&claim.cohort_id) {
         return Err(ThresholdWitnessError::InvalidCohortOrNodeId);
     }
     if claim.target_generation == 0 {
@@ -609,13 +627,13 @@ pub fn admit_threshold_root_quorum_witness(
     if claim.primary_pocket_anchor != RootCustodyDomain::IphoneSecureEnclaveFaceId {
         return Err(ThresholdWitnessError::PrimaryPocketAnchorDisplaced);
     }
-    if validate_ref(&claim.quorum_receipt_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&claim.quorum_receipt_ref).is_err() {
         return Err(ThresholdWitnessError::InvalidContentRef("quorum_receipt_ref"));
     }
     if claim.recorded_at_secs > now_secs {
         return Err(ThresholdWitnessError::ReceiptInFutureOrExpired);
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     let mut primary_count = 0usize;
     for domain in &claim.participating_domains {
         if !seen.insert(*domain) {
@@ -631,15 +649,15 @@ pub fn admit_threshold_root_quorum_witness(
 
     verifier.verify_threshold_quorum(claim, now_secs)?;
 
-    let domain_vals = seen.iter().map(|d| build::string(d.as_str())).collect();
-    let witness_val = build::record("verified-threshold-quorum-witness-v1", vec![
-        build::string(THRESHOLD_QUORUM_WITNESS_SCHEMA),
-        build::string(claim.action.as_str()),
-        build::string(&claim.cohort_id),
-        build::u64_value(claim.target_generation),
-        build::sequence(domain_vals),
-        build::string(&claim.quorum_receipt_ref),
-        build::u64_value(claim.recorded_at_secs),
+    let domain_vals = seen.iter().map(|d| molten_preserves_core::build::string(d.as_str())).collect();
+    let witness_val = molten_preserves_core::build::record("verified-threshold-quorum-witness-v1", alloc::vec![
+        molten_preserves_core::build::string(THRESHOLD_QUORUM_WITNESS_SCHEMA),
+        molten_preserves_core::build::string(claim.action.as_str()),
+        molten_preserves_core::build::string(&claim.cohort_id),
+        molten_preserves_core::build::u64_value(claim.target_generation),
+        molten_preserves_core::build::sequence(domain_vals),
+        molten_preserves_core::build::string(&claim.quorum_receipt_ref),
+        molten_preserves_core::build::u64_value(claim.recorded_at_secs),
     ]);
     Ok(VerifiedThresholdQuorumWitness {
         action: claim.action,
@@ -648,7 +666,7 @@ pub fn admit_threshold_root_quorum_witness(
         participating_domains: seen.into_iter().collect(),
         quorum_receipt_ref: claim.quorum_receipt_ref.clone(),
         recorded_at_secs: claim.recorded_at_secs,
-        witness_ref: build::canonical_hash(&witness_val),
+        witness_ref: molten_preserves_core::build::canonical_hash(&witness_val),
     })
 }
 
@@ -663,16 +681,18 @@ pub fn verify_break_glass_drill_receipt(
     if !verifier.is_break_glass_verifier_wired() {
         return Err(ThresholdWitnessError::UnwiredBreakGlassDrillVerifier);
     }
-    if !is_valid_cohort_ref(&claim.node_id) || !is_valid_cohort_ref(&claim.cohort_id) {
+    if !super::attestation::is_valid_cohort_ref(&claim.node_id)
+        || !super::attestation::is_valid_cohort_ref(&claim.cohort_id)
+    {
         return Err(ThresholdWitnessError::InvalidCohortOrNodeId);
     }
     if claim.target_generation == 0 {
         return Err(ThresholdWitnessError::InvalidGeneration);
     }
-    if validate_ref(&claim.receipt_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&claim.receipt_ref).is_err() {
         return Err(ThresholdWitnessError::InvalidContentRef("receipt_ref"));
     }
-    if validate_ref(&claim.capability_ref).is_err() {
+    if molten_preserves_core::identity::validate_ref(&claim.capability_ref).is_err() {
         return Err(ThresholdWitnessError::InvalidContentRef("capability_ref"));
     }
     if claim.requires_network || claim.requires_raft_quorum {
@@ -681,7 +701,7 @@ pub fn verify_break_glass_drill_receipt(
     if claim.is_delegable {
         return Err(ThresholdWitnessError::BreakGlassDelegationForbidden);
     }
-    if claim.ttl_secs == 0 || claim.ttl_secs > MAX_EPHEMERAL_LEASE_TTL_SECS {
+    if claim.ttl_secs == 0 || claim.ttl_secs > super::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS {
         return Err(ThresholdWitnessError::BreakGlassTtlExceedsCeiling);
     }
     if !claim.mandatory_kek_rotation_required {
@@ -695,15 +715,15 @@ pub fn verify_break_glass_drill_receipt(
 
     verifier.verify_break_glass_drill(claim, now_secs)?;
 
-    let witness_val = build::record("verified-break-glass-drill-witness-v1", vec![
-        build::string(BREAK_GLASS_DRILL_WITNESS_SCHEMA),
-        build::string(&claim.node_id),
-        build::string(&claim.cohort_id),
-        build::u64_value(claim.target_generation),
-        build::string(&claim.receipt_ref),
-        build::string(&claim.capability_ref),
-        build::string(&claim.recovery_method),
-        build::u64_value(claim.recorded_at_secs),
+    let witness_val = molten_preserves_core::build::record("verified-break-glass-drill-witness-v1", alloc::vec![
+        molten_preserves_core::build::string(BREAK_GLASS_DRILL_WITNESS_SCHEMA),
+        molten_preserves_core::build::string(&claim.node_id),
+        molten_preserves_core::build::string(&claim.cohort_id),
+        molten_preserves_core::build::u64_value(claim.target_generation),
+        molten_preserves_core::build::string(&claim.receipt_ref),
+        molten_preserves_core::build::string(&claim.capability_ref),
+        molten_preserves_core::build::string(&claim.recovery_method),
+        molten_preserves_core::build::u64_value(claim.recorded_at_secs),
     ]);
     Ok(VerifiedBreakGlassDrillWitness {
         node_id: claim.node_id.clone(),
@@ -712,6 +732,6 @@ pub fn verify_break_glass_drill_receipt(
         receipt_ref: claim.receipt_ref.clone(),
         capability_ref: claim.capability_ref.clone(),
         recorded_at_secs: claim.recorded_at_secs,
-        witness_ref: build::canonical_hash(&witness_val),
+        witness_ref: molten_preserves_core::build::canonical_hash(&witness_val),
     })
 }

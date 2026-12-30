@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn schedule_evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
+fn evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence() {
     let schedules = alloc::vec![
         RisingTideSchedule {
             schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),
@@ -100,7 +100,7 @@ fn schedule_evaluation_honestly_skips_kvm_on_non_kvm_hosts_and_claims_with_fence
 }
 
 #[test]
-fn schedule_evaluation_checks_arch_mismatch_and_invalid_interval() {
+fn evaluation_checks_arch_mismatch_and_invalid_interval() {
     let schedules = alloc::vec![
         RisingTideSchedule {
             schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),
@@ -147,7 +147,7 @@ fn schedule_evaluation_checks_arch_mismatch_and_invalid_interval() {
 }
 
 #[test]
-fn rising_tide_schedule_bridges_cleanly_to_durable_schedule_v1_and_enforces_capabilities() {
+fn bridges_cleanly_to_durable_v1_and_enforces_capabilities() {
     let receipt_digest = test_gen_hex("rt-last-receipt");
     let rt = RisingTideSchedule {
         schema: alloc::string::String::from(RISING_TIDE_SCHEDULE_SCHEMA),

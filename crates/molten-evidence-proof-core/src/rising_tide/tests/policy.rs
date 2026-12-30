@@ -11,7 +11,7 @@ fn rising_tide_provenance_class_roundtrips_with_kamacite_closed_enum() {
 }
 
 #[test]
-fn rising_tide_policy_enforces_required_classes_and_fail_closed_guards() {
+fn enforces_required_classes_and_fail_closed_guards() {
     let key = super::test_signing_key(7);
     let trusted = [key.verifying_key()];
     let candidate_gen = super::test_gen_hex("rising-tide-policy-gen");

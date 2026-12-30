@@ -18,7 +18,7 @@ const SCOPE_KEY_A2: &str = "blake3:444444444444444444444444444444444444444444444
 const SCOPE_KEY_B1: &str = "blake3:5555555555555555555555555555555555555555555555555555555555555555";
 const CA_BOOTSTRAP_REF: &str = "blake3:6666666666666666666666666666666666666666666666666666666666666666";
 
-pub(super) fn relay_descriptor() -> MeshRelayProfileDescriptor {
+pub(super) fn profile_descriptor() -> MeshRelayProfileDescriptor {
     MeshRelayProfileDescriptor {
         profile_id: MESH_RELAY_PROFILE_ID.to_string(),
         relay_mode: RelayModeSelection::OperatorAllowlistOnly,
@@ -67,7 +67,7 @@ pub(super) fn sample_registry_and_context()
     .expect("provision scope a");
 
     let context = HintValidationContext {
-        profile: relay_descriptor(),
+        profile: profile_descriptor(),
         allowlist: sample_allowlist(),
         address_policy: AddressClassPolicy::production_default(),
         expected_cluster_id: cluster.clone(),
@@ -144,16 +144,16 @@ fn direct_lan_remains_fail_closed_and_allowlist_denies_public_default_relays() {
 
     let mut transport_prof = profile(TransportAdapterKind::IrohLive, false);
     transport_prof.profile_id = MESH_RELAY_PROFILE_ID.to_string();
-    assert_eq!(validate_mesh_relay_profile(&transport_prof, &relay_descriptor()), Ok(()));
+    assert_eq!(validate_mesh_relay_profile(&transport_prof, &profile_descriptor()), Ok(()));
 
     let mut direct_prof = transport_prof.clone();
     direct_prof.profile_id = DIRECT_LAN_STREAM_PROFILE.to_string();
     assert_eq!(
-        validate_mesh_relay_profile(&direct_prof, &relay_descriptor()),
+        validate_mesh_relay_profile(&direct_prof, &profile_descriptor()),
         Err(MeshRelayIssue::DirectLanForbidsRelayOrDiscovery)
     );
 
-    let mut zero_rtt_desc = relay_descriptor();
+    let mut zero_rtt_desc = profile_descriptor();
     zero_rtt_desc.zero_rtt_policy = ZeroRttPolicy::Attempted;
     assert_eq!(
         validate_mesh_relay_profile(&transport_prof, &zero_rtt_desc),

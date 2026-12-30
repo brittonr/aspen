@@ -1,8 +1,5 @@
 //! Pure host-capability evaluation and generation-fenced schedule claiming.
 
-use crate::rising_tide::RisingTideError;
-use crate::rising_tide::RisingTideSchedule;
-
 /// Capability profile of a fleet host evaluating Aspen `fabric_time` schedules.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +49,7 @@ pub struct ScheduleEvaluation {
     pub host: alloc::string::String,
     pub arch: alloc::string::String,
     pub now_unix_secs: u64,
-    pub due: alloc::vec::Vec<RisingTideSchedule>,
+    pub due: alloc::vec::Vec<crate::rising_tide::RisingTideSchedule>,
     pub skipped: alloc::vec::Vec<SkippedSchedule>,
 }
 
@@ -62,7 +59,7 @@ pub struct ScheduleEvaluation {
 /// (or `/dev/kvm` is absent), enforces `required_arch`, and sorts results deterministically by
 /// `schedule_id`.
 pub fn evaluate_due_schedules(
-    schedules: &[RisingTideSchedule],
+    schedules: &[crate::rising_tide::RisingTideSchedule],
     host_caps: &HostCapabilityProfile,
     now_unix_secs: u64,
 ) -> ScheduleEvaluation {
@@ -98,29 +95,30 @@ pub fn evaluate_due_schedules(
 /// Bumps `generation_fence` by 1, advances `next_due_unix_secs` to `now_unix_secs + interval_secs`,
 /// and records `last_claimed_by = Some(host_caps.host)`.
 pub fn claim_schedule_window(
-    schedule: &RisingTideSchedule,
+    schedule: &crate::rising_tide::RisingTideSchedule,
     host_caps: &HostCapabilityProfile,
     now_unix_secs: u64,
-) -> Result<RisingTideSchedule, RisingTideError> {
+) -> Result<crate::rising_tide::RisingTideSchedule, crate::rising_tide::RisingTideError> {
     if let Err((reason, detail)) = check_schedule_eligibility(schedule, host_caps, now_unix_secs) {
         return match reason {
-            ScheduleSkipReason::NotYetDue => Err(RisingTideError::ScheduleNotDue {
+            ScheduleSkipReason::NotYetDue => Err(crate::rising_tide::RisingTideError::ScheduleNotDue {
                 schedule_id: schedule.schedule_id.clone(),
                 next_due_unix_secs: schedule.next_due_unix_secs,
                 now_unix_secs,
             }),
-            ScheduleSkipReason::InvalidSchedule => Err(RisingTideError::InvalidSchedule(detail)),
-            other => Err(RisingTideError::ScheduleNotEligible {
+            ScheduleSkipReason::InvalidSchedule => Err(crate::rising_tide::RisingTideError::InvalidSchedule(detail)),
+            other => Err(crate::rising_tide::RisingTideError::ScheduleNotEligible {
                 schedule_id: schedule.schedule_id.clone(),
                 reason: other,
             }),
         };
     }
 
-    let next_fence =
-        schedule.generation_fence.checked_add(1).ok_or_else(|| RisingTideError::GenerationFenceOverflow {
+    let next_fence = schedule.generation_fence.checked_add(1).ok_or_else(|| {
+        crate::rising_tide::RisingTideError::GenerationFenceOverflow {
             schedule_id: schedule.schedule_id.clone(),
-        })?;
+        }
+    })?;
     let mut claimed = schedule.clone();
     claimed.generation_fence = next_fence;
     claimed.next_due_unix_secs = now_unix_secs.saturating_add(schedule.interval_secs);
@@ -129,7 +127,7 @@ pub fn claim_schedule_window(
 }
 
 pub(super) fn check_schedule_eligibility(
-    schedule: &RisingTideSchedule,
+    schedule: &crate::rising_tide::RisingTideSchedule,
     host_caps: &HostCapabilityProfile,
     now_unix_secs: u64,
 ) -> Result<(), (ScheduleSkipReason, alloc::string::String)> {
