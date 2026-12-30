@@ -1,5 +1,3 @@
-use super::command::soak;
-
 type Command = super::command::Command;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
@@ -19,8 +17,8 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn evidence_export(args: soak::EvidenceExportArgs) -> Outcome<()> {
-    let soak::EvidenceExportArgs {
+fn evidence_export(args: super::command::soak::EvidenceExportArgs) -> Outcome<()> {
+    let super::command::soak::EvidenceExportArgs {
         node,
         node_evidence,
         artifacts,
@@ -40,8 +38,8 @@ fn evidence_export(args: soak::EvidenceExportArgs) -> Outcome<()> {
     emit_value(out.as_ref(), &value, &format!("prod-soak evidence-export ref={reference} node={node}"))
 }
 
-fn durability(args: soak::DurabilityArgs) -> Outcome<()> {
-    let soak::DurabilityArgs {
+fn durability(args: super::command::soak::DurabilityArgs) -> Outcome<()> {
+    let super::command::soak::DurabilityArgs {
         scenario,
         queued_control_refs,
         recovery_refs,
@@ -72,8 +70,8 @@ fn durability(args: soak::DurabilityArgs) -> Outcome<()> {
     )
 }
 
-fn fault_case(args: soak::FaultCaseArgs) -> Outcome<()> {
-    let soak::FaultCaseArgs {
+fn fault_case(args: super::command::soak::FaultCaseArgs) -> Outcome<()> {
+    let super::command::soak::FaultCaseArgs {
         scenario,
         fault_kind,
         injection,
@@ -106,8 +104,8 @@ fn fault_case(args: soak::FaultCaseArgs) -> Outcome<()> {
     )
 }
 
-fn resource_envelope(args: soak::ResourceEnvelopeArgs) -> Outcome<()> {
-    let soak::ResourceEnvelopeArgs {
+fn resource_envelope(args: super::command::soak::ResourceEnvelopeArgs) -> Outcome<()> {
+    let super::command::soak::ResourceEnvelopeArgs {
         scenario,
         queue_depth,
         max_queue_depth,
@@ -154,8 +152,8 @@ fn resource_envelope(args: soak::ResourceEnvelopeArgs) -> Outcome<()> {
     )
 }
 
-fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
-    let soak::FaultMatrixArgs {
+fn fault_matrix(args: super::command::soak::FaultMatrixArgs) -> Outcome<()> {
+    let super::command::soak::FaultMatrixArgs {
         scenario,
         fault_cases,
         fault_kinds,
@@ -181,8 +179,8 @@ fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
     )
 }
 
-fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
-    let soak::RunReceiptArgs {
+fn run_receipt(args: super::command::soak::RunReceiptArgs) -> Outcome<()> {
+    let super::command::soak::RunReceiptArgs {
         topology,
         node_evidence,
         scenario,

@@ -45,7 +45,7 @@ pub(super) const OUTER_CHECKS_INDEX: usize = 3;
 pub(super) const OUTER_FIELD_COUNT: usize = 4;
 
 pub(super) fn test_profile() -> Profile {
-    crate::canonical::fixture_profile(TransportProfile {
+    crate::canonical::records::fixture_profile(TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "iroh-cross-process-v1".to_string(),
         profile_ref: PROFILE_REF.to_string(),

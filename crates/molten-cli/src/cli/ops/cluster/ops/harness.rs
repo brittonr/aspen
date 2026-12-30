@@ -1,10 +1,5 @@
-use super::args::FabricTransportRun;
-use super::args::FabricTransportVerify;
-use super::args::HarnessRun;
-use super::args::HarnessVerify;
-
 // r[impl molten.testing.receipt_first_cluster_harness.cli_receipt_surface]
-pub(super) fn harness_run(input: HarnessRun) -> molten::failures::Result<()> {
+pub(super) fn harness_run(input: super::args::HarnessRun) -> molten::failures::Result<()> {
     let node_binary = input.node_binary.map_or_else(std::env::current_exe, Ok)?;
     let execution = molten::cluster_harness::execute(&molten::cluster_harness::ExecutionInput {
         fixture_path: input.fixture,
@@ -35,7 +30,7 @@ pub(super) fn harness_run(input: HarnessRun) -> molten::failures::Result<()> {
 }
 
 // r[impl molten.testing.receipt_first_cluster_harness.run_artifact_directory]
-pub(super) fn harness_verify(input: HarnessVerify) -> molten::failures::Result<()> {
+pub(super) fn harness_verify(input: super::args::HarnessVerify) -> molten::failures::Result<()> {
     let verification = molten::cluster_harness::verify_run_directory(&input.run_dir)?;
     println!(
         "cluster harness verify decision={} index={} verification={} run_dir={}",
@@ -54,7 +49,7 @@ pub(super) fn harness_verify(input: HarnessVerify) -> molten::failures::Result<(
 }
 
 // r[impl molten.fabric_transport.distinct_process_evidence]
-pub(super) fn fabric_transport_run(input: FabricTransportRun) -> molten::failures::Result<()> {
+pub(super) fn fabric_transport_run(input: super::args::FabricTransportRun) -> molten::failures::Result<()> {
     let process_binary = input.process_binary.map_or_else(std::env::current_exe, Ok)?;
     let execution =
         molten::cluster_harness::execute_distinct_process_run(&molten::cluster_harness::DistinctProcessRunInput {
@@ -82,7 +77,7 @@ pub(super) fn fabric_transport_run(input: FabricTransportRun) -> molten::failure
 }
 
 // r[impl molten.fabric_transport.distinct_process_evidence]
-pub(super) fn fabric_transport_verify(input: FabricTransportVerify) -> molten::failures::Result<()> {
+pub(super) fn fabric_transport_verify(input: super::args::FabricTransportVerify) -> molten::failures::Result<()> {
     let verification = molten::cluster_harness::verify_distinct_process_run(&input.run_dir)?;
     println!(
         "fabric transport distinct-process verify decision={} parent={} verification={} run_dir={}",

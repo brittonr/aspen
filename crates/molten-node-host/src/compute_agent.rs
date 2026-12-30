@@ -9,8 +9,6 @@ pub(crate) mod probe;
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
-
 pub use agent::ComputeAgent;
 pub use ledger::ComputeAgentConfig;
 pub use ledger::ComputeMetricsSnapshot;
@@ -18,7 +16,7 @@ pub use ledger::ComputeOfferPublishOutcome;
 pub use ledger::ComputeReservationLedger;
 
 /// Default periodic compute offer publication cadence (2 seconds).
-pub const DEFAULT_OFFER_PUBLISH_INTERVAL: Duration = Duration::from_secs(2);
+pub const DEFAULT_OFFER_PUBLISH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
 /// Default periodic compute offer publication cadence in milliseconds.
 pub const DEFAULT_OFFER_PUBLISH_INTERVAL_MS: u64 = 2_000;
 /// Default compute offer validity horizon in seconds.
@@ -48,8 +46,6 @@ pub mod host_fs {
     pub use super::cgroup::materialize_cgroup_v2;
     pub use super::cgroup::teardown_cgroup_v2;
     pub use super::offer::publish_compute_offer_atomic;
-    #[cfg(test)]
-    pub(super) use super::offer::publish_compute_offer_atomic_with_seq;
     pub use super::probe::is_device_node_present;
     pub use super::probe::list_dir_names_sorted;
     pub use super::probe::list_dir_names_with_prefix_sorted;

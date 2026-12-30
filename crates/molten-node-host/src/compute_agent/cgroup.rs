@@ -1,15 +1,9 @@
 //! Symlink-safe cgroup v2 leaf directory materialization and teardown.
 
 use std::io::Write as _;
-use std::path::Path;
-use std::path::PathBuf;
 
 use cap_fs_ext::DirExt as _;
 use cap_fs_ext::OpenOptionsFollowExt as _;
-
-use super::probe::validate_no_symlink_ancestors;
-use crate::error::Failure;
-use crate::error::Result;
 
 /// Validate a single-component cgroup leaf directory name (ASCII alphanumeric, `-`, `_`, `.`).
 pub fn is_valid_cgroup_leaf(leaf_name: &str) -> bool {
@@ -30,26 +24,27 @@ pub fn is_valid_cgroup_leaf(leaf_name: &str) -> bool {
 /// Returns [`Failure`] if `leaf_name` is invalid, any ancestor of `base_dir` is a symlink,
 /// the leaf already exists, or writing any control file fails.
 pub fn materialize_cgroup_v2(
-    base_dir: &Path,
+    base_dir: &std::path::Path,
     leaf_name: &str,
     cpu_max: Option<&str>,
     memory_max_bytes: Option<u64>,
-) -> Result<PathBuf> {
+) -> crate::error::Result<std::path::PathBuf> {
     if !is_valid_cgroup_leaf(leaf_name) {
-        return Err(Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
+        return Err(crate::error::Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
     }
-    validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
-    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
+    super::probe::validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
+    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority())
+        .map_err(crate::error::Failure::from)?;
     // Atomic create_dir: fail closed if the leaf already exists (no silent reuse).
     root.create_dir(leaf_name).map_err(|err| {
         if err.kind() == std::io::ErrorKind::AlreadyExists {
-            Failure::invalid_harness(format!("cgroup v2 leaf {leaf_name} already exists"))
+            crate::error::Failure::invalid_harness(format!("cgroup v2 leaf {leaf_name} already exists"))
         } else {
-            Failure::from(err)
+            crate::error::Failure::from(err)
         }
     })?;
-    let write_result = (|| -> Result<()> {
-        let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(Failure::from)?;
+    let write_result = (|| -> crate::error::Result<()> {
+        let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(crate::error::Failure::from)?;
         if let Some(cpu_quota) = cpu_max {
             write_cgroup_control(&leaf_dir, "cpu.max", cpu_quota.as_bytes())?;
         }
@@ -61,7 +56,7 @@ pub fn materialize_cgroup_v2(
     })();
     if let Err(err) = write_result {
         if let Some(cleanup_note) = cleanup_new_leaf(&root, leaf_name) {
-            return Err(Failure::Io(format!("{err} (rollback cleanup also failed: {cleanup_note})")));
+            return Err(crate::error::Failure::Io(format!("{err} (rollback cleanup also failed: {cleanup_note})")));
         }
         return Err(err);
     }
@@ -98,57 +93,62 @@ fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) -> Option<String> 
 /// # Errors
 /// Returns [`Failure`] if `leaf_name` is invalid, any ancestor of `base_dir` is a symlink,
 /// or removing control files or the leaf directory fails.
-pub fn teardown_cgroup_v2(base_dir: &Path, leaf_name: &str) -> Result<bool> {
+pub fn teardown_cgroup_v2(base_dir: &std::path::Path, leaf_name: &str) -> crate::error::Result<bool> {
     if !is_valid_cgroup_leaf(leaf_name) {
-        return Err(Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
+        return Err(crate::error::Failure::invalid_harness(format!("invalid cgroup v2 leaf name: {leaf_name}")));
     }
     if let Err(err) = std::fs::symlink_metadata(base_dir)
         && err.kind() == std::io::ErrorKind::NotFound
     {
         return Ok(false);
     }
-    validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
-    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority()).map_err(Failure::from)?;
+    super::probe::validate_no_symlink_ancestors(base_dir, "cgroup v2")?;
+    let root = cap_std::fs::Dir::open_ambient_dir(base_dir, cap_std::ambient_authority())
+        .map_err(crate::error::Failure::from)?;
     let leaf_meta = match root.symlink_metadata(leaf_name) {
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(err) => return Err(Failure::from(err)),
+        Err(err) => return Err(crate::error::Failure::from(err)),
     };
     if leaf_meta.file_type().is_symlink() || !leaf_meta.is_dir() {
-        return Err(Failure::invalid_harness(format!("refusing to tear down non-directory cgroup leaf {leaf_name}")));
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "refusing to tear down non-directory cgroup leaf {leaf_name}"
+        )));
     }
-    let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(Failure::from)?;
+    let leaf_dir = root.open_dir_nofollow(leaf_name).map_err(crate::error::Failure::from)?;
     for control in ["cpu.max", "memory.max"] {
         match leaf_dir.symlink_metadata(control) {
             Ok(meta) => {
                 if meta.file_type().is_symlink() || !meta.is_file() {
-                    return Err(Failure::invalid_harness(format!(
+                    return Err(crate::error::Failure::invalid_harness(format!(
                         "cgroup control {control} in leaf {leaf_name} is not a regular file"
                     )));
                 }
-                leaf_dir.remove_file(control).map_err(Failure::from)?;
+                leaf_dir.remove_file(control).map_err(crate::error::Failure::from)?;
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => return Err(Failure::from(err)),
+            Err(err) => return Err(crate::error::Failure::from(err)),
         }
     }
     drop(leaf_dir);
     match root.remove_dir(leaf_name) {
         Ok(()) => Ok(true),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(err) => Err(Failure::from(err)),
+        Err(err) => Err(crate::error::Failure::from(err)),
     }
 }
 
-fn write_cgroup_control(dir: &cap_std::fs::Dir, filename: &str, bytes: &[u8]) -> Result<()> {
+fn write_cgroup_control(dir: &cap_std::fs::Dir, filename: &str, bytes: &[u8]) -> crate::error::Result<()> {
     if let Ok(meta) = dir.symlink_metadata(filename)
         && (meta.file_type().is_symlink() || !meta.is_file())
     {
-        return Err(Failure::invalid_harness(format!("cgroup control {filename} must be a regular file")));
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "cgroup control {filename} must be a regular file"
+        )));
     }
     let mut opts = cap_std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true).follow(cap_fs_ext::FollowSymlinks::No);
-    let mut file = dir.open_with(filename, &opts).map_err(Failure::from)?;
-    file.write_all(bytes).map_err(Failure::from)?;
-    file.flush().map_err(Failure::from)
+    let mut file = dir.open_with(filename, &opts).map_err(crate::error::Failure::from)?;
+    file.write_all(bytes).map_err(crate::error::Failure::from)?;
+    file.flush().map_err(crate::error::Failure::from)
 }

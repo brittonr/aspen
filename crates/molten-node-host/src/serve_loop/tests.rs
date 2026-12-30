@@ -1,16 +1,13 @@
-use std::time::Duration;
-
 use super::*;
-use crate::observability::BufferedTelemetrySink;
 
 #[test]
 fn continuous_serve_mode_runs_past_max_ticks_and_exits_cleanly_on_shutdown_signal() {
     let (handle, signal) = ShutdownSignal::pair();
-    let sink = BufferedTelemetrySink::new(64);
+    let sink = crate::observability::BufferedTelemetrySink::new(64);
     let controller = ServeLoopController::new(
         ServeLoopConfig {
             mode: ServeLoopMode::Continuous,
-            idle_backoff: Duration::from_millis(5),
+            idle_backoff: std::time::Duration::from_millis(5),
             wal_check_enabled: true,
         },
         signal,
@@ -43,13 +40,13 @@ fn continuous_serve_mode_runs_past_max_ticks_and_exits_cleanly_on_shutdown_signa
 #[test]
 fn max_ticks_mode_is_bounded_and_corrupted_wal_fails_closed() {
     let (_handle, signal) = ShutdownSignal::pair();
-    let sink = BufferedTelemetrySink::new(32);
+    let sink = crate::observability::BufferedTelemetrySink::new(32);
 
     // MaxTicks(0) rejected fail-closed.
     let zero_ctrl = ServeLoopController::new(
         ServeLoopConfig {
             mode: ServeLoopMode::MaxTicks(0),
-            idle_backoff: Duration::from_millis(1),
+            idle_backoff: std::time::Duration::from_millis(1),
             wal_check_enabled: false,
         },
         signal.clone(),
@@ -65,7 +62,7 @@ fn max_ticks_mode_is_bounded_and_corrupted_wal_fails_closed() {
     let corrupt_ctrl = ServeLoopController::new(
         ServeLoopConfig {
             mode: ServeLoopMode::Continuous,
-            idle_backoff: Duration::from_millis(1),
+            idle_backoff: std::time::Duration::from_millis(1),
             wal_check_enabled: true,
         },
         signal.clone(),
@@ -87,7 +84,7 @@ fn max_ticks_mode_is_bounded_and_corrupted_wal_fails_closed() {
     let bounded_ctrl = ServeLoopController::new(
         ServeLoopConfig {
             mode: ServeLoopMode::MaxTicks(3),
-            idle_backoff: Duration::from_millis(1),
+            idle_backoff: std::time::Duration::from_millis(1),
             wal_check_enabled: false,
         },
         signal,
@@ -133,11 +130,11 @@ fn verify_state_root_wal_detects_clean_recovered_and_corrupted_logs() {
 #[test]
 fn serve_loop_drives_periodic_2s_compute_offer_publisher() {
     let (_handle, signal) = ShutdownSignal::pair();
-    let sink = BufferedTelemetrySink::new(64);
+    let sink = crate::observability::BufferedTelemetrySink::new(64);
     let controller = ServeLoopController::new(
         ServeLoopConfig {
             mode: ServeLoopMode::MaxTicks(5),
-            idle_backoff: Duration::from_millis(1),
+            idle_backoff: std::time::Duration::from_millis(1),
             wal_check_enabled: false,
         },
         signal,

@@ -5,31 +5,6 @@
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
-use std::collections::BTreeMap;
-use std::collections::VecDeque;
-use std::path::Path;
-
-use molten_core::fabric_observability::CapsuleCaptureScope;
-use molten_core::fabric_observability::CapsuleClosure;
-use molten_core::fabric_observability::CapsuleEffectRecord;
-use molten_core::fabric_observability::CapsuleIssue;
-use molten_core::fabric_observability::CapsuleKind;
-use molten_core::fabric_observability::CapsuleSealAuthorization;
-use molten_core::fabric_observability::CapsuleTurnRecord;
-use molten_core::fabric_observability::EvictionWatermark;
-use molten_core::fabric_observability::FLIGHT_CAPSULE_SCHEMA;
-use molten_core::fabric_observability::FlightCapsule;
-use molten_core::fabric_observability::MAX_CAPSULE_TURNS;
-use molten_core::fabric_observability::RedactionPolicy;
-use molten_core::fabric_observability::TimeTravelSession;
-use molten_core::fabric_observability::authorize_capsule_seal;
-use molten_core::fabric_observability::seal_diagnostic_capsule;
-use molten_core::fabric_observability::validate_capsule_for_exact_replay;
-use molten_core::fabric_observability::validate_capsule_for_kind;
-
-use super::ObserveGrant;
-use super::ObserveGrantFence;
-
 /// Required scope for `DiagnosticRedacted` flight-recorder captures.
 pub const SCOPE_TRACE_CAPTURE_DIAGNOSTIC: &str = "observe:trace-capture";
 /// Required scope for `ReplayComplete` flight-recorder captures.
@@ -38,8 +13,8 @@ pub const SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE: &str = "observe:trace-capture-rep
 /// Request parameters for sealing a live flight-recorder capsule.
 pub struct CapsuleCaptureRequest<'a> {
     pub capsule_id: &'a str,
-    pub requested_kind: CapsuleKind,
-    pub grant: &'a ObserveGrant,
+    pub requested_kind: molten_core::fabric_observability::CapsuleKind,
+    pub grant: &'a super::ObserveGrant,
     pub now_ms: u64,
 }
 
@@ -48,7 +23,7 @@ pub struct CapsuleCaptureRequest<'a> {
 pub enum FlightRecorderError {
     UnrecognizedScope(String),
     GrantExpired { expires_at_ms: u64, now_ms: u64 },
-    Capsule(Vec<CapsuleIssue>),
+    Capsule(Vec<molten_core::fabric_observability::CapsuleIssue>),
     NonEmptyReplayRoot(String),
     InvalidReplayRoot(String),
     Codec(String),
@@ -78,10 +53,14 @@ impl core::error::Error for FlightRecorderError {}
 /// # Errors
 /// Returns [`FlightRecorderError::UnrecognizedScope`] if the scope is neither
 /// `observe:trace-capture` nor `observe:trace-capture-replay-complete`.
-pub fn parse_capture_scope(scope: &str) -> Result<CapsuleCaptureScope, FlightRecorderError> {
+pub fn parse_capture_scope(
+    scope: &str,
+) -> Result<molten_core::fabric_observability::CapsuleCaptureScope, FlightRecorderError> {
     match scope {
-        SCOPE_TRACE_CAPTURE_DIAGNOSTIC => Ok(CapsuleCaptureScope::DiagnosticOnly),
-        SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE => Ok(CapsuleCaptureScope::ReplayComplete),
+        SCOPE_TRACE_CAPTURE_DIAGNOSTIC => Ok(molten_core::fabric_observability::CapsuleCaptureScope::DiagnosticOnly),
+        SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE => {
+            Ok(molten_core::fabric_observability::CapsuleCaptureScope::ReplayComplete)
+        }
         other => Err(FlightRecorderError::UnrecognizedScope(String::from(other))),
     }
 }
@@ -91,30 +70,34 @@ pub fn parse_capture_scope(scope: &str) -> Result<CapsuleCaptureScope, FlightRec
 #[derive(Debug, Clone)]
 pub struct FlightRecorder {
     max_turns: usize,
-    redaction: RedactionPolicy,
-    closure: CapsuleClosure,
-    turns: VecDeque<CapsuleTurnRecord>,
+    redaction: molten_core::fabric_observability::RedactionPolicy,
+    closure: molten_core::fabric_observability::CapsuleClosure,
+    turns: std::collections::VecDeque<molten_core::fabric_observability::CapsuleTurnRecord>,
     evicted_turn_count: u64,
 }
 
 impl FlightRecorder {
     /// Construct a fixed-capacity flight recorder anchored to an initial [`CapsuleClosure`].
     #[must_use]
-    pub fn new(max_turns: u64, closure: CapsuleClosure, redaction: RedactionPolicy) -> Self {
-        let hard_max = usize::try_from(MAX_CAPSULE_TURNS).unwrap_or(4_096);
+    pub fn new(
+        max_turns: u64,
+        closure: molten_core::fabric_observability::CapsuleClosure,
+        redaction: molten_core::fabric_observability::RedactionPolicy,
+    ) -> Self {
+        let hard_max = usize::try_from(molten_core::fabric_observability::MAX_CAPSULE_TURNS).unwrap_or(4_096);
         let bounded = usize::try_from(max_turns).unwrap_or(hard_max).clamp(1, hard_max);
         Self {
             max_turns: bounded,
             redaction,
             closure,
-            turns: VecDeque::with_capacity(bounded.min(64)),
+            turns: std::collections::VecDeque::with_capacity(bounded.min(64)),
             evicted_turn_count: 0,
         }
     }
 
     /// Append a committed turn to the fixed-capacity ring, updating eviction watermarks and
     /// advancing the retained starting snapshot root when an older turn is evicted.
-    pub fn record_turn(&mut self, turn: CapsuleTurnRecord) {
+    pub fn record_turn(&mut self, turn: molten_core::fabric_observability::CapsuleTurnRecord) {
         if self.turns.len() >= self.max_turns
             && let Some(evicted) = self.turns.pop_front()
         {
@@ -126,8 +109,8 @@ impl FlightRecorder {
     }
 
     #[must_use]
-    pub fn eviction_watermark(&self) -> EvictionWatermark {
-        EvictionWatermark {
+    pub fn eviction_watermark(&self) -> molten_core::fabric_observability::EvictionWatermark {
+        molten_core::fabric_observability::EvictionWatermark {
             evicted_turn_count: self.evicted_turn_count,
             earliest_retained_turn_index: self.turns.front().map_or(self.evicted_turn_count, |t| t.turn_index),
         }
@@ -148,8 +131,8 @@ impl FlightRecorder {
     pub fn seal_capsule(
         &self,
         request: &CapsuleCaptureRequest<'_>,
-        fence: &ObserveGrantFence,
-    ) -> Result<FlightCapsule, FlightRecorderError> {
+        fence: &super::ObserveGrantFence,
+    ) -> Result<molten_core::fabric_observability::FlightCapsule, FlightRecorderError> {
         if request.now_ms >= request.grant.expires_at_ms {
             return Err(FlightRecorderError::GrantExpired {
                 expires_at_ms: request.grant.expires_at_ms,
@@ -159,17 +142,19 @@ impl FlightRecorder {
         let held_scope = parse_capture_scope(&request.grant.scope)?;
         let current_generation = fence.current_generation();
         let is_grant_revoked = fence.is_grant_revoked(&request.grant.grant_id);
-        authorize_capsule_seal(CapsuleSealAuthorization {
-            requested_kind: request.requested_kind,
-            held_scope,
-            capture_grant_generation: request.grant.generation,
-            current_grant_generation: current_generation,
-            is_grant_revoked,
-        })
+        molten_core::fabric_observability::authorize_capsule_seal(
+            molten_core::fabric_observability::CapsuleSealAuthorization {
+                requested_kind: request.requested_kind,
+                held_scope,
+                capture_grant_generation: request.grant.generation,
+                current_grant_generation: current_generation,
+                is_grant_revoked,
+            },
+        )
         .map_err(|issue| FlightRecorderError::Capsule(vec![issue]))?;
 
-        let raw_capsule = FlightCapsule {
-            schema: String::from(FLIGHT_CAPSULE_SCHEMA),
+        let raw_capsule = molten_core::fabric_observability::FlightCapsule {
+            schema: String::from(molten_core::fabric_observability::FLIGHT_CAPSULE_SCHEMA),
             capsule_id: String::from(request.capsule_id),
             kind: request.requested_kind,
             capture_grant_generation: current_generation,
@@ -179,13 +164,16 @@ impl FlightRecorder {
         };
 
         match request.requested_kind {
-            CapsuleKind::DiagnosticRedacted => {
-                let scrubbed = seal_diagnostic_capsule(&raw_capsule, &self.redaction);
-                validate_capsule_for_kind(&scrubbed, &self.redaction).map_err(FlightRecorderError::Capsule)?;
+            molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted => {
+                let scrubbed =
+                    molten_core::fabric_observability::seal_diagnostic_capsule(&raw_capsule, &self.redaction);
+                molten_core::fabric_observability::validate_capsule_for_kind(&scrubbed, &self.redaction)
+                    .map_err(FlightRecorderError::Capsule)?;
                 Ok(scrubbed)
             }
-            CapsuleKind::ReplayComplete => {
-                validate_capsule_for_exact_replay(&raw_capsule).map_err(FlightRecorderError::Capsule)?;
+            molten_core::fabric_observability::CapsuleKind::ReplayComplete => {
+                molten_core::fabric_observability::validate_capsule_for_exact_replay(&raw_capsule)
+                    .map_err(FlightRecorderError::Capsule)?;
                 Ok(raw_capsule)
             }
         }
@@ -203,15 +191,16 @@ impl FlightRecorder {
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 pub fn open_offline_time_travel_in_empty_root(
-    capsule: FlightCapsule,
-    empty_state_root: &Path,
-) -> Result<TimeTravelSession, FlightRecorderError> {
+    capsule: molten_core::fabric_observability::FlightCapsule,
+    empty_state_root: &std::path::Path,
+) -> Result<molten_core::fabric_observability::TimeTravelSession, FlightRecorderError> {
     let mut entries = std::fs::read_dir(empty_state_root)
         .map_err(|error| FlightRecorderError::InvalidReplayRoot(format!("{}: {error}", empty_state_root.display())))?;
     if entries.next().is_some() {
         return Err(FlightRecorderError::NonEmptyReplayRoot(empty_state_root.display().to_string()));
     }
-    TimeTravelSession::open_exact_replay(capsule).map_err(FlightRecorderError::Capsule)
+    molten_core::fabric_observability::TimeTravelSession::open_exact_replay(capsule)
+        .map_err(FlightRecorderError::Capsule)
 }
 
 /// Helper to build a deterministic [`CapsuleEffectRecord`] for capture tests and CLI harnesses.
@@ -222,8 +211,8 @@ pub fn make_capsule_effect(
     input_bytes: Vec<u8>,
     output_bytes: Vec<u8>,
     is_non_exportable: bool,
-) -> CapsuleEffectRecord {
-    CapsuleEffectRecord {
+) -> molten_core::fabric_observability::CapsuleEffectRecord {
+    molten_core::fabric_observability::CapsuleEffectRecord {
         sequence,
         effect_kind: effect_kind.into(),
         input_bytes,
@@ -237,12 +226,12 @@ pub fn make_capsule_effect(
 #[must_use]
 pub fn make_complete_capsule_closure(
     starting_state_root: impl Into<String>,
-    starting_state_entries: BTreeMap<String, Vec<u8>>,
+    starting_state_entries: std::collections::BTreeMap<String, Vec<u8>>,
     artifact_refs: Vec<String>,
     schema_refs: Vec<String>,
     policy_refs: Vec<String>,
-) -> CapsuleClosure {
-    CapsuleClosure {
+) -> molten_core::fabric_observability::CapsuleClosure {
+    molten_core::fabric_observability::CapsuleClosure {
         starting_state_root: starting_state_root.into(),
         starting_state_entries,
         artifact_refs,

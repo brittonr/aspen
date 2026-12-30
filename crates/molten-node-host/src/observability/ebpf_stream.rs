@@ -6,17 +6,6 @@
 //! `Reconnecting` with gap watermarks.
 // r[impl molten.linux_ebpf_observability.continuous_bounded_stream]
 
-use std::collections::VecDeque;
-
-use molten_core::fabric_observability::EbpfIssue;
-use molten_core::fabric_observability::EbpfProfile;
-use molten_core::fabric_observability::EbpfProjection;
-use molten_core::fabric_observability::EbpfWindow;
-use molten_core::fabric_observability::HealthState;
-use molten_core::fabric_observability::ObservationContext;
-use molten_core::fabric_observability::ObservationProfile;
-use molten_core::fabric_observability::project_ebpf_window;
-
 /// Maximum retained projections in one bounded [`LinuxHostObservationStream`].
 pub const MAX_EBPF_RETAINED_PROJECTIONS: usize = 1_024;
 /// Maximum retained gap watermarks in one bounded [`LinuxHostObservationStream`].
@@ -28,7 +17,7 @@ pub enum EbpfStreamGapReason {
     CollectorDisconnected,
     FrameTruncated,
     FrameMalformed,
-    ProjectionRejected(EbpfIssue),
+    ProjectionRejected(molten_core::fabric_observability::EbpfIssue),
     IncompleteAccounting,
     CollectorRestarted {
         previous_generation: u64,
@@ -59,8 +48,8 @@ pub struct EbpfGapWatermark {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EbpfFrameInput {
     Window {
-        window: Box<EbpfWindow>,
-        context: ObservationContext,
+        window: Box<molten_core::fabric_observability::EbpfWindow>,
+        context: molten_core::fabric_observability::ObservationContext,
         now_tick: u64,
     },
     TruncatedFrame {
@@ -96,8 +85,8 @@ pub enum EbpfIngestOutcome {
 // r[impl molten.linux_ebpf_observability.continuous_bounded_stream]
 #[derive(Debug, Clone)]
 pub struct LinuxHostObservationStream {
-    observation_profile: ObservationProfile,
-    ebpf_profile: EbpfProfile,
+    observation_profile: molten_core::fabric_observability::ObservationProfile,
+    ebpf_profile: molten_core::fabric_observability::EbpfProfile,
     max_projections: usize,
     max_gaps: usize,
     state: EbpfStreamState,
@@ -106,8 +95,8 @@ pub struct LinuxHostObservationStream {
     next_gap_sequence: u64,
     ingested_projections: u64,
     evicted_projections: u64,
-    projections: VecDeque<EbpfProjection>,
-    gaps: VecDeque<EbpfGapWatermark>,
+    projections: std::collections::VecDeque<molten_core::fabric_observability::EbpfProjection>,
+    gaps: std::collections::VecDeque<EbpfGapWatermark>,
 }
 
 impl LinuxHostObservationStream {
@@ -115,8 +104,8 @@ impl LinuxHostObservationStream {
     /// `observation_profile` and `ebpf_profile`.
     #[must_use]
     pub fn new(
-        observation_profile: ObservationProfile,
-        ebpf_profile: EbpfProfile,
+        observation_profile: molten_core::fabric_observability::ObservationProfile,
+        ebpf_profile: molten_core::fabric_observability::EbpfProfile,
         max_projections: u64,
         max_gaps: u64,
     ) -> Self {
@@ -136,8 +125,8 @@ impl LinuxHostObservationStream {
             next_gap_sequence: 1,
             ingested_projections: 0,
             evicted_projections: 0,
-            projections: VecDeque::with_capacity(bounded_projections.min(64)),
-            gaps: VecDeque::with_capacity(bounded_gaps.min(64)),
+            projections: std::collections::VecDeque::with_capacity(bounded_projections.min(64)),
+            gaps: std::collections::VecDeque::with_capacity(bounded_gaps.min(64)),
         }
     }
 
@@ -182,7 +171,7 @@ impl LinuxHostObservationStream {
     }
 
     #[must_use]
-    pub fn latest_projection(&self) -> Option<&EbpfProjection> {
+    pub fn latest_projection(&self) -> Option<&molten_core::fabric_observability::EbpfProjection> {
         self.projections.back()
     }
 
@@ -206,14 +195,24 @@ impl LinuxHostObservationStream {
         self.last_generation
     }
 
-    fn ingest_window(&mut self, window: &EbpfWindow, context: &ObservationContext, now_tick: u64) -> EbpfIngestOutcome {
-        let projection =
-            match project_ebpf_window(&self.observation_profile, &self.ebpf_profile, window, context, now_tick) {
-                Ok(projection) => projection,
-                Err(issue) => {
-                    return self.record_unavailability(EbpfStreamGapReason::ProjectionRejected(issue), now_tick);
-                }
-            };
+    fn ingest_window(
+        &mut self,
+        window: &molten_core::fabric_observability::EbpfWindow,
+        context: &molten_core::fabric_observability::ObservationContext,
+        now_tick: u64,
+    ) -> EbpfIngestOutcome {
+        let projection = match molten_core::fabric_observability::project_ebpf_window(
+            &self.observation_profile,
+            &self.ebpf_profile,
+            window,
+            context,
+            now_tick,
+        ) {
+            Ok(projection) => projection,
+            Err(issue) => {
+                return self.record_unavailability(EbpfStreamGapReason::ProjectionRejected(issue), now_tick);
+            }
+        };
 
         let Ok(sample_count) = u64::try_from(projection.samples.len()) else {
             return self.record_unavailability(EbpfStreamGapReason::FrameMalformed, now_tick);
@@ -235,7 +234,8 @@ impl LinuxHostObservationStream {
         self.last_generation = Some(window.generation);
         self.reconnect_attempts = 0;
 
-        let is_complete = projection.complete && projection.health.state == HealthState::Healthy;
+        let is_complete =
+            projection.complete && projection.health.state == molten_core::fabric_observability::HealthState::Healthy;
         if !is_complete {
             let dropped = window
                 .accounting

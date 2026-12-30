@@ -1,11 +1,6 @@
 //! Configuration, session delegation, upgrade handoff, and cold-start metrics types for
 //! [`super::LocalPersonalNode`].
 
-use std::time::Duration;
-
-use molten_core::fabric::FabricPortBinding;
-use molten_core::fabric::FabricPortDescriptor;
-
 pub(super) const TRUST_ROOT_SECRET_BYTES: usize = 32;
 pub(super) const MAX_SCOPES_PER_SESSION: usize = 64;
 pub(super) const SESSION_UCAN_DOMAIN: &str = "onixresearch.molten.local-personal.session-ucan.v1";
@@ -27,7 +22,7 @@ pub struct LocalPersonalNodeConfig {
     /// Exact `fabric-port-descriptor-v1` descriptors admitted on this personal node.
     /// Validated via `molten_core::fabric::build_fabric_port_registry`, sharing
     /// the identical port contract as clustered `node_service_host::installed::Owner`.
-    pub port_descriptors: Vec<FabricPortDescriptor>,
+    pub port_descriptors: Vec<molten_core::fabric::FabricPortDescriptor>,
 }
 
 /// Short-lived session-scoped UCAN delegation minted by [`super::LocalPersonalNode`]
@@ -46,7 +41,7 @@ pub struct SessionUcanDelegation {
     /// Kernel-verified POSIX UID bound to this session credential.
     pub bound_uid: u32,
     /// Exact resolved `fabric-port-descriptor-v1` binding.
-    pub binding: FabricPortBinding,
+    pub binding: molten_core::fabric::FabricPortBinding,
     /// Explicit, sorted, non-empty authorized scope set.
     pub scopes: Vec<String>,
     /// Inclusive logical tick at issuance.
@@ -69,7 +64,7 @@ pub struct ClusterUpgradeHandoff {
     pub prior_local_trust_root_ref: String,
     pub cluster_trust_ref: String,
     pub logical_tick: u64,
-    pub descriptors: Vec<FabricPortDescriptor>,
+    pub descriptors: Vec<molten_core::fabric::FabricPortDescriptor>,
 }
 
 /// Startup telemetry recorded when [`super::LocalPersonalNode::open`] completes.
@@ -80,7 +75,7 @@ pub struct ClusterUpgradeHandoff {
 #[derive(Eq)]
 pub struct ColdStartMetrics {
     /// Elapsed wall-clock duration of node open (target: `< 50 ms`, zero Raft wait).
-    pub elapsed: Duration,
+    pub elapsed: std::time::Duration,
     /// Whether this open bootstrapped a brand-new `0600` local trust root.
     pub bootstrapped_trust_root: bool,
     /// Whether an existing logical tick was recovered from durable ledger state.

@@ -1,12 +1,6 @@
 //! Fail-closed filesystem validation, state locking, bounded JSON reading, and atomic writes for
 //! `molten mantle-coord`.
 
-use super::args::COORD_LOCK_FILE;
-use super::args::HOST_GC_FENCE_SCHEMA;
-use super::args::HostGcFenceState;
-use super::args::MANTLE_COORD_DIR;
-use super::args::MAX_DIR_ENTRIES;
-
 pub(super) fn validate_no_traversal_or_symlink_path(
     path: &std::path::Path,
     label: &str,
@@ -59,8 +53,8 @@ pub(super) fn validate_state_subdir(
     state_root: &std::path::Path,
     leaf_subdir: &str,
 ) -> molten::failures::Result<std::path::PathBuf> {
-    let coord_dir = state_root.join(MANTLE_COORD_DIR);
-    check_optional_regular_dir(&coord_dir, MANTLE_COORD_DIR)?;
+    let coord_dir = state_root.join(super::args::MANTLE_COORD_DIR);
+    check_optional_regular_dir(&coord_dir, super::args::MANTLE_COORD_DIR)?;
     let leaf = coord_dir.join(leaf_subdir);
     check_optional_regular_dir(&leaf, leaf_subdir)?;
     Ok(leaf)
@@ -99,9 +93,9 @@ pub(super) fn check_optional_regular_file(path: &std::path::Path, label: &str) -
 }
 
 pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failures::Result<std::fs::File> {
-    let coord_dir = state_root.join(MANTLE_COORD_DIR);
-    check_optional_regular_dir(&coord_dir, MANTLE_COORD_DIR)?;
-    let lock_path = coord_dir.join(COORD_LOCK_FILE);
+    let coord_dir = state_root.join(super::args::MANTLE_COORD_DIR);
+    check_optional_regular_dir(&coord_dir, super::args::MANTLE_COORD_DIR)?;
+    let lock_path = coord_dir.join(super::args::COORD_LOCK_FILE);
     let owned_fd = rustix::fs::open(
         &lock_path,
         rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,
@@ -119,12 +113,16 @@ pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failur
 }
 
 pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
-    let mut out = Vec::with_capacity(MAX_DIR_ENTRIES.min(256));
+    let mut out = Vec::with_capacity(super::args::MAX_DIR_ENTRIES.min(256));
     let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
         visited += 1;
-        if visited > MAX_DIR_ENTRIES || out.len() >= MAX_DIR_ENTRIES {
-            return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} entry bound", dir.display())));
+        if visited > super::args::MAX_DIR_ENTRIES || out.len() >= super::args::MAX_DIR_ENTRIES {
+            return Err(invalid(format!(
+                "directory {} exceeds {} entry bound",
+                dir.display(),
+                super::args::MAX_DIR_ENTRIES
+            )));
         }
         let entry = entry.map_err(molten::failures::Failure::from)?;
         let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
@@ -193,7 +191,7 @@ pub(super) fn read_bounded_bytes(path: &std::path::Path, label: &str) -> molten:
 }
 
 pub(super) fn encode_host_gc_fence_envelope(
-    state: &HostGcFenceState,
+    state: &super::args::HostGcFenceState,
 ) -> molten::failures::Result<molten_preserves_core::kamacite_v2::VeinEnvelope> {
     let payload = molten_preserves_core::model::PackedValue::symbol_record("mantle-gc-host-fence-v1", vec![
         molten_preserves_core::model::PackedValue::string(&state.schema),
@@ -204,7 +202,7 @@ pub(super) fn encode_host_gc_fence_envelope(
         molten_preserves_core::model::PackedValue::from(state.updated_at_ms),
     ]);
     molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        HOST_GC_FENCE_SCHEMA,
+        super::args::HOST_GC_FENCE_SCHEMA,
         molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
         payload,
     )
@@ -213,10 +211,10 @@ pub(super) fn encode_host_gc_fence_envelope(
 
 pub(super) fn decode_host_gc_fence_envelope(
     bytes: &[u8],
-) -> molten::failures::Result<(HostGcFenceState, molten_preserves_core::kamacite_v2::VeinEnvelope)> {
+) -> molten::failures::Result<(super::args::HostGcFenceState, molten_preserves_core::kamacite_v2::VeinEnvelope)> {
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         bytes,
-        HOST_GC_FENCE_SCHEMA,
+        super::args::HOST_GC_FENCE_SCHEMA,
         molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )
@@ -235,7 +233,7 @@ pub(super) fn decode_host_gc_fence_envelope(
             .ok_or_else(|| invalid(format!("expected u64 for {label}"))),
         _ => Err(invalid(format!("expected u64 for {label}"))),
     };
-    let state = HostGcFenceState {
+    let state = super::args::HostGcFenceState {
         schema: req_str(&fields[0], "schema")?,
         host: req_str(&fields[1], "host")?,
         generation_fence: req_u64(&fields[2], "generation_fence")?,

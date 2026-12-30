@@ -1,19 +1,6 @@
-use std::collections::BTreeSet;
-
-use molten_transport_fabric::fabric::FabricPortError;
-use molten_transport_fabric::fabric::FabricPortResult;
-
-use super::super::AcceleratorDevice;
-use super::super::AcceleratorKind;
-use super::super::DisplayOutput;
-use super::super::HardwareEncoder;
-use super::super::HardwareEncoderKind;
-use super::super::InterconnectKind;
-use super::super::InterconnectLink;
-use super::super::MemoryInventory;
-use super::super::snapshot::HostSysfsSnapshot;
-
-pub(super) fn parse_meminfo(text: &str) -> FabricPortResult<(MemoryInventory, u64)> {
+pub(super) fn parse_meminfo(
+    text: &str,
+) -> molten_transport_fabric::fabric::FabricPortResult<(super::super::MemoryInventory, u64)> {
     let mut total_bytes = 0_u64;
     let mut available_bytes = 0_u64;
     let mut free_bytes = 0_u64;
@@ -31,7 +18,9 @@ pub(super) fn parse_meminfo(text: &str) -> FabricPortResult<(MemoryInventory, u6
         }
     }
     if total_bytes == 0 {
-        return Err(FabricPortError::malformed("host /proc/meminfo missing or reported zero MemTotal"));
+        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+            "host /proc/meminfo missing or reported zero MemTotal",
+        ));
     }
     if available_bytes == 0 && free_bytes > 0 {
         available_bytes = free_bytes;
@@ -39,7 +28,7 @@ pub(super) fn parse_meminfo(text: &str) -> FabricPortResult<(MemoryInventory, u6
     let effective_avail = available_bytes.min(total_bytes);
     let effective_free = free_bytes.min(total_bytes);
     Ok((
-        MemoryInventory {
+        super::super::MemoryInventory {
             total_bytes,
             available_bytes: effective_avail,
             free_bytes: effective_free,
@@ -52,14 +41,17 @@ pub(super) fn parse_meminfo(text: &str) -> FabricPortResult<(MemoryInventory, u6
 }
 
 pub(super) fn update_unified_memory(
-    memory: &mut MemoryInventory,
-    accelerators: &[AcceleratorDevice],
+    memory: &mut super::super::MemoryInventory,
+    accelerators: &[super::super::AcceleratorDevice],
     raw_mem_total: u64,
 ) {
     let mut total = 0_u64;
     let mut used = 0_u64;
     for dev in accelerators {
-        if matches!(dev.kind, AcceleratorKind::AmdRocmVulkanGpu | AcceleratorKind::AppleG14dGpu) {
+        if matches!(
+            dev.kind,
+            super::super::AcceleratorKind::AmdRocmVulkanGpu | super::super::AcceleratorKind::AppleG14dGpu
+        ) {
             total = total.saturating_add(dev.vram_total_bytes.saturating_add(dev.gtt_total_bytes));
             used = used.saturating_add(dev.vram_used_bytes.saturating_add(dev.gtt_used_bytes));
         }
@@ -76,13 +68,15 @@ pub(super) fn update_unified_memory(
     }
 }
 
-pub(super) fn collect_video_encoders(snapshot: &HostSysfsSnapshot) -> Vec<HardwareEncoder> {
+pub(super) fn collect_video_encoders(
+    snapshot: &super::super::snapshot::HostSysfsSnapshot,
+) -> Vec<super::super::HardwareEncoder> {
     let mut encoders = Vec::with_capacity(snapshot.video_devices.len());
     for dev in &snapshot.video_devices {
         let lower = dev.name.to_ascii_lowercase();
         if lower.contains("avd") || lower.contains("macproavd") || lower.contains("apple-avd") {
-            encoders.push(HardwareEncoder {
-                kind: HardwareEncoderKind::Avd,
+            encoders.push(super::super::HardwareEncoder {
+                kind: super::super::HardwareEncoderKind::Avd,
                 device_path: dev.device_path.clone(),
                 label: dev.name.clone(),
             });
@@ -91,9 +85,11 @@ pub(super) fn collect_video_encoders(snapshot: &HostSysfsSnapshot) -> Vec<Hardwa
     encoders
 }
 
-pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<InterconnectLink> {
+pub(super) fn parse_interconnects(
+    snapshot: &super::super::snapshot::HostSysfsSnapshot,
+) -> Vec<super::super::InterconnectLink> {
     let mut links = Vec::with_capacity(snapshot.net_links.len().saturating_add(snapshot.infiniband_devices.len()));
-    let mut seen = BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
     for link in &snapshot.net_links {
         if link.name == "lo" {
             continue;
@@ -102,7 +98,7 @@ pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<Interconn
         let operstate = link.operstate.clone().unwrap_or_else(|| String::from("unknown"));
         let is_up = operstate.eq_ignore_ascii_case("up");
         seen.insert(link.name.clone());
-        links.push(InterconnectLink {
+        links.push(super::super::InterconnectLink {
             name: link.name.clone(),
             kind,
             mtu: link.mtu.unwrap_or(1500),
@@ -118,9 +114,9 @@ pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<Interconn
                 Some(raw) if !raw.trim().is_empty() => (raw.trim().to_ascii_lowercase(), false),
                 _ => (String::from("unknown"), false),
             };
-            links.push(InterconnectLink {
+            links.push(super::super::InterconnectLink {
                 name: ib.name.clone(),
-                kind: InterconnectKind::Rdma,
+                kind: super::super::InterconnectKind::Rdma,
                 mtu: ib.mtu.unwrap_or(0),
                 operstate,
                 is_up,
@@ -131,29 +127,31 @@ pub(super) fn parse_interconnects(snapshot: &HostSysfsSnapshot) -> Vec<Interconn
     links
 }
 
-fn classify_interconnect(name: &str) -> InterconnectKind {
+fn classify_interconnect(name: &str) -> super::super::InterconnectKind {
     let lower = name.to_ascii_lowercase();
     if lower == "br-tbt" || lower.starts_with("tbt") || lower.contains("thunderbolt") {
-        InterconnectKind::Thunderbolt
+        super::super::InterconnectKind::Thunderbolt
     } else if lower.starts_with("rdma") || lower.starts_with("ib") || lower.starts_with("roce") {
-        InterconnectKind::Rdma
+        super::super::InterconnectKind::Rdma
     } else if lower.starts_with("enp")
         || lower.starts_with("end")
         || lower.starts_with("eno")
         || lower.starts_with("ens")
         || lower.starts_with("eth")
     {
-        InterconnectKind::Ethernet
+        super::super::InterconnectKind::Ethernet
     } else {
-        InterconnectKind::Other
+        super::super::InterconnectKind::Other
     }
 }
 
-pub(super) fn parse_display_outputs(snapshot: &HostSysfsSnapshot) -> Vec<DisplayOutput> {
-    let mut outputs: Vec<DisplayOutput> = snapshot
+pub(super) fn parse_display_outputs(
+    snapshot: &super::super::snapshot::HostSysfsSnapshot,
+) -> Vec<super::super::DisplayOutput> {
+    let mut outputs: Vec<super::super::DisplayOutput> = snapshot
         .drm_connectors
         .iter()
-        .map(|(connector, status)| DisplayOutput {
+        .map(|(connector, status)| super::super::DisplayOutput {
             connector: connector.clone(),
             status: status.clone(),
             is_connected: status.eq_ignore_ascii_case("connected"),

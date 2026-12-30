@@ -1,20 +1,14 @@
-use molten_core::compute_capacity::Claim;
-use molten_core::compute_capacity::EnforcementStrength;
-
-use super::super::LiveComputeActuator;
-use super::probed_hybrid_host;
-use super::sample_allocation;
 use crate::ports::ComputeBackendPort;
 
 #[test]
 fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
-    let probed = probed_hybrid_host();
-    let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
+    let probed = super::probed_hybrid_host();
+    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
 
-    let a1 = sample_allocation(
+    let a1 = super::sample_allocation(
         "alloc-tt-1",
         "view:tenstorrent-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-0"),
             quantity: 1,
         }],
@@ -22,7 +16,7 @@ fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
     );
     let ev = actuator.activate(&a1).expect("first chip activation");
     assert!(ev.is_active);
-    assert_eq!(ev.enforcement, EnforcementStrength::BackendFenced);
+    assert_eq!(ev.enforcement, molten_core::compute_capacity::EnforcementStrength::BackendFenced);
     assert!(actuator.is_resource_locked("pool:tenstorrent-0"));
     assert!(actuator.is_resource_locked("/dev/tenstorrent/0"));
 
@@ -31,10 +25,10 @@ fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
     assert!(plan.to_json_string().contains("\"TT_VISIBLE_DEVICES\":\"0\""));
 
     // Second allocation attempting to double-book chip 0 MUST fail closed with no effect.
-    let a2 = sample_allocation(
+    let a2 = super::sample_allocation(
         "alloc-tt-2",
         "view:tenstorrent-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-0"),
             quantity: 1,
         }],
@@ -45,10 +39,10 @@ fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
     assert!(err.message.contains("already locked"));
 
     // Chip 1 is still free and can be booked independently.
-    let a3 = sample_allocation(
+    let a3 = super::sample_allocation(
         "alloc-tt-3",
         "view:tenstorrent-1",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-1"),
             quantity: 1,
         }],
@@ -68,20 +62,20 @@ fn actuator_rejects_exclusive_chip_double_booking_and_sets_device_env_vars() {
 
 #[test]
 fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
-    let probed = probed_hybrid_host();
-    let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
+    let probed = super::probed_hybrid_host();
+    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
     let gib = 1024 * 1024 * 1024_u64;
 
     // B1: Duplicate pool_id claims in a single allocation MUST fail closed.
-    let dup = sample_allocation(
+    let dup = super::sample_allocation(
         "alloc-dup",
         "view:amd-gpu-0",
         vec![
-            Claim {
+            molten_core::compute_capacity::Claim {
                 pool_id: String::from("pool:amd-gpu-0-memory"),
                 quantity: 10 * gib,
             },
-            Claim {
+            molten_core::compute_capacity::Claim {
                 pool_id: String::from("pool:amd-gpu-0-memory"),
                 quantity: 10 * gib,
             },
@@ -93,20 +87,20 @@ fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
     assert!(dup_err.message.contains("duplicate pool_id"));
 
     // B4: Locking nvidia-0 chip MUST block a second reservation from claiming nvidia-0-vram!
-    let nv_chip = sample_allocation(
+    let nv_chip = super::sample_allocation(
         "alloc-nv-chip",
         "view:nvidia-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:nvidia-0-chip"),
             quantity: 1,
         }],
         200,
     );
     actuator.activate(&nv_chip).expect("lock nvidia-0 chip");
-    let nv_vram_bypass = sample_allocation(
+    let nv_vram_bypass = super::sample_allocation(
         "alloc-nv-vram-bypass",
         "view:nvidia-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:nvidia-0-vram"),
             quantity: 4 * gib,
         }],
@@ -121,14 +115,14 @@ fn actuator_rejects_duplicate_pool_claims_and_exclusive_device_bypass() {
 
 #[test]
 fn actuator_rejects_vram_oversubscription_stale_leases_and_mismatched_re_activation() {
-    let probed = probed_hybrid_host();
-    let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
+    let probed = super::probed_hybrid_host();
+    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
 
     let gib = 1024 * 1024 * 1024_u64;
-    let a1 = sample_allocation(
+    let a1 = super::sample_allocation(
         "alloc-gpu-1",
         "view:amd-gpu-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:amd-gpu-0-memory"),
             quantity: 10 * gib,
         }],

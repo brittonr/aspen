@@ -5,18 +5,12 @@
 //! read-only (`0o555`) state roots.
 // r[impl molten.operator_workflow.consolidated_cli_and_readonly_status]
 
-use std::collections::BTreeMap;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::delegation::NodeStateView;
-
 /// CLI arguments for strictly read-only `molten status`.
 #[derive(Debug, clap::Args)]
 pub(crate) struct StatusArgs {
     /// Node state root directory to inspect strictly read-only.
     #[arg(long)]
-    pub(crate) state_root: PathBuf,
+    pub(crate) state_root: std::path::PathBuf,
     /// Emit structured JSON summary instead of human-readable status line.
     #[arg(long)]
     pub(crate) json: bool,
@@ -31,7 +25,7 @@ pub struct ReadonlyNodeStatus {
     pub has_startup_receipt: bool,
     pub has_shutdown_receipt: bool,
     pub present_namespaces: Vec<String>,
-    pub namespace_entry_counts: BTreeMap<String, u64>,
+    pub namespace_entry_counts: std::collections::BTreeMap<String, u64>,
 }
 
 /// Inspect `state_root` strictly read-only using [`NodeStateView`], performing zero writes.
@@ -40,8 +34,8 @@ pub struct ReadonlyNodeStatus {
 /// Returns a [`molten::failures::Failure`] if `state_root` does not exist, is a symlink, or cannot
 /// be opened read-only.
 // r[impl molten.operator_workflow.consolidated_cli_and_readonly_status]
-pub fn inspect_node_status_readonly(state_root: &Path) -> molten::failures::Result<ReadonlyNodeStatus> {
-    let view = NodeStateView::open_existing(state_root)?;
+pub fn inspect_node_status_readonly(state_root: &std::path::Path) -> molten::failures::Result<ReadonlyNodeStatus> {
+    let view = molten::delegation::NodeStateView::open_existing(state_root)?;
     let summary = view.inspect_summary()?;
     let lifecycle = if summary.has_startup_receipt && !summary.has_shutdown_receipt {
         String::from("running")

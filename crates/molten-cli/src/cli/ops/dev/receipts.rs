@@ -4,14 +4,6 @@
 
 use std::io::Read as _;
 use std::io::Write as _;
-use std::path::Path;
-
-use molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA;
-use molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL;
-use molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN;
-use molten::delegation::isolation::DevEphemeralAnchorInput;
-use molten::delegation::isolation::DevEphemeralCa;
-use molten::delegation::isolation::DevTrustAnchor;
 
 pub(crate) const DEV_SHUTDOWN_RECEIPT_SCHEMA: &str = "dev-ephemeral-shutdown-receipt-v1";
 pub(crate) const DEV_DEPLOY_RECEIPT_SCHEMA: &str = "dev-ephemeral-deploy-receipt-v1";
@@ -125,23 +117,28 @@ pub(crate) fn compute_startup_receipt_digest(receipt: &DevClusterStartupReceipt)
         material.push('@');
         material.push_str(&node.listener_addr);
     }
-    domain_blake3_ref(DEV_EPHEMERAL_RECEIPT_SCHEMA, material.as_bytes())
+    domain_blake3_ref(molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA, material.as_bytes())
 }
 
-pub(crate) fn load_and_verify_startup_receipt(root: &Path) -> molten::failures::Result<DevClusterStartupReceipt> {
+pub(crate) fn load_and_verify_startup_receipt(
+    root: &std::path::Path,
+) -> molten::failures::Result<DevClusterStartupReceipt> {
     reject_if_symlink(root)?;
     let receipt_path = root.join(DEV_STARTUP_RECEIPT_FILE);
     let raw = read_bounded_regular_text(&receipt_path, MAX_DEV_RECEIPT_BYTES)?;
     let receipt: DevClusterStartupReceipt = serde_json::from_str(&raw).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("invalid dev startup receipt JSON: {err}"))
     })?;
-    if receipt.schema != DEV_EPHEMERAL_RECEIPT_SCHEMA {
+    if receipt.schema != molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "unexpected dev startup receipt schema `{}`; expected `{DEV_EPHEMERAL_RECEIPT_SCHEMA}`",
-            receipt.schema
+            "unexpected dev startup receipt schema `{}`; expected `{}`",
+            receipt.schema,
+            molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA
         )));
     }
-    if receipt.trust != DEV_RECEIPT_TRUST_LABEL || receipt.wire_domain != DEV_TRUST_WIRE_DOMAIN {
+    if receipt.trust != molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL
+        || receipt.wire_domain != molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN
+    {
         return Err(molten::failures::Failure::invalid_harness(
             "dev startup receipt trust domain mismatch; refusing non-dev root",
         ));
@@ -156,9 +153,9 @@ pub(crate) fn load_and_verify_startup_receipt(root: &Path) -> molten::failures::
 /// Reconstruct and verify the cluster's [`DevTrustAnchor`] from its isolated keyring and startup
 /// receipt fail-closed.
 pub(crate) fn reconstruct_dev_anchor(
-    root: &Path,
+    root: &std::path::Path,
     receipt: &DevClusterStartupReceipt,
-) -> molten::failures::Result<DevTrustAnchor> {
+) -> molten::failures::Result<molten::delegation::isolation::DevTrustAnchor> {
     let key_path = root.join(DEV_CA_KEY_REL);
     let key_bytes = read_bounded_regular_bytes(&key_path, MAX_DEV_KEY_BYTES)?;
     if key_bytes.len() != 32 {
@@ -170,13 +167,15 @@ pub(crate) fn reconstruct_dev_anchor(
             "dev CA key digest does not match startup receipt ca_key_ref",
         ));
     }
-    let anchor = DevEphemeralCa::verify_and_mint(&DevEphemeralAnchorInput {
-        cluster_id: &receipt.cluster_id,
-        state_root_ref: &receipt.state_root_ref,
-        keyring_ref: &receipt.keyring_ref,
-        listener_addr: &receipt.listener_addr,
-        ca_key_ref: &ca_key_ref,
-    })
+    let anchor = molten::delegation::isolation::DevEphemeralCa::verify_and_mint(
+        &molten::delegation::isolation::DevEphemeralAnchorInput {
+            cluster_id: &receipt.cluster_id,
+            state_root_ref: &receipt.state_root_ref,
+            keyring_ref: &receipt.keyring_ref,
+            listener_addr: &receipt.listener_addr,
+            ca_key_ref: &ca_key_ref,
+        },
+    )
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev trust anchor rejected: {err}")))?;
     if anchor.anchor_ref() != receipt.anchor_ref {
         return Err(molten::failures::Failure::invalid_harness(
@@ -186,7 +185,7 @@ pub(crate) fn reconstruct_dev_anchor(
     Ok(anchor)
 }
 
-pub(crate) fn reject_if_symlink(path: &Path) -> molten::failures::Result<()> {
+pub(crate) fn reject_if_symlink(path: &std::path::Path) -> molten::failures::Result<()> {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() => {
             Err(molten::failures::Failure::invalid_harness(format!("refusing symlink path {}", path.display())))
@@ -197,7 +196,7 @@ pub(crate) fn reject_if_symlink(path: &Path) -> molten::failures::Result<()> {
     }
 }
 
-pub(crate) fn read_bounded_regular_bytes(path: &Path, max_bytes: u64) -> molten::failures::Result<Vec<u8>> {
+pub(crate) fn read_bounded_regular_bytes(path: &std::path::Path, max_bytes: u64) -> molten::failures::Result<Vec<u8>> {
     let meta = std::fs::symlink_metadata(path).map_err(molten::failures::Failure::from)?;
     if meta.file_type().is_symlink() {
         return Err(molten::failures::Failure::invalid_harness(format!("refusing symlink path {}", path.display())));
@@ -219,14 +218,14 @@ pub(crate) fn read_bounded_regular_bytes(path: &Path, max_bytes: u64) -> molten:
     Ok(bytes)
 }
 
-pub(crate) fn read_bounded_regular_text(path: &Path, max_bytes: u64) -> molten::failures::Result<String> {
+pub(crate) fn read_bounded_regular_text(path: &std::path::Path, max_bytes: u64) -> molten::failures::Result<String> {
     let bytes = read_bounded_regular_bytes(path, max_bytes)?;
     String::from_utf8(bytes).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("{} is not valid UTF-8: {err}", path.display()))
     })
 }
 
-pub(crate) fn create_restricted_dir(path: &Path) -> molten::failures::Result<()> {
+pub(crate) fn create_restricted_dir(path: &std::path::Path) -> molten::failures::Result<()> {
     reject_if_symlink(path)?;
     std::fs::create_dir_all(path).map_err(molten::failures::Failure::from)?;
     #[cfg(unix)]
@@ -238,7 +237,7 @@ pub(crate) fn create_restricted_dir(path: &Path) -> molten::failures::Result<()>
     Ok(())
 }
 
-pub(crate) fn write_atomic_restricted(path: &Path, contents: &[u8]) -> molten::failures::Result<()> {
+pub(crate) fn write_atomic_restricted(path: &std::path::Path, contents: &[u8]) -> molten::failures::Result<()> {
     reject_if_symlink(path)?;
     let parent = path
         .parent()

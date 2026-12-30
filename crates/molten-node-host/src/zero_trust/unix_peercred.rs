@@ -13,29 +13,12 @@
 //! verified [`PeerPidfdVerifierPort`] implementation (for example an OnixOS kernel pidfd bridge).
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA;
-use molten_core::fabric_transport::LocalListenerBindingKind;
-use molten_core::fabric_transport::LocalPeerAdmissionPolicy;
-use molten_core::fabric_transport::LocalPeerAdmissionReceipt;
-use molten_core::fabric_transport::LocalPeerAuthMechanism;
-use molten_core::fabric_transport::LocalPeerCapabilityBinding;
-use molten_core::fabric_transport::LocalPeerCredIssue;
-use molten_core::fabric_transport::LocalPeerCredentialObservation;
-use molten_core::fabric_transport::admit_local_unix_peer;
-use molten_core::fabric_transport::validate_local_listener_binding;
-use molten_core::fabric_transport::validate_local_peer_policy;
-
-use crate::compute_agent::probe::read_bounded_text;
-
 const MAX_PROC_FILE_BYTES: u64 = 8_192;
 
 /// Typed fail-closed error returned by the host local `AF_UNIX` peer-credential listener/adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalUnixHostError {
-    Policy(LocalPeerCredIssue),
+    Policy(molten_core::fabric_transport::LocalPeerCredIssue),
     PeerCredLookupFailed(String),
     ProcfsProvenanceUnavailable(String),
     PidReuseRaceDetected { pid: u32, detail: &'static str },
@@ -65,7 +48,7 @@ impl core::error::Error for LocalUnixHostError {}
 pub struct PeerCgroupProvenance {
     pub cgroup_class_ref: String,
     pub systemd_unit_ref: String,
-    pub auth_mechanism: LocalPeerAuthMechanism,
+    pub auth_mechanism: molten_core::fabric_transport::LocalPeerAuthMechanism,
     pub is_pidfd_verified: bool,
 }
 
@@ -90,7 +73,7 @@ impl PeerPidfdVerifierPort for ProcfsPeerProvenanceInspector {
         Ok(PeerCgroupProvenance {
             cgroup_class_ref,
             systemd_unit_ref,
-            auth_mechanism: LocalPeerAuthMechanism::SoPeerCredOnly,
+            auth_mechanism: molten_core::fabric_transport::LocalPeerAuthMechanism::SoPeerCredOnly,
             is_pidfd_verified: false,
         })
     }
@@ -109,30 +92,33 @@ pub fn inspect_linux_procfs_peer_provenance(
     pid: u32,
 ) -> Result<(String, String), LocalUnixHostError> {
     if pid == 0 {
-        return Err(LocalUnixHostError::Policy(LocalPeerCredIssue::InvalidObservationPid));
+        return Err(LocalUnixHostError::Policy(
+            molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
+        ));
     }
-    let stat_path = PathBuf::from(format!("/proc/{pid}/stat"));
-    let status_path = PathBuf::from(format!("/proc/{pid}/status"));
-    let cgroup_path = PathBuf::from(format!("/proc/{pid}/cgroup"));
+    let stat_path = std::path::PathBuf::from(format!("/proc/{pid}/stat"));
+    let status_path = std::path::PathBuf::from(format!("/proc/{pid}/status"));
+    let cgroup_path = std::path::PathBuf::from(format!("/proc/{pid}/cgroup"));
 
-    let stat_before = read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES)
+    let stat_before = crate::compute_agent::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", stat_path.display())))?;
     let start_before = parse_proc_stat_starttime(&stat_before)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("malformed {}", stat_path.display())))?;
 
-    let status_text = read_bounded_text(&status_path, MAX_PROC_FILE_BYTES)
+    let status_text = crate::compute_agent::probe::read_bounded_text(&status_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", status_path.display())))?;
     verify_proc_status_uid_gid(&status_text, expected_uid, expected_gid, pid)?;
 
-    let cgroup_text = read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES)
+    let cgroup_text = crate::compute_agent::probe::read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES)
         .ok_or_else(|| LocalUnixHostError::ProcfsProvenanceUnavailable(format!("missing {}", cgroup_path.display())))?;
     let (cgroup_class_ref, systemd_unit_ref) = parse_cgroup_v2_and_unit(&cgroup_text)?;
 
-    let stat_after =
-        read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or(LocalUnixHostError::PidReuseRaceDetected {
+    let stat_after = crate::compute_agent::probe::read_bounded_text(&stat_path, MAX_PROC_FILE_BYTES).ok_or(
+        LocalUnixHostError::PidReuseRaceDetected {
             pid,
             detail: "process exited during provenance inspection",
-        })?;
+        },
+    )?;
     let start_after = parse_proc_stat_starttime(&stat_after).ok_or(LocalUnixHostError::PidReuseRaceDetected {
         pid,
         detail: "malformed post-check /proc/<pid>/stat",
@@ -160,17 +146,23 @@ pub fn build_local_peer_observation(
     pid: Option<u32>,
     socket_generation: u64,
     provenance_port: &dyn PeerPidfdVerifierPort,
-) -> Result<LocalPeerCredentialObservation, LocalUnixHostError> {
+) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixHostError> {
     let resolved_pid = match pid {
         Some(value) if value > 0 => value,
-        _ => return Err(LocalUnixHostError::Policy(LocalPeerCredIssue::InvalidObservationPid)),
+        _ => {
+            return Err(LocalUnixHostError::Policy(
+                molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
+            ));
+        }
     };
     if socket_generation == 0 {
-        return Err(LocalUnixHostError::Policy(LocalPeerCredIssue::InvalidSocketGeneration));
+        return Err(LocalUnixHostError::Policy(
+            molten_core::fabric_transport::LocalPeerCredIssue::InvalidSocketGeneration,
+        ));
     }
     let provenance = provenance_port.resolve_provenance(uid, gid, resolved_pid)?;
-    Ok(LocalPeerCredentialObservation {
-        schema: LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_owned(),
+    Ok(molten_core::fabric_transport::LocalPeerCredentialObservation {
+        schema: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_owned(),
         uid,
         gid,
         pid: resolved_pid,
@@ -194,7 +186,7 @@ pub fn extract_unix_peer_observation(
     stream: &std::os::unix::net::UnixStream,
     socket_generation: u64,
     provenance_port: &dyn PeerPidfdVerifierPort,
-) -> Result<LocalPeerCredentialObservation, LocalUnixHostError> {
+) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixHostError> {
     let cred_before = stream.peer_cred().map_err(|err| LocalUnixHostError::PeerCredLookupFailed(err.to_string()))?;
     let pid_before = cred_before.pid.and_then(|raw| u32::try_from(raw).ok());
     let obs =
@@ -215,7 +207,7 @@ pub fn extract_unix_peer_observation(
 /// # Errors
 /// Returns [`LocalUnixHostError::ListenerBindFailed`] if any parent component is a symlink or
 /// non-directory.
-pub fn validate_local_socket_parent_dir(socket_path: &Path) -> Result<(), LocalUnixHostError> {
+pub fn validate_local_socket_parent_dir(socket_path: &std::path::Path) -> Result<(), LocalUnixHostError> {
     if let Some(parent) = socket_path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -231,7 +223,7 @@ pub fn validate_local_socket_parent_dir(socket_path: &Path) -> Result<(), LocalU
 #[derive(Debug)]
 pub struct LocalUnixPeerCredListener {
     listener: std::os::unix::net::UnixListener,
-    policy: LocalPeerAdmissionPolicy,
+    policy: molten_core::fabric_transport::LocalPeerAdmissionPolicy,
 }
 
 #[cfg(unix)]
@@ -247,17 +239,18 @@ impl LocalUnixPeerCredListener {
     /// Returns [`LocalUnixHostError`] on policy denial, invalid parent directory, or bind failure.
     // r[impl molten.fabric_transport.local_unix_peercred_transport]
     pub fn bind(
-        socket_path: &Path,
-        binding_kind: LocalListenerBindingKind,
-        policy: LocalPeerAdmissionPolicy,
+        socket_path: &std::path::Path,
+        binding_kind: molten_core::fabric_transport::LocalListenerBindingKind,
+        policy: molten_core::fabric_transport::LocalPeerAdmissionPolicy,
     ) -> Result<Self, LocalUnixHostError> {
-        validate_local_listener_binding(binding_kind, policy.enforcement_mode).map_err(LocalUnixHostError::Policy)?;
-        if binding_kind != LocalListenerBindingKind::AfUnixPeerCred {
+        molten_core::fabric_transport::validate_local_listener_binding(binding_kind, policy.enforcement_mode)
+            .map_err(LocalUnixHostError::Policy)?;
+        if binding_kind != molten_core::fabric_transport::LocalListenerBindingKind::AfUnixPeerCred {
             return Err(LocalUnixHostError::ListenerBindFailed(String::from(
                 "LocalUnixPeerCredListener only binds AF_UNIX sockets",
             )));
         }
-        validate_local_peer_policy(&policy).map_err(LocalUnixHostError::Policy)?;
+        molten_core::fabric_transport::validate_local_peer_policy(&policy).map_err(LocalUnixHostError::Policy)?;
         validate_local_socket_parent_dir(socket_path)?;
         let listener = std::os::unix::net::UnixListener::bind(socket_path)
             .map_err(|err| LocalUnixHostError::ListenerBindFailed(err.to_string()))?;
@@ -277,7 +270,7 @@ impl LocalUnixPeerCredListener {
     }
 
     #[must_use]
-    pub const fn policy(&self) -> &LocalPeerAdmissionPolicy {
+    pub const fn policy(&self) -> &molten_core::fabric_transport::LocalPeerAdmissionPolicy {
         &self.policy
     }
 
@@ -291,13 +284,16 @@ impl LocalUnixPeerCredListener {
     pub fn accept_and_admit(
         &self,
         presented_socket_generation: u64,
-        capability: &LocalPeerCapabilityBinding,
+        capability: &molten_core::fabric_transport::LocalPeerCapabilityBinding,
         provenance_port: &dyn PeerPidfdVerifierPort,
-    ) -> Result<(std::os::unix::net::UnixStream, LocalPeerAdmissionReceipt), LocalUnixHostError> {
+    ) -> Result<
+        (std::os::unix::net::UnixStream, molten_core::fabric_transport::LocalPeerAdmissionReceipt),
+        LocalUnixHostError,
+    > {
         let (stream, _) = self.listener.accept().map_err(|err| LocalUnixHostError::AcceptFailed(err.to_string()))?;
         let observation = extract_unix_peer_observation(&stream, presented_socket_generation, provenance_port)?;
-        let receipt =
-            admit_local_unix_peer(&self.policy, &observation, capability).map_err(LocalUnixHostError::Policy)?;
+        let receipt = molten_core::fabric_transport::admit_local_unix_peer(&self.policy, &observation, capability)
+            .map_err(LocalUnixHostError::Policy)?;
         Ok((stream, receipt))
     }
 }
@@ -331,9 +327,10 @@ pub fn parse_cgroup_v2_and_unit(cgroup_text: &str) -> Result<(String, String), L
         }
     }
 
-    let raw_path = selected_path.ok_or(LocalUnixHostError::Policy(LocalPeerCredIssue::InvalidCgroupClass))?;
+    let raw_path = selected_path
+        .ok_or(LocalUnixHostError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::InvalidCgroupClass))?;
     if raw_path.contains("..") || raw_path.contains("//") {
-        return Err(LocalUnixHostError::Policy(LocalPeerCredIssue::InvalidCgroupClass));
+        return Err(LocalUnixHostError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::InvalidCgroupClass));
     }
     let normalized = raw_path.trim_matches('/');
     let cgroup_class_ref = if normalized.is_empty() {

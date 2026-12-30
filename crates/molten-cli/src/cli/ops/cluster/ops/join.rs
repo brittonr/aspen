@@ -1,44 +1,26 @@
-use molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN;
-use molten::delegation::nonce_store::BoundJoinTokenIssueInput;
-use molten::delegation::nonce_store::JOIN_TOKEN_WIRE_PREFIX;
-use molten::delegation::nonce_store::reject_unsigned_iroh_ticket;
-
-use super::args::IssueJoinToken;
-use super::args::Join;
-use super::bound_join::BoundClusterJoinInput;
-use super::bound_join::issue_bound_join_token_wire;
-use super::bound_join::parse_bootstrap_role;
-use super::bound_join::redeem_bound_cluster_join;
-use super::ledger::JoinLedgerLock;
-use super::ledger::JoinLedgerWire;
-use super::ledger::JoinRedemptionWire;
-use super::ledger::JoinTokenWire;
-use super::ledger::MAX_JOIN_LEDGER_BYTES;
-use super::ledger::MAX_JOIN_TOKEN_BYTES;
-use super::ledger::current_unix_epoch_secs;
-use super::ledger::read_bounded_regular_text;
-use super::ledger::write_atomic_0600;
-
-pub(super) fn issue_join_token(input: IssueJoinToken) -> molten::failures::Result<()> {
+pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::failures::Result<()> {
     if input.target_endpoint.is_some() || input.config_epoch.is_some() || input.wire_domain.is_some() {
-        let role = parse_bootstrap_role(&input.role)?;
+        let role = super::bound_join::parse_bootstrap_role(&input.role)?;
         let target_endpoint = input.target_endpoint.as_deref().ok_or_else(|| {
             molten::failures::Failure::invalid_harness("bound join token issuance requires `--target-endpoint`")
         })?;
         let config_epoch = input.config_epoch.unwrap_or(1);
-        let wire_domain = input.wire_domain.as_deref().unwrap_or(PRODUCTION_TRUST_WIRE_DOMAIN);
-        let wire = issue_bound_join_token_wire(&BoundJoinTokenIssueInput {
-            token_id: &input.token_id,
-            audience: &input.cluster_id,
-            target_endpoint,
-            role,
-            config_epoch,
-            expires_at_epoch: input.expires_at_epoch,
-            nonce_blake3: &input.nonce_blake3,
-            issuer_ref: &input.issuer_ref,
-            wire_domain,
-            cluster_secret_ref: &input.cluster_secret_ref,
-        })?;
+        let wire_domain =
+            input.wire_domain.as_deref().unwrap_or(molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN);
+        let wire = super::bound_join::issue_bound_join_token_wire(
+            &molten::delegation::nonce_store::BoundJoinTokenIssueInput {
+                token_id: &input.token_id,
+                audience: &input.cluster_id,
+                target_endpoint,
+                role,
+                config_epoch,
+                expires_at_epoch: input.expires_at_epoch,
+                nonce_blake3: &input.nonce_blake3,
+                issuer_ref: &input.issuer_ref,
+                wire_domain,
+                cluster_secret_ref: &input.cluster_secret_ref,
+            },
+        )?;
         if let Some(out) = input.out.as_ref() {
             crate::cli::shared::io::write_file(out, &wire)?;
         } else {
@@ -59,7 +41,7 @@ pub(super) fn issue_join_token(input: IssueJoinToken) -> molten::failures::Resul
         cluster_secret_ref: &input.cluster_secret_ref,
     })
     .map_err(molten::delegation::authority_kernel_failure)?;
-    let wire = JoinTokenWire {
+    let wire = super::ledger::JoinTokenWire {
         token_id: token.token_id,
         cluster_id: token.cluster_id,
         role: String::from(token.role.as_str()),
@@ -79,9 +61,9 @@ pub(super) fn issue_join_token(input: IssueJoinToken) -> molten::failures::Resul
 }
 
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
-pub(super) fn join(input: Join) -> molten::failures::Result<()> {
+pub(super) fn join(input: super::args::Join) -> molten::failures::Result<()> {
     let raw = load_raw_join_token(input.join_token.as_deref(), input.token_file.as_deref())?;
-    reject_unsigned_iroh_ticket(&raw)
+    molten::delegation::nonce_store::reject_unsigned_iroh_ticket(&raw)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token denied: {err}")))?;
     if input.promote_voter {
         return Err(molten::failures::Failure::invalid_harness(
@@ -89,25 +71,27 @@ pub(super) fn join(input: Join) -> molten::failures::Result<()> {
         ));
     }
 
-    let is_bound_wire = raw.trim_start().starts_with(JOIN_TOKEN_WIRE_PREFIX)
+    let is_bound_wire = raw.trim_start().starts_with(molten::delegation::nonce_store::JOIN_TOKEN_WIRE_PREFIX)
         || input.target_endpoint.is_some()
         || input.config_epoch.is_some()
         || input.wire_domain.is_some();
     if is_bound_wire {
         let now_epoch = match input.now_epoch {
             Some(epoch) => epoch,
-            None => current_unix_epoch_secs()?,
+            None => super::ledger::current_unix_epoch_secs()?,
         };
         let target_endpoint = input.target_endpoint.ok_or_else(|| {
             molten::failures::Failure::invalid_harness("bound cluster join requires `--target-endpoint`")
         })?;
-        let receipt = redeem_bound_cluster_join(&BoundClusterJoinInput {
+        let receipt = super::bound_join::redeem_bound_cluster_join(&super::bound_join::BoundClusterJoinInput {
             state_root: input.state_root,
             raw_token: raw,
             node_id: input.node_id,
             audience: input.cluster_id,
             target_endpoint,
-            wire_domain: input.wire_domain.unwrap_or_else(|| String::from(PRODUCTION_TRUST_WIRE_DOMAIN)),
+            wire_domain: input
+                .wire_domain
+                .unwrap_or_else(|| String::from(molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN)),
             config_epoch: input.config_epoch.unwrap_or(1),
             cluster_secret_ref: input.cluster_secret_ref,
             now_epoch,
@@ -157,23 +141,25 @@ fn load_raw_join_token(
         (None, None) => {
             Err(molten::failures::Failure::invalid_harness("cluster join requires `<join-token>` or `--token-file`"))
         }
-        (None, Some(path)) => read_bounded_regular_text(path, MAX_JOIN_TOKEN_BYTES),
+        (None, Some(path)) => super::ledger::read_bounded_regular_text(path, super::ledger::MAX_JOIN_TOKEN_BYTES),
         (Some(raw), None) => {
             let trimmed = raw.trim();
-            if trimmed.starts_with(JOIN_TOKEN_WIRE_PREFIX) || reject_unsigned_iroh_ticket(trimmed).is_err() {
+            if trimmed.starts_with(molten::delegation::nonce_store::JOIN_TOKEN_WIRE_PREFIX)
+                || molten::delegation::nonce_store::reject_unsigned_iroh_ticket(trimmed).is_err()
+            {
                 return Ok(String::from(trimmed));
             }
             let as_path = std::path::Path::new(trimmed);
             if as_path.exists() {
-                return read_bounded_regular_text(as_path, MAX_JOIN_TOKEN_BYTES);
+                return super::ledger::read_bounded_regular_text(as_path, super::ledger::MAX_JOIN_TOKEN_BYTES);
             }
             Ok(String::from(trimmed))
         }
     }
 }
 
-fn join_legacy_json(input: Join, raw: &str) -> molten::failures::Result<()> {
-    let wire: JoinTokenWire = serde_json::from_str(raw)
+fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Result<()> {
+    let wire: super::ledger::JoinTokenWire = serde_json::from_str(raw)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid join token JSON: {err}")))?;
     let role = molten::delegation::JoinRole::parse(&wire.role).map_err(molten::delegation::authority_kernel_failure)?;
     let token = molten::delegation::ClusterJoinToken {
@@ -187,7 +173,7 @@ fn join_legacy_json(input: Join, raw: &str) -> molten::failures::Result<()> {
     };
 
     std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
-    let _ledger_lock = JoinLedgerLock::acquire(&input.state_root)?;
+    let _ledger_lock = super::ledger::JoinLedgerLock::acquire(&input.state_root)?;
 
     let ledger_path = input.state_root.join("join-ledger.json");
     let mut ledger = molten::delegation::JoinTokenLedger::new(&input.cluster_id, &input.cluster_secret_ref)
@@ -200,8 +186,9 @@ fn join_legacy_json(input: Join, raw: &str) -> molten::failures::Result<()> {
                     ledger_path.display()
                 )));
             }
-            let ledger_raw = read_bounded_regular_text(&ledger_path, MAX_JOIN_LEDGER_BYTES)?;
-            let saved: JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
+            let ledger_raw =
+                super::ledger::read_bounded_regular_text(&ledger_path, super::ledger::MAX_JOIN_LEDGER_BYTES)?;
+            let saved: super::ledger::JoinLedgerWire = serde_json::from_str(&ledger_raw).map_err(|err| {
                 molten::failures::Failure::invalid_harness(format!("invalid join-ledger JSON: {err}"))
             })?;
             if saved.cluster_id != input.cluster_id {
@@ -232,18 +219,18 @@ fn join_legacy_json(input: Join, raw: &str) -> molten::failures::Result<()> {
 
     let now_epoch = match input.now_epoch {
         Some(epoch) => epoch,
-        None => current_unix_epoch_secs()?,
+        None => super::ledger::current_unix_epoch_secs()?,
     };
     let receipt = ledger
         .redeem(&token, &input.node_id, now_epoch)
         .map_err(molten::delegation::authority_kernel_failure)?;
 
-    let persisted = JoinLedgerWire {
+    let persisted = super::ledger::JoinLedgerWire {
         cluster_id: input.cluster_id,
         redemptions: ledger
             .redemptions()
             .into_iter()
-            .map(|r| JoinRedemptionWire {
+            .map(|r| super::ledger::JoinRedemptionWire {
                 token_id: r.token_id,
                 cluster_id: r.cluster_id,
                 node_id: r.node_id,
@@ -256,7 +243,7 @@ fn join_legacy_json(input: Join, raw: &str) -> molten::failures::Result<()> {
     };
     let encoded_ledger = serde_json::to_string_pretty(&persisted)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
+    super::ledger::write_atomic_0600(&ledger_path, encoded_ledger.as_bytes())?;
 
     let node_root = input.state_root.join("nodes").join(&input.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {

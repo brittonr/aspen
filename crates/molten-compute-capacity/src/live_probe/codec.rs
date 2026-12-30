@@ -1,18 +1,5 @@
 //! Canonical JSON and Preserves serialization for [`super::HostAcceleratorInventory`].
 
-use super::AcceleratorDevice;
-use super::AcceleratorKind;
-use super::CpuCoreBank;
-use super::CpuCoreKind;
-use super::CpuTopology;
-use super::DisplayOutput;
-use super::HardwareEncoder;
-use super::HardwareEncoderKind;
-use super::HostAcceleratorInventory;
-use super::InterconnectKind;
-use super::InterconnectLink;
-use super::MemoryInventory;
-
 const INVENTORY_RECORD: &str = "compute-host-inventory-v1";
 const CPU_RECORD: &str = "compute-cpu-topology-v1";
 const CPU_BANK_RECORD: &str = "compute-cpu-bank-v1";
@@ -29,7 +16,7 @@ fn invalid(msg: impl Into<String>) -> molten_node_host::error::Failure {
     molten_node_host::error::Failure::invalid_harness(msg)
 }
 
-pub(super) fn encode_preserves(inv: &HostAcceleratorInventory) -> Result<crate::canonical::Record> {
+pub(super) fn encode_preserves(inv: &super::HostAcceleratorInventory) -> Result<crate::canonical::Record> {
     let value = molten_preserves_shell::record(INVENTORY_RECORD, vec![
         molten_preserves_shell::string(&inv.schema),
         molten_preserves_shell::string(&inv.host_id),
@@ -45,9 +32,9 @@ pub(super) fn encode_preserves(inv: &HostAcceleratorInventory) -> Result<crate::
     Ok(crate::canonical::Record { value, reference })
 }
 
-pub(super) fn decode_preserves(value: &preserves::IOValue) -> Result<HostAcceleratorInventory> {
+pub(super) fn decode_preserves(value: &preserves::IOValue) -> Result<super::HostAcceleratorInventory> {
     let f = molten_preserves_shell::simple_record_fields(value.as_ref().into(), INVENTORY_RECORD, 9)?;
-    Ok(HostAcceleratorInventory {
+    Ok(super::HostAcceleratorInventory {
         schema: text(&f[0], "inventory schema")?,
         host_id: text(&f[1], "host_id")?,
         observed_at: num_u64(&f[2], "observed_at")?,
@@ -60,7 +47,7 @@ pub(super) fn decode_preserves(value: &preserves::IOValue) -> Result<HostAcceler
     })
 }
 
-fn encode_cpu(cpu: &CpuTopology) -> preserves::IOValue {
+fn encode_cpu(cpu: &super::CpuTopology) -> preserves::IOValue {
     molten_preserves_shell::record(CPU_RECORD, vec![
         molten_preserves_shell::string(&cpu.architecture),
         molten_preserves_shell::u64_value(u64::from(cpu.logical_cores)),
@@ -71,9 +58,9 @@ fn encode_cpu(cpu: &CpuTopology) -> preserves::IOValue {
     ])
 }
 
-fn decode_cpu(value: &Field) -> Result<CpuTopology> {
+fn decode_cpu(value: &Field) -> Result<super::CpuTopology> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), CPU_RECORD, 6)?;
-    Ok(CpuTopology {
+    Ok(super::CpuTopology {
         architecture: text(&f[0], "architecture")?,
         logical_cores: num_u32(&f[1], "logical_cores")?,
         physical_cores: num_u32(&f[2], "physical_cores")?,
@@ -83,7 +70,7 @@ fn decode_cpu(value: &Field) -> Result<CpuTopology> {
     })
 }
 
-fn encode_bank(bank: &CpuCoreBank) -> preserves::IOValue {
+fn encode_bank(bank: &super::CpuCoreBank) -> preserves::IOValue {
     molten_preserves_shell::record(CPU_BANK_RECORD, vec![
         molten_preserves_shell::string(bank.kind.as_str()),
         opt_val(bank.cluster_id.map(u64::from), molten_preserves_shell::u64_value),
@@ -95,10 +82,10 @@ fn encode_bank(bank: &CpuCoreBank) -> preserves::IOValue {
     ])
 }
 
-fn decode_bank(value: &Field) -> Result<CpuCoreBank> {
+fn decode_bank(value: &Field) -> Result<super::CpuCoreBank> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), CPU_BANK_RECORD, 5)?;
-    Ok(CpuCoreBank {
-        kind: CpuCoreKind::parse(&text(&f[0], "bank kind")?).ok_or_else(|| invalid("unknown cpu core kind"))?,
+    Ok(super::CpuCoreBank {
+        kind: super::CpuCoreKind::parse(&text(&f[0], "bank kind")?).ok_or_else(|| invalid("unknown cpu core kind"))?,
         cluster_id: opt(&f[1], |v| num_u32(v, "cluster_id"))?,
         cpu_ids: seq_bounded(&f[2], "cpu_ids", super::snapshot::MAX_SCANNED_CPUS, |v| num_u32(v, "cpu_id"))?,
         max_freq_khz: opt(&f[3], |v| num_u64(v, "max_freq_khz"))?,
@@ -106,7 +93,7 @@ fn decode_bank(value: &Field) -> Result<CpuCoreBank> {
     })
 }
 
-fn encode_memory(mem: &MemoryInventory) -> preserves::IOValue {
+fn encode_memory(mem: &super::MemoryInventory) -> preserves::IOValue {
     molten_preserves_shell::record(MEMORY_RECORD, vec![
         molten_preserves_shell::u64_value(mem.total_bytes),
         molten_preserves_shell::u64_value(mem.available_bytes),
@@ -117,9 +104,9 @@ fn encode_memory(mem: &MemoryInventory) -> preserves::IOValue {
     ])
 }
 
-fn decode_memory(value: &Field) -> Result<MemoryInventory> {
+fn decode_memory(value: &Field) -> Result<super::MemoryInventory> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), MEMORY_RECORD, 6)?;
-    Ok(MemoryInventory {
+    Ok(super::MemoryInventory {
         total_bytes: num_u64(&f[0], "total_bytes")?,
         available_bytes: num_u64(&f[1], "available_bytes")?,
         free_bytes: num_u64(&f[2], "free_bytes")?,
@@ -129,7 +116,7 @@ fn decode_memory(value: &Field) -> Result<MemoryInventory> {
     })
 }
 
-fn encode_accel(dev: &AcceleratorDevice) -> preserves::IOValue {
+fn encode_accel(dev: &super::AcceleratorDevice) -> preserves::IOValue {
     molten_preserves_shell::record(ACCEL_RECORD, vec![
         molten_preserves_shell::string(&dev.id),
         molten_preserves_shell::string(dev.kind.as_str()),
@@ -148,11 +135,12 @@ fn encode_accel(dev: &AcceleratorDevice) -> preserves::IOValue {
     ])
 }
 
-fn decode_accel(value: &Field) -> Result<AcceleratorDevice> {
+fn decode_accel(value: &Field) -> Result<super::AcceleratorDevice> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), ACCEL_RECORD, 14)?;
-    Ok(AcceleratorDevice {
+    Ok(super::AcceleratorDevice {
         id: text(&f[0], "accel id")?,
-        kind: AcceleratorKind::parse(&text(&f[1], "accel kind")?).ok_or_else(|| invalid("unknown accelerator kind"))?,
+        kind: super::AcceleratorKind::parse(&text(&f[1], "accel kind")?)
+            .ok_or_else(|| invalid("unknown accelerator kind"))?,
         vendor: text(&f[2], "vendor")?,
         model: text(&f[3], "model")?,
         arch_target: opt(&f[4], |v| text(v, "arch_target"))?,
@@ -168,7 +156,7 @@ fn decode_accel(value: &Field) -> Result<AcceleratorDevice> {
     })
 }
 
-fn encode_link(link: &InterconnectLink) -> preserves::IOValue {
+fn encode_link(link: &super::InterconnectLink) -> preserves::IOValue {
     molten_preserves_shell::record(LINK_RECORD, vec![
         molten_preserves_shell::string(&link.name),
         molten_preserves_shell::string(link.kind.as_str()),
@@ -178,11 +166,11 @@ fn encode_link(link: &InterconnectLink) -> preserves::IOValue {
     ])
 }
 
-fn decode_link(value: &Field) -> Result<InterconnectLink> {
+fn decode_link(value: &Field) -> Result<super::InterconnectLink> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), LINK_RECORD, 5)?;
-    Ok(InterconnectLink {
+    Ok(super::InterconnectLink {
         name: text(&f[0], "link name")?,
-        kind: InterconnectKind::parse(&text(&f[1], "link kind")?)
+        kind: super::InterconnectKind::parse(&text(&f[1], "link kind")?)
             .ok_or_else(|| invalid("unknown interconnect kind"))?,
         mtu: num_u32(&f[2], "mtu")?,
         operstate: text(&f[3], "operstate")?,
@@ -190,7 +178,7 @@ fn decode_link(value: &Field) -> Result<InterconnectLink> {
     })
 }
 
-fn encode_display(disp: &DisplayOutput) -> preserves::IOValue {
+fn encode_display(disp: &super::DisplayOutput) -> preserves::IOValue {
     molten_preserves_shell::record(DISPLAY_RECORD, vec![
         molten_preserves_shell::string(&disp.connector),
         molten_preserves_shell::string(&disp.status),
@@ -198,16 +186,16 @@ fn encode_display(disp: &DisplayOutput) -> preserves::IOValue {
     ])
 }
 
-fn decode_display(value: &Field) -> Result<DisplayOutput> {
+fn decode_display(value: &Field) -> Result<super::DisplayOutput> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), DISPLAY_RECORD, 3)?;
-    Ok(DisplayOutput {
+    Ok(super::DisplayOutput {
         connector: text(&f[0], "connector")?,
         status: text(&f[1], "status")?,
         is_connected: boolean(&f[2], "is_connected")?,
     })
 }
 
-fn encode_encoder(enc: &HardwareEncoder) -> preserves::IOValue {
+fn encode_encoder(enc: &super::HardwareEncoder) -> preserves::IOValue {
     molten_preserves_shell::record(ENCODER_RECORD, vec![
         molten_preserves_shell::string(enc.kind.as_str()),
         molten_preserves_shell::string(&enc.device_path),
@@ -215,10 +203,10 @@ fn encode_encoder(enc: &HardwareEncoder) -> preserves::IOValue {
     ])
 }
 
-fn decode_encoder(value: &Field) -> Result<HardwareEncoder> {
+fn decode_encoder(value: &Field) -> Result<super::HardwareEncoder> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), ENCODER_RECORD, 3)?;
-    Ok(HardwareEncoder {
-        kind: HardwareEncoderKind::parse(&text(&f[0], "encoder kind")?)
+    Ok(super::HardwareEncoder {
+        kind: super::HardwareEncoderKind::parse(&text(&f[0], "encoder kind")?)
             .ok_or_else(|| invalid("unknown hardware encoder kind"))?,
         device_path: text(&f[1], "device_path")?,
         label: text(&f[2], "label")?,
@@ -273,7 +261,7 @@ fn seq_bounded<T>(v: &Field, name: &str, max_len: usize, parse: impl Fn(&Field) 
 
 /// Render a deterministic canonical JSON representation of [`HostAcceleratorInventory`].
 #[must_use]
-pub(super) fn render_inventory_json(inv: &HostAcceleratorInventory) -> String {
+pub(super) fn render_inventory_json(inv: &super::HostAcceleratorInventory) -> String {
     let mut out = JsonBuffer::with_capacity(1_024);
     out.push('{');
     out.push_kv_str("schema", &inv.schema, true);

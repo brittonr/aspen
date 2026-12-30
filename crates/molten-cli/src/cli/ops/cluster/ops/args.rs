@@ -1,7 +1,5 @@
 //! Clap argument definitions for `cluster` CLI subcommands.
 
-use super::topology::MAX_CLUSTER_TOPOLOGY_BYTES;
-
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Command {
     /// Initialize a cluster from explicit `--node` flags or a bounded `<topology.ncl>` manifest.
@@ -95,7 +93,7 @@ pub(crate) struct Init {
     #[arg(long = "node")]
     pub(crate) nodes: Vec<String>,
     /// Maximum byte ceiling enforced when loading `<topology.ncl>`.
-    #[arg(long, default_value_t = MAX_CLUSTER_TOPOLOGY_BYTES)]
+    #[arg(long, default_value_t = super::topology::parser::MAX_CLUSTER_TOPOLOGY_BYTES)]
     pub(crate) max_topology_bytes: u64,
     #[arg(long)]
     pub(crate) json: bool,

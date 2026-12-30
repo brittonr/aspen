@@ -1,49 +1,32 @@
 //! Generation-fenced Rising-Tide schedule management (`schedule-set` and `schedule-due`).
 
-use super::args::CLAIM_LOCK_FILE;
-#[cfg(test)]
-use super::args::RISING_TIDE_DIR;
-use super::args::SCHEDULES_SUBDIR;
-use super::args::ScheduleDueArgs;
-use super::args::ScheduleDueOutput;
-use super::args::ScheduleSetArgs;
-use super::args::ScheduleSetOutput;
-use super::io::current_unix_secs;
-use super::io::invalid;
-use super::io::list_json_files;
-use super::io::read_bounded_json;
-use super::io::validate_clean_state_root;
-use super::io::validate_rising_tide_subdir;
-use super::io::write_atomic;
-
-pub(super) fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Result<()> {
-    validate_clean_state_root(&args.state_root)?;
+pub(super) fn run_schedule_set(args: super::args::ScheduleSetArgs) -> molten::failures::Result<()> {
+    super::io::validate_clean_state_root(&args.state_root)?;
     validate_schedule_id_filename(&args.schedule_id)?;
-    let sched_dir = validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
+    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
     std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
-    validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
+    super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
     let _lock = acquire_schedule_lock(&sched_dir)?;
 
     let schedule_path = sched_dir.join(format!("{}.json", args.schedule_id));
     let (generation_fence, last_claimed_by, last_receipt_blake3) = match std::fs::symlink_metadata(&schedule_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err(invalid(format!(
+                return Err(super::io::invalid(format!(
                     "schedule path {} must be a regular file, not a symlink",
                     schedule_path.display()
                 )));
             }
-            let existing: molten::rising_tide::RisingTideSchedule = read_bounded_json(&schedule_path)?;
+            let existing: molten::rising_tide::RisingTideSchedule = super::io::read_bounded_json(&schedule_path)?;
             if existing.schedule_id != args.schedule_id {
-                return Err(invalid(format!(
+                return Err(super::io::invalid(format!(
                     "existing schedule file `{}.json` schedule_id `{}` does not match filename stem",
                     args.schedule_id, existing.schedule_id
                 )));
             }
-            let next_fence = existing
-                .generation_fence
-                .checked_add(1)
-                .ok_or_else(|| invalid(format!("schedule `{}` generation_fence overflow", args.schedule_id)))?;
+            let next_fence = existing.generation_fence.checked_add(1).ok_or_else(|| {
+                super::io::invalid(format!("schedule `{}` generation_fence overflow", args.schedule_id))
+            })?;
             (next_fence, existing.last_claimed_by, existing.last_receipt_blake3)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (1, None, None),
@@ -52,7 +35,7 @@ pub(super) fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Resul
 
     let next_due_unix_secs = match args.next_due_unix {
         Some(ts) => ts,
-        None => current_unix_secs()?,
+        None => super::io::current_unix_secs()?,
     };
 
     let schedule = molten::rising_tide::RisingTideSchedule {
@@ -67,20 +50,20 @@ pub(super) fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Resul
         last_claimed_by,
         last_receipt_blake3,
     };
-    schedule.validate().map_err(|error| invalid(format!("invalid schedule: {error}")))?;
+    schedule.validate().map_err(|error| super::io::invalid(format!("invalid schedule: {error}")))?;
 
-    let mut rendered_file =
-        serde_json::to_string_pretty(&schedule).map_err(|error| invalid(format!("serialize schedule: {error}")))?;
+    let mut rendered_file = serde_json::to_string_pretty(&schedule)
+        .map_err(|error| super::io::invalid(format!("serialize schedule: {error}")))?;
     rendered_file.push('\n');
-    write_atomic(&schedule_path, rendered_file.as_bytes())?;
+    super::io::write_atomic(&schedule_path, rendered_file.as_bytes())?;
 
     if args.json {
-        let output = ScheduleSetOutput {
+        let output = super::args::ScheduleSetOutput {
             path: schedule_path.display().to_string(),
             schedule,
         };
         let rendered = serde_json::to_string_pretty(&output)
-            .map_err(|error| invalid(format!("serialize schedule-set output: {error}")))?;
+            .map_err(|error| super::io::invalid(format!("serialize schedule-set output: {error}")))?;
         println!("{rendered}");
     } else {
         println!(
@@ -95,16 +78,16 @@ pub(super) fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Resul
     Ok(())
 }
 
-pub(super) fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Result<()> {
-    validate_clean_state_root(&args.state_root)?;
-    let sched_dir = validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
+pub(super) fn run_schedule_due(args: super::args::ScheduleDueArgs) -> molten::failures::Result<()> {
+    super::io::validate_clean_state_root(&args.state_root)?;
+    let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
-        None => current_unix_secs()?,
+        None => super::io::current_unix_secs()?,
     };
     if let Some(ref generation) = args.generation_blake3 {
         molten::rising_tide::validate_blake3_hex(generation, "generation_blake3")
-            .map_err(|error| invalid(format!("{error}")))?;
+            .map_err(|error| super::io::invalid(format!("{error}")))?;
     }
 
     let host_caps = molten::rising_tide::HostCapabilityProfile {
@@ -118,7 +101,7 @@ pub(super) fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Resul
 
     let _lock = if args.claim {
         std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
-        validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
+        super::io::validate_rising_tide_subdir(&args.state_root, super::args::SCHEDULES_SUBDIR)?;
         Some(acquire_schedule_lock(&sched_dir)?)
     } else {
         None
@@ -130,26 +113,28 @@ pub(super) fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Resul
     if args.claim && !evaluation.due.is_empty() {
         let mut claimed_schedules = Vec::with_capacity(evaluation.due.len());
         for schedule in &evaluation.due {
-            let claimed = molten::rising_tide::claim_schedule_window(schedule, &host_caps, now_unix_secs)
-                .map_err(|error| invalid(format!("failed to claim schedule `{}`: {error}", schedule.schedule_id)))?;
+            let claimed =
+                molten::rising_tide::claim_schedule_window(schedule, &host_caps, now_unix_secs).map_err(|error| {
+                    super::io::invalid(format!("failed to claim schedule `{}`: {error}", schedule.schedule_id))
+                })?;
             validate_schedule_id_filename(&claimed.schedule_id)?;
             let schedule_path = sched_dir.join(format!("{}.json", claimed.schedule_id));
             let mut rendered = serde_json::to_string_pretty(&claimed)
-                .map_err(|error| invalid(format!("serialize claimed schedule: {error}")))?;
+                .map_err(|error| super::io::invalid(format!("serialize claimed schedule: {error}")))?;
             rendered.push('\n');
-            write_atomic(&schedule_path, rendered.as_bytes())?;
+            super::io::write_atomic(&schedule_path, rendered.as_bytes())?;
             claimed_schedules.push(claimed);
         }
         evaluation.due = claimed_schedules;
     }
 
     if args.json {
-        let output = ScheduleDueOutput {
+        let output = super::args::ScheduleDueOutput {
             claimed: args.claim,
             evaluation,
         };
         let rendered = serde_json::to_string_pretty(&output)
-            .map_err(|error| invalid(format!("serialize schedule-due output: {error}")))?;
+            .map_err(|error| super::io::invalid(format!("serialize schedule-due output: {error}")))?;
         println!("{rendered}");
     } else {
         println!(
@@ -179,20 +164,23 @@ pub(super) fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Resul
 
 #[cfg(test)]
 pub(super) fn schedules_dir(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(RISING_TIDE_DIR).join(SCHEDULES_SUBDIR)
+    state_root.join(super::args::RISING_TIDE_DIR).join(super::args::SCHEDULES_SUBDIR)
 }
 
 fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::rising_tide::RisingTideSchedule>> {
     match std::fs::symlink_metadata(dir) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_dir() {
-                return Err(invalid(format!("schedules directory `{}` must be a regular directory", dir.display())));
+                return Err(super::io::invalid(format!(
+                    "schedules directory `{}` must be a regular directory",
+                    dir.display()
+                )));
             }
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(molten::failures::Failure::from(error)),
     }
-    let mut paths = list_json_files(dir)?;
+    let mut paths = super::io::list_json_files(dir)?;
     paths.sort();
     let mut schedules = Vec::with_capacity(paths.len());
     let mut seen_ids = std::collections::BTreeSet::new();
@@ -200,16 +188,19 @@ fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten:
         let stem = path
             .file_stem()
             .and_then(|s| s.to_str())
-            .ok_or_else(|| invalid(format!("non-UTF-8 schedule filename: {}", path.display())))?;
-        let schedule: molten::rising_tide::RisingTideSchedule = read_bounded_json(&path)?;
+            .ok_or_else(|| super::io::invalid(format!("non-UTF-8 schedule filename: {}", path.display())))?;
+        let schedule: molten::rising_tide::RisingTideSchedule = super::io::read_bounded_json(&path)?;
         if schedule.schedule_id != stem {
-            return Err(invalid(format!(
+            return Err(super::io::invalid(format!(
                 "schedule file `{stem}.json` schedule_id `{}` does not match filename stem",
                 schedule.schedule_id
             )));
         }
         if !seen_ids.insert(schedule.schedule_id.clone()) {
-            return Err(invalid(format!("duplicate schedule_id `{}` in schedules directory", schedule.schedule_id)));
+            return Err(super::io::invalid(format!(
+                "duplicate schedule_id `{}` in schedules directory",
+                schedule.schedule_id
+            )));
         }
         schedules.push(schedule);
     }
@@ -217,20 +208,20 @@ fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten:
 }
 
 fn acquire_schedule_lock(sched_dir: &std::path::Path) -> molten::failures::Result<std::fs::File> {
-    let lock_path = sched_dir.join(CLAIM_LOCK_FILE);
+    let lock_path = sched_dir.join(super::args::CLAIM_LOCK_FILE);
     let owned_fd = rustix::fs::open(
         &lock_path,
         rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,
         rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
     )
-    .map_err(|error| invalid(format!("open schedule lock {}: {error}", lock_path.display())))?;
+    .map_err(|error| super::io::invalid(format!("open schedule lock {}: {error}", lock_path.display())))?;
     let file = std::fs::File::from(owned_fd);
     let meta = file.metadata().map_err(molten::failures::Failure::from)?;
     if !meta.is_file() {
-        return Err(invalid(format!("schedule lock `{}` must be a regular file", lock_path.display())));
+        return Err(super::io::invalid(format!("schedule lock `{}` must be a regular file", lock_path.display())));
     }
     rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)
-        .map_err(|error| invalid(format!("acquire schedule lock {}: {error}", lock_path.display())))?;
+        .map_err(|error| super::io::invalid(format!("acquire schedule lock {}: {error}", lock_path.display())))?;
     Ok(file)
 }
 
@@ -242,7 +233,7 @@ fn validate_schedule_id_filename(schedule_id: &str) -> molten::failures::Result<
         || schedule_id.contains("..")
         || !schedule_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
     {
-        return Err(invalid(format!(
+        return Err(super::io::invalid(format!(
             "invalid schedule_id `{schedule_id}`: must contain only [A-Za-z0-9._-] without leading dot or path traversal"
         )));
     }

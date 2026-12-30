@@ -11,13 +11,13 @@ pub(super) struct Emission {
 
 pub(super) fn run(command: super::Command) -> super::Outcome<()> {
     let emission = match command {
-        super::Command::DeploymentProfile(args) => operations::deployment_profile(*args),
-        super::Command::BackupRestoreDrill(args) => operations::backup_restore_drill(*args),
-        super::Command::UpgradeRollbackDrill(args) => operations::upgrade_rollback_drill(*args),
-        super::Command::ObservabilitySlo(args) => operations::observability_slo(*args),
-        super::Command::RunbookCheck(args) => operations::runbook_check(*args),
-        super::Command::PilotDecision(args) => operations::pilot_decision(*args),
-        super::Command::ReleaseCandidateGate(args) => operations::release_candidate_gate(*args),
+        super::Command::DeploymentProfile(args) => operations::drills::deployment_profile(*args),
+        super::Command::BackupRestoreDrill(args) => operations::drills::backup_restore_drill(*args),
+        super::Command::UpgradeRollbackDrill(args) => operations::drills::upgrade_rollback_drill(*args),
+        super::Command::ObservabilitySlo(args) => operations::drills::observability_slo(*args),
+        super::Command::RunbookCheck(args) => operations::drills::runbook_check(*args),
+        super::Command::PilotDecision(args) => operations::drills::pilot_decision(*args),
+        super::Command::ReleaseCandidateGate(args) => operations::gate::release_candidate_gate(*args),
         super::Command::ThreatModel(args) => security::threat_model(*args),
         super::Command::SecurityDrill(args) => security::drill(*args),
         super::Command::RedactionAudit(args) => security::redaction_audit(*args),

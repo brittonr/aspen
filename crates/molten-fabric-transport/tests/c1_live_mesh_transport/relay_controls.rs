@@ -4,17 +4,6 @@
 
 // r[verify molten.fabric_transport.mesh_relay_and_signed_hints]
 
-use molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup;
-use molten_fabric_transport::mesh_shell::FrameError;
-use molten_fabric_transport::mesh_shell::HintResolverConfig;
-use molten_fabric_transport::mesh_shell::IrohPeerMesh;
-use molten_fabric_transport::mesh_shell::PeerOperationCheck;
-use molten_fabric_transport::mesh_shell::PeerPoolConfig;
-use molten_fabric_transport::mesh_shell::PeerTargetAddr;
-use molten_fabric_transport::mesh_shell::ProfileMode;
-use molten_fabric_transport::mesh_shell::ScopeSecretKey;
-use molten_fabric_transport::mesh_shell::seal_signed_hint;
-
 use super::child::*;
 use super::support::*;
 
@@ -46,31 +35,37 @@ fn operator_allowlist()
     Ok((list, url))
 }
 
-fn build_lookup(reader: &str, scope: &str, allow_loopback: bool) -> TestResult<EncryptedSignedHintLookup> {
+fn build_lookup(
+    reader: &str,
+    scope: &str,
+    allow_loopback: bool,
+) -> TestResult<molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let (allowlist, _) = operator_allowlist()?;
-    EncryptedSignedHintLookup::new(HintResolverConfig {
-        profile: relay_descriptor()?,
-        allowlist,
-        address_policy: molten_fabric_transport::AddressClassPolicy {
-            loopback: if allow_loopback {
-                molten_fabric_transport::LoopbackAddressPolicy::ExplicitLocalTestOnly
-            } else {
-                molten_fabric_transport::LoopbackAddressPolicy::Prohibited
+    molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup::new(
+        molten_fabric_transport::mesh_shell::HintResolverConfig {
+            profile: relay_descriptor()?,
+            allowlist,
+            address_policy: molten_fabric_transport::AddressClassPolicy {
+                loopback: if allow_loopback {
+                    molten_fabric_transport::LoopbackAddressPolicy::ExplicitLocalTestOnly
+                } else {
+                    molten_fabric_transport::LoopbackAddressPolicy::Prohibited
+                },
             },
+            cluster_id: molten_fabric_transport::ClusterId::new("cluster-aspen").map_err(re)?,
+            recipient_scope: molten_fabric_transport::RecipientScopeId::new(scope).map_err(re)?,
+            reader_member_id: molten_fabric_transport::MemberId::new(reader).map_err(re)?,
+            initial_epoch: molten_fabric_transport::MembershipEpoch::new(1).map_err(re)?,
         },
-        cluster_id: molten_fabric_transport::ClusterId::new("cluster-aspen").map_err(re)?,
-        recipient_scope: molten_fabric_transport::RecipientScopeId::new(scope).map_err(re)?,
-        reader_member_id: molten_fabric_transport::MemberId::new(reader).map_err(re)?,
-        initial_epoch: molten_fabric_transport::MembershipEpoch::new(1).map_err(re)?,
-    })
+    )
     .map_err(|e| e.to_string())
 }
 
 fn provision_and_rotate(
-    lookup: &EncryptedSignedHintLookup,
-    old_key: &ScopeSecretKey,
-    rotated_key: &ScopeSecretKey,
+    lookup: &molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup,
+    old_key: &molten_fabric_transport::mesh_shell::ScopeSecretKey,
+    rotated_key: &molten_fabric_transport::mesh_shell::ScopeSecretKey,
 ) -> TestResult<()> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let mut r1 = std::collections::BTreeSet::new();
@@ -120,9 +115,12 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     let dir = TempDirGuard::new(&std::env::temp_dir(), "c1-relay-rebind")?;
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let pe = |e: molten_fabric_transport::MeshPoolIssue| e.code().to_owned();
-    let old_key = ScopeSecretKey::from_bytes([0x41u8; 32]).map_err(|e| e.to_string())?;
-    let rotated_key = ScopeSecretKey::from_bytes([0x42u8; 32]).map_err(|e| e.to_string())?;
-    let west_key = ScopeSecretKey::from_bytes([0x43u8; 32]).map_err(|e| e.to_string())?;
+    let old_key =
+        molten_fabric_transport::mesh_shell::ScopeSecretKey::from_bytes([0x41u8; 32]).map_err(|e| e.to_string())?;
+    let rotated_key =
+        molten_fabric_transport::mesh_shell::ScopeSecretKey::from_bytes([0x42u8; 32]).map_err(|e| e.to_string())?;
+    let west_key =
+        molten_fabric_transport::mesh_shell::ScopeSecretKey::from_bytes([0x43u8; 32]).map_err(|e| e.to_string())?;
 
     let lookup_east = build_lookup("member-east", "scope-east", true)?;
     provision_and_rotate(&lookup_east, &old_key, &rotated_key)?;
@@ -130,7 +128,7 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     let (allowlist, relay_url) = operator_allowlist()?;
 
     // Direct-LAN strict refusal of AddressLookup & public default relays.
-    let direct_with_lookup = IrohPeerMesh::bind(
+    let direct_with_lookup = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(0x50, "direct-refuse")?,
         direct_lan_config(65_536, 4, 8, 1, 2_000)?,
@@ -139,7 +137,9 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     .await;
     assert_eq!(
         direct_with_lookup.expect_err("direct-lan must refuse lookup"),
-        FrameError::Relay(molten_fabric_transport::MeshRelayIssue::DirectLanForbidsRelayOrDiscovery)
+        molten_fabric_transport::mesh_shell::FrameError::Relay(
+            molten_fabric_transport::MeshRelayIssue::DirectLanForbidsRelayOrDiscovery
+        )
     );
     assert_eq!(
         molten_fabric_transport::OperatorRelayUrl::parse("https://use1-1.relay.iroh.network"),
@@ -154,15 +154,15 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
         default_child_cfg(dir.path(), srv_seed, "relay-srv-1", vec![cli_seed], ChildFaultSpec::Normal),
     )
     .await?;
-    let cli_cfg = PeerPoolConfig {
-        profile_mode: ProfileMode::RelayOptIn {
+    let cli_cfg = molten_fabric_transport::mesh_shell::PeerPoolConfig {
+        profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::RelayOptIn {
             descriptor: relay_descriptor()?,
             allowlist,
             relay_urls: vec![relay_url.clone()],
         },
         ..direct_lan_config(65_536, 4, 16, 1, 3_000)?
     };
-    let cli = IrohPeerMesh::bind(
+    let cli = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(cli_seed, "relay-cli")?,
         cli_cfg,
@@ -189,15 +189,24 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
         signer_endpoint_id: molten_fabric_transport::MeshEndpointId::new(&format!("iroh:{}", signer.public()))
             .map_err(pe)?,
     };
-    let sealed1 = seal_signed_hint(&signer, &rotated_key, &hint1, [0x5Au8; 24]).map_err(|e| e.to_string())?;
+    let sealed1 = molten_fabric_transport::mesh_shell::seal_signed_hint(&signer, &rotated_key, &hint1, [0x5Au8; 24])
+        .map_err(|e| e.to_string())?;
     assert!(!sealed1.ciphertext.windows(relay_url.as_str().len()).any(|w| w == relay_url.as_str().as_bytes()));
-    assert_eq!(lookup_west.try_decrypt_with_held_key(&sealed1, &west_key), Err(FrameError::DecryptionFailed));
-    assert_eq!(lookup_east.try_decrypt_with_held_key(&sealed1, &old_key), Err(FrameError::DecryptionFailed));
+    assert_eq!(
+        lookup_west.try_decrypt_with_held_key(&sealed1, &west_key),
+        Err(molten_fabric_transport::mesh_shell::FrameError::DecryptionFailed)
+    );
+    assert_eq!(
+        lookup_east.try_decrypt_with_held_key(&sealed1, &old_key),
+        Err(molten_fabric_transport::mesh_shell::FrameError::DecryptionFailed)
+    );
 
     // Stale epoch (epoch 1 < active epoch 2) denied fail-closed.
     let mut stale_hint = hint1.clone();
     stale_hint.membership_epoch = molten_fabric_transport::MembershipEpoch::new(1).map_err(re)?;
-    let sealed_stale = seal_signed_hint(&signer, &rotated_key, &stale_hint, [0x5Bu8; 24]).map_err(|e| e.to_string())?;
+    let sealed_stale =
+        molten_fabric_transport::mesh_shell::seal_signed_hint(&signer, &rotated_key, &stale_hint, [0x5Bu8; 24])
+            .map_err(|e| e.to_string())?;
     let stale_epoch_res = lookup_east.ingest_sealed_hint(
         &sealed_stale,
         molten_fabric_transport::TimestampMs::new(12_000),
@@ -205,10 +214,12 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     );
     assert_eq!(
         stale_epoch_res,
-        Err(FrameError::Relay(molten_fabric_transport::MeshRelayIssue::StaleMembershipEpoch {
-            current: 2,
-            observed: 1,
-        }))
+        Err(molten_fabric_transport::mesh_shell::FrameError::Relay(
+            molten_fabric_transport::MeshRelayIssue::StaleMembershipEpoch {
+                current: 2,
+                observed: 1,
+            }
+        ))
     );
 
     // Prohibited loopback address denied fail-closed under `LoopbackAddressPolicy::Prohibited`.
@@ -221,7 +232,9 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     );
     assert_eq!(
         prohibited_addr_err,
-        Err(FrameError::Relay(molten_fabric_transport::MeshRelayIssue::ProhibitedAddress))
+        Err(molten_fabric_transport::mesh_shell::FrameError::Relay(
+            molten_fabric_transport::MeshRelayIssue::ProhibitedAddress
+        ))
     );
 
     let _ = lookup_east
@@ -233,7 +246,7 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
         .map_err(|e| e.to_string())?;
     let r1 = cli
         .send_request(
-            &PeerTargetAddr::ResolveById(srv1.endpoint_id),
+            &molten_fabric_transport::mesh_shell::PeerTargetAddr::ResolveById(srv1.endpoint_id),
             molten_fabric_transport::MeshFrameSequence::new(1),
             b"hint-1",
             molten_fabric_transport::MeshTickMs::new(12_000),
@@ -245,13 +258,15 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     // 0-RTT early data denied fail-closed on active connection.
     let conn = cli.cached_connection_for(srv1.endpoint_id).await.ok_or_else(|| "missing cached conn".to_owned())?;
     assert_eq!(
-        lookup_east.verify_peer_operation(&conn, &PeerOperationCheck {
+        lookup_east.verify_peer_operation(&conn, &molten_fabric_transport::mesh_shell::PeerOperationCheck {
             expected_endpoint: srv1.endpoint_id,
             is_zero_rtt: true,
             peer_member_id: molten_fabric_transport::MemberId::new("member-srv").map_err(re)?,
             peer_identity: make_authority("relay-srv"),
         }),
-        Err(FrameError::Relay(molten_fabric_transport::MeshRelayIssue::ZeroRttEarlyDataDenied))
+        Err(molten_fabric_transport::mesh_shell::FrameError::Relay(
+            molten_fabric_transport::MeshRelayIssue::ZeroRttEarlyDataDenied
+        ))
     );
 
     // Rebind server to new distinct OS process & socket at generation 2, ingest updated hint,
@@ -267,13 +282,14 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     hint2.bounded_addrs = vec![molten_fabric_transport::HintAddress::DirectSocket(
         srv2.ready.socket_addr,
     )];
-    let sealed2 = seal_signed_hint(&signer, &rotated_key, &hint2, [0x5Cu8; 24]).map_err(|e| e.to_string())?;
+    let sealed2 = molten_fabric_transport::mesh_shell::seal_signed_hint(&signer, &rotated_key, &hint2, [0x5Cu8; 24])
+        .map_err(|e| e.to_string())?;
     let _ = lookup_east
         .ingest_sealed_hint(&sealed2, molten_fabric_transport::TimestampMs::new(15_000), gen2)
         .map_err(|e| e.to_string())?;
     let r2 = cli
         .send_request(
-            &PeerTargetAddr::ResolveById(srv2.endpoint_id),
+            &molten_fabric_transport::mesh_shell::PeerTargetAddr::ResolveById(srv2.endpoint_id),
             molten_fabric_transport::MeshFrameSequence::new(2),
             b"hint-2-rebind",
             molten_fabric_transport::MeshTickMs::new(15_000),

@@ -1,10 +1,6 @@
 //! Operator network and observability bind verification (`molten verify net`).
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 
-use std::net::SocketAddr;
-
-use molten_node_host::observability::validate_unicast_bind_addr;
-
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum VerifyCommand {
     /// Verify that a listener bind address is explicit unicast (never wildcard or port 0).
@@ -15,7 +11,7 @@ pub(crate) enum VerifyCommand {
 pub(crate) struct VerifyNetArgs {
     /// Explicit unicast `IP:PORT` listener address to validate.
     #[arg(long)]
-    pub(crate) bind: SocketAddr,
+    pub(crate) bind: std::net::SocketAddr,
     /// Emit structured JSON verification output.
     #[arg(long)]
     pub(crate) json: bool,
@@ -33,9 +29,9 @@ pub struct VerifyNetReport {
 ///
 /// # Errors
 /// Returns a [`molten::failures::Failure`] if `bind` is a wildcard IP or port 0.
-pub fn verify_network_bind(bind: SocketAddr) -> molten::failures::Result<VerifyNetReport> {
-    let validated =
-        validate_unicast_bind_addr(bind).map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+pub fn verify_network_bind(bind: std::net::SocketAddr) -> molten::failures::Result<VerifyNetReport> {
+    let validated = molten_node_host::observability::validate_unicast_bind_addr(bind)
+        .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     Ok(VerifyNetReport {
         bind: validated.to_string(),
         is_loopback: validated.ip().is_loopback(),

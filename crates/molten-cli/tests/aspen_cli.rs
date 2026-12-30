@@ -6,22 +6,20 @@
 // r[verify molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::PathBuf;
-use std::process::Command;
 
-fn aspen_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_aspen"))
+fn aspen_bin() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_aspen"))
 }
 
-fn molten_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_molten"))
+fn molten_bin() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten"))
 }
 
-fn repo_root() -> std::io::Result<PathBuf> {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()
+fn repo_root() -> std::io::Result<std::path::PathBuf> {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()
 }
 
-fn fixture_bundle() -> std::io::Result<PathBuf> {
+fn fixture_bundle() -> std::io::Result<std::path::PathBuf> {
     Ok(repo_root()?.join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json"))
 }
 
@@ -76,14 +74,14 @@ fn aspen_cli_has_ten_nouns_exposes_dev_build_and_zero_fixtures() {
     }
 
     // Verify compiled `aspen --help` and `aspen dev build --help` succeed cleanly.
-    let help = Command::new(aspen_bin()).arg("--help").output().expect("run aspen --help");
+    let help = std::process::Command::new(aspen_bin()).arg("--help").output().expect("run aspen --help");
     assert!(help.status.success(), "aspen --help failed: {}", String::from_utf8_lossy(&help.stderr));
     let help_stdout = String::from_utf8_lossy(&help.stdout);
     for noun in molten_cli::ASPEN_TOP_LEVEL_NOUNS {
         assert!(help_stdout.contains(noun), "aspen --help missing noun `{noun}`");
     }
 
-    let dev_build_help = Command::new(aspen_bin())
+    let dev_build_help = std::process::Command::new(aspen_bin())
         .args(["dev", "build", "--help"])
         .output()
         .expect("run aspen dev build --help");
@@ -105,7 +103,10 @@ fn aspen_cli_rejects_removed_fixture_and_test_harness_commands() {
         &["test", "catalog", "list"][..],
         &["fabric-time", "run-fixture"][..],
     ] {
-        let output = Command::new(aspen_bin()).args(invalid_argv).output().expect("invoke aspen with rejected command");
+        let output = std::process::Command::new(aspen_bin())
+            .args(invalid_argv)
+            .output()
+            .expect("invoke aspen with rejected command");
         assert!(!output.status.success(), "aspen must reject internal/fixture command `{invalid_argv:?}`");
         assert_eq!(
             output.status.code(),
@@ -126,7 +127,7 @@ fn aspen_node_status_is_strictly_readonly_on_0555_state_root() {
     // Lock directory read-only (`0o555`) so any accidental write, lockfile, or receipt fails EACCES.
     std::fs::set_permissions(&state_root, std::fs::Permissions::from_mode(0o555)).expect("chmod 0555");
 
-    let output = Command::new(aspen_bin())
+    let output = std::process::Command::new(aspen_bin())
         .args(["node", "status", "--state-root"])
         .arg(&state_root)
         .arg("--json")
@@ -154,7 +155,7 @@ fn aspen_node_status_is_strictly_readonly_on_0555_state_root() {
     assert_eq!(entries, vec![String::from("node-config.preserves")]);
 
     // Negative test: missing state root fails closed with non-zero exit code.
-    let missing = Command::new(aspen_bin())
+    let missing = std::process::Command::new(aspen_bin())
         .args(["node", "status", "--state-root"])
         .arg(dir.path().join("does-not-exist"))
         .output()
@@ -170,7 +171,7 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     let bundle = fixture_bundle().expect("canonical fixture bundle");
 
     // 1. `aspen dev build --bundle ... --json`
-    let build = Command::new(aspen_bin())
+    let build = std::process::Command::new(aspen_bin())
         .args(["dev", "build", "--bundle"])
         .arg(&bundle)
         .arg("--json")
@@ -182,7 +183,7 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     assert_eq!(build_json["cross_build_invoked"], false);
 
     // 2. Planted negative: `aspen dev up` rejects wildcard listener `0.0.0.0:9001` fail-closed.
-    let bad_up = Command::new(aspen_bin())
+    let bad_up = std::process::Command::new(aspen_bin())
         .args(["dev", "up", "--root"])
         .arg(dir.path().join("bad-dev"))
         .args(["--nodes", "1", "--listener", "0.0.0.0:9001"])
@@ -191,7 +192,7 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     assert!(!bad_up.status.success(), "aspen dev up must reject non-loopback listener");
 
     // 3. `aspen dev up --nodes 3 --json` (<2s)
-    let up = Command::new(aspen_bin())
+    let up = std::process::Command::new(aspen_bin())
         .args(["dev", "up", "--root"])
         .arg(&root)
         .args(["--nodes", "3", "--cluster-id", "aspen-cli-it", "--json"])
@@ -208,7 +209,7 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     );
 
     // 4. `aspen dev deploy --bundle ... --json`
-    let deploy = Command::new(aspen_bin())
+    let deploy = std::process::Command::new(aspen_bin())
         .args(["dev", "deploy", "--root"])
         .arg(&root)
         .arg("--bundle")
@@ -222,7 +223,7 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     assert_eq!(deploy_json["target_nodes"].as_array().map(Vec::len), Some(3));
 
     // 5. `aspen dev down --json`
-    let down = Command::new(aspen_bin())
+    let down = std::process::Command::new(aspen_bin())
         .args(["dev", "down", "--root"])
         .arg(&root)
         .arg("--json")
@@ -234,12 +235,12 @@ fn aspen_dev_build_up_deploy_down_and_negative_bind_verify_end_to_end() {
     assert_eq!(down_json["stopped_nodes"].as_array().map(Vec::len), Some(3));
 
     // 6. `aspen verify net` positive & negative controls
-    let verify_ok = Command::new(aspen_bin())
+    let verify_ok = std::process::Command::new(aspen_bin())
         .args(["verify", "net", "--bind", "127.0.0.1:7400", "--json"])
         .output()
         .expect("run aspen verify net");
     assert!(verify_ok.status.success());
-    let verify_bad = Command::new(aspen_bin())
+    let verify_bad = std::process::Command::new(aspen_bin())
         .args(["verify", "net", "--bind", "0.0.0.0:7400"])
         .output()
         .expect("run aspen verify net wildcard");
@@ -260,7 +261,10 @@ fn preserved_molten_compatibility_cli_contracts_remain_intact() {
         &["test", "nixos-vm", "--help"][..],
         &["test", "artifact", "list", "--help"][..],
     ] {
-        let out = Command::new(molten_bin()).args(help_argv).output().expect("invoke preserved molten help");
+        let out = std::process::Command::new(molten_bin())
+            .args(help_argv)
+            .output()
+            .expect("invoke preserved molten help");
         assert!(
             out.status.success(),
             "preserved molten command `{help_argv:?}` failed help: {}",
@@ -278,7 +282,7 @@ fn preserved_molten_compatibility_cli_contracts_remain_intact() {
     std::fs::write(&fake_decl, br#"{"schema":"dynamic-environment-declaration.v1"}"#).expect("write decl");
     std::fs::write(&fake_bundle, br#"{"schema":"molten.dynamic-evidence-bundle.v1"}"#).expect("write bundle");
 
-    let verify_run = Command::new(molten_bin())
+    let verify_run = std::process::Command::new(molten_bin())
         .args(["reliability", "verify-policy-evidence", "--policy"])
         .arg(&fake_policy)
         .arg("--environment-declaration")

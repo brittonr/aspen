@@ -92,7 +92,7 @@ impl ComputeStorePort for Redb {
         let read = self.database.begin_read().map_err(storage_error)?;
         let table = read.open_table(STATE_TABLE).map_err(storage_error)?;
         match table.get(STATE_KEY).map_err(storage_error)? {
-            Some(bytes) => decode_state(bytes.value()),
+            Some(bytes) => self::codec::decode_state(bytes.value()),
             None => Ok(molten_core::compute_capacity::CapacityState {
                 offers: std::collections::BTreeMap::new(),
                 allocations: std::collections::BTreeMap::new(),
@@ -117,8 +117,8 @@ impl ComputeStorePort for Redb {
                 ));
             }
         }
-        let expected_bytes = encode_state(expected)?;
-        let next_bytes = encode_state(next)?;
+        let expected_bytes = self::codec::encode_state(expected)?;
+        let next_bytes = self::codec::encode_state(next)?;
         let write = self.database.begin_write().map_err(storage_error)?;
         {
             let mut table = write.open_table(STATE_TABLE).map_err(storage_error)?;
@@ -151,8 +151,6 @@ impl ComputeStorePort for Redb {
 
 // Canonical state encoding is kept separate from the Redb transaction boundary.
 mod codec;
-use self::codec::decode_state;
-use self::codec::encode_state;
 
 fn storage_error(error: impl std::fmt::Display) -> molten_transport_fabric::fabric::FabricPortError {
     molten_transport_fabric::fabric::FabricPortError::storage(format!("compute store: {error}"))

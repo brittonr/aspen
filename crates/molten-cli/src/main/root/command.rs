@@ -10,7 +10,7 @@ pub(crate) enum Top {
     /// Progressive local developer commands (`dev up`, `dev down`, `dev deploy`, `dev build`).
     Dev {
         #[command(subcommand)]
-        command: crate::cli_dev::DevCommand,
+        command: crate::cli_dev::args::DevCommand,
     },
     /// Strictly read-only cluster, Raft, workload, and vault observability view.
     #[command(name = "top")]
@@ -30,11 +30,11 @@ pub(crate) enum Top {
     /// Live hardware compute offers, reservations, and strictly read-only capacity dashboard.
     Compute {
         #[command(subcommand)]
-        command: crate::cli_compute::ComputeCommand,
+        command: crate::cli_compute::args::ComputeCommand,
     },
     Cluster {
         #[command(subcommand)]
-        command: crate::cli_cluster::Command,
+        command: crate::cli_cluster::ops::args::Command,
     },
     Test {
         #[command(subcommand)]
@@ -99,7 +99,7 @@ pub(crate) enum Top {
     },
     Vault {
         #[command(subcommand)]
-        command: crate::cli_vault::VaultCommand,
+        command: crate::cli_vault::command::VaultCommand,
     },
     World {
         #[command(subcommand)]
@@ -135,16 +135,16 @@ pub(crate) enum Top {
     },
     RisingTide {
         #[command(subcommand)]
-        command: crate::cli_rising_tide::RisingTideCommand,
+        command: crate::cli_rising_tide::args::RisingTideCommand,
     },
     MantleCoord {
         #[command(subcommand)]
-        command: crate::cli_mantle_coord::MantleCoordCommand,
+        command: crate::cli_mantle_coord::args::MantleCoordCommand,
     },
     /// Export and verify the locked `molten` & `aspen` CLI and JSON/Preserves envelope contract.
     Contract {
         #[command(subcommand)]
-        command: crate::cli_contract::ContractCommand,
+        command: crate::cli_contract::args::ContractCommand,
     },
 }
 
@@ -307,7 +307,7 @@ pub(crate) enum Test {
     },
     Traceability {
         #[command(subcommand)]
-        command: crate::cli_traceability::TraceabilityCommand,
+        command: crate::cli_traceability::command::TraceabilityCommand,
     },
     ProdSoak {
         #[command(subcommand)]

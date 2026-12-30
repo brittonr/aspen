@@ -1,12 +1,5 @@
 //! Operating mode and cooperative graceful-shutdown signaling primitives for the serve loop.
 
-use std::sync::Arc;
-use std::sync::Condvar;
-use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
-use std::time::Duration;
-
 /// Operating mode of [`super::ServeLoopController`].
 #[derive(Clone)]
 #[derive(Copy)]
@@ -25,35 +18,35 @@ pub enum ServeLoopMode {
 #[derive(Clone)]
 #[derive(Debug)]
 pub struct ShutdownHandle {
-    inner: Arc<ShutdownState>,
+    inner: std::sync::Arc<ShutdownState>,
 }
 
 /// Receiver side of a graceful shutdown signal observed by [`super::ServeLoopController`].
 #[derive(Clone)]
 #[derive(Debug)]
 pub struct ShutdownSignal {
-    inner: Arc<ShutdownState>,
+    inner: std::sync::Arc<ShutdownState>,
 }
 
 #[derive(Debug)]
 struct ShutdownState {
-    triggered: AtomicBool,
-    mutex: Mutex<bool>,
-    condvar: Condvar,
+    triggered: std::sync::atomic::AtomicBool,
+    mutex: std::sync::Mutex<bool>,
+    condvar: std::sync::Condvar,
 }
 
 impl ShutdownSignal {
     /// Create a linked `(ShutdownHandle, ShutdownSignal)` pair.
     #[must_use]
     pub fn pair() -> (ShutdownHandle, Self) {
-        let inner = Arc::new(ShutdownState {
-            triggered: AtomicBool::new(false),
-            mutex: Mutex::new(false),
-            condvar: Condvar::new(),
+        let inner = std::sync::Arc::new(ShutdownState {
+            triggered: std::sync::atomic::AtomicBool::new(false),
+            mutex: std::sync::Mutex::new(false),
+            condvar: std::sync::Condvar::new(),
         });
         (
             ShutdownHandle {
-                inner: Arc::clone(&inner),
+                inner: std::sync::Arc::clone(&inner),
             },
             Self { inner },
         )
@@ -62,13 +55,13 @@ impl ShutdownSignal {
     /// True if graceful shutdown has been requested.
     #[must_use]
     pub fn is_triggered(&self) -> bool {
-        self.inner.triggered.load(Ordering::Acquire)
+        self.inner.triggered.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Sleep up to `duration`, waking immediately if shutdown is triggered. Returns `true` if
     /// shutdown was triggered.
     #[must_use]
-    pub fn wait_timeout(&self, duration: Duration) -> bool {
+    pub fn wait_timeout(&self, duration: std::time::Duration) -> bool {
         if self.is_triggered() {
             return true;
         }
@@ -88,7 +81,7 @@ impl ShutdownSignal {
 impl ShutdownHandle {
     /// Signal graceful shutdown and wake any idle serve loop immediately.
     pub fn trigger(&self) {
-        self.inner.triggered.store(true, Ordering::Release);
+        self.inner.triggered.store(true, std::sync::atomic::Ordering::Release);
         if let Ok(mut guard) = self.inner.mutex.lock() {
             *guard = true;
             self.inner.condvar.notify_all();
@@ -98,6 +91,6 @@ impl ShutdownHandle {
     /// True if shutdown has already been triggered.
     #[must_use]
     pub fn is_triggered(&self) -> bool {
-        self.inner.triggered.load(Ordering::Acquire)
+        self.inner.triggered.load(std::sync::atomic::Ordering::Acquire)
     }
 }

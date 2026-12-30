@@ -281,6 +281,4 @@ pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> 
     Ok(())
 }
 
-mod deliver;
-
-pub(crate) use self::deliver::deliver;
+pub(crate) mod deliver;

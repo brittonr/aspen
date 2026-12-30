@@ -5,8 +5,6 @@
 // r[verify molten.fabric_transport.pooled_multiplexed_mesh]
 // r[verify molten.fabric_transport.bounded_concurrent_ingress]
 
-use molten_fabric_transport::mesh_shell::FrameError;
-
 use super::child::*;
 use super::support::*;
 
@@ -96,11 +94,13 @@ async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_close
         .await;
     let is_client_bound_denied = matches!(
         oversized_err,
-        Err(FrameError::Pool(molten_fabric_transport::MeshPoolIssue::BoundExceeded {
-            field: "max-frame-bytes",
-            actual: 1_025,
-            maximum: 1_024,
-        }))
+        Err(molten_fabric_transport::mesh_shell::FrameError::Pool(
+            molten_fabric_transport::MeshPoolIssue::BoundExceeded {
+                field: "max-frame-bytes",
+                actual: 1_025,
+                maximum: 1_024,
+            }
+        ))
     );
     assert!(
         is_client_bound_denied,

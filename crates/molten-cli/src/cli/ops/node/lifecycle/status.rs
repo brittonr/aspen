@@ -1,10 +1,10 @@
 use super::*;
 
 pub(super) fn serve_live(
-    input: super::command::base::Serve,
+    input: super::super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
 ) -> molten::failures::Result<()> {
-    let super::command::base::Serve {
+    let super::super::command::base::Serve {
         state_root,
         linux_observation_selection,
         topic,
@@ -37,7 +37,7 @@ pub(super) fn serve_live(
         // The ticket is published once the endpoint is bound, so a peer can
         // send while the listener waits. The rename makes it appear whole.
         if let Some(path) = live_ticket_out.as_ref() {
-            super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
+            super::super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
         }
         println!("node serve live-iroh bound endpoint={}", bound.bound_endpoint_id());
         hosted.publish_ready()?;
@@ -73,8 +73,8 @@ pub(super) fn serve_live(
     Ok(())
 }
 
-pub(crate) fn status(input: super::command::base::Status) -> molten::failures::Result<()> {
-    let super::command::base::Status {
+pub(crate) fn status(input: super::super::command::base::Status) -> molten::failures::Result<()> {
+    let super::super::command::base::Status {
         state_root,
         health_out,
         receipt_out,
@@ -178,7 +178,7 @@ fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::fail
     output.write_new(&molten::node_state::RelativePath::parse(name)?, molten::codec::to_text(&value)?.as_bytes())
 }
 
-pub(crate) fn control_history(input: super::command::base::History) -> molten::failures::Result<()> {
+pub(crate) fn control_history(input: super::super::command::base::History) -> molten::failures::Result<()> {
     let history = molten::daemon_core::control_history_local(&molten::daemon_core::ControlHistoryInput {
         state_root: &input.state_root,
     })?;
@@ -211,8 +211,8 @@ pub(crate) fn control_history(input: super::command::base::History) -> molten::f
     Ok(())
 }
 
-pub(crate) fn stop(input: super::command::base::Stop) -> molten::failures::Result<()> {
-    let super::command::base::Stop {
+pub(crate) fn stop(input: super::super::command::base::Stop) -> molten::failures::Result<()> {
+    let super::super::command::base::Stop {
         state_root,
         shutdown_out,
         receipt_out,
@@ -232,7 +232,7 @@ pub(crate) fn stop(input: super::command::base::Stop) -> molten::failures::Resul
     Ok(())
 }
 
-pub(crate) fn show(input: super::command::base::Show) -> molten::failures::Result<()> {
+pub(crate) fn show(input: super::super::command::base::Show) -> molten::failures::Result<()> {
     let value = crate::cli::shared::io::read_preserves_file(&input.artifact)?;
     println!("{}", molten::daemon_core::summary(&value)?);
     Ok(())

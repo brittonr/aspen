@@ -5,8 +5,6 @@
 //! `--max-ticks` exhaustion; [`ServeLoopMode::MaxTicks`] is retained strictly for deterministic
 //! tests and backwards compatibility.
 
-use std::time::Duration;
-
 mod controller;
 mod shutdown;
 mod wal;
@@ -28,4 +26,4 @@ pub use wal::verify_state_root_wal;
 /// Maximum WAL size scanned during startup verification (16 MiB).
 pub const MAX_WAL_VERIFY_BYTES: u64 = crate::node_state::MAX_NODE_STATE_FILE_BYTES;
 /// Default idle poll backoff when a tick performs no work in continuous mode.
-pub const DEFAULT_IDLE_BACKOFF: Duration = Duration::from_millis(50);
+pub const DEFAULT_IDLE_BACKOFF: std::time::Duration = std::time::Duration::from_millis(50);

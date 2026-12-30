@@ -1,9 +1,7 @@
-use super::super::super::super::command::ops;
-use super::super::super::Outcome;
-use super::super::Emission;
-
-pub(in super::super) fn deployment_profile(args: ops::DeploymentProfileArgs) -> Outcome<Emission> {
-    let ops::DeploymentProfileArgs {
+pub(in super::super) fn deployment_profile(
+    args: super::super::super::super::command::ops::DeploymentProfileArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::DeploymentProfileArgs {
         decision,
         profile_name,
         schema_id,
@@ -23,7 +21,7 @@ pub(in super::super) fn deployment_profile(args: ops::DeploymentProfileArgs) -> 
         out,
     } = args;
     let profile_identity = profile_identity.unwrap_or_else(|| profile_name.clone());
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::deployment_profile_value(&molten::launch::DeploymentProfileInput {
             decision: &decision,
             profile_name: &profile_name,
@@ -49,8 +47,10 @@ pub(in super::super) fn deployment_profile(args: ops::DeploymentProfileArgs) -> 
     })
 }
 
-pub(in super::super) fn backup_restore_drill(args: ops::BackupRestoreDrillArgs) -> Outcome<Emission> {
-    let ops::BackupRestoreDrillArgs {
+pub(in super::super) fn backup_restore_drill(
+    args: super::super::super::super::command::ops::BackupRestoreDrillArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::BackupRestoreDrillArgs {
         decision,
         drill_name,
         ledger_refs,
@@ -64,7 +64,7 @@ pub(in super::super) fn backup_restore_drill(args: ops::BackupRestoreDrillArgs) 
         diagnostics,
         out,
     } = args;
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::backup_restore_drill_value(&molten::launch::BackupRestoreDrillInput {
             decision: &decision,
             drill_name: &drill_name,
@@ -85,8 +85,10 @@ pub(in super::super) fn backup_restore_drill(args: ops::BackupRestoreDrillArgs) 
     })
 }
 
-pub(in super::super) fn upgrade_rollback_drill(args: ops::UpgradeRollbackDrillArgs) -> Outcome<Emission> {
-    let ops::UpgradeRollbackDrillArgs {
+pub(in super::super) fn upgrade_rollback_drill(
+    args: super::super::super::super::command::ops::UpgradeRollbackDrillArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::UpgradeRollbackDrillArgs {
         decision,
         plan_name,
         migration_refs,
@@ -97,7 +99,7 @@ pub(in super::super) fn upgrade_rollback_drill(args: ops::UpgradeRollbackDrillAr
         diagnostics,
         out,
     } = args;
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::upgrade_rollback_drill_value(&molten::launch::UpgradeRollbackDrillInput {
             decision: &decision,
             plan_name: &plan_name,
@@ -115,8 +117,10 @@ pub(in super::super) fn upgrade_rollback_drill(args: ops::UpgradeRollbackDrillAr
     })
 }
 
-pub(in super::super) fn observability_slo(args: ops::ObservabilitySloArgs) -> Outcome<Emission> {
-    let ops::ObservabilitySloArgs {
+pub(in super::super) fn observability_slo(
+    args: super::super::super::super::command::ops::ObservabilitySloArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::ObservabilitySloArgs {
         decision,
         snapshot_name,
         adapter_health_refs,
@@ -131,7 +135,7 @@ pub(in super::super) fn observability_slo(args: ops::ObservabilitySloArgs) -> Ou
         diagnostics,
         out,
     } = args;
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::observability_slo_value(&molten::launch::ObservabilitySloInput {
             decision: &decision,
             snapshot_name: &snapshot_name,
@@ -153,8 +157,10 @@ pub(in super::super) fn observability_slo(args: ops::ObservabilitySloArgs) -> Ou
     })
 }
 
-pub(in super::super) fn runbook_check(args: ops::RunbookCheckArgs) -> Outcome<Emission> {
-    let ops::RunbookCheckArgs {
+pub(in super::super) fn runbook_check(
+    args: super::super::super::super::command::ops::RunbookCheckArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::RunbookCheckArgs {
         decision,
         runbook_name,
         operation,
@@ -164,7 +170,7 @@ pub(in super::super) fn runbook_check(args: ops::RunbookCheckArgs) -> Outcome<Em
         diagnostics,
         out,
     } = args;
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::runbook_check_value(&molten::launch::RunbookCheckInput {
             decision: &decision,
             runbook_name: &runbook_name,
@@ -181,8 +187,10 @@ pub(in super::super) fn runbook_check(args: ops::RunbookCheckArgs) -> Outcome<Em
     })
 }
 
-pub(in super::super) fn pilot_decision(args: ops::PilotDecisionArgs) -> Outcome<Emission> {
-    let ops::PilotDecisionArgs {
+pub(in super::super) fn pilot_decision(
+    args: super::super::super::super::command::ops::PilotDecisionArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::PilotDecisionArgs {
         decision,
         scope,
         allowed_workloads,
@@ -194,7 +202,7 @@ pub(in super::super) fn pilot_decision(args: ops::PilotDecisionArgs) -> Outcome<
         diagnostics,
         out,
     } = args;
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::pilot_decision_value(&molten::launch::PilotDecisionInput {
             decision: &decision,
             scope: &scope,

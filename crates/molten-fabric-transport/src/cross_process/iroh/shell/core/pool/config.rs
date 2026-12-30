@@ -1,9 +1,3 @@
-use std::net::SocketAddr;
-use std::sync::atomic::AtomicU64;
-use std::time::Duration;
-
-use molten_transport_fabric::transport::MeshRelayPolicy;
-
 use super::super::*;
 
 /// Dedicated ALPN for persistent multiplexed Aspen mesh connection pooling.
@@ -17,7 +11,7 @@ pub const DEFAULT_POOL_MAX_STREAMS_PER_CONN: u64 = 1_024;
 /// Default maximum concurrent bidirectional streams per pooled QUIC connection.
 pub const DEFAULT_POOL_MAX_CONCURRENT_BIDI: u32 = 64;
 /// Default QUIC idle timeout for pooled connections.
-pub const DEFAULT_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_POOL_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// Default maximum frame payload size on pooled streams (16 MiB).
 pub const DEFAULT_POOL_MAX_FRAME_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -28,10 +22,10 @@ pub struct MeshPoolConfig {
     pub max_streams_per_connection: u64,
     pub max_concurrent_bidi_streams: u32,
     pub max_frame_bytes: u64,
-    pub idle_timeout: Duration,
-    pub connect_timeout: Duration,
-    pub io_timeout: Duration,
-    pub relay_policy: MeshRelayPolicy,
+    pub idle_timeout: std::time::Duration,
+    pub connect_timeout: std::time::Duration,
+    pub io_timeout: std::time::Duration,
+    pub relay_policy: molten_transport_fabric::transport::MeshRelayPolicy,
 }
 
 impl Default for MeshPoolConfig {
@@ -42,9 +36,9 @@ impl Default for MeshPoolConfig {
             max_concurrent_bidi_streams: DEFAULT_POOL_MAX_CONCURRENT_BIDI,
             max_frame_bytes: DEFAULT_POOL_MAX_FRAME_BYTES,
             idle_timeout: DEFAULT_POOL_IDLE_TIMEOUT,
-            connect_timeout: Duration::from_secs(5),
-            io_timeout: Duration::from_secs(10),
-            relay_policy: MeshRelayPolicy::Disabled,
+            connect_timeout: std::time::Duration::from_secs(5),
+            io_timeout: std::time::Duration::from_secs(10),
+            relay_policy: molten_transport_fabric::transport::MeshRelayPolicy::Disabled,
         }
     }
 }
@@ -96,14 +90,14 @@ pub struct MeshPoolStats {
 
 #[derive(Default)]
 pub(super) struct PoolCounters {
-    pub(super) pool_hits: AtomicU64,
-    pub(super) pool_misses: AtomicU64,
-    pub(super) handshakes_completed: AtomicU64,
-    pub(super) evictions: AtomicU64,
-    pub(super) reconnects: AtomicU64,
-    pub(super) frames_sent: AtomicU64,
-    pub(super) digest_acks_verified: AtomicU64,
-    pub(super) digest_acks_rejected: AtomicU64,
+    pub(super) pool_hits: std::sync::atomic::AtomicU64,
+    pub(super) pool_misses: std::sync::atomic::AtomicU64,
+    pub(super) handshakes_completed: std::sync::atomic::AtomicU64,
+    pub(super) evictions: std::sync::atomic::AtomicU64,
+    pub(super) reconnects: std::sync::atomic::AtomicU64,
+    pub(super) frames_sent: std::sync::atomic::AtomicU64,
+    pub(super) digest_acks_verified: std::sync::atomic::AtomicU64,
+    pub(super) digest_acks_rejected: std::sync::atomic::AtomicU64,
 }
 
 pub(super) struct CachedPeerConnection {
@@ -116,7 +110,7 @@ pub(super) struct CachedPeerConnection {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeshPeerTarget {
     pub endpoint_id: iroh::EndpointId,
-    pub direct_addr: SocketAddr,
+    pub direct_addr: std::net::SocketAddr,
     pub relay_urls: Vec<String>,
 }
 
@@ -134,7 +128,7 @@ impl MeshPeerTarget {
 }
 
 pub(super) async fn bind_pooled_endpoint(
-    bind_addr: SocketAddr,
+    bind_addr: std::net::SocketAddr,
     capability: EndpointCapability,
     config: &MeshPoolConfig,
     is_server: bool,

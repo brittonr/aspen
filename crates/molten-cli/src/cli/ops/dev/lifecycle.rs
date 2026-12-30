@@ -6,40 +6,10 @@
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 // r[impl molten.authority.trust_domain_isolation]
 
-use std::collections::BTreeSet;
-use std::path::Path;
-
-use molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA;
-use molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL;
-use molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN;
-use molten::delegation::isolation::DevEphemeralAnchorInput;
-use molten::delegation::isolation::DevEphemeralCa;
-use molten::delegation::isolation::TrustAdmissionRequest;
-use molten::delegation::isolation::TrustTokenIssueInput;
-use molten::delegation::isolation::admit_dev_wire_token;
-
-use super::args::DevDown;
-use super::args::DevUp;
-use super::receipts::DEV_CA_KEY_REL;
-use super::receipts::DEV_SESSION_SCOPE;
-use super::receipts::DEV_SESSION_TOKEN_REL;
-use super::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA;
-use super::receipts::DEV_STARTUP_RECEIPT_FILE;
-use super::receipts::DevClusterStartupReceipt;
-use super::receipts::DevNodeStartupRecord;
-use super::receipts::DevShutdownReceipt;
-use super::receipts::compute_startup_receipt_digest;
-use super::receipts::create_restricted_dir;
-use super::receipts::domain_blake3_ref;
-use super::receipts::load_and_verify_startup_receipt;
-use super::receipts::reconstruct_dev_anchor;
-use super::receipts::reject_if_symlink;
-use super::receipts::write_atomic_restricted;
-
 const MAX_DEV_CLUSTER_NODES: usize = 16;
 const DEV_SESSION_TTL_SECS: u64 = 24 * 60 * 60;
 
-pub(super) fn run_up(input: DevUp) -> molten::failures::Result<()> {
+pub(super) fn run_up(input: super::args::DevUp) -> molten::failures::Result<()> {
     let is_json = input.json;
     let receipt = dev_up_cluster(&input)?;
     if is_json {
@@ -67,7 +37,7 @@ pub(super) fn run_up(input: DevUp) -> molten::failures::Result<()> {
     Ok(())
 }
 
-pub(super) fn run_down(input: DevDown) -> molten::failures::Result<()> {
+pub(super) fn run_down(input: super::args::DevDown) -> molten::failures::Result<()> {
     let is_json = input.json;
     let receipt = dev_down_cluster(&input)?;
     if is_json {
@@ -89,9 +59,11 @@ pub(super) fn run_down(input: DevDown) -> molten::failures::Result<()> {
 /// Provision and start an isolated ephemeral local dev cluster over [`DevTrustAnchor`].
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 // r[impl molten.authority.trust_domain_isolation]
-pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClusterStartupReceipt> {
+pub(crate) fn dev_up_cluster(
+    input: &super::args::DevUp,
+) -> molten::failures::Result<super::receipts::DevClusterStartupReceipt> {
     let mut startup_clock = molten::world_witness::live_clock()?;
-    reject_if_symlink(&input.root)?;
+    super::receipts::reject_if_symlink(&input.root)?;
     let node_ids = resolve_dev_node_ids(input.nodes_count, &input.node_ids)?;
     prepare_isolated_dev_root(&input.root, input.force)?;
 
@@ -103,50 +75,66 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
     let state_dir = input.root.join("state");
     let keyring_dir = input.root.join("keyring");
     std::fs::create_dir_all(&state_dir).map_err(molten::failures::Failure::from)?;
-    create_restricted_dir(&keyring_dir)?;
+    super::receipts::create_restricted_dir(&keyring_dir)?;
 
     let ca_seed = molten::daemon_core::generate_ed25519_seed()?;
-    write_atomic_restricted(&input.root.join(DEV_CA_KEY_REL), &ca_seed)?;
+    super::receipts::write_atomic_restricted(&input.root.join(super::receipts::DEV_CA_KEY_REL), &ca_seed)?;
 
     let canonical_root = std::fs::canonicalize(&input.root).map_err(molten::failures::Failure::from)?;
-    let state_root_ref =
-        domain_blake3_ref("aspen.dev.state-root.v1", canonical_root.join("state").to_string_lossy().as_bytes());
-    let keyring_ref =
-        domain_blake3_ref("aspen.dev.keyring.v1", canonical_root.join("keyring").to_string_lossy().as_bytes());
-    let ca_key_ref = domain_blake3_ref("aspen.dev.ca-key.v1", &ca_seed);
+    let state_root_ref = super::receipts::domain_blake3_ref(
+        "aspen.dev.state-root.v1",
+        canonical_root.join("state").to_string_lossy().as_bytes(),
+    );
+    let keyring_ref = super::receipts::domain_blake3_ref(
+        "aspen.dev.keyring.v1",
+        canonical_root.join("keyring").to_string_lossy().as_bytes(),
+    );
+    let ca_key_ref = super::receipts::domain_blake3_ref("aspen.dev.ca-key.v1", &ca_seed);
 
-    let anchor = DevEphemeralCa::verify_and_mint(&DevEphemeralAnchorInput {
-        cluster_id: &input.cluster_id,
-        state_root_ref: &state_root_ref,
-        keyring_ref: &keyring_ref,
-        listener_addr: &listener_addr,
-        ca_key_ref: &ca_key_ref,
-    })
+    let anchor = molten::delegation::isolation::DevEphemeralCa::verify_and_mint(
+        &molten::delegation::isolation::DevEphemeralAnchorInput {
+            cluster_id: &input.cluster_id,
+            state_root_ref: &state_root_ref,
+            keyring_ref: &keyring_ref,
+            listener_addr: &listener_addr,
+            ca_key_ref: &ca_key_ref,
+        },
+    )
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev trust anchor denied: {err}")))?;
 
     let now_secs = molten::world_witness::WallClock::unix_seconds(&mut startup_clock)?;
-    let session_subject_ref = domain_blake3_ref("aspen.dev.session-subject.v1", input.cluster_id.as_bytes());
+    let session_subject_ref =
+        super::receipts::domain_blake3_ref("aspen.dev.session-subject.v1", input.cluster_id.as_bytes());
     let nonce_bytes = molten::daemon_core::random_staging_nonce()?;
-    let nonce_ref = domain_blake3_ref("aspen.dev.session-nonce.v1", &nonce_bytes);
+    let nonce_ref = super::receipts::domain_blake3_ref("aspen.dev.session-nonce.v1", &nonce_bytes);
     let wire_token = anchor
-        .issue_wire_token(&TrustTokenIssueInput {
+        .issue_wire_token(&molten::delegation::isolation::TrustTokenIssueInput {
             subject_ref: &session_subject_ref,
-            scope: DEV_SESSION_SCOPE,
+            scope: super::receipts::DEV_SESSION_SCOPE,
             nonce_ref: &nonce_ref,
             expires_at_secs: now_secs.saturating_add(DEV_SESSION_TTL_SECS),
         })
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token issuance failed: {err}")))?;
 
-    let admitted = admit_dev_wire_token(&anchor, &wire_token, &TrustAdmissionRequest {
-        expected_subject_ref: &session_subject_ref,
-        required_scope: DEV_SESSION_SCOPE,
-        now_secs,
-    })
+    let admitted = molten::delegation::isolation::admit_dev_wire_token(
+        &anchor,
+        &wire_token,
+        &molten::delegation::isolation::TrustAdmissionRequest {
+            expected_subject_ref: &session_subject_ref,
+            required_scope: super::receipts::DEV_SESSION_SCOPE,
+            now_secs,
+        },
+    )
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token self-check failed: {err}")))?;
-    if admitted.receipt_schema != DEV_EPHEMERAL_RECEIPT_SCHEMA || admitted.trust_label != DEV_RECEIPT_TRUST_LABEL {
+    if admitted.receipt_schema != molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA
+        || admitted.trust_label != molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL
+    {
         return Err(molten::failures::Failure::invalid_harness("dev admission receipt domain invariant violated"));
     }
-    write_atomic_restricted(&input.root.join(DEV_SESSION_TOKEN_REL), wire_token.as_bytes())?;
+    super::receipts::write_atomic_restricted(
+        &input.root.join(super::receipts::DEV_SESSION_TOKEN_REL),
+        wire_token.as_bytes(),
+    )?;
 
     let mut nodes = Vec::with_capacity(node_ids.len());
     for (idx, node_id) in node_ids.iter().enumerate() {
@@ -158,17 +146,17 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
         } else {
             pick_ephemeral_loopback_listener()?
         };
-        let record = DevNodeStartupRecord {
+        let record = super::receipts::DevNodeStartupRecord {
             node_id: node_id.clone(),
             state_root: node_root.display().to_string(),
             listener_addr: node_listener,
-            trust: String::from(DEV_RECEIPT_TRUST_LABEL),
+            trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
             status: String::from("running"),
         };
         let node_receipt_json = serde_json::to_vec_pretty(&serde_json::json!({
-            "schema": DEV_EPHEMERAL_RECEIPT_SCHEMA,
-            "trust": DEV_RECEIPT_TRUST_LABEL,
-            "wire_domain": DEV_TRUST_WIRE_DOMAIN,
+            "schema": molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA,
+            "trust": molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL,
+            "wire_domain": molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN,
             "cluster_id": anchor.cluster_id(),
             "anchor_ref": anchor.anchor_ref(),
             "node_id": record.node_id,
@@ -176,17 +164,20 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
             "status": record.status,
         }))
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-        write_atomic_restricted(&receipts_dir.join(DEV_STARTUP_RECEIPT_FILE), &node_receipt_json)?;
+        super::receipts::write_atomic_restricted(
+            &receipts_dir.join(super::receipts::DEV_STARTUP_RECEIPT_FILE),
+            &node_receipt_json,
+        )?;
         nodes.push(record);
     }
 
     let elapsed_ns = startup_clock.observe_monotonic()?.ticks;
     let elapsed_ms = u64::try_from(std::time::Duration::from_nanos(elapsed_ns).as_millis())
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("startup elapsed ms overflow: {err}")))?;
-    let mut receipt = DevClusterStartupReceipt {
-        schema: String::from(DEV_EPHEMERAL_RECEIPT_SCHEMA),
-        trust: String::from(DEV_RECEIPT_TRUST_LABEL),
-        wire_domain: String::from(DEV_TRUST_WIRE_DOMAIN),
+    let mut receipt = super::receipts::DevClusterStartupReceipt {
+        schema: String::from(molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA),
+        trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
+        wire_domain: String::from(molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN),
         cluster_id: String::from(anchor.cluster_id()),
         anchor_ref: String::from(anchor.anchor_ref()),
         state_root_ref,
@@ -198,27 +189,29 @@ pub(crate) fn dev_up_cluster(input: &DevUp) -> molten::failures::Result<DevClust
         nodes,
         receipt_digest_blake3: String::new(),
     };
-    receipt.receipt_digest_blake3 = compute_startup_receipt_digest(&receipt);
+    receipt.receipt_digest_blake3 = super::receipts::compute_startup_receipt_digest(&receipt);
 
     let encoded = serde_json::to_vec_pretty(&receipt)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    write_atomic_restricted(&input.root.join(DEV_STARTUP_RECEIPT_FILE), &encoded)?;
+    super::receipts::write_atomic_restricted(&input.root.join(super::receipts::DEV_STARTUP_RECEIPT_FILE), &encoded)?;
     Ok(receipt)
 }
 
 /// Cleanly tear down a verified ephemeral local dev cluster.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 // r[impl molten.authority.trust_domain_isolation]
-pub(crate) fn dev_down_cluster(input: &DevDown) -> molten::failures::Result<DevShutdownReceipt> {
-    let receipt = load_and_verify_startup_receipt(&input.root)?;
-    let anchor = reconstruct_dev_anchor(&input.root, &receipt)?;
+pub(crate) fn dev_down_cluster(
+    input: &super::args::DevDown,
+) -> molten::failures::Result<super::receipts::DevShutdownReceipt> {
+    let receipt = super::receipts::load_and_verify_startup_receipt(&input.root)?;
+    let anchor = super::receipts::reconstruct_dev_anchor(&input.root, &receipt)?;
     let stopped_nodes = receipt.nodes.iter().map(|node| node.node_id.clone()).collect();
 
     let state_dir = input.root.join("state");
     let keyring_dir = input.root.join("keyring");
-    let receipt_file = input.root.join(DEV_STARTUP_RECEIPT_FILE);
+    let receipt_file = input.root.join(super::receipts::DEV_STARTUP_RECEIPT_FILE);
     for dir in [&state_dir, &keyring_dir] {
-        reject_if_symlink(dir)?;
+        super::receipts::reject_if_symlink(dir)?;
         if dir.exists() {
             std::fs::remove_dir_all(dir).map_err(molten::failures::Failure::from)?;
         }
@@ -227,9 +220,9 @@ pub(crate) fn dev_down_cluster(input: &DevDown) -> molten::failures::Result<DevS
         std::fs::remove_file(&receipt_file).map_err(molten::failures::Failure::from)?;
     }
 
-    Ok(DevShutdownReceipt {
-        schema: String::from(DEV_SHUTDOWN_RECEIPT_SCHEMA),
-        trust: String::from(DEV_RECEIPT_TRUST_LABEL),
+    Ok(super::receipts::DevShutdownReceipt {
+        schema: String::from(super::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA),
+        trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
         cluster_id: String::from(anchor.cluster_id()),
         anchor_ref: String::from(anchor.anchor_ref()),
         stopped_nodes,
@@ -257,7 +250,7 @@ fn resolve_dev_node_ids(nodes_count: Option<u16>, explicit_ids: &[String]) -> mo
             "dev up exceeds maximum {MAX_DEV_CLUSTER_NODES} nodes"
         )));
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
     for id in explicit_ids {
         validate_node_slug(id)?;
         if !seen.insert(id.as_str()) {
@@ -279,7 +272,7 @@ fn validate_node_slug(slug: &str) -> molten::failures::Result<()> {
     Ok(())
 }
 
-fn prepare_isolated_dev_root(root: &Path, force: bool) -> molten::failures::Result<()> {
+fn prepare_isolated_dev_root(root: &std::path::Path, force: bool) -> molten::failures::Result<()> {
     let prod_markers = [
         "source-gate-trust.json",
         "config.preserves",
@@ -292,7 +285,7 @@ fn prepare_isolated_dev_root(root: &Path, force: bool) -> molten::failures::Resu
             )));
         }
     }
-    let receipt_path = root.join(DEV_STARTUP_RECEIPT_FILE);
+    let receipt_path = root.join(super::receipts::DEV_STARTUP_RECEIPT_FILE);
     if receipt_path.exists() {
         if !force {
             return Err(molten::failures::Failure::invalid_harness(format!(
@@ -303,7 +296,7 @@ fn prepare_isolated_dev_root(root: &Path, force: bool) -> molten::failures::Resu
         let state_dir = root.join("state");
         let keyring_dir = root.join("keyring");
         for dir in [&state_dir, &keyring_dir] {
-            reject_if_symlink(dir)?;
+            super::receipts::reject_if_symlink(dir)?;
             if dir.exists() {
                 std::fs::remove_dir_all(dir).map_err(molten::failures::Failure::from)?;
             }

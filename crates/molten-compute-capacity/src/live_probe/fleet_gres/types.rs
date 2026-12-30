@@ -1,7 +1,5 @@
 //! Kiln-compatible `molten.compute.offer.v1` GRES data types and wire-tag enums.
 
-use std::collections::BTreeSet;
-
 /// Strongly-typed accelerator hardware classes matching Kiln's `AcceleratorKind` wire tags.
 #[derive(Debug)]
 #[derive(Clone)]
@@ -141,7 +139,7 @@ pub struct FleetComputeOfferV1 {
     pub topology_generation: u64,
     pub observed_at_ms: u64,
     pub accelerators: Vec<FleetAcceleratorGresDescriptor>,
-    pub warm_model_digests: BTreeSet<String>,
-    pub kv_cache_prefixes: BTreeSet<String>,
+    pub warm_model_digests: std::collections::BTreeSet<String>,
+    pub kv_cache_prefixes: std::collections::BTreeSet<String>,
     pub peer_links: Vec<FleetInterconnectLink>,
 }

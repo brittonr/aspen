@@ -1,10 +1,5 @@
 //! Pure host sysfs/procfs/devfs snapshot types and bounded real-OS collector.
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_node_host::compute_agent::host_fs;
-
 /// Hard cap on logical CPUs scanned from `/sys/devices/system/cpu`.
 pub const MAX_SCANNED_CPUS: usize = 256;
 
@@ -113,13 +108,19 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
     let host_id = host_id_override
         .filter(|id| !id.is_empty())
         .map(String::from)
-        .unwrap_or_else(host_fs::read_hostname);
+        .unwrap_or_else(molten_node_host::compute_agent::host_fs::read_hostname);
     let architecture = format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS);
-    let meminfo = host_fs::read_bounded_text(Path::new("/proc/meminfo"), 65_536).unwrap_or_default();
-    let cpuinfo = host_fs::read_bounded_text(Path::new("/proc/cpuinfo"), 262_144).unwrap_or_default();
-    let device_tree_compatible =
-        host_fs::read_bounded_nul_separated_text(Path::new("/proc/device-tree/compatible"), 4_096);
-    let has_kfd = host_fs::is_device_node_present(Path::new("/dev/kfd"));
+    let meminfo =
+        molten_node_host::compute_agent::host_fs::read_bounded_text(std::path::Path::new("/proc/meminfo"), 65_536)
+            .unwrap_or_default();
+    let cpuinfo =
+        molten_node_host::compute_agent::host_fs::read_bounded_text(std::path::Path::new("/proc/cpuinfo"), 262_144)
+            .unwrap_or_default();
+    let device_tree_compatible = molten_node_host::compute_agent::host_fs::read_bounded_nul_separated_text(
+        std::path::Path::new("/proc/device-tree/compatible"),
+        4_096,
+    );
+    let has_kfd = molten_node_host::compute_agent::host_fs::is_device_node_present(std::path::Path::new("/dev/kfd"));
     let cpu_entries = collect_cpu_entries();
     let (drm_cards, drm_connectors) = collect_drm_entries();
     let tenstorrent_chips = collect_tenstorrent_chips();
@@ -149,8 +150,12 @@ pub fn collect_live_host_snapshot(host_id_override: Option<&str>) -> HostSysfsSn
 }
 
 fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
-    let cpu_root = Path::new("/sys/devices/system/cpu");
-    let names = host_fs::list_dir_names_with_prefix_sorted(cpu_root, "cpu", MAX_SCANNED_CPUS as u64);
+    let cpu_root = std::path::Path::new("/sys/devices/system/cpu");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_with_prefix_sorted(
+        cpu_root,
+        "cpu",
+        MAX_SCANNED_CPUS as u64,
+    );
     let mut entries = Vec::with_capacity(names.len());
     for name in names {
         let Some(suffix) = name.strip_prefix("cpu") else {
@@ -183,8 +188,8 @@ fn collect_cpu_entries() -> Vec<CpuSysfsEntry> {
 }
 
 fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
-    let drm_root = Path::new("/sys/class/drm");
-    let names = host_fs::list_dir_names_sorted(drm_root, 128);
+    let drm_root = std::path::Path::new("/sys/class/drm");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(drm_root, 128);
     let kfd_targets_by_minor = collect_kfd_gfx_targets_by_minor();
 
     let mut cards = Vec::with_capacity(names.len());
@@ -193,12 +198,21 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
         if let Some(rest) = name.strip_prefix("card") {
             if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
                 let dev_dir = drm_root.join(&name).join("device");
-                let driver_name = host_fs::read_symlink_basename(&dev_dir.join("driver"))
-                    .or_else(|| parse_uevent_driver(&dev_dir.join("uevent")));
+                let driver_name =
+                    molten_node_host::compute_agent::host_fs::read_symlink_basename(&dev_dir.join("driver"))
+                        .or_else(|| parse_uevent_driver(&dev_dir.join("uevent")));
                 let vendor_hex = read_trimmed(&dev_dir.join("vendor"));
-                let compatible = host_fs::read_bounded_nul_separated_text(&dev_dir.join("of_node/compatible"), 1_024);
-                let render_name =
-                    host_fs::list_dir_names_with_prefix_sorted(&dev_dir.join("drm"), "renderD", 8).into_iter().next();
+                let compatible = molten_node_host::compute_agent::host_fs::read_bounded_nul_separated_text(
+                    &dev_dir.join("of_node/compatible"),
+                    1_024,
+                );
+                let render_name = molten_node_host::compute_agent::host_fs::list_dir_names_with_prefix_sorted(
+                    &dev_dir.join("drm"),
+                    "renderD",
+                    8,
+                )
+                .into_iter()
+                .next();
                 let render_minor = render_name
                     .as_deref()
                     .and_then(|rn| rn.strip_prefix("renderD"))
@@ -235,12 +249,12 @@ fn collect_drm_entries() -> (Vec<DrmCardSnapshot>, Vec<(String, String)>) {
 
 fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String> {
     const MAX_KFD_NODES: u64 = 64;
-    let nodes_root = Path::new("/sys/class/kfd/kfd/topology/nodes");
-    host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
+    let nodes_root = std::path::Path::new("/sys/class/kfd/kfd/topology/nodes");
+    molten_node_host::compute_agent::host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
         .into_iter()
         .filter_map(|name| {
             let props_path = nodes_root.join(&name).join("properties");
-            let text = host_fs::read_bounded_text(&props_path, 16_384)?;
+            let text = molten_node_host::compute_agent::host_fs::read_bounded_text(&props_path, 16_384)?;
             let mut gfx_ver: Option<u64> = None;
             let mut render_minor: Option<u32> = None;
             for line in text.lines() {
@@ -266,8 +280,8 @@ fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String>
 
 fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
     const MAX_TENSTORRENT_CHIPS: u64 = 64;
-    let dev_root = Path::new("/dev/tenstorrent");
-    let names = host_fs::list_dir_names_sorted(dev_root, MAX_TENSTORRENT_CHIPS);
+    let dev_root = std::path::Path::new("/dev/tenstorrent");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(dev_root, MAX_TENSTORRENT_CHIPS);
     let mut chips = Vec::with_capacity(names.len());
     for name in names {
         if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) {
@@ -277,10 +291,10 @@ fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
             continue;
         };
         let dev_path = dev_root.join(&name);
-        if !host_fs::is_device_node_present(&dev_path) {
+        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
             continue;
         }
-        let sys_dir = PathBuf::from(format!("/sys/class/tenstorrent/tenstorrent!{index}"));
+        let sys_dir = std::path::PathBuf::from(format!("/sys/class/tenstorrent/tenstorrent!{index}"));
         chips.push(TenstorrentChipSnapshot {
             index,
             device_path: format!("/dev/tenstorrent/{index}"),
@@ -295,19 +309,19 @@ fn collect_tenstorrent_chips() -> Vec<TenstorrentChipSnapshot> {
 
 fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
     const MAX_ACCEL_DEVICES: u64 = 64;
-    let dev_root = Path::new("/dev/accel");
-    let names = host_fs::list_dir_names_sorted(dev_root, MAX_ACCEL_DEVICES);
+    let dev_root = std::path::Path::new("/dev/accel");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(dev_root, MAX_ACCEL_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
     for name in names {
         if !name.starts_with("accel") {
             continue;
         }
         let dev_path = dev_root.join(&name);
-        if !host_fs::is_device_node_present(&dev_path) {
+        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
             continue;
         }
-        let sys_dev = PathBuf::from(format!("/sys/class/accel/{name}/device"));
-        let driver_name = host_fs::read_symlink_basename(&sys_dev.join("driver"))
+        let sys_dev = std::path::PathBuf::from(format!("/sys/class/accel/{name}/device"));
+        let driver_name = molten_node_host::compute_agent::host_fs::read_symlink_basename(&sys_dev.join("driver"))
             .or_else(|| parse_uevent_driver(&sys_dev.join("uevent")));
         devices.push(AccelDeviceSnapshot {
             device_path: format!("/dev/accel/{name}"),
@@ -321,16 +335,22 @@ fn collect_accel_devices() -> Vec<AccelDeviceSnapshot> {
 fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
     const MAX_NVIDIA_GPUS: u64 = 32;
     const MAX_NVIDIA_INDEX: u32 = 32;
-    let proc_gpus = Path::new("/proc/driver/nvidia/gpus");
-    let info_texts: Vec<String> = host_fs::list_dir_names_sorted(proc_gpus, MAX_NVIDIA_GPUS)
-        .into_iter()
-        .filter_map(|pci_dir| host_fs::read_bounded_text(&proc_gpus.join(pci_dir).join("information"), 8_192))
-        .collect();
+    let proc_gpus = std::path::Path::new("/proc/driver/nvidia/gpus");
+    let info_texts: Vec<String> =
+        molten_node_host::compute_agent::host_fs::list_dir_names_sorted(proc_gpus, MAX_NVIDIA_GPUS)
+            .into_iter()
+            .filter_map(|pci_dir| {
+                molten_node_host::compute_agent::host_fs::read_bounded_text(
+                    &proc_gpus.join(pci_dir).join("information"),
+                    8_192,
+                )
+            })
+            .collect();
 
     let mut gpus = Vec::with_capacity(usize::try_from(MAX_NVIDIA_GPUS).unwrap_or(32));
     for (slot, index) in (0..MAX_NVIDIA_INDEX).enumerate() {
         let dev_path_str = format!("/dev/nvidia{index}");
-        if !host_fs::is_device_node_present(Path::new(&dev_path_str)) {
+        if !molten_node_host::compute_agent::host_fs::is_device_node_present(std::path::Path::new(&dev_path_str)) {
             continue;
         }
         gpus.push(NvidiaGpuSnapshot {
@@ -345,8 +365,8 @@ fn collect_nvidia_gpus() -> Vec<NvidiaGpuSnapshot> {
 
 fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
     const MAX_INFINIBAND_DEVICES: u64 = 64;
-    let ib_root = Path::new("/sys/class/infiniband");
-    let names = host_fs::list_dir_names_sorted(ib_root, MAX_INFINIBAND_DEVICES);
+    let ib_root = std::path::Path::new("/sys/class/infiniband");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(ib_root, MAX_INFINIBAND_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
     for name in names {
         let port_dir = ib_root.join(&name).join("ports/1");
@@ -360,15 +380,15 @@ fn collect_infiniband_devices() -> Vec<InfinibandDeviceSnapshot> {
 
 fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
     const MAX_VIDEO_DEVICES: u64 = 64;
-    let v4l_root = Path::new("/sys/class/video4linux");
-    let names = host_fs::list_dir_names_sorted(v4l_root, MAX_VIDEO_DEVICES);
+    let v4l_root = std::path::Path::new("/sys/class/video4linux");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(v4l_root, MAX_VIDEO_DEVICES);
     let mut devices = Vec::with_capacity(names.len());
     for name in names {
         if !name.starts_with("video") {
             continue;
         }
-        let dev_path = PathBuf::from(format!("/dev/{name}"));
-        if !host_fs::is_device_node_present(&dev_path) {
+        let dev_path = std::path::PathBuf::from(format!("/dev/{name}"));
+        if !molten_node_host::compute_agent::host_fs::is_device_node_present(&dev_path) {
             continue;
         }
         let label = read_trimmed(&v4l_root.join(&name).join("name")).unwrap_or_else(|| name.clone());
@@ -382,8 +402,8 @@ fn collect_video_devices() -> Vec<VideoDeviceSnapshot> {
 
 fn collect_net_links() -> Vec<NetLinkSnapshot> {
     const MAX_NET_LINKS: u64 = 128;
-    let net_root = Path::new("/sys/class/net");
-    let names = host_fs::list_dir_names_sorted(net_root, MAX_NET_LINKS);
+    let net_root = std::path::Path::new("/sys/class/net");
+    let names = molten_node_host::compute_agent::host_fs::list_dir_names_sorted(net_root, MAX_NET_LINKS);
     let mut links = Vec::with_capacity(names.len());
     for name in names {
         let link_dir = net_root.join(&name);
@@ -394,8 +414,8 @@ fn collect_net_links() -> Vec<NetLinkSnapshot> {
     links
 }
 
-fn parse_uevent_driver(path: &Path) -> Option<String> {
-    let text = host_fs::read_bounded_text(path, 4_096)?;
+fn parse_uevent_driver(path: &std::path::Path) -> Option<String> {
+    let text = molten_node_host::compute_agent::host_fs::read_bounded_text(path, 4_096)?;
     for line in text.lines() {
         if let Some(driver) = line.strip_prefix("DRIVER=") {
             let trimmed = driver.trim();
@@ -407,10 +427,12 @@ fn parse_uevent_driver(path: &Path) -> Option<String> {
     None
 }
 
-fn read_trimmed(path: &Path) -> Option<String> {
-    host_fs::read_bounded_text(path, 4_096).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+fn read_trimmed(path: &std::path::Path) -> Option<String> {
+    molten_node_host::compute_agent::host_fs::read_bounded_text(path, 4_096)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
-fn read_u64(path: &Path) -> Option<u64> {
+fn read_u64(path: &std::path::Path) -> Option<u64> {
     read_trimmed(path).and_then(|s| s.parse::<u64>().ok())
 }

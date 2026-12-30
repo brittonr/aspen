@@ -1,14 +1,9 @@
-use super::args::IssueJoinToken;
-use super::args::Join;
-use super::join::issue_join_token;
-use super::join::join;
-
 const SECRET_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 const ISSUER_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
 const NONCE_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 fn write_sample_token(path: &std::path::Path) {
-    issue_join_token(IssueJoinToken {
+    super::join::issue_join_token(super::args::IssueJoinToken {
         cluster_id: String::from("aspen-prod"),
         token_id: String::from("join-01"),
         role: String::from("learner"),
@@ -24,8 +19,13 @@ fn write_sample_token(path: &std::path::Path) {
     .expect("issue sample join token");
 }
 
-fn legacy_join_input(state_root: std::path::PathBuf, token_file: std::path::PathBuf, node_id: &str, now: u64) -> Join {
-    Join {
+fn legacy_join_input(
+    state_root: std::path::PathBuf,
+    token_file: std::path::PathBuf,
+    node_id: &str,
+    now: u64,
+) -> super::args::Join {
+    super::args::Join {
         join_token: None,
         state_root,
         token_file: Some(token_file),
@@ -52,15 +52,15 @@ fn cluster_join_rejects_mismatched_empty_ledger_and_replays() {
     std::fs::create_dir_all(&wrong_root).expect("mkdir");
     std::fs::write(wrong_root.join("join-ledger.json"), r#"{"cluster_id":"aspen-other","redemptions":[]}"#)
         .expect("write mismatched empty ledger");
-    assert!(join(legacy_join_input(wrong_root, token_path.clone(), "node-2", 1_000)).is_err());
+    assert!(super::join::join(legacy_join_input(wrong_root, token_path.clone(), "node-2", 1_000)).is_err());
 
     // Valid join succeeds and persists ledger atomically; replay fails closed.
     let good_root = dir.path().join("good-cluster");
-    join(legacy_join_input(good_root.clone(), token_path.clone(), "node-2", 1_000)).expect("first join");
+    super::join::join(legacy_join_input(good_root.clone(), token_path.clone(), "node-2", 1_000)).expect("first join");
     assert!(good_root.join("join-ledger.json").is_file());
     assert!(!good_root.join(".join-ledger.lock").exists());
 
-    assert!(join(legacy_join_input(good_root, token_path, "node-3", 1_001)).is_err());
+    assert!(super::join::join(legacy_join_input(good_root, token_path, "node-3", 1_001)).is_err());
 }
 
 #[cfg(unix)]
@@ -73,11 +73,11 @@ fn cluster_join_rejects_symlink_token_and_symlink_ledger() {
     std::os::unix::fs::symlink(&real_token, &sym_token).expect("symlink token");
 
     let state_root = dir.path().join("state");
-    assert!(join(legacy_join_input(state_root.clone(), sym_token, "node-2", 1_000)).is_err());
+    assert!(super::join::join(legacy_join_input(state_root.clone(), sym_token, "node-2", 1_000)).is_err());
 
     std::fs::create_dir_all(&state_root).expect("mkdir state");
     let decoy = dir.path().join("decoy.json");
     std::fs::write(&decoy, r#"{"cluster_id":"aspen-prod","redemptions":[]}"#).expect("decoy");
     std::os::unix::fs::symlink(&decoy, state_root.join("join-ledger.json")).expect("symlink ledger");
-    assert!(join(legacy_join_input(state_root, real_token, "node-2", 1_000)).is_err());
+    assert!(super::join::join(legacy_join_input(state_root, real_token, "node-2", 1_000)).is_err());
 }

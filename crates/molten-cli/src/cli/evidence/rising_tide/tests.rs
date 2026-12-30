@@ -1,13 +1,9 @@
 //! End-to-end CLI tests for `molten rising-tide`.
 
-use super::args::DEFAULT_SIGNING_KEY_FILE;
-use super::io::read_bounded_json;
-use super::schedule::schedules_dir;
-
 #[derive(clap::Parser)]
 struct Harness {
     #[command(subcommand)]
-    command: super::RisingTideCommand,
+    command: super::args::RisingTideCommand,
 }
 
 fn gen_hex(label: &str) -> String {
@@ -57,7 +53,7 @@ fn clap_parses_all_rising_tide_subcommands_and_end_to_end_flows() {
     super::run_rising_tide_command(parsed_emit_vm.command).expect("emit vm receipt");
 
     // Confirm default signing key was generated in <state-root>/source-trust-signing.key.
-    let key_path = state_root.join(DEFAULT_SIGNING_KEY_FILE);
+    let key_path = state_root.join(super::args::DEFAULT_SIGNING_KEY_FILE);
     let seed = std::fs::read(&key_path).expect("generated key exists");
     assert_eq!(seed.len(), 32);
     let seed_arr: [u8; 32] = seed.try_into().expect("32-byte seed");
@@ -136,7 +132,8 @@ fn clap_parses_all_rising_tide_subcommands_and_end_to_end_flows() {
     .expect("clap parses schedule-due non-kvm");
     super::run_rising_tide_command(parsed_due_non_kvm.command).expect("non-kvm schedule-due");
     let after_non_kvm: molten::rising_tide::RisingTideSchedule =
-        read_bounded_json(&schedules_dir(&state_root).join("kvm-tier1.json")).expect("read schedule");
+        super::io::read_bounded_json(&super::schedule::schedules_dir(&state_root).join("kvm-tier1.json"))
+            .expect("read schedule");
     assert_eq!(after_non_kvm.generation_fence, 1, "non-KVM host must not claim KVM schedule");
 
     let parsed_due_kvm = <Harness as clap::Parser>::try_parse_from([
@@ -158,7 +155,8 @@ fn clap_parses_all_rising_tide_subcommands_and_end_to_end_flows() {
     .expect("clap parses schedule-due kvm");
     super::run_rising_tide_command(parsed_due_kvm.command).expect("kvm schedule-due claim");
     let after_kvm: molten::rising_tide::RisingTideSchedule =
-        read_bounded_json(&schedules_dir(&state_root).join("kvm-tier1.json")).expect("read claimed schedule");
+        super::io::read_bounded_json(&super::schedule::schedules_dir(&state_root).join("kvm-tier1.json"))
+            .expect("read claimed schedule");
     assert_eq!(after_kvm.generation_fence, 2);
     assert_eq!(after_kvm.next_due_unix_secs, 4800);
     assert_eq!(after_kvm.last_claimed_by.as_deref(), Some("britton-desktop"));

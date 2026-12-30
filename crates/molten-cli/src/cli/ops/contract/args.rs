@@ -1,10 +1,6 @@
 //! Clap argument definitions for `molten contract` / `aspen policy contract`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-use std::path::PathBuf;
-
-use super::schema::DEFAULT_CONTRACT_PATH;
-
 /// Supported output formats for `molten contract export`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ContractFormat {
@@ -28,9 +24,9 @@ pub(crate) struct ContractExportArgs {
     pub(crate) check: bool,
     /// Path to the locked contract manifest inspected by `--check` (default:
     /// `contracts/molten-cli-contract.v1.json`).
-    #[arg(long, default_value = DEFAULT_CONTRACT_PATH)]
-    pub(crate) path: PathBuf,
+    #[arg(long, default_value = super::schema::DEFAULT_CONTRACT_PATH)]
+    pub(crate) path: std::path::PathBuf,
     /// Write the exported contract atomically to this path instead of stdout.
     #[arg(long, conflicts_with = "check")]
-    pub(crate) out: Option<PathBuf>,
+    pub(crate) out: Option<std::path::PathBuf>,
 }

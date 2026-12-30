@@ -1,5 +1,3 @@
-use super::*;
-
 pub(super) fn prepare_init(plan: &molten::cluster::Plan, force: bool) -> molten::failures::Result<()> {
     if force {
         for node in &plan.nodes {
@@ -33,7 +31,7 @@ pub(super) fn current_running_status(
     state_root: &std::path::Path,
 ) -> molten::failures::Result<Option<molten::daemon_core::Status>> {
     match molten::daemon_core::status_local(&molten::daemon_core::StatusInput { state_root }) {
-        Ok(status) if status.status == RUNNING_STATUS => Ok(Some(status)),
+        Ok(status) if status.status == super::ops::RUNNING_STATUS => Ok(Some(status)),
         Ok(_) | Err(_) => Ok(None),
     }
 }

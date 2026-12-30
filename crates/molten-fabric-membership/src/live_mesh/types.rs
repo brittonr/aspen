@@ -2,18 +2,6 @@
 //! authoritative membership and placement epochs.
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
-use std::collections::BTreeSet;
-
-use molten_transport_fabric::fabric::FabricPortError;
-
-use crate::CapacityReservation;
-use crate::FailureDetectorProfile;
-use crate::FailureObservation;
-use crate::FailureObservationClass;
-use crate::MembershipView;
-use crate::NodeDescriptor;
-use crate::PlacementOutcome;
-
 /// Type-level witness proving an [`AdvisoryProbeObservation`] never confers membership or
 /// placement authority on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +22,7 @@ impl AdvisoryAuthorityClaim {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PeerProbeKind {
     Heartbeat,
-    JoinIntent { descriptor: NodeDescriptor },
+    JoinIntent { descriptor: crate::NodeDescriptor },
     DrainIntent,
     SuspectPeer { target_node_id: String },
 }
@@ -70,7 +58,7 @@ pub struct SignedPeerProbe {
 pub struct AdvisoryProbeObservation {
     pub subject_node_id: String,
     pub reporter_node_id: String,
-    pub class: FailureObservationClass,
+    pub class: crate::FailureObservationClass,
     pub observed_at_ticks: u64,
     pub valid_until_ticks: u64,
     pub supporting_event_refs: Vec<String>,
@@ -90,7 +78,7 @@ pub enum EpochTransitionKind {
         supporting_event_refs: Vec<String>,
     },
     AdmitJoin {
-        descriptor: NodeDescriptor,
+        descriptor: crate::NodeDescriptor,
         eligibility_ref: String,
     },
     MarkDraining {
@@ -132,11 +120,11 @@ pub struct AuthoritativeMembershipEpoch {
     pub membership_epoch: u64,
     pub placement_epoch: u64,
     pub commit_proof: RaftEpochCommitProof,
-    pub view: MembershipView,
-    pub descriptors: Vec<NodeDescriptor>,
-    pub committed_failure_observations: Vec<FailureObservation>,
-    pub reservations: Vec<CapacityReservation>,
-    pub drained_nodes: BTreeSet<String>,
+    pub view: crate::MembershipView,
+    pub descriptors: Vec<crate::NodeDescriptor>,
+    pub committed_failure_observations: Vec<crate::FailureObservation>,
+    pub reservations: Vec<crate::CapacityReservation>,
+    pub drained_nodes: std::collections::BTreeSet<String>,
     pub observed_now_ticks: u64,
     pub epoch_digest_ref: String,
 }
@@ -147,7 +135,7 @@ pub struct LivenessWindowConfig {
     pub suspect_after_ticks: u64,
     pub unavailable_after_ticks: u64,
     pub observation_ttl_ticks: u64,
-    pub detector_profile: FailureDetectorProfile,
+    pub detector_profile: crate::FailureDetectorProfile,
 }
 
 /// Placement authority decision bound strictly to a Raft-committed
@@ -159,7 +147,7 @@ pub struct PlacementAuthorityDecision {
     pub raft_term: u64,
     pub raft_log_index: u64,
     pub epoch_digest_ref: String,
-    pub outcome: PlacementOutcome,
+    pub outcome: crate::PlacementOutcome,
 }
 
 /// Typed fail-closed errors returned by [`super::MeshMembershipProvider`].
@@ -234,7 +222,7 @@ impl std::fmt::Display for LiveMeshError {
 
 impl std::error::Error for LiveMeshError {}
 
-impl From<LiveMeshError> for FabricPortError {
+impl From<LiveMeshError> for molten_transport_fabric::fabric::FabricPortError {
     fn from(err: LiveMeshError) -> Self {
         Self::malformed(err.to_string())
     }

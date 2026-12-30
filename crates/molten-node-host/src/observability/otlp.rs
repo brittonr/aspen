@@ -2,14 +2,6 @@
 //! `traceparent` propagation, [`RedactionPolicy`] scrubbing, and explicit drop accounting.
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 
-use std::collections::VecDeque;
-use std::sync::Mutex;
-
-use molten_core::fabric_observability::RedactionPolicy;
-use molten_dataspace_core::journal::ActorIncarnation;
-use molten_dataspace_core::journal::CausalParentRef;
-use molten_dataspace_core::journal::RuntimeTurnCause;
-
 /// Hard upper bound on queued OTLP spans held in memory.
 pub const MAX_OTLP_QUEUE_CAPACITY: usize = 4_096;
 
@@ -21,7 +13,7 @@ pub struct OtlpSpanRecord {
     pub actor: String,
     pub actor_incarnation_id: Option<String>,
     pub actor_generation: Option<u64>,
-    pub causal_parent_ref: Option<CausalParentRef>,
+    pub causal_parent_ref: Option<molten_dataspace_core::journal::CausalParentRef>,
     pub w3c_traceparent: Option<String>,
     pub timestamp_ms: u64,
     pub attributes: Vec<(String, String)>,
@@ -35,7 +27,7 @@ impl OtlpSpanRecord {
         span_name: impl Into<String>,
         node_id: impl Into<String>,
         actor: impl Into<String>,
-        cause: &RuntimeTurnCause,
+        cause: &molten_dataspace_core::journal::RuntimeTurnCause,
         timestamp_ms: u64,
         attributes: Vec<(String, String)>,
     ) -> Self {
@@ -47,7 +39,7 @@ impl OtlpSpanRecord {
             node_id: node_id.into(),
             actor: actor.into(),
             actor_incarnation_id: incarnation.map(|inc| String::from(inc.incarnation_id())),
-            actor_generation: incarnation.map(ActorIncarnation::generation),
+            actor_generation: incarnation.map(molten_dataspace_core::journal::ActorIncarnation::generation),
             causal_parent_ref,
             w3c_traceparent,
             timestamp_ms,
@@ -86,7 +78,7 @@ pub trait OtlpSinkPort: Send + Sync {
 /// In-memory OTLP sink capturing exported spans for deterministic inspection and testing.
 #[derive(Debug, Default)]
 pub struct InMemoryOtlpSink {
-    exported: Mutex<Vec<OtlpSpanRecord>>,
+    exported: std::sync::Mutex<Vec<OtlpSpanRecord>>,
 }
 
 impl InMemoryOtlpSink {
@@ -151,7 +143,7 @@ pub struct OtlpFlushReport {
 
 #[derive(Debug)]
 struct ExporterState {
-    queue: VecDeque<OtlpSpanRecord>,
+    queue: std::collections::VecDeque<OtlpSpanRecord>,
     accounting: OtlpDropAccounting,
 }
 
@@ -161,21 +153,21 @@ struct ExporterState {
 #[derive(Debug)]
 pub struct NonBlockingOtlpExporter {
     capacity: usize,
-    redaction: RedactionPolicy,
-    state: Mutex<ExporterState>,
+    redaction: molten_core::fabric_observability::RedactionPolicy,
+    state: std::sync::Mutex<ExporterState>,
 }
 
 impl NonBlockingOtlpExporter {
     /// Construct a bounded non-blocking OTLP exporter with ring capacity clamped to
     /// `1..=MAX_OTLP_QUEUE_CAPACITY`.
     #[must_use]
-    pub fn new(capacity: u64, redaction: RedactionPolicy) -> Self {
+    pub fn new(capacity: u64, redaction: molten_core::fabric_observability::RedactionPolicy) -> Self {
         let bounded = usize::try_from(capacity).unwrap_or(MAX_OTLP_QUEUE_CAPACITY).clamp(1, MAX_OTLP_QUEUE_CAPACITY);
         Self {
             capacity: bounded,
             redaction,
-            state: Mutex::new(ExporterState {
-                queue: VecDeque::with_capacity(bounded.min(64)),
+            state: std::sync::Mutex::new(ExporterState {
+                queue: std::collections::VecDeque::with_capacity(bounded.min(64)),
                 accounting: OtlpDropAccounting::default(),
             }),
         }

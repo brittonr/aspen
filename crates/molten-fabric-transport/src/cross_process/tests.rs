@@ -60,8 +60,6 @@ pub use self::helpers::listener;
 pub use self::helpers::listener_admitting;
 pub use self::helpers::listener_for_peer;
 pub use self::helpers::listener_with_secret;
-#[cfg(test)]
-use self::helpers::peer_capability;
 pub use self::helpers::peer_secret;
 #[cfg(test)]
 use self::loopback::*;

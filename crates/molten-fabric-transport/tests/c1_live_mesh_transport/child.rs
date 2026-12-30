@@ -1,9 +1,5 @@
 //! Distinct-OS-process `IrohPeerMesh` server launcher and RAII child lifecycle guard.
 
-use molten_fabric_transport::mesh_shell::FaultMode;
-use molten_fabric_transport::mesh_shell::IrohPeerMesh;
-use molten_fabric_transport::mesh_shell::PeerTargetAddr;
-
 use super::support::*;
 
 pub const CHILD_CONFIG_ENV: &str = "MOLTEN_C1_LIVE_MESH_CHILD_CONFIG";
@@ -18,13 +14,13 @@ pub enum ChildFaultSpec {
 }
 
 impl ChildFaultSpec {
-    fn to_fault_mode(self) -> FaultMode {
+    fn to_fault_mode(self) -> molten_fabric_transport::mesh_shell::FaultMode {
         match self {
-            Self::Normal => FaultMode::Normal,
-            Self::WithholdAck => FaultMode::WithholdAck,
-            Self::WrongStreamIdAck => FaultMode::WrongStreamIdAck,
-            Self::CorruptDigestAck => FaultMode::CorruptDigestAck,
-            Self::DelayBeforeAckMs(ms) => FaultMode::DelayBeforeAckMs(ms),
+            Self::Normal => molten_fabric_transport::mesh_shell::FaultMode::Normal,
+            Self::WithholdAck => molten_fabric_transport::mesh_shell::FaultMode::WithholdAck,
+            Self::WrongStreamIdAck => molten_fabric_transport::mesh_shell::FaultMode::WrongStreamIdAck,
+            Self::CorruptDigestAck => molten_fabric_transport::mesh_shell::FaultMode::CorruptDigestAck,
+            Self::DelayBeforeAckMs(ms) => molten_fabric_transport::mesh_shell::FaultMode::DelayBeforeAckMs(ms),
         }
     }
 }
@@ -76,8 +72,8 @@ pub struct SpawnedChildServer {
 }
 
 impl SpawnedChildServer {
-    pub fn target(&self) -> PeerTargetAddr {
-        PeerTargetAddr::Explicit(self.endpoint_addr())
+    pub fn target(&self) -> molten_fabric_transport::mesh_shell::PeerTargetAddr {
+        molten_fabric_transport::mesh_shell::PeerTargetAddr::Explicit(self.endpoint_addr())
     }
 
     pub fn endpoint_addr(&self) -> iroh::EndpointAddr {
@@ -218,9 +214,14 @@ pub async fn run_child_server(cfg_path: &std::path::Path) -> TestResult<()> {
         cfg.initial_generation,
         cfg.io_timeout_ms,
     )?;
-    let server = IrohPeerMesh::bind(loopback_zero(), make_capability(cfg.seed, &cfg.tag)?, pool_cfg, None)
-        .await
-        .map_err(|e| e.to_string())?;
+    let server = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
+        loopback_zero(),
+        make_capability(cfg.seed, &cfg.tag)?,
+        pool_cfg,
+        None,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
     for (idx, seed) in cfg.admitted_client_seeds.iter().enumerate() {
         let id = make_secret_key(*seed).public();
         server.admit_peer(admit_entry(id, &format!("cli-{idx}"))).map_err(|e| e.to_string())?;

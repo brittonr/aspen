@@ -1,15 +1,5 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use super::super::CpuCoreBank;
-use super::super::CpuCoreKind;
-use super::super::CpuTopology;
-use super::super::snapshot::CpuSysfsEntry;
-use super::super::snapshot::HostSysfsSnapshot;
-use super::sanitize_token;
-
-pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
-    let architecture = sanitize_token(&snapshot.architecture, "unknown-linux");
+pub(super) fn parse_cpu_topology(snapshot: &super::super::snapshot::HostSysfsSnapshot) -> super::super::CpuTopology {
+    let architecture = super::sanitize_token(&snapshot.architecture, "unknown-linux");
     let (cpuinfo_procs, cpuinfo_model, cpuinfo_flags, cpuinfo_parts, is_apple_impl) = parse_cpuinfo(&snapshot.cpuinfo);
     let sysfs_cores = snapshot.cpu_entries.iter().fold(0_u32, |acc, _| acc.saturating_add(1));
     let logical_cores = sysfs_cores.max(cpuinfo_procs).max(1);
@@ -20,7 +10,7 @@ pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
     let has_amx = detect_amx(&architecture, &cpuinfo_flags, is_apple_silicon);
     let banks = build_cpu_banks(&snapshot.cpu_entries, &cpuinfo_parts, logical_cores);
 
-    CpuTopology {
+    super::super::CpuTopology {
         architecture,
         logical_cores,
         physical_cores,
@@ -32,11 +22,13 @@ pub(super) fn parse_cpu_topology(snapshot: &HostSysfsSnapshot) -> CpuTopology {
 
 const MAX_CPUINFO_PROCESSORS: usize = 4_096;
 
-fn parse_cpuinfo(text: &str) -> (u32, String, BTreeSet<String>, BTreeMap<u32, String>, bool) {
+fn parse_cpuinfo(
+    text: &str,
+) -> (u32, String, std::collections::BTreeSet<String>, std::collections::BTreeMap<u32, String>, bool) {
     let mut processors = 0_u32;
     let mut current_proc: Option<u32> = None;
     let mut model = String::new();
-    let mut flags = BTreeSet::new();
+    let mut flags = std::collections::BTreeSet::new();
     let mut part_entries = Vec::with_capacity(MAX_CPUINFO_PROCESSORS.min(text.lines().count()));
     let mut is_apple_impl = false;
 
@@ -72,12 +64,12 @@ fn parse_cpuinfo(text: &str) -> (u32, String, BTreeSet<String>, BTreeMap<u32, St
             _ => {}
         }
     }
-    let parts = part_entries.into_iter().collect::<BTreeMap<_, _>>();
+    let parts = part_entries.into_iter().collect::<std::collections::BTreeMap<_, _>>();
     (processors, model, flags, parts, is_apple_impl)
 }
 
-fn count_physical_cores(entries: &[CpuSysfsEntry], logical_cores: u32) -> u32 {
-    let mut distinct_cores = BTreeSet::new();
+fn count_physical_cores(entries: &[super::super::snapshot::CpuSysfsEntry], logical_cores: u32) -> u32 {
+    let mut distinct_cores = std::collections::BTreeSet::new();
     for entry in entries {
         if let Some(list) = entry.core_cpus_list.as_deref()
             && !list.is_empty()
@@ -106,7 +98,7 @@ fn resolve_cpu_model(cpuinfo_model: &str, dt_compat: &str, arch: &str) -> String
     format!("Generic {arch} CPU")
 }
 
-fn detect_amx(arch: &str, flags: &BTreeSet<String>, is_apple_silicon: bool) -> bool {
+fn detect_amx(arch: &str, flags: &std::collections::BTreeSet<String>, is_apple_silicon: bool) -> bool {
     if flags.contains("amx_tile") || flags.contains("amx_bf16") || flags.contains("amx_int8") || flags.contains("amx") {
         return true;
     }
@@ -114,13 +106,13 @@ fn detect_amx(arch: &str, flags: &BTreeSet<String>, is_apple_silicon: bool) -> b
 }
 
 fn build_cpu_banks(
-    entries: &[CpuSysfsEntry],
-    cpuinfo_parts: &BTreeMap<u32, String>,
+    entries: &[super::super::snapshot::CpuSysfsEntry],
+    cpuinfo_parts: &std::collections::BTreeMap<u32, String>,
     logical_cores: u32,
-) -> Vec<CpuCoreBank> {
+) -> Vec<super::super::CpuCoreBank> {
     if entries.is_empty() {
-        return vec![CpuCoreBank {
-            kind: CpuCoreKind::Homogeneous,
+        return vec![super::super::CpuCoreBank {
+            kind: super::super::CpuCoreKind::Homogeneous,
             cluster_id: Some(0),
             cpu_ids: (0..logical_cores).collect(),
             max_freq_khz: None,
@@ -143,7 +135,7 @@ fn build_cpu_banks(
         max_freq,
     };
 
-    let mut banks: Vec<CpuCoreBank> = Vec::with_capacity(entries.len());
+    let mut banks: Vec<super::super::CpuCoreBank> = Vec::with_capacity(entries.len());
     for entry in entries {
         let kind = classify_core_kind(entry, cpuinfo_parts, hints);
         let should_merge = banks.last().is_some_and(|prev| {
@@ -156,7 +148,7 @@ fn build_cpu_banks(
                 prev.cpu_ids.push(entry.cpu_id);
             }
         } else {
-            banks.push(CpuCoreBank {
+            banks.push(super::super::CpuCoreBank {
                 kind,
                 cluster_id: entry.cluster_id,
                 cpu_ids: vec![entry.cpu_id],
@@ -177,35 +169,35 @@ struct AsymmetricCoreHints {
 }
 
 fn classify_core_kind(
-    entry: &CpuSysfsEntry,
-    cpuinfo_parts: &BTreeMap<u32, String>,
+    entry: &super::super::snapshot::CpuSysfsEntry,
+    cpuinfo_parts: &std::collections::BTreeMap<u32, String>,
     hints: AsymmetricCoreHints,
-) -> CpuCoreKind {
+) -> super::super::CpuCoreKind {
     if hints.has_asymmetric_cap
         && let (Some(cap), Some(hi)) = (entry.cpu_capacity, hints.max_cap)
     {
         return if cap < hi {
-            CpuCoreKind::Efficiency
+            super::super::CpuCoreKind::Efficiency
         } else {
-            CpuCoreKind::Performance
+            super::super::CpuCoreKind::Performance
         };
     }
     if hints.has_asymmetric_freq
         && let (Some(freq), Some(hi)) = (entry.max_freq_khz, hints.max_freq)
     {
         return if freq < hi {
-            CpuCoreKind::Efficiency
+            super::super::CpuCoreKind::Efficiency
         } else {
-            CpuCoreKind::Performance
+            super::super::CpuCoreKind::Performance
         };
     }
     if let Some(part) = cpuinfo_parts.get(&entry.cpu_id) {
         if matches!(part.as_str(), "0x022" | "0x024" | "0x028" | "0x032" | "0x038" | "0x048") {
-            return CpuCoreKind::Efficiency;
+            return super::super::CpuCoreKind::Efficiency;
         }
         if matches!(part.as_str(), "0x023" | "0x025" | "0x029" | "0x033" | "0x039" | "0x049") {
-            return CpuCoreKind::Performance;
+            return super::super::CpuCoreKind::Performance;
         }
     }
-    CpuCoreKind::Homogeneous
+    super::super::CpuCoreKind::Homogeneous
 }

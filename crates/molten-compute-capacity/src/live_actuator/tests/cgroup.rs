@@ -1,35 +1,25 @@
-use molten_core::compute_capacity::Claim;
-use molten_core::compute_capacity::MAX_ITEMS;
-
-use super::super::LiveComputeActuator;
-use super::probed_hybrid_host;
-use super::sample_allocation;
-use crate::live_probe::DrmCardSnapshot;
-use crate::live_probe::HostSysfsSnapshot;
-use crate::live_probe::ProbeConfig;
-use crate::live_probe::probe_from_snapshot;
 use crate::ports::ComputeBackendPort;
 
 #[test]
 fn actuator_materializes_cgroup_v2_and_fails_closed_on_teardown_failure() {
-    let probed = probed_hybrid_host();
+    let probed = super::probed_hybrid_host();
     let tmp = tempfile::tempdir().expect("tempdir");
-    let mut actuator = LiveComputeActuator::from_probed(&probed, Some(tmp.path().to_path_buf()), 100);
+    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, Some(tmp.path().to_path_buf()), 100);
 
     // B3: Distinct allocation IDs that sanitize to the same prefix produce distinct cgroup leaves.
-    let a_slash = sample_allocation(
+    let a_slash = super::sample_allocation(
         "alloc/a",
         "view:tenstorrent-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-0"),
             quantity: 1,
         }],
         150,
     );
-    let a_colon = sample_allocation(
+    let a_colon = super::sample_allocation(
         "alloc:a",
         "view:tenstorrent-1",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-1"),
             quantity: 1,
         }],
@@ -75,12 +65,12 @@ fn actuator_materializes_cgroup_v2_and_fails_closed_on_teardown_failure() {
 #[test]
 fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retired_releases() {
     // B4: Apple Silicon G14D on aarch64-linux must use Asahi ICD, never x86_64 radeon ICD.
-    let snap = HostSysfsSnapshot {
+    let snap = crate::live_probe::HostSysfsSnapshot {
         host_id: String::from("britton-mac-pro"),
         architecture: String::from("aarch64-linux"),
         meminfo: String::from("MemTotal: 196608000 kB\nMemAvailable: 163840000 kB\n"),
         device_tree_compatible: Some(String::from("apple,j180d apple,t6022 apple,arm-platform")),
-        drm_cards: vec![DrmCardSnapshot {
+        drm_cards: vec![crate::live_probe::DrmCardSnapshot {
             card_name: String::from("card0"),
             render_node: Some(String::from("/dev/dri/renderD128")),
             vendor_hex: None,
@@ -93,14 +83,16 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
             compatible: Some(String::from("apple,agx-t6022")),
             kfd_gfx_target: None,
         }],
-        ..HostSysfsSnapshot::default()
+        ..crate::live_probe::HostSysfsSnapshot::default()
     };
-    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:mac"), 1, 100).expect("mac probe");
-    let mut actuator = LiveComputeActuator::from_probed(&probed, None, 100);
-    let alloc = sample_allocation(
+    let probed =
+        crate::live_probe::probe_from_snapshot(&snap, &crate::live_probe::ProbeConfig::new("authority:mac"), 1, 100)
+            .expect("mac probe");
+    let mut actuator = super::super::LiveComputeActuator::from_probed(&probed, None, 100);
+    let alloc = super::sample_allocation(
         "alloc-apple-gpu",
         "view:apple-gpu-0",
-        vec![Claim {
+        vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:apple-gpu-0-memory"),
             quantity: 1024 * 1024 * 1024,
         }],
@@ -117,11 +109,11 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
     assert!(!icd.contains("radeon_icd.x86_64.json"));
 
     // B4: retired_releases is strictly bounded to MAX_ITEMS via FIFO eviction.
-    for i in 0..(MAX_ITEMS + 10) {
-        let a = sample_allocation(
+    for i in 0..(molten_core::compute_capacity::MAX_ITEMS + 10) {
+        let a = super::sample_allocation(
             &format!("alloc-ret-{i}"),
             "view:host-cpu-ram",
-            vec![Claim {
+            vec![molten_core::compute_capacity::Claim {
                 pool_id: String::from("pool:host-ram"),
                 quantity: 1024,
             }],
@@ -130,5 +122,5 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
         actuator.activate(&a).expect("activate");
         actuator.release(&a).expect("release");
     }
-    assert_eq!(actuator.retired_count(), MAX_ITEMS as u64);
+    assert_eq!(actuator.retired_count(), molten_core::compute_capacity::MAX_ITEMS as u64);
 }

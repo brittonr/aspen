@@ -1,12 +1,6 @@
 //! Bounded, symlink-safe host sysfs/procfs/devfs inspection and clock helpers.
 
 use std::io::Read as _;
-use std::path::Path;
-
-use super::MAX_HOST_PROBE_ENTRIES;
-use super::MAX_HOST_PROBE_FILE_BYTES;
-use crate::error::Failure;
-use crate::error::Result;
 
 /// Unix epoch time in whole seconds read from an explicit [`cap_std::time::SystemClock`].
 #[must_use]
@@ -43,7 +37,7 @@ pub fn now_epoch_millis() -> u64 {
 /// Read the local kernel hostname from `/proc/sys/kernel/hostname` (bounded).
 #[must_use]
 pub fn read_hostname() -> String {
-    read_bounded_text(Path::new("/proc/sys/kernel/hostname"), 256)
+    read_bounded_text(std::path::Path::new("/proc/sys/kernel/hostname"), 256)
         .map(|raw| raw.trim().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| String::from("unknown-host"))
@@ -53,8 +47,10 @@ pub fn read_hostname() -> String {
 ///
 /// Rejects non-existent paths, device nodes/FIFOs, and payloads exceeding the cap.
 #[must_use]
-pub fn read_bounded_text(path: &Path, max_bytes: u64) -> Option<String> {
-    let cap = usize::try_from(max_bytes).unwrap_or(MAX_HOST_PROBE_FILE_BYTES).min(MAX_HOST_PROBE_FILE_BYTES);
+pub fn read_bounded_text(path: &std::path::Path, max_bytes: u64) -> Option<String> {
+    let cap = usize::try_from(max_bytes)
+        .unwrap_or(super::MAX_HOST_PROBE_FILE_BYTES)
+        .min(super::MAX_HOST_PROBE_FILE_BYTES);
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
@@ -72,8 +68,10 @@ pub fn read_bounded_text(path: &Path, max_bytes: u64) -> Option<String> {
 /// Read bounded bytes from a `/proc/device-tree/*` property, replacing interior NULs with
 /// spaces.
 #[must_use]
-pub fn read_bounded_nul_separated_text(path: &Path, max_bytes: u64) -> Option<String> {
-    let cap = usize::try_from(max_bytes).unwrap_or(MAX_HOST_PROBE_FILE_BYTES).min(MAX_HOST_PROBE_FILE_BYTES);
+pub fn read_bounded_nul_separated_text(path: &std::path::Path, max_bytes: u64) -> Option<String> {
+    let cap = usize::try_from(max_bytes)
+        .unwrap_or(super::MAX_HOST_PROBE_FILE_BYTES)
+        .min(super::MAX_HOST_PROBE_FILE_BYTES);
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
@@ -101,7 +99,7 @@ pub fn read_bounded_nul_separated_text(path: &Path, max_bytes: u64) -> Option<St
 ///
 /// Uses `cap_std::fs::Dir` so enumeration is explicit and sorted deterministically.
 #[must_use]
-pub fn list_dir_names_sorted(path: &Path, max_entries: u64) -> Vec<String> {
+pub fn list_dir_names_sorted(path: &std::path::Path, max_entries: u64) -> Vec<String> {
     list_dir_names_with_prefix_sorted(path, "", max_entries)
 }
 
@@ -111,9 +109,11 @@ pub fn list_dir_names_sorted(path: &Path, max_entries: u64) -> Vec<String> {
 /// Filters by `prefix` BEFORE capping so large directories (such as `/dev` or
 /// `/sys/devices/system/cpu`) never drop matching entries due to unrelated siblings.
 #[must_use]
-pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries: u64) -> Vec<String> {
+pub fn list_dir_names_with_prefix_sorted(path: &std::path::Path, prefix: &str, max_entries: u64) -> Vec<String> {
     const MAX_DIR_SCAN_ENTRIES: usize = 4_096;
-    let cap = usize::try_from(max_entries).unwrap_or(MAX_HOST_PROBE_ENTRIES).min(MAX_HOST_PROBE_ENTRIES);
+    let cap = usize::try_from(max_entries)
+        .unwrap_or(super::MAX_HOST_PROBE_ENTRIES)
+        .min(super::MAX_HOST_PROBE_ENTRIES);
     let Ok(dir) = cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()) else {
         return Vec::new();
     };
@@ -138,7 +138,7 @@ pub fn list_dir_names_with_prefix_sorted(path: &Path, prefix: &str, max_entries:
 
 /// Check whether `path` exists as a non-symlink device node (or regular file on non-Unix).
 #[must_use]
-pub fn is_device_node_present(path: &Path) -> bool {
+pub fn is_device_node_present(path: &std::path::Path) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return false;
     };
@@ -159,24 +159,24 @@ pub fn is_device_node_present(path: &Path) -> bool {
 /// Read the basename of a sysfs symlink (for example `/sys/class/accel/accel0/device/driver`)
 /// without traversing or opening its target.
 #[must_use]
-pub fn read_symlink_basename(path: &Path) -> Option<String> {
+pub fn read_symlink_basename(path: &std::path::Path) -> Option<String> {
     let target = std::fs::read_link(path).ok()?;
     target.file_name()?.to_str().map(String::from)
 }
 
 /// Verify that `base_dir` and every non-empty ancestor component on disk is a real directory
 /// and never a symlink.
-pub(crate) fn validate_no_symlink_ancestors(base_dir: &Path, label: &str) -> Result<()> {
+pub(crate) fn validate_no_symlink_ancestors(base_dir: &std::path::Path, label: &str) -> crate::error::Result<()> {
     if base_dir.as_os_str().is_empty() {
-        return Err(Failure::invalid_harness(format!("{label} base path must not be empty")));
+        return Err(crate::error::Failure::invalid_harness(format!("{label} base path must not be empty")));
     }
     for ancestor in base_dir.ancestors() {
         if ancestor.as_os_str().is_empty() {
             continue;
         }
-        let meta = std::fs::symlink_metadata(ancestor).map_err(Failure::from)?;
+        let meta = std::fs::symlink_metadata(ancestor).map_err(crate::error::Failure::from)?;
         if meta.file_type().is_symlink() || !meta.is_dir() {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::error::Failure::invalid_harness(format!(
                 "{label} path component {} must be a non-symlink directory",
                 ancestor.display()
             )));

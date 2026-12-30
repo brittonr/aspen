@@ -5,12 +5,11 @@
 //! `onixcomputer/onix-core`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-mod args;
+pub(crate) mod args;
 mod check;
 mod schema;
 mod surfaces;
 
-pub(crate) use self::args::ContractCommand;
 pub use self::args::ContractFormat;
 pub use self::check::check_contract_bytes;
 pub use self::check::check_contract_file;
@@ -22,8 +21,8 @@ pub use self::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
 pub use self::schema::MOLTEN_CLI_CONTRACT_SCHEMA;
 pub use self::schema::derive_serialized_object_keys;
 
-pub(crate) fn run(command: ContractCommand) -> molten::failures::Result<()> {
+pub(crate) fn run(command: args::ContractCommand) -> molten::failures::Result<()> {
     match command {
-        ContractCommand::Export(args) => check::run_export(args),
+        args::ContractCommand::Export(args) => check::run_export(args),
     }
 }

@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use super::*;
 
 fn sample_snapshot() -> NodeMetricsSnapshot {
@@ -20,12 +18,12 @@ fn sample_snapshot() -> NodeMetricsSnapshot {
 }
 
 fn sample_policy() -> ScrapeAuthPolicy {
-    let mut allowed_tokens = BTreeSet::new();
+    let mut allowed_tokens = std::collections::BTreeSet::new();
     allowed_tokens.insert(String::from("prom-cap-01"));
     ScrapeAuthPolicy {
         required_scope: String::from(DEFAULT_METRICS_SCRAPE_SCOPE),
         allowed_tokens,
-        revoked_tokens: BTreeSet::new(),
+        revoked_tokens: std::collections::BTreeSet::new(),
     }
 }
 

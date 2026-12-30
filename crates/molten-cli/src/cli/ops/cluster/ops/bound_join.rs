@@ -7,25 +7,11 @@
 //! promotion.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::delegation::nonce_store::BootstrapJoinRole;
-use molten::delegation::nonce_store::BoundJoinTokenIssueInput;
-use molten::delegation::nonce_store::DurableNonceLedgerConfig;
-use molten::delegation::nonce_store::DurableNonceStore;
-use molten::delegation::nonce_store::JoinAdmissionReceipt;
-use molten::delegation::nonce_store::JoinRedemptionRequest;
-use molten::delegation::nonce_store::JoinToken;
-use molten::delegation::nonce_store::reject_unsigned_iroh_ticket;
-
-use super::ledger::write_atomic_0600;
-
 pub(crate) const LEARNER_ONBOARDING_RECEIPT_SCHEMA: &str = "aspen.cluster-learner-onboarding-receipt.v1";
 
 #[derive(Debug, Clone)]
 pub(crate) struct BoundClusterJoinInput {
-    pub(crate) state_root: PathBuf,
+    pub(crate) state_root: std::path::PathBuf,
     pub(crate) raw_token: String,
     pub(crate) node_id: String,
     pub(crate) audience: String,
@@ -56,15 +42,19 @@ pub(crate) struct LearnerOnboardingReceipt {
 /// Issue a canonical C5 wire-encoded [`JoinToken`] (`aspen.join-token.v2:...`) for a non-voting
 /// bootstrap role.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
-pub(crate) fn issue_bound_join_token_wire(input: &BoundJoinTokenIssueInput<'_>) -> molten::failures::Result<String> {
-    let token = JoinToken::issue(input)
+pub(crate) fn issue_bound_join_token_wire(
+    input: &molten::delegation::nonce_store::BoundJoinTokenIssueInput<'_>,
+) -> molten::failures::Result<String> {
+    let token = molten::delegation::nonce_store::JoinToken::issue(input)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token issuance denied: {err}")))?;
     Ok(token.encode_wire())
 }
 
 /// Parse a non-voting [`BootstrapJoinRole`], denying any Raft voter-promotion role fail-closed.
-pub(crate) fn parse_bootstrap_role(raw: &str) -> molten::failures::Result<BootstrapJoinRole> {
-    BootstrapJoinRole::parse(raw)
+pub(crate) fn parse_bootstrap_role(
+    raw: &str,
+) -> molten::failures::Result<molten::delegation::nonce_store::BootstrapJoinRole> {
+    molten::delegation::nonce_store::BootstrapJoinRole::parse(raw)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join role denied: {err}")))
 }
 
@@ -72,14 +62,14 @@ pub(crate) fn parse_bootstrap_role(raw: &str) -> molten::failures::Result<Bootst
 /// threads in-process), rejecting unsigned Iroh tickets and voter-promotion requests fail-closed.
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 pub(crate) fn redeem_bound_join_with_store(
-    store: &DurableNonceStore,
+    store: &molten::delegation::nonce_store::DurableNonceStore,
     raw_token: &str,
-    request: &JoinRedemptionRequest<'_>,
+    request: &molten::delegation::nonce_store::JoinRedemptionRequest<'_>,
     promote_voter: bool,
-) -> molten::failures::Result<JoinAdmissionReceipt> {
-    reject_unsigned_iroh_ticket(raw_token)
+) -> molten::failures::Result<molten::delegation::nonce_store::JoinAdmissionReceipt> {
+    molten::delegation::nonce_store::reject_unsigned_iroh_ticket(raw_token)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token denied: {err}")))?;
-    let decoded = JoinToken::decode_wire(raw_token)
+    let decoded = molten::delegation::nonce_store::JoinToken::decode_wire(raw_token)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token denied: {err}")))?;
     if promote_voter {
         return Err(molten::failures::Failure::invalid_harness(decoded.refuse_voter_promotion().to_string()));
@@ -101,10 +91,10 @@ pub(crate) fn redeem_bound_join_with_store(
 // r[impl molten.peer_bootstrap.single_step_cluster_join]
 pub(crate) fn redeem_bound_cluster_join(
     input: &BoundClusterJoinInput,
-) -> molten::failures::Result<JoinAdmissionReceipt> {
-    reject_unsigned_iroh_ticket(&input.raw_token)
+) -> molten::failures::Result<molten::delegation::nonce_store::JoinAdmissionReceipt> {
+    molten::delegation::nonce_store::reject_unsigned_iroh_ticket(&input.raw_token)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token denied: {err}")))?;
-    let decoded = JoinToken::decode_wire(&input.raw_token)
+    let decoded = molten::delegation::nonce_store::JoinToken::decode_wire(&input.raw_token)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("join token denied: {err}")))?;
     if input.promote_voter {
         return Err(molten::failures::Failure::invalid_harness(decoded.refuse_voter_promotion().to_string()));
@@ -114,16 +104,16 @@ pub(crate) fn redeem_bound_cluster_join(
     let _flock_guard = acquire_bound_join_flock(&input.state_root)?;
 
     let dir_root = molten::node_state::DirectoryRoot::open(&input.state_root)?;
-    let config = DurableNonceLedgerConfig {
+    let config = molten::delegation::nonce_store::DurableNonceLedgerConfig {
         audience: &input.audience,
         target_endpoint: &input.target_endpoint,
         wire_domain: &input.wire_domain,
         cluster_secret_ref: &input.cluster_secret_ref,
     };
-    let store = DurableNonceStore::open(&dir_root, &config)
+    let store = molten::delegation::nonce_store::DurableNonceStore::open(&dir_root, &config)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("durable nonce store error: {err}")))?;
 
-    let request = JoinRedemptionRequest {
+    let request = molten::delegation::nonce_store::JoinRedemptionRequest {
         node_id: &input.node_id,
         expected_config_epoch: input.config_epoch,
         now_epoch: input.now_epoch,
@@ -133,7 +123,10 @@ pub(crate) fn redeem_bound_cluster_join(
     Ok(receipt)
 }
 
-fn onboard_non_voting_learner(state_root: &Path, receipt: &JoinAdmissionReceipt) -> molten::failures::Result<()> {
+fn onboard_non_voting_learner(
+    state_root: &std::path::Path,
+    receipt: &molten::delegation::nonce_store::JoinAdmissionReceipt,
+) -> molten::failures::Result<()> {
     let node_root = state_root.join("nodes").join(&receipt.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {
         let _init = molten::daemon_core::init_local(&molten::daemon_core::InitInput {
@@ -156,7 +149,7 @@ fn onboard_non_voting_learner(state_root: &Path, receipt: &JoinAdmissionReceipt)
     };
     let encoded = serde_json::to_vec_pretty(&onboarding)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-    write_atomic_0600(&node_root.join("learner-onboarding-receipt.json"), &encoded)
+    super::ledger::write_atomic_0600(&node_root.join("learner-onboarding-receipt.json"), &encoded)
 }
 
 struct BoundJoinFlockGuard {
@@ -169,7 +162,7 @@ impl Drop for BoundJoinFlockGuard {
     }
 }
 
-fn acquire_bound_join_flock(state_root: &Path) -> molten::failures::Result<BoundJoinFlockGuard> {
+fn acquire_bound_join_flock(state_root: &std::path::Path) -> molten::failures::Result<BoundJoinFlockGuard> {
     let lock_path = state_root.join(".bound-join.flock");
     if let Ok(meta) = std::fs::symlink_metadata(&lock_path)
         && meta.file_type().is_symlink()

@@ -198,7 +198,7 @@ pub(super) async fn a_client_endpoint_denies_an_input_bound_to_another_address_o
     let (other, _other_claim) = fixed_client_addr();
     other_address.bind_addr = other;
     let mut other_capability = input;
-    other_capability.capability = peer_capability("node-a");
+    other_capability.capability = super::helpers::peer_capability("node-a");
     for foreign in [other_address, other_capability] {
         let error = client.exchange_frame(foreign, PAYLOAD, STOPPED_PEER_TIMEOUT).await.expect_err("foreign input");
         assert!(error.to_string().contains("not bound to this client endpoint"), "{error}");

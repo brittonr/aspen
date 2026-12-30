@@ -11,7 +11,7 @@ struct ObservationSource {
     executable_ref: String,
 }
 
-pub(super) fn run_state_observe(input: super::command::StateObserveInput) -> Outcome<()> {
+pub(super) fn run_state_observe(input: super::super::command::StateObserveInput) -> Outcome<()> {
     use cap_std::fs::MetadataExt;
     if !matches!(input.phase.as_str(), "pre" | "post") || input.target != "health-receipt.preserves" {
         return Err(molten::failures::Failure::invalid_harness("unsupported VM state observation phase or target"));
@@ -311,7 +311,6 @@ fn has_same_observed_metadata(left: &cap_std::fs::Metadata, right: &cap_std::fs:
 
 #[cfg(test)]
 mod tests {
-    use std::sync::OnceLock;
 
     use super::*;
 
@@ -320,7 +319,7 @@ mod tests {
     }
 
     fn observe_pinned_test_root_set() -> molten::delegation::noble_admit::PinnedTrustRootSet {
-        static OBSERVE_PINNED_PK: OnceLock<[u8; 32]> = OnceLock::new();
+        static OBSERVE_PINNED_PK: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let pk = OBSERVE_PINNED_PK.get_or_init(|| observe_test_signing_key(0x61).verifying_key().to_bytes());
         let pinned_root =
             molten::delegation::noble_admit::PinnedTrustRoot::from_compiled_anchor("observe-test-root", pk)
@@ -398,7 +397,7 @@ mod tests {
         )
         .expect("write legacy json");
         let obs_out = workspace.join("observation.preserves");
-        let err = run_state_observe(super::super::command::StateObserveInput {
+        let err = run_state_observe(super::super::super::command::StateObserveInput {
             phase: String::from("pre"),
             target_node: String::from("vm-node-1"),
             state_root: state_root.clone(),

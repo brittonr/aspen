@@ -1,13 +1,5 @@
 //! Event-driven [`ServeLoopController`] orchestration, tick outcomes, and telemetry emission.
 
-use std::time::Duration;
-
-use super::DEFAULT_IDLE_BACKOFF;
-use super::ServeLoopMode;
-use super::ShutdownSignal;
-use super::WalRecoveryStatus;
-use crate::observability::TelemetryEvent;
-use crate::observability::TelemetryLevel;
 use crate::observability::TelemetrySink;
 
 /// Outcome of one event-driven serve tick.
@@ -44,16 +36,16 @@ pub enum ServeExitReason {
 #[derive(Eq)]
 #[derive(PartialEq)]
 pub struct ServeLoopConfig {
-    pub mode: ServeLoopMode,
-    pub idle_backoff: Duration,
+    pub mode: super::ServeLoopMode,
+    pub idle_backoff: std::time::Duration,
     pub wal_check_enabled: bool,
 }
 
 impl Default for ServeLoopConfig {
     fn default() -> Self {
         Self {
-            mode: ServeLoopMode::Continuous,
-            idle_backoff: DEFAULT_IDLE_BACKOFF,
+            mode: super::ServeLoopMode::Continuous,
+            idle_backoff: super::DEFAULT_IDLE_BACKOFF,
             wal_check_enabled: true,
         }
     }
@@ -65,25 +57,26 @@ impl Default for ServeLoopConfig {
 #[derive(Eq)]
 #[derive(PartialEq)]
 pub struct ServeLoopSummary {
-    pub mode: ServeLoopMode,
+    pub mode: super::ServeLoopMode,
     pub ticks_executed: u64,
     pub total_processed: u64,
     pub exit_reason: ServeExitReason,
-    pub wal_status: WalRecoveryStatus,
+    pub wal_status: super::WalRecoveryStatus,
 }
 
-/// Event-driven serve loop controller supporting [`ServeLoopMode::Continuous`] and deterministic
-/// [`ServeLoopMode::MaxTicks`], with startup WAL check and structured telemetry emission.
+/// Event-driven serve loop controller supporting [`super::ServeLoopMode::Continuous`] and
+/// deterministic [`super::ServeLoopMode::MaxTicks`], with startup WAL check and structured
+/// telemetry emission.
 pub struct ServeLoopController<'a> {
     config: ServeLoopConfig,
-    shutdown: ShutdownSignal,
+    shutdown: super::ShutdownSignal,
     sink: &'a dyn TelemetrySink,
 }
 
 impl<'a> ServeLoopController<'a> {
     /// Construct a new [`ServeLoopController`].
     #[must_use]
-    pub fn new(config: ServeLoopConfig, shutdown: ShutdownSignal, sink: &'a dyn TelemetrySink) -> Self {
+    pub fn new(config: ServeLoopConfig, shutdown: super::ShutdownSignal, sink: &'a dyn TelemetrySink) -> Self {
         Self { config, shutdown, sink }
     }
 
@@ -95,19 +88,24 @@ impl<'a> ServeLoopController<'a> {
     /// corruption, or if `on_tick` returns an unrecoverable error.
     pub fn run<W, F>(&self, wal_check: W, mut on_tick: F) -> crate::error::Result<ServeLoopSummary>
     where
-        W: FnOnce() -> crate::error::Result<WalRecoveryStatus>,
+        W: FnOnce() -> crate::error::Result<super::WalRecoveryStatus>,
         F: FnMut(u64) -> crate::error::Result<ServeTickOutcome>,
     {
-        if matches!(self.config.mode, ServeLoopMode::MaxTicks(0)) {
+        if matches!(self.config.mode, super::ServeLoopMode::MaxTicks(0)) {
             return Err(crate::error::Failure::invalid_harness("ServeLoopMode::MaxTicks requires a limit >= 1"));
         }
 
         let wal_status = if self.config.wal_check_enabled {
             let status = wal_check()?;
-            if let WalRecoveryStatus::Corrupted { ref detail } = status {
+            if let super::WalRecoveryStatus::Corrupted { ref detail } = status {
                 let emit_note = match self.sink.emit(
-                    &TelemetryEvent::new(0, TelemetryLevel::Error, "serve-loop", "wal_corrupted")
-                        .with_field("detail", detail.clone()),
+                    &crate::observability::TelemetryEvent::new(
+                        0,
+                        crate::observability::TelemetryLevel::Error,
+                        "serve-loop",
+                        "wal_corrupted",
+                    )
+                    .with_field("detail", detail.clone()),
                 ) {
                     Ok(()) => String::new(),
                     Err(emit_err) => format!(" (telemetry emit failed: {emit_err})"),
@@ -118,23 +116,33 @@ impl<'a> ServeLoopController<'a> {
             }
             self.sink
                 .emit(
-                    &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "wal_verified")
-                        .with_field("status", format!("{status:?}")),
+                    &crate::observability::TelemetryEvent::new(
+                        0,
+                        crate::observability::TelemetryLevel::Info,
+                        "serve-loop",
+                        "wal_verified",
+                    )
+                    .with_field("status", format!("{status:?}")),
                 )
                 .map_err(crate::error::Failure::from)?;
             status
         } else {
-            WalRecoveryStatus::Clean { verified_entries: 0 }
+            super::WalRecoveryStatus::Clean { verified_entries: 0 }
         };
 
         let mode_label = match self.config.mode {
-            ServeLoopMode::Continuous => String::from("continuous"),
-            ServeLoopMode::MaxTicks(limit) => format!("max_ticks:{limit}"),
+            super::ServeLoopMode::Continuous => String::from("continuous"),
+            super::ServeLoopMode::MaxTicks(limit) => format!("max_ticks:{limit}"),
         };
         self.sink
             .emit(
-                &TelemetryEvent::new(0, TelemetryLevel::Info, "serve-loop", "serve_started")
-                    .with_field("mode", mode_label),
+                &crate::observability::TelemetryEvent::new(
+                    0,
+                    crate::observability::TelemetryLevel::Info,
+                    "serve-loop",
+                    "serve_started",
+                )
+                .with_field("mode", mode_label),
             )
             .map_err(crate::error::Failure::from)?;
 
@@ -144,7 +152,7 @@ impl<'a> ServeLoopController<'a> {
             if self.shutdown.is_triggered() {
                 break ServeExitReason::ShutdownSignal;
             }
-            if let ServeLoopMode::MaxTicks(limit) = self.config.mode
+            if let super::ServeLoopMode::MaxTicks(limit) = self.config.mode
                 && ticks_executed >= limit
             {
                 break ServeExitReason::MaxTicksReached;
@@ -155,8 +163,13 @@ impl<'a> ServeLoopController<'a> {
                 Ok(outcome) => outcome,
                 Err(error) => {
                     if let Err(emit_err) = self.sink.emit(
-                        &TelemetryEvent::new(next_tick, TelemetryLevel::Error, "serve-loop", "tick_failed")
-                            .with_field("error", error.to_string()),
+                        &crate::observability::TelemetryEvent::new(
+                            next_tick,
+                            crate::observability::TelemetryLevel::Error,
+                            "serve-loop",
+                            "tick_failed",
+                        )
+                        .with_field("error", error.to_string()),
                     ) {
                         return Err(attach_telemetry_error(error, &emit_err));
                     }
@@ -173,7 +186,7 @@ impl<'a> ServeLoopController<'a> {
                     break ServeExitReason::TickStopRequested;
                 }
                 ServeTickOutcome::Idle => {
-                    if let ServeLoopMode::MaxTicks(limit) = self.config.mode
+                    if let super::ServeLoopMode::MaxTicks(limit) = self.config.mode
                         && ticks_executed >= limit
                     {
                         break ServeExitReason::MaxTicksReached;
@@ -187,10 +200,15 @@ impl<'a> ServeLoopController<'a> {
 
         self.sink
             .emit(
-                &TelemetryEvent::new(ticks_executed, TelemetryLevel::Info, "serve-loop", "serve_exited")
-                    .with_field("ticks", ticks_executed.to_string())
-                    .with_field("processed", total_processed.to_string())
-                    .with_field("exit_reason", format!("{exit_reason:?}")),
+                &crate::observability::TelemetryEvent::new(
+                    ticks_executed,
+                    crate::observability::TelemetryLevel::Info,
+                    "serve-loop",
+                    "serve_exited",
+                )
+                .with_field("ticks", ticks_executed.to_string())
+                .with_field("processed", total_processed.to_string())
+                .with_field("exit_reason", format!("{exit_reason:?}")),
             )
             .map_err(crate::error::Failure::from)?;
 
@@ -217,7 +235,7 @@ impl<'a> ServeLoopController<'a> {
         mut on_tick: F,
     ) -> crate::error::Result<ServeLoopSummary>
     where
-        W: FnOnce() -> crate::error::Result<WalRecoveryStatus>,
+        W: FnOnce() -> crate::error::Result<super::WalRecoveryStatus>,
         C: FnMut(u64) -> u64,
         P: FnMut(u64) -> crate::error::Result<molten_core::compute_capacity::Offer>,
         F: FnMut(u64) -> crate::error::Result<ServeTickOutcome>,

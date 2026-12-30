@@ -1,15 +1,12 @@
-mod commands;
+pub(super) mod commands;
 mod observe;
 mod shards;
 
-use self::commands::FilePath;
-use self::commands::Outcome;
-pub(super) use self::commands::run;
+type FilePath = std::path::PathBuf;
+type Outcome<T> = molten::failures::Result<T>;
+
 use self::observe::*;
 use self::shards::*;
-use super::NixosVmCommand;
-use super::command;
-use super::io;
 
 #[cfg(test)]
 mod tests;

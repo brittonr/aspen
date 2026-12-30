@@ -1,9 +1,7 @@
-use super::super::super::super::command::ops;
-use super::super::super::Outcome;
-use super::super::Emission;
-
-pub(in super::super) fn release_candidate_gate(args: ops::ReleaseCandidateGateArgs) -> Outcome<Emission> {
-    let ops::ReleaseCandidateGateArgs {
+pub(in super::super) fn release_candidate_gate(
+    args: super::super::super::super::command::ops::ReleaseCandidateGateArgs,
+) -> super::super::super::Outcome<super::super::Emission> {
+    let super::super::super::super::command::ops::ReleaseCandidateGateArgs {
         decision,
         candidate,
         source_ref,
@@ -42,7 +40,7 @@ pub(in super::super) fn release_candidate_gate(args: ops::ReleaseCandidateGateAr
     let promotion_evidence = borrow_candidate_evidence_bindings(&promotion_bindings);
     let export_verify_evidence = borrow_candidate_evidence_bindings(&export_verify_bindings);
     let pilot_decision_evidence = borrow_candidate_evidence_bindings(&pilot_decision_bindings);
-    Ok(Emission {
+    Ok(super::super::Emission {
         value: molten::launch::release_candidate_gate_value(&molten::launch::ReleaseCandidateGateInput {
             decision: &decision,
             candidate: &candidate,
@@ -76,7 +74,7 @@ struct OwnedCandidateEvidenceBinding {
 fn parse_candidate_evidence_bindings(
     label: &'static str,
     values: Vec<String>,
-) -> Outcome<Vec<OwnedCandidateEvidenceBinding>> {
+) -> super::super::super::Outcome<Vec<OwnedCandidateEvidenceBinding>> {
     const BINDING_SEPARATOR: char = '@';
     values
         .into_iter()

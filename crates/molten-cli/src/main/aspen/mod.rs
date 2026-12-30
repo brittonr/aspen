@@ -6,80 +6,83 @@ mod command;
 use clap::CommandFactory as _;
 
 pub use self::command::ASPEN_TOP_LEVEL_NOUNS;
-use self::command::AspenCli;
-use self::command::AspenClusterCommand;
-use self::command::AspenDataspaceCommand;
-use self::command::AspenNodeCommand;
-use self::command::AspenPolicyCommand;
-use self::command::AspenTop;
-use self::command::AspenVerifyCommand;
 
 /// Return the compiled Clap [`clap::Command`] tree for the primary `aspen` binary.
 #[must_use]
 pub(crate) fn command() -> clap::Command {
-    AspenCli::command()
+    self::command::AspenCli::command()
 }
 
 /// Parse CLI arguments from the process environment and dispatch the `aspen` command.
 pub(crate) fn run() -> molten::failures::Result<()> {
-    let cli = <AspenCli as clap::Parser>::parse();
+    let cli = <self::command::AspenCli as clap::Parser>::parse();
     dispatch(cli.command)
 }
 
-fn dispatch(command: Option<AspenTop>) -> molten::failures::Result<()> {
+fn dispatch(command: Option<self::command::AspenTop>) -> molten::failures::Result<()> {
     match command {
         None => {
             println!("{}", molten::greeting());
             Ok(())
         }
-        Some(AspenTop::Dev { command }) => crate::cli_dev::run(command),
-        Some(AspenTop::Node { command }) => dispatch_node(command),
-        Some(AspenTop::Cluster { command }) => dispatch_cluster(command),
-        Some(AspenTop::Actor { command }) => molten::addressable_actor::command::run(command),
-        Some(AspenTop::Dataspace { command }) => dispatch_dataspace(command),
-        Some(AspenTop::World { command }) => crate::cli_world_operator::run_world_command(command),
-        Some(AspenTop::Blob { command }) => crate::cli_chunk::run(command),
-        Some(AspenTop::Trace { command }) => crate::cli_trace::run(command),
-        Some(AspenTop::Verify { command }) => dispatch_verify(command),
-        Some(AspenTop::Policy { command }) => dispatch_policy(command),
+        Some(self::command::AspenTop::Dev { command }) => crate::cli_dev::run(command),
+        Some(self::command::AspenTop::Node { command }) => dispatch_node(command),
+        Some(self::command::AspenTop::Cluster { command }) => dispatch_cluster(command),
+        Some(self::command::AspenTop::Actor { command }) => molten::addressable_actor::command::run(command),
+        Some(self::command::AspenTop::Dataspace { command }) => dispatch_dataspace(command),
+        Some(self::command::AspenTop::World { command }) => crate::cli_world_operator::run_world_command(command),
+        Some(self::command::AspenTop::Blob { command }) => crate::cli_chunk::run(command),
+        Some(self::command::AspenTop::Trace { command }) => crate::cli_trace::run(command),
+        Some(self::command::AspenTop::Verify { command }) => dispatch_verify(command),
+        Some(self::command::AspenTop::Policy { command }) => dispatch_policy(command),
     }
 }
 
-fn dispatch_node(command: AspenNodeCommand) -> molten::failures::Result<()> {
+fn dispatch_node(command: self::command::AspenNodeCommand) -> molten::failures::Result<()> {
     match command {
-        AspenNodeCommand::Init(input) => crate::cli_node::run(crate::cli_node::Command::Init(*input)),
-        AspenNodeCommand::Run(input) => crate::cli_node::run(crate::cli_node::Command::Run(input)),
-        AspenNodeCommand::Serve(input) => crate::cli_node::run(crate::cli_node::Command::Serve(*input)),
-        AspenNodeCommand::Status(args) => crate::cli_status::run(args),
-        AspenNodeCommand::Top(args) => crate::cli_top::run(args),
-        AspenNodeCommand::ControlHistory(input) => {
+        self::command::AspenNodeCommand::Init(input) => crate::cli_node::run(crate::cli_node::Command::Init(*input)),
+        self::command::AspenNodeCommand::Run(input) => crate::cli_node::run(crate::cli_node::Command::Run(input)),
+        self::command::AspenNodeCommand::Serve(input) => crate::cli_node::run(crate::cli_node::Command::Serve(*input)),
+        self::command::AspenNodeCommand::Status(args) => crate::cli_status::run(args),
+        self::command::AspenNodeCommand::Top(args) => crate::cli_top::run(args),
+        self::command::AspenNodeCommand::ControlHistory(input) => {
             crate::cli_node::run(crate::cli_node::Command::ControlHistory(input))
         }
-        AspenNodeCommand::Stop(input) => crate::cli_node::run(crate::cli_node::Command::Stop(input)),
-        AspenNodeCommand::Show(input) => crate::cli_node::run(crate::cli_node::Command::Show(input)),
-        AspenNodeCommand::SealMantleTrust(input) => {
+        self::command::AspenNodeCommand::Stop(input) => crate::cli_node::run(crate::cli_node::Command::Stop(input)),
+        self::command::AspenNodeCommand::Show(input) => crate::cli_node::run(crate::cli_node::Command::Show(input)),
+        self::command::AspenNodeCommand::SealMantleTrust(input) => {
             crate::cli_node::run(crate::cli_node::Command::SealMantleTrust(input))
         }
     }
 }
 
-fn dispatch_cluster(command: AspenClusterCommand) -> molten::failures::Result<()> {
+fn dispatch_cluster(command: self::command::AspenClusterCommand) -> molten::failures::Result<()> {
     match command {
-        AspenClusterCommand::Init(input) => crate::cli_cluster::run(crate::cli_cluster::Command::Init(input)),
-        AspenClusterCommand::IssueJoinToken(input) => {
-            crate::cli_cluster::run(crate::cli_cluster::Command::IssueJoinToken(input))
+        self::command::AspenClusterCommand::Init(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::Init(input))
         }
-        AspenClusterCommand::Join(input) => crate::cli_cluster::run(crate::cli_cluster::Command::Join(input)),
-        AspenClusterCommand::Start(input) => crate::cli_cluster::run(crate::cli_cluster::Command::Start(input)),
-        AspenClusterCommand::Status(input) => crate::cli_cluster::run(crate::cli_cluster::Command::Status(input)),
-        AspenClusterCommand::Stop(input) => crate::cli_cluster::run(crate::cli_cluster::Command::Stop(input)),
+        self::command::AspenClusterCommand::IssueJoinToken(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::IssueJoinToken(input))
+        }
+        self::command::AspenClusterCommand::Join(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::Join(input))
+        }
+        self::command::AspenClusterCommand::Start(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::Start(input))
+        }
+        self::command::AspenClusterCommand::Status(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::Status(input))
+        }
+        self::command::AspenClusterCommand::Stop(input) => {
+            crate::cli_cluster::ops::run(crate::cli_cluster::ops::args::Command::Stop(input))
+        }
     }
 }
 
-fn dispatch_dataspace(command: AspenDataspaceCommand) -> molten::failures::Result<()> {
+fn dispatch_dataspace(command: self::command::AspenDataspaceCommand) -> molten::failures::Result<()> {
     match command {
-        AspenDataspaceCommand::Cell { command } => crate::cli_storage::run(command),
-        AspenDataspaceCommand::VerifyDetached {
+        self::command::AspenDataspaceCommand::Cell { command } => crate::cli_storage::run(command),
+        self::command::AspenDataspaceCommand::VerifyDetached {
             receiver_root,
             trusted_context_ref,
         } => crate::cli_federation::run(crate::cli_federation::Command::VerifyDetached {
@@ -89,13 +92,15 @@ fn dispatch_dataspace(command: AspenDataspaceCommand) -> molten::failures::Resul
     }
 }
 
-fn dispatch_verify(command: AspenVerifyCommand) -> molten::failures::Result<()> {
+fn dispatch_verify(command: self::command::AspenVerifyCommand) -> molten::failures::Result<()> {
     match command {
-        AspenVerifyCommand::Net(args) => crate::cli_verify::run(crate::cli_verify::VerifyCommand::Net(args)),
-        AspenVerifyCommand::Attestation(args) => {
+        self::command::AspenVerifyCommand::Net(args) => {
+            crate::cli_verify::run(crate::cli_verify::VerifyCommand::Net(args))
+        }
+        self::command::AspenVerifyCommand::Attestation(args) => {
             crate::cli_source_binding::run(crate::cli_source_binding::Command::VerifyAttestation(args))
         }
-        AspenVerifyCommand::EvidenceBundle {
+        self::command::AspenVerifyCommand::EvidenceBundle {
             bundle,
             environment_declaration,
             root,
@@ -104,7 +109,7 @@ fn dispatch_verify(command: AspenVerifyCommand) -> molten::failures::Result<()> 
             environment_declaration,
             root,
         }),
-        AspenVerifyCommand::PolicyEvidence {
+        self::command::AspenVerifyCommand::PolicyEvidence {
             policy,
             environment_declaration,
             bundles,
@@ -115,7 +120,7 @@ fn dispatch_verify(command: AspenVerifyCommand) -> molten::failures::Result<()> 
             bundles,
             root,
         }),
-        AspenVerifyCommand::ProductionPolicy {
+        self::command::AspenVerifyCommand::ProductionPolicy {
             environment,
             policy,
             environment_declaration,
@@ -129,9 +134,9 @@ fn dispatch_verify(command: AspenVerifyCommand) -> molten::failures::Result<()> 
     }
 }
 
-fn dispatch_policy(command: AspenPolicyCommand) -> molten::failures::Result<()> {
+fn dispatch_policy(command: self::command::AspenPolicyCommand) -> molten::failures::Result<()> {
     match command {
-        AspenPolicyCommand::ExportProduction {
+        self::command::AspenPolicyCommand::ExportProduction {
             registration,
             environment,
             out,
@@ -140,7 +145,7 @@ fn dispatch_policy(command: AspenPolicyCommand) -> molten::failures::Result<()> 
             environment,
             out,
         }),
-        AspenPolicyCommand::VerifyProduction {
+        self::command::AspenPolicyCommand::VerifyProduction {
             environment,
             policy,
             environment_declaration,
@@ -151,7 +156,7 @@ fn dispatch_policy(command: AspenPolicyCommand) -> molten::failures::Result<()> 
             environment_declaration,
             source_binding_ref,
         }),
-        AspenPolicyCommand::VerifyEvidence {
+        self::command::AspenPolicyCommand::VerifyEvidence {
             policy,
             environment_declaration,
             bundles,
@@ -162,7 +167,7 @@ fn dispatch_policy(command: AspenPolicyCommand) -> molten::failures::Result<()> 
             bundles,
             root,
         }),
-        AspenPolicyCommand::Vault { command } => crate::cli_vault::run_vault_command(command),
-        AspenPolicyCommand::Contract { command } => crate::cli_contract::run(command),
+        self::command::AspenPolicyCommand::Vault { command } => crate::cli_vault::ops::run_vault_command(command),
+        self::command::AspenPolicyCommand::Contract { command } => crate::cli_contract::run(command),
     }
 }

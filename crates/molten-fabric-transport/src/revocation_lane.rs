@@ -11,22 +11,6 @@
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 // r[impl molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 
-use molten_node_host::continuity_dataspace::ContinuityDataspaceReplica;
-use molten_node_host::observability::ObserveGrantFence;
-use molten_node_host::observability::ObservePriorityRevocationLane;
-use molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS;
-use molten_node_host::observability::PriorityRevocationDirective;
-use molten_node_host::observability::PriorityRevocationLaneError;
-use molten_transport_fabric::revocation::PriorityRevocationCodecError;
-use molten_transport_fabric::revocation::PriorityRevocationEnforcementReceipt;
-use molten_transport_fabric::revocation::build_priority_revocation_receipt;
-use molten_transport_fabric::revocation::decode_priority_revocation_directive;
-use molten_transport_fabric::revocation::encode_priority_revocation_directive;
-
-use crate::mesh_shell::FrameError;
-use crate::mesh_shell::IrohPeerMesh;
-use crate::mesh_shell::PeerAdmission;
-
 const PRIORITY_LANE_CHANNEL_CAPACITY: usize = 256;
 
 /// Monotonic millisecond clock port injected into priority revocation publishing and enforcement
@@ -47,9 +31,9 @@ pub struct BroadcastPriorityRevocationFrame {
 /// Typed fail-closed errors returned by [`MeshPriorityRevocationCoordinator`].
 #[derive(Debug)]
 pub enum RevocationLaneError {
-    Codec(PriorityRevocationCodecError),
-    HostLane(PriorityRevocationLaneError),
-    Transport(FrameError),
+    Codec(molten_transport_fabric::revocation::PriorityRevocationCodecError),
+    HostLane(molten_node_host::observability::PriorityRevocationLaneError),
+    Transport(crate::mesh_shell::FrameError),
     ChannelClosed,
     ChannelLagged { skipped: u64 },
     SloExceeded { observed_ms: u64, limit_ms: u64 },
@@ -111,11 +95,12 @@ impl ObservePriorityRevocationPublisher {
     // r[impl molten.authority.midstream_observe_revocation]
     pub fn publish_revocation(
         &self,
-        directive: &PriorityRevocationDirective,
+        directive: &molten_node_host::observability::PriorityRevocationDirective,
         clock: &dyn RevocationClockPort,
     ) -> Result<String, RevocationLaneError> {
         let (wire_bytes, event_ref) =
-            encode_priority_revocation_directive(directive).map_err(RevocationLaneError::Codec)?;
+            molten_transport_fabric::revocation::encode_priority_revocation_directive(directive)
+                .map_err(RevocationLaneError::Codec)?;
         let frame = BroadcastPriorityRevocationFrame {
             wire_bytes,
             event_ref: event_ref.clone(),
@@ -132,21 +117,24 @@ impl ObservePriorityRevocationPublisher {
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 #[derive(Debug)]
 pub struct MeshPriorityRevocationEnforcer {
-    host_lane: ObservePriorityRevocationLane,
+    host_lane: molten_node_host::observability::ObservePriorityRevocationLane,
     rx: tokio::sync::broadcast::Receiver<BroadcastPriorityRevocationFrame>,
 }
 
 impl MeshPriorityRevocationEnforcer {
     #[must_use]
-    pub fn attach(fence: ObserveGrantFence, publisher: &ObservePriorityRevocationPublisher) -> Self {
+    pub fn attach(
+        fence: molten_node_host::observability::ObserveGrantFence,
+        publisher: &ObservePriorityRevocationPublisher,
+    ) -> Self {
         Self {
-            host_lane: ObservePriorityRevocationLane::new(fence),
+            host_lane: molten_node_host::observability::ObservePriorityRevocationLane::new(fence),
             rx: publisher.subscribe(),
         }
     }
 
     #[must_use]
-    pub const fn host_lane(&self) -> &ObservePriorityRevocationLane {
+    pub const fn host_lane(&self) -> &molten_node_host::observability::ObservePriorityRevocationLane {
         &self.host_lane
     }
 
@@ -161,8 +149,8 @@ impl MeshPriorityRevocationEnforcer {
     pub fn admit_capability_and_peer(
         &self,
         capability_id: &str,
-        mesh: &IrohPeerMesh,
-        peer: PeerAdmission,
+        mesh: &crate::mesh_shell::IrohPeerMesh,
+        peer: crate::mesh_shell::PeerAdmission,
     ) -> Result<(), RevocationLaneError> {
         self.host_lane.check_capability_not_revoked(capability_id).map_err(RevocationLaneError::HostLane)?;
         mesh.admit_peer(peer).map_err(RevocationLaneError::Transport)
@@ -174,7 +162,7 @@ impl MeshPriorityRevocationEnforcer {
 pub struct EnforcementTarget<'a> {
     pub target_endpoint: iroh::EndpointId,
     pub authenticated_sender: &'a str,
-    pub replica: Option<&'a mut ContinuityDataspaceReplica>,
+    pub replica: Option<&'a mut molten_node_host::continuity_dataspace::ContinuityDataspaceReplica>,
     pub now_tick: u64,
 }
 
@@ -192,10 +180,10 @@ impl MeshPriorityRevocationEnforcer {
     // r[impl molten.authority.ephemeral_hardware_attested_leases]
     pub async fn recv_and_enforce_next(
         &mut self,
-        mesh: &IrohPeerMesh,
+        mesh: &crate::mesh_shell::IrohPeerMesh,
         target: EnforcementTarget<'_>,
         clock: &dyn RevocationClockPort,
-    ) -> Result<PriorityRevocationEnforcementReceipt, RevocationLaneError> {
+    ) -> Result<molten_transport_fabric::revocation::PriorityRevocationEnforcementReceipt, RevocationLaneError> {
         let EnforcementTarget {
             target_endpoint,
             authenticated_sender,
@@ -213,7 +201,8 @@ impl MeshPriorityRevocationEnforcer {
         };
 
         let (directive, decoded_event_ref) =
-            decode_priority_revocation_directive(&frame.wire_bytes).map_err(RevocationLaneError::Codec)?;
+            molten_transport_fabric::revocation::decode_priority_revocation_directive(&frame.wire_bytes)
+                .map_err(RevocationLaneError::Codec)?;
 
         // 1. Validate directive & authorize revocation against Continuity dataspace BEFORE fencing
         //    transport peers so unauthorized/spoofed revocations never DoS healthy connections.
@@ -239,17 +228,17 @@ impl MeshPriorityRevocationEnforcer {
         };
 
         let final_elapsed_ms = clock.now_ms().saturating_sub(frame.published_at_ms);
-        if final_elapsed_ms >= PRIORITY_REVOCATION_SLO_MS {
+        if final_elapsed_ms >= molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS {
             return Err(RevocationLaneError::SloExceeded {
                 observed_ms: final_elapsed_ms,
-                limit_ms: PRIORITY_REVOCATION_SLO_MS,
+                limit_ms: molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS,
             });
         }
 
         let retracted_refs =
             outcome.dataspace_retraction.map(|r| r.receipt.retracted_assertion_refs).unwrap_or_default();
 
-        Ok(build_priority_revocation_receipt(
+        Ok(molten_transport_fabric::revocation::build_priority_revocation_receipt(
             &decoded_event_ref,
             &directive,
             halted_streams,

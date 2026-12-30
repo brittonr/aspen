@@ -2,12 +2,6 @@
 //! `contracts/molten-cli-contract.v1.json`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-use std::collections::BTreeMap;
-
-use clap::ArgAction;
-
-use super::surfaces::build_surface_contracts;
-
 /// Top-level schema identifier for the locked `molten-cli` contract manifest.
 pub const MOLTEN_CLI_CONTRACT_SCHEMA: &str = "molten.cli-contract.v1";
 
@@ -50,9 +44,9 @@ pub struct MoltenCliContract {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContractPayload {
-    pub exit_codes: BTreeMap<String, ExitCodeSpec>,
-    pub binaries: BTreeMap<String, BinaryContract>,
-    pub surfaces: BTreeMap<String, SurfaceContract>,
+    pub exit_codes: std::collections::BTreeMap<String, ExitCodeSpec>,
+    pub binaries: std::collections::BTreeMap<String, BinaryContract>,
+    pub surfaces: std::collections::BTreeMap<String, SurfaceContract>,
 }
 
 /// Documented process exit code semantics.
@@ -70,7 +64,7 @@ pub struct ExitCodeSpec {
 pub struct BinaryContract {
     pub binary: String,
     pub top_level_count: usize,
-    pub subcommands: BTreeMap<String, CommandSpec>,
+    pub subcommands: std::collections::BTreeMap<String, CommandSpec>,
 }
 
 /// Introspected Clap command node (recursive).
@@ -78,8 +72,8 @@ pub struct BinaryContract {
 #[serde(deny_unknown_fields)]
 pub struct CommandSpec {
     pub name: String,
-    pub args: BTreeMap<String, ArgSpec>,
-    pub subcommands: BTreeMap<String, CommandSpec>,
+    pub args: std::collections::BTreeMap<String, ArgSpec>,
+    pub subcommands: std::collections::BTreeMap<String, CommandSpec>,
 }
 
 fn empty_string_vec() -> Vec<String> {
@@ -114,7 +108,7 @@ pub struct SurfaceContract {
     pub subcommands: Vec<String>,
     pub envelope_encoding: String,
     pub non_claims: Vec<String>,
-    pub envelope_schemas: BTreeMap<String, EnvelopeSchemaSpec>,
+    pub envelope_schemas: std::collections::BTreeMap<String, EnvelopeSchemaSpec>,
 }
 
 /// Schema contract for one JSON/Preserves operational envelope derived from real runtime types.
@@ -147,7 +141,7 @@ pub fn derive_serialized_object_keys<T: serde::Serialize>(sample: &T) -> molten:
 /// Build the complete deterministic contract from the live compiled Clap parsers and real
 /// serialized Rust / Preserves schema samples.
 pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
-    let mut binaries = BTreeMap::new();
+    let mut binaries = std::collections::BTreeMap::new();
     binaries.insert(String::from("aspen"), introspect_binary("aspen", &crate::aspen_command(), &[])?);
     binaries.insert(
         String::from("molten"),
@@ -157,7 +151,7 @@ pub(crate) fn build_contract() -> molten::failures::Result<MoltenCliContract> {
     let payload = ContractPayload {
         exit_codes: build_exit_codes(),
         binaries,
-        surfaces: build_surface_contracts()?,
+        surfaces: super::surfaces::build_surface_contracts()?,
     };
     let contract_blake3 = compute_payload_digest(&payload)?;
 
@@ -196,8 +190,8 @@ pub(crate) fn compute_payload_digest(payload: &ContractPayload) -> molten::failu
     Ok(hasher.finalize().to_hex().to_string())
 }
 
-fn build_exit_codes() -> BTreeMap<String, ExitCodeSpec> {
-    let mut map = BTreeMap::new();
+fn build_exit_codes() -> std::collections::BTreeMap<String, ExitCodeSpec> {
+    let mut map = std::collections::BTreeMap::new();
     map.insert(String::from("0"), ExitCodeSpec {
         code: 0,
         name: String::from("success"),
@@ -226,7 +220,7 @@ fn introspect_binary(
     command: &clap::Command,
     excluded_top: &[&str],
 ) -> molten::failures::Result<BinaryContract> {
-    let mut subcommands = BTreeMap::new();
+    let mut subcommands = std::collections::BTreeMap::new();
     for sub in command.get_subcommands() {
         let name = sub.get_name();
         if name == "help" || sub.is_hide_set() || excluded_top.contains(&name) {
@@ -256,13 +250,15 @@ enum IntrospectFrame<'a> {
     },
     Finish {
         name: String,
-        args: BTreeMap<String, ArgSpec>,
+        args: std::collections::BTreeMap<String, ArgSpec>,
         child_count: usize,
     },
 }
 
-fn introspect_command_args(command: &clap::Command) -> molten::failures::Result<BTreeMap<String, ArgSpec>> {
-    let mut args = BTreeMap::new();
+fn introspect_command_args(
+    command: &clap::Command,
+) -> molten::failures::Result<std::collections::BTreeMap<String, ArgSpec>> {
+    let mut args = std::collections::BTreeMap::new();
     for arg in command.get_arguments() {
         let id = arg.get_id().as_str();
         if id == "help" || id == "version" || arg.is_hide_set() {
@@ -366,10 +362,10 @@ impl<'a> CommandIntrospector<'a> {
     fn finish(
         &mut self,
         name: String,
-        args: BTreeMap<String, ArgSpec>,
+        args: std::collections::BTreeMap<String, ArgSpec>,
         child_count: usize,
     ) -> molten::failures::Result<()> {
-        let mut subcommands = BTreeMap::new();
+        let mut subcommands = std::collections::BTreeMap::new();
         for _ in 0..child_count {
             if subcommands.len() >= MAX_CONTRACT_SUBCOMMANDS {
                 return Err(molten::failures::Failure::invalid_harness(format!(
@@ -419,15 +415,15 @@ fn introspect_command(command: &clap::Command) -> molten::failures::Result<Comma
     })
 }
 
-fn arg_action_name(action: &ArgAction) -> molten::failures::Result<&'static str> {
+fn arg_action_name(action: &clap::ArgAction) -> molten::failures::Result<&'static str> {
     match action {
-        ArgAction::Set => Ok("set"),
-        ArgAction::Append => Ok("append"),
-        ArgAction::SetTrue => Ok("set_true"),
-        ArgAction::SetFalse => Ok("set_false"),
-        ArgAction::Count => Ok("count"),
-        ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong => Ok("help"),
-        ArgAction::Version => Ok("version"),
+        clap::ArgAction::Set => Ok("set"),
+        clap::ArgAction::Append => Ok("append"),
+        clap::ArgAction::SetTrue => Ok("set_true"),
+        clap::ArgAction::SetFalse => Ok("set_false"),
+        clap::ArgAction::Count => Ok("count"),
+        clap::ArgAction::Help | clap::ArgAction::HelpShort | clap::ArgAction::HelpLong => Ok("help"),
+        clap::ArgAction::Version => Ok("version"),
         unsupported => Err(molten::failures::Failure::invalid_harness(format!(
             "unsupported clap ArgAction variant in locked CLI contract: {unsupported:?}"
         ))),

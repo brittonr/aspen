@@ -9,60 +9,10 @@
 // r[verify molten.authority.ephemeral_hardware_attested_leases]
 // r[verify molten.fabric_transport.hybrid_pq_mesh_key_exchange]
 
-use molten_core::fabric::CONTINUITY_ASSERTION_SCHEMA_REF;
-use molten_core::fabric_transport::BundleArtifactKind;
-use molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN;
-use molten_core::fabric_transport::HYBRID_PQ_SUITE_ID;
-use molten_core::fabric_transport::HybridPqIssue;
 use molten_core::fabric_transport::HybridPqSignatureVerifierPort;
-use molten_core::fabric_transport::HybridPqSignatureVerifyInput;
-use molten_core::fabric_transport::HybridPqTranscriptInput;
-use molten_core::fabric_transport::NO_STD_LEAN_KERNEL_VERSION;
-use molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA;
-use molten_core::fabric_transport::NPKG_V3_PROOF_MAGIC;
-use molten_core::fabric_transport::NpkgV3BundleDescriptor;
-use molten_core::fabric_transport::TargetArchSlice;
-use molten_core::fabric_transport::VerifiedNpkgV3Bundle;
-use molten_core::fabric_transport::compute_hybrid_pq_transcript_ref;
-use molten_core::fabric_transport::compute_npkg_v3_blake3_ref;
-use molten_core::fabric_transport::verify_hybrid_pq_signatures;
-use molten_fabric_transport::BidiStreamLimit;
-use molten_fabric_transport::EndpointCapability;
-use molten_fabric_transport::IROH_SECRET_KEY_BYTES;
-use molten_fabric_transport::InflightFrameLimit;
-use molten_fabric_transport::MeshDurationMs;
-use molten_fabric_transport::MeshFrameBytes;
-use molten_fabric_transport::MeshFrameSequence;
-use molten_fabric_transport::MeshGeneration;
-use molten_fabric_transport::MeshPoolBounds;
-use molten_fabric_transport::MeshTickMs;
-use molten_fabric_transport::PeerIdentityRefs;
-use molten_fabric_transport::PeerPoolCapacity;
-use molten_fabric_transport::StreamBudget;
-use molten_fabric_transport::UniStreamLimit;
-use molten_fabric_transport::mesh_shell::FaultMode;
-use molten_fabric_transport::mesh_shell::IrohPeerMesh;
-use molten_fabric_transport::mesh_shell::PeerAdmission;
-use molten_fabric_transport::mesh_shell::PeerPoolConfig;
-use molten_fabric_transport::mesh_shell::ProfileMode;
-use molten_fabric_transport::revocation_lane::MeshPriorityRevocationEnforcer;
-use molten_fabric_transport::revocation_lane::ObservePriorityRevocationPublisher;
 use molten_fabric_transport::revocation_lane::RevocationClockPort;
-use molten_fabric_transport::revocation_lane::RevocationLaneError;
-use molten_node_host::continuity_dataspace::ContinuityAssertionEnvelope;
-use molten_node_host::continuity_dataspace::ContinuityDataspaceReplica;
-use molten_node_host::continuity_dataspace::ContinuityNamespaceDescriptor;
-use molten_node_host::continuity_dataspace::ContinuityPeerGrant;
-use molten_node_host::observability::ObserveGrantFence;
-use molten_node_host::observability::PriorityRevocationDirective;
-use molten_node_host::observability::PriorityRevocationLaneError;
-use molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate;
 use molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqCryptoPort;
-use molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqWireExchange;
 use molten_transport_fabric::hybrid_pq_mesh::MeshNld1VerifierPort;
-use molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope;
-use molten_transport_fabric::hybrid_pq_mesh::MeshVerifiedPqSecrets;
-use molten_transport_fabric::hybrid_pq_mesh::RedactedMeshKey32;
 
 const AUTHORITY_NODE: &str = "aspen-authority";
 const NS_PERSONAL: &str = "continuity.personal.britton";
@@ -90,13 +40,16 @@ fn blake3_tag(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn make_capability(seed: u8, tag: &str) -> Result<EndpointCapability, String> {
-    EndpointCapability::from_secret_bytes([seed; IROH_SECRET_KEY_BYTES], blake3_tag(tag))
-        .map_err(|e| format!("endpoint capability: {e}"))
+fn make_capability(seed: u8, tag: &str) -> Result<molten_fabric_transport::EndpointCapability, String> {
+    molten_fabric_transport::EndpointCapability::from_secret_bytes(
+        [seed; molten_fabric_transport::IROH_SECRET_KEY_BYTES],
+        blake3_tag(tag),
+    )
+    .map_err(|e| format!("endpoint capability: {e}"))
 }
 
-fn make_authority(tag: &str) -> PeerIdentityRefs {
-    PeerIdentityRefs {
+fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentityRefs {
+    molten_fabric_transport::PeerIdentityRefs {
         transport_identity_ref: blake3_tag(&format!("transport-{tag}")),
         membership_ref: Some(blake3_tag(&format!("member-{tag}"))),
         application_principal_ref: Some(blake3_tag(&format!("principal-{tag}"))),
@@ -106,23 +59,30 @@ fn make_authority(tag: &str) -> PeerIdentityRefs {
     }
 }
 
-fn direct_lan_config() -> Result<PeerPoolConfig, String> {
-    Ok(PeerPoolConfig {
-        bounds: MeshPoolBounds {
-            capacity: PeerPoolCapacity::new(8).map_err(|e| format!("cap: {e:?}"))?,
-            stream_budget: StreamBudget {
-                max_bidi_streams: BidiStreamLimit::new(32).map_err(|e| format!("bidi: {e:?}"))?,
-                max_uni_streams: UniStreamLimit::new(8).map_err(|e| format!("uni: {e:?}"))?,
-                max_inflight_frames: InflightFrameLimit::new(64).map_err(|e| format!("inflight: {e:?}"))?,
+fn direct_lan_config() -> Result<molten_fabric_transport::mesh_shell::PeerPoolConfig, String> {
+    Ok(molten_fabric_transport::mesh_shell::PeerPoolConfig {
+        bounds: molten_fabric_transport::MeshPoolBounds {
+            capacity: molten_fabric_transport::PeerPoolCapacity::new(8).map_err(|e| format!("cap: {e:?}"))?,
+            stream_budget: molten_fabric_transport::StreamBudget {
+                max_bidi_streams: molten_fabric_transport::BidiStreamLimit::new(32)
+                    .map_err(|e| format!("bidi: {e:?}"))?,
+                max_uni_streams: molten_fabric_transport::UniStreamLimit::new(8).map_err(|e| format!("uni: {e:?}"))?,
+                max_inflight_frames: molten_fabric_transport::InflightFrameLimit::new(64)
+                    .map_err(|e| format!("inflight: {e:?}"))?,
             },
-            max_frame_bytes: MeshFrameBytes::new(65_536).map_err(|e| format!("max frame: {e:?}"))?,
-            idle_timeout_ms: MeshDurationMs::new(15_000).map_err(|e| format!("idle: {e:?}"))?,
-            total_timeout_ms: MeshDurationMs::new(30_000).map_err(|e| format!("total: {e:?}"))?,
+            max_frame_bytes: molten_fabric_transport::MeshFrameBytes::new(65_536)
+                .map_err(|e| format!("max frame: {e:?}"))?,
+            idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000)
+                .map_err(|e| format!("idle: {e:?}"))?,
+            total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000)
+                .map_err(|e| format!("total: {e:?}"))?,
         },
-        initial_generation: MeshGeneration::new(1).map_err(|e| format!("gen 1: {e:?}"))?,
-        profile_mode: ProfileMode::DirectLanStrict,
-        max_ingress_connections: PeerPoolCapacity::new(8).map_err(|e| format!("ingress cap: {e:?}"))?,
-        max_ingress_inflight_ops: InflightFrameLimit::new(32).map_err(|e| format!("inflight ops: {e:?}"))?,
+        initial_generation: molten_fabric_transport::MeshGeneration::new(1).map_err(|e| format!("gen 1: {e:?}"))?,
+        profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::DirectLanStrict,
+        max_ingress_connections: molten_fabric_transport::PeerPoolCapacity::new(8)
+            .map_err(|e| format!("ingress cap: {e:?}"))?,
+        max_ingress_inflight_ops: molten_fabric_transport::InflightFrameLimit::new(32)
+            .map_err(|e| format!("inflight ops: {e:?}"))?,
         max_per_peer_inflight_ops: 8,
         connect_timeout: std::time::Duration::from_secs(4),
         io_timeout: std::time::Duration::from_millis(800),
@@ -138,7 +98,7 @@ fn packed_continuity_assertion(label: &'static str, payload: &str) -> Result<Vec
 // r[verify molten.authority.ephemeral_hardware_attested_leases]
 #[tokio::test]
 async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under_100ms_and_denies_reconnect() {
-    let server = IrohPeerMesh::bind(
+    let server = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(0x21, "srv").expect("srv cap"),
         direct_lan_config().expect("srv cfg"),
@@ -146,7 +106,7 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
     )
     .await
     .expect("bind server mesh");
-    let client = IrohPeerMesh::bind(
+    let client = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(0x22, "cli").expect("cli cap"),
         direct_lan_config().expect("cli cfg"),
@@ -158,51 +118,72 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
         origin: std::time::Instant::now(),
     };
 
-    let publisher = ObservePriorityRevocationPublisher::new();
-    let fence = ObserveGrantFence::new(1);
-    let mut enforcer = MeshPriorityRevocationEnforcer::attach(fence.clone(), &publisher);
+    let publisher = molten_fabric_transport::revocation_lane::ObservePriorityRevocationPublisher::new();
+    let fence = molten_node_host::observability::ObserveGrantFence::new(1);
+    let mut enforcer =
+        molten_fabric_transport::revocation_lane::MeshPriorityRevocationEnforcer::attach(fence.clone(), &publisher);
 
     let cap_id = "cap-biometric-drop-lease-1";
     enforcer
-        .admit_capability_and_peer(cap_id, &server, PeerAdmission {
+        .admit_capability_and_peer(cap_id, &server, molten_fabric_transport::mesh_shell::PeerAdmission {
             endpoint_id: client.local_endpoint_id(),
             authority: make_authority("cli"),
         })
         .expect("initial peer admission succeeds");
     client
-        .admit_peer(PeerAdmission {
+        .admit_peer(molten_fabric_transport::mesh_shell::PeerAdmission {
             endpoint_id: server.local_endpoint_id(),
             authority: make_authority("srv"),
         })
         .expect("client admits server");
 
     // Start bounded ingress echo handler on server mesh.
-    let ingress = server.spawn_bounded_ingress(FaultMode::Normal);
+    let ingress = server.spawn_bounded_ingress(molten_fabric_transport::mesh_shell::FaultMode::Normal);
 
     // 1. Positive control: active stream on molten/mesh-pool/2 exchanges a frame cleanly BEFORE
     //    revocation.
     let target = server.explicit_target();
     let send_ok = client
-        .send_request(&target, MeshFrameSequence::new(1), b"continuity-drop-chunk-1", MeshTickMs::new(100))
+        .send_request(
+            &target,
+            molten_fabric_transport::MeshFrameSequence::new(1),
+            b"continuity-drop-chunk-1",
+            molten_fabric_transport::MeshTickMs::new(100),
+        )
         .await
         .expect("pre-revocation frame succeeds");
     assert_eq!(send_ok.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
 
     // 2. Setup ContinuityDataspaceReplica with an active WorkspaceContinuityAssertion bound to `cap_id`
     //    with original lease expiry tick = 900 (ttl = 800 <= 900 max_ticks).
-    let mut replica = ContinuityDataspaceReplica::new();
+    let mut replica = molten_node_host::continuity_dataspace::ContinuityDataspaceReplica::new();
     replica
         .admit_namespace(
-            ContinuityNamespaceDescriptor::standard(NS_PERSONAL, "onix-mesh-ext", 1, "cap.continuity.personal", 900)
-                .with_authority_node(AUTHORITY_NODE),
+            molten_node_host::continuity_dataspace::ContinuityNamespaceDescriptor::standard(
+                NS_PERSONAL,
+                "onix-mesh-ext",
+                1,
+                "cap.continuity.personal",
+                900,
+            )
+            .with_authority_node(AUTHORITY_NODE),
         )
         .expect("admit personal namespace");
     replica
-        .admit_peer_grant(ContinuityPeerGrant::standard("tile-desktop", "sess-tile", NS_PERSONAL, cap_id, 900), 10)
+        .admit_peer_grant(
+            molten_node_host::continuity_dataspace::ContinuityPeerGrant::standard(
+                "tile-desktop",
+                "sess-tile",
+                NS_PERSONAL,
+                cap_id,
+                900,
+            ),
+            10,
+        )
         .expect("admit peer grant");
-    let assertion_env = ContinuityAssertionEnvelope {
+    let assertion_env = molten_node_host::continuity_dataspace::ContinuityAssertionEnvelope {
         namespace_id: NS_PERSONAL.to_owned(),
-        schema_ref: CONTINUITY_ASSERTION_SCHEMA_REF.to_owned(),
+        schema_ref: molten_core::fabric::CONTINUITY_ASSERTION_SCHEMA_REF.to_owned(),
         origin_node: String::from("tile-desktop"),
         owner_session: String::from("sess-tile"),
         service_generation: 1,
@@ -218,7 +199,7 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
 
     // 3. Publish priority revocation on `molten/observe/1` at tick 150 (LONG BEFORE original expiry
     //    900).
-    let directive = PriorityRevocationDirective {
+    let directive = molten_node_host::observability::PriorityRevocationDirective {
         revocation_id: String::from("rev-live-001"),
         capability_id: cap_id.to_owned(),
         namespace_id: NS_PERSONAL.to_owned(),
@@ -259,7 +240,12 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
     // 4. Mid-stream halt: next frame on the client's previously open pooled connection MUST fail
     //    (cannot return DeliveryOutcome::Delivered after server fenced & revoked peer).
     let post_revoke_send = client
-        .send_request(&target, MeshFrameSequence::new(2), b"continuity-drop-chunk-2-must-halt", MeshTickMs::new(160))
+        .send_request(
+            &target,
+            molten_fabric_transport::MeshFrameSequence::new(2),
+            b"continuity-drop-chunk-2-must-halt",
+            molten_fabric_transport::MeshTickMs::new(160),
+        )
         .await;
     match post_revoke_send {
         Ok(rec) => assert_eq!(
@@ -284,21 +270,21 @@ async fn live_priority_revocation_lane_halts_iroh_mesh_retracts_continuity_under
     // 5. Post-revocation reconnect BEFORE original lease expiry (tick 200 << 900) MUST deny fail-closed
     //    with exact typed errors on BOTH transport enforcer AND Continuity replica!
     let reconnect_err = enforcer
-        .admit_capability_and_peer(cap_id, &server, PeerAdmission {
+        .admit_capability_and_peer(cap_id, &server, molten_fabric_transport::mesh_shell::PeerAdmission {
             endpoint_id: client.local_endpoint_id(),
             authority: make_authority("cli"),
         })
         .expect_err("revoked capability reconnect must deny before original expiry");
     assert!(matches!(
         reconnect_err,
-        RevocationLaneError::HostLane(PriorityRevocationLaneError::CapabilityRevoked {
+        molten_fabric_transport::revocation_lane::RevocationLaneError::HostLane(molten_node_host::observability::PriorityRevocationLaneError::CapabilityRevoked {
             ref capability_id,
             original_lease_expires_at_tick: 900,
             ..
         }) if capability_id == cap_id
     ));
 
-    let reassert_env = ContinuityAssertionEnvelope {
+    let reassert_env = molten_node_host::continuity_dataspace::ContinuityAssertionEnvelope {
         service_generation: 3,
         lease_epoch: 3,
         ..assertion_env
@@ -330,10 +316,10 @@ impl MeshNld1VerifierPort for TestNld1Port {
         _bundle_bytes: &[u8],
         nld1_proof_bytes: &[u8],
         _expected_lean_kernel_digest_ref: &str,
-    ) -> Result<u64, HybridPqIssue> {
+    ) -> Result<u64, molten_core::fabric_transport::HybridPqIssue> {
         match self.0 {
             TestNld1Outcome::Verified { elapsed_us } if nld1_proof_bytes.starts_with(b"NLD1") => Ok(elapsed_us),
-            TestNld1Outcome::Verified { .. } => Err(HybridPqIssue::Nld1ReplayFailed),
+            TestNld1Outcome::Verified { .. } => Err(molten_core::fabric_transport::HybridPqIssue::Nld1ReplayFailed),
         }
     }
 }
@@ -350,13 +336,17 @@ struct TestStubPqCryptoPort(TestPqSigBehavior);
 impl HybridPqSignatureVerifierPort for TestStubPqCryptoPort {
     fn verify_hybrid_pq_signatures(
         &self,
-        _admitted_bundle: &VerifiedNpkgV3Bundle,
-        _input: &HybridPqSignatureVerifyInput<'_>,
-    ) -> Result<(), HybridPqIssue> {
+        _admitted_bundle: &molten_core::fabric_transport::VerifiedNpkgV3Bundle,
+        _input: &molten_core::fabric_transport::HybridPqSignatureVerifyInput<'_>,
+    ) -> Result<(), molten_core::fabric_transport::HybridPqIssue> {
         match self.0 {
             TestPqSigBehavior::AcceptBoth => Ok(()),
-            TestPqSigBehavior::RejectMlDsa87 => Err(HybridPqIssue::MlDsa87VerificationFailed),
-            TestPqSigBehavior::RejectLmsHss => Err(HybridPqIssue::LmsHssVerificationFailed),
+            TestPqSigBehavior::RejectMlDsa87 => {
+                Err(molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed)
+            }
+            TestPqSigBehavior::RejectLmsHss => {
+                Err(molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed)
+            }
         }
     }
 }
@@ -364,13 +354,16 @@ impl HybridPqSignatureVerifierPort for TestStubPqCryptoPort {
 impl MeshHybridPqCryptoPort for TestStubPqCryptoPort {
     fn decapsulate_and_verify(
         &self,
-        admitted_bundle: &VerifiedNpkgV3Bundle,
-        exchange: &MeshHybridPqWireExchange,
+        admitted_bundle: &molten_core::fabric_transport::VerifiedNpkgV3Bundle,
+        exchange: &molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqWireExchange,
         computed_transcript_ref: &str,
-    ) -> Result<MeshVerifiedPqSecrets, HybridPqIssue> {
-        let verified_signatures = verify_hybrid_pq_signatures(
+    ) -> Result<
+        molten_transport_fabric::hybrid_pq_mesh::MeshVerifiedPqSecrets,
+        molten_core::fabric_transport::HybridPqIssue,
+    > {
+        let verified_signatures = molten_core::fabric_transport::verify_hybrid_pq_signatures(
             admitted_bundle,
-            &HybridPqSignatureVerifyInput {
+            &molten_core::fabric_transport::HybridPqSignatureVerifyInput {
                 ml_dsa_87_signature: &exchange.ml_dsa_87_peer_signature,
                 lms_hss_signature: &exchange.lms_hss_root_signature,
                 transcript_ref: computed_transcript_ref,
@@ -378,27 +371,34 @@ impl MeshHybridPqCryptoPort for TestStubPqCryptoPort {
             },
             self,
         )?;
-        Ok(MeshVerifiedPqSecrets {
-            x25519_shared_secret: RedactedMeshKey32::from_bytes([0x42; 32]),
-            ml_kem_1024_shared_secret: RedactedMeshKey32::from_bytes([0x84; 32]),
+        Ok(molten_transport_fabric::hybrid_pq_mesh::MeshVerifiedPqSecrets {
+            x25519_shared_secret: molten_transport_fabric::hybrid_pq_mesh::RedactedMeshKey32::from_bytes([0x42; 32]),
+            ml_kem_1024_shared_secret: molten_transport_fabric::hybrid_pq_mesh::RedactedMeshKey32::from_bytes(
+                [0x84; 32],
+            ),
             verified_signatures,
         })
     }
 }
 
-fn sample_bundle_envelope(kind: BundleArtifactKind) -> MeshNpkgV3BundleEnvelope {
+fn sample_bundle_envelope(
+    kind: molten_core::fabric_transport::BundleArtifactKind,
+) -> molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope {
     let bundle_bytes = b"fat-x86_64-aarch64-npkg-v3-hybrid-pq-crypto-bundle".to_vec();
     let nld1_proof_bytes = b"NLD1-lean-4.35-hybrid-pq-proof-stream".to_vec();
-    MeshNpkgV3BundleEnvelope {
-        descriptor: NpkgV3BundleDescriptor {
-            schema: NPKG_V3_BUNDLE_SCHEMA.to_owned(),
+    molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope {
+        descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor {
+            schema: molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA.to_owned(),
             artifact_kind: kind,
-            bundle_digest_ref: compute_npkg_v3_blake3_ref(&bundle_bytes),
-            proof_format_magic: NPKG_V3_PROOF_MAGIC.to_owned(),
-            proof_digest_ref: compute_npkg_v3_blake3_ref(&nld1_proof_bytes),
-            lean_kernel_version: NO_STD_LEAN_KERNEL_VERSION.to_owned(),
+            bundle_digest_ref: molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&bundle_bytes),
+            proof_format_magic: molten_core::fabric_transport::NPKG_V3_PROOF_MAGIC.to_owned(),
+            proof_digest_ref: molten_core::fabric_transport::compute_npkg_v3_blake3_ref(&nld1_proof_bytes),
+            lean_kernel_version: molten_core::fabric_transport::NO_STD_LEAN_KERNEL_VERSION.to_owned(),
             lean_kernel_digest_ref: LEAN_DIGEST.to_owned(),
-            arch_slices: vec![TargetArchSlice::X86_64, TargetArchSlice::Aarch64],
+            arch_slices: vec![
+                molten_core::fabric_transport::TargetArchSlice::X86_64,
+                molten_core::fabric_transport::TargetArchSlice::Aarch64,
+            ],
             proved_algorithms: vec![
                 String::from("ml-kem-1024"),
                 String::from("ml-dsa-87"),
@@ -410,26 +410,31 @@ fn sample_bundle_envelope(kind: BundleArtifactKind) -> MeshNpkgV3BundleEnvelope 
     }
 }
 
-fn sample_wire_exchange(gate: &HybridPqMeshSessionGate, leaf_index: u64) -> Result<MeshHybridPqWireExchange, String> {
+fn sample_wire_exchange(
+    gate: &molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate,
+    leaf_index: u64,
+) -> Result<molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqWireExchange, String> {
     let init_x25519 = vec![0xA1; 32];
     let resp_x25519 = vec![0xB2; 32];
     let ct = vec![0xC3; ML_KEM_1024_CT_LEN];
-    let transcript = compute_hybrid_pq_transcript_ref(&HybridPqTranscriptInput {
-        suite_id: HYBRID_PQ_SUITE_ID,
-        protocol_alpn: HYBRID_PQ_REQUIRED_ALPN,
-        protocol_version: 2,
-        initiator_endpoint_id: "peer-alpha",
-        responder_endpoint_id: "peer-beta",
-        initiator_x25519_public_key: &init_x25519,
-        responder_x25519_public_key: &resp_x25519,
-        ml_kem_1024_ciphertext: &ct,
-        bundle_proof_ref: &gate.admitted_bundle().proof_digest_ref,
-    })
+    let transcript = molten_core::fabric_transport::compute_hybrid_pq_transcript_ref(
+        &molten_core::fabric_transport::HybridPqTranscriptInput {
+            suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID,
+            protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
+            protocol_version: 2,
+            initiator_endpoint_id: "peer-alpha",
+            responder_endpoint_id: "peer-beta",
+            initiator_x25519_public_key: &init_x25519,
+            responder_x25519_public_key: &resp_x25519,
+            ml_kem_1024_ciphertext: &ct,
+            bundle_proof_ref: &gate.admitted_bundle().proof_digest_ref,
+        },
+    )
     .map_err(|e| format!("transcript computes: {e:?}"))?;
 
-    Ok(MeshHybridPqWireExchange {
-        offered_suite_id: HYBRID_PQ_SUITE_ID.to_owned(),
-        protocol_alpn: HYBRID_PQ_REQUIRED_ALPN.to_owned(),
+    Ok(molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqWireExchange {
+        offered_suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID.to_owned(),
+        protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN.to_owned(),
         protocol_version: 2,
         initiator_endpoint_id: String::from("peer-alpha"),
         responder_endpoint_id: String::from("peer-beta"),
@@ -451,35 +456,35 @@ fn hybrid_pq_mesh_gate_admits_npkg_v3_and_denies_unpkg_downgrade_mldsa87_and_lms
     let good_nld1 = TestNld1Port(TestNld1Outcome::Verified { elapsed_us: 1_380 });
 
     // 1. Planted negative: `.unpkg` unproved bundle denies with UnprovedUnpkgRejected.
-    let unpkg_err = HybridPqMeshSessionGate::admit_bundle(
-        &sample_bundle_envelope(BundleArtifactKind::UnpkgUnproved),
+    let unpkg_err = molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate::admit_bundle(
+        &sample_bundle_envelope(molten_core::fabric_transport::BundleArtifactKind::UnpkgUnproved),
         &good_nld1,
         LEAN_DIGEST,
     )
     .expect_err(".unpkg bundle must deny");
-    assert_eq!(unpkg_err.issue, HybridPqIssue::UnprovedUnpkgRejected);
+    assert_eq!(unpkg_err.issue, molten_core::fabric_transport::HybridPqIssue::UnprovedUnpkgRejected);
 
     // 2. Planted negative: NLD1 replay budget exceeded (> 5_000 us) denies with
     //    Nld1ReplayBudgetExceeded.
     let slow_nld1 = TestNld1Port(TestNld1Outcome::Verified { elapsed_us: 5_001 });
-    let slow_err = HybridPqMeshSessionGate::admit_bundle(
-        &sample_bundle_envelope(BundleArtifactKind::NpkgV3),
+    let slow_err = molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate::admit_bundle(
+        &sample_bundle_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3),
         &slow_nld1,
         LEAN_DIGEST,
     )
     .expect_err("over-budget NLD1 replay must deny");
-    assert_eq!(slow_err.issue, HybridPqIssue::Nld1ReplayBudgetExceeded);
+    assert_eq!(slow_err.issue, molten_core::fabric_transport::HybridPqIssue::Nld1ReplayBudgetExceeded);
 
     // 3. Positive: Valid fat x86_64+aarch64 `.npkg v3` admits within ~1.5 ms budget & derives matching
     //    keys.
-    let mut initiator = HybridPqMeshSessionGate::admit_bundle(
-        &sample_bundle_envelope(BundleArtifactKind::NpkgV3),
+    let mut initiator = molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate::admit_bundle(
+        &sample_bundle_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3),
         &good_nld1,
         LEAN_DIGEST,
     )
     .expect("valid npkg v3 admits");
-    let mut responder = HybridPqMeshSessionGate::admit_bundle(
-        &sample_bundle_envelope(BundleArtifactKind::NpkgV3),
+    let mut responder = molten_transport_fabric::hybrid_pq_mesh::HybridPqMeshSessionGate::admit_bundle(
+        &sample_bundle_envelope(molten_core::fabric_transport::BundleArtifactKind::NpkgV3),
         &good_nld1,
         LEAN_DIGEST,
     )
@@ -505,7 +510,7 @@ fn hybrid_pq_mesh_gate_admits_npkg_v3_and_denies_unpkg_downgrade_mldsa87_and_lms
     let dg_err = initiator
         .establish_mesh_session(&good_crypto, &downgrade, true)
         .expect_err("PQ downgrade must deny");
-    assert_eq!(dg_err.issue, HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
+    assert_eq!(dg_err.issue, molten_core::fabric_transport::HybridPqIssue::ClassicalOrDowngradeSuiteRejected);
 
     // 5. Planted negative: ML-DSA-87 signature verification failure denies with
     //    MlDsa87VerificationFailed.
@@ -514,18 +519,18 @@ fn hybrid_pq_mesh_gate_admits_npkg_v3_and_denies_unpkg_downgrade_mldsa87_and_lms
     let mldsa_err = initiator
         .establish_mesh_session(&bad_mldsa, &ex2, true)
         .expect_err("failed ML-DSA-87 verification must deny");
-    assert_eq!(mldsa_err.issue, HybridPqIssue::MlDsa87VerificationFailed);
+    assert_eq!(mldsa_err.issue, molten_core::fabric_transport::HybridPqIssue::MlDsa87VerificationFailed);
 
     // 6. Planted negative: LMS/HSS signature verification failure denies with LmsHssVerificationFailed.
     let bad_lms = TestStubPqCryptoPort(TestPqSigBehavior::RejectLmsHss);
     let lms_err = initiator
         .establish_mesh_session(&bad_lms, &ex2, true)
         .expect_err("failed LMS/HSS verification must deny");
-    assert_eq!(lms_err.issue, HybridPqIssue::LmsHssVerificationFailed);
+    assert_eq!(lms_err.issue, molten_core::fabric_transport::HybridPqIssue::LmsHssVerificationFailed);
 
     // 7. Planted negative: LMS/HSS leaf rollback (replaying leaf 1) denies with
     //    LmsHssLeafRollbackDetected.
     let rollback_err =
         initiator.establish_mesh_session(&good_crypto, &ex1, true).expect_err("LMS leaf rollback must deny");
-    assert_eq!(rollback_err.issue, HybridPqIssue::LmsHssLeafRollbackDetected);
+    assert_eq!(rollback_err.issue, molten_core::fabric_transport::HybridPqIssue::LmsHssLeafRollbackDetected);
 }

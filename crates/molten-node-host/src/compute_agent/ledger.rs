@@ -1,13 +1,5 @@
 //! Compute agent configuration, metrics snapshot, and reservation ledger.
 
-use std::collections::BTreeMap;
-
-use super::DEFAULT_OFFER_PUBLISH_INTERVAL_MS;
-use super::DEFAULT_OFFER_TTL_SECS;
-use super::MAX_LEDGER_RESERVATIONS;
-use crate::error::Failure;
-use crate::error::Result;
-
 /// Configuration for the node-local periodic compute offer publisher.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ComputeAgentConfig {
@@ -22,8 +14,8 @@ impl ComputeAgentConfig {
     pub fn new(host_id: impl Into<String>) -> Self {
         Self {
             host_id: host_id.into(),
-            publish_interval_ms: DEFAULT_OFFER_PUBLISH_INTERVAL_MS,
-            offer_ttl_secs: DEFAULT_OFFER_TTL_SECS,
+            publish_interval_ms: super::DEFAULT_OFFER_PUBLISH_INTERVAL_MS,
+            offer_ttl_secs: super::DEFAULT_OFFER_TTL_SECS,
         }
     }
 }
@@ -55,7 +47,7 @@ pub struct ComputeReservationLedger {
     reservations_reaped_total: u64,
     last_publish_ms: Option<u64>,
     last_offer_revision: u64,
-    expiry_index: BTreeMap<String, u64>,
+    expiry_index: std::collections::BTreeMap<String, u64>,
 }
 
 impl ComputeReservationLedger {
@@ -81,10 +73,15 @@ impl ComputeReservationLedger {
     ///
     /// # Errors
     /// Returns [`Failure`] if the offer fails core validation or monotonicity checks.
-    pub fn record_offer(&mut self, offer: molten_core::compute_capacity::Offer, now_ms: u64) -> Result<()> {
+    pub fn record_offer(
+        &mut self,
+        offer: molten_core::compute_capacity::Offer,
+        now_ms: u64,
+    ) -> crate::error::Result<()> {
         let revision = offer.revision;
-        let next = molten_core::compute_capacity::observe(&self.state, offer)
-            .map_err(|issue| Failure::invalid_harness(format!("compute agent offer rejected: {issue:?}")))?;
+        let next = molten_core::compute_capacity::observe(&self.state, offer).map_err(|issue| {
+            crate::error::Failure::invalid_harness(format!("compute agent offer rejected: {issue:?}"))
+        })?;
         self.state = next;
         self.offers_published_total = self.offers_published_total.saturating_add(1);
         self.last_offer_revision = revision;
@@ -96,14 +93,19 @@ impl ComputeReservationLedger {
     ///
     /// # Errors
     /// Returns [`Failure`] if the ledger is at capacity or the allocation is malformed.
-    pub fn record_reservation(&mut self, allocation: molten_core::compute_capacity::Allocation) -> Result<()> {
+    pub fn record_reservation(
+        &mut self,
+        allocation: molten_core::compute_capacity::Allocation,
+    ) -> crate::error::Result<()> {
         if allocation.schema != molten_core::compute_capacity::RESERVATION_SCHEMA {
-            return Err(Failure::invalid_harness("reservation schema must be molten.compute.reservation.v1"));
+            return Err(crate::error::Failure::invalid_harness(
+                "reservation schema must be molten.compute.reservation.v1",
+            ));
         }
         if !self.state.allocations.contains_key(&allocation.id)
-            && self.state.allocations.len() >= MAX_LEDGER_RESERVATIONS
+            && self.state.allocations.len() >= super::MAX_LEDGER_RESERVATIONS
         {
-            return Err(Failure::invalid_harness("compute reservation ledger reached maximum capacity"));
+            return Err(crate::error::Failure::invalid_harness("compute reservation ledger reached maximum capacity"));
         }
         self.expiry_index.insert(allocation.id.clone(), allocation.valid_until);
         self.state.allocations.insert(allocation.id.clone(), allocation);
@@ -134,7 +136,7 @@ impl ComputeReservationLedger {
             let _ = self.expiry_index.remove(id);
             if let Some(mut alloc) = self.state.allocations.remove(id) {
                 alloc.status = molten_core::compute_capacity::ReservationStatus::Released;
-                if self.state.retired_allocations.len() >= MAX_LEDGER_RESERVATIONS {
+                if self.state.retired_allocations.len() >= super::MAX_LEDGER_RESERVATIONS {
                     let _ = self.state.retired_allocations.pop_front();
                 }
                 self.state.retired_allocations.push_back(alloc);

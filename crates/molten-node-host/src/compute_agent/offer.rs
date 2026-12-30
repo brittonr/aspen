@@ -1,25 +1,18 @@
 //! Symlink-safe, bounded atomic compute-offer file publication.
 
 use std::io::Write as _;
-use std::path::Path;
-use std::path::PathBuf;
 
 use cap_fs_ext::OpenOptionsFollowExt as _;
-
-use super::MAX_COMPUTE_OFFER_PUBLISH_BYTES;
-use super::probe::validate_no_symlink_ancestors;
-use crate::error::Failure;
-use crate::error::Result;
 
 const MAX_OFFER_TMP_ATTEMPTS: usize = 16;
 
 /// Ensure `parent` and every ancestor component on disk is a real non-symlink directory,
 /// creating missing directory levels fail-closed without traversing symlinks.
-fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
-    let mut prefix = PathBuf::new();
+fn ensure_no_symlink_parent_dirs(parent: &std::path::Path) -> crate::error::Result<()> {
+    let mut prefix = std::path::PathBuf::new();
     for component in parent.components() {
         if matches!(component, std::path::Component::ParentDir) {
-            return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+            return Err(crate::error::Failure::invalid_harness("compute offer path must not contain '..' components"));
         }
         prefix.push(component);
         if matches!(
@@ -31,7 +24,7 @@ fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
         match std::fs::symlink_metadata(&prefix) {
             Ok(meta) => {
                 if meta.file_type().is_symlink() || !meta.is_dir() {
-                    return Err(Failure::invalid_harness(format!(
+                    return Err(crate::error::Failure::invalid_harness(format!(
                         "compute offer ancestor {} must be a non-symlink directory",
                         prefix.display()
                     )));
@@ -41,15 +34,15 @@ fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::DirBuilderExt as _;
-                    std::fs::DirBuilder::new().mode(0o755).create(&prefix).map_err(Failure::from)?;
+                    std::fs::DirBuilder::new().mode(0o755).create(&prefix).map_err(crate::error::Failure::from)?;
                 }
                 #[cfg(not(unix))]
                 {
-                    std::fs::create_dir(&prefix).map_err(Failure::from)?;
+                    std::fs::create_dir(&prefix).map_err(crate::error::Failure::from)?;
                 }
-                let created_meta = std::fs::symlink_metadata(&prefix).map_err(Failure::from)?;
+                let created_meta = std::fs::symlink_metadata(&prefix).map_err(crate::error::Failure::from)?;
                 if created_meta.file_type().is_symlink() || !created_meta.is_dir() {
-                    return Err(Failure::invalid_harness(format!(
+                    return Err(crate::error::Failure::invalid_harness(format!(
                         "created compute offer ancestor {} is not a non-symlink directory",
                         prefix.display()
                     )));
@@ -58,23 +51,23 @@ fn ensure_no_symlink_parent_dirs(parent: &Path) -> Result<()> {
                 {
                     use cap_std::fs::PermissionsExt as _;
                     let created_dir = cap_std::fs::Dir::open_ambient_dir(&prefix, cap_std::ambient_authority())
-                        .map_err(Failure::from)?;
+                        .map_err(crate::error::Failure::from)?;
                     created_dir
                         .set_permissions(".", cap_std::fs::Permissions::from_mode(0o755))
-                        .map_err(Failure::from)?;
+                        .map_err(crate::error::Failure::from)?;
                 }
             }
-            Err(err) => return Err(Failure::from(err)),
+            Err(err) => return Err(crate::error::Failure::from(err)),
         }
     }
-    validate_no_symlink_ancestors(parent, "compute offer")
+    super::probe::validate_no_symlink_ancestors(parent, "compute offer")
 }
 
 fn create_unique_offer_stage(
     parent_dir: &cap_std::fs::Dir,
     file_name: &str,
     mut next_seq: impl FnMut() -> u64,
-) -> Result<(String, cap_std::fs::File)> {
+) -> crate::error::Result<(String, cap_std::fs::File)> {
     let mut opts = cap_std::fs::OpenOptions::new();
     opts.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
@@ -89,10 +82,10 @@ fn create_unique_offer_stage(
         match parent_dir.open_with(&tmp_name, &opts) {
             Ok(file) => return Ok((tmp_name, file)),
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(err) => return Err(Failure::from(err)),
+            Err(err) => return Err(crate::error::Failure::from(err)),
         }
     }
-    Err(Failure::invalid_harness(format!(
+    Err(crate::error::Failure::invalid_harness(format!(
         "exhausted {MAX_OFFER_TMP_ATTEMPTS} unique temporary filenames while publishing compute offer {file_name}"
     )))
 }
@@ -106,7 +99,7 @@ fn create_unique_offer_stage(
 /// # Errors
 /// Returns [`Failure`] if `bytes` is empty or exceeds [`MAX_COMPUTE_OFFER_PUBLISH_BYTES`], any
 /// ancestor or target is a symlink or non-regular file, or filesystem operations fail.
-pub fn publish_compute_offer_atomic(offer_path: &Path, bytes: &[u8]) -> Result<usize> {
+pub fn publish_compute_offer_atomic(offer_path: &std::path::Path, bytes: &[u8]) -> crate::error::Result<usize> {
     static TMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     publish_compute_offer_atomic_with_seq(offer_path, bytes, || {
         TMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -114,24 +107,25 @@ pub fn publish_compute_offer_atomic(offer_path: &Path, bytes: &[u8]) -> Result<u
 }
 
 pub(super) fn publish_compute_offer_atomic_with_seq(
-    offer_path: &Path,
+    offer_path: &std::path::Path,
     bytes: &[u8],
     next_seq: impl FnMut() -> u64,
-) -> Result<usize> {
-    if bytes.is_empty() || bytes.len() > MAX_COMPUTE_OFFER_PUBLISH_BYTES {
-        return Err(Failure::invalid_harness(format!(
-            "compute offer payload ({} bytes) must be within 1..={MAX_COMPUTE_OFFER_PUBLISH_BYTES} bytes",
-            bytes.len()
+) -> crate::error::Result<usize> {
+    if bytes.is_empty() || bytes.len() > super::MAX_COMPUTE_OFFER_PUBLISH_BYTES {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "compute offer payload ({} bytes) must be within 1..={} bytes",
+            bytes.len(),
+            super::MAX_COMPUTE_OFFER_PUBLISH_BYTES
         )));
     }
     if offer_path.as_os_str().is_empty() {
-        return Err(Failure::invalid_harness("compute offer path must not be empty"));
+        return Err(crate::error::Failure::invalid_harness("compute offer path must not be empty"));
     }
     if offer_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-        return Err(Failure::invalid_harness("compute offer path must not contain '..' components"));
+        return Err(crate::error::Failure::invalid_harness("compute offer path must not contain '..' components"));
     }
     let Some(file_name) = offer_path.file_name().and_then(std::ffi::OsStr::to_str) else {
-        return Err(Failure::invalid_harness("compute offer path must end with a valid UTF-8 filename"));
+        return Err(crate::error::Failure::invalid_harness("compute offer path must end with a valid UTF-8 filename"));
     };
     if file_name.is_empty()
         || file_name == "."
@@ -140,28 +134,30 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
         || file_name.contains('\\')
         || file_name.bytes().any(|b| b.is_ascii_control())
     {
-        return Err(Failure::invalid_harness(format!("invalid compute offer filename: {file_name}")));
+        return Err(crate::error::Failure::invalid_harness(format!("invalid compute offer filename: {file_name}")));
     }
     let parent = match offer_path.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => Path::new("."),
+        _ => std::path::Path::new("."),
     };
 
     ensure_no_symlink_parent_dirs(parent)?;
-    let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority()).map_err(Failure::from)?;
+    let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority())
+        .map_err(crate::error::Failure::from)?;
     reject_symlink_or_non_regular_target(&parent_dir, file_name, offer_path)?;
 
     // Exclusively create the stage file BEFORE installing any cleanup unlink so a colliding
     // pre-existing file or symlink is never unlinked on AlreadyExists.
     let (tmp_name, mut file) = create_unique_offer_stage(&parent_dir, file_name, next_seq)?;
-    let write_result = (|| -> Result<()> {
-        file.write_all(bytes).map_err(Failure::from)?;
+    let write_result = (|| -> crate::error::Result<()> {
+        file.write_all(bytes).map_err(crate::error::Failure::from)?;
         #[cfg(unix)]
         {
             use cap_std::fs::PermissionsExt as _;
-            file.set_permissions(cap_std::fs::Permissions::from_mode(0o644)).map_err(Failure::from)?;
+            file.set_permissions(cap_std::fs::Permissions::from_mode(0o644))
+                .map_err(crate::error::Failure::from)?;
         }
-        file.sync_all().map_err(Failure::from)?;
+        file.sync_all().map_err(crate::error::Failure::from)?;
         Ok(())
     })();
     drop(file);
@@ -173,28 +169,34 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
         return Err(remove_stage_on_error(&parent_dir, &tmp_name, err));
     }
     if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
-        return Err(remove_stage_on_error(&parent_dir, &tmp_name, Failure::from(err)));
+        return Err(remove_stage_on_error(&parent_dir, &tmp_name, crate::error::Failure::from(err)));
     }
     Ok(bytes.len())
 }
 
-fn remove_stage_on_error(parent_dir: &cap_std::fs::Dir, tmp_name: &str, primary: Failure) -> Failure {
+fn remove_stage_on_error(
+    parent_dir: &cap_std::fs::Dir,
+    tmp_name: &str,
+    primary: crate::error::Failure,
+) -> crate::error::Failure {
     match parent_dir.remove_file(tmp_name) {
         Ok(()) => primary,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => primary,
-        Err(cleanup_err) => Failure::Io(format!("{primary} (failed to remove temp stage {tmp_name}: {cleanup_err})")),
+        Err(cleanup_err) => {
+            crate::error::Failure::Io(format!("{primary} (failed to remove temp stage {tmp_name}: {cleanup_err})"))
+        }
     }
 }
 
 fn reject_symlink_or_non_regular_target(
     parent_dir: &cap_std::fs::Dir,
     file_name: &str,
-    offer_path: &Path,
-) -> Result<()> {
+    offer_path: &std::path::Path,
+) -> crate::error::Result<()> {
     match parent_dir.symlink_metadata(file_name) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err(Failure::invalid_harness(format!(
+                return Err(crate::error::Failure::invalid_harness(format!(
                     "refusing to overwrite symlink or non-regular file at compute offer path {}",
                     offer_path.display()
                 )));
@@ -202,6 +204,6 @@ fn reject_symlink_or_non_regular_target(
             Ok(())
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(Failure::from(err)),
+        Err(err) => Err(crate::error::Failure::from(err)),
     }
 }

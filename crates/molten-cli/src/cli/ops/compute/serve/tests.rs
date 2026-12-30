@@ -1,8 +1,6 @@
-use molten_node_host::compute_agent::MAX_COMPUTE_OFFER_PUBLISH_BYTES;
-
 use super::*;
 
-fn base_args(offer_path: PathBuf) -> ComputeServeArgs {
+fn base_args(offer_path: std::path::PathBuf) -> ComputeServeArgs {
     ComputeServeArgs {
         offer_path,
         interval_secs: 1,
@@ -18,7 +16,7 @@ fn base_args(offer_path: PathBuf) -> ComputeServeArgs {
 fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
     let dir = tempfile::tempdir().expect("tempdir");
     let offer_path = dir.path().join("compute-offer.v1.json");
-    let (_handle, signal) = ShutdownSignal::pair();
+    let (_handle, signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
 
     let summary = execute_serve_loop(&base_args(offer_path.clone()), &signal).expect("serve once");
     assert_eq!(summary.schema, "molten.compute.offer.v1");
@@ -27,13 +25,13 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
     assert_eq!(summary.topology_generation, 1);
     assert!(summary.observed_at_ms > 0);
     assert!(summary.bytes_written > 0);
-    assert!(summary.bytes_written <= MAX_COMPUTE_OFFER_PUBLISH_BYTES);
+    assert!(summary.bytes_written <= molten_node_host::compute_agent::MAX_COMPUTE_OFFER_PUBLISH_BYTES);
 
     let meta = std::fs::symlink_metadata(&offer_path).expect("metadata");
     assert!(meta.is_file());
     assert!(!meta.file_type().is_symlink());
     let raw = std::fs::read(&offer_path).expect("read offer");
-    assert!(raw.len() <= MAX_COMPUTE_OFFER_PUBLISH_BYTES);
+    assert!(raw.len() <= molten_node_host::compute_agent::MAX_COMPUTE_OFFER_PUBLISH_BYTES);
 
     let parsed: serde_json::Value = serde_json::from_slice(&raw).expect("valid json");
     let obj = parsed.as_object().expect("json object");
@@ -61,7 +59,7 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
 fn compute_serve_multi_tick_increments_revision_monotonically() {
     let dir = tempfile::tempdir().expect("tempdir");
     let offer_path = dir.path().join("compute-offer.v1.json");
-    let (_handle, signal) = ShutdownSignal::pair();
+    let (_handle, signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
 
     let mut args = base_args(offer_path.clone());
     args.once = false;
@@ -80,10 +78,10 @@ fn compute_serve_multi_tick_increments_revision_monotonically() {
 #[test]
 fn compute_serve_rejects_symlinks_and_invalid_bounds() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let (_handle, signal) = ShutdownSignal::pair();
+    let (_handle, signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
 
     // Interval bounds and zero max_ticks rejected fail-closed.
-    for bad_interval in [0_u64, MAX_SERVE_INTERVAL_SECS + 1] {
+    for bad_interval in [0_u64, molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS + 1] {
         let mut args = base_args(dir.path().join("offer.json"));
         args.interval_secs = bad_interval;
         assert!(execute_serve_loop(&args, &signal).is_err());

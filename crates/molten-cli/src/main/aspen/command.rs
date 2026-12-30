@@ -4,8 +4,6 @@
 // r[impl molten.operator_workflow.consolidated_cli_and_readonly_status]
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
-use std::path::PathBuf;
-
 /// The ten canonical top-level nouns of the primary `aspen` CLI binary.
 pub const ASPEN_TOP_LEVEL_NOUNS: [&str; 10] = [
     "dev",
@@ -38,7 +36,7 @@ pub(crate) enum AspenTop {
     /// Progressive local developer loop (`dev build`, `dev up`, `dev deploy`, `dev down`).
     Dev {
         #[command(subcommand)]
-        command: crate::cli_dev::DevCommand,
+        command: crate::cli_dev::args::DevCommand,
     },
     /// Node lifecycle and strictly read-only status/observability (`node status` via
     /// `NodeStateView`).
@@ -116,17 +114,17 @@ pub(crate) enum AspenNodeCommand {
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum AspenClusterCommand {
     /// Initialize a cluster from a bounded `<topology.ncl>` manifest or explicit `--node` flags.
-    Init(Box<crate::cli_cluster::Init>),
+    Init(Box<crate::cli_cluster::ops::args::Init>),
     /// Issue a single-use, cluster-bound join token for onboarding a non-voting learner.
-    IssueJoinToken(Box<crate::cli_cluster::IssueJoinToken>),
+    IssueJoinToken(Box<crate::cli_cluster::ops::args::IssueJoinToken>),
     /// Join a node into an initialized cluster by redeeming a single-use join token fail-closed.
-    Join(Box<crate::cli_cluster::Join>),
+    Join(Box<crate::cli_cluster::ops::args::Join>),
     /// Start an initialized cluster.
-    Start(crate::cli_cluster::Root),
+    Start(crate::cli_cluster::ops::args::Root),
     /// Inspect cluster status.
-    Status(crate::cli_cluster::Root),
+    Status(crate::cli_cluster::ops::args::Root),
     /// Stop an active cluster.
-    Stop(crate::cli_cluster::Root),
+    Stop(crate::cli_cluster::ops::args::Root),
 }
 
 /// Production `aspen dataspace` subcommands (typed cells + detached verification, zero fixtures).
@@ -140,7 +138,7 @@ pub(crate) enum AspenDataspaceCommand {
     /// Verify a detached federated dataspace receiver root against a trusted context ref.
     VerifyDetached {
         #[arg(long)]
-        receiver_root: PathBuf,
+        receiver_root: std::path::PathBuf,
         #[arg(long)]
         trusted_context_ref: String,
     },
@@ -156,31 +154,31 @@ pub(crate) enum AspenVerifyCommand {
     /// Re-verify a production evidence bundle against an exported environment declaration.
     EvidenceBundle {
         #[arg(long)]
-        bundle: PathBuf,
+        bundle: std::path::PathBuf,
         #[arg(long)]
-        environment_declaration: PathBuf,
+        environment_declaration: std::path::PathBuf,
         #[arg(long)]
-        root: PathBuf,
+        root: std::path::PathBuf,
     },
     /// Re-verify evidence bundles against an exported production policy and declaration.
     PolicyEvidence {
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        environment_declaration: PathBuf,
+        environment_declaration: std::path::PathBuf,
         #[arg(long = "bundle", required = true)]
-        bundles: Vec<PathBuf>,
+        bundles: Vec<std::path::PathBuf>,
         #[arg(long)]
-        root: PathBuf,
+        root: std::path::PathBuf,
     },
     /// Verify an exported production policy against its declaration and startup source binding.
     ProductionPolicy {
         #[arg(long)]
         environment: String,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        environment_declaration: PathBuf,
+        environment_declaration: std::path::PathBuf,
         #[arg(long)]
         source_binding_ref: String,
     },
@@ -192,42 +190,42 @@ pub(crate) enum AspenPolicyCommand {
     /// Lower one environment policy of a registration export to canonical packed Preserves.
     ExportProduction {
         #[arg(long)]
-        registration: PathBuf,
+        registration: std::path::PathBuf,
         #[arg(long)]
         environment: String,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     /// Verify an exported production policy against its declaration and startup source binding.
     VerifyProduction {
         #[arg(long)]
         environment: String,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        environment_declaration: PathBuf,
+        environment_declaration: std::path::PathBuf,
         #[arg(long)]
         source_binding_ref: String,
     },
     /// Re-verify evidence bundles against an exported production policy and declaration.
     VerifyEvidence {
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        environment_declaration: PathBuf,
+        environment_declaration: std::path::PathBuf,
         #[arg(long = "bundle", required = true)]
-        bundles: Vec<PathBuf>,
+        bundles: Vec<std::path::PathBuf>,
         #[arg(long)]
-        root: PathBuf,
+        root: std::path::PathBuf,
     },
     /// Aspen Vault authority secret custody and audit operations.
     Vault {
         #[command(subcommand)]
-        command: crate::cli_vault::VaultCommand,
+        command: crate::cli_vault::command::VaultCommand,
     },
     /// Export or check the locked CLI and JSON/Preserves envelope contract manifest.
     Contract {
         #[command(subcommand)]
-        command: crate::cli_contract::ContractCommand,
+        command: crate::cli_contract::args::ContractCommand,
     },
 }

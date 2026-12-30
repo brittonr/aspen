@@ -1,10 +1,3 @@
-use std::net::IpAddr;
-use std::net::Ipv4Addr;
-use std::net::SocketAddr;
-use std::time::Duration;
-
-use molten_transport_fabric::transport::MeshRelayPolicy;
-
 use super::super::*;
 use super::*;
 
@@ -17,7 +10,7 @@ fn test_capability(seed: u8, tag: &str) -> EndpointCapability {
 async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack() {
     let server_cap = test_capability(0x11, "mesh-pool-server");
     let client_cap = test_capability(0x22, "mesh-pool-client");
-    let bind_zero = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
+    let bind_zero = std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0);
 
     let server = MeshPoolServer::bind(bind_zero, server_cap, MeshPoolConfig::default())
         .await
@@ -32,7 +25,7 @@ async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack(
 
     let server_task = tokio::spawn(async move {
         let frames = server
-            .serve_one_connection(client_id, FRAME_COUNT as u64, Duration::from_secs(5))
+            .serve_one_connection(client_id, FRAME_COUNT as u64, std::time::Duration::from_secs(5))
             .await
             .expect("serve pooled connection");
         let conns = server.accepted_connections();
@@ -66,7 +59,7 @@ async fn mesh_pool_reuses_live_connection_across_frames_with_compact_digest_ack(
 async fn mesh_pool_evicts_and_reconnects_after_broken_or_rotated_connection() {
     let server_cap = test_capability(0x33, "mesh-pool-reconnect-server");
     let client_cap = test_capability(0x44, "mesh-pool-reconnect-client");
-    let bind_zero = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
+    let bind_zero = std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0);
 
     // Set max_streams_per_connection = 2 to test bounded stream rotation AND explicit eviction.
     let client_cfg = MeshPoolConfig {
@@ -84,9 +77,18 @@ async fn mesh_pool_evicts_and_reconnects_after_broken_or_rotated_connection() {
     let server_task = tokio::spawn(async move {
         // Serve 3 separate connections: 2 frames on conn 1 (rotates after cap), 1 frame on conn 2
         // (evicted), 1 frame on conn 3.
-        let c1 = server.serve_one_connection(client_id, 2, Duration::from_secs(5)).await.expect("serve conn 1");
-        let c2 = server.serve_one_connection(client_id, 1, Duration::from_secs(5)).await.expect("serve conn 2");
-        let c3 = server.serve_one_connection(client_id, 1, Duration::from_secs(5)).await.expect("serve conn 3");
+        let c1 = server
+            .serve_one_connection(client_id, 2, std::time::Duration::from_secs(5))
+            .await
+            .expect("serve conn 1");
+        let c2 = server
+            .serve_one_connection(client_id, 1, std::time::Duration::from_secs(5))
+            .await
+            .expect("serve conn 2");
+        let c3 = server
+            .serve_one_connection(client_id, 1, std::time::Duration::from_secs(5))
+            .await
+            .expect("serve conn 3");
         let conns = server.accepted_connections();
         server.close().await;
         (c1, c2, c3, conns)
@@ -124,20 +126,22 @@ async fn mesh_pool_evicts_and_reconnects_after_broken_or_rotated_connection() {
 #[test]
 fn resolve_iroh_relay_mode_admits_https_and_rejects_invalid_policies() {
     assert!(matches!(
-        resolve_iroh_relay_mode(&MeshRelayPolicy::Disabled).expect("disabled"),
+        resolve_iroh_relay_mode(&molten_transport_fabric::transport::MeshRelayPolicy::Disabled).expect("disabled"),
         iroh::RelayMode::Disabled
     ));
 
-    let valid =
-        MeshRelayPolicy::self_hosted(vec!["https://relay.aspen.example:8443".to_owned()]).expect("valid https policy");
+    let valid = molten_transport_fabric::transport::MeshRelayPolicy::self_hosted(vec![
+        "https://relay.aspen.example:8443".to_owned(),
+    ])
+    .expect("valid https policy");
     let mode = resolve_iroh_relay_mode(&valid).expect("custom relay mode");
     assert!(matches!(mode, iroh::RelayMode::Custom(_)));
 
-    let unvalidated_http = MeshRelayPolicy::SelfHosted {
+    let unvalidated_http = molten_transport_fabric::transport::MeshRelayPolicy::SelfHosted {
         relay_urls: vec!["http://relay.aspen.example".to_owned()],
     };
     assert!(resolve_iroh_relay_mode(&unvalidated_http).is_err(), "http:// must fail closed");
 
-    let unvalidated_empty = MeshRelayPolicy::SelfHosted { relay_urls: Vec::new() };
+    let unvalidated_empty = molten_transport_fabric::transport::MeshRelayPolicy::SelfHosted { relay_urls: Vec::new() };
     assert!(resolve_iroh_relay_mode(&unvalidated_empty).is_err(), "empty relay_urls must fail closed");
 }

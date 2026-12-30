@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()> {
+pub(super) fn run_shard_run(input: super::super::command::ShardRunInput) -> Outcome<()> {
     let topology = crate::cli::shared::io::read_preserves_file(&input.topology)?;
     let node_evidence = read_preserves_files(&input.node_evidence)?;
     let node_receipts = read_preserves_files(&input.node_receipts)?;
@@ -42,7 +42,7 @@ pub(super) fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()>
     }
 }
 
-pub(super) fn run_aggregate(input: super::command::AggregateInput) -> Outcome<()> {
+pub(super) fn run_aggregate(input: super::super::command::AggregateInput) -> Outcome<()> {
     let shards = read_preserves_files(&input.shards)?;
     let aggregate = molten::machine::evaluate_vm_aggregate(&molten::machine::NixosVmAggregateInput {
         topology_ref: &input.topology_ref,
@@ -173,7 +173,7 @@ pub(super) fn run_show(artifact: FilePath) -> Outcome<()> {
     let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     let reference = molten::codec::canonical_hash(&value)?;
     let rendered = molten::codec::to_text(&value)?;
-    let kind = super::io::kind(&rendered);
+    let kind = super::super::io::kind(&rendered);
     println!("nixos-vm {kind} ref={reference} path={}", artifact.display());
     Ok(())
 }

@@ -3,21 +3,12 @@
 //! `node-runtime-ops`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use super::schema::CURRENT_JSON_ENVELOPE_ENCODING;
-use super::schema::CURRENT_PRESERVES_TEXT_ENCODING;
-use super::schema::EnvelopeSchemaSpec;
-use super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
-use super::schema::SurfaceContract;
-use super::schema::derive_serialized_object_keys;
-
 const SAMPLE_HEX: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const SAMPLE_REF: &str = "blake3:0000000000000000000000000000000000000000000000000000000000000000";
 
-pub(super) fn build_surface_contracts() -> molten::failures::Result<BTreeMap<String, SurfaceContract>> {
-    let mut surfaces = BTreeMap::new();
+pub(super) fn build_surface_contracts()
+-> molten::failures::Result<std::collections::BTreeMap<String, super::schema::SurfaceContract>> {
+    let mut surfaces = std::collections::BTreeMap::new();
     surfaces.insert(String::from("rising-tide"), build_rising_tide_surface()?);
     surfaces.insert(String::from("mantle-coord"), build_mantle_coord_surface()?);
     surfaces.insert(String::from("source-gate-trust"), build_source_gate_trust_surface()?);
@@ -30,11 +21,11 @@ fn json_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
     trust_boundary: &str,
-) -> molten::failures::Result<EnvelopeSchemaSpec> {
-    Ok(EnvelopeSchemaSpec {
+) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
+    Ok(super::schema::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
-        format: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
-        required_fields: derive_serialized_object_keys(sample)?,
+        format: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
+        required_fields: super::schema::derive_serialized_object_keys(sample)?,
         trust_boundary: String::from(trust_boundary),
     })
 }
@@ -43,11 +34,11 @@ fn kamacite_v2_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
     trust_boundary: &str,
-) -> molten::failures::Result<EnvelopeSchemaSpec> {
-    Ok(EnvelopeSchemaSpec {
+) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
+    Ok(super::schema::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
-        format: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        required_fields: derive_serialized_object_keys(sample)?,
+        format: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        required_fields: super::schema::derive_serialized_object_keys(sample)?,
         trust_boundary: String::from(trust_boundary),
     })
 }
@@ -55,7 +46,7 @@ fn kamacite_v2_env_schema<T: serde::Serialize>(
 fn preserves_record_schema(
     value: &preserves::IOValue,
     trust_boundary: &str,
-) -> molten::failures::Result<EnvelopeSchemaSpec> {
+) -> molten::failures::Result<super::schema::EnvelopeSchemaSpec> {
     if !value.is_record() {
         return Err(molten::failures::Failure::invalid_harness(
             "fabric-time contract sample must be a Preserves record",
@@ -64,7 +55,7 @@ fn preserves_record_schema(
     let schema_id = value.label().as_symbol().map(|symbol| symbol.as_ref().to_owned()).ok_or_else(|| {
         molten::failures::Failure::invalid_harness("fabric-time Preserves record label must be a symbol")
     })?;
-    let mut fields = BTreeSet::new();
+    let mut fields = std::collections::BTreeSet::new();
     for entry in value.iter() {
         if entry.is_record() && entry.label().as_symbol().as_deref() == Some("field") && entry.len() >= 1 {
             let name = entry.index(0);
@@ -75,15 +66,15 @@ fn preserves_record_schema(
             }
         }
     }
-    Ok(EnvelopeSchemaSpec {
+    Ok(super::schema::EnvelopeSchemaSpec {
         schema_id,
-        format: String::from(CURRENT_PRESERVES_TEXT_ENCODING),
+        format: String::from(super::schema::CURRENT_PRESERVES_TEXT_ENCODING),
         required_fields: fields.into_iter().collect(),
         trust_boundary: String::from(trust_boundary),
     })
 }
 
-fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
+fn build_rising_tide_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
     let receipt = molten::rising_tide::RisingTideReceipt {
         schema: String::from(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA),
         repo: String::from("Aspen"),
@@ -127,7 +118,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
         fence_index: 1,
         holder_node: Some(String::from("sample")),
         last_receipt_ref: Some(String::from(SAMPLE_REF)),
-        required_capabilities: BTreeSet::new(),
+        required_capabilities: std::collections::BTreeSet::new(),
     };
     let matrix = molten::rising_tide::FleetCapabilityMatrix {
         schema: String::from(molten::rising_tide::RISING_TIDE_MATRIX_SCHEMA),
@@ -144,7 +135,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
         candidate_generation_blake3: String::from(SAMPLE_HEX),
         evaluated_at_unix_secs: 0,
         required_classes: Vec::new(),
-        satisfied_classes: BTreeMap::new(),
+        satisfied_classes: std::collections::BTreeMap::new(),
         missing_classes: Vec::new(),
         uncovered_repos: Vec::new(),
         rejected_receipts: Vec::new(),
@@ -165,7 +156,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
         signature_hex: String::from(SAMPLE_HEX),
     };
 
-    let mut schemas = BTreeMap::new();
+    let mut schemas = std::collections::BTreeMap::new();
     schemas.insert(
         String::from("receipt"),
         kamacite_v2_env_schema(molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA, &receipt, "signed-provenance-receipt")?,
@@ -203,7 +194,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
         )?,
     );
 
-    Ok(SurfaceContract {
+    Ok(super::schema::SurfaceContract {
         cli_roots: vec![String::from("molten rising-tide")],
         subcommands: vec![
             String::from("emit"),
@@ -212,7 +203,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
             String::from("schedule-due"),
             String::from("schedule-set"),
         ],
-        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "rising-tide receipts persist as canonical kamacite-preserves-packed-canonical-v2 vein_envelope \
              records (.preserves); schedules, matrix/verdict stdout projections, and hardware break-glass records \
@@ -222,7 +213,7 @@ fn build_rising_tide_surface() -> molten::failures::Result<SurfaceContract> {
     })
 }
 
-fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
+fn build_mantle_coord_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
     let lease = molten::mantle_coord::MantleGcLease {
         schema: String::from(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA),
         lease_id: String::from("sample"),
@@ -253,8 +244,8 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
         active_lease_ids: Vec::new(),
         non_claims: Vec::new(),
     };
-    let host_fence = crate::cli_mantle_coord::HostGcFenceState {
-        schema: String::from(crate::cli_mantle_coord::HOST_GC_FENCE_SCHEMA),
+    let host_fence = crate::cli_mantle_coord::args::HostGcFenceState {
+        schema: String::from(crate::cli_mantle_coord::args::HOST_GC_FENCE_SCHEMA),
         host: String::from("sample"),
         generation_fence: 1,
         last_plan_digest_blake3: String::from(SAMPLE_HEX),
@@ -275,7 +266,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
     };
     let replay_index = molten::mantle_coord::FlakeReplayIndex::new();
 
-    let mut schemas = BTreeMap::new();
+    let mut schemas = std::collections::BTreeMap::new();
     schemas.insert(
         String::from("gc_lease"),
         kamacite_v2_env_schema(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA, &lease, "gc-lease-pin")?,
@@ -295,7 +286,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
     schemas.insert(
         String::from("gc_host_fence"),
         kamacite_v2_env_schema(
-            crate::cli_mantle_coord::HOST_GC_FENCE_SCHEMA,
+            crate::cli_mantle_coord::args::HOST_GC_FENCE_SCHEMA,
             &host_fence,
             "monotonic-generation-fence",
         )?,
@@ -317,7 +308,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
         )?,
     );
 
-    Ok(SurfaceContract {
+    Ok(super::schema::SurfaceContract {
         cli_roots: vec![String::from("molten mantle-coord")],
         subcommands: vec![
             String::from("gc-plan-check"),
@@ -325,7 +316,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
             String::from("replay-list"),
             String::from("replay-record"),
         ],
-        envelope_encoding: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "Persisted mantle-coord GC leases, host fences, GC decision receipts, and Flake-Replay entries use \
              canonical kamacite-preserves-packed-canonical-v2 vein_envelope records (.preserves); --json stdout is a \
@@ -335,7 +326,7 @@ fn build_mantle_coord_surface() -> molten::failures::Result<SurfaceContract> {
     })
 }
 
-fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract> {
+fn build_source_gate_trust_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
     let mantle_trust = molten::daemon_core::MantleTrust {
         schema: String::from(molten::daemon_core::MANTLE_TRUST_SCHEMA),
         host: String::from("sample"),
@@ -357,10 +348,10 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
         ed25519_public_keys: Vec::new(),
     };
 
-    let mut schemas = BTreeMap::new();
-    schemas.insert(String::from("source_gate_trust_v2"), EnvelopeSchemaSpec {
+    let mut schemas = std::collections::BTreeMap::new();
+    schemas.insert(String::from("source_gate_trust_v2"), super::schema::EnvelopeSchemaSpec {
         schema_id: String::from(molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA),
-        format: String::from(KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        format: String::from(super::schema::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         required_fields: vec![
             String::from("claimed_signer_pubkey"),
             String::from("fleet_tcb_ca_dir"),
@@ -385,7 +376,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
         json_env_schema(molten::daemon_core::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA, &pubkeys, "pinned-tcb-trust-root")?,
     );
 
-    Ok(SurfaceContract {
+    Ok(super::schema::SurfaceContract {
         cli_roots: vec![
             String::from("aspen node seal-mantle-trust"),
             String::from("aspen verify attestation"),
@@ -398,7 +389,7 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
             String::from("verify-attestation"),
             String::from("verify-mantle-trust"),
         ],
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "seal-mantle-trust emits sibling kamacite-preserves-packed-canonical-v2 aspen.source-gate-trust.v2 \
              envelopes alongside legacy-json-v1 source-gate-trust.json for node daemon compatibility; node daemon \
@@ -409,9 +400,9 @@ fn build_source_gate_trust_surface() -> molten::failures::Result<SurfaceContract
     })
 }
 
-fn build_fabric_time_surface() -> molten::failures::Result<SurfaceContract> {
+fn build_fabric_time_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
     let run = molten::fabric_time::run_executable(molten::fabric_time::Selection::DeterministicSimulation)?;
-    let mut schemas = BTreeMap::new();
+    let mut schemas = std::collections::BTreeMap::new();
     schemas.insert(
         String::from("profile"),
         preserves_record_schema(&run.simulation_profile.value, "admitted-time-profile")?,
@@ -424,10 +415,10 @@ fn build_fabric_time_surface() -> molten::failures::Result<SurfaceContract> {
         schemas.insert(String::from("event"), preserves_record_schema(&sample_event.value, "causal-time-event")?);
     }
 
-    Ok(SurfaceContract {
+    Ok(super::schema::SurfaceContract {
         cli_roots: vec![String::from("molten fabric-time")],
         subcommands: vec![String::from("run-fixture"), String::from("show")],
-        envelope_encoding: String::from(CURRENT_PRESERVES_TEXT_ENCODING),
+        envelope_encoding: String::from(super::schema::CURRENT_PRESERVES_TEXT_ENCODING),
         non_claims: vec![String::from(
             "Currently emits preserves-text-v1 records; Kamacite tasks t1 and t2 will migrate fabric-time \
              records onto kamacite-preserves-packed-canonical-v2 envelopes",
@@ -436,8 +427,8 @@ fn build_fabric_time_surface() -> molten::failures::Result<SurfaceContract> {
     })
 }
 
-fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
-    let dev_startup = crate::cli_dev::DevClusterStartupReceipt {
+fn build_node_runtime_surface() -> molten::failures::Result<super::schema::SurfaceContract> {
+    let dev_startup = crate::cli_dev::receipts::DevClusterStartupReceipt {
         schema: String::from(molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA),
         trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
         wire_domain: String::from(molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN),
@@ -452,8 +443,8 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         nodes: Vec::new(),
         receipt_digest_blake3: String::from(SAMPLE_HEX),
     };
-    let dev_build = crate::cli_dev::DevBuildReceipt {
-        schema: String::from(crate::cli_dev::DEV_MANTLE_BUILD_RECEIPT_SCHEMA),
+    let dev_build = crate::cli_dev::receipts::DevBuildReceipt {
+        schema: String::from(crate::cli_dev::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA),
         bundle_schema: String::from("mantle-wasm-component-materialization-bundle-v1"),
         bundle_name: String::from("sample"),
         bundle_ref: String::from(SAMPLE_REF),
@@ -467,8 +458,8 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         verified_local_members: 0,
         cross_build_invoked: false,
     };
-    let dev_deploy = crate::cli_dev::DevDeployReceipt {
-        schema: String::from(crate::cli_dev::DEV_DEPLOY_RECEIPT_SCHEMA),
+    let dev_deploy = crate::cli_dev::receipts::DevDeployReceipt {
+        schema: String::from(crate::cli_dev::receipts::DEV_DEPLOY_RECEIPT_SCHEMA),
         trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
         wire_domain: String::from(molten::delegation::isolation::DEV_TRUST_WIRE_DOMAIN),
         cluster_id: String::from("sample"),
@@ -480,15 +471,15 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         deployment_dir: String::from("sample"),
         admission_nonce_ref: String::from(SAMPLE_REF),
     };
-    let dev_shutdown = crate::cli_dev::DevShutdownReceipt {
-        schema: String::from(crate::cli_dev::DEV_SHUTDOWN_RECEIPT_SCHEMA),
+    let dev_shutdown = crate::cli_dev::receipts::DevShutdownReceipt {
+        schema: String::from(crate::cli_dev::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA),
         trust: String::from(molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL),
         cluster_id: String::from("sample"),
         anchor_ref: String::from(SAMPLE_REF),
         stopped_nodes: Vec::new(),
     };
-    let topo_init = crate::cli_cluster::ClusterTopologyInitReceipt {
-        schema: String::from(crate::cli_cluster::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
+    let topo_init = crate::cli_cluster::ops::topology::ClusterTopologyInitReceipt {
+        schema: String::from(crate::cli_cluster::ops::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA),
         cluster_id: String::from("sample"),
         config_epoch: 1,
         algorithm_profile: String::from("raft"),
@@ -498,8 +489,8 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         initialized_nodes: Vec::new(),
         authority_fabricated: false,
     };
-    let learner_join = crate::cli_cluster::LearnerOnboardingReceipt {
-        schema: String::from(crate::cli_cluster::LEARNER_ONBOARDING_RECEIPT_SCHEMA),
+    let learner_join = crate::cli_cluster::ops::bound_join::LearnerOnboardingReceipt {
+        schema: String::from(crate::cli_cluster::ops::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA),
         token_id: String::from("sample"),
         audience: String::from("sample"),
         target_endpoint: String::from("127.0.0.1:7400"),
@@ -518,10 +509,10 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         has_startup_receipt: false,
         has_shutdown_receipt: false,
         present_namespaces: Vec::new(),
-        namespace_entry_counts: BTreeMap::new(),
+        namespace_entry_counts: std::collections::BTreeMap::new(),
     };
 
-    let mut schemas = BTreeMap::new();
+    let mut schemas = std::collections::BTreeMap::new();
     schemas.insert(
         String::from("dev_startup_receipt"),
         json_env_schema(
@@ -532,20 +523,32 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
     );
     schemas.insert(
         String::from("dev_mantle_build_receipt"),
-        json_env_schema(crate::cli_dev::DEV_MANTLE_BUILD_RECEIPT_SCHEMA, &dev_build, "dev-ephemeral-non-production")?,
+        json_env_schema(
+            crate::cli_dev::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA,
+            &dev_build,
+            "dev-ephemeral-non-production",
+        )?,
     );
     schemas.insert(
         String::from("dev_deploy_receipt"),
-        json_env_schema(crate::cli_dev::DEV_DEPLOY_RECEIPT_SCHEMA, &dev_deploy, "dev-ephemeral-non-production")?,
+        json_env_schema(
+            crate::cli_dev::receipts::DEV_DEPLOY_RECEIPT_SCHEMA,
+            &dev_deploy,
+            "dev-ephemeral-non-production",
+        )?,
     );
     schemas.insert(
         String::from("dev_shutdown_receipt"),
-        json_env_schema(crate::cli_dev::DEV_SHUTDOWN_RECEIPT_SCHEMA, &dev_shutdown, "dev-ephemeral-non-production")?,
+        json_env_schema(
+            crate::cli_dev::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA,
+            &dev_shutdown,
+            "dev-ephemeral-non-production",
+        )?,
     );
     schemas.insert(
         String::from("cluster_topology_init_receipt"),
         json_env_schema(
-            crate::cli_cluster::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA,
+            crate::cli_cluster::ops::topology::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA,
             &topo_init,
             "bounded-nickel-topology-init",
         )?,
@@ -553,7 +556,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
     schemas.insert(
         String::from("cluster_learner_onboarding_receipt"),
         json_env_schema(
-            crate::cli_cluster::LEARNER_ONBOARDING_RECEIPT_SCHEMA,
+            crate::cli_cluster::ops::bound_join::LEARNER_ONBOARDING_RECEIPT_SCHEMA,
             &learner_join,
             "single-use-durable-nonce-learner-join",
         )?,
@@ -563,7 +566,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
         json_env_schema("aspen.readonly-node-status.v1", &readonly_status, "read-only-node-state-view")?,
     );
 
-    Ok(SurfaceContract {
+    Ok(super::schema::SurfaceContract {
         cli_roots: vec![
             String::from("aspen cluster"),
             String::from("aspen dev"),
@@ -583,7 +586,7 @@ fn build_node_runtime_surface() -> molten::failures::Result<SurfaceContract> {
             String::from("status"),
             String::from("up"),
         ],
-        envelope_encoding: String::from(CURRENT_JSON_ENVELOPE_ENCODING),
+        envelope_encoding: String::from(super::schema::CURRENT_JSON_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "Dev receipts are strictly non-production and never satisfy ProductionTrustAnchor admission",
         )],

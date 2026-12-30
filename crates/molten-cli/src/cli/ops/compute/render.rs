@@ -1,13 +1,8 @@
-use molten::compute_capacity::PoolKind;
-use molten::compute_capacity::ProbedHostCapacity;
-
-use super::ledger::PersistedReservation;
-
 /// Maximum rendered size of a `molten compute top` report (64 KiB).
 pub const MAX_COMPUTE_TOP_RENDER_BYTES: usize = 65_536;
 
 /// Render `molten compute offers --json` output deterministically.
-pub fn render_offers_json(probed: &ProbedHostCapacity) -> molten::failures::Result<String> {
+pub fn render_offers_json(probed: &molten::compute_capacity::ProbedHostCapacity) -> molten::failures::Result<String> {
     let inv_json: serde_json::Value = serde_json::from_str(&probed.inventory.to_json_string())
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     let pools: Vec<serde_json::Value> = probed
@@ -61,7 +56,7 @@ pub fn render_offers_json(probed: &ProbedHostCapacity) -> molten::failures::Resu
 
 /// Render human-readable `molten compute offers` output.
 #[must_use]
-pub fn render_offers_text(probed: &ProbedHostCapacity) -> String {
+pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostCapacity) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
     out.push_str(&format!(
@@ -109,9 +104,9 @@ pub fn render_offers_text(probed: &ProbedHostCapacity) -> String {
 /// Render a crisp, bounded, strictly read-only `molten compute top` dashboard.
 #[must_use]
 pub fn render_compute_top(
-    probed: &ProbedHostCapacity,
+    probed: &molten::compute_capacity::ProbedHostCapacity,
     has_store_db: bool,
-    active_reservations: &[PersistedReservation],
+    active_reservations: &[super::ledger::PersistedReservation],
 ) -> String {
     let inv = &probed.inventory;
     let mut out = String::with_capacity(1_024);
@@ -186,10 +181,10 @@ const fn bytes_to_mib(bytes: u64) -> u64 {
     bytes >> 20
 }
 
-const fn pool_kind_label(kind: PoolKind) -> &'static str {
+const fn pool_kind_label(kind: molten::compute_capacity::PoolKind) -> &'static str {
     match kind {
-        PoolKind::DedicatedMemoryBytes => "dedicated_memory",
-        PoolKind::UnifiedMemoryBytes => "unified_memory",
-        PoolKind::Chips => "chips",
+        molten::compute_capacity::PoolKind::DedicatedMemoryBytes => "dedicated_memory",
+        molten::compute_capacity::PoolKind::UnifiedMemoryBytes => "unified_memory",
+        molten::compute_capacity::PoolKind::Chips => "chips",
     }
 }

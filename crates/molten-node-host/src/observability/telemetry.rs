@@ -1,10 +1,6 @@
 //! Structured single-line JSON telemetry events and sink implementations.
 
-use std::collections::BTreeMap;
-use std::collections::VecDeque;
 use std::io::Write as _;
-
-use super::MAX_TELEMETRY_BUFFER_EVENTS;
 
 /// Structured telemetry severity level.
 #[derive(Clone)]
@@ -39,7 +35,7 @@ pub struct TelemetryEvent {
     pub level: TelemetryLevel,
     pub component: String,
     pub event: String,
-    pub fields: BTreeMap<String, String>,
+    pub fields: std::collections::BTreeMap<String, String>,
 }
 
 impl TelemetryEvent {
@@ -56,7 +52,7 @@ impl TelemetryEvent {
             level,
             component: component.into(),
             event: event.into(),
-            fields: BTreeMap::new(),
+            fields: std::collections::BTreeMap::new(),
         }
     }
 
@@ -125,12 +121,12 @@ impl TelemetrySink for StderrJsonSink {
 #[derive(Debug)]
 pub struct BufferedTelemetrySink {
     capacity: usize,
-    lines: std::sync::Mutex<VecDeque<String>>,
+    lines: std::sync::Mutex<std::collections::VecDeque<String>>,
 }
 
 impl Default for BufferedTelemetrySink {
     fn default() -> Self {
-        Self::new(MAX_TELEMETRY_BUFFER_EVENTS as u64)
+        Self::new(super::MAX_TELEMETRY_BUFFER_EVENTS as u64)
     }
 }
 
@@ -140,11 +136,11 @@ impl BufferedTelemetrySink {
     #[must_use]
     pub fn new(capacity: u64) -> Self {
         let bounded = usize::try_from(capacity)
-            .unwrap_or(MAX_TELEMETRY_BUFFER_EVENTS)
-            .clamp(1, MAX_TELEMETRY_BUFFER_EVENTS);
+            .unwrap_or(super::MAX_TELEMETRY_BUFFER_EVENTS)
+            .clamp(1, super::MAX_TELEMETRY_BUFFER_EVENTS);
         Self {
             capacity: bounded,
-            lines: std::sync::Mutex::new(VecDeque::with_capacity(bounded.min(64))),
+            lines: std::sync::Mutex::new(std::collections::VecDeque::with_capacity(bounded.min(64))),
         }
     }
 

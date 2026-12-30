@@ -335,7 +335,6 @@ pub fn admit_source_gate_trust_v2_from_root(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::OnceLock;
 
     use super::*;
 
@@ -344,7 +343,7 @@ mod tests {
     }
 
     fn rewrite_pinned_test_root_set() -> molten::delegation::noble_admit::PinnedTrustRootSet {
-        static REWRITE_PINNED_PK: OnceLock<[u8; 32]> = OnceLock::new();
+        static REWRITE_PINNED_PK: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let pk = REWRITE_PINNED_PK.get_or_init(|| rewrite_test_signing_key(0x55).verifying_key().to_bytes());
         let pinned_root =
             molten::delegation::noble_admit::PinnedTrustRoot::from_compiled_anchor("rewrite-test-root", pk)

@@ -1,13 +1,9 @@
 //! End-to-end CLI tests for `molten mantle-coord`.
 
-use super::args::GC_FENCES_SUBDIR;
-use super::args::MANTLE_COORD_DIR;
-use super::gc::load_host_fence;
-
 #[derive(clap::Parser)]
 struct Harness {
     #[command(subcommand)]
-    command: super::MantleCoordCommand,
+    command: super::args::MantleCoordCommand,
 }
 
 fn plan_hex(label: &str) -> String {
@@ -81,8 +77,11 @@ fn clap_parses_all_mantle_coord_subcommands_and_roundtrips() {
     ])
     .expect("parse gc-plan-check allowed");
     super::run_mantle_coord_command(allowed.command).expect("expired lease allows GC claim");
-    let fence = load_host_fence(&state_root.join(MANTLE_COORD_DIR).join(GC_FENCES_SUBDIR), "britton-desktop")
-        .expect("load fence");
+    let fence = super::gc::load_host_fence(
+        &state_root.join(super::args::MANTLE_COORD_DIR).join(super::args::GC_FENCES_SUBDIR),
+        "britton-desktop",
+    )
+    .expect("load fence");
     assert_eq!(fence, 1);
 
     // 4. Record and list a flake-replay bundle.

@@ -7,16 +7,6 @@
 // r[impl molten.authority.midstream_observe_revocation]
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use molten_dataspace_core::continuity::ContinuityAuthorityLossInput;
-use molten_dataspace_core::continuity::ContinuityDataspaceError;
-use molten_dataspace_core::continuity::ContinuityDataspaceReplica;
-use molten_dataspace_core::continuity::ContinuityRetractionOutcome;
-
-use super::ObserveGrantFence;
-
 /// Required scope for publishing or subscribing to the priority revocation lane on
 /// `molten/observe/1`.
 pub const SCOPE_PRIORITY_REVOCATION: &str = "observe:priority-revocation";
@@ -60,7 +50,7 @@ pub enum PriorityRevocationLaneError {
         observed_ms: u64,
         limit_ms: u64,
     },
-    DataspaceRetractionDenied(ContinuityDataspaceError),
+    DataspaceRetractionDenied(molten_dataspace_core::continuity::ContinuityDataspaceError),
 }
 
 impl core::fmt::Display for PriorityRevocationLaneError {
@@ -112,7 +102,7 @@ pub struct HostRevocationEnforcementOutcome {
     pub revocation_id: String,
     pub capability_id: String,
     pub new_observe_generation: u64,
-    pub dataspace_retraction: Option<ContinuityRetractionOutcome>,
+    pub dataspace_retraction: Option<molten_dataspace_core::continuity::ContinuityRetractionOutcome>,
     pub observed_propagation_ms: u64,
     pub within_slo: bool,
 }
@@ -126,23 +116,23 @@ pub struct HostRevocationEnforcementOutcome {
 // r[impl molten.authority.ephemeral_hardware_attested_leases]
 #[derive(Debug, Clone)]
 pub struct ObservePriorityRevocationLane {
-    fence: ObserveGrantFence,
-    revoked_capabilities: BTreeMap<String, RevokedCapabilityRecord>,
-    revoked_endpoints: BTreeSet<String>,
+    fence: super::ObserveGrantFence,
+    revoked_capabilities: std::collections::BTreeMap<String, RevokedCapabilityRecord>,
+    revoked_endpoints: std::collections::BTreeSet<String>,
 }
 
 impl ObservePriorityRevocationLane {
     #[must_use]
-    pub fn new(fence: ObserveGrantFence) -> Self {
+    pub fn new(fence: super::ObserveGrantFence) -> Self {
         Self {
             fence,
-            revoked_capabilities: BTreeMap::new(),
-            revoked_endpoints: BTreeSet::new(),
+            revoked_capabilities: std::collections::BTreeMap::new(),
+            revoked_endpoints: std::collections::BTreeSet::new(),
         }
     }
 
     #[must_use]
-    pub const fn fence(&self) -> &ObserveGrantFence {
+    pub const fn fence(&self) -> &super::ObserveGrantFence {
         &self.fence
     }
 
@@ -185,7 +175,7 @@ impl ObservePriorityRevocationLane {
 /// Host enforcement context passed to [`ObservePriorityRevocationLane::apply_revocation`].
 pub struct HostEnforcementInput<'a> {
     pub authenticated_sender: &'a str,
-    pub replica: Option<&'a mut ContinuityDataspaceReplica>,
+    pub replica: Option<&'a mut molten_dataspace_core::continuity::ContinuityDataspaceReplica>,
     pub now_tick: u64,
     pub observed_propagation_ms: u64,
     pub should_enforce_slo: bool,
@@ -219,7 +209,7 @@ impl ObservePriorityRevocationLane {
 
         let dataspace_retraction = match replica {
             Some(rep) => {
-                let input = ContinuityAuthorityLossInput {
+                let input = molten_dataspace_core::continuity::ContinuityAuthorityLossInput {
                     namespace_id: directive.namespace_id.clone(),
                     origin_node: directive.origin_node.clone(),
                     owner_session: directive.owner_session.clone(),

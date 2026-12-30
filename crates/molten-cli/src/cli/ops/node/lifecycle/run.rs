@@ -1,7 +1,7 @@
 use super::*;
 
-pub(crate) fn init(input: super::command::base::Init) -> molten::failures::Result<()> {
-    let super::command::base::Init {
+pub(crate) fn init(input: super::super::command::base::Init) -> molten::failures::Result<()> {
+    let super::super::command::base::Init {
         state_root,
         node_id,
         config_out,
@@ -142,15 +142,15 @@ fn parse_adapter_profiles(values: &[String]) -> molten::failures::Result<Vec<mol
     Ok(adapters)
 }
 
-pub(crate) fn run(input: super::command::base::Run) -> molten::failures::Result<()> {
-    let super::command::base::Run {
+pub(crate) fn run(input: super::super::command::base::Run) -> molten::failures::Result<()> {
+    let super::super::command::base::Run {
         state_root,
         startup_out,
         unclean_restart,
     } = input;
     let unclean_restart = match unclean_restart {
-        super::command::base::UncleanRestart::Deny => molten::daemon_core::UncleanRestart::Deny,
-        super::command::base::UncleanRestart::Classify => molten::daemon_core::UncleanRestart::Classify,
+        super::super::command::base::UncleanRestart::Deny => molten::daemon_core::UncleanRestart::Deny,
+        super::super::command::base::UncleanRestart::Classify => molten::daemon_core::UncleanRestart::Classify,
     };
     let run = molten::daemon_core::run_local_with_restart(
         &molten::daemon_core::RunInput {
@@ -171,8 +171,8 @@ pub(crate) fn run(input: super::command::base::Run) -> molten::failures::Result<
     Ok(())
 }
 
-pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::failures::Result<()> {
-    let super::command::base::RunLoop {
+pub(crate) fn run_loop(input: super::super::command::base::RunLoop) -> molten::failures::Result<()> {
+    let super::super::command::base::RunLoop {
         state_root,
         linux_observation_selection,
         max_requests,
@@ -204,21 +204,21 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::failures
     Ok(())
 }
 
-pub(crate) fn serve(input: super::command::base::Serve) -> molten::failures::Result<()> {
+pub(crate) fn serve(input: super::super::command::base::Serve) -> molten::failures::Result<()> {
     let supervisor_policy_value = input
         .supervisor_policy
         .as_ref()
         .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .transpose()?;
     if input.live_iroh {
-        serve_live(input, supervisor_policy_value.as_ref())
+        super::status::serve_live(input, supervisor_policy_value.as_ref())
     } else {
         serve_local(&input, supervisor_policy_value.as_ref())
     }
 }
 
 fn serve_local(
-    input: &super::command::base::Serve,
+    input: &super::super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
 ) -> molten::failures::Result<()> {
     // A malformed stop marker is refused before source admission or any state effect.
@@ -258,7 +258,7 @@ fn serve_local(
 }
 
 fn serve_local_continuous(
-    input: &super::command::base::Serve,
+    input: &super::super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
     stop_marker_path: Option<&molten::node_state::RelativePath>,
 ) -> molten::failures::Result<()> {

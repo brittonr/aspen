@@ -1,9 +1,3 @@
-use std::path::PathBuf;
-
-use molten::compute_capacity::MAX_TEXT;
-
-use super::serve::ComputeServeArgs;
-
 /// Subcommands under `molten compute`.
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum ComputeCommand {
@@ -12,7 +6,7 @@ pub(crate) enum ComputeCommand {
     /// Reserve host compute capacity and compute a fail-closed isolation plan.
     Reserve(ComputeReserveArgs),
     /// Periodically probe live host hardware and atomically emit Kiln-compatible offer JSON.
-    Serve(ComputeServeArgs),
+    Serve(super::serve::ComputeServeArgs),
     /// Strictly read-only live compute capacity and accelerator dashboard.
     Top(ComputeTopArgs),
 }
@@ -64,10 +58,10 @@ pub(crate) struct ComputeReserveArgs {
     pub(crate) ttl_secs: u64,
     /// Optional node state directory for durable cross-invocation reservation enforcement.
     #[arg(long)]
-    pub(crate) state_root: Option<PathBuf>,
+    pub(crate) state_root: Option<std::path::PathBuf>,
     /// Optional cgroup v2 directory for symlink-safe isolation materialization.
     #[arg(long)]
-    pub(crate) cgroup_root: Option<PathBuf>,
+    pub(crate) cgroup_root: Option<std::path::PathBuf>,
     /// Optional logical host identifier override.
     #[arg(long)]
     pub(crate) host_id: Option<String>,
@@ -81,7 +75,7 @@ pub(crate) struct ComputeReserveArgs {
 pub(crate) struct ComputeTopArgs {
     /// Optional node state directory to inspect strictly read-only.
     #[arg(long)]
-    pub(crate) state_root: Option<PathBuf>,
+    pub(crate) state_root: Option<std::path::PathBuf>,
     /// Optional logical host identifier override.
     #[arg(long)]
     pub(crate) host_id: Option<String>,
@@ -91,9 +85,13 @@ pub(crate) struct ComputeTopArgs {
 }
 
 pub(super) fn validate_cli_id(value: &str, field: &str) -> molten::failures::Result<()> {
-    if value.is_empty() || value.len() > MAX_TEXT || value.bytes().any(|b| b.is_ascii_control()) {
+    if value.is_empty()
+        || value.len() > molten::compute_capacity::MAX_TEXT
+        || value.bytes().any(|b| b.is_ascii_control())
+    {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "invalid {field}: must be non-empty, <= {MAX_TEXT} bytes, and contain no control characters"
+            "invalid {field}: must be non-empty, <= {} bytes, and contain no control characters",
+            molten::compute_capacity::MAX_TEXT
         )));
     }
     Ok(())

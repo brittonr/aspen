@@ -1,6 +1,3 @@
-use super::super::MAX_COMPUTE_OFFER_PUBLISH_BYTES;
-use super::super::host_fs;
-
 fn remove_dir_if_exists(path: &std::path::Path) {
     if let Err(err) = std::fs::remove_dir_all(path) {
         assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "cleanup {}: {err}", path.display());
@@ -11,31 +8,32 @@ fn remove_dir_if_exists(path: &std::path::Path) {
 fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
     let dir = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("tempdir");
     // Verify validation rejects path traversal.
-    assert!(!host_fs::is_valid_cgroup_leaf("../escape"));
-    assert!(!host_fs::is_valid_cgroup_leaf("a/b"));
-    assert!(host_fs::is_valid_cgroup_leaf("aspen-alloc-01"));
+    assert!(!super::super::host_fs::is_valid_cgroup_leaf("../escape"));
+    assert!(!super::super::host_fs::is_valid_cgroup_leaf("a/b"));
+    assert!(super::super::host_fs::is_valid_cgroup_leaf("aspen-alloc-01"));
     let _ = dir;
 
     // Materialize, reject duplicate leaf (atomic create_dir), fail closed on non-empty
     // teardown, then cleanly tear down once emptied.
-    let base = std::env::temp_dir().join(format!("aspen-cg-test-{}", host_fs::now_epoch_millis()));
+    let base = std::env::temp_dir().join(format!("aspen-cg-test-{}", super::super::host_fs::now_epoch_millis()));
     remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
-    let leaf_path = host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", Some("100000 100000"), Some(4096))
-        .expect("materialize cgroup");
+    let leaf_path =
+        super::super::host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", Some("100000 100000"), Some(4096))
+            .expect("materialize cgroup");
     assert!(leaf_path.join("cpu.max").is_file());
     assert!(leaf_path.join("memory.max").is_file());
 
     // Second materialize with identical leaf name MUST fail closed (no silent reuse).
-    assert!(host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", None, None).is_err());
+    assert!(super::super::host_fs::materialize_cgroup_v2(&base, "aspen-leaf-1", None, None).is_err());
 
     // Extra child inside leaf causes teardown to fail closed (ENOTEMPTY).
     std::fs::write(leaf_path.join("cgroup.procs"), b"1234\n").expect("write extra file");
-    assert!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").is_err());
+    assert!(super::super::host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").is_err());
 
     // Removing extra file allows clean teardown.
     std::fs::remove_file(leaf_path.join("cgroup.procs")).expect("remove extra");
-    assert!(host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").expect("teardown"));
+    assert!(super::super::host_fs::teardown_cgroup_v2(&base, "aspen-leaf-1").expect("teardown"));
     assert!(!leaf_path.exists());
 
     // Ancestor symlink MUST be rejected fail-closed.
@@ -45,7 +43,9 @@ fn host_fs_cgroup_v2_materializes_and_tears_down_safely() {
         std::fs::create_dir_all(real_dir.join("child")).expect("create real/child");
         let link_dir = base.join("link");
         std::os::unix::fs::symlink(&real_dir, &link_dir).expect("create symlink");
-        assert!(host_fs::materialize_cgroup_v2(&link_dir.join("child"), "aspen-leaf-2", None, None).is_err());
+        assert!(
+            super::super::host_fs::materialize_cgroup_v2(&link_dir.join("child"), "aspen-leaf-2", None, None).is_err()
+        );
     }
 
     std::fs::remove_dir_all(&base).expect("cleanup test base");
@@ -56,7 +56,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
     let base = std::env::temp_dir().join(format!(
         "aspen-offer-pub-test-{}-{}",
         std::process::id(),
-        host_fs::now_epoch_millis()
+        super::super::host_fs::now_epoch_millis()
     ));
     remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
@@ -64,7 +64,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
     // 1. Atomic write into a not-yet-existing nested directory creates regular file with 0644.
     let offer_path = base.join("run/molten/compute-offer.v1.json");
     let payload_v1 = br#"{"schema":"molten.compute.offer.v1","revision":1}"#;
-    let written = host_fs::publish_compute_offer_atomic(&offer_path, payload_v1).expect("publish v1");
+    let written = super::super::host_fs::publish_compute_offer_atomic(&offer_path, payload_v1).expect("publish v1");
     assert_eq!(written, payload_v1.len());
     let meta = std::fs::symlink_metadata(&offer_path).expect("offer metadata");
     assert!(meta.is_file());
@@ -80,7 +80,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
 
     // 2. Overwrite replaces atomically with zero leftover temp files.
     let payload_v2 = br#"{"schema":"molten.compute.offer.v1","revision":2}"#;
-    host_fs::publish_compute_offer_atomic(&offer_path, payload_v2).expect("publish v2");
+    super::super::host_fs::publish_compute_offer_atomic(&offer_path, payload_v2).expect("publish v2");
     assert_eq!(std::fs::read(&offer_path).expect("read v2"), payload_v2);
     let entries: Vec<_> = std::fs::read_dir(base.join("run/molten"))
         .expect("read dir")
@@ -90,13 +90,13 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
     assert_eq!(entries, vec![String::from("compute-offer.v1.json")]);
 
     // 3. Empty and >65,536 byte payloads are rejected fail-closed.
-    assert!(host_fs::publish_compute_offer_atomic(&offer_path, b"").is_err());
-    let oversized = vec![b' '; MAX_COMPUTE_OFFER_PUBLISH_BYTES + 1];
-    assert!(host_fs::publish_compute_offer_atomic(&offer_path, &oversized).is_err());
+    assert!(super::super::host_fs::publish_compute_offer_atomic(&offer_path, b"").is_err());
+    let oversized = vec![b' '; super::super::MAX_COMPUTE_OFFER_PUBLISH_BYTES + 1];
+    assert!(super::super::host_fs::publish_compute_offer_atomic(&offer_path, &oversized).is_err());
 
     // 4. Parent-dir traversal '..' and directory targets are rejected fail-closed.
-    assert!(host_fs::publish_compute_offer_atomic(&base.join("run/../escape.json"), payload_v1).is_err());
-    assert!(host_fs::publish_compute_offer_atomic(&base.join("run/molten"), payload_v1).is_err());
+    assert!(super::super::host_fs::publish_compute_offer_atomic(&base.join("run/../escape.json"), payload_v1).is_err());
+    assert!(super::super::host_fs::publish_compute_offer_atomic(&base.join("run/molten"), payload_v1).is_err());
 
     // 5. Symlink target and symlink ancestor MUST fail closed without modifying victim.
     #[cfg(unix)]
@@ -105,7 +105,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
         std::fs::write(&victim, b"ORIGINAL_VICTIM").expect("write victim");
         let sym_target = base.join("offer-symlink.json");
         std::os::unix::fs::symlink(&victim, &sym_target).expect("symlink target");
-        assert!(host_fs::publish_compute_offer_atomic(&sym_target, payload_v1).is_err());
+        assert!(super::super::host_fs::publish_compute_offer_atomic(&sym_target, payload_v1).is_err());
         assert_eq!(std::fs::read(&victim).expect("read victim"), b"ORIGINAL_VICTIM");
 
         let real_dir = base.join("real_dir");
@@ -113,7 +113,7 @@ fn publish_compute_offer_atomic_writes_0644_and_rejects_symlinks_and_oversized_p
         let link_dir = base.join("link_dir");
         std::os::unix::fs::symlink(&real_dir, &link_dir).expect("symlink dir");
         let through_link = link_dir.join("nested/compute-offer.v1.json");
-        assert!(host_fs::publish_compute_offer_atomic(&through_link, payload_v1).is_err());
+        assert!(super::super::host_fs::publish_compute_offer_atomic(&through_link, payload_v1).is_err());
         assert!(!real_dir.join("nested/compute-offer.v1.json").exists());
     }
 
@@ -125,7 +125,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
     let base = std::env::temp_dir().join(format!(
         "aspen-offer-collide-test-{}-{}",
         std::process::id(),
-        host_fs::now_epoch_millis()
+        super::super::host_fs::now_epoch_millis()
     ));
     remove_dir_if_exists(&base);
     std::fs::create_dir_all(&base).expect("create test base");
@@ -148,7 +148,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
     // Publisher starting at seq 0 must skip seq 0 and seq 1 without unlinking either, then
     // succeed on seq 2.
     let mut seq = 0_u64;
-    let written = host_fs::publish_compute_offer_atomic_with_seq(&offer_path, payload, || {
+    let written = super::super::offer::publish_compute_offer_atomic_with_seq(&offer_path, payload, || {
         let current = seq;
         seq = seq.saturating_add(1);
         current
@@ -174,7 +174,7 @@ fn publish_compute_offer_atomic_preserves_colliding_stage_entries_and_retries() 
         std::fs::write(&path, format!("KEEP-{idx}")).expect("write collider");
     }
     let mut exhaust_seq = 0_u64;
-    let res = host_fs::publish_compute_offer_atomic_with_seq(&exhaust_offer, payload, || {
+    let res = super::super::offer::publish_compute_offer_atomic_with_seq(&exhaust_offer, payload, || {
         let current = exhaust_seq;
         exhaust_seq = exhaust_seq.saturating_add(1);
         current

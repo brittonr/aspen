@@ -6,49 +6,32 @@ mod cpu;
 mod host;
 mod offer;
 
-use molten_transport_fabric::fabric::FabricPortError;
-use molten_transport_fabric::fabric::FabricPortResult;
-
-use self::accelerators::parse_accelerators;
-use self::cpu::parse_cpu_topology;
-use self::host::collect_video_encoders;
-use self::host::parse_display_outputs;
-use self::host::parse_interconnects;
-use self::host::parse_meminfo;
-use self::host::update_unified_memory;
-use self::offer::build_canonical_offer;
-use super::HostAcceleratorInventory;
-use super::INVENTORY_SCHEMA;
-use super::ProbeConfig;
-use super::ProbedHostCapacity;
-use super::snapshot::HostSysfsSnapshot;
-
 /// Deterministically parse a [`HostSysfsSnapshot`] into a validated canonical
 /// `molten.compute.offer.v1` and [`HostAcceleratorInventory`].
 ///
 /// Pure function: performs zero filesystem, network, or ambient clock operations.
 pub fn probe_from_snapshot(
-    snapshot: &HostSysfsSnapshot,
-    config: &ProbeConfig,
+    snapshot: &super::snapshot::HostSysfsSnapshot,
+    config: &super::ProbeConfig,
     revision: u64,
     observed_at: u64,
-) -> FabricPortResult<ProbedHostCapacity> {
+) -> molten_transport_fabric::fabric::FabricPortResult<super::ProbedHostCapacity> {
     if revision == 0 || config.offer_ttl_ticks == 0 || config.topology_generation == 0 {
-        return Err(FabricPortError::malformed(
+        return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
             "probe requires positive revision, topology_generation, and offer_ttl_ticks",
         ));
     }
     let host_id = sanitize_token(&snapshot.host_id, "unknown-host");
-    let cpu = parse_cpu_topology(snapshot);
-    let (mut memory, raw_mem_total) = parse_meminfo(&snapshot.meminfo)?;
-    let (accelerators, mut hardware_encoders) = parse_accelerators(snapshot, raw_mem_total);
-    update_unified_memory(&mut memory, &accelerators, raw_mem_total);
-    hardware_encoders.extend(collect_video_encoders(snapshot));
-    let interconnects = parse_interconnects(snapshot);
-    let display_outputs = parse_display_outputs(snapshot);
+    let cpu = self::cpu::parse_cpu_topology(snapshot);
+    let (mut memory, raw_mem_total) = self::host::parse_meminfo(&snapshot.meminfo)?;
+    let (accelerators, mut hardware_encoders) = self::accelerators::parse_accelerators(snapshot, raw_mem_total);
+    self::host::update_unified_memory(&mut memory, &accelerators, raw_mem_total);
+    hardware_encoders.extend(self::host::collect_video_encoders(snapshot));
+    let interconnects = self::host::parse_interconnects(snapshot);
+    let display_outputs = self::host::parse_display_outputs(snapshot);
 
-    let inventory = HostAcceleratorInventory {
-        schema: String::from(INVENTORY_SCHEMA),
+    let inventory = super::HostAcceleratorInventory {
+        schema: String::from(super::INVENTORY_SCHEMA),
         host_id,
         observed_at,
         cpu,
@@ -59,11 +42,11 @@ pub fn probe_from_snapshot(
         hardware_encoders,
     };
 
-    let inventory_record = inventory.to_preserves().map_err(FabricPortError::from)?;
+    let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::FabricPortError::from)?;
     let inventory_ref = inventory_record.reference;
-    let offer = build_canonical_offer(&inventory, &inventory_ref, config, revision, observed_at)?;
+    let offer = self::offer::build_canonical_offer(&inventory, &inventory_ref, config, revision, observed_at)?;
 
-    Ok(ProbedHostCapacity {
+    Ok(super::ProbedHostCapacity {
         offer,
         inventory,
         inventory_ref,

@@ -2,75 +2,11 @@
 //! wired directly to `molten-capability-authority-core`, `molten-retention-core`,
 //! `molten-service-fsm-core`, and `molten-vault-core`.
 
-use molten_capability_authority_core::credential::tokens::CapabilityProofset;
-use molten_capability_authority_core::credential::tokens::CapabilityRequest;
-use molten_capability_authority_core::credential::tokens::CapabilityToken;
-use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityRequest;
-use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness;
-use molten_capability_authority_core::zero_trust::CONTAINMENT_POLICY_AUTHORITY_ABILITY;
-use molten_capability_authority_core::zero_trust::HardwareAttestationError;
 use molten_capability_authority_core::zero_trust::HardwareAttestationVerifierPort;
-use molten_capability_authority_core::zero_trust::MAX_EPHEMERAL_LEASE_TTL_SECS;
-use molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding;
-use molten_capability_authority_core::zero_trust::ProtectedRescueUnitMatch;
-use molten_capability_authority_core::zero_trust::RootCustodyDomain;
 use molten_capability_authority_core::zero_trust::ThresholdApprovalVerifierPort;
-use molten_capability_authority_core::zero_trust::ThresholdRootAction;
-use molten_capability_authority_core::zero_trust::ThresholdRootApprovalClaim;
-use molten_capability_authority_core::zero_trust::ThresholdWitnessError;
-use molten_capability_authority_core::zero_trust::UntrustedHardwareAttestationEvidence;
-use molten_capability_authority_core::zero_trust::admit_auto_containment_policy_authority;
-use molten_capability_authority_core::zero_trust::admit_threshold_root_quorum_witness;
-use molten_capability_authority_core::zero_trust::verify_hardware_attestation_evidence;
-use molten_core::fabric_observability::ClaimScope;
-use molten_core::fabric_observability::EBPF_WINDOW_SCHEMA;
-use molten_core::fabric_observability::EbpfAccounting;
-use molten_core::fabric_observability::EbpfBinding;
-use molten_core::fabric_observability::EbpfMapping;
-use molten_core::fabric_observability::EbpfProfile;
-use molten_core::fabric_observability::EbpfRecord;
-use molten_core::fabric_observability::EbpfSignal;
-use molten_core::fabric_observability::EbpfWindow;
-use molten_core::fabric_observability::METRIC_DESCRIPTOR_SCHEMA;
-use molten_core::fabric_observability::MetricAggregation;
-use molten_core::fabric_observability::MetricDescriptor;
-use molten_core::fabric_observability::MetricKind;
-use molten_core::fabric_observability::OBSERVATION_PROFILE_SCHEMA;
-use molten_core::fabric_observability::ObservationBounds;
-use molten_core::fabric_observability::ObservationContext;
-use molten_core::fabric_observability::ObservationProfile;
-use molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS;
-use molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_PROFILE;
-use molten_core::fabric_transport::LocalListenerBindingKind;
-use molten_core::fabric_transport::LocalPeerAdmissionPolicy;
-use molten_core::fabric_transport::LocalPeerAuthMechanism;
-use molten_core::fabric_transport::LocalPeerCapabilityBinding;
-use molten_core::fabric_transport::LocalPeerCredIssue;
-use molten_core::fabric_transport::LocalTransportEnforcementMode;
-use molten_preserves_core::identity::ContentRef;
-use molten_retention_core::continuity_holds::MantleCasBlobRef;
-use molten_retention_core::continuity_holds::RetentionAuthorityAction;
-use molten_retention_core::continuity_holds::RetentionAuthorityClaim;
-use molten_retention_core::continuity_holds::RetentionAuthorityError;
 use molten_retention_core::continuity_holds::RetentionAuthorityVerifierPort;
-use molten_retention_core::continuity_holds::UnwiredRetentionAuthorityVerifier;
-use molten_retention_core::continuity_holds::admit_retention_authority;
-use molten_service_fsm_core::auto_containment::ProtectedUnitMatch;
-use molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS;
-use molten_vault_core::BreakGlassRecoveryPorts;
-use molten_vault_core::BreakGlassRecoveryProof;
-use molten_vault_core::BreakGlassRecoveryRequest;
-use molten_vault_core::BreakGlassRecoveryScope;
-use molten_vault_core::ClusterKek;
-use molten_vault_core::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA;
-use molten_vault_core::SealedLocalRecoveryAnchor;
-use molten_vault_core::compute_kek_commitment;
-use molten_vault_core::split_root_kek_two_of_four;
 
 use super::*;
-use crate::observability::EbpfFrameInput;
-use crate::observability::EbpfStreamState;
-use crate::observability::LinuxHostObservationStream;
 
 const REF_A: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 const REF_B: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
@@ -79,8 +15,8 @@ const REF_D: &str = "blake3:4444444444444444444444444444444444444444444444444444
 const REF_E: &str = "blake3:5555555555555555555555555555555555555555555555555555555555555555";
 const REF_F: &str = "blake3:6666666666666666666666666666666666666666666666666666666666666666";
 
-fn cref(raw: &str) -> ContentRef {
-    ContentRef::parse(raw).expect("valid blake3 content ref")
+fn cref(raw: &str) -> molten_preserves_core::identity::ContentRef {
+    molten_preserves_core::identity::ContentRef::parse(raw).expect("valid blake3 content ref")
 }
 
 fn hex_32(bytes: &[u8; 32]) -> String {
@@ -111,8 +47,14 @@ fn protected_rescue_allowlist_and_zero_trust_constants_match_across_pure_cores()
         assert_eq!(auth_entry.required_store_prefix, fsm_entry.required_store_prefix);
         assert_eq!(auth_entry.required_store_binary_suffix, fsm_entry.required_store_binary_suffix);
         match (auth_entry.unit_match, fsm_entry.unit_match) {
-            (ProtectedRescueUnitMatch::Exact(a), ProtectedUnitMatch::Exact(b)) => assert_eq!(a, b),
-            (ProtectedRescueUnitMatch::Prefix(a), ProtectedUnitMatch::Prefix(b)) => assert_eq!(a, b),
+            (
+                molten_capability_authority_core::zero_trust::ProtectedRescueUnitMatch::Exact(a),
+                molten_service_fsm_core::auto_containment::ProtectedUnitMatch::Exact(b),
+            ) => assert_eq!(a, b),
+            (
+                molten_capability_authority_core::zero_trust::ProtectedRescueUnitMatch::Prefix(a),
+                molten_service_fsm_core::auto_containment::ProtectedUnitMatch::Prefix(b),
+            ) => assert_eq!(a, b),
             other => panic!("unit_match drift for {}: {other:?}", auth_entry.rescue_id),
         }
     }
@@ -121,8 +63,11 @@ fn protected_rescue_allowlist_and_zero_trust_constants_match_across_pure_cores()
         MAX_CONTAINMENT_REVOCATION_SLO_MS
     );
     assert_eq!(molten_capability_authority_core::zero_trust::MAX_CONTAINMENT_REVOCATION_SLO_MS, 100);
-    assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, BREAK_GLASS_MAX_RECOVERY_TTL_SECS);
-    assert_eq!(MAX_EPHEMERAL_LEASE_TTL_SECS, 900);
+    assert_eq!(
+        molten_capability_authority_core::zero_trust::MAX_EPHEMERAL_LEASE_TTL_SECS,
+        molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS
+    );
+    assert_eq!(molten_capability_authority_core::zero_trust::MAX_EPHEMERAL_LEASE_TTL_SECS, 900);
 }
 
 // ---------------------------------------------------------------------------
@@ -139,10 +84,26 @@ impl PeerPidfdVerifierPort for VerifiedLiveProcfsPidfdPort {
         Ok(PeerCgroupProvenance {
             cgroup_class_ref,
             systemd_unit_ref,
-            auth_mechanism: LocalPeerAuthMechanism::SoPeerCredAndPidfd,
+            auth_mechanism: molten_core::fabric_transport::LocalPeerAuthMechanism::SoPeerCredAndPidfd,
             is_pidfd_verified: true,
         })
     }
+}
+
+#[cfg(unix)]
+fn expect_unix_peercred_denial(
+    sock_path: &std::path::Path,
+    admit: impl FnOnce() -> Result<
+        (std::os::unix::net::UnixStream, molten_core::fabric_transport::LocalPeerAdmissionReceipt),
+        LocalUnixHostError,
+    >,
+    expected_issue: molten_core::fabric_transport::LocalPeerCredIssue,
+) {
+    let client_path = sock_path.to_path_buf();
+    let client_thread = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path));
+    let err = admit().expect_err("expected AF_UNIX peercred denial");
+    let _client_stream = client_thread.join().expect("join client").expect("client connect");
+    assert_eq!(err, LocalUnixHostError::Policy(expected_issue));
 }
 
 // r[verify molten.fabric_transport.local_unix_peercred_transport]
@@ -160,14 +121,14 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     let (cgroup, unit) = inspect_linux_procfs_peer_provenance(self_uid, self_gid, pid)
         .expect("live procfs provenance on current process");
 
-    let policy = LocalPeerAdmissionPolicy {
-        profile_id: LOCAL_UNIX_PEERCRED_PROFILE.to_owned(),
+    let policy = molten_core::fabric_transport::LocalPeerAdmissionPolicy {
+        profile_id: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_PROFILE.to_owned(),
         allowed_uids: vec![self_uid],
         allowed_cgroup_prefixes: vec![cgroup.clone()],
         allowed_units: vec![unit.clone()],
         expected_socket_generation: 3,
         requires_pidfd_verification: true,
-        enforcement_mode: LocalTransportEnforcementMode::Enforce,
+        enforcement_mode: molten_core::fabric_transport::LocalTransportEnforcementMode::Enforce,
     };
 
     let sock_dir = std::env::temp_dir().join(format!("molten-host-unix-test-{pid}-{}", temp.open_dir(".").is_ok()));
@@ -177,17 +138,27 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
         assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "remove stale socket: {err}");
     }
 
-    let loopback_err =
-        LocalUnixPeerCredListener::bind(&sock_path, LocalListenerBindingKind::LoopbackHttpLegacy, policy.clone())
-            .expect_err("loopback HTTP forbidden in Enforce");
-    assert_eq!(loopback_err, LocalUnixHostError::Policy(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce));
+    let loopback_err = LocalUnixPeerCredListener::bind(
+        &sock_path,
+        molten_core::fabric_transport::LocalListenerBindingKind::LoopbackHttpLegacy,
+        policy.clone(),
+    )
+    .expect_err("loopback HTTP forbidden in Enforce");
+    assert_eq!(
+        loopback_err,
+        LocalUnixHostError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
+    );
 
-    let listener = LocalUnixPeerCredListener::bind(&sock_path, LocalListenerBindingKind::AfUnixPeerCred, policy)
-        .expect("bind AF_UNIX listener");
+    let listener = LocalUnixPeerCredListener::bind(
+        &sock_path,
+        molten_core::fabric_transport::LocalListenerBindingKind::AfUnixPeerCred,
+        policy,
+    )
+    .expect("bind AF_UNIX listener");
     let client_path = sock_path.clone();
     let client_thread = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path));
 
-    let capability = LocalPeerCapabilityBinding {
+    let capability = molten_core::fabric_transport::LocalPeerCapabilityBinding {
         capability_proof_ref: REF_A.to_owned(),
         holder_uid: self_uid,
         holder_unit_ref: unit.clone(),
@@ -202,22 +173,18 @@ fn host_af_unix_listener_admits_real_peercred_and_rejects_loopback_and_unverifie
     assert_eq!(receipt.socket_generation, 3);
 
     // Honest non-claim: ProcfsPeerProvenanceInspector reports SoPeerCredOnly -> fails closed!
-    let client_path2 = sock_path.clone();
-    let client_thread2 = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path2));
-    let pidfd_err = listener
-        .accept_and_admit(3, &capability, &ProcfsPeerProvenanceInspector)
-        .expect_err("SoPeerCredOnly must fail closed when pidfd is required");
-    let _client_stream2 = client_thread2.join().expect("join client 2").expect("client connect 2");
-    assert_eq!(pidfd_err, LocalUnixHostError::Policy(LocalPeerCredIssue::MissingPidfdVerification));
+    expect_unix_peercred_denial(
+        &sock_path,
+        || listener.accept_and_admit(3, &capability, &ProcfsPeerProvenanceInspector),
+        molten_core::fabric_transport::LocalPeerCredIssue::MissingPidfdVerification,
+    );
 
     // Stale generation denies fail-closed.
-    let client_path3 = sock_path.clone();
-    let client_thread3 = std::thread::spawn(move || std::os::unix::net::UnixStream::connect(client_path3));
-    let stale_err = listener
-        .accept_and_admit(2, &capability, &VerifiedLiveProcfsPidfdPort)
-        .expect_err("stale socket generation must deny");
-    let _client_stream3 = client_thread3.join().expect("join client 3").expect("client connect 3");
-    assert_eq!(stale_err, LocalUnixHostError::Policy(LocalPeerCredIssue::StaleSocketGeneration));
+    expect_unix_peercred_denial(
+        &sock_path,
+        || listener.accept_and_admit(2, &capability, &VerifiedLiveProcfsPidfdPort),
+        molten_core::fabric_transport::LocalPeerCredIssue::StaleSocketGeneration,
+    );
 
     std::fs::remove_dir_all(&sock_dir).expect("cleanup sock dir");
 }
@@ -235,9 +202,9 @@ impl RetentionAuthorityVerifierPort for TestWiredRetentionVerifier {
 
     fn verify_retention_authority(
         &self,
-        _claim: &RetentionAuthorityClaim,
+        _claim: &molten_retention_core::continuity_holds::RetentionAuthorityClaim,
         _now_tick: u64,
-    ) -> core::result::Result<(), RetentionAuthorityError> {
+    ) -> core::result::Result<(), molten_retention_core::continuity_holds::RetentionAuthorityError> {
         Ok(())
     }
 }
@@ -251,8 +218,8 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
     let mut coord = HostContinuityGcRootCoordinator::with_cap_dir(reopened);
 
     let hold_name = String::from("workspace-continuity-snap-1");
-    let register_claim = RetentionAuthorityClaim {
-        action: RetentionAuthorityAction::RegisterHold,
+    let register_claim = molten_retention_core::continuity_holds::RetentionAuthorityClaim {
+        action: molten_retention_core::continuity_holds::RetentionAuthorityAction::RegisterHold,
         actor_ref: cref(REF_A),
         authority_grant_ref: cref(REF_B),
         target_hold_name: hold_name.clone(),
@@ -265,19 +232,29 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
 
     // Unwired default verifier MUST fail closed!
     assert_eq!(
-        admit_retention_authority(&register_claim, &UnwiredRetentionAuthorityVerifier, 10),
-        Err(RetentionAuthorityError::UnwiredAuthorityVerifier)
+        molten_retention_core::continuity_holds::admit_retention_authority(
+            &register_claim,
+            &molten_retention_core::continuity_holds::UnwiredRetentionAuthorityVerifier,
+            10
+        ),
+        Err(molten_retention_core::continuity_holds::RetentionAuthorityError::UnwiredAuthorityVerifier)
     );
 
-    let reg_witness = admit_retention_authority(&register_claim, &TestWiredRetentionVerifier, 10)
-        .expect("canonical retention authority witness");
+    let reg_witness = molten_retention_core::continuity_holds::admit_retention_authority(
+        &register_claim,
+        &TestWiredRetentionVerifier,
+        10,
+    )
+    .expect("canonical retention authority witness");
 
     let hold_input = HostSnapshotHoldInput {
         hold_name: hold_name.clone(),
         commit_ref: cref(REF_D),
         prolly_root_ref: cref(REF_E),
         prolly_subtree_refs: vec![],
-        mantle_blob_refs: vec![MantleCasBlobRef::parse(REF_F, None, 4096).expect("blob ref")],
+        mantle_blob_refs: vec![
+            molten_retention_core::continuity_holds::MantleCasBlobRef::parse(REF_F, None, 4096).expect("blob ref"),
+        ],
         retention_class: String::from("replay-snapshot"),
         owner_ref: cref(REF_A),
         policy_refs: vec![cref(REF_B)],
@@ -304,9 +281,9 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
     assert!(coord.ledger().active_hold(&hold_name).is_some());
 
     // Release witness bound to stale hold_ref denies and preserves pin.
-    let stale_release_witness = admit_retention_authority(
-        &RetentionAuthorityClaim {
-            action: RetentionAuthorityAction::ReleaseHold,
+    let stale_release_witness = molten_retention_core::continuity_holds::admit_retention_authority(
+        &molten_retention_core::continuity_holds::RetentionAuthorityClaim {
+            action: molten_retention_core::continuity_holds::RetentionAuthorityAction::ReleaseHold,
             actor_ref: cref(REF_A),
             authority_grant_ref: cref(REF_B),
             target_hold_name: hold_name.clone(),
@@ -329,9 +306,9 @@ fn host_gc_root_coordinator_uses_canonical_retention_witness_and_enforces_releas
     ));
 
     // Exact canonical ReleaseHold witness succeeds and clears pin.
-    let valid_release_witness = admit_retention_authority(
-        &RetentionAuthorityClaim {
-            action: RetentionAuthorityAction::ReleaseHold,
+    let valid_release_witness = molten_retention_core::continuity_holds::admit_retention_authority(
+        &molten_retention_core::continuity_holds::RetentionAuthorityClaim {
+            action: molten_retention_core::continuity_holds::RetentionAuthorityAction::ReleaseHold,
             actor_ref: cref(REF_A),
             authority_grant_ref: cref(REF_B),
             target_hold_name: hold_name.clone(),
@@ -365,9 +342,9 @@ impl ThresholdApprovalVerifierPort for TestWiredThresholdVerifier {
 
     fn verify_threshold_quorum(
         &self,
-        _claim: &ThresholdRootApprovalClaim,
+        _claim: &molten_capability_authority_core::zero_trust::ThresholdRootApprovalClaim,
         _now_secs: u64,
-    ) -> core::result::Result<(), ThresholdWitnessError> {
+    ) -> core::result::Result<(), molten_capability_authority_core::zero_trust::ThresholdWitnessError> {
         Ok(())
     }
 }
@@ -377,13 +354,13 @@ impl ThresholdApprovalVerifierPort for TestWiredThresholdVerifier {
 #[test]
 fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_machine() {
     let dir = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("cap tempdir");
-    let kek = ClusterKek::from_bytes([0x5A; 32]);
-    let shares = split_root_kek_two_of_four(&kek, &[0xAB; 32]).expect("split 2-of-4 KEK");
-    let anchor = SealedLocalRecoveryAnchor {
-        schema: SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA.to_owned(),
+    let kek = molten_vault_core::ClusterKek::from_bytes([0x5A; 32]);
+    let shares = molten_vault_core::split_root_kek_two_of_four(&kek, &[0xAB; 32]).expect("split 2-of-4 KEK");
+    let anchor = molten_vault_core::SealedLocalRecoveryAnchor {
+        schema: molten_vault_core::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA.to_owned(),
         node_id: String::from("node-alpha"),
         generation: 7,
-        kek_commitment_blake3: hex_32(&compute_kek_commitment(kek.as_bytes())),
+        kek_commitment_blake3: hex_32(&molten_vault_core::compute_kek_commitment(kek.as_bytes())),
         admitted_hardware_keys: Vec::new(),
     };
 
@@ -400,33 +377,43 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     })
     .expect("rollout controller starts in Audit");
     assert_eq!(controller.phase(), RolloutPhase::Audit);
-    assert_eq!(controller.local_transport_mode(), LocalTransportEnforcementMode::Audit);
+    assert_eq!(
+        controller.local_transport_mode(),
+        molten_core::fabric_transport::LocalTransportEnforcementMode::Audit
+    );
 
     // Shadow-audit allows legacy surfaces in Audit mode without breaking traffic.
     assert!(matches!(
         controller.evaluate_legacy_surface(LegacySurfaceKind::LoopbackHttp, "legacy-ctl"),
         LegacySurfaceEvaluation::ShadowAuditAllowed(_)
     ));
-    assert!(controller.check_local_listener_binding(LocalListenerBindingKind::LoopbackHttpLegacy).is_ok());
+    assert!(
+        controller
+            .check_local_listener_binding(molten_core::fabric_transport::LocalListenerBindingKind::LoopbackHttpLegacy)
+            .is_ok()
+    );
 
     // Execute real zero-network, zero-Raft 2-of-4 offline Break-Glass drill via molten-vault-core!
     let now_secs = 1_700_000_200_u64;
     let drill_exec = bg_adapter
         .execute_drill_and_mint_witness(
             "cohort-home",
-            &BreakGlassRecoveryRequest {
+            &molten_vault_core::BreakGlassRecoveryRequest {
                 actor: String::from("britton"),
                 reason: String::from("pre-enforce-offline-recovery-drill"),
-                requested_scopes: vec![BreakGlassRecoveryScope::Unseal, BreakGlassRecoveryScope::Repair],
+                requested_scopes: vec![
+                    molten_vault_core::BreakGlassRecoveryScope::Unseal,
+                    molten_vault_core::BreakGlassRecoveryScope::Repair,
+                ],
                 requested_ttl_secs: 600,
                 is_delegation_requested: false,
                 prev_audit_receipt_ref: bg_adapter.prev_audit_receipt_ref(),
                 now_ms: now_secs * 1_000,
-                proof: BreakGlassRecoveryProof::OfflineTwoOfFourShares {
+                proof: molten_vault_core::BreakGlassRecoveryProof::OfflineTwoOfFourShares {
                     shares: vec![shares[2].clone(), shares[3].clone()],
                 },
             },
-            &BreakGlassRecoveryPorts::fail_closed_unwired(),
+            &molten_vault_core::BreakGlassRecoveryPorts::fail_closed_unwired(),
             now_secs + 10,
         )
         .expect("offline 2-of-4 break-glass drill verifies and mints canonical witness");
@@ -447,7 +434,9 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     .expect_err("tampered audit chain must deny");
     assert!(matches!(
         tamper_err,
-        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(_))
+        HostBreakGlassError::AuthorityWitness(
+            molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(_)
+        )
     ));
 
     // Planted negative: wrong signing key (forged capability MAC) MUST fail verify_capability_token!
@@ -461,7 +450,7 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     .expect_err("wrong capability MAC key must deny");
     assert!(matches!(
         forged_mac_err,
-        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(ref msg))
+        HostBreakGlassError::AuthorityWitness(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(ref msg))
             if msg.contains("capability token verification failed")
     ));
 
@@ -497,7 +486,7 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     .expect_err("drifted RECOVERY_CAP_KEY_CONTEXT must fail capability MAC");
     assert!(matches!(
         drift_err,
-        HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(ref msg))
+        HostBreakGlassError::AuthorityWitness(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(ref msg))
             if msg.contains("capability token verification failed")
     ));
 
@@ -543,8 +532,9 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     assert_eq!(promo.to_phase, RolloutPhase::Enforce);
     assert_eq!(controller.phase(), RolloutPhase::Enforce);
     assert_eq!(
-        controller.check_local_listener_binding(LocalListenerBindingKind::LoopbackHttpLegacy),
-        Err(LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
+        controller
+            .check_local_listener_binding(molten_core::fabric_transport::LocalListenerBindingKind::LoopbackHttpLegacy),
+        Err(molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
     );
     assert!(matches!(
         controller.evaluate_legacy_surface(LegacySurfaceKind::StandingCredential, "old-svc"),
@@ -552,15 +542,16 @@ fn host_break_glass_vault_machine_mints_canonical_witness_and_drives_rollout_mac
     ));
 
     // Positive: 2-of-4 threshold quorum emergency rollback returns to Audit cleanly.
-    let rollback_witness = admit_threshold_root_quorum_witness(
-        &ThresholdRootApprovalClaim {
-            action: ThresholdRootAction::RolloutEmergencyRollback,
+    let rollback_witness = molten_capability_authority_core::zero_trust::admit_threshold_root_quorum_witness(
+        &molten_capability_authority_core::zero_trust::ThresholdRootApprovalClaim {
+            action: molten_capability_authority_core::zero_trust::ThresholdRootAction::RolloutEmergencyRollback,
             cohort_id: String::from("cohort-home"),
             target_generation: 7,
-            primary_pocket_anchor: RootCustodyDomain::IphoneSecureEnclaveFaceId,
+            primary_pocket_anchor:
+                molten_capability_authority_core::zero_trust::RootCustodyDomain::IphoneSecureEnclaveFaceId,
             participating_domains: vec![
-                RootCustodyDomain::IphoneSecureEnclaveFaceId,
-                RootCustodyDomain::PhysicalFido2YubiKey,
+                molten_capability_authority_core::zero_trust::RootCustodyDomain::IphoneSecureEnclaveFaceId,
+                molten_capability_authority_core::zero_trust::RootCustodyDomain::PhysicalFido2YubiKey,
             ],
             quorum_receipt_ref: REF_D.to_owned(),
             recorded_at_secs: now_secs + 25,
@@ -589,9 +580,9 @@ impl HardwareAttestationVerifierPort for TestWiredHwAttestationVerifier {
 
     fn verify_hardware_attestation(
         &self,
-        _evidence: &UntrustedHardwareAttestationEvidence,
+        _evidence: &molten_capability_authority_core::zero_trust::UntrustedHardwareAttestationEvidence,
         _expected_request_digest_ref: &str,
-    ) -> core::result::Result<(), HardwareAttestationError> {
+    ) -> core::result::Result<(), molten_capability_authority_core::zero_trust::HardwareAttestationError> {
         Ok(())
     }
 }
@@ -647,12 +638,12 @@ fn b3_seed(seed: u8) -> String {
     format!("blake3:{seed:064x}")
 }
 
-fn connected_ebpf_stream() -> LinuxHostObservationStream {
-    let obs = ObservationProfile {
-        schema: String::from(OBSERVATION_PROFILE_SCHEMA),
+fn connected_ebpf_stream() -> crate::observability::LinuxHostObservationStream {
+    let obs = molten_core::fabric_observability::ObservationProfile {
+        schema: String::from(molten_core::fabric_observability::OBSERVATION_PROFILE_SCHEMA),
         profile_id: String::from("ebpf-live"),
         profile_ref: b3_seed(1),
-        bounds: ObservationBounds {
+        bounds: molten_core::fabric_observability::ObservationBounds {
             max_descriptors: 6,
             max_labels_per_sample: 1,
             max_label_name_bytes: 32,
@@ -668,9 +659,9 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
             min_export_interval_ticks: 1,
         },
         redaction_rules: Vec::new(),
-        non_claims: REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
+        non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
     };
-    let binding = EbpfBinding {
+    let binding = molten_core::fabric_observability::EbpfBinding {
         machine: String::from("aspen1"),
         generation: String::from("gen-1"),
         pack: format!("onix:blake3:bpf-pack:{:064x}", 20),
@@ -678,24 +669,24 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
         object: b3_seed(22),
         kernel: format!("onix:blake3:kernel-build:{:064x}", 23),
         btf: b3_seed(24),
-        schema: String::from(EBPF_WINDOW_SCHEMA),
+        schema: String::from(molten_core::fabric_observability::EBPF_WINDOW_SCHEMA),
         scope: b3_seed(3),
         accounting: b3_seed(26),
         adapter: b3_seed(27),
     };
-    let ebpf_profile = EbpfProfile {
+    let ebpf_profile = molten_core::fabric_observability::EbpfProfile {
         binding: binding.clone(),
-        mappings: vec![EbpfMapping {
-            signal: EbpfSignal::Process,
-            descriptor: MetricDescriptor {
-                schema: String::from(METRIC_DESCRIPTOR_SCHEMA),
+        mappings: vec![molten_core::fabric_observability::EbpfMapping {
+            signal: molten_core::fabric_observability::EbpfSignal::Process,
+            descriptor: molten_core::fabric_observability::MetricDescriptor {
+                schema: String::from(molten_core::fabric_observability::METRIC_DESCRIPTOR_SCHEMA),
                 descriptor_id: String::from("proc-0"),
                 descriptor_ref: b3_seed(10),
                 profile_ref: b3_seed(1),
                 name: String::from("host_process_events"),
                 unit: String::from("count"),
-                kind: MetricKind::Counter,
-                aggregation: MetricAggregation::Sum,
+                kind: molten_core::fabric_observability::MetricKind::Counter,
+                aggregation: molten_core::fabric_observability::MetricAggregation::Sum,
                 allowed_label_names: Vec::new(),
                 description: String::from("Bounded host process counter"),
             },
@@ -707,22 +698,22 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
         freshness_ticks: 5,
         required: true,
     };
-    let mut stream = LinuxHostObservationStream::new(obs, ebpf_profile, 16, 16);
-    let window = EbpfWindow {
-        schema: String::from(EBPF_WINDOW_SCHEMA),
+    let mut stream = crate::observability::LinuxHostObservationStream::new(obs, ebpf_profile, 16, 16);
+    let window = molten_core::fabric_observability::EbpfWindow {
+        schema: String::from(molten_core::fabric_observability::EBPF_WINDOW_SCHEMA),
         binding,
         generation: 1,
         start: 0,
         end: 10,
-        records: vec![EbpfRecord {
+        records: vec![molten_core::fabric_observability::EbpfRecord {
             stream: 0,
             sequence: 0,
             tick: 5,
-            signal: EbpfSignal::Process,
+            signal: molten_core::fabric_observability::EbpfSignal::Process,
             value: 1,
         }],
         encoded_bytes: 128,
-        accounting: Some(EbpfAccounting {
+        accounting: Some(molten_core::fabric_observability::EbpfAccounting {
             attempts: 1,
             submitted: 1,
             producer_dropped: 0,
@@ -733,49 +724,52 @@ fn connected_ebpf_stream() -> LinuxHostObservationStream {
         cancelled: false,
         cross_stream_total_order_claimed: false,
     };
-    let outcome = stream.ingest(EbpfFrameInput::Window {
+    let outcome = stream.ingest(crate::observability::EbpfFrameInput::Window {
         window: Box::new(window),
-        context: ObservationContext {
+        context: molten_core::fabric_observability::ObservationContext {
             source_id: String::from("ebpf-live"),
             source_ref: b3_seed(2),
             profile_ref: b3_seed(1),
-            scope: ClaimScope::LocalComponent,
+            scope: molten_core::fabric_observability::ClaimScope::LocalComponent,
             generation: 1,
             observed_tick: 10,
             valid_until_tick: 15,
             resource_ref: b3_seed(3),
             evidence_refs: vec![b3_seed(4)],
-            non_claims: REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
+            non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
         },
         now_tick: 10,
     });
     assert!(matches!(outcome, crate::observability::EbpfIngestOutcome::Projected {
-        state: EbpfStreamState::Connected { generation: 1 },
+        state: crate::observability::EbpfStreamState::Connected { generation: 1 },
         ..
     }));
     stream
 }
 
-fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAuthorityWitness {
-    let pins: Vec<PinnedRescueDigestBinding> = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
-        .iter()
-        .map(|entry| PinnedRescueDigestBinding {
-            rescue_id: entry.rescue_id.to_owned(),
-            immutable_store_path: format!(
-                "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
-                entry.rescue_id, entry.required_store_binary_suffix
-            ),
-            binary_digest_ref: REF_D.to_owned(),
-        })
-        .collect();
-    let token = CapabilityToken {
+fn mint_canonical_containment_witness(
+    now_secs: u64,
+) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness {
+    let pins: Vec<molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding> =
+        molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
+            .iter()
+            .map(|entry| molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding {
+                rescue_id: entry.rescue_id.to_owned(),
+                immutable_store_path: format!(
+                    "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
+                    entry.rescue_id, entry.required_store_binary_suffix
+                ),
+                binary_digest_ref: REF_D.to_owned(),
+            })
+            .collect();
+    let token = molten_capability_authority_core::credential::tokens::CapabilityToken {
         token_kind: String::from("authority-token"),
         issuer_ref: REF_A.to_owned(),
         holder_ref: REF_B.to_owned(),
         session_ref: REF_C.to_owned(),
         context_ref: REF_D.to_owned(),
         resource_ref: REF_E.to_owned(),
-        ability: String::from(CONTAINMENT_POLICY_AUTHORITY_ABILITY),
+        ability: String::from(molten_capability_authority_core::zero_trust::CONTAINMENT_POLICY_AUTHORITY_ABILITY),
         scope: String::from("host:node-alpha"),
         attenuation: String::from("attenuated"),
         caveats: vec![String::from("hw-attested")],
@@ -786,7 +780,7 @@ fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAut
         delegation_refs: vec![REF_F.to_owned()],
         evidence_refs: vec![REF_C.to_owned()],
     };
-    let proofset = CapabilityProofset {
+    let proofset = molten_capability_authority_core::credential::tokens::CapabilityProofset {
         holder_ref: REF_B.to_owned(),
         session_ref: REF_C.to_owned(),
         context_ref: REF_D.to_owned(),
@@ -796,7 +790,7 @@ fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAut
         revocation_refs: Vec::new(),
         evidence_refs: vec![REF_C.to_owned()],
     };
-    let request = AutoContainmentPolicyAuthorityRequest {
+    let request = molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityRequest {
         policy_ref: REF_A.to_owned(),
         is_enabled: true,
         forbids_bpf_loader_mutation: true,
@@ -807,12 +801,12 @@ fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAut
         granted_at_secs: now_secs,
         expires_at_secs: now_secs + 600,
         authority_proofset: proofset,
-        authority_request: CapabilityRequest {
+        authority_request: molten_capability_authority_core::credential::tokens::CapabilityRequest {
             holder_ref: REF_B.to_owned(),
             session_ref: REF_C.to_owned(),
             context_ref: REF_D.to_owned(),
             resource_ref: REF_E.to_owned(),
-            ability: String::from(CONTAINMENT_POLICY_AUTHORITY_ABILITY),
+            ability: String::from(molten_capability_authority_core::zero_trust::CONTAINMENT_POLICY_AUTHORITY_ABILITY),
             scope: String::from("host:node-alpha"),
             at_tick: now_secs,
             required_policy_refs: vec![REF_A.to_owned()],
@@ -822,18 +816,26 @@ fn mint_canonical_containment_witness(now_secs: u64) -> AutoContainmentPolicyAut
         },
     };
     let digest = request.canonical_policy_update_digest_ref();
-    let evidence = UntrustedHardwareAttestationEvidence {
+    let evidence = molten_capability_authority_core::zero_trust::UntrustedHardwareAttestationEvidence {
         root_kind: molten_capability_authority_core::zero_trust::HardwareAttestationRootKind::Tpm2UkiSiliconToCommit,
         cohort_ref: String::from("cohort-home"),
         request_digest_ref: digest.clone(),
         attestation_payload_bytes: b"tpm2-quote-payload".to_vec(),
         attested_at_secs: now_secs,
     };
-    let hw_witness =
-        verify_hardware_attestation_evidence(&TestWiredHwAttestationVerifier, &evidence, &digest, now_secs)
-            .expect("hardware attestation witness");
-    let (witness, _receipt) = admit_auto_containment_policy_authority(&request, Some(&hw_witness), now_secs)
-        .expect("canonical containment policy authority witness");
+    let hw_witness = molten_capability_authority_core::zero_trust::verify_hardware_attestation_evidence(
+        &TestWiredHwAttestationVerifier,
+        &evidence,
+        &digest,
+        now_secs,
+    )
+    .expect("hardware attestation witness");
+    let (witness, _receipt) = molten_capability_authority_core::zero_trust::admit_auto_containment_policy_authority(
+        &request,
+        Some(&hw_witness),
+        now_secs,
+    )
+    .expect("canonical containment policy authority witness");
     witness
 }
 
@@ -855,8 +857,10 @@ fn host_ebpf_bridge_protects_all_7_rescue_entries_and_quarantines_spoofed_user_s
     // rescue.service, and aspen-console-hardware-recovery.service) MUST be exempt!
     for entry in PROTECTED_RESCUE_ALLOWLIST {
         let unit_name = match entry.unit_match {
-            ProtectedUnitMatch::Exact(name) => name.to_owned(),
-            ProtectedUnitMatch::Prefix(prefix) => format!("{prefix}0.service"),
+            molten_service_fsm_core::auto_containment::ProtectedUnitMatch::Exact(name) => name.to_owned(),
+            molten_service_fsm_core::auto_containment::ProtectedUnitMatch::Prefix(prefix) => {
+                format!("{prefix}0.service")
+            }
         };
         let cgroup_path = if entry.cgroup_prefix.ends_with(".service") {
             entry.cgroup_prefix.to_owned()

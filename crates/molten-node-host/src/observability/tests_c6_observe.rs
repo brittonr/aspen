@@ -1,12 +1,3 @@
-use std::collections::BTreeMap;
-
-use molten_core::fabric_observability::CapsuleIssue;
-use molten_core::fabric_observability::CapsuleKind;
-use molten_core::fabric_observability::CapsuleTurnRecord;
-use molten_core::fabric_observability::RedactionPolicy;
-use molten_core::fabric_observability::ReplayTurnOutcome;
-use molten_core::fabric_observability::TimeTravelDivergenceKind;
-
 use super::*;
 
 fn b3(seed: u8) -> String {
@@ -73,14 +64,15 @@ fn observe_stream_revocation_with_queued_frames_emits_zero_subsequent_releases_a
 #[test]
 fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_first_divergence() {
     let fence = ObserveGrantFence::new(1);
-    let mut start_state = BTreeMap::new();
+    let mut start_state = std::collections::BTreeMap::new();
     start_state.insert(String::from("counter"), b"0".to_vec());
     let closure = make_complete_capsule_closure(b3(1), start_state, vec![b3(2)], vec![b3(3)], vec![b3(4)]);
-    let mut recorder = FlightRecorder::new(4, closure, RedactionPolicy::strict_default());
+    let mut recorder =
+        FlightRecorder::new(4, closure, molten_core::fabric_observability::RedactionPolicy::strict_default());
 
-    let mut after_t0 = BTreeMap::new();
+    let mut after_t0 = std::collections::BTreeMap::new();
     after_t0.insert(String::from("counter"), b"1".to_vec());
-    recorder.record_turn(CapsuleTurnRecord {
+    recorder.record_turn(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index: 0,
         turn_ref: b3(10),
         actor: String::from("actor:counter"),
@@ -105,21 +97,21 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
         recorder.seal_capsule(
             &CapsuleCaptureRequest {
                 capsule_id: "cap-denied",
-                requested_kind: CapsuleKind::ReplayComplete,
+                requested_kind: molten_core::fabric_observability::CapsuleKind::ReplayComplete,
                 grant: &diag_grant,
                 now_ms: 1_000,
             },
             &fence,
         ),
         Err(FlightRecorderError::Capsule(issues))
-            if matches!(issues.as_slice(), [CapsuleIssue::UnauthorizedCaptureScope { .. }])
+            if matches!(issues.as_slice(), [molten_core::fabric_observability::CapsuleIssue::UnauthorizedCaptureScope { .. }])
     ));
 
     let diag_capsule = recorder
         .seal_capsule(
             &CapsuleCaptureRequest {
                 capsule_id: "cap-diag",
-                requested_kind: CapsuleKind::DiagnosticRedacted,
+                requested_kind: molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted,
                 grant: &diag_grant,
                 now_ms: 1_000,
             },
@@ -135,7 +127,7 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
     assert!(matches!(
         open_offline_time_travel_in_empty_root(diag_capsule, &empty_dir),
         Err(FlightRecorderError::Capsule(issues))
-            if issues.contains(&CapsuleIssue::ExactReplayDeniedRedactedCapsule)
+            if issues.contains(&molten_core::fabric_observability::CapsuleIssue::ExactReplayDeniedRedactedCapsule)
     ));
 
     let replay_grant = ObserveGrant {
@@ -148,7 +140,7 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
         .seal_capsule(
             &CapsuleCaptureRequest {
                 capsule_id: "cap-replay-1",
-                requested_kind: CapsuleKind::ReplayComplete,
+                requested_kind: molten_core::fabric_observability::CapsuleKind::ReplayComplete,
                 grant: &replay_grant,
                 now_ms: 1_000,
             },
@@ -164,12 +156,12 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
     let diff = session.diff_current_turn().expect("diff");
     assert_eq!(diff.added.len() + diff.removed.len() + diff.changed.len(), 1);
 
-    let mut bad_outcome = ReplayTurnOutcome::from_recorded_turn(&sealed.turns[0]);
+    let mut bad_outcome = molten_core::fabric_observability::ReplayTurnOutcome::from_recorded_turn(&sealed.turns[0]);
     bad_outcome.after_state_root = b3(99);
     bad_outcome.state_entries_after.insert(String::from("counter"), b"999".to_vec());
     let div = session.first_divergence(&[bad_outcome]).expect("divergence");
     assert_eq!(div.turn_index, 0);
-    assert_eq!(div.kind, TimeTravelDivergenceKind::StateRootMismatch);
+    assert_eq!(div.kind, molten_core::fabric_observability::TimeTravelDivergenceKind::StateRootMismatch);
     assert_eq!(div.first_diverging_key.as_deref(), Some("counter"));
 
     let _ = fence.revoke_grant("g-replay");
@@ -177,14 +169,14 @@ fn flight_recorder_fences_seal_separates_scopes_and_replays_in_empty_root_with_f
         recorder.seal_capsule(
             &CapsuleCaptureRequest {
                 capsule_id: "cap-after-revoke",
-                requested_kind: CapsuleKind::ReplayComplete,
+                requested_kind: molten_core::fabric_observability::CapsuleKind::ReplayComplete,
                 grant: &replay_grant,
                 now_ms: 1_500,
             },
             &fence,
         ),
         Err(FlightRecorderError::Capsule(issues))
-            if matches!(issues.as_slice(), [CapsuleIssue::GrantRevokedAtSeal { .. }])
+            if matches!(issues.as_slice(), [molten_core::fabric_observability::CapsuleIssue::GrantRevokedAtSeal { .. }])
     ));
 
     std::fs::remove_dir_all(&empty_dir).expect("cleanup empty root");

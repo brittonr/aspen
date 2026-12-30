@@ -11,16 +11,9 @@ mod probed;
 mod tests;
 mod types;
 
-use std::collections::BTreeMap;
-use std::collections::VecDeque;
-
-use molten_core::compute_capacity::BackendReleaseEvidence;
-use types::ActiveRecord;
 pub use types::ActuatorConfig;
 pub use types::PoolQuota;
 pub use types::ReservationIsolationPlan;
-
-use crate::ports::BackendIssue;
 
 const CGROUP_PERIOD_US: u64 = 100_000;
 const DEFAULT_CPU_QUOTA_CORES: u32 = 4;
@@ -30,11 +23,11 @@ const DEFAULT_CPU_QUOTA_CORES: u32 = 4;
 #[derive(Debug, Clone)]
 pub struct LiveComputeActuator {
     config: ActuatorConfig,
-    active: BTreeMap<String, ActiveRecord>,
-    retired_releases: BTreeMap<String, BackendReleaseEvidence>,
-    retired_order: VecDeque<String>,
-    exclusive_locks: BTreeMap<String, String>,
-    pool_allocated: BTreeMap<String, u64>,
+    active: std::collections::BTreeMap<String, types::ActiveRecord>,
+    retired_releases: std::collections::BTreeMap<String, molten_core::compute_capacity::BackendReleaseEvidence>,
+    retired_order: std::collections::VecDeque<String>,
+    exclusive_locks: std::collections::BTreeMap<String, String>,
+    pool_allocated: std::collections::BTreeMap<String, u64>,
 }
 
 impl LiveComputeActuator {
@@ -43,11 +36,11 @@ impl LiveComputeActuator {
     pub fn new(config: ActuatorConfig) -> Self {
         Self {
             config,
-            active: BTreeMap::new(),
-            retired_releases: BTreeMap::new(),
-            retired_order: VecDeque::new(),
-            exclusive_locks: BTreeMap::new(),
-            pool_allocated: BTreeMap::new(),
+            active: std::collections::BTreeMap::new(),
+            retired_releases: std::collections::BTreeMap::new(),
+            retired_order: std::collections::VecDeque::new(),
+            exclusive_locks: std::collections::BTreeMap::new(),
+            pool_allocated: std::collections::BTreeMap::new(),
         }
     }
 
@@ -89,9 +82,9 @@ impl LiveComputeActuator {
     }
 
     /// Advance the actuator's monotonic clock. Rejects backwards jumps fail-closed.
-    pub fn advance_clock(&mut self, now_epoch: u64) -> Result<(), BackendIssue> {
+    pub fn advance_clock(&mut self, now_epoch: u64) -> Result<(), crate::ports::BackendIssue> {
         if now_epoch < self.config.current_epoch {
-            return Err(BackendIssue {
+            return Err(crate::ports::BackendIssue {
                 message: format!(
                     "non-monotonic epoch {now_epoch} precedes actuator clock {}",
                     self.config.current_epoch
@@ -104,8 +97,8 @@ impl LiveComputeActuator {
     }
 }
 
-fn refused(message: impl Into<String>) -> BackendIssue {
-    BackendIssue {
+fn refused(message: impl Into<String>) -> crate::ports::BackendIssue {
+    crate::ports::BackendIssue {
         message: message.into(),
         has_possible_effect: false,
     }

@@ -5,18 +5,6 @@
 //! any co-located staged artifact bytes on disk.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use super::args::DevBuild;
-use super::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA;
-use super::receipts::DevBuildReceipt;
-use super::receipts::domain_blake3_ref;
-use super::receipts::read_bounded_regular_bytes;
-use super::receipts::read_bounded_regular_text;
-use super::receipts::reject_if_symlink;
-use super::receipts::write_atomic_restricted;
-
 const PUBLISHED_MANTLE_BUNDLE_SCHEMA: &str = "mantle-wasm-component-materialization-bundle-v1";
 const MAX_DEV_BUNDLE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_STAGE_RECEIPTS: usize = 256;
@@ -57,15 +45,15 @@ struct PublishedMantleBundleView {
 
 #[derive(Debug, serde::Deserialize)]
 struct DevManifestPointer {
-    bundle: PathBuf,
+    bundle: std::path::PathBuf,
 }
 
-pub(super) fn run_build(input: DevBuild) -> molten::failures::Result<()> {
+pub(super) fn run_build(input: super::args::DevBuild) -> molten::failures::Result<()> {
     let receipt = inspect_mantle_bundle(input.bundle.as_deref(), input.manifest.as_deref())?;
     let encoded = serde_json::to_string_pretty(&receipt)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     if let Some(out) = input.out.as_deref() {
-        write_atomic_restricted(out, encoded.as_bytes())?;
+        super::receipts::write_atomic_restricted(out, encoded.as_bytes())?;
     }
     if input.json {
         println!("{encoded}");
@@ -90,11 +78,11 @@ pub(super) fn run_build(input: DevBuild) -> molten::failures::Result<()> {
 /// [`DevBuildReceipt`] without invoking any cross-build toolchain.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 pub(crate) fn inspect_mantle_bundle(
-    bundle: Option<&Path>,
-    manifest: Option<&Path>,
-) -> molten::failures::Result<DevBuildReceipt> {
+    bundle: Option<&std::path::Path>,
+    manifest: Option<&std::path::Path>,
+) -> molten::failures::Result<super::receipts::DevBuildReceipt> {
     let bundle_path = resolve_bundle_path(bundle, manifest)?;
-    let raw = read_bounded_regular_text(&bundle_path, MAX_DEV_BUNDLE_BYTES)?;
+    let raw = super::receipts::read_bounded_regular_text(&bundle_path, MAX_DEV_BUNDLE_BYTES)?;
     let parsed: PublishedMantleBundleView = serde_json::from_str(&raw).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("invalid Mantle materialization bundle JSON: {err}"))
     })?;
@@ -113,10 +101,10 @@ pub(crate) fn inspect_mantle_bundle(
         parsed.final_portable.digest_blake3,
         parsed.final_portable.size_bytes,
     );
-    let bundle_ref = domain_blake3_ref(PUBLISHED_MANTLE_BUNDLE_SCHEMA, identity_material.as_bytes());
+    let bundle_ref = super::receipts::domain_blake3_ref(PUBLISHED_MANTLE_BUNDLE_SCHEMA, identity_material.as_bytes());
 
-    Ok(DevBuildReceipt {
-        schema: String::from(DEV_MANTLE_BUILD_RECEIPT_SCHEMA),
+    Ok(super::receipts::DevBuildReceipt {
+        schema: String::from(super::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA),
         bundle_schema: parsed.schema,
         bundle_name: parsed.name,
         bundle_ref,
@@ -132,20 +120,23 @@ pub(crate) fn inspect_mantle_bundle(
     })
 }
 
-fn resolve_bundle_path(bundle: Option<&Path>, manifest: Option<&Path>) -> molten::failures::Result<PathBuf> {
+fn resolve_bundle_path(
+    bundle: Option<&std::path::Path>,
+    manifest: Option<&std::path::Path>,
+) -> molten::failures::Result<std::path::PathBuf> {
     match (bundle, manifest) {
         (Some(bundle_path), None) => Ok(bundle_path.to_path_buf()),
         (None, Some(manifest_path)) => {
-            reject_if_symlink(manifest_path)?;
+            super::receipts::reject_if_symlink(manifest_path)?;
             if manifest_path.is_dir() {
                 return Ok(manifest_path.join("materialization-bundle.json"));
             }
-            let text = read_bounded_regular_text(manifest_path, MAX_DEV_BUNDLE_BYTES)?;
+            let text = super::receipts::read_bounded_regular_text(manifest_path, MAX_DEV_BUNDLE_BYTES)?;
             if let Ok(pointer) = serde_json::from_str::<DevManifestPointer>(&text) {
                 let resolved = if pointer.bundle.is_absolute() {
                     pointer.bundle
                 } else {
-                    manifest_path.parent().unwrap_or_else(|| Path::new(".")).join(pointer.bundle)
+                    manifest_path.parent().unwrap_or_else(|| std::path::Path::new(".")).join(pointer.bundle)
                 };
                 return Ok(resolved);
             }
@@ -231,7 +222,10 @@ fn validate_raw_blake3_hex(label: &str, hex_digest: &str) -> molten::failures::R
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid BLAKE3 digest for {label}: {err}")))
 }
 
-fn verify_colocated_members(bundle_path: &Path, bundle: &PublishedMantleBundleView) -> molten::failures::Result<usize> {
+fn verify_colocated_members(
+    bundle_path: &std::path::Path,
+    bundle: &PublishedMantleBundleView,
+) -> molten::failures::Result<usize> {
     let Some(parent) = bundle_path.parent() else {
         return Ok(0);
     };
@@ -256,7 +250,7 @@ fn verify_colocated_members(bundle_path: &Path, bundle: &PublishedMantleBundleVi
     Ok(verified)
 }
 
-fn tail_relative_segments(logical_path: &str, count: usize) -> Option<PathBuf> {
+fn tail_relative_segments(logical_path: &str, count: usize) -> Option<std::path::PathBuf> {
     let parts: Vec<&str> = logical_path.split('/').filter(|seg| !seg.is_empty()).collect();
     if parts.len() < count {
         return None;
@@ -265,15 +259,15 @@ fn tail_relative_segments(logical_path: &str, count: usize) -> Option<PathBuf> {
     if slice.iter().any(|seg| *seg == "." || *seg == "..") {
         return None;
     }
-    let mut out = PathBuf::new();
+    let mut out = std::path::PathBuf::new();
     for seg in slice {
         out.push(seg);
     }
     Some(out)
 }
 
-fn verify_local_file_digest(path: &Path, expected: &MantleMemberObject) -> molten::failures::Result<()> {
-    let bytes = read_bounded_regular_bytes(path, MAX_DEV_BUNDLE_BYTES)?;
+fn verify_local_file_digest(path: &std::path::Path, expected: &MantleMemberObject) -> molten::failures::Result<()> {
+    let bytes = super::receipts::read_bounded_regular_bytes(path, MAX_DEV_BUNDLE_BYTES)?;
     if (bytes.len() as u64) != expected.size_bytes {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "staged Mantle member {} size mismatch: expected {}, got {}",

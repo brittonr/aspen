@@ -1,7 +1,5 @@
 //! Pre-serve Write-Ahead Log (WAL) recovery verification over capability-rooted node state.
 
-use super::MAX_WAL_VERIFY_BYTES;
-
 /// Outcome of the pre-serve Write-Ahead Log (WAL) recovery check.
 #[derive(Clone)]
 #[derive(Debug)]
@@ -32,7 +30,7 @@ pub fn verify_state_root_wal(root: &crate::node_state::DirectoryRoot) -> crate::
     if !root.try_exists(&wal_path)? {
         return Ok(WalRecoveryStatus::Clean { verified_entries: 0 });
     }
-    let bytes = root.read(&wal_path, MAX_WAL_VERIFY_BYTES)?;
+    let bytes = root.read(&wal_path, super::MAX_WAL_VERIFY_BYTES)?;
     if bytes.is_empty() {
         return Ok(WalRecoveryStatus::Clean { verified_entries: 0 });
     }

@@ -1,37 +1,26 @@
 //! Configuration, quota, and isolation plan types for [`super::LiveComputeActuator`].
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::path::PathBuf;
-
-use molten_core::compute_capacity::ActivationEvidence;
-use molten_core::compute_capacity::Allocation;
-use molten_core::compute_capacity::PoolKind;
-
-use super::DEFAULT_CPU_QUOTA_CORES;
-use crate::live_probe::AcceleratorKind;
-
 /// Authoritative pool capacity and device mapping tracked by [`super::LiveComputeActuator`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PoolQuota {
     pub pool_id: String,
-    pub kind: PoolKind,
+    pub kind: molten_core::compute_capacity::PoolKind,
     pub total: u64,
     pub is_exclusive: bool,
     pub device_path: Option<String>,
-    pub accelerator_kind: Option<AcceleratorKind>,
+    pub accelerator_kind: Option<crate::live_probe::AcceleratorKind>,
     pub device_index: Option<u32>,
 }
 
 /// Configuration for [`super::LiveComputeActuator`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActuatorConfig {
-    pub cgroup_root: Option<PathBuf>,
+    pub cgroup_root: Option<std::path::PathBuf>,
     pub current_epoch: u64,
-    pub pool_quotas: BTreeMap<String, PoolQuota>,
+    pub pool_quotas: std::collections::BTreeMap<String, PoolQuota>,
     pub default_cpu_affinity_mask: Vec<u32>,
     pub cpu_quota_cores: u32,
-    pub vulkan_icd_by_kind: BTreeMap<AcceleratorKind, String>,
+    pub vulkan_icd_by_kind: std::collections::BTreeMap<crate::live_probe::AcceleratorKind, String>,
 }
 
 impl Default for ActuatorConfig {
@@ -39,10 +28,10 @@ impl Default for ActuatorConfig {
         Self {
             cgroup_root: None,
             current_epoch: 0,
-            pool_quotas: BTreeMap::new(),
+            pool_quotas: std::collections::BTreeMap::new(),
             default_cpu_affinity_mask: Vec::new(),
-            cpu_quota_cores: DEFAULT_CPU_QUOTA_CORES,
-            vulkan_icd_by_kind: BTreeMap::new(),
+            cpu_quota_cores: super::DEFAULT_CPU_QUOTA_CORES,
+            vulkan_icd_by_kind: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -58,16 +47,16 @@ pub struct ReservationIsolationPlan {
     pub cgroup_cpu_max: Option<String>,
     pub cgroup_memory_max_bytes: Option<u64>,
     pub cpu_affinity_mask: Vec<u32>,
-    pub env_vars: BTreeMap<String, String>,
-    pub exclusive_device_locks: BTreeSet<String>,
-    pub materialized_cgroup_path: Option<PathBuf>,
+    pub env_vars: std::collections::BTreeMap<String, String>,
+    pub exclusive_device_locks: std::collections::BTreeSet<String>,
+    pub materialized_cgroup_path: Option<std::path::PathBuf>,
 }
 
 impl ReservationIsolationPlan {
     /// Render deterministic canonical JSON for CLI and audit inspection.
     #[must_use]
     pub fn to_json_string(&self) -> String {
-        let mut out = crate::live_probe::JsonBuffer::with_capacity(512);
+        let mut out = crate::live_probe::codec::JsonBuffer::with_capacity(512);
         out.push('{');
         out.push_kv_str("allocation_id", &self.allocation_id, true);
         out.push_kv_str("host_id", &self.host_id, false);
@@ -119,7 +108,7 @@ impl ReservationIsolationPlan {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ActiveRecord {
-    pub(super) allocation: Allocation,
-    pub(super) evidence: ActivationEvidence,
+    pub(super) allocation: molten_core::compute_capacity::Allocation,
+    pub(super) evidence: molten_core::compute_capacity::ActivationEvidence,
     pub(super) plan: ReservationIsolationPlan,
 }

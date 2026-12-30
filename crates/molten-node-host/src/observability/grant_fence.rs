@@ -3,10 +3,6 @@
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 
-use std::collections::BTreeSet;
-use std::sync::Arc;
-use std::sync::RwLock;
-
 /// Authenticated grant presentation for opening an observation stream or sealing a capsule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObserveGrant {
@@ -73,13 +69,13 @@ impl core::error::Error for ObserveStreamError {}
 #[derive(Debug, Clone)]
 struct FenceState {
     current_generation: u64,
-    revoked_grants: BTreeSet<String>,
+    revoked_grants: std::collections::BTreeSet<String>,
 }
 
 /// Shared atomic grant-generation fence consulted at every frame release and capsule seal.
 #[derive(Debug, Clone)]
 pub struct ObserveGrantFence {
-    inner: Arc<RwLock<FenceState>>,
+    inner: std::sync::Arc<std::sync::RwLock<FenceState>>,
 }
 
 impl Default for ObserveGrantFence {
@@ -92,9 +88,9 @@ impl ObserveGrantFence {
     #[must_use]
     pub fn new(initial_generation: u64) -> Self {
         Self {
-            inner: Arc::new(RwLock::new(FenceState {
+            inner: std::sync::Arc::new(std::sync::RwLock::new(FenceState {
                 current_generation: initial_generation.max(1),
-                revoked_grants: BTreeSet::new(),
+                revoked_grants: std::collections::BTreeSet::new(),
             })),
         }
     }

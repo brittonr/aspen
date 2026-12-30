@@ -1,26 +1,16 @@
 //! Mantle GC lease pinning and lease-directory loading.
 
-use super::args::LEASES_SUBDIR;
-use super::args::LeasePinArgs;
-use super::args::LeasePinOutput;
-use super::io::acquire_state_lock;
-use super::io::check_optional_regular_file;
-use super::io::invalid;
-use super::io::list_envelope_files;
-use super::io::read_bounded_bytes;
-use super::io::validate_clean_state_root;
-use super::io::validate_state_subdir;
-use super::io::write_atomic;
-
-pub(super) fn run_lease_pin(args: LeasePinArgs) -> molten::failures::Result<()> {
-    validate_clean_state_root(&args.state_root)?;
+pub(super) fn run_lease_pin(args: super::args::LeasePinArgs) -> molten::failures::Result<()> {
+    super::io::validate_clean_state_root(&args.state_root)?;
     molten::mantle_coord::validate_safe_stem(&args.lease_id, "lease_id")
-        .map_err(|error| invalid(format!("{error}")))?;
-    molten::mantle_coord::validate_safe_stem(&args.host, "host").map_err(|error| invalid(format!("{error}")))?;
+        .map_err(|error| super::io::invalid(format!("{error}")))?;
+    molten::mantle_coord::validate_safe_stem(&args.host, "host")
+        .map_err(|error| super::io::invalid(format!("{error}")))?;
     if args.ttl_ms == 0 {
-        return Err(invalid("ttl_ms must be greater than zero"));
+        return Err(super::io::invalid("ttl_ms must be greater than zero"));
     }
-    let expires_at_ms = args.now_ms.checked_add(args.ttl_ms).ok_or_else(|| invalid("now_ms + ttl_ms overflow"))?;
+    let expires_at_ms =
+        args.now_ms.checked_add(args.ttl_ms).ok_or_else(|| super::io::invalid("now_ms + ttl_ms overflow"))?;
 
     let lease = molten::mantle_coord::MantleGcLease {
         schema: String::from(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA),
@@ -31,26 +21,26 @@ pub(super) fn run_lease_pin(args: LeasePinArgs) -> molten::failures::Result<()> 
         expires_at_ms,
     };
     let envelope = molten::mantle_coord::encode_gc_lease_envelope(&lease)
-        .map_err(|error| invalid(format!("invalid GC lease: {error}")))?;
+        .map_err(|error| super::io::invalid(format!("invalid GC lease: {error}")))?;
 
-    let leases_dir = validate_state_subdir(&args.state_root, LEASES_SUBDIR)?;
+    let leases_dir = super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
     std::fs::create_dir_all(&leases_dir).map_err(molten::failures::Failure::from)?;
-    validate_state_subdir(&args.state_root, LEASES_SUBDIR)?;
-    let _lock = acquire_state_lock(&args.state_root)?;
+    super::io::validate_state_subdir(&args.state_root, super::args::LEASES_SUBDIR)?;
+    let _lock = super::io::acquire_state_lock(&args.state_root)?;
 
     let lease_path = leases_dir.join(format!("{}.preserves", lease.lease_id));
-    check_optional_regular_file(&lease_path, "lease")?;
-    write_atomic(&lease_path, envelope.canonical_bytes())?;
+    super::io::check_optional_regular_file(&lease_path, "lease")?;
+    super::io::write_atomic(&lease_path, envelope.canonical_bytes())?;
 
     if args.json {
-        let output = LeasePinOutput {
+        let output = super::args::LeasePinOutput {
             envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
             envelope_digest_blake3: envelope.envelope_digest().as_hex().to_owned(),
             path: lease_path.display().to_string(),
             lease,
         };
         let rendered = serde_json::to_string_pretty(&output)
-            .map_err(|error| invalid(format!("serialize lease-pin output: {error}")))?;
+            .map_err(|error| super::io::invalid(format!("serialize lease-pin output: {error}")))?;
         println!("{rendered}");
     } else {
         println!(
@@ -72,13 +62,16 @@ pub(super) fn load_lease_envelopes(
     match std::fs::symlink_metadata(dir) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_dir() {
-                return Err(invalid(format!("leases directory `{}` must be a regular directory", dir.display())));
+                return Err(super::io::invalid(format!(
+                    "leases directory `{}` must be a regular directory",
+                    dir.display()
+                )));
             }
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(molten::failures::Failure::from(error)),
     }
-    let mut paths = list_envelope_files(dir)?;
+    let mut paths = super::io::list_envelope_files(dir)?;
     paths.sort();
     let mut leases = Vec::with_capacity(paths.len());
     let mut seen_ids = std::collections::BTreeSet::new();
@@ -86,18 +79,18 @@ pub(super) fn load_lease_envelopes(
         let stem = path
             .file_stem()
             .and_then(|s| s.to_str())
-            .ok_or_else(|| invalid(format!("non-UTF-8 lease filename: {}", path.display())))?;
-        let raw_bytes = read_bounded_bytes(&path, "GC lease envelope")?;
+            .ok_or_else(|| super::io::invalid(format!("non-UTF-8 lease filename: {}", path.display())))?;
+        let raw_bytes = super::io::read_bounded_bytes(&path, "GC lease envelope")?;
         let (lease, _envelope) = molten::mantle_coord::decode_gc_lease_envelope(&raw_bytes)
-            .map_err(|error| invalid(format!("invalid lease envelope `{stem}.preserves`: {error}")))?;
+            .map_err(|error| super::io::invalid(format!("invalid lease envelope `{stem}.preserves`: {error}")))?;
         if lease.lease_id != stem {
-            return Err(invalid(format!(
+            return Err(super::io::invalid(format!(
                 "lease file `{stem}.preserves` lease_id `{}` does not match filename stem",
                 lease.lease_id
             )));
         }
         if !seen_ids.insert(lease.lease_id.clone()) {
-            return Err(invalid(format!("duplicate lease_id `{}` in leases directory", lease.lease_id)));
+            return Err(super::io::invalid(format!("duplicate lease_id `{}` in leases directory", lease.lease_id)));
         }
         leases.push((lease, raw_bytes));
     }

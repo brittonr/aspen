@@ -10,16 +10,6 @@
 use std::io::Write as _;
 
 use cap_fs_ext::OpenOptionsFollowExt as _;
-use molten_preserves_core::identity::ContentRef;
-use molten_preserves_core::writer::encode_canonical;
-use molten_retention_core::continuity_holds::ContinuityHoldReleaseRequest;
-use molten_retention_core::continuity_holds::ContinuityRetentionLedger;
-use molten_retention_core::continuity_holds::ContinuitySnapshotHoldRequest;
-use molten_retention_core::continuity_holds::GcRootManifest;
-use molten_retention_core::continuity_holds::GcRootRegistrationReceipt;
-use molten_retention_core::continuity_holds::GcRootReleaseReceipt;
-use molten_retention_core::continuity_holds::MantleCasBlobRef;
-use molten_retention_core::continuity_holds::SweepProtectionReport;
 pub use molten_retention_core::continuity_holds::VerifiedRetentionAuthorityWitness;
 
 /// Filename of the canonical packed Preserves Mantle CAS GC-root manifest inside the coordinator
@@ -33,7 +23,7 @@ pub enum HostGcHoldError {
     RegistrationRejected(String),
     ReleaseDenied {
         reason: String,
-        receipt: Box<GcRootReleaseReceipt>,
+        receipt: Box<molten_retention_core::continuity_holds::GcRootReleaseReceipt>,
     },
     PersistenceFailed(String),
     ExpiryFailed(String),
@@ -60,13 +50,13 @@ impl core::error::Error for HostGcHoldError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostSnapshotHoldInput {
     pub hold_name: String,
-    pub commit_ref: ContentRef,
-    pub prolly_root_ref: ContentRef,
-    pub prolly_subtree_refs: Vec<ContentRef>,
-    pub mantle_blob_refs: Vec<MantleCasBlobRef>,
+    pub commit_ref: molten_preserves_core::identity::ContentRef,
+    pub prolly_root_ref: molten_preserves_core::identity::ContentRef,
+    pub prolly_subtree_refs: Vec<molten_preserves_core::identity::ContentRef>,
+    pub mantle_blob_refs: Vec<molten_retention_core::continuity_holds::MantleCasBlobRef>,
     pub retention_class: String,
-    pub owner_ref: ContentRef,
-    pub policy_refs: Vec<ContentRef>,
+    pub owner_ref: molten_preserves_core::identity::ContentRef,
+    pub policy_refs: Vec<molten_preserves_core::identity::ContentRef>,
     pub expires_at_tick: u64,
 }
 
@@ -77,7 +67,7 @@ pub struct HostSnapshotHoldInput {
 #[derive(Debug)]
 pub struct HostContinuityGcRootCoordinator {
     state_dir: Option<cap_std::fs::Dir>,
-    ledger: ContinuityRetentionLedger,
+    ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger,
 }
 
 impl HostContinuityGcRootCoordinator {
@@ -87,7 +77,7 @@ impl HostContinuityGcRootCoordinator {
     pub fn with_cap_dir(state_dir: cap_std::fs::Dir) -> Self {
         Self {
             state_dir: Some(state_dir),
-            ledger: ContinuityRetentionLedger::new(),
+            ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger::new(),
         }
     }
 
@@ -96,17 +86,17 @@ impl HostContinuityGcRootCoordinator {
     pub fn in_memory() -> Self {
         Self {
             state_dir: None,
-            ledger: ContinuityRetentionLedger::new(),
+            ledger: molten_retention_core::continuity_holds::ContinuityRetentionLedger::new(),
         }
     }
 
     #[must_use]
-    pub const fn ledger(&self) -> &ContinuityRetentionLedger {
+    pub const fn ledger(&self) -> &molten_retention_core::continuity_holds::ContinuityRetentionLedger {
         &self.ledger
     }
 
     #[must_use]
-    pub fn current_manifest(&self) -> GcRootManifest {
+    pub fn current_manifest(&self) -> molten_retention_core::continuity_holds::GcRootManifest {
         self.ledger.gc_root_manifest()
     }
 
@@ -124,9 +114,9 @@ impl HostContinuityGcRootCoordinator {
         authority: Option<VerifiedRetentionAuthorityWitness>,
         input: &HostSnapshotHoldInput,
         now_tick: u64,
-    ) -> Result<GcRootRegistrationReceipt, HostGcHoldError> {
+    ) -> Result<molten_retention_core::continuity_holds::GcRootRegistrationReceipt, HostGcHoldError> {
         let witness = authority.ok_or(HostGcHoldError::MissingAuthorityWitness)?;
-        let req = ContinuitySnapshotHoldRequest {
+        let req = molten_retention_core::continuity_holds::ContinuitySnapshotHoldRequest {
             hold_name: input.hold_name.clone(),
             commit_ref: input.commit_ref.clone(),
             prolly_root_ref: input.prolly_root_ref.clone(),
@@ -149,7 +139,10 @@ impl HostContinuityGcRootCoordinator {
 
     /// Evaluate host garbage-collection sweep candidates against all active GC-root pins.
     #[must_use]
-    pub fn evaluate_sweep(&self, candidates: &[ContentRef]) -> SweepProtectionReport {
+    pub fn evaluate_sweep(
+        &self,
+        candidates: &[molten_preserves_core::identity::ContentRef],
+    ) -> molten_retention_core::continuity_holds::SweepProtectionReport {
         self.ledger.evaluate_sweep_candidates(candidates)
     }
 
@@ -165,12 +158,12 @@ impl HostContinuityGcRootCoordinator {
         &mut self,
         authority: Option<VerifiedRetentionAuthorityWitness>,
         hold_name: &str,
-        hold_ref: ContentRef,
-        requester_ref: ContentRef,
+        hold_ref: molten_preserves_core::identity::ContentRef,
+        requester_ref: molten_preserves_core::identity::ContentRef,
         now_tick: u64,
-    ) -> Result<GcRootReleaseReceipt, HostGcHoldError> {
+    ) -> Result<molten_retention_core::continuity_holds::GcRootReleaseReceipt, HostGcHoldError> {
         let evidence_refs = authority.as_ref().map(|w| w.evidence_refs().to_vec()).unwrap_or_default();
-        let req = ContinuityHoldReleaseRequest {
+        let req = molten_retention_core::continuity_holds::ContinuityHoldReleaseRequest {
             hold_name: hold_name.to_owned(),
             hold_ref,
             requester_ref,
@@ -193,7 +186,10 @@ impl HostContinuityGcRootCoordinator {
     ///
     /// # Errors
     /// Returns [`HostGcHoldError`] on logical tick regression or manifest write failure.
-    pub fn expire_holds(&mut self, now_tick: u64) -> Result<Vec<GcRootReleaseReceipt>, HostGcHoldError> {
+    pub fn expire_holds(
+        &mut self,
+        now_tick: u64,
+    ) -> Result<Vec<molten_retention_core::continuity_holds::GcRootReleaseReceipt>, HostGcHoldError> {
         let receipts =
             self.ledger.expire_holds(now_tick).map_err(|err| HostGcHoldError::ExpiryFailed(err.to_string()))?;
         self.sync_manifest_to_disk()?;
@@ -205,7 +201,7 @@ impl HostContinuityGcRootCoordinator {
             return Ok(());
         };
         let manifest = self.ledger.gc_root_manifest();
-        let bytes = encode_canonical(&manifest.value);
+        let bytes = molten_preserves_core::writer::encode_canonical(&manifest.value);
         let tmp_name = format!("{CONTINUITY_GC_ROOT_MANIFEST_FILENAME}.tmp");
         let mut opts = cap_std::fs::OpenOptions::new();
         opts.write(true).create(true).truncate(true).follow(cap_fs_ext::FollowSymlinks::No);

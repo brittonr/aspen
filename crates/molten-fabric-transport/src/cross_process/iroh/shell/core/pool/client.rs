@@ -1,26 +1,13 @@
-use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
-
 use super::super::*;
-use super::config::CachedPeerConnection;
-use super::config::MESH_POOL_ALPN;
-use super::config::MeshPeerTarget;
-use super::config::MeshPoolConfig;
-use super::config::MeshPoolStats;
-use super::config::PoolCounters;
-use super::config::bind_pooled_endpoint;
 
 /// Persistent multiplexed QUIC client pool over `molten/mesh-pool/2`.
 pub struct MeshPoolClient {
     endpoint: iroh::Endpoint,
-    local_addr: SocketAddr,
-    config: MeshPoolConfig,
-    cache: tokio::sync::Mutex<BTreeMap<iroh::EndpointId, CachedPeerConnection>>,
-    touch_seq: AtomicU64,
-    counters: Arc<PoolCounters>,
+    local_addr: std::net::SocketAddr,
+    config: super::config::MeshPoolConfig,
+    cache: tokio::sync::Mutex<std::collections::BTreeMap<iroh::EndpointId, super::config::CachedPeerConnection>>,
+    touch_seq: std::sync::atomic::AtomicU64,
+    counters: std::sync::Arc<super::config::PoolCounters>,
 }
 
 impl std::fmt::Debug for MeshPoolClient {
@@ -38,9 +25,9 @@ impl MeshPoolClient {
     /// Bind a persistent pooled Iroh endpoint with explicit relay roaming policy and bounded QUIC
     /// limits.
     pub async fn bind(
-        bind_addr: SocketAddr,
+        bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
-        config: MeshPoolConfig,
+        config: super::config::MeshPoolConfig,
     ) -> molten_node_host::error::Result<Self> {
         config.validate()?;
         if !capability.permits_client_bind(bind_addr) {
@@ -48,21 +35,21 @@ impl MeshPoolClient {
                 "mesh pool client requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
-        let endpoint = bind_pooled_endpoint(bind_addr, capability, &config, false).await?;
+        let endpoint = super::config::bind_pooled_endpoint(bind_addr, capability, &config, false).await?;
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
         Ok(Self {
             endpoint,
             local_addr,
             config,
-            cache: tokio::sync::Mutex::new(BTreeMap::new()),
-            touch_seq: AtomicU64::new(0),
-            counters: Arc::new(PoolCounters::default()),
+            cache: tokio::sync::Mutex::new(std::collections::BTreeMap::new()),
+            touch_seq: std::sync::atomic::AtomicU64::new(0),
+            counters: std::sync::Arc::new(super::config::PoolCounters::default()),
         })
     }
 
     /// Bound socket address of this pooled client.
     #[must_use]
-    pub const fn local_addr(&self) -> SocketAddr {
+    pub const fn local_addr(&self) -> std::net::SocketAddr {
         self.local_addr
     }
 
@@ -73,18 +60,18 @@ impl MeshPoolClient {
     }
 
     /// Snapshot of pool reuse, eviction, and digest ACK metrics.
-    pub async fn stats(&self) -> MeshPoolStats {
+    pub async fn stats(&self) -> super::config::MeshPoolStats {
         let cached_connections = self.cache.lock().await.len();
-        MeshPoolStats {
+        super::config::MeshPoolStats {
             cached_connections,
-            pool_hits: self.counters.pool_hits.load(Ordering::Relaxed),
-            pool_misses: self.counters.pool_misses.load(Ordering::Relaxed),
-            handshakes_completed: self.counters.handshakes_completed.load(Ordering::Relaxed),
-            evictions: self.counters.evictions.load(Ordering::Relaxed),
-            reconnects: self.counters.reconnects.load(Ordering::Relaxed),
-            frames_sent: self.counters.frames_sent.load(Ordering::Relaxed),
-            digest_acks_verified: self.counters.digest_acks_verified.load(Ordering::Relaxed),
-            digest_acks_rejected: self.counters.digest_acks_rejected.load(Ordering::Relaxed),
+            pool_hits: self.counters.pool_hits.load(std::sync::atomic::Ordering::Relaxed),
+            pool_misses: self.counters.pool_misses.load(std::sync::atomic::Ordering::Relaxed),
+            handshakes_completed: self.counters.handshakes_completed.load(std::sync::atomic::Ordering::Relaxed),
+            evictions: self.counters.evictions.load(std::sync::atomic::Ordering::Relaxed),
+            reconnects: self.counters.reconnects.load(std::sync::atomic::Ordering::Relaxed),
+            frames_sent: self.counters.frames_sent.load(std::sync::atomic::Ordering::Relaxed),
+            digest_acks_verified: self.counters.digest_acks_verified.load(std::sync::atomic::Ordering::Relaxed),
+            digest_acks_rejected: self.counters.digest_acks_rejected.load(std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -94,7 +81,7 @@ impl MeshPoolClient {
         let mut cache = self.cache.lock().await;
         if let Some(entry) = cache.remove(peer_id) {
             entry.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-evicted");
-            self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+            self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             true
         } else {
             false
@@ -108,7 +95,7 @@ impl MeshPoolClient {
     /// and a single fresh connection is dialed before failing.
     pub async fn send_frame_with_digest_ack(
         &self,
-        target: &MeshPeerTarget,
+        target: &super::config::MeshPeerTarget,
         payload: &[u8],
     ) -> molten_node_host::error::Result<[u8; COMPACT_DIGEST_ACK_BYTES]> {
         let payload_len = u64::try_from(payload.len()).map_err(|_| {
@@ -126,7 +113,7 @@ impl MeshPoolClient {
             Err(_first_err) if was_reused => {
                 // Cached connection went stale/closed between check and stream open: evict & reconnect once.
                 self.invalidate_if_same(&target.endpoint_id, &conn).await;
-                self.counters.reconnects.fetch_add(1, Ordering::Relaxed);
+                self.counters.reconnects.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let (fresh_conn, _reused) = self.acquire_connection(target).await?;
                 match self.exchange_on_connection(&fresh_conn, payload).await {
                     Ok(digest) => Ok(digest),
@@ -145,7 +132,7 @@ impl MeshPoolClient {
 
     /// Gracefully close all cached peer connections and the underlying Iroh endpoint.
     pub async fn close(self) {
-        let drained: Vec<CachedPeerConnection> = {
+        let drained: Vec<super::config::CachedPeerConnection> = {
             let mut cache = self.cache.lock().await;
             std::mem::take(&mut *cache).into_values().collect()
         };
@@ -157,7 +144,7 @@ impl MeshPoolClient {
 
     async fn acquire_connection(
         &self,
-        target: &MeshPeerTarget,
+        target: &super::config::MeshPeerTarget,
     ) -> molten_node_host::error::Result<(iroh::endpoint::Connection, bool)> {
         let mut was_replaced_stale = false;
         {
@@ -167,25 +154,28 @@ impl MeshPoolClient {
                 let is_under_stream_cap = entry.streams_used < self.config.max_streams_per_connection;
                 if is_open && is_under_stream_cap {
                     entry.streams_used = entry.streams_used.saturating_add(1);
-                    entry.last_touch_seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-                    self.counters.pool_hits.fetch_add(1, Ordering::Relaxed);
+                    entry.last_touch_seq =
+                        self.touch_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
+                    self.counters.pool_hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return Ok((entry.connection.clone(), true));
                 }
                 let stale = cache.remove(&target.endpoint_id);
                 if let Some(stale) = stale {
                     stale.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-rotated");
                 }
-                self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+                self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 was_replaced_stale = true;
             }
         }
 
         let endpoint_addr = target.to_endpoint_addr()?;
-        let connection =
-            tokio::time::timeout(self.config.connect_timeout, self.endpoint.connect(endpoint_addr, MESH_POOL_ALPN))
-                .await
-                .map_err(|_| molten_node_host::error::Failure::invalid_harness("mesh pool connect timed out"))?
-                .map_err(error)?;
+        let connection = tokio::time::timeout(
+            self.config.connect_timeout,
+            self.endpoint.connect(endpoint_addr, super::config::MESH_POOL_ALPN),
+        )
+        .await
+        .map_err(|_| molten_node_host::error::Failure::invalid_harness("mesh pool connect timed out"))?
+        .map_err(error)?;
 
         if connection.remote_id() != target.endpoint_id {
             connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
@@ -194,13 +184,13 @@ impl MeshPoolClient {
             ));
         }
 
-        self.counters.pool_misses.fetch_add(1, Ordering::Relaxed);
-        self.counters.handshakes_completed.fetch_add(1, Ordering::Relaxed);
+        self.counters.pool_misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.counters.handshakes_completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if was_replaced_stale {
-            self.counters.reconnects.fetch_add(1, Ordering::Relaxed);
+            self.counters.reconnects.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
 
-        let seq = self.touch_seq.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        let seq = self.touch_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
         {
             let mut cache = self.cache.lock().await;
             if !cache.contains_key(&target.endpoint_id) {
@@ -211,19 +201,19 @@ impl MeshPoolClient {
                         if let Some(evicted) = cache.remove(&evict_id) {
                             evicted.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-capacity-evict");
                         }
-                        self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+                        self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     } else {
                         break;
                     }
                 }
             }
-            if let Some(previous) = cache.insert(target.endpoint_id, CachedPeerConnection {
+            if let Some(previous) = cache.insert(target.endpoint_id, super::config::CachedPeerConnection {
                 connection: connection.clone(),
                 streams_used: 1,
                 last_touch_seq: seq,
             }) {
                 previous.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-replaced");
-                self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+                self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
 
@@ -243,14 +233,14 @@ impl MeshPoolClient {
         let ack_bytes =
             read_bounded_frame(&mut receive, COMPACT_DIGEST_ACK_BYTES as u64, self.config.io_timeout).await?;
         if let Err(err) = verify_compact_digest_ack(payload, &ack_bytes) {
-            self.counters.digest_acks_rejected.fetch_add(1, Ordering::Relaxed);
+            self.counters.digest_acks_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             return Err(err);
         }
         let digest: [u8; COMPACT_DIGEST_ACK_BYTES] = ack_bytes.try_into().map_err(|_| {
             molten_node_host::error::Failure::invalid_harness("mesh pool compact digest ACK size mismatch")
         })?;
-        self.counters.frames_sent.fetch_add(1, Ordering::Relaxed);
-        self.counters.digest_acks_verified.fetch_add(1, Ordering::Relaxed);
+        self.counters.frames_sent.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.counters.digest_acks_verified.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(digest)
     }
 
@@ -261,7 +251,7 @@ impl MeshPoolClient {
             && let Some(removed) = cache.remove(peer_id)
         {
             removed.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-broken");
-            self.counters.evictions.fetch_add(1, Ordering::Relaxed);
+            self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
 }

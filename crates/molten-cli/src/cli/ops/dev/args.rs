@@ -1,8 +1,6 @@
 //! Clap argument definitions for the `dev` CLI noun.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
-use std::path::PathBuf;
-
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum DevCommand {
     /// Start an isolated ephemeral local dev cluster over `DevTrustAnchor` (`<2s` cold startup).
@@ -19,7 +17,7 @@ pub(crate) enum DevCommand {
 pub(crate) struct DevUp {
     /// Isolated root directory for the ephemeral dev cluster (`state/` and `keyring/`).
     #[arg(long = "root", alias = "state-root")]
-    pub(crate) root: PathBuf,
+    pub(crate) root: std::path::PathBuf,
     /// Number of ephemeral dev nodes to provision (`1..=16`, generates `dev-1..dev-N`).
     #[arg(long = "nodes")]
     pub(crate) nodes_count: Option<u16>,
@@ -44,7 +42,7 @@ pub(crate) struct DevUp {
 pub(crate) struct DevDown {
     /// Isolated root directory of the ephemeral dev cluster to tear down.
     #[arg(long = "root", alias = "state-root")]
-    pub(crate) root: PathBuf,
+    pub(crate) root: std::path::PathBuf,
     /// Emit structured JSON receipt instead of human-readable lines.
     #[arg(long)]
     pub(crate) json: bool,
@@ -54,10 +52,10 @@ pub(crate) struct DevDown {
 pub(crate) struct DevDeploy {
     /// Isolated root directory of the running ephemeral dev cluster.
     #[arg(long = "root", alias = "state-root")]
-    pub(crate) root: PathBuf,
+    pub(crate) root: std::path::PathBuf,
     /// Path to the pinned Mantle materialization bundle JSON to verify and deploy.
     #[arg(long)]
-    pub(crate) bundle: PathBuf,
+    pub(crate) bundle: std::path::PathBuf,
     /// Optional target actor slug (defaults to the verified bundle's `name`).
     #[arg(long)]
     pub(crate) actor: Option<String>,
@@ -74,14 +72,14 @@ pub(crate) struct DevBuild {
     /// Path to a pinned Mantle materialization bundle JSON
     /// (`mantle-wasm-component-materialization-bundle-v1`).
     #[arg(long)]
-    pub(crate) bundle: Option<PathBuf>,
+    pub(crate) bundle: Option<std::path::PathBuf>,
     /// Path to a Mantle build manifest file or bundle directory containing
     /// `materialization-bundle.json`.
     #[arg(long)]
-    pub(crate) manifest: Option<PathBuf>,
+    pub(crate) manifest: Option<std::path::PathBuf>,
     /// Optional file path where the canonical `dev-mantle-build-receipt-v1` JSON will be written.
     #[arg(long)]
-    pub(crate) out: Option<PathBuf>,
+    pub(crate) out: Option<std::path::PathBuf>,
     /// Emit structured JSON receipt instead of human-readable lines.
     #[arg(long)]
     pub(crate) json: bool,

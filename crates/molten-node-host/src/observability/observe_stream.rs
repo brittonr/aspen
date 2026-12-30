@@ -6,13 +6,6 @@
 //! subsequently authorized releases and terminates the stream fail-closed.
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
-use std::collections::BTreeMap;
-use std::collections::VecDeque;
-
-use super::ObserveGrant;
-use super::ObserveGrantFence;
-use super::ObserveStreamError;
-
 /// Canonical ALPN protocol identifier for live read-only Aspen observation streams.
 pub const OBSERVE_PROTOCOL_ALPN: &str = "molten/observe/1";
 /// Required scope for live `cluster top` observation streams.
@@ -56,9 +49,9 @@ pub struct ObserveFrame {
 struct SubscriberSlot {
     subscriber_id: u64,
     kind: ObserveStreamKind,
-    grant: ObserveGrant,
+    grant: super::ObserveGrant,
     queue_limit: usize,
-    queue: VecDeque<ObserveFrame>,
+    queue: std::collections::VecDeque<ObserveFrame>,
     evicted: bool,
     terminated: bool,
 }
@@ -75,25 +68,25 @@ pub struct PublishOutcome {
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 #[derive(Debug)]
 pub struct ObserveStreamHub {
-    fence: ObserveGrantFence,
+    fence: super::ObserveGrantFence,
     next_subscriber_id: u64,
     next_frame_sequence: u64,
-    subscribers: BTreeMap<u64, SubscriberSlot>,
+    subscribers: std::collections::BTreeMap<u64, SubscriberSlot>,
 }
 
 impl ObserveStreamHub {
     #[must_use]
-    pub fn new(fence: ObserveGrantFence) -> Self {
+    pub fn new(fence: super::ObserveGrantFence) -> Self {
         Self {
             fence,
             next_subscriber_id: 1,
             next_frame_sequence: 1,
-            subscribers: BTreeMap::new(),
+            subscribers: std::collections::BTreeMap::new(),
         }
     }
 
     #[must_use]
-    pub fn fence(&self) -> &ObserveGrantFence {
+    pub fn fence(&self) -> &super::ObserveGrantFence {
         &self.fence
     }
 
@@ -105,11 +98,11 @@ impl ObserveStreamHub {
     pub fn subscribe(
         &mut self,
         kind: ObserveStreamKind,
-        grant: Option<&ObserveGrant>,
+        grant: Option<&super::ObserveGrant>,
         now_ms: u64,
         queue_limit: u64,
-    ) -> Result<u64, ObserveStreamError> {
-        let grant = grant.ok_or(ObserveStreamError::MissingGrant)?;
+    ) -> Result<u64, super::ObserveStreamError> {
+        let grant = grant.ok_or(super::ObserveStreamError::MissingGrant)?;
         let _gen = self.fence.verify_grant(grant, kind.required_scope(), now_ms)?;
         let subscriber_id = self.next_subscriber_id;
         self.next_subscriber_id = self.next_subscriber_id.saturating_add(1);
@@ -120,7 +113,7 @@ impl ObserveStreamHub {
             kind,
             grant: grant.clone(),
             queue_limit: bounded_limit,
-            queue: VecDeque::with_capacity(bounded_limit.min(32)),
+            queue: std::collections::VecDeque::with_capacity(bounded_limit.min(32)),
             evicted: false,
             terminated: false,
         });
@@ -175,19 +168,19 @@ impl ObserveStreamHub {
         &mut self,
         subscriber_id: u64,
         now_ms: u64,
-    ) -> Result<Option<ObserveFrame>, ObserveStreamError> {
+    ) -> Result<Option<ObserveFrame>, super::ObserveStreamError> {
         let slot = self
             .subscribers
             .get_mut(&subscriber_id)
-            .ok_or(ObserveStreamError::UnknownSubscriber(subscriber_id))?;
+            .ok_or(super::ObserveStreamError::UnknownSubscriber(subscriber_id))?;
         if slot.evicted {
-            return Err(ObserveStreamError::SlowWatcherEvicted {
+            return Err(super::ObserveStreamError::SlowWatcherEvicted {
                 subscriber_id,
                 queue_limit: slot.queue_limit,
             });
         }
         if slot.terminated {
-            return Err(ObserveStreamError::StreamTerminated);
+            return Err(super::ObserveStreamError::StreamTerminated);
         }
         if let Err(error) = self.fence.verify_grant(&slot.grant, slot.kind.required_scope(), now_ms) {
             slot.queue.clear();

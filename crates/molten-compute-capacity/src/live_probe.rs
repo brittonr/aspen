@@ -4,7 +4,7 @@
 //! via [`probe_from_snapshot`] into canonical `molten.compute.offer.v1` offers plus extended
 //! [`HostAcceleratorInventory`] records (canonical JSON and Preserves).
 
-mod codec;
+pub(crate) mod codec;
 mod fleet_gres;
 mod parser;
 pub mod snapshot;
@@ -12,7 +12,6 @@ pub mod snapshot;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::codec::JsonBuffer;
 pub use self::fleet_gres::*;
 pub use self::parser::probe_from_snapshot;
 pub use self::snapshot::AccelDeviceSnapshot;

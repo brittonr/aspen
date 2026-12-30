@@ -6,23 +6,12 @@
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
 
-use std::collections::BTreeMap;
-
-use molten_core::fabric_observability::CapsuleClosure;
-use molten_core::fabric_observability::CapsuleEffectRecord;
-use molten_core::fabric_observability::CapsuleKind;
-use molten_core::fabric_observability::CapsuleTurnRecord;
-use molten_core::fabric_observability::EvictionWatermark;
-use molten_core::fabric_observability::FlightCapsule;
-
-use super::FlightRecorderError;
-
 const CAPSULE_CODEC_HEADER: &str = "aspen.flight-capsule-codec.v1";
 const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 
 /// Encode a [`FlightCapsule`] into a deterministic line-oriented text format.
 #[must_use]
-pub fn encode_capsule_text(capsule: &FlightCapsule) -> String {
+pub fn encode_capsule_text(capsule: &molten_core::fabric_observability::FlightCapsule) -> String {
     let mut out = RecordBuffer(String::with_capacity(512));
     out.push_line(&[CAPSULE_CODEC_HEADER]);
     out.push_line(&[
@@ -104,13 +93,17 @@ const fn bool_flag(flag: bool) -> &'static str {
 ///
 /// # Errors
 /// Returns [`FlightRecorderError::Codec`] if the header, fields, or hex payloads are malformed.
-pub fn decode_capsule_text(raw: &str) -> Result<FlightCapsule, FlightRecorderError> {
+pub fn decode_capsule_text(
+    raw: &str,
+) -> Result<molten_core::fabric_observability::FlightCapsule, super::FlightRecorderError> {
     let mut lines = raw.lines();
-    let header = lines.next().ok_or_else(|| FlightRecorderError::Codec(String::from("missing codec header")))?;
+    let header = lines
+        .next()
+        .ok_or_else(|| super::FlightRecorderError::Codec(String::from("missing codec header")))?;
     if header != CAPSULE_CODEC_HEADER {
-        return Err(FlightRecorderError::Codec(format!("unexpected capsule header `{header}`")));
+        return Err(super::FlightRecorderError::Codec(format!("unexpected capsule header `{header}`")));
     }
-    let meta = lines.next().ok_or_else(|| FlightRecorderError::Codec(String::from("missing META record")))?;
+    let meta = lines.next().ok_or_else(|| super::FlightRecorderError::Codec(String::from("missing META record")))?;
     let mut capsule = parse_meta_line(meta)?;
 
     for line in lines {
@@ -133,7 +126,7 @@ pub fn decode_capsule_text(raw: &str) -> Result<FlightCapsule, FlightRecorderErr
                 let turn = capsule
                     .turns
                     .last_mut()
-                    .ok_or_else(|| FlightRecorderError::Codec(String::from("TURN_STATE before TURN")))?;
+                    .ok_or_else(|| super::FlightRecorderError::Codec(String::from("TURN_STATE before TURN")))?;
                 turn.state_entries_after.insert(k, v);
             }
             "EFFECT" => {
@@ -141,44 +134,44 @@ pub fn decode_capsule_text(raw: &str) -> Result<FlightCapsule, FlightRecorderErr
                 let turn = capsule
                     .turns
                     .last_mut()
-                    .ok_or_else(|| FlightRecorderError::Codec(String::from("EFFECT before TURN")))?;
+                    .ok_or_else(|| super::FlightRecorderError::Codec(String::from("EFFECT before TURN")))?;
                 turn.effects.push(eff);
             }
-            other => return Err(FlightRecorderError::Codec(format!("unknown capsule record tag `{other}`"))),
+            other => return Err(super::FlightRecorderError::Codec(format!("unknown capsule record tag `{other}`"))),
         }
     }
     Ok(capsule)
 }
 
-fn parse_meta_line(line: &str) -> Result<FlightCapsule, FlightRecorderError> {
+fn parse_meta_line(line: &str) -> Result<molten_core::fabric_observability::FlightCapsule, super::FlightRecorderError> {
     let mut parts = line.split('|');
     if parts.next() != Some("META") {
-        return Err(FlightRecorderError::Codec(String::from("expected META line")));
+        return Err(super::FlightRecorderError::Codec(String::from("expected META line")));
     }
     let schema = req_field(&mut parts, "schema")?.to_string();
     let capsule_id = req_field(&mut parts, "capsule_id")?.to_string();
     let kind = match req_field(&mut parts, "kind")? {
-        "diagnostic-redacted" => CapsuleKind::DiagnosticRedacted,
-        "replay-complete" => CapsuleKind::ReplayComplete,
-        other => return Err(FlightRecorderError::Codec(format!("unknown capsule kind `{other}`"))),
+        "diagnostic-redacted" => molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted,
+        "replay-complete" => molten_core::fabric_observability::CapsuleKind::ReplayComplete,
+        other => return Err(super::FlightRecorderError::Codec(format!("unknown capsule kind `{other}`"))),
     };
     let capture_grant_generation = parse_u64(req_field(&mut parts, "capture_grant_generation")?)?;
     let evicted_turn_count = parse_u64(req_field(&mut parts, "evicted_turn_count")?)?;
     let earliest_retained_turn_index = parse_u64(req_field(&mut parts, "earliest_retained_turn_index")?)?;
     let starting_state_root = req_field(&mut parts, "starting_state_root")?.to_string();
     let is_closure_complete = parse_flag(req_field(&mut parts, "is_closure_complete")?)?;
-    Ok(FlightCapsule {
+    Ok(molten_core::fabric_observability::FlightCapsule {
         schema,
         capsule_id,
         kind,
         capture_grant_generation,
-        eviction_watermark: EvictionWatermark {
+        eviction_watermark: molten_core::fabric_observability::EvictionWatermark {
             evicted_turn_count,
             earliest_retained_turn_index,
         },
-        closure: CapsuleClosure {
+        closure: molten_core::fabric_observability::CapsuleClosure {
             starting_state_root,
-            starting_state_entries: BTreeMap::new(),
+            starting_state_entries: std::collections::BTreeMap::new(),
             artifact_refs: Vec::new(),
             schema_refs: Vec::new(),
             policy_refs: Vec::new(),
@@ -188,7 +181,9 @@ fn parse_meta_line(line: &str) -> Result<FlightCapsule, FlightRecorderError> {
     })
 }
 
-fn parse_turn_line(parts: &mut core::str::Split<'_, char>) -> Result<CapsuleTurnRecord, FlightRecorderError> {
+fn parse_turn_line(
+    parts: &mut core::str::Split<'_, char>,
+) -> Result<molten_core::fabric_observability::CapsuleTurnRecord, super::FlightRecorderError> {
     let turn_index = parse_u64(req_field(parts, "turn_index")?)?;
     let turn_ref = req_field(parts, "turn_ref")?.to_string();
     let actor = decode_hex_utf8(req_field(parts, "actor")?)?;
@@ -213,7 +208,7 @@ fn parse_turn_line(parts: &mut core::str::Split<'_, char>) -> Result<CapsuleTurn
     };
     let before_state_root = req_field(parts, "before_state_root")?.to_string();
     let after_state_root = req_field(parts, "after_state_root")?.to_string();
-    Ok(CapsuleTurnRecord {
+    Ok(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index,
         turn_ref,
         actor,
@@ -223,13 +218,15 @@ fn parse_turn_line(parts: &mut core::str::Split<'_, char>) -> Result<CapsuleTurn
         causal_parent_ref,
         before_state_root,
         after_state_root,
-        state_entries_after: BTreeMap::new(),
+        state_entries_after: std::collections::BTreeMap::new(),
         effects: Vec::new(),
     })
 }
 
-fn parse_effect_line(parts: &mut core::str::Split<'_, char>) -> Result<CapsuleEffectRecord, FlightRecorderError> {
-    Ok(CapsuleEffectRecord {
+fn parse_effect_line(
+    parts: &mut core::str::Split<'_, char>,
+) -> Result<molten_core::fabric_observability::CapsuleEffectRecord, super::FlightRecorderError> {
+    Ok(molten_core::fabric_observability::CapsuleEffectRecord {
         sequence: parse_u64(req_field(parts, "sequence")?)?,
         effect_kind: decode_hex_utf8(req_field(parts, "effect_kind")?)?,
         input_bytes: decode_hex(req_field(parts, "input_bytes")?)?,
@@ -239,25 +236,28 @@ fn parse_effect_line(parts: &mut core::str::Split<'_, char>) -> Result<CapsuleEf
     })
 }
 
-fn parse_state_kv(parts: &mut core::str::Split<'_, char>) -> Result<(String, Vec<u8>), FlightRecorderError> {
+fn parse_state_kv(parts: &mut core::str::Split<'_, char>) -> Result<(String, Vec<u8>), super::FlightRecorderError> {
     let key = decode_hex_utf8(req_field(parts, "state_key")?)?;
     let val = decode_hex(req_field(parts, "state_value")?)?;
     Ok((key, val))
 }
 
-fn req_field<'a>(parts: &mut core::str::Split<'a, char>, name: &'static str) -> Result<&'a str, FlightRecorderError> {
-    parts.next().ok_or_else(|| FlightRecorderError::Codec(format!("missing field `{name}`")))
+fn req_field<'a>(
+    parts: &mut core::str::Split<'a, char>,
+    name: &'static str,
+) -> Result<&'a str, super::FlightRecorderError> {
+    parts.next().ok_or_else(|| super::FlightRecorderError::Codec(format!("missing field `{name}`")))
 }
 
-fn parse_u64(raw: &str) -> Result<u64, FlightRecorderError> {
-    raw.parse::<u64>().map_err(|_| FlightRecorderError::Codec(format!("invalid u64 `{raw}`")))
+fn parse_u64(raw: &str) -> Result<u64, super::FlightRecorderError> {
+    raw.parse::<u64>().map_err(|_| super::FlightRecorderError::Codec(format!("invalid u64 `{raw}`")))
 }
 
-fn parse_flag(raw: &str) -> Result<bool, FlightRecorderError> {
+fn parse_flag(raw: &str) -> Result<bool, super::FlightRecorderError> {
     match raw {
         "0" => Ok(false),
         "1" => Ok(true),
-        other => Err(FlightRecorderError::Codec(format!("invalid bool flag `{other}`"))),
+        other => Err(super::FlightRecorderError::Codec(format!("invalid bool flag `{other}`"))),
     }
 }
 
@@ -270,10 +270,10 @@ fn encode_hex(bytes: &[u8]) -> String {
     out
 }
 
-fn decode_hex(hex: &str) -> Result<Vec<u8>, FlightRecorderError> {
+fn decode_hex(hex: &str) -> Result<Vec<u8>, super::FlightRecorderError> {
     let raw = hex.as_bytes();
     if !raw.len().is_multiple_of(2) {
-        return Err(FlightRecorderError::Codec(String::from("odd hex length")));
+        return Err(super::FlightRecorderError::Codec(String::from("odd hex length")));
     }
     let mut out = Vec::with_capacity(raw.len() / 2);
     for pair in raw.chunks_exact(2) {
@@ -284,15 +284,15 @@ fn decode_hex(hex: &str) -> Result<Vec<u8>, FlightRecorderError> {
     Ok(out)
 }
 
-fn decode_hex_utf8(hex: &str) -> Result<String, FlightRecorderError> {
+fn decode_hex_utf8(hex: &str) -> Result<String, super::FlightRecorderError> {
     String::from_utf8(decode_hex(hex)?)
-        .map_err(|err| FlightRecorderError::Codec(format!("invalid UTF-8 hex payload: {err}")))
+        .map_err(|err| super::FlightRecorderError::Codec(format!("invalid UTF-8 hex payload: {err}")))
 }
 
-fn nibble(byte: u8) -> Result<u8, FlightRecorderError> {
+fn nibble(byte: u8) -> Result<u8, super::FlightRecorderError> {
     match byte {
         b'0'..=b'9' => Ok(byte - b'0'),
         b'a'..=b'f' => Ok(byte - b'a' + 10),
-        _ => Err(FlightRecorderError::Codec(String::from("non-hex nibble"))),
+        _ => Err(super::FlightRecorderError::Codec(String::from("non-hex nibble"))),
     }
 }

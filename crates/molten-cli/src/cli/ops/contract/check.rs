@@ -2,17 +2,7 @@
 //! `contracts/molten-cli-contract.v1.json`.
 // r[impl molten.contracts.locked_cli_and_json_export]
 
-use std::collections::BTreeMap;
 use std::io::Write as _;
-use std::path::Path;
-
-use super::args::ContractExportArgs;
-use super::args::ContractFormat;
-use super::schema::CommandSpec;
-use super::schema::MOLTEN_CLI_CONTRACT_SCHEMA;
-use super::schema::MoltenCliContract;
-use super::schema::build_contract;
-use super::schema::compute_payload_digest;
 
 const MAX_CONTRACT_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_REPORTED_DIFFS: usize = 32;
@@ -22,7 +12,7 @@ const MAX_REPORTED_DIFFS: usize = 32;
 /// # Errors
 /// Returns a [`molten::failures::Failure`] if serialization fails.
 pub fn export_contract_json() -> molten::failures::Result<(String, String)> {
-    let contract = build_contract()?;
+    let contract = super::schema::build_contract()?;
     let digest = contract.contract_blake3.clone();
     let mut rendered = serde_json::to_string_pretty(&contract).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("serialize locked CLI contract JSON: {err}"))
@@ -38,13 +28,13 @@ pub fn export_contract_json() -> molten::failures::Result<(String, String)> {
 /// Returns a [`molten::failures::Failure`] reporting exact subcommand, flag, schema, or digest
 /// drift whenever `existing_bytes` diverges from the compiled CLI contract.
 pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<String> {
-    let expected = build_contract()?;
+    let expected = super::schema::build_contract()?;
     let (expected_json, expected_digest) = export_contract_json()?;
 
     let existing_text = std::str::from_utf8(existing_bytes).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid UTF-8: {err}"))
     })?;
-    let parsed: MoltenCliContract = serde_json::from_str(existing_text).map_err(|err| {
+    let parsed: super::schema::MoltenCliContract = serde_json::from_str(existing_text).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid contract JSON: {err}"))
     })?;
 
@@ -73,7 +63,7 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
             parsed.contract_blake3
         ));
     }
-    let parsed_recomputed = compute_payload_digest(&parsed.payload)?;
+    let parsed_recomputed = super::schema::compute_payload_digest(&parsed.payload)?;
     if parsed.contract_blake3 != parsed_recomputed {
         diffs.push(format!(
             "contract_blake3: self-digest mismatch (recorded `{}` != payload digest `{}`)",
@@ -116,7 +106,7 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
 ///
 /// # Errors
 /// Returns a [`molten::failures::Failure`] if `path` is missing, unreadable, oversized, or drifted.
-pub fn check_contract_file(path: &Path) -> molten::failures::Result<String> {
+pub fn check_contract_file(path: &std::path::Path) -> molten::failures::Result<String> {
     let metadata = std::fs::metadata(path).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!(
             "contract drift detected: failed to read `{}`: {err}",
@@ -145,16 +135,16 @@ pub fn check_contract_file(path: &Path) -> molten::failures::Result<String> {
     check_contract_bytes(&bytes)
 }
 
-pub(super) fn run_export(args: ContractExportArgs) -> molten::failures::Result<()> {
+pub(super) fn run_export(args: super::args::ContractExportArgs) -> molten::failures::Result<()> {
     match args.format {
-        ContractFormat::Json => {}
+        super::args::ContractFormat::Json => {}
     }
 
     if args.check {
         let digest = check_contract_file(&args.path)?;
         println!(
             "contract check ok schema={} contract_blake3={} path={}",
-            MOLTEN_CLI_CONTRACT_SCHEMA,
+            super::schema::MOLTEN_CLI_CONTRACT_SCHEMA,
             digest,
             args.path.display()
         );
@@ -166,7 +156,7 @@ pub(super) fn run_export(args: ContractExportArgs) -> molten::failures::Result<(
         write_atomic(&out_path, rendered.as_bytes())?;
         println!(
             "contract export ok schema={} contract_blake3={} out={}",
-            MOLTEN_CLI_CONTRACT_SCHEMA,
+            super::schema::MOLTEN_CLI_CONTRACT_SCHEMA,
             digest,
             out_path.display()
         );
@@ -203,8 +193,8 @@ impl DiffLog {
 }
 
 fn diff_exit_codes(
-    expected: &BTreeMap<String, super::schema::ExitCodeSpec>,
-    actual: &BTreeMap<String, super::schema::ExitCodeSpec>,
+    expected: &std::collections::BTreeMap<String, super::schema::ExitCodeSpec>,
+    actual: &std::collections::BTreeMap<String, super::schema::ExitCodeSpec>,
     diffs: &mut DiffLog,
 ) {
     for (key, spec) in expected {
@@ -224,8 +214,8 @@ fn diff_exit_codes(
 }
 
 fn diff_binaries(
-    expected: &BTreeMap<String, super::schema::BinaryContract>,
-    actual: &BTreeMap<String, super::schema::BinaryContract>,
+    expected: &std::collections::BTreeMap<String, super::schema::BinaryContract>,
+    actual: &std::collections::BTreeMap<String, super::schema::BinaryContract>,
     diffs: &mut DiffLog,
 ) {
     for (bin_name, exp_bin) in expected {
@@ -255,27 +245,27 @@ enum DiffSubcommandFrame<'a> {
     ReportMissing(String),
     InspectSubcommand {
         path: String,
-        exp_cmd: &'a CommandSpec,
-        act_cmd: &'a CommandSpec,
+        exp_cmd: &'a super::schema::CommandSpec,
+        act_cmd: &'a super::schema::CommandSpec,
         depth: usize,
     },
     CheckRemovals {
         prefix: String,
-        expected: &'a BTreeMap<String, CommandSpec>,
-        actual: &'a BTreeMap<String, CommandSpec>,
+        expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+        actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
     },
     VisitMap {
         prefix: String,
-        expected: &'a BTreeMap<String, CommandSpec>,
-        actual: &'a BTreeMap<String, CommandSpec>,
+        expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+        actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
         depth: usize,
     },
 }
 
 struct MapVisit<'a> {
     prefix: String,
-    expected: &'a BTreeMap<String, CommandSpec>,
-    actual: &'a BTreeMap<String, CommandSpec>,
+    expected: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
+    actual: &'a std::collections::BTreeMap<String, super::schema::CommandSpec>,
     depth: usize,
 }
 
@@ -325,8 +315,8 @@ impl<'a> SubcommandDiffWalker<'a> {
 
 fn diff_subcommand_map(
     prefix: &str,
-    expected: &BTreeMap<String, CommandSpec>,
-    actual: &BTreeMap<String, CommandSpec>,
+    expected: &std::collections::BTreeMap<String, super::schema::CommandSpec>,
+    actual: &std::collections::BTreeMap<String, super::schema::CommandSpec>,
     diffs: &mut DiffLog,
 ) {
     let mut walker = SubcommandDiffWalker {
@@ -396,8 +386,8 @@ fn diff_subcommand_map(
 
 fn diff_args(
     cmd_path: &str,
-    expected: &BTreeMap<String, super::schema::ArgSpec>,
-    actual: &BTreeMap<String, super::schema::ArgSpec>,
+    expected: &std::collections::BTreeMap<String, super::schema::ArgSpec>,
+    actual: &std::collections::BTreeMap<String, super::schema::ArgSpec>,
     diffs: &mut DiffLog,
 ) {
     for (key, exp_arg) in expected {
@@ -420,8 +410,8 @@ fn diff_args(
 }
 
 fn diff_surfaces(
-    expected: &BTreeMap<String, super::schema::SurfaceContract>,
-    actual: &BTreeMap<String, super::schema::SurfaceContract>,
+    expected: &std::collections::BTreeMap<String, super::schema::SurfaceContract>,
+    actual: &std::collections::BTreeMap<String, super::schema::SurfaceContract>,
     diffs: &mut DiffLog,
 ) {
     for (surface, exp_surface) in expected {
@@ -469,8 +459,8 @@ fn diff_surfaces(
     }
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> molten::failures::Result<()> {
-    let parent = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Result<()> {
+    let parent = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
     std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
     let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(molten::failures::Failure::from)?;
     temp.write_all(bytes).map_err(molten::failures::Failure::from)?;

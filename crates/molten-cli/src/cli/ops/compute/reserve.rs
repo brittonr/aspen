@@ -1,38 +1,19 @@
-use std::collections::BTreeSet;
-
-use molten::compute_capacity::Allocation;
-use molten::compute_capacity::AllocationKind;
-use molten::compute_capacity::Claim;
 use molten::compute_capacity::ComputeBackendPort as _;
-use molten::compute_capacity::EnforcementStrength;
-use molten::compute_capacity::LiveComputeActuator;
-use molten::compute_capacity::MAX_ITEMS;
-use molten::compute_capacity::RESERVATION_SCHEMA;
-use molten::compute_capacity::ReservationStatus;
 
-use super::MAX_RESERVATION_TTL_SECS;
-use super::args::ComputeReserveArgs;
-use super::args::validate_cli_id;
-use super::ledger::PersistedClaim;
-use super::ledger::PersistedReservation;
-use super::ledger::load_live_reservations_readonly;
-use super::ledger::persist_live_reservations;
-use super::ledger::persisted_to_allocation;
-use super::probe_live_host_readonly;
-
-pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result<()> {
-    if args.ttl_secs == 0 || args.ttl_secs > MAX_RESERVATION_TTL_SECS {
+pub(super) fn run_reserve(args: &super::args::ComputeReserveArgs) -> molten::failures::Result<()> {
+    if args.ttl_secs == 0 || args.ttl_secs > super::MAX_RESERVATION_TTL_SECS {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "reserve --ttl-secs must be within 1..={MAX_RESERVATION_TTL_SECS}"
+            "reserve --ttl-secs must be within 1..={}",
+            super::MAX_RESERVATION_TTL_SECS
         )));
     }
-    validate_cli_id(&args.view, "--view")?;
-    validate_cli_id(&args.consumer, "--consumer")?;
+    super::args::validate_cli_id(&args.view, "--view")?;
+    super::args::validate_cli_id(&args.consumer, "--consumer")?;
     if let Some(op) = args.operation_id.as_deref() {
-        validate_cli_id(op, "--operation-id")?;
+        super::args::validate_cli_id(op, "--operation-id")?;
     }
 
-    let probed = probe_live_host_readonly(args.host_id.as_deref(), None)?;
+    let probed = super::probe_live_host_readonly(args.host_id.as_deref(), None)?;
     let claims = parse_pool_claims(&args.pools)?;
     let view = probed.offer.views.iter().find(|v| v.id == args.view).ok_or_else(|| {
         let known: Vec<&str> = probed.offer.views.iter().map(|v| v.id.as_str()).collect();
@@ -69,9 +50,9 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
         .checked_add(args.ttl_secs)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("reservation valid_until timestamp overflow"))?;
     let operation_id = args.operation_id.clone().unwrap_or_else(|| format!("op-{}-{}", args.consumer, now_epoch));
-    validate_cli_id(&operation_id, "operation_id")?;
+    super::args::validate_cli_id(&operation_id, "operation_id")?;
     let allocation_id = format!("alloc-{operation_id}");
-    validate_cli_id(&allocation_id, "allocation_id")?;
+    super::args::validate_cli_id(&allocation_id, "allocation_id")?;
 
     let mut authority_ids = Vec::with_capacity(claims.len());
     for claim in &claims {
@@ -82,8 +63,8 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
         }
     }
 
-    let allocation = Allocation {
-        schema: String::from(RESERVATION_SCHEMA),
+    let allocation = molten::compute_capacity::Allocation {
+        schema: String::from(molten::compute_capacity::RESERVATION_SCHEMA),
         id: allocation_id.clone(),
         host_id: probed.offer.host_id.clone(),
         host_incarnation: probed.offer.host_incarnation.clone(),
@@ -103,28 +84,28 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
         grant_ref: probed.inventory_ref.clone(),
         claims: claims.clone(),
         serving_allocation_id: None,
-        kind: AllocationKind::Execution,
-        status: ReservationStatus::Intent,
-        enforcement: EnforcementStrength::LogicalFenceOnly,
+        kind: molten::compute_capacity::AllocationKind::Execution,
+        status: molten::compute_capacity::ReservationStatus::Intent,
+        enforcement: molten::compute_capacity::EnforcementStrength::LogicalFenceOnly,
         activation_backend_ref: None,
     };
 
     // Load durable active reservations from --state-root (reaping expired leases first) so
     // repeated CLI invocations enforce cross-invocation exclusion and capacity ceilings.
     let mut existing_live = if let Some(state_root) = args.state_root.as_deref() {
-        load_live_reservations_readonly(state_root, now_epoch)?
+        super::ledger::load_live_reservations_readonly(state_root, now_epoch)?
     } else {
         Vec::new()
     };
 
     // Replay existing live reservations in an accounting-only actuator first so we do not
     // recreate already-materialized cgroup directories, then attach cgroup_root only if needed.
-    let mut actuator = LiveComputeActuator::from_probed(&probed, None, now_epoch);
+    let mut actuator = molten::compute_capacity::LiveComputeActuator::from_probed(&probed, None, now_epoch);
     for prior in &existing_live {
         if prior.host_id != probed.offer.host_id {
             continue;
         }
-        let prior_alloc = persisted_to_allocation(prior, &probed);
+        let prior_alloc = super::ledger::persisted_to_allocation(prior, &probed);
         actuator.activate(&prior_alloc).map_err(|issue| {
             molten::failures::Failure::invalid_harness(format!(
                 "failed to replay active reservation {}: {}",
@@ -155,12 +136,12 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
 
     if let Some(state_root) = args.state_root.as_deref() {
         if !existing_live.iter().any(|r| r.allocation_id == allocation_id) {
-            if existing_live.len() >= MAX_ITEMS {
+            if existing_live.len() >= molten::compute_capacity::MAX_ITEMS {
                 return Err(molten::failures::Failure::invalid_harness(
                     "compute reservation ledger reached maximum capacity",
                 ));
             }
-            existing_live.push(PersistedReservation {
+            existing_live.push(super::ledger::PersistedReservation {
                 allocation_id: allocation_id.clone(),
                 host_id: probed.offer.host_id.clone(),
                 view_id: view.id.clone(),
@@ -170,21 +151,21 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
                 backend_ref: evidence.backend_ref.clone(),
                 claims: claims
                     .iter()
-                    .map(|c| PersistedClaim {
+                    .map(|c| super::ledger::PersistedClaim {
                         pool_id: c.pool_id.clone(),
                         quantity: c.quantity,
                     })
                     .collect(),
             });
         }
-        persist_live_reservations(state_root, existing_live)?;
+        super::ledger::persist_live_reservations(state_root, existing_live)?;
     }
 
     if args.json {
         let plan_json: serde_json::Value = serde_json::from_str(&plan.to_json_string())
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         let payload = serde_json::json!({
-            "schema": RESERVATION_SCHEMA,
+            "schema": molten::compute_capacity::RESERVATION_SCHEMA,
             "allocation_id": evidence.allocation_id,
             "backend_ref": evidence.backend_ref,
             "is_active": evidence.is_active,
@@ -217,14 +198,17 @@ pub(super) fn run_reserve(args: &ComputeReserveArgs) -> molten::failures::Result
     Ok(())
 }
 
-pub(super) fn parse_pool_claims(raw_specs: &[String]) -> molten::failures::Result<Vec<Claim>> {
-    if raw_specs.is_empty() || raw_specs.len() > MAX_ITEMS {
+pub(super) fn parse_pool_claims(
+    raw_specs: &[String],
+) -> molten::failures::Result<Vec<molten::compute_capacity::Claim>> {
+    if raw_specs.is_empty() || raw_specs.len() > molten::compute_capacity::MAX_ITEMS {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "pool claims count must be within 1..={MAX_ITEMS}"
+            "pool claims count must be within 1..={}",
+            molten::compute_capacity::MAX_ITEMS
         )));
     }
     let mut claims = Vec::with_capacity(raw_specs.len());
-    let mut seen = BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
     for spec in raw_specs {
         let Some((pool_id, qty_str)) = spec.split_once('=') else {
             return Err(molten::failures::Failure::invalid_harness(format!(
@@ -239,11 +223,11 @@ pub(super) fn parse_pool_claims(raw_specs: &[String]) -> molten::failures::Resul
                 "invalid empty pool id or zero quantity in '{spec}'"
             )));
         }
-        validate_cli_id(pool_id, "pool_id")?;
+        super::args::validate_cli_id(pool_id, "pool_id")?;
         if !seen.insert(pool_id.to_string()) {
             return Err(molten::failures::Failure::invalid_harness(format!("duplicate --pool claim for {pool_id}")));
         }
-        claims.push(Claim {
+        claims.push(molten::compute_capacity::Claim {
             pool_id: pool_id.to_string(),
             quantity: qty,
         });

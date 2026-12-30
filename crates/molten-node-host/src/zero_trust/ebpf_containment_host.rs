@@ -13,10 +13,7 @@
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 
-use molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness;
-use molten_core::protocol_oracle::domain_ref;
 pub use molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy;
-use molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate;
 pub use molten_service_fsm_core::auto_containment::ContainmentActionPlan;
 pub use molten_service_fsm_core::auto_containment::ContainmentAuditReason;
 pub use molten_service_fsm_core::auto_containment::ContainmentAuthorityGrant;
@@ -27,13 +24,6 @@ pub use molten_service_fsm_core::auto_containment::EbpfContainmentTriggerKind;
 pub use molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus;
 pub use molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS;
 pub use molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST;
-use molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest;
-use molten_service_fsm_core::auto_containment::evaluate_ebpf_containment;
-use molten_service_fsm_core::auto_containment::match_verified_protected_rescue;
-use molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update;
-
-use crate::observability::EbpfStreamState;
-use crate::observability::LinuxHostObservationStream;
 
 const RESCUE_ALERT_DOMAIN: &str = "molten.host.protected-rescue-alert.v1";
 
@@ -143,19 +133,19 @@ pub enum HostContainmentOutcome {
 // r[impl linux_ebpf_observability.continuous_auto_containment_capsule]
 // r[impl linux_ebpf_observability.protected_rescue_allowlist]
 pub fn admit_host_containment_policy_from_witness(
-    witness: &AutoContainmentPolicyAuthorityWitness,
+    witness: &molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness,
     allow_mantle_store_prefix: bool,
 ) -> Result<AdmittedAutoContainmentPolicy, HostContainmentError> {
-    let pins: Vec<PinnedRescueBinaryDigest> = witness
+    let pins: Vec<molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest> = witness
         .pinned_rescue_digests()
         .iter()
-        .map(|p| PinnedRescueBinaryDigest {
+        .map(|p| molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest {
             rescue_id: p.rescue_id.clone(),
             immutable_store_path: p.immutable_store_path.clone(),
             binary_digest_ref: p.binary_digest_ref.clone(),
         })
         .collect();
-    let update = AutoContainmentPolicyUpdate {
+    let update = molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate {
         policy_ref: witness.policy_ref().to_owned(),
         policy_authority_ref: witness.witness_ref().to_owned(),
         is_enabled: witness.is_enabled(),
@@ -165,7 +155,8 @@ pub fn admit_host_containment_policy_from_witness(
         allow_mantle_store_prefix,
         revocation_slo_ms: witness.revocation_slo_ms(),
     };
-    validate_auto_containment_policy_update(&update).map_err(HostContainmentError::Policy)
+    molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(&update)
+        .map_err(HostContainmentError::Policy)
 }
 
 /// Capability-gated host bridge wiring [`LinuxHostObservationStream`] + pure-core
@@ -222,14 +213,14 @@ where
     // r[impl linux_ebpf_observability.protected_rescue_allowlist]
     pub fn handle_observation(
         &mut self,
-        stream: &LinuxHostObservationStream,
+        stream: &crate::observability::LinuxHostObservationStream,
         policy: &AdmittedAutoContainmentPolicy,
-        authority_witness: Option<&AutoContainmentPolicyAuthorityWitness>,
+        authority_witness: Option<&molten_capability_authority_core::zero_trust::AutoContainmentPolicyAuthorityWitness>,
         observation: &EbpfContainmentObservation,
         now_secs: u64,
     ) -> Result<HostContainmentOutcome, HostContainmentError> {
         let mut effective_obs = observation.clone();
-        if !matches!(stream.state(), EbpfStreamState::Connected { .. }) {
+        if !matches!(stream.state(), crate::observability::EbpfStreamState::Connected { .. }) {
             effective_obs.window_status = EbpfObservationWindowStatus::PartialLossy;
         }
 
@@ -241,8 +232,13 @@ where
             expires_at_tick: w.expires_at_secs(),
         });
 
-        let decision = evaluate_ebpf_containment(policy, authority_grant.as_ref(), &effective_obs, now_secs)
-            .map_err(HostContainmentError::Policy)?;
+        let decision = molten_service_fsm_core::auto_containment::evaluate_ebpf_containment(
+            policy,
+            authority_grant.as_ref(),
+            &effective_obs,
+            now_secs,
+        )
+        .map_err(HostContainmentError::Policy)?;
 
         match decision {
             ContainmentDecision::NoActionBenign => Ok(HostContainmentOutcome::BenignNoAction),
@@ -274,7 +270,9 @@ where
         plan: ContainmentActionPlan,
     ) -> Result<HostContainmentOutcome, HostContainmentError> {
         // Defense-in-depth: re-verify canonical digest-pinned protected rescue invariant.
-        if let Some(protected) = match_verified_protected_rescue(policy, observation) {
+        if let Some(protected) =
+            molten_service_fsm_core::auto_containment::match_verified_protected_rescue(policy, observation)
+        {
             return Ok(HostContainmentOutcome::ProtectedRescueExempt {
                 rescue_id: protected.rescue_id,
                 critical_alert_code: protected.critical_alert_code,
@@ -311,5 +309,5 @@ where
 
 fn compute_rescue_alert_ref(rescue_id: &str, critical_alert_code: &str, window_ref: &str) -> String {
     let payload = format!("{rescue_id}\0{critical_alert_code}\0{window_ref}");
-    domain_ref(RESCUE_ALERT_DOMAIN, payload.as_bytes())
+    molten_core::protocol_oracle::domain_ref(RESCUE_ALERT_DOMAIN, payload.as_bytes())
 }

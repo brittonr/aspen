@@ -1,8 +1,6 @@
 //! Bounded Nickel record parser enforcing strict size, line, depth, and field ceilings.
 // r[impl molten.operator_workflow.dev_cluster_and_embedded_nickel]
 
-use std::collections::BTreeMap;
-
 pub(crate) const MAX_CLUSTER_TOPOLOGY_BYTES: u64 = 64 * 1024;
 const MAX_TOPOLOGY_LINES: usize = 512;
 const MAX_TOPOLOGY_DEPTH: usize = 16;
@@ -22,10 +20,12 @@ pub(super) enum NclValue {
     Int(u64),
     Bool,
     List(Vec<NclValue>),
-    Record(BTreeMap<String, NclValue>),
+    Record(std::collections::BTreeMap<String, NclValue>),
 }
 
-pub(super) fn parse_bounded_record(raw: &str) -> molten::failures::Result<BTreeMap<String, NclValue>> {
+pub(super) fn parse_bounded_record(
+    raw: &str,
+) -> molten::failures::Result<std::collections::BTreeMap<String, NclValue>> {
     if raw.trim().is_empty() {
         return Err(molten::failures::Failure::invalid_harness("cluster topology manifest is empty"));
     }
@@ -144,7 +144,7 @@ impl<'a> BoundedNclParser<'a> {
 
     fn parse_record(&mut self, depth: usize) -> molten::failures::Result<NclValue> {
         self.pos += 1;
-        let mut map = BTreeMap::new();
+        let mut map = std::collections::BTreeMap::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b'}') {

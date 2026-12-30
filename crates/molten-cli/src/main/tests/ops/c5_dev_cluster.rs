@@ -2,20 +2,22 @@
 //! bounded `cluster init <topology.ncl>`, durable single-use `cluster join <join-token>`, trust
 //! domain isolation, and preserved `molten` compatibility commands.
 
-use std::sync::Arc;
-use std::sync::Barrier;
-
 use molten::delegation::isolation::*;
 use molten::delegation::nonce_store::*;
 
 use super::helpers::*;
-use crate::cli_cluster::*;
-use crate::cli_dev::*;
-use crate::cli_root::TopCommand;
-use crate::cli_root::try_parse_cli;
+use crate::cli_cluster::ops::bound_join::*;
+use crate::cli_cluster::ops::lifecycle::*;
+use crate::cli_cluster::ops::topology::parser::*;
+use crate::cli_cluster::ops::topology::*;
+use crate::cli_dev::args::*;
+use crate::cli_dev::build::*;
+use crate::cli_dev::deploy::*;
+use crate::cli_dev::lifecycle::*;
+use crate::cli_dev::receipts::*;
 
-fn assert_parses(argv: &[&str], check: fn(&TopCommand) -> bool) {
-    let parsed = try_parse_cli(argv.iter().copied()).expect("parse cli").expect("subcommand");
+fn assert_parses(argv: &[&str], check: fn(&crate::cli_root::TopCommand) -> bool) {
+    let parsed = crate::cli_root::try_parse_cli(argv.iter().copied()).expect("parse cli").expect("subcommand");
     assert!(check(&parsed), "unexpected parsed command for {argv:?}");
 }
 
@@ -176,7 +178,7 @@ fn cluster_join_enforces_single_use_concurrency_restart_replay_unsigned_ticket_a
     // Concurrent double-redemption against one DurableNonceStore: strictly 1 ok, 1 err.
     let race_token = c5_issue_test_token("join-c5-race", C5_NONCE_2);
     let dir_root = molten::node_state::DirectoryRoot::open(&state_root).expect("open root");
-    let store = Arc::new(
+    let store = std::sync::Arc::new(
         DurableNonceStore::open(&dir_root, &DurableNonceLedgerConfig {
             audience: "aspen-prod",
             target_endpoint: "127.0.0.1:9443",
@@ -185,12 +187,12 @@ fn cluster_join_enforces_single_use_concurrency_restart_replay_unsigned_ticket_a
         })
         .expect("open store"),
     );
-    let barrier = Arc::new(Barrier::new(2));
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
     let (oks, errs) = std::thread::scope(|scope| {
         let handles: Vec<_> = ["node-r1", "node-r2"]
             .into_iter()
             .map(|node| {
-                let (s, b, t) = (Arc::clone(&store), Arc::clone(&barrier), race_token.clone());
+                let (s, b, t) = (std::sync::Arc::clone(&store), std::sync::Arc::clone(&barrier), race_token.clone());
                 scope.spawn(move || {
                     b.wait();
                     let req = JoinRedemptionRequest {
@@ -276,7 +278,7 @@ fn preserved_molten_reliability_dogfood_test_and_new_c5_cli_commands_parse() {
         "--root",
         "/tmp/r",
     ];
-    assert_parses(&rel, |t| matches!(t, TopCommand::Reliability { .. }));
+    assert_parses(&rel, |t| matches!(t, crate::cli_root::TopCommand::Reliability { .. }));
     assert_parses(
         &[
             "molten",
@@ -287,21 +289,25 @@ fn preserved_molten_reliability_dogfood_test_and_new_c5_cli_commands_parse() {
             "--out",
             "/tmp/o",
         ],
-        |t| matches!(t, TopCommand::Dogfood { .. }),
+        |t| matches!(t, crate::cli_root::TopCommand::Dogfood { .. }),
     );
     assert_parses(&["molten", "test", "catalog", "list", "--registry", "/tmp/reg"], |t| {
-        matches!(t, TopCommand::Test { .. })
+        matches!(t, crate::cli_root::TopCommand::Test { .. })
     });
     assert_parses(&["molten", "dev", "up", "--nodes", "3", "--root", "/tmp/d"], |t| {
-        matches!(t, TopCommand::Dev { .. })
+        matches!(t, crate::cli_root::TopCommand::Dev { .. })
     });
-    assert_parses(&["molten", "dev", "down", "--root", "/tmp/d"], |t| matches!(t, TopCommand::Dev { .. }));
+    assert_parses(&["molten", "dev", "down", "--root", "/tmp/d"], |t| {
+        matches!(t, crate::cli_root::TopCommand::Dev { .. })
+    });
     assert_parses(&["molten", "dev", "deploy", "--root", "/tmp/d", "--bundle", "b.json"], |t| {
-        matches!(t, TopCommand::Dev { .. })
+        matches!(t, crate::cli_root::TopCommand::Dev { .. })
     });
-    assert_parses(&["molten", "dev", "build", "--bundle", "b.json"], |t| matches!(t, TopCommand::Dev { .. }));
+    assert_parses(&["molten", "dev", "build", "--bundle", "b.json"], |t| {
+        matches!(t, crate::cli_root::TopCommand::Dev { .. })
+    });
     assert_parses(&["molten", "cluster", "init", "topo.ncl", "--state-root", "/tmp/c"], |t| {
-        matches!(t, TopCommand::Cluster { .. })
+        matches!(t, crate::cli_root::TopCommand::Cluster { .. })
     });
     let join = [
         "molten",
@@ -321,5 +327,5 @@ fn preserved_molten_reliability_dogfood_test_and_new_c5_cli_commands_parse() {
         "--cluster-secret-ref",
         C5_REF_A,
     ];
-    assert_parses(&join, |t| matches!(t, TopCommand::Cluster { .. }));
+    assert_parses(&join, |t| matches!(t, crate::cli_root::TopCommand::Cluster { .. }));
 }

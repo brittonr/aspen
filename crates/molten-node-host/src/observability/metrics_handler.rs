@@ -3,23 +3,6 @@
 //! zero-credential leakage.
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::net::SocketAddr;
-
-use molten_core::fabric_observability::CardinalityBudget;
-use molten_core::fabric_observability::CardinalityDecision;
-use molten_core::fabric_observability::CardinalityIssue;
-use molten_core::fabric_observability::OVERFLOW_SERIES_METRIC;
-use molten_core::fabric_observability::RedactionIssue;
-use molten_core::fabric_observability::RedactionPolicy;
-
-use super::MAX_PROMETHEUS_EXPOSITION_BYTES;
-use super::NodeMetricsSnapshot;
-use super::ScrapeAuthError;
-use super::ScrapeAuthPolicy;
-use super::ScrapeCapability;
-
 /// Canonical capability scope required to scrape `/metrics`.
 pub const OBSERVE_METRICS_SCRAPE_SCOPE: &str = "observe:metrics-scrape";
 /// OpenMetrics 1.0 content-type header value.
@@ -48,11 +31,11 @@ pub struct OpenMetricsScrapeResponse {
 /// Fail-closed error returned by [`MetricsScrapeHandler`] or bind-address validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MetricsHandlerError {
-    Auth(ScrapeAuthError),
-    WildcardBindForbidden(SocketAddr),
-    ZeroPortForbidden(SocketAddr),
-    Cardinality(CardinalityIssue),
-    Leakage(RedactionIssue),
+    Auth(super::ScrapeAuthError),
+    WildcardBindForbidden(std::net::SocketAddr),
+    ZeroPortForbidden(std::net::SocketAddr),
+    Cardinality(molten_core::fabric_observability::CardinalityIssue),
+    Leakage(molten_core::fabric_observability::RedactionIssue),
     PayloadExceedsBound { actual: usize, max: usize },
 }
 
@@ -77,8 +60,8 @@ impl core::fmt::Display for MetricsHandlerError {
 
 impl core::error::Error for MetricsHandlerError {}
 
-impl From<ScrapeAuthError> for MetricsHandlerError {
-    fn from(error: ScrapeAuthError) -> Self {
+impl From<super::ScrapeAuthError> for MetricsHandlerError {
+    fn from(error: super::ScrapeAuthError) -> Self {
         Self::Auth(error)
     }
 }
@@ -90,7 +73,7 @@ impl From<ScrapeAuthError> for MetricsHandlerError {
 /// Returns [`MetricsHandlerError::WildcardBindForbidden`] or
 /// [`MetricsHandlerError::ZeroPortForbidden`] fail-closed.
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
-pub fn validate_unicast_bind_addr(addr: SocketAddr) -> Result<SocketAddr, MetricsHandlerError> {
+pub fn validate_unicast_bind_addr(addr: std::net::SocketAddr) -> Result<std::net::SocketAddr, MetricsHandlerError> {
     if addr.ip().is_unspecified() {
         return Err(MetricsHandlerError::WildcardBindForbidden(addr));
     }
@@ -105,10 +88,10 @@ pub fn validate_unicast_bind_addr(addr: SocketAddr) -> Result<SocketAddr, Metric
 // r[impl molten.fabric_observability.live_telemetry_and_causal_propagation]
 #[derive(Debug, Clone)]
 pub struct MetricsScrapeHandler {
-    bind_addr: SocketAddr,
-    policy: ScrapeAuthPolicy,
-    budget: CardinalityBudget,
-    redaction: RedactionPolicy,
+    bind_addr: std::net::SocketAddr,
+    policy: super::ScrapeAuthPolicy,
+    budget: molten_core::fabric_observability::CardinalityBudget,
+    redaction: molten_core::fabric_observability::RedactionPolicy,
 }
 
 impl MetricsScrapeHandler {
@@ -118,10 +101,10 @@ impl MetricsScrapeHandler {
     /// # Errors
     /// Returns [`MetricsHandlerError`] if `bind_addr` is wildcard or port 0.
     pub fn new(
-        bind_addr: SocketAddr,
-        mut policy: ScrapeAuthPolicy,
-        budget: CardinalityBudget,
-        redaction: RedactionPolicy,
+        bind_addr: std::net::SocketAddr,
+        mut policy: super::ScrapeAuthPolicy,
+        budget: molten_core::fabric_observability::CardinalityBudget,
+        redaction: molten_core::fabric_observability::RedactionPolicy,
     ) -> Result<Self, MetricsHandlerError> {
         let bind_addr = validate_unicast_bind_addr(bind_addr)?;
         policy.required_scope = String::from(OBSERVE_METRICS_SCRAPE_SCOPE);
@@ -134,17 +117,17 @@ impl MetricsScrapeHandler {
     }
 
     #[must_use]
-    pub const fn bind_addr(&self) -> SocketAddr {
+    pub const fn bind_addr(&self) -> std::net::SocketAddr {
         self.bind_addr
     }
 
     #[must_use]
-    pub const fn budget(&self) -> &CardinalityBudget {
+    pub const fn budget(&self) -> &molten_core::fabric_observability::CardinalityBudget {
         &self.budget
     }
 
     #[must_use]
-    pub const fn policy(&self) -> &ScrapeAuthPolicy {
+    pub const fn policy(&self) -> &super::ScrapeAuthPolicy {
         &self.policy
     }
 
@@ -161,14 +144,15 @@ impl MetricsScrapeHandler {
     pub fn handle_scrape(
         &mut self,
         samples: &[OpenMetricsSample],
-        capability: Option<&ScrapeCapability>,
+        capability: Option<&super::ScrapeCapability>,
         now_ms: u64,
         forbidden_raw_secrets: &[&[u8]],
     ) -> Result<OpenMetricsScrapeResponse, MetricsHandlerError> {
         verify_scrape_capability(capability, &self.policy, now_ms)?;
         let mut redacted_labels = 0_u32;
         let mut admitted_rows = Vec::with_capacity(samples.len());
-        let mut overflow_buckets: BTreeMap<Vec<(String, String)>, u64> = BTreeMap::new();
+        let mut overflow_buckets: std::collections::BTreeMap<Vec<(String, String)>, u64> =
+            std::collections::BTreeMap::new();
 
         for sample in samples {
             let mut scrubbed_labels = Vec::with_capacity(sample.labels.len());
@@ -185,7 +169,7 @@ impl MetricsScrapeHandler {
                 .verify_zero_leakage(&verify_pairs, forbidden_raw_secrets)
                 .map_err(MetricsHandlerError::Leakage)?;
             match self.budget.admit(&sample.metric_name, &verify_pairs).map_err(MetricsHandlerError::Cardinality)? {
-                CardinalityDecision::Admitted { series_key, .. } => {
+                molten_core::fabric_observability::CardinalityDecision::Admitted { series_key, .. } => {
                     admitted_rows.push((
                         series_key.metric_name,
                         sample.help.clone(),
@@ -194,8 +178,9 @@ impl MetricsScrapeHandler {
                         sample.value,
                     ));
                 }
-                CardinalityDecision::FoldedToOverflow {
-                    overflow_series_key, ..
+                molten_core::fabric_observability::CardinalityDecision::FoldedToOverflow {
+                    overflow_series_key,
+                    ..
                 } => {
                     let count = overflow_buckets.entry(overflow_series_key.labels).or_insert(0);
                     *count = count.saturating_add(1);
@@ -225,14 +210,14 @@ impl MetricsScrapeHandler {
     /// Returns [`MetricsHandlerError`] fail-closed if authorization or validation fails.
     pub fn handle_node_snapshot_scrape(
         &mut self,
-        snapshot: &NodeMetricsSnapshot,
+        snapshot: &super::NodeMetricsSnapshot,
         extra_samples: &[OpenMetricsSample],
-        capability: Option<&ScrapeCapability>,
+        capability: Option<&super::ScrapeCapability>,
         now_ms: u64,
         forbidden_raw_secrets: &[&[u8]],
     ) -> Result<OpenMetricsScrapeResponse, MetricsHandlerError> {
         if snapshot.node_id.is_empty() {
-            return Err(MetricsHandlerError::Auth(ScrapeAuthError::InvalidNodeId));
+            return Err(MetricsHandlerError::Auth(super::ScrapeAuthError::InvalidNodeId));
         }
         let node = (String::from("node"), snapshot.node_id.clone());
         let mut combined = vec![
@@ -271,22 +256,22 @@ impl MetricsScrapeHandler {
 }
 
 fn verify_scrape_capability(
-    capability: Option<&ScrapeCapability>,
-    policy: &ScrapeAuthPolicy,
+    capability: Option<&super::ScrapeCapability>,
+    policy: &super::ScrapeAuthPolicy,
     now_ms: u64,
-) -> Result<(), ScrapeAuthError> {
-    let cap = capability.ok_or(ScrapeAuthError::MissingCapability)?;
+) -> Result<(), super::ScrapeAuthError> {
+    let cap = capability.ok_or(super::ScrapeAuthError::MissingCapability)?;
     if cap.token_id.is_empty() || !policy.allowed_tokens.contains(&cap.token_id) {
-        return Err(ScrapeAuthError::UnauthorizedToken);
+        return Err(super::ScrapeAuthError::UnauthorizedToken);
     }
     if cap.revoked || policy.revoked_tokens.contains(&cap.token_id) {
-        return Err(ScrapeAuthError::RevokedCapability);
+        return Err(super::ScrapeAuthError::RevokedCapability);
     }
     if now_ms >= cap.expires_at_ms {
-        return Err(ScrapeAuthError::ExpiredCapability);
+        return Err(super::ScrapeAuthError::ExpiredCapability);
     }
     if cap.scope != policy.required_scope {
-        return Err(ScrapeAuthError::ScopeMismatch);
+        return Err(super::ScrapeAuthError::ScopeMismatch);
     }
     Ok(())
 }
@@ -295,10 +280,10 @@ type AdmittedRow = (String, String, &'static str, Vec<(String, String)>, u64);
 
 fn render_openmetrics_body(
     admitted: &[AdmittedRow],
-    overflow_buckets: &BTreeMap<Vec<(String, String)>, u64>,
+    overflow_buckets: &std::collections::BTreeMap<Vec<(String, String)>, u64>,
 ) -> Result<String, MetricsHandlerError> {
     let mut out = String::with_capacity(512);
-    let mut declared = BTreeSet::new();
+    let mut declared = std::collections::BTreeSet::new();
     for (metric_name, help, metric_type, labels, value) in admitted {
         if declared.insert(metric_name.as_str()) {
             out.push_str("# HELP ");
@@ -315,19 +300,23 @@ fn render_openmetrics_body(
     }
     if !overflow_buckets.is_empty() {
         out.push_str("# HELP ");
-        out.push_str(OVERFLOW_SERIES_METRIC);
+        out.push_str(molten_core::fabric_observability::OVERFLOW_SERIES_METRIC);
         out.push_str(" Folded high-cardinality telemetry series count.\n# TYPE ");
-        out.push_str(OVERFLOW_SERIES_METRIC);
+        out.push_str(molten_core::fabric_observability::OVERFLOW_SERIES_METRIC);
         out.push_str(" counter\n");
         for (labels, count) in overflow_buckets {
-            out.push_str(&format_labeled_sample(OVERFLOW_SERIES_METRIC, labels, *count));
+            out.push_str(&format_labeled_sample(
+                molten_core::fabric_observability::OVERFLOW_SERIES_METRIC,
+                labels,
+                *count,
+            ));
         }
     }
     out.push_str("# EOF\n");
-    if out.len() > MAX_PROMETHEUS_EXPOSITION_BYTES {
+    if out.len() > super::MAX_PROMETHEUS_EXPOSITION_BYTES {
         return Err(MetricsHandlerError::PayloadExceedsBound {
             actual: out.len(),
-            max: MAX_PROMETHEUS_EXPOSITION_BYTES,
+            max: super::MAX_PROMETHEUS_EXPOSITION_BYTES,
         });
     }
     Ok(out)

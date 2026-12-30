@@ -15,27 +15,8 @@
 use std::io::Write as _;
 
 use cap_fs_ext::OpenOptionsFollowExt as _;
-use molten_capability_authority_core::zero_trust::BreakGlassDrillReceiptClaim;
 use molten_capability_authority_core::zero_trust::BreakGlassDrillVerifierPort;
-use molten_capability_authority_core::zero_trust::ThresholdWitnessError;
 pub use molten_capability_authority_core::zero_trust::VerifiedBreakGlassDrillWitness;
-use molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt;
-use molten_preserves_core::kamacite_v2::domain_blake3_bytes;
-use molten_vault_core::BreakGlassLocalAuditReceipt;
-use molten_vault_core::BreakGlassLocalRecoveryMachine;
-use molten_vault_core::BreakGlassRecoveryCapability;
-use molten_vault_core::BreakGlassRecoveryOutcome;
-use molten_vault_core::BreakGlassRecoveryPorts;
-use molten_vault_core::BreakGlassRecoveryRequest;
-use molten_vault_core::CapabilityAuthorityKey;
-use molten_vault_core::ConsoleRecoveryChallenge;
-use molten_vault_core::IssueConsoleChallengeInput;
-use molten_vault_core::SealedLocalRecoveryAnchor;
-use molten_vault_core::SecretId;
-use molten_vault_core::SecretScope;
-use molten_vault_core::VerifyCapabilityInput;
-use molten_vault_core::verify_break_glass_audit_chain;
-use molten_vault_core::verify_capability_token;
 
 /// Filename inside the capability-rooted host state directory holding pending local break-glass
 /// audit records queued for delayed `molten/observe/1` reconciliation.
@@ -52,7 +33,7 @@ pub(crate) const RECOVERY_CAP_KEY_CONTEXT: &str = "aspen.vault.break-glass-local
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostBreakGlassError {
     Vault(String),
-    AuthorityWitness(ThresholdWitnessError),
+    AuthorityWitness(molten_capability_authority_core::zero_trust::ThresholdWitnessError),
     PersistenceFailed(String),
 }
 
@@ -78,17 +59,17 @@ impl core::error::Error for HostBreakGlassError {}
 /// exclusively from a KEK reconstructed against `SealedLocalRecoveryAnchor.kek_commitment_blake3`
 /// or unsealed from `BreakGlassRecoveryPorts::recovery_signing_key_port`.
 struct VaultAuditChainBreakGlassVerifier<'a> {
-    audit_chain: &'a [BreakGlassLocalAuditReceipt],
-    capability: &'a BreakGlassRecoveryCapability,
-    capability_signing_key: &'a CapabilityAuthorityKey,
+    audit_chain: &'a [molten_vault_core::BreakGlassLocalAuditReceipt],
+    capability: &'a molten_vault_core::BreakGlassRecoveryCapability,
+    capability_signing_key: &'a molten_vault_core::CapabilityAuthorityKey,
 }
 
 impl<'a> VaultAuditChainBreakGlassVerifier<'a> {
     #[must_use]
     const fn new(
-        audit_chain: &'a [BreakGlassLocalAuditReceipt],
-        capability: &'a BreakGlassRecoveryCapability,
-        capability_signing_key: &'a CapabilityAuthorityKey,
+        audit_chain: &'a [molten_vault_core::BreakGlassLocalAuditReceipt],
+        capability: &'a molten_vault_core::BreakGlassRecoveryCapability,
+        capability_signing_key: &'a molten_vault_core::CapabilityAuthorityKey,
     ) -> Self {
         Self {
             audit_chain,
@@ -105,56 +86,73 @@ impl BreakGlassDrillVerifierPort for VaultAuditChainBreakGlassVerifier<'_> {
 
     fn verify_break_glass_drill(
         &self,
-        claim: &BreakGlassDrillReceiptClaim,
+        claim: &molten_capability_authority_core::zero_trust::BreakGlassDrillReceiptClaim,
         now_secs: u64,
-    ) -> core::result::Result<(), ThresholdWitnessError> {
+    ) -> core::result::Result<(), molten_capability_authority_core::zero_trust::ThresholdWitnessError> {
         if self.audit_chain.is_empty() {
-            return Err(ThresholdWitnessError::VerifierDenied(String::from("break-glass audit chain is empty")));
+            return Err(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(
+                String::from("break-glass audit chain is empty"),
+            ));
         }
-        verify_break_glass_audit_chain(self.audit_chain)
-            .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("audit chain verification failed: {err}")))?;
+        molten_vault_core::verify_break_glass_audit_chain(self.audit_chain).map_err(|err| {
+            molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(format!(
+                "audit chain verification failed: {err}"
+            ))
+        })?;
 
         let Some(receipt) =
             self.audit_chain.iter().find(|r| format!("blake3:{}", r.receipt_digest_blake3) == claim.receipt_ref)
         else {
-            return Err(ThresholdWitnessError::VerifierDenied(String::from(
-                "claimed break-glass receipt_ref not present in verified audit chain",
-            )));
+            return Err(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(
+                String::from("claimed break-glass receipt_ref not present in verified audit chain"),
+            ));
         };
 
         if receipt.node_id != claim.node_id || receipt.generation != claim.target_generation {
-            return Err(ThresholdWitnessError::VerifierDenied(String::from(
-                "verified break-glass receipt node_id or generation mismatch",
-            )));
+            return Err(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(
+                String::from("verified break-glass receipt node_id or generation mismatch"),
+            ));
         }
         if receipt.requires_network || receipt.requires_raft_quorum || !receipt.mandatory_kek_rotation_required {
-            return Err(ThresholdWitnessError::BreakGlassViolatesOfflineInvariant);
+            return Err(
+                molten_capability_authority_core::zero_trust::ThresholdWitnessError::BreakGlassViolatesOfflineInvariant,
+            );
         }
         if receipt.capability_ref != claim.capability_ref || self.capability.capability_ref != claim.capability_ref {
-            return Err(ThresholdWitnessError::VerifierDenied(String::from(
-                "break-glass capability_ref mismatch between audit receipt and capability",
-            )));
+            return Err(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(
+                String::from("break-glass capability_ref mismatch between audit receipt and capability"),
+            ));
         }
         if self.capability.is_delegable {
-            return Err(ThresholdWitnessError::BreakGlassDelegationForbidden);
+            return Err(
+                molten_capability_authority_core::zero_trust::ThresholdWitnessError::BreakGlassDelegationForbidden,
+            );
         }
         if self.capability.node_id != claim.node_id {
-            return Err(ThresholdWitnessError::VerifierDenied(String::from("break-glass capability node_id mismatch")));
+            return Err(molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(
+                String::from("break-glass capability node_id mismatch"),
+            ));
         }
 
         let ttl_ms = self.capability.expires_at_ms.saturating_sub(self.capability.issued_at_ms);
         if ttl_ms == 0 || ttl_ms > molten_vault_core::BREAK_GLASS_MAX_RECOVERY_TTL_SECS.saturating_mul(1_000) {
-            return Err(ThresholdWitnessError::BreakGlassTtlExceedsCeiling);
+            return Err(
+                molten_capability_authority_core::zero_trust::ThresholdWitnessError::BreakGlassTtlExceedsCeiling,
+            );
         }
 
         let verify_now_ms = now_secs.saturating_mul(1_000).max(self.capability.issued_at_ms);
-        let expected_secret_id = SecretId::new(
-            SecretScope::Machine(claim.node_id.clone()),
+        let expected_secret_id = molten_vault_core::SecretId::new(
+            molten_vault_core::SecretScope::Machine(claim.node_id.clone()),
             String::from("break-glass-local-recovery"),
             String::from("capability"),
         )
-        .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("invalid break-glass secret id: {err}")))?;
-        verify_capability_token(&VerifyCapabilityInput {
+        .map_err(|err| {
+            molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(format!(
+                "invalid break-glass secret id: {err}"
+            ))
+        })?;
+        molten_vault_core::verify_capability_token(&molten_vault_core::VerifyCapabilityInput {
             key: self.capability_signing_key,
             token: &self.capability.token,
             expected_id: &expected_secret_id,
@@ -162,7 +160,11 @@ impl BreakGlassDrillVerifierPort for VaultAuditChainBreakGlassVerifier<'_> {
             expected_unit: "aspen-break-glass-recovery.service",
             now_ms: verify_now_ms,
         })
-        .map_err(|err| ThresholdWitnessError::VerifierDenied(format!("capability token verification failed: {err}")))?;
+        .map_err(|err| {
+            molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(format!(
+                "capability token verification failed: {err}"
+            ))
+        })?;
 
         Ok(())
     }
@@ -172,7 +174,7 @@ impl BreakGlassDrillVerifierPort for VaultAuditChainBreakGlassVerifier<'_> {
 /// `molten-vault-core` and minting its canonical `molten-capability-authority-core` drill witness.
 #[derive(Debug, Clone)]
 pub struct HostBreakGlassDrillExecution {
-    pub vault_outcome: BreakGlassRecoveryOutcome,
+    pub vault_outcome: molten_vault_core::BreakGlassRecoveryOutcome,
     pub drill_witness: VerifiedBreakGlassDrillWitness,
 }
 
@@ -184,10 +186,10 @@ pub struct HostBreakGlassDrillExecution {
 // r[impl molten.authority.threshold_root_and_break_glass_recovery]
 #[derive(Debug)]
 pub struct HostBreakGlassLocalAdapter {
-    anchor: SealedLocalRecoveryAnchor,
-    machine: BreakGlassLocalRecoveryMachine,
+    anchor: molten_vault_core::SealedLocalRecoveryAnchor,
+    machine: molten_vault_core::BreakGlassLocalRecoveryMachine,
     state_dir: Option<cap_std::fs::Dir>,
-    audit_chain: Vec<BreakGlassLocalAuditReceipt>,
+    audit_chain: Vec<molten_vault_core::BreakGlassLocalAuditReceipt>,
     pending_reconciliation_refs: Vec<String>,
 }
 
@@ -197,10 +199,10 @@ impl HostBreakGlassLocalAdapter {
     /// # Errors
     /// Returns [`HostBreakGlassError::Vault`] if the anchor fails validation.
     pub fn new(
-        anchor: SealedLocalRecoveryAnchor,
+        anchor: molten_vault_core::SealedLocalRecoveryAnchor,
         state_dir: Option<cap_std::fs::Dir>,
     ) -> Result<Self, HostBreakGlassError> {
-        let machine = BreakGlassLocalRecoveryMachine::new(anchor.clone())
+        let machine = molten_vault_core::BreakGlassLocalRecoveryMachine::new(anchor.clone())
             .map_err(|err| HostBreakGlassError::Vault(err.to_string()))?;
         Ok(Self {
             anchor,
@@ -234,7 +236,7 @@ impl HostBreakGlassLocalAdapter {
     }
 
     #[must_use]
-    pub fn audit_chain(&self) -> &[BreakGlassLocalAuditReceipt] {
+    pub fn audit_chain(&self) -> &[molten_vault_core::BreakGlassLocalAuditReceipt] {
         &self.audit_chain
     }
 
@@ -257,8 +259,8 @@ impl HostBreakGlassLocalAdapter {
     /// Returns [`HostBreakGlassError::Vault`] on invalid key/TTY/TTL or pending-challenge cap.
     pub fn issue_console_challenge(
         &mut self,
-        input: &IssueConsoleChallengeInput<'_>,
-    ) -> Result<ConsoleRecoveryChallenge, HostBreakGlassError> {
+        input: &molten_vault_core::IssueConsoleChallengeInput<'_>,
+    ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, HostBreakGlassError> {
         self.machine
             .issue_console_challenge(input)
             .map_err(|err| HostBreakGlassError::Vault(err.to_string()))
@@ -276,8 +278,8 @@ impl HostBreakGlassLocalAdapter {
     pub fn execute_drill_and_mint_witness(
         &mut self,
         cohort_id: &str,
-        request: &BreakGlassRecoveryRequest,
-        ports: &BreakGlassRecoveryPorts<'_>,
+        request: &molten_vault_core::BreakGlassRecoveryRequest,
+        ports: &molten_vault_core::BreakGlassRecoveryPorts<'_>,
         now_secs: u64,
     ) -> Result<HostBreakGlassDrillExecution, HostBreakGlassError> {
         let outcome =
@@ -289,7 +291,7 @@ impl HostBreakGlassLocalAdapter {
 
         let receipt_ref = format!("blake3:{}", outcome.audit_receipt.receipt_digest_blake3);
         let ttl_secs = outcome.capability.expires_at_ms.saturating_sub(outcome.capability.issued_at_ms) / 1_000;
-        let claim = BreakGlassDrillReceiptClaim {
+        let claim = molten_capability_authority_core::zero_trust::BreakGlassDrillReceiptClaim {
             node_id: outcome.audit_receipt.node_id.clone(),
             cohort_id: cohort_id.to_owned(),
             target_generation: outcome.audit_receipt.generation,
@@ -304,8 +306,9 @@ impl HostBreakGlassLocalAdapter {
             recorded_at_secs: outcome.audit_receipt.recorded_at_ms / 1_000,
         };
         let verifier = VaultAuditChainBreakGlassVerifier::new(&candidate_chain, &outcome.capability, &signing_key);
-        let drill_witness = verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
-            .map_err(HostBreakGlassError::AuthorityWitness)?;
+        let drill_witness =
+            molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
+                .map_err(HostBreakGlassError::AuthorityWitness)?;
 
         self.append_pending_reconciliation_line(&drill_witness, &outcome.audit_receipt.recovery_method)?;
         self.audit_chain = candidate_chain;
@@ -327,18 +330,20 @@ impl HostBreakGlassLocalAdapter {
     #[cfg(test)]
     pub(crate) fn verify_audit_chain_and_mint_witness_for_test(
         cohort_id: &str,
-        audit_chain: &[BreakGlassLocalAuditReceipt],
-        capability: &BreakGlassRecoveryCapability,
-        capability_signing_key: &CapabilityAuthorityKey,
+        audit_chain: &[molten_vault_core::BreakGlassLocalAuditReceipt],
+        capability: &molten_vault_core::BreakGlassRecoveryCapability,
+        capability_signing_key: &molten_vault_core::CapabilityAuthorityKey,
         now_secs: u64,
     ) -> Result<VerifiedBreakGlassDrillWitness, HostBreakGlassError> {
         let Some(latest) = audit_chain.last() else {
-            return Err(HostBreakGlassError::AuthorityWitness(ThresholdWitnessError::VerifierDenied(String::from(
-                "break-glass audit chain is empty",
-            ))));
+            return Err(HostBreakGlassError::AuthorityWitness(
+                molten_capability_authority_core::zero_trust::ThresholdWitnessError::VerifierDenied(String::from(
+                    "break-glass audit chain is empty",
+                )),
+            ));
         };
         let ttl_secs = capability.expires_at_ms.saturating_sub(capability.issued_at_ms) / 1_000;
-        let claim = BreakGlassDrillReceiptClaim {
+        let claim = molten_capability_authority_core::zero_trust::BreakGlassDrillReceiptClaim {
             node_id: latest.node_id.clone(),
             cohort_id: cohort_id.to_owned(),
             target_generation: latest.generation,
@@ -353,7 +358,8 @@ impl HostBreakGlassLocalAdapter {
             recorded_at_secs: latest.recorded_at_ms / 1_000,
         };
         let verifier = VaultAuditChainBreakGlassVerifier::new(audit_chain, capability, capability_signing_key);
-        verify_break_glass_drill_receipt(&claim, &verifier, now_secs).map_err(HostBreakGlassError::AuthorityWitness)
+        molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
+            .map_err(HostBreakGlassError::AuthorityWitness)
     }
 
     /// Drain queued local break-glass audit refs after network connectivity returns and
@@ -392,12 +398,14 @@ impl HostBreakGlassLocalAdapter {
 }
 
 fn derive_verification_key(
-    outcome: &BreakGlassRecoveryOutcome,
-    anchor: &SealedLocalRecoveryAnchor,
-    ports: &BreakGlassRecoveryPorts<'_>,
-) -> Result<CapabilityAuthorityKey, HostBreakGlassError> {
+    outcome: &molten_vault_core::BreakGlassRecoveryOutcome,
+    anchor: &molten_vault_core::SealedLocalRecoveryAnchor,
+    ports: &molten_vault_core::BreakGlassRecoveryPorts<'_>,
+) -> Result<molten_vault_core::CapabilityAuthorityKey, HostBreakGlassError> {
     if let Some(kek) = &outcome.recovered_kek {
-        return Ok(CapabilityAuthorityKey::from_bytes(domain_blake3_bytes(RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes())));
+        return Ok(molten_vault_core::CapabilityAuthorityKey::from_bytes(
+            molten_preserves_core::kamacite_v2::domain_blake3_bytes(RECOVERY_CAP_KEY_CONTEXT, kek.as_bytes()),
+        ));
     }
     ports
         .recovery_signing_key_port

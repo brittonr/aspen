@@ -4,19 +4,16 @@
 //! BLAKE3-pinned `contracts/molten-cli-contract.v1.json` manifest.
 // r[verify molten.contracts.locked_cli_and_json_export]
 
-use std::path::PathBuf;
-use std::process::Command;
-
-fn molten_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_molten"))
+fn molten_bin() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten"))
 }
 
-fn aspen_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_aspen"))
+fn aspen_bin() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_aspen"))
 }
 
-fn locked_contract_path() -> std::io::Result<PathBuf> {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+fn locked_contract_path() -> std::io::Result<std::path::PathBuf> {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../contracts/molten-cli-contract.v1.json")
         .canonicalize()
 }
@@ -27,7 +24,7 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
     let contract_path = locked_contract_path().expect("checked-in contracts/molten-cli-contract.v1.json");
 
     // 1. `molten contract export --format json --check` passes on checked-in contract.
-    let check_molten = Command::new(molten_bin())
+    let check_molten = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(&contract_path)
         .output()
@@ -41,7 +38,7 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
     assert!(check_stdout.contains("contract check ok schema=molten.cli-contract.v1"));
 
     // 2. `aspen policy contract export --format json --check` passes identically.
-    let check_aspen = Command::new(aspen_bin())
+    let check_aspen = std::process::Command::new(aspen_bin())
         .args(["policy", "contract", "export", "--format", "json", "--check", "--path"])
         .arg(&contract_path)
         .output()
@@ -53,11 +50,11 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
     );
 
     // 3. Export is byte-for-byte deterministic and contains zero host-local path leaks.
-    let export_a = Command::new(molten_bin())
+    let export_a = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json"])
         .output()
         .expect("first export");
-    let export_b = Command::new(molten_bin())
+    let export_b = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json"])
         .output()
         .expect("second export");
@@ -252,7 +249,7 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     let flag_path = dir.path().join("flag-drift.json");
     std::fs::write(&flag_path, serde_json::to_vec_pretty(&flag_drift).expect("json")).expect("write");
 
-    let flag_out = Command::new(molten_bin())
+    let flag_out = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(&flag_path)
         .output()
@@ -275,7 +272,7 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     let subcmd_path = dir.path().join("subcmd-drift.json");
     std::fs::write(&subcmd_path, serde_json::to_vec_pretty(&subcmd_drift).expect("json")).expect("write");
 
-    let subcmd_out = Command::new(molten_bin())
+    let subcmd_out = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(&subcmd_path)
         .output()
@@ -294,7 +291,7 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     let schema_path = dir.path().join("schema-drift.json");
     std::fs::write(&schema_path, serde_json::to_vec_pretty(&schema_drift).expect("json")).expect("write");
 
-    let schema_out = Command::new(molten_bin())
+    let schema_out = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(&schema_path)
         .output()
@@ -309,7 +306,7 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     let digest_path = dir.path().join("digest-drift.json");
     std::fs::write(&digest_path, serde_json::to_vec_pretty(&digest_drift).expect("json")).expect("write");
 
-    let digest_out = Command::new(molten_bin())
+    let digest_out = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(&digest_path)
         .output()
@@ -318,7 +315,7 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     assert!(String::from_utf8_lossy(&digest_out.stderr).contains("non-canonical digest"));
 
     // Case 5: Missing contract file fails closed.
-    let missing_out = Command::new(molten_bin())
+    let missing_out = std::process::Command::new(molten_bin())
         .args(["contract", "export", "--format", "json", "--check", "--path"])
         .arg(dir.path().join("missing-contract.json"))
         .output()

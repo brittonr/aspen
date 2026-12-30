@@ -1,22 +1,13 @@
 //! Probed host capacity construction for [`super::LiveComputeActuator`].
 
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-
-use molten_core::compute_capacity::PoolKind;
-
-use super::DEFAULT_CPU_QUOTA_CORES;
-use super::LiveComputeActuator;
-use super::types::ActuatorConfig;
-use super::types::PoolQuota;
-use crate::live_probe::AcceleratorKind;
-use crate::live_probe::CpuCoreKind;
-use crate::live_probe::ProbedHostCapacity;
-
-impl LiveComputeActuator {
+impl super::LiveComputeActuator {
     /// Construct an actuator pre-populated from a real [`ProbedHostCapacity`] snapshot.
     #[must_use]
-    pub fn from_probed(probed: &ProbedHostCapacity, cgroup_root: Option<PathBuf>, initial_epoch: u64) -> Self {
+    pub fn from_probed(
+        probed: &crate::live_probe::ProbedHostCapacity,
+        cgroup_root: Option<std::path::PathBuf>,
+        initial_epoch: u64,
+    ) -> Self {
         let pool_quotas = probed
             .offer
             .pools
@@ -30,14 +21,14 @@ impl LiveComputeActuator {
                 });
                 let (is_exclusive, device_path, accelerator_kind, device_index) = match matched_dev {
                     Some(dev) => (
-                        dev.is_exclusive || pool.kind == PoolKind::Chips,
+                        dev.is_exclusive || pool.kind == molten_core::compute_capacity::PoolKind::Chips,
                         Some(dev.device_path.clone()),
                         Some(dev.kind),
                         parse_trailing_index(&dev.id),
                     ),
-                    None => (pool.kind == PoolKind::Chips, None, None, None),
+                    None => (pool.kind == molten_core::compute_capacity::PoolKind::Chips, None, None, None),
                 };
-                (pool.id.clone(), PoolQuota {
+                (pool.id.clone(), super::types::PoolQuota {
                     pool_id: pool.id.clone(),
                     kind: pool.kind,
                     total: pool.allocatable,
@@ -47,7 +38,7 @@ impl LiveComputeActuator {
                     device_index,
                 })
             })
-            .collect::<BTreeMap<_, _>>();
+            .collect::<std::collections::BTreeMap<_, _>>();
 
         // Prefer Performance-core bank CPUs when present (for example M2 Ultra P-core banks),
         // falling back to all discovered CPU IDs.
@@ -56,7 +47,7 @@ impl LiveComputeActuator {
             .cpu
             .banks
             .iter()
-            .filter(|bank| bank.kind == CpuCoreKind::Performance)
+            .filter(|bank| bank.kind == crate::live_probe::CpuCoreKind::Performance)
             .flat_map(|bank| bank.cpu_ids.iter().copied())
             .collect();
         if p_cores.is_empty() {
@@ -69,32 +60,32 @@ impl LiveComputeActuator {
             .accelerators
             .iter()
             .filter_map(|dev| match dev.kind {
-                AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("x86_64") => Some((
-                    AcceleratorKind::AmdRocmVulkanGpu,
+                crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("x86_64") => Some((
+                    crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu,
                     String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json"),
                 )),
-                AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("aarch64") => Some((
-                    AcceleratorKind::AmdRocmVulkanGpu,
+                crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu if arch.starts_with("aarch64") => Some((
+                    crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu,
                     String::from("/run/opengl-driver/share/vulkan/icd.d/radeon_icd.aarch64.json"),
                 )),
-                AcceleratorKind::AppleG14dGpu if arch.starts_with("aarch64") => Some((
-                    AcceleratorKind::AppleG14dGpu,
+                crate::live_probe::AcceleratorKind::AppleG14dGpu if arch.starts_with("aarch64") => Some((
+                    crate::live_probe::AcceleratorKind::AppleG14dGpu,
                     String::from("/run/opengl-driver/share/vulkan/icd.d/asahi_icd.aarch64.json"),
                 )),
-                AcceleratorKind::AmdRocmVulkanGpu
-                | AcceleratorKind::AppleG14dGpu
-                | AcceleratorKind::TenstorrentBlackhole
-                | AcceleratorKind::AmdXdna2Npu
-                | AcceleratorKind::NvidiaEgpu => None,
+                crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu
+                | crate::live_probe::AcceleratorKind::AppleG14dGpu
+                | crate::live_probe::AcceleratorKind::TenstorrentBlackhole
+                | crate::live_probe::AcceleratorKind::AmdXdna2Npu
+                | crate::live_probe::AcceleratorKind::NvidiaEgpu => None,
             })
-            .collect::<BTreeMap<_, _>>();
+            .collect::<std::collections::BTreeMap<_, _>>();
 
-        Self::new(ActuatorConfig {
+        Self::new(super::types::ActuatorConfig {
             cgroup_root,
             current_epoch: initial_epoch,
             pool_quotas,
             default_cpu_affinity_mask: p_cores,
-            cpu_quota_cores: probed.inventory.cpu.logical_cores.clamp(1, DEFAULT_CPU_QUOTA_CORES),
+            cpu_quota_cores: probed.inventory.cpu.logical_cores.clamp(1, super::DEFAULT_CPU_QUOTA_CORES),
             vulkan_icd_by_kind,
         })
     }

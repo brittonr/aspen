@@ -1,10 +1,5 @@
 //! Capability-gated, bounded Prometheus 0.0.4 text exposition formatter for Aspen nodes.
 
-use std::collections::BTreeSet;
-
-use super::DEFAULT_METRICS_SCRAPE_SCOPE;
-use super::MAX_PROMETHEUS_EXPOSITION_BYTES;
-
 /// Consensus role reported in Prometheus observability metrics.
 #[derive(Clone)]
 #[derive(Copy)]
@@ -71,16 +66,16 @@ pub struct ScrapeCapability {
 #[derive(PartialEq)]
 pub struct ScrapeAuthPolicy {
     pub required_scope: String,
-    pub allowed_tokens: BTreeSet<String>,
-    pub revoked_tokens: BTreeSet<String>,
+    pub allowed_tokens: std::collections::BTreeSet<String>,
+    pub revoked_tokens: std::collections::BTreeSet<String>,
 }
 
 impl Default for ScrapeAuthPolicy {
     fn default() -> Self {
         Self {
-            required_scope: String::from(DEFAULT_METRICS_SCRAPE_SCOPE),
-            allowed_tokens: BTreeSet::new(),
-            revoked_tokens: BTreeSet::new(),
+            required_scope: String::from(super::DEFAULT_METRICS_SCRAPE_SCOPE),
+            allowed_tokens: std::collections::BTreeSet::new(),
+            revoked_tokens: std::collections::BTreeSet::new(),
         }
     }
 }
@@ -201,10 +196,10 @@ pub fn render_prometheus_metrics_with_compute(
     }
 
     let out = writer.out;
-    if out.len() > MAX_PROMETHEUS_EXPOSITION_BYTES {
+    if out.len() > super::MAX_PROMETHEUS_EXPOSITION_BYTES {
         return Err(ScrapeAuthError::PayloadExceedsBound {
             actual: out.len(),
-            max: MAX_PROMETHEUS_EXPOSITION_BYTES,
+            max: super::MAX_PROMETHEUS_EXPOSITION_BYTES,
         });
     }
     Ok(out)

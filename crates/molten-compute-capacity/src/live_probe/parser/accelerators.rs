@@ -1,15 +1,9 @@
-use super::super::AcceleratorDevice;
-use super::super::AcceleratorKind;
-use super::super::HardwareEncoder;
-use super::super::HardwareEncoderKind;
-use super::super::snapshot::HostSysfsSnapshot;
-
 const BLACKHOLE_P150A_VRAM_BYTES: u64 = 32 * 1024 * 1024 * 1024;
 
 pub(super) fn parse_accelerators(
-    snapshot: &HostSysfsSnapshot,
+    snapshot: &super::super::snapshot::HostSysfsSnapshot,
     raw_mem_total: u64,
-) -> (Vec<AcceleratorDevice>, Vec<HardwareEncoder>) {
+) -> (Vec<super::super::AcceleratorDevice>, Vec<super::super::HardwareEncoder>) {
     let max_devices = snapshot
         .drm_cards
         .len()
@@ -42,9 +36,9 @@ pub(super) fn parse_accelerators(
                 String::from("AMD ROCm/Vulkan GPU")
             };
             let device_path = format!("/dev/dri/{}", card.card_name);
-            devices.push(AcceleratorDevice {
+            devices.push(super::super::AcceleratorDevice {
                 id: format!("amd-gpu-{idx}"),
-                kind: AcceleratorKind::AmdRocmVulkanGpu,
+                kind: super::super::AcceleratorKind::AmdRocmVulkanGpu,
                 vendor: String::from("AMD"),
                 model,
                 arch_target,
@@ -58,8 +52,8 @@ pub(super) fn parse_accelerators(
                 is_hotplug: false,
                 has_kfd: snapshot.has_kfd,
             });
-            encoders.push(HardwareEncoder {
-                kind: HardwareEncoderKind::Vcn,
+            encoders.push(super::super::HardwareEncoder {
+                kind: super::super::HardwareEncoderKind::Vcn,
                 device_path: card.render_node.clone().unwrap_or(device_path),
                 label: String::from("AMD VCN"),
             });
@@ -70,9 +64,9 @@ pub(super) fn parse_accelerators(
             } else {
                 String::from("Apple Silicon AGX GPU")
             };
-            devices.push(AcceleratorDevice {
+            devices.push(super::super::AcceleratorDevice {
                 id: format!("apple-gpu-{idx}"),
-                kind: AcceleratorKind::AppleG14dGpu,
+                kind: super::super::AcceleratorKind::AppleG14dGpu,
                 vendor: String::from("Apple"),
                 model,
                 arch_target: Some(String::from("apple-g14d")),
@@ -102,9 +96,9 @@ pub(super) fn parse_accelerators(
         } else {
             (String::from("Tenstorrent Accelerator"), Some(String::from("tenstorrent")), 0)
         };
-        devices.push(AcceleratorDevice {
+        devices.push(super::super::AcceleratorDevice {
             id: format!("tenstorrent-{}", chip.index),
-            kind: AcceleratorKind::TenstorrentBlackhole,
+            kind: super::super::AcceleratorKind::TenstorrentBlackhole,
             vendor: String::from("Tenstorrent"),
             model,
             arch_target,
@@ -125,9 +119,9 @@ pub(super) fn parse_accelerators(
         if !is_xdna {
             continue;
         }
-        devices.push(AcceleratorDevice {
+        devices.push(super::super::AcceleratorDevice {
             id: format!("amd-xdna-{idx}"),
-            kind: AcceleratorKind::AmdXdna2Npu,
+            kind: super::super::AcceleratorKind::AmdXdna2Npu,
             vendor: String::from("AMD"),
             model: String::from("AMD XDNA 2 NPU"),
             arch_target: Some(String::from("xdna2")),
@@ -146,9 +140,9 @@ pub(super) fn parse_accelerators(
     for gpu in &snapshot.nvidia_gpus {
         let model = parse_nvidia_model(gpu.information_text.as_deref()).unwrap_or_else(|| String::from("NVIDIA GPU"));
         let vram = gpu.vram_total_bytes.unwrap_or_else(|| infer_nvidia_vram_bytes(&model));
-        devices.push(AcceleratorDevice {
+        devices.push(super::super::AcceleratorDevice {
             id: format!("nvidia-{}", gpu.index),
-            kind: AcceleratorKind::NvidiaEgpu,
+            kind: super::super::AcceleratorKind::NvidiaEgpu,
             vendor: String::from("NVIDIA"),
             model: model.clone(),
             arch_target: Some(String::from("cuda")),
@@ -162,8 +156,8 @@ pub(super) fn parse_accelerators(
             is_hotplug: true,
             has_kfd: false,
         });
-        encoders.push(HardwareEncoder {
-            kind: HardwareEncoderKind::Nvenc,
+        encoders.push(super::super::HardwareEncoder {
+            kind: super::super::HardwareEncoderKind::Nvenc,
             device_path: gpu.device_path.clone(),
             label: format!("NVENC ({model})"),
         });

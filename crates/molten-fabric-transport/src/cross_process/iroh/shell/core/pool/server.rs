@@ -1,22 +1,13 @@
-use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
-use std::time::Duration;
-
 use super::super::*;
-use super::config::MeshPeerTarget;
-use super::config::MeshPoolConfig;
-use super::config::bind_pooled_endpoint;
 
 /// Persistent multiplexed QUIC server endpoint serving `molten/mesh-pool/2` with compact digest
 /// ACKs.
 pub struct MeshPoolServer {
     endpoint: iroh::Endpoint,
-    local_addr: SocketAddr,
-    config: MeshPoolConfig,
-    accepted_connections: Arc<AtomicU64>,
-    frames_acked: Arc<AtomicU64>,
+    local_addr: std::net::SocketAddr,
+    config: super::config::MeshPoolConfig,
+    accepted_connections: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    frames_acked: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl std::fmt::Debug for MeshPoolServer {
@@ -32,9 +23,9 @@ impl std::fmt::Debug for MeshPoolServer {
 impl MeshPoolServer {
     /// Bind a persistent pooled server endpoint accepting `molten/mesh-pool/2`.
     pub async fn bind(
-        bind_addr: SocketAddr,
+        bind_addr: std::net::SocketAddr,
         capability: EndpointCapability,
-        config: MeshPoolConfig,
+        config: super::config::MeshPoolConfig,
     ) -> molten_node_host::error::Result<Self> {
         config.validate()?;
         if !capability.permits_listener_bind(bind_addr) {
@@ -42,19 +33,19 @@ impl MeshPoolServer {
                 "mesh pool server requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
-        let endpoint = bind_pooled_endpoint(bind_addr, capability, &config, true).await?;
+        let endpoint = super::config::bind_pooled_endpoint(bind_addr, capability, &config, true).await?;
         let local_addr = endpoint.bound_sockets().into_iter().next().unwrap_or(bind_addr);
         Ok(Self {
             endpoint,
             local_addr,
             config,
-            accepted_connections: Arc::new(AtomicU64::new(0)),
-            frames_acked: Arc::new(AtomicU64::new(0)),
+            accepted_connections: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            frames_acked: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         })
     }
 
     #[must_use]
-    pub const fn local_addr(&self) -> SocketAddr {
+    pub const fn local_addr(&self) -> std::net::SocketAddr {
         self.local_addr
     }
 
@@ -64,8 +55,8 @@ impl MeshPoolServer {
     }
 
     #[must_use]
-    pub fn target(&self) -> MeshPeerTarget {
-        MeshPeerTarget {
+    pub fn target(&self) -> super::config::MeshPeerTarget {
+        super::config::MeshPeerTarget {
             endpoint_id: self.endpoint.id(),
             direct_addr: self.local_addr,
             relay_urls: self.config.relay_policy.relay_urls().to_vec(),
@@ -74,12 +65,12 @@ impl MeshPoolServer {
 
     #[must_use]
     pub fn accepted_connections(&self) -> u64 {
-        self.accepted_connections.load(Ordering::Relaxed)
+        self.accepted_connections.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     #[must_use]
     pub fn frames_acked(&self) -> u64 {
-        self.frames_acked.load(Ordering::Relaxed)
+        self.frames_acked.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Accept one persistent connection and serve up to `max_frames` multiplexed bidirectional
@@ -89,7 +80,7 @@ impl MeshPoolServer {
         &self,
         expected_client_id: iroh::EndpointId,
         max_frames: u64,
-        timeout: Duration,
+        timeout: std::time::Duration,
     ) -> molten_node_host::error::Result<Vec<Vec<u8>>> {
         let incoming = tokio::time::timeout(timeout, self.endpoint.accept())
             .await
@@ -107,7 +98,7 @@ impl MeshPoolServer {
                 "mesh pool server refused unadmitted client endpoint",
             ));
         }
-        self.accepted_connections.fetch_add(1, Ordering::Relaxed);
+        self.accepted_connections.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
         let initial_cap = usize::try_from(max_frames.min(128)).unwrap_or(128);
         let mut received_frames = Vec::with_capacity(initial_cap);
@@ -121,7 +112,7 @@ impl MeshPoolServer {
             let compact_ack = compute_compact_digest_ack(&payload);
             write_bounded_frame(&mut send, &compact_ack, COMPACT_DIGEST_ACK_BYTES as u64, self.config.io_timeout)
                 .await?;
-            self.frames_acked.fetch_add(1, Ordering::Relaxed);
+            self.frames_acked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             received_frames.push(payload);
         }
         // Wait for the client to finish reading the final ACK and close or rotate the connection

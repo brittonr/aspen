@@ -1,40 +1,18 @@
 //! Live periodic `molten compute serve` daemon emitting Kiln-compatible
 //! `molten.compute.offer.v1` JSON via symlink-safe atomic publish.
 
-use std::path::PathBuf;
-use std::time::Duration;
-
-use molten::compute_capacity::LiveHostComputeProbe;
-use molten::compute_capacity::ProbeConfig;
-use molten::compute_capacity::ProbedHostCapacity;
-use molten::compute_capacity::project_fleet_gres_offer;
-use molten_node_host::compute_agent::ComputeAgent;
-use molten_node_host::compute_agent::ComputeAgentConfig;
-use molten_node_host::compute_agent::DEFAULT_COMPUTE_OFFER_PATH;
-use molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS;
-use molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS;
-use molten_node_host::compute_agent::MIN_SERVE_INTERVAL_SECS;
-use molten_node_host::compute_agent::host_fs;
-use molten_node_host::observability::BufferedTelemetrySink;
-use molten_node_host::serve_loop::ShutdownHandle;
-use molten_node_host::serve_loop::ShutdownSignal;
-
-use super::load_live_reservations_readonly;
-use super::persisted_to_allocation;
-use super::validate_cli_id;
-
 /// CLI arguments for `molten compute serve`.
 #[derive(Debug, Clone, clap::Args)]
 pub(crate) struct ComputeServeArgs {
     /// Destination path for the atomically published `molten.compute.offer.v1` JSON file.
-    #[arg(long, default_value = DEFAULT_COMPUTE_OFFER_PATH)]
-    pub(crate) offer_path: PathBuf,
+    #[arg(long, default_value = molten_node_host::compute_agent::DEFAULT_COMPUTE_OFFER_PATH)]
+    pub(crate) offer_path: std::path::PathBuf,
     /// Periodic probe and publish cadence in seconds (bounded to `1..=3600`).
     #[arg(long, default_value_t = 2)]
     pub(crate) interval_secs: u64,
     /// Optional durable reservation ledger root directory.
     #[arg(long)]
-    pub(crate) state_root: Option<PathBuf>,
+    pub(crate) state_root: Option<std::path::PathBuf>,
     /// Probe once, atomically write the offer JSON, print summary JSON to stdout, and exit cleanly.
     #[arg(long)]
     pub(crate) once: bool,
@@ -66,7 +44,7 @@ pub struct ComputeServeSummary {
 }
 
 pub(super) fn run_serve(args: &ComputeServeArgs) -> molten::failures::Result<()> {
-    let (shutdown_handle, shutdown_signal) = ShutdownSignal::pair();
+    let (shutdown_handle, shutdown_signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
     let _signal_watcher = if args.once {
         None
     } else {
@@ -81,11 +59,15 @@ pub(super) fn run_serve(args: &ComputeServeArgs) -> molten::failures::Result<()>
 
 pub(super) fn execute_serve_loop(
     args: &ComputeServeArgs,
-    shutdown_signal: &ShutdownSignal,
+    shutdown_signal: &molten_node_host::serve_loop::ShutdownSignal,
 ) -> molten::failures::Result<ComputeServeSummary> {
-    if args.interval_secs < MIN_SERVE_INTERVAL_SECS || args.interval_secs > MAX_SERVE_INTERVAL_SECS {
+    if args.interval_secs < molten_node_host::compute_agent::MIN_SERVE_INTERVAL_SECS
+        || args.interval_secs > molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS
+    {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "serve --interval-secs must be within {MIN_SERVE_INTERVAL_SECS}..={MAX_SERVE_INTERVAL_SECS}"
+            "serve --interval-secs must be within {}..={}",
+            molten_node_host::compute_agent::MIN_SERVE_INTERVAL_SECS,
+            molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS
         )));
     }
     if let Some(max_ticks) = args.max_ticks {
@@ -99,10 +81,10 @@ pub(super) fn execute_serve_loop(
         }
     }
     if let Some(host_id) = args.host_id.as_deref() {
-        validate_cli_id(host_id, "--host-id")?;
+        super::args::validate_cli_id(host_id, "--host-id")?;
     }
     if let Some(authority_id) = args.authority_id.as_deref() {
-        validate_cli_id(authority_id, "--authority-id")?;
+        super::args::validate_cli_id(authority_id, "--authority-id")?;
     }
     if let Some(state_root) = args.state_root.as_deref() {
         let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
@@ -113,7 +95,7 @@ pub(super) fn execute_serve_loop(
         .as_deref()
         .filter(|id| !id.is_empty())
         .map(String::from)
-        .unwrap_or_else(host_fs::read_hostname);
+        .unwrap_or_else(molten_node_host::compute_agent::host_fs::read_hostname);
     let resolved_authority = args
         .authority_id
         .as_deref()
@@ -122,27 +104,29 @@ pub(super) fn execute_serve_loop(
         .unwrap_or_else(|| format!("authority:{resolved_host}"));
 
     let interval_ms = args.interval_secs.saturating_mul(1_000);
-    let offer_ttl_secs = DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
-    let mut probe_config = ProbeConfig::new(resolved_authority);
+    let offer_ttl_secs =
+        molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS.max(args.interval_secs.saturating_mul(3));
+    let mut probe_config = molten::compute_capacity::ProbeConfig::new(resolved_authority);
     probe_config.offer_ttl_ticks = offer_ttl_secs;
-    let mut probe = LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
-    let mut agent = ComputeAgent::new(ComputeAgentConfig {
-        host_id: resolved_host,
-        publish_interval_ms: interval_ms,
-        offer_ttl_secs,
-    })?;
-    let sink = BufferedTelemetrySink::new(64);
+    let mut probe = molten::compute_capacity::LiveHostComputeProbe::new(probe_config, Some(resolved_host.clone()));
+    let mut agent =
+        molten_node_host::compute_agent::ComputeAgent::new(molten_node_host::compute_agent::ComputeAgentConfig {
+            host_id: resolved_host,
+            publish_interval_ms: interval_ms,
+            offer_ttl_secs,
+        })?;
+    let sink = molten_node_host::observability::BufferedTelemetrySink::new(64);
     let max_ticks = if args.once { Some(1) } else { args.max_ticks };
 
     let mut ticks_completed = 0_u64;
     let mut last_agent_ms: Option<u64> = None;
 
     loop {
-        let observed_at_ms = host_fs::now_epoch_millis();
+        let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
         let agent_now_ms =
             last_agent_ms.map_or(observed_at_ms, |prev| observed_at_ms.max(prev.saturating_add(interval_ms)));
 
-        let mut probed_slot: Option<ProbedHostCapacity> = None;
+        let mut probed_slot: Option<molten::compute_capacity::ProbedHostCapacity> = None;
         let _outcome = agent.tick_publish(agent_now_ms, &sink, |_now_secs| {
             let probed =
                 probe.probe_now().map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
@@ -157,24 +141,25 @@ pub(super) fn execute_serve_loop(
         })?;
 
         if let Some(state_root) = args.state_root.as_deref() {
-            let live_reservations = load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
+            let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
             for rec in &live_reservations {
                 if rec.host_id == probed.offer.host_id {
-                    let alloc = persisted_to_allocation(rec, &probed);
+                    let alloc = super::ledger::persisted_to_allocation(rec, &probed);
                     agent.ledger_mut().record_reservation(alloc)?;
                 }
             }
             let _ = agent.ledger_mut().reap_expired(probed.offer.observed_at);
         }
 
-        let fleet_offer = project_fleet_gres_offer(
+        let fleet_offer = molten::compute_capacity::project_fleet_gres_offer(
             &probed.inventory,
             probed.offer.revision,
             probed.offer.topology_generation,
             observed_at_ms,
         );
         let offer_bytes = fleet_offer.to_bounded_json_bytes()?;
-        let bytes_written = host_fs::publish_compute_offer_atomic(&args.offer_path, &offer_bytes)?;
+        let bytes_written =
+            molten_node_host::compute_agent::host_fs::publish_compute_offer_atomic(&args.offer_path, &offer_bytes)?;
 
         ticks_completed = ticks_completed.saturating_add(1);
         let metrics = agent.metrics();
@@ -195,7 +180,7 @@ pub(super) fn execute_serve_loop(
         if max_ticks.is_some_and(|limit| ticks_completed >= limit) {
             return Ok(summary);
         }
-        if shutdown_signal.wait_timeout(Duration::from_secs(args.interval_secs)) {
+        if shutdown_signal.wait_timeout(std::time::Duration::from_secs(args.interval_secs)) {
             return Ok(summary);
         }
     }
@@ -207,7 +192,7 @@ struct ComputeServeSignalWatcher {
 }
 
 impl ComputeServeSignalWatcher {
-    fn spawn(shutdown_handle: ShutdownHandle) -> molten::failures::Result<Self> {
+    fn spawn(shutdown_handle: molten_node_host::serve_loop::ShutdownHandle) -> molten::failures::Result<Self> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -237,7 +222,10 @@ impl Drop for ComputeServeSignalWatcher {
     }
 }
 
-async fn wait_for_shutdown_signal(shutdown_handle: ShutdownHandle, mut cancel_rx: tokio::sync::oneshot::Receiver<()>) {
+async fn wait_for_shutdown_signal(
+    shutdown_handle: molten_node_host::serve_loop::ShutdownHandle,
+    mut cancel_rx: tokio::sync::oneshot::Receiver<()>,
+) {
     #[cfg(unix)]
     {
         let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();

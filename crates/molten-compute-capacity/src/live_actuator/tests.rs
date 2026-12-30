@@ -3,25 +3,14 @@
 mod booking;
 mod cgroup;
 
-use molten_core::compute_capacity::Allocation;
-use molten_core::compute_capacity::AllocationKind;
-use molten_core::compute_capacity::Claim;
-use molten_core::compute_capacity::EnforcementStrength;
-use molten_core::compute_capacity::Granularity;
-use molten_core::compute_capacity::RESERVATION_SCHEMA;
-use molten_core::compute_capacity::ReservationStatus;
-
-use crate::live_probe::DrmCardSnapshot;
-use crate::live_probe::HostSysfsSnapshot;
-use crate::live_probe::NvidiaGpuSnapshot;
-use crate::live_probe::ProbeConfig;
-use crate::live_probe::ProbedHostCapacity;
-use crate::live_probe::TenstorrentChipSnapshot;
-use crate::live_probe::probe_from_snapshot;
-
-fn sample_allocation(id: &str, view_id: &str, claims: Vec<Claim>, valid_until: u64) -> Allocation {
-    Allocation {
-        schema: String::from(RESERVATION_SCHEMA),
+fn sample_allocation(
+    id: &str,
+    view_id: &str,
+    claims: Vec<molten_core::compute_capacity::Claim>,
+    valid_until: u64,
+) -> molten_core::compute_capacity::Allocation {
+    molten_core::compute_capacity::Allocation {
+        schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
         id: String::from(id),
         host_id: String::from("britton-desktop"),
         host_incarnation: String::from("host-inc-1"),
@@ -33,7 +22,7 @@ fn sample_allocation(id: &str, view_id: &str, claims: Vec<Claim>, valid_until: u
         valid_until,
         authority_ids: vec![String::from("authority:britton-desktop")],
         view_id: String::from(view_id),
-        granularity: Granularity::Chip,
+        granularity: molten_core::compute_capacity::Granularity::Chip,
         consumer_id: String::from("consumer-alpha"),
         operation_id: format!("op-{id}"),
         attempt_id: format!("att-{id}"),
@@ -41,15 +30,15 @@ fn sample_allocation(id: &str, view_id: &str, claims: Vec<Claim>, valid_until: u
         grant_ref: String::from("grant-1"),
         claims,
         serving_allocation_id: None,
-        kind: AllocationKind::Execution,
-        status: ReservationStatus::Intent,
-        enforcement: EnforcementStrength::LogicalFenceOnly,
+        kind: molten_core::compute_capacity::AllocationKind::Execution,
+        status: molten_core::compute_capacity::ReservationStatus::Intent,
+        enforcement: molten_core::compute_capacity::EnforcementStrength::LogicalFenceOnly,
         activation_backend_ref: None,
     }
 }
 
-fn probed_hybrid_host() -> ProbedHostCapacity {
-    let snap = HostSysfsSnapshot {
+fn probed_hybrid_host() -> crate::live_probe::ProbedHostCapacity {
+    let snap = crate::live_probe::HostSysfsSnapshot {
         host_id: String::from("britton-desktop"),
         architecture: String::from("x86_64-linux"),
         meminfo: String::from(
@@ -57,7 +46,7 @@ fn probed_hybrid_host() -> ProbedHostCapacity {
         ),
         cpuinfo: String::from("processor\t: 0\nmodel name\t: AMD Ryzen 9 9950X3D\nflags\t\t: avx512f\n"),
         has_kfd: true,
-        drm_cards: vec![DrmCardSnapshot {
+        drm_cards: vec![crate::live_probe::DrmCardSnapshot {
             card_name: String::from("card0"),
             render_node: Some(String::from("/dev/dri/renderD128")),
             vendor_hex: Some(String::from("0x1002")),
@@ -71,14 +60,14 @@ fn probed_hybrid_host() -> ProbedHostCapacity {
             kfd_gfx_target: Some(String::from("gfx1151")),
         }],
         tenstorrent_chips: vec![
-            TenstorrentChipSnapshot {
+            crate::live_probe::TenstorrentChipSnapshot {
                 index: 0,
                 device_path: String::from("/dev/tenstorrent/0"),
                 vendor_hex: Some(String::from("0x1e52")),
                 device_hex: Some(String::from("0xb140")),
                 card_type: Some(String::from("p150a")),
             },
-            TenstorrentChipSnapshot {
+            crate::live_probe::TenstorrentChipSnapshot {
                 index: 1,
                 device_path: String::from("/dev/tenstorrent/1"),
                 vendor_hex: Some(String::from("0x1e52")),
@@ -86,13 +75,19 @@ fn probed_hybrid_host() -> ProbedHostCapacity {
                 card_type: Some(String::from("p150a")),
             },
         ],
-        nvidia_gpus: vec![NvidiaGpuSnapshot {
+        nvidia_gpus: vec![crate::live_probe::NvidiaGpuSnapshot {
             index: 0,
             device_path: String::from("/dev/nvidia0"),
             information_text: Some(String::from("Model: \t\t NVIDIA GeForce RTX 5080\n")),
             vram_total_bytes: Some(16 * 1024 * 1024 * 1024),
         }],
-        ..HostSysfsSnapshot::default()
+        ..crate::live_probe::HostSysfsSnapshot::default()
     };
-    probe_from_snapshot(&snap, &ProbeConfig::new("authority:britton-desktop"), 1, 100).expect("probe")
+    crate::live_probe::probe_from_snapshot(
+        &snap,
+        &crate::live_probe::ProbeConfig::new("authority:britton-desktop"),
+        1,
+        100,
+    )
+    .expect("probe")
 }

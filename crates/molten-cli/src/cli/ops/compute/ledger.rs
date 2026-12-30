@@ -1,17 +1,3 @@
-use std::path::Path;
-
-use molten::compute_capacity::Allocation;
-use molten::compute_capacity::AllocationKind;
-use molten::compute_capacity::Claim;
-use molten::compute_capacity::EnforcementStrength;
-use molten::compute_capacity::Granularity;
-use molten::compute_capacity::MAX_ITEMS;
-use molten::compute_capacity::ProbedHostCapacity;
-use molten::compute_capacity::RESERVATION_SCHEMA;
-use molten::compute_capacity::ReservationStatus;
-
-use super::COMPUTE_LEDGER_FILENAME;
-
 /// Maximum ledger file size admitted during read/write (1 MiB).
 const MAX_COMPUTE_LEDGER_BYTES: u64 = 1_048_576;
 
@@ -40,15 +26,18 @@ struct PersistedLedger {
     reservations: Vec<PersistedReservation>,
 }
 
-pub(super) fn persisted_to_allocation(rec: &PersistedReservation, probed: &ProbedHostCapacity) -> Allocation {
+pub(super) fn persisted_to_allocation(
+    rec: &PersistedReservation,
+    probed: &molten::compute_capacity::ProbedHostCapacity,
+) -> molten::compute_capacity::Allocation {
     let granularity = probed
         .offer
         .views
         .iter()
         .find(|v| v.id == rec.view_id)
-        .map_or(Granularity::Partition, |v| v.granularity);
-    Allocation {
-        schema: String::from(RESERVATION_SCHEMA),
+        .map_or(molten::compute_capacity::Granularity::Partition, |v| v.granularity);
+    molten::compute_capacity::Allocation {
+        schema: String::from(molten::compute_capacity::RESERVATION_SCHEMA),
         id: rec.allocation_id.clone(),
         host_id: rec.host_id.clone(),
         host_incarnation: probed.offer.host_incarnation.clone(),
@@ -69,15 +58,15 @@ pub(super) fn persisted_to_allocation(rec: &PersistedReservation, probed: &Probe
         claims: rec
             .claims
             .iter()
-            .map(|c| Claim {
+            .map(|c| molten::compute_capacity::Claim {
                 pool_id: c.pool_id.clone(),
                 quantity: c.quantity,
             })
             .collect(),
         serving_allocation_id: None,
-        kind: AllocationKind::Execution,
-        status: ReservationStatus::Active,
-        enforcement: EnforcementStrength::BackendFenced,
+        kind: molten::compute_capacity::AllocationKind::Execution,
+        status: molten::compute_capacity::ReservationStatus::Active,
+        enforcement: molten::compute_capacity::EnforcementStrength::BackendFenced,
         activation_backend_ref: Some(rec.backend_ref.clone()),
     }
 }
@@ -86,29 +75,29 @@ pub(super) fn persisted_to_allocation(rec: &PersistedReservation, probed: &Probe
 ///
 /// Never creates files, directories, or lockfiles inside `state_root`.
 pub fn load_live_reservations_readonly(
-    state_root: &Path,
+    state_root: &std::path::Path,
     now_epoch: u64,
 ) -> molten::failures::Result<Vec<PersistedReservation>> {
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
-    let rel = molten_node_host::node_state::RelativePath::parse(COMPUTE_LEDGER_FILENAME)?;
+    let rel = molten_node_host::node_state::RelativePath::parse(super::COMPUTE_LEDGER_FILENAME)?;
     if !root.try_exists(&rel)? {
         return Ok(Vec::new());
     }
     let bytes = root.read(&rel, MAX_COMPUTE_LEDGER_BYTES)?;
     let ledger: PersistedLedger = serde_json::from_slice(&bytes)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("corrupt compute ledger: {err}")))?;
-    if ledger.reservations.len() > MAX_ITEMS {
+    if ledger.reservations.len() > molten::compute_capacity::MAX_ITEMS {
         return Err(molten::failures::Failure::invalid_harness("compute reservation ledger exceeds MAX_ITEMS bound"));
     }
     Ok(ledger.reservations.into_iter().filter(|r| r.valid_until > now_epoch).collect())
 }
 
 pub(super) fn persist_live_reservations(
-    state_root: &Path,
+    state_root: &std::path::Path,
     reservations: Vec<PersistedReservation>,
 ) -> molten::failures::Result<()> {
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
-    let rel = molten_node_host::node_state::RelativePath::parse(COMPUTE_LEDGER_FILENAME)?;
+    let rel = molten_node_host::node_state::RelativePath::parse(super::COMPUTE_LEDGER_FILENAME)?;
     let ledger = PersistedLedger {
         schema: String::from("molten.compute.ledger.v1"),
         reservations,

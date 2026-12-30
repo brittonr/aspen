@@ -1,11 +1,5 @@
 //! Shared fixtures, RAII temp-dir cleanup, and canonical receipt helpers for C1 live tests.
 
-use molten_fabric_transport::mesh_shell::IrohPeerMesh;
-use molten_fabric_transport::mesh_shell::PeerAdmission;
-use molten_fabric_transport::mesh_shell::PeerPoolConfig;
-use molten_fabric_transport::mesh_shell::ProfileMode;
-use molten_fabric_transport::mesh_shell::build_hardened_dns_resolver;
-
 pub type TestResult<T> = core::result::Result<T, String>;
 
 pub const RECEIPT_SCHEMA: &str = "molten-c1-live-mesh-test-receipt-v1";
@@ -93,8 +87,8 @@ pub fn make_authority(tag: &str) -> molten_fabric_transport::PeerIdentityRefs {
     }
 }
 
-pub fn admit_entry(id: iroh::EndpointId, tag: &str) -> PeerAdmission {
-    PeerAdmission {
+pub fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_transport::mesh_shell::PeerAdmission {
+    molten_fabric_transport::mesh_shell::PeerAdmission {
         endpoint_id: id,
         authority: make_authority(tag),
     }
@@ -106,7 +100,7 @@ pub fn direct_lan_config(
     max_per_peer_ops: u32,
     generation: u64,
     io_timeout_ms: u64,
-) -> TestResult<PeerPoolConfig> {
+) -> TestResult<molten_fabric_transport::mesh_shell::PeerPoolConfig> {
     let pe = |issue: molten_fabric_transport::MeshPoolIssue| issue.code().to_owned();
     let bounds = molten_fabric_transport::MeshPoolBounds {
         capacity: molten_fabric_transport::PeerPoolCapacity::new(8).map_err(pe)?,
@@ -119,10 +113,10 @@ pub fn direct_lan_config(
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
-    Ok(PeerPoolConfig {
+    Ok(molten_fabric_transport::mesh_shell::PeerPoolConfig {
         bounds,
         initial_generation: molten_fabric_transport::MeshGeneration::new(generation).map_err(pe)?,
-        profile_mode: ProfileMode::DirectLanStrict,
+        profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::DirectLanStrict,
         max_ingress_connections: molten_fabric_transport::PeerPoolCapacity::new(max_ingress_conns).map_err(pe)?,
         max_ingress_inflight_ops: molten_fabric_transport::InflightFrameLimit::new(64).map_err(pe)?,
         max_per_peer_inflight_ops: max_per_peer_ops,
@@ -131,8 +125,12 @@ pub fn direct_lan_config(
     })
 }
 
-pub async fn bind_client_mesh(seed: u8, tag: &str, cfg: PeerPoolConfig) -> TestResult<IrohPeerMesh> {
-    IrohPeerMesh::bind(loopback_zero(), make_capability(seed, tag)?, cfg, None)
+pub async fn bind_client_mesh(
+    seed: u8,
+    tag: &str,
+    cfg: molten_fabric_transport::mesh_shell::PeerPoolConfig,
+) -> TestResult<molten_fabric_transport::mesh_shell::IrohPeerMesh> {
+    molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(loopback_zero(), make_capability(seed, tag)?, cfg, None)
         .await
         .map_err(|e| e.to_string())
 }
@@ -140,7 +138,7 @@ pub async fn bind_client_mesh(seed: u8, tag: &str, cfg: PeerPoolConfig) -> TestR
 pub async fn bind_raw_endpoint(seed: u8) -> TestResult<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
-        .dns_resolver(build_hardened_dns_resolver())
+        .dns_resolver(molten_fabric_transport::mesh_shell::build_hardened_dns_resolver())
         .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(loopback_zero())

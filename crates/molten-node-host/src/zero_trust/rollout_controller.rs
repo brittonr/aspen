@@ -18,10 +18,6 @@ pub use molten_capability_authority_core::zero_trust::RolloutTransitionError;
 pub use molten_capability_authority_core::zero_trust::RolloutTransitionReceipt;
 pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutMachine;
 pub use molten_capability_authority_core::zero_trust::ZeroTrustRolloutPolicy;
-use molten_core::fabric_transport::LocalListenerBindingKind;
-use molten_core::fabric_transport::LocalPeerCredIssue;
-use molten_core::fabric_transport::LocalTransportEnforcementMode;
-use molten_core::fabric_transport::validate_local_listener_binding;
 
 /// Maximum shadow-audit migration receipts retained in memory on the host controller.
 pub const MAX_HOST_SHADOW_AUDIT_RECEIPTS: usize = 1_024;
@@ -60,10 +56,10 @@ impl HostZeroTrustRolloutController {
     }
 
     #[must_use]
-    pub const fn local_transport_mode(&self) -> LocalTransportEnforcementMode {
+    pub const fn local_transport_mode(&self) -> molten_core::fabric_transport::LocalTransportEnforcementMode {
         match self.machine.phase() {
-            RolloutPhase::Audit => LocalTransportEnforcementMode::Audit,
-            RolloutPhase::Enforce => LocalTransportEnforcementMode::Enforce,
+            RolloutPhase::Audit => molten_core::fabric_transport::LocalTransportEnforcementMode::Audit,
+            RolloutPhase::Enforce => molten_core::fabric_transport::LocalTransportEnforcementMode::Enforce,
         }
     }
 
@@ -103,9 +99,9 @@ impl HostZeroTrustRolloutController {
     /// is attempted in `Enforce` mode.
     pub const fn check_local_listener_binding(
         &self,
-        binding_kind: LocalListenerBindingKind,
-    ) -> Result<(), LocalPeerCredIssue> {
-        validate_local_listener_binding(binding_kind, self.local_transport_mode())
+        binding_kind: molten_core::fabric_transport::LocalListenerBindingKind,
+    ) -> Result<(), molten_core::fabric_transport::LocalPeerCredIssue> {
+        molten_core::fabric_transport::validate_local_listener_binding(binding_kind, self.local_transport_mode())
     }
 
     /// Promote the host from `Audit` to `Enforce` strictly through
