@@ -36,6 +36,10 @@ struct MantleStageReceiptEntry {
     receipt: MantleMemberObject,
 }
 
+const fn absent_aot_value() -> Option<serde_json::Value> {
+    None
+}
+
 #[derive(Debug, serde::Deserialize)]
 struct PublishedMantleBundleView {
     schema: String,
@@ -47,7 +51,7 @@ struct PublishedMantleBundleView {
     wit_inputs: Vec<MantleMemberObject>,
     final_portable: MantleMemberObject,
     stage_receipts: Vec<MantleStageReceiptEntry>,
-    #[serde(default)]
+    #[serde(default = "absent_aot_value")]
     aot: Option<serde_json::Value>,
 }
 

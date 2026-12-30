@@ -328,11 +328,13 @@ impl MantleFixture {
         let bin_hash = blake3::hash(&std::fs::read(&self.bin_file).expect("read test bin"));
         let pins_hash = blake3::hash(&std::fs::read(&self.pins_file).expect("read pins"));
         super::mantle::seal_mantle_trust_from_digests(
-            "britton-mac-pro",
-            &self.store_bin_path,
-            bin_hash,
-            &self.store_ca_dir,
-            pins_hash,
+            &super::mantle::TrustDigestInputs {
+                host: "britton-mac-pro",
+                molten_bin_path: &self.store_bin_path,
+                molten_bin_hash: bin_hash,
+                fleet_tcb_ca_dir: &self.store_ca_dir,
+                fleet_tcb_pins_hash: pins_hash,
+            },
             key,
         )
         .expect("seal mantle trust")
@@ -346,11 +348,13 @@ impl MantleFixture {
         let bin_hash = super::measure::executing_hash().expect("hash /proc/self/exe");
         let pins_hash = blake3::hash(&std::fs::read(&self.pins_file).expect("read pins"));
         super::mantle::seal_mantle_trust_from_digests(
-            "aspen2",
-            &self.store_bin_path,
-            bin_hash,
-            &self.store_ca_dir,
-            pins_hash,
+            &super::mantle::TrustDigestInputs {
+                host: "aspen2",
+                molten_bin_path: &self.store_bin_path,
+                molten_bin_hash: bin_hash,
+                fleet_tcb_ca_dir: &self.store_ca_dir,
+                fleet_tcb_pins_hash: pins_hash,
+            },
             &self.signing_key,
         )
         .expect("seal mantle trust for current process")

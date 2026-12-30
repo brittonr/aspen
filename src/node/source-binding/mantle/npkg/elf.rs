@@ -80,7 +80,7 @@ pub(super) fn validate_elf64_and_extract_pf_x(
     let phent = usize::from(ELF64_PHENTSIZE);
     let mut pf_x_bytes: Vec<u8> = Vec::new();
     let mut pf_x_count = 0usize;
-    let mut entry_in_pf_x = false;
+    let mut is_entry_in_pf_x = false;
     let mut load_vaddrs: Vec<(u64, u64)> = Vec::with_capacity(usize::from(e_phnum));
 
     for idx in 0..usize::from(e_phnum) {
@@ -121,7 +121,7 @@ pub(super) fn validate_elf64_and_extract_pf_x(
             if is_exec {
                 pf_x_count += 1;
                 if e_entry != 0 && e_entry >= p_vaddr && e_entry < vaddr_end {
-                    entry_in_pf_x = true;
+                    is_entry_in_pf_x = true;
                 }
                 let start = usize::try_from(p_offset).map_err(|_| invalid("ELF64 p_offset cast"))?;
                 let end = usize::try_from(file_end).map_err(|_| invalid("ELF64 file_end cast"))?;
@@ -144,7 +144,7 @@ pub(super) fn validate_elf64_and_extract_pf_x(
             "npkg v3 ELF64 must contain exactly 1 non-empty PT_LOAD(PF_X) segment, found {pf_x_count}"
         )));
     }
-    if e_entry != 0 && !entry_in_pf_x {
+    if e_entry != 0 && !is_entry_in_pf_x {
         return Err(invalid("npkg v3 ELF64 e_entry lies outside PT_LOAD(PF_X)"));
     }
     Ok(pf_x_bytes)

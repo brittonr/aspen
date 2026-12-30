@@ -163,10 +163,12 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
 
     let outcome = super::super::super::continuous::serve_continuous_with_wait(
         &state_root,
-        super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        interval_ms,
-        16,
-        Some("stop"),
+        &super::super::super::continuous::PacedLoopConfig {
+            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            liveness_interval_ms: interval_ms,
+            max_requests_per_tick: 16,
+            stop_marker: Some("stop"),
+        },
         &clock,
     )
     .expect("continuous idle run");
@@ -216,12 +218,12 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
     tokio::spawn(async move {
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
         while tokio::time::Instant::now() < deadline {
-            let processed = std::fs::read_dir(&outbox_dir).ok().is_some_and(|entries| {
+            let is_processed = std::fs::read_dir(&outbox_dir).ok().is_some_and(|entries| {
                 entries
                     .flatten()
                     .any(|entry| entry.file_name().to_string_lossy().ends_with(".control-receipt.preserves"))
             });
-            if processed {
+            if is_processed {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;

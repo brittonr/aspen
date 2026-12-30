@@ -4,7 +4,6 @@
 mod command;
 
 use clap::CommandFactory as _;
-use clap::Parser as _;
 
 pub use self::command::ASPEN_TOP_LEVEL_NOUNS;
 use self::command::AspenCli;
@@ -23,7 +22,7 @@ pub(crate) fn command() -> clap::Command {
 
 /// Parse CLI arguments from the process environment and dispatch the `aspen` command.
 pub(crate) fn run() -> molten::failures::Result<()> {
-    let cli = AspenCli::parse();
+    let cli = <AspenCli as clap::Parser>::parse();
     dispatch(cli.command)
 }
 

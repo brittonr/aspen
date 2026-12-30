@@ -9,27 +9,37 @@ mod bounded;
 
 pub mod addressable_actor;
 
-pub use molten_actions as actions;
+pub mod actions {
+    pub use molten_actions::*;
+}
 pub use molten_runtime_support::ast_grep_runtime_authority_core;
 #[path = "chunk/store.rs"]
 pub mod blocks;
-pub use molten_capabilities_shell as capabilities_core;
+pub mod capabilities_core {
+    pub use molten_capabilities_shell::*;
+}
 pub use molten_runtime_support::burnin;
 pub mod capability_qualification;
 pub mod cells;
 pub use molten_evidence_cluster_shell::cluster;
 pub mod cluster_harness;
-pub use molten_preserves_shell as codec;
+pub mod codec {
+    pub use molten_preserves_shell::*;
+}
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
-pub use molten_compute_capacity as compute_capacity;
+pub mod compute_capacity {
+    pub use molten_compute_capacity::*;
+}
 pub use molten_profile_config_core::config_portability_core;
 pub mod content_replication;
 pub mod content_store_adapter;
 pub use molten_profile_config_core::context_profile_core;
 #[path = "protocol/session.rs"]
 pub mod conversation;
-pub use molten_coordination_delivery as coordination_delivery;
+pub mod coordination_delivery {
+    pub use molten_coordination_delivery::*;
+}
 
 impl molten_coordination_delivery::AdmittedManifestRef for crate::system_extension::AdmittedManifest {
     fn manifest(&self) -> &molten_core::system_extension::AdmittedSystemExtensionManifest {
@@ -51,9 +61,15 @@ pub mod credential;
 pub mod custody;
 #[path = "node/daemon.rs"]
 pub mod daemon_core;
-pub use molten_authority_shell as delegation;
-pub use molten_dag_sync as dag_sync;
-pub use molten_dedupe as dedupe;
+pub mod delegation {
+    pub use molten_authority_shell::*;
+}
+pub mod dag_sync {
+    pub use molten_dag_sync::*;
+}
+pub mod dedupe {
+    pub use molten_dedupe::*;
+}
 pub mod descriptor;
 pub use molten_distributed_multinode_core::distributed_core;
 pub use molten_evidence_cluster_shell::drift_core;
@@ -61,13 +77,19 @@ pub mod edgeway;
 pub use molten_profile_config_core::effective_config_core;
 pub mod engine;
 #[cfg(feature = "executable-extents")]
-pub use molten_executable_extent as executable_extent;
+pub mod executable_extent {
+    pub use molten_executable_extent::*;
+}
 pub mod extension;
 pub use molten_transport_fabric::fabric;
 pub mod fabric_consistency;
-pub use molten_fabric_crypto_identity as fabric_crypto_identity;
+pub mod fabric_crypto_identity {
+    pub use molten_fabric_crypto_identity::*;
+}
 pub mod fabric_durability;
-pub use molten_fabric_execution as fabric_execution;
+pub mod fabric_execution {
+    pub use molten_fabric_execution::*;
+}
 pub mod fabric_membership;
 pub mod fabric_observability;
 pub mod fabric_simulation;
@@ -121,10 +143,14 @@ pub mod pilot;
 pub use molten_profile_config_core::pilot_readiness;
 pub mod playback;
 pub use molten_evidence_cluster_shell::proofs;
-pub use molten_octet as octet;
+pub mod octet {
+    pub use molten_octet::*;
+}
 pub use molten_phases_shell::proof_trace_core;
 pub use molten_profile_config_core::profiling;
-pub use molten_prolly_map as prolly_map;
+pub mod prolly_map {
+    pub use molten_prolly_map::*;
+}
 pub use molten_protocol_cluster_core::propagation_core;
 pub mod quality;
 pub use molten_profile_config_core::release_profile_core;
@@ -136,7 +162,9 @@ pub use molten_runtime_policy_shell::remediator;
 pub use molten_runtime_support::supplies;
 pub use molten_service_hardening_shell::registry;
 #[cfg(feature = "spacewasm-pilot")]
-pub use molten_spacewasm as spacewasm;
+pub mod spacewasm {
+    pub use molten_spacewasm::*;
+}
 pub mod system_extension;
 #[path = "harness/mod.rs"]
 pub mod testbed;
@@ -145,7 +173,9 @@ pub use molten_evidence_cluster_shell::trace_core;
 pub mod transforms;
 pub use molten_transport_fabric::transport;
 pub mod vault;
-pub use molten_vault_shell as vault_authority;
+pub mod vault_authority {
+    pub use molten_vault_shell::*;
+}
 pub mod wasm_component;
 #[path = "wasm/performance/mod.rs"]
 pub mod wasm_performance;
@@ -158,17 +188,25 @@ pub use molten_world_ops::world_branch_authority;
 pub use molten_world_verification::world_benchmark;
 pub mod world_distribution;
 pub use molten_world_commit_merge::world_merge;
-pub use molten_world_head as world_head;
+pub mod world_head {
+    pub use molten_world_head::*;
+}
 pub use molten_world_ops::world_operator;
-pub use molten_world_promotion as world_promotion;
+pub mod world_promotion {
+    pub use molten_world_promotion::*;
+}
 pub use molten_world_verification::world_faults;
 pub mod world_replay;
 pub use molten_evidence_proof_core::mantle_coord;
 pub use molten_evidence_proof_core::rising_tide;
 #[cfg(feature = "doltlite-oracle")]
 pub use molten_world_ops::world_state_oracle;
-pub use molten_world_snapshot as world_snapshot;
-pub use molten_world_witness as world_witness;
+pub mod world_snapshot {
+    pub use molten_world_snapshot::*;
+}
+pub mod world_witness {
+    pub use molten_world_witness::*;
+}
 
 #[cfg(test)]
 #[path = "lineage_meta/tests/evaluation.rs"]

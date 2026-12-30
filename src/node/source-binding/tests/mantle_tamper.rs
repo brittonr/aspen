@@ -1,4 +1,3 @@
-use super::super as binding;
 use super::MantleFixture;
 use super::MappedMantleFs;
 use super::NIX_BIN_PATH;
@@ -14,9 +13,9 @@ fn mantle_v2_rejects_one_bit_tamper_in_signature_hex() {
     let trusted_keys = fixture.trusted_pubkeys();
     let err = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &trusted_keys,
             &fixture.fs(),
         )
@@ -45,9 +44,9 @@ fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
 
     let err = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &trusted_keys,
             &fixture.fs(),
         )
@@ -65,8 +64,13 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
     let mut tampered_json = fixture.seal_for_selected();
     tampered_json.molten_bin_blake3 = flip_first_bit_hex(&tampered_json.molten_bin_blake3);
     let bytes = serde_json::to_vec(&tampered_json).expect("serialize");
-    binding::mantle::admit_measured_with_fs(&bytes, binding::Measurement::SelectedOutput, &trusted_keys, &fixture.fs())
-        .expect_err("tampered molten_bin_blake3 in JSON must fail closed");
+    super::super::mantle::admit_measured_with_fs(
+        &bytes,
+        super::super::Measurement::SelectedOutput,
+        &trusted_keys,
+        &fixture.fs(),
+    )
+    .expect_err("tampered molten_bin_blake3 in JSON must fail closed");
 
     // Case 2: validly signed trust, then 1-bit tamper in binary bytes on disk.
     let valid_trust = fixture.seal_for_selected();
@@ -76,9 +80,9 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
     std::fs::write(&fixture.bin_file, &bin_bytes).expect("write tampered binary");
     let err = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &valid_bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &trusted_keys,
             &fixture.fs(),
         )
@@ -89,9 +93,9 @@ fn mantle_v2_rejects_one_bit_tamper_in_molten_bin_blake3_and_binary_mismatch() {
     // Case 3: CurrentProcess mismatch against fixture binary hash.
     let err = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &valid_bytes,
-            binding::Measurement::CurrentProcess,
+            super::super::Measurement::CurrentProcess,
             &trusted_keys,
             &fixture.fs(),
         )
@@ -115,7 +119,7 @@ fn mantle_v2_rejects_unknown_field_in_trust_json() {
     let root = crate::node_state::DirectoryRoot::open_existing(&fixture.root_path).expect("open root");
     let err = format!(
         "{:?}",
-        binding::admission::load_measured(&root, binding::Measurement::SelectedOutput)
+        super::super::admission::load_measured(&root, super::super::Measurement::SelectedOutput)
             .expect_err("unknown field must fail closed")
     );
     assert!(err.contains("unknown field"), "{err}");
@@ -133,9 +137,9 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
     // Case 1: other_pubkey is NOT in pinned allowlist -> rejected by allowlist.
     let err_unpinned = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &fixture.trusted_pubkeys(),
             &fixture.fs(),
         )
@@ -149,9 +153,9 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
     both_pinned.push(other_pubkey);
     let err_sig = format!(
         "{:?}",
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &both_pinned,
             &fixture.fs(),
         )
@@ -179,7 +183,7 @@ fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
         let bytes = serde_json::to_vec(&trust).expect("serialize");
         std::fs::write(fixture.root_path.join("source-gate-trust.json"), &bytes).expect("write trust");
         let root = crate::node_state::DirectoryRoot::open_existing(&fixture.root_path).expect("open root");
-        binding::admission::load_measured(&root, binding::Measurement::SelectedOutput)
+        super::super::admission::load_measured(&root, super::super::Measurement::SelectedOutput)
             .expect_err(&format!("bad fleet_tcb_ca_dir {bad_ca} must fail closed"));
     }
 
@@ -187,9 +191,9 @@ fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
         let mut trust = base.clone();
         trust.molten_bin_path = bad_bin.to_owned();
         let bytes = serde_json::to_vec(&trust).expect("serialize");
-        binding::mantle::admit_measured_with_fs(
+        super::super::mantle::admit_measured_with_fs(
             &bytes,
-            binding::Measurement::SelectedOutput,
+            super::super::Measurement::SelectedOutput,
             &trusted_keys,
             &fixture.fs(),
         )
@@ -217,32 +221,36 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
 
     let gen_a_store_path = "/nix/store/11111111111111111111111111111111-molten-gen-a/bin/molten";
     let gen_b_store_path = "/nix/store/22222222222222222222222222222222-molten-gen-b/bin/molten";
-    let trust_a = binding::mantle::seal_mantle_trust_from_digests(
-        "aspen1",
-        gen_a_store_path,
-        hash_a,
-        &fixture.store_ca_dir,
-        pins_hash,
+    let trust_a = super::super::mantle::seal_mantle_trust_from_digests(
+        &super::super::mantle::TrustDigestInputs {
+            host: "aspen1",
+            molten_bin_path: gen_a_store_path,
+            molten_bin_hash: hash_a,
+            fleet_tcb_ca_dir: &fixture.store_ca_dir,
+            fleet_tcb_pins_hash: pins_hash,
+        },
         &fixture.signing_key,
     )
     .expect("seal gen A");
-    let trust_b = binding::mantle::seal_mantle_trust_from_digests(
-        "aspen1",
-        gen_b_store_path,
-        hash_b,
-        &fixture.store_ca_dir,
-        pins_hash,
+    let trust_b = super::super::mantle::seal_mantle_trust_from_digests(
+        &super::super::mantle::TrustDigestInputs {
+            host: "aspen1",
+            molten_bin_path: gen_b_store_path,
+            molten_bin_hash: hash_b,
+            fleet_tcb_ca_dir: &fixture.store_ca_dir,
+            fleet_tcb_pins_hash: pins_hash,
+        },
         &fixture.signing_key,
     )
     .expect("seal gen B");
 
     // Primary `source-gate-trust.json` points to Gen B; companion generation-keyed files exist for
     // both Gen A and Gen B in the same state root.
-    let gen_a_file = binding::mantle::generation_keyed_trust_filename(hash_a);
-    let gen_b_file = binding::mantle::generation_keyed_trust_filename(hash_b);
+    let gen_a_file = super::super::mantle::generation_keyed_trust_filename(hash_a);
+    let gen_b_file = super::super::mantle::generation_keyed_trust_filename(hash_b);
     assert_ne!(gen_a_file, gen_b_file);
     std::fs::write(
-        fixture.root_path.join(binding::mantle::SOURCE_GATE_TRUST_FILE),
+        fixture.root_path.join(super::super::mantle::SOURCE_GATE_TRUST_FILE),
         serde_json::to_vec_pretty(&trust_b).expect("ser B"),
     )
     .expect("write primary B");
@@ -264,10 +272,10 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
         dirs: dirs.clone(),
         bins: bins_b,
     };
-    let admitted_b = binding::mantle::admit_root_with_generation_fallback(
+    let admitted_b = super::super::mantle::admit_root_with_generation_fallback(
         &root,
         Some(hash_b),
-        binding::Measurement::SelectedOutput,
+        super::super::Measurement::SelectedOutput,
         &trusted_keys,
         &fs_b,
     )
@@ -285,10 +293,10 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
         dirs: dirs.clone(),
         bins: bins_a,
     };
-    let admitted_a = binding::mantle::admit_root_with_generation_fallback(
+    let admitted_a = super::super::mantle::admit_root_with_generation_fallback(
         &root,
         Some(hash_a),
-        binding::Measurement::SelectedOutput,
+        super::super::Measurement::SelectedOutput,
         &trusted_keys,
         &fs_a,
     )
@@ -299,10 +307,10 @@ fn mantle_v2_dual_generation_source_gate_trust_seals_coexist_on_rollback() {
     let mut bins_c = std::collections::BTreeMap::new();
     bins_c.insert(std::path::PathBuf::from(gen_b_store_path), bin_gen_c);
     let fs_c = MappedMantleFs { dirs, bins: bins_c };
-    binding::mantle::admit_root_with_generation_fallback(
+    super::super::mantle::admit_root_with_generation_fallback(
         &root,
         Some(hash_c),
-        binding::Measurement::SelectedOutput,
+        super::super::Measurement::SelectedOutput,
         &trusted_keys,
         &fs_c,
     )

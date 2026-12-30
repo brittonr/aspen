@@ -78,6 +78,7 @@ pub use mantle::NpkgV3Verification;
 pub use mantle::SOURCE_GATE_TRUST_FILE;
 pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
 pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+pub use mantle::TrustDigestInputs;
 pub use mantle::TrustedSourceGatePubkeysFile;
 pub use mantle::canonical_signing_message;
 pub use mantle::generate_ed25519_seed;

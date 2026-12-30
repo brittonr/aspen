@@ -157,9 +157,9 @@ fn check_family_environment_and_rail(
     {
         return Err(DynamicIssue::FamilyEnvironmentMismatch);
     }
-    let allowed = declaration.capability_scope.allowed_families.iter().any(|f| f == target_family.as_str());
-    let forbidden = declaration.capability_scope.forbidden_families.iter().any(|f| f == target_family.as_str());
-    if !allowed || forbidden {
+    let is_allowed = declaration.capability_scope.allowed_families.iter().any(|f| f == target_family.as_str());
+    let is_forbidden = declaration.capability_scope.forbidden_families.iter().any(|f| f == target_family.as_str());
+    if !is_allowed || is_forbidden {
         return Err(DynamicIssue::FamilyEnvironmentMismatch);
     }
     Ok(())

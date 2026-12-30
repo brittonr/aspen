@@ -287,12 +287,12 @@ fn adapter_classes_v2(
     let startup =
         startup.ok_or_else(|| crate::failures::Failure::invalid_harness("previous startup receipt is unreadable"))?;
     let lock_path = crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?;
-    let recorded_hosting = if root.try_exists(&lock_path)? {
+    let has_recorded_hosting = if root.try_exists(&lock_path)? {
         parse_service_lock_v2(&super::super::storage::read_preserves(root, &lock_path)?)?.1
     } else {
         false
     };
-    let is_hosting = recorded_hosting
+    let is_hosting = has_recorded_hosting
         || root
             .try_exists(&crate::node_state::RelativePath::parse(super::super::settings::NATIVE_HOSTING_SELECTOR)?)?;
     Ok(startup

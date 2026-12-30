@@ -150,7 +150,9 @@ fn validate_topology_record(
 
     let consensus_cfg = molten::quorum::ClusterConsensusConfig {
         algorithm_profile: algorithm_profile.clone(),
-        ..molten::quorum::ClusterConsensusConfig::default()
+        profile_version: Some(molten::quorum::CONSENSUS_PROFILE_VERSION_RAFT.to_owned()),
+        placement_ref: None,
+        required_evidence_refs: Vec::new(),
     };
     molten::quorum::validate_cluster_consensus_config(&consensus_cfg)?;
 

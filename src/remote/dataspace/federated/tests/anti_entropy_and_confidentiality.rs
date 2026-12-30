@@ -136,7 +136,16 @@ fn asymmetric_partition_rebind_confidentiality_and_revocation_during_catch_up() 
         .nodes
         .get_mut("node-c")
         .expect("node-c")
-        .revoke_peer_facet_and_broadcast("node-b", "ephemeral", 1, None, "revoked during catch-up", now)
+        .revoke_peer_facet_and_broadcast(
+            super::super::PeerFacetRevocation {
+                origin_node: "node-b",
+                facet_id: "ephemeral",
+                revocation_epoch: 1,
+                capability_id: None,
+                reason: "revoked during catch-up",
+            },
+            now,
+        )
         .expect("revoke ephemeral facet");
     assert_eq!(revoke_report.turn_cause, RuntimeTurnCause::Cleanup);
     let mut rq = VecDeque::new();

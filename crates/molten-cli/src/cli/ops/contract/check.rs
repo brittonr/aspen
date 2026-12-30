@@ -48,7 +48,7 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
         molten::failures::Failure::invalid_harness(format!("contract drift detected: invalid contract JSON: {err}"))
     })?;
 
-    let mut diffs = Vec::new();
+    let mut diffs = DiffLog::new();
     if parsed.schema != expected.schema {
         diffs.push(format!("schema: expected `{}` got `{}`", expected.schema, parsed.schema));
     }
@@ -176,10 +176,36 @@ pub(super) fn run_export(args: ContractExportArgs) -> molten::failures::Result<(
     Ok(())
 }
 
+struct DiffLog {
+    items: Vec<String>,
+}
+
+impl DiffLog {
+    fn new() -> Self {
+        Self { items: Vec::new() }
+    }
+
+    fn push(&mut self, entry: String) {
+        self.items.push(entry);
+    }
+
+    fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    fn iter(&self) -> std::slice::Iter<'_, String> {
+        self.items.iter()
+    }
+}
+
 fn diff_exit_codes(
     expected: &BTreeMap<String, super::schema::ExitCodeSpec>,
     actual: &BTreeMap<String, super::schema::ExitCodeSpec>,
-    diffs: &mut Vec<String>,
+    diffs: &mut DiffLog,
 ) {
     for (key, spec) in expected {
         match actual.get(key) {
@@ -200,7 +226,7 @@ fn diff_exit_codes(
 fn diff_binaries(
     expected: &BTreeMap<String, super::schema::BinaryContract>,
     actual: &BTreeMap<String, super::schema::BinaryContract>,
-    diffs: &mut Vec<String>,
+    diffs: &mut DiffLog,
 ) {
     for (bin_name, exp_bin) in expected {
         let Some(act_bin) = actual.get(bin_name) else {
@@ -255,7 +281,7 @@ struct MapVisit<'a> {
 
 struct SubcommandDiffWalker<'a> {
     stack: Vec<DiffSubcommandFrame<'a>>,
-    diffs: &'a mut Vec<String>,
+    diffs: &'a mut DiffLog,
 }
 
 impl<'a> SubcommandDiffWalker<'a> {
@@ -301,7 +327,7 @@ fn diff_subcommand_map(
     prefix: &str,
     expected: &BTreeMap<String, CommandSpec>,
     actual: &BTreeMap<String, CommandSpec>,
-    diffs: &mut Vec<String>,
+    diffs: &mut DiffLog,
 ) {
     let mut walker = SubcommandDiffWalker {
         stack: Vec::with_capacity(16),
@@ -372,7 +398,7 @@ fn diff_args(
     cmd_path: &str,
     expected: &BTreeMap<String, super::schema::ArgSpec>,
     actual: &BTreeMap<String, super::schema::ArgSpec>,
-    diffs: &mut Vec<String>,
+    diffs: &mut DiffLog,
 ) {
     for (key, exp_arg) in expected {
         match actual.get(key) {
@@ -396,7 +422,7 @@ fn diff_args(
 fn diff_surfaces(
     expected: &BTreeMap<String, super::schema::SurfaceContract>,
     actual: &BTreeMap<String, super::schema::SurfaceContract>,
-    diffs: &mut Vec<String>,
+    diffs: &mut DiffLog,
 ) {
     for (surface, exp_surface) in expected {
         let Some(act_surface) = actual.get(surface) else {

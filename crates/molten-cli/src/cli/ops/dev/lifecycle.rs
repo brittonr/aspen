@@ -40,9 +40,9 @@ const MAX_DEV_CLUSTER_NODES: usize = 16;
 const DEV_SESSION_TTL_SECS: u64 = 24 * 60 * 60;
 
 pub(super) fn run_up(input: DevUp) -> molten::failures::Result<()> {
-    let json = input.json;
+    let is_json = input.json;
     let receipt = dev_up_cluster(&input)?;
-    if json {
+    if is_json {
         let text = serde_json::to_string_pretty(&receipt)
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         println!("{text}");
@@ -68,9 +68,9 @@ pub(super) fn run_up(input: DevUp) -> molten::failures::Result<()> {
 }
 
 pub(super) fn run_down(input: DevDown) -> molten::failures::Result<()> {
-    let json = input.json;
+    let is_json = input.json;
     let receipt = dev_down_cluster(&input)?;
-    if json {
+    if is_json {
         let text = serde_json::to_string_pretty(&receipt)
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         println!("{text}");

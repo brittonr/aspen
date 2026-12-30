@@ -158,7 +158,7 @@ async fn live_cross_node_iroh_concurrent_witrpc_and_cross_alpn_denial() {
             .expect_err("cross-ALPN dial with mesh-pool/2 must be rejected by ALPN negotiation");
     let err_text = cross_alpn_err.to_string().to_ascii_lowercase();
     assert!(
-        err_text.contains("protocol") || err_text.contains("handshake") || err_text.contains("alpn"),
+        ["protocol", "handshake", "alpn"].iter().any(|needle| err_text.contains(needle)),
         "expected ALPN/handshake refusal, got: {err_text}"
     );
 

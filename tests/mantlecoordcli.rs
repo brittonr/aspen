@@ -481,9 +481,10 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     ])
     .expect("spawn molten binary");
     assert!(!traversal_pin.status.success(), "missing/../ traversal in state-root must fail closed");
+    assert!(!tmp.path().join("missing").exists(), "rejected traversal path must not create missing dir");
     assert!(
-        !tmp.path().join("missing").exists() && !tmp.path().join("escape-state").exists(),
-        "rejected traversal path must create zero directories"
+        !tmp.path().join("escape-state").exists(),
+        "rejected traversal path must not create escape-state dir"
     );
 
     // 6. Traversal in `--lease-id`, `--replay-id`, or `--evict` fails closed.
@@ -881,8 +882,12 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
     assert!(!stale_fence.status.success(), "stale generation fence must fail closed");
     let stale_stderr = String::from_utf8_lossy(&stale_fence.stderr);
     assert!(
-        stale_stderr.contains("generation_fence 1 is stale") && stale_stderr.contains("required >= 2"),
+        stale_stderr.contains("generation_fence 1 is stale"),
         "expected stale generation fence diagnostic, got: {stale_stderr}"
+    );
+    assert!(
+        stale_stderr.contains("required >= 2"),
+        "expected required generation fence bound in diagnostic, got: {stale_stderr}"
     );
 
     // 3. Pin a lease and mutate a byte in its canonical `.preserves` envelope -> fails closed.

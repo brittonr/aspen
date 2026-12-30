@@ -86,8 +86,27 @@ impl AspenGossipDriver {
     /// Creates an Aspen-scoped gossip driver with `me_data: None` (zero peer address data).
     pub fn new(me: GossipPeerKey) -> Self {
         let config = topic::Config {
+            membership: iroh_gossip::proto::HyparviewConfig {
+                active_view_capacity: 5,
+                passive_view_capacity: 30,
+                active_random_walk_length: iroh_gossip::proto::Ttl(6),
+                passive_random_walk_length: iroh_gossip::proto::Ttl(3),
+                shuffle_random_walk_length: iroh_gossip::proto::Ttl(6),
+                shuffle_active_view_count: 3,
+                shuffle_passive_view_count: 4,
+                shuffle_interval: Duration::from_secs(60),
+                neighbor_request_timeout: Duration::from_secs(3),
+            },
+            broadcast: iroh_gossip::proto::PlumtreeConfig {
+                graft_timeout_1: Duration::from_millis(80),
+                graft_timeout_2: Duration::from_millis(40),
+                dispatch_timeout: Duration::from_millis(5),
+                optimization_threshold: iroh_gossip::proto::Round::from(7),
+                message_cache_retention: Duration::from_secs(30),
+                message_id_retention: Duration::from_secs(90),
+                cache_evict_interval: Duration::from_secs(1),
+            },
             max_message_size: MAX_FEDERATED_FRAME_BYTES.saturating_add(1_024),
-            ..topic::Config::default()
         };
         let mut topic_state = topic::State::new(me, None, config);
         let step_topic: TopicStepFn = Box::new(move |input, now| topic_state.handle(input, now.into()).collect());

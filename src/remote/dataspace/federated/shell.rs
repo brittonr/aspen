@@ -44,6 +44,15 @@ pub struct FederatedDataspaceShell {
     pub(super) hint_vault: Option<ScopedHintVault>,
 }
 
+/// Parameters for revoking a peer facet and broadcasting its monotonic tombstone over gossip.
+pub struct PeerFacetRevocation<'a> {
+    pub origin_node: &'a str,
+    pub facet_id: &'a str,
+    pub revocation_epoch: u64,
+    pub capability_id: Option<String>,
+    pub reason: &'a str,
+}
+
 impl FederatedDataspaceShell {
     pub fn new(
         local_node_id: impl Into<String>,
@@ -147,13 +156,16 @@ impl FederatedDataspaceShell {
     /// installing monotonic tombstones, and broadcasting the revocation frame over gossip.
     pub fn revoke_peer_facet_and_broadcast(
         &mut self,
-        origin_node: &str,
-        facet_id: &str,
-        revocation_epoch: u64,
-        capability_id: Option<String>,
-        reason: &str,
+        revocation: PeerFacetRevocation<'_>,
         now: Instant,
     ) -> Result<(FacetCleanupReport, Vec<GossipOutboundAction>), FederatedShellError> {
+        let PeerFacetRevocation {
+            origin_node,
+            facet_id,
+            revocation_epoch,
+            capability_id,
+            reason,
+        } = revocation;
         self.grants.remove(origin_node);
         let tick = self.state.logical_tick();
         let report = self.state.apply_facet_cleanup(FacetCleanupInput::AuthorityRevoked {
@@ -168,7 +180,7 @@ impl FederatedDataspaceShell {
         const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
         let mut gossip_actions = Vec::with_capacity(self.state.tombstones().len());
         for tombstone in self.state.tombstones().values() {
-            let matches_subject = match &tombstone.subject {
+            let is_subject_match = match &tombstone.subject {
                 molten_dataspace_core::federated::RevocationSubject::PeerFacet {
                     origin_node: peer,
                     facet_id: facet,
@@ -178,7 +190,7 @@ impl FederatedDataspaceShell {
                 }
                 molten_dataspace_core::federated::RevocationSubject::ValueRef(_) => false,
             };
-            if matches_subject {
+            if is_subject_match {
                 let frame = FederatedGossipFrame::Revoke(WireTombstone::from_core(tombstone));
                 for action in self.gossip.broadcast_frame(&frame, now)? {
                     if gossip_actions.len() >= MAX_GOSSIP_BATCH_ACTIONS {

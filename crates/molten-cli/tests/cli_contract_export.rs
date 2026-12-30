@@ -61,7 +61,8 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
         .args(["contract", "export", "--format", "json"])
         .output()
         .expect("second export");
-    assert!(export_a.status.success() && export_b.status.success());
+    assert!(export_a.status.success(), "first contract export failed");
+    assert!(export_b.status.success(), "second contract export failed");
     assert_eq!(export_a.stdout, export_b.stdout, "contract export must be byte-for-byte deterministic");
 
     let checked_in = std::fs::read(&contract_path).expect("read locked contract");
@@ -81,10 +82,16 @@ fn locked_cli_contract_passes_check_is_deterministic_and_declares_honest_encodin
     let joined_non_claims: String =
         non_claims.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(" ");
     assert!(
-        joined_non_claims.contains("kamacite-preserves-packed-canonical-v2")
-            && joined_non_claims.contains("preserves-text-v1")
-            && joined_non_claims.contains("legacy-json-v1"),
-        "top-level non_claims must truthfully state v2 vs remaining text/legacy surfaces: {joined_non_claims}"
+        joined_non_claims.contains("kamacite-preserves-packed-canonical-v2"),
+        "top-level non_claims must mention kamacite-preserves-packed-canonical-v2: {joined_non_claims}"
+    );
+    assert!(
+        joined_non_claims.contains("preserves-text-v1"),
+        "top-level non_claims must mention preserves-text-v1: {joined_non_claims}"
+    );
+    assert!(
+        joined_non_claims.contains("legacy-json-v1"),
+        "top-level non_claims must mention legacy-json-v1: {joined_non_claims}"
     );
 
     let digest = doc["contract_blake3"].as_str().expect("contract_blake3 string");
@@ -253,9 +260,10 @@ fn contract_check_fails_closed_on_flag_subcommand_schema_and_digest_drift() {
     assert!(!flag_out.status.success(), "flag drift must fail closed");
     let flag_err = String::from_utf8_lossy(&flag_out.stderr);
     assert!(
-        flag_err.contains("mantle-coord gc-plan-check") && flag_err.contains("--plan-digest"),
-        "expected exact subcommand/flag diff in stderr, got: {flag_err}"
+        flag_err.contains("mantle-coord gc-plan-check"),
+        "expected subcommand diff in stderr, got: {flag_err}"
     );
+    assert!(flag_err.contains("--plan-digest"), "expected flag diff in stderr, got: {flag_err}");
 
     // Case 2: Removed subcommand on `molten rising-tide`.
     let mut subcmd_drift = baseline.clone();

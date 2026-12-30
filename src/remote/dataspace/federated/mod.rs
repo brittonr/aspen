@@ -40,6 +40,7 @@ pub use self::hints::audit_wire_bytes_for_plaintext_leak;
 pub use self::hints::cluster_id;
 pub use self::shell::FederatedDataspaceShell;
 pub use self::shell::FederatedShellAction;
+pub use self::shell::PeerFacetRevocation;
 pub use self::wire_reconcile::WireRangeBound;
 pub use self::wire_reconcile::WireRangeBounds;
 pub use self::wire_reconcile::WireRangeSummary;

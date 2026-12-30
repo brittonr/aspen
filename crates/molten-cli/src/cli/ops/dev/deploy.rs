@@ -28,9 +28,9 @@ use super::receipts::write_atomic_restricted;
 const MAX_STAGED_BUNDLE_BYTES: u64 = 16 * 1024 * 1024;
 
 pub(super) fn run_deploy(input: DevDeploy) -> molten::failures::Result<()> {
-    let json = input.json;
+    let is_json = input.json;
     let receipt = deploy_bundle_to_dev_cluster(&input)?;
-    if json {
+    if is_json {
         let text = serde_json::to_string_pretty(&receipt)
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
         println!("{text}");

@@ -170,11 +170,33 @@ pub fn lint_rust_source_for_self_referential_pubkey(
             )];
         }
     };
-    let mut findings = Vec::new();
+    let mut findings = FindingSink::new();
     for function in functions {
         analyze_function(file_label, &function, &deserializable_types, &mut findings);
     }
-    findings
+    findings.into_vec()
+}
+
+struct FindingSink {
+    items: Vec<SelfReferentialPubkeyFinding>,
+}
+
+impl FindingSink {
+    fn new() -> Self {
+        Self { items: Vec::new() }
+    }
+
+    fn push(&mut self, finding: SelfReferentialPubkeyFinding) {
+        self.items.push(finding);
+    }
+
+    fn extend(&mut self, findings: Vec<SelfReferentialPubkeyFinding>) {
+        self.items.extend(findings);
+    }
+
+    fn into_vec(self) -> Vec<SelfReferentialPubkeyFinding> {
+        self.items
+    }
 }
 
 /// Scans an explicit list of `(file_label, rust_source)` pairs and emits a fail-closed report.
@@ -201,9 +223,10 @@ pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -
 /// Bounded iterative directory scan checking every `.rs` file under `root` for self-referential
 /// public-key signature verification.
 pub fn scan_directory_for_self_referential_pubkey(root: &cap_std::fs::Dir) -> Result<SelfReferentialPubkeyScanReport> {
-    let mut findings = Vec::new();
+    let mut findings = FindingSink::new();
     let mut files_scanned = 0_u64;
     scan_dir_bounded(root, &mut files_scanned, &mut findings)?;
+    let findings = findings.into_vec();
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
     Ok(SelfReferentialPubkeyScanReport {
@@ -258,11 +281,7 @@ fn read_sorted_dir_entries(dir: &cap_std::fs::Dir, prefix: &str) -> Result<Vec<(
     Ok(entries)
 }
 
-fn scan_dir_bounded(
-    root: &cap_std::fs::Dir,
-    files_scanned: &mut u64,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
-) -> Result<()> {
+fn scan_dir_bounded(root: &cap_std::fs::Dir, files_scanned: &mut u64, findings: &mut FindingSink) -> Result<()> {
     let max_stack = MAX_SCAN_DIR_DEPTH.saturating_add(1);
     let mut stack = Vec::with_capacity(max_stack);
     let root_entries = read_sorted_dir_entries(root, "")?;
@@ -341,7 +360,7 @@ fn analyze_function(
     file_label: &str,
     function: &ParsedFunction<'_>,
     deserializable_types: &BTreeSet<String>,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+    findings: &mut FindingSink,
 ) {
     let mut state = TaintState {
         untrusted_payload_vars: BTreeSet::new(),
@@ -399,13 +418,7 @@ fn build_block_frame<'a>(
     })
 }
 
-fn analyze_block(
-    file_label: &str,
-    symbol: &str,
-    tokens: &[Token],
-    state: &mut TaintState,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
-) {
+fn analyze_block(file_label: &str, symbol: &str, tokens: &[Token], state: &mut TaintState, findings: &mut FindingSink) {
     let Ok(initial) = build_block_frame(file_label, symbol, tokens).map_err(|f| findings.push(f)) else {
         return;
     };
@@ -462,7 +475,7 @@ fn process_let_statement(
     symbol: &str,
     stmt: &[Token],
     state: &mut TaintState,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+    findings: &mut FindingSink,
 ) {
     let Some(eq_pos) = find_top_level_punct(stmt, '=') else {
         return;
@@ -510,7 +523,7 @@ fn scan_calls_in_tokens(
     symbol: &str,
     tokens: &[Token],
     state: &TaintState,
-    findings: &mut Vec<SelfReferentialPubkeyFinding>,
+    findings: &mut FindingSink,
 ) {
     let mut idx = 0_usize;
     while idx < tokens.len() {
@@ -533,7 +546,7 @@ fn scan_calls_in_tokens(
     }
 }
 
-fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Vec<SelfReferentialPubkeyFinding>) {
+fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut FindingSink) {
     let is_verify_call = SIGNATURE_VERIFY_CALLEES.contains(&site.callee);
     let is_anchor_ctor = PINNED_ANCHOR_CONSTRUCTORS.contains(&site.callee);
     if !is_verify_call && !is_anchor_ctor {

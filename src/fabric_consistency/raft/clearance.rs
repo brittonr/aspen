@@ -10,13 +10,11 @@
 //! another binding the service keeps the bound denial. The pin binds only a plan of the declared
 //! three static voters; a five-voter plan accepts only its own denial.
 
-use molten_coordination_core::roster as kernel;
-
 /// A verified source's policy, decided for its declared environment on the deciding node's own
 /// startup source binding.
 pub struct ProductionAdmissionInputs<'a> {
     pub environment: &'a str,
-    pub policy: &'a kernel::ConsensusEngineProductionPolicy,
+    pub policy: &'a molten_coordination_core::roster::ConsensusEngineProductionPolicy,
     /// The ref of the startup source binding this node admitted at start.
     pub source_binding_ref: &'a str,
 }
@@ -24,8 +22,9 @@ pub struct ProductionAdmissionInputs<'a> {
 /// The registered live Raft engine descriptor every production-admission decision is made
 /// against. `molten reliability production-policy-export` prints its `descriptor_ref` beside the
 /// exported policy's ref.
-pub fn live_descriptor() -> crate::failures::Result<kernel::ConsensusEngineDescriptor> {
-    let registry = kernel::default_consensus_engine_registry().map_err(crate::failures::Failure::from_kernel)?;
+pub fn live_descriptor() -> crate::failures::Result<molten_coordination_core::roster::ConsensusEngineDescriptor> {
+    let registry = molten_coordination_core::roster::default_consensus_engine_registry()
+        .map_err(crate::failures::Failure::from_kernel)?;
     registry
         .entries
         .into_iter()
@@ -39,14 +38,17 @@ pub fn live_descriptor() -> crate::failures::Result<kernel::ConsensusEngineDescr
 /// The production-admission decision for the registered live Raft engine with no source. It
 /// denies: no environment policy reaches it.
 // r[impl molten.fabric_consistency.production_admission_consumers]
-pub fn production_admission_decision() -> crate::failures::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
+pub fn production_admission_decision()
+-> crate::failures::Result<molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision> {
     let descriptor = live_descriptor()?;
-    kernel::decide_consensus_engine_production_admission(&kernel::ConsensusEngineProductionAdmissionInput {
-        descriptor: &descriptor,
-        environment: kernel::CONSENSUS_ENVIRONMENT_PRODUCTION,
-        policy: None,
-        source_binding_ref: None,
-    })
+    molten_coordination_core::roster::decide_consensus_engine_production_admission(
+        &molten_coordination_core::roster::ConsensusEngineProductionAdmissionInput {
+            descriptor: &descriptor,
+            environment: molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION,
+            policy: None,
+            source_binding_ref: None,
+        },
+    )
     .map_err(crate::failures::Failure::from_kernel)
 }
 
@@ -55,14 +57,16 @@ pub fn production_admission_decision() -> crate::failures::Result<kernel::Consen
 // r[impl molten.fabric_consistency.production_admission_decision]
 pub fn production_admission_decision_in(
     inputs: ProductionAdmissionInputs<'_>,
-) -> crate::failures::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
+) -> crate::failures::Result<molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision> {
     let descriptor = live_descriptor()?;
-    kernel::decide_consensus_engine_production_admission(&kernel::ConsensusEngineProductionAdmissionInput {
-        descriptor: &descriptor,
-        environment: inputs.environment,
-        policy: Some(inputs.policy),
-        source_binding_ref: Some(inputs.source_binding_ref),
-    })
+    molten_coordination_core::roster::decide_consensus_engine_production_admission(
+        &molten_coordination_core::roster::ConsensusEngineProductionAdmissionInput {
+            descriptor: &descriptor,
+            environment: inputs.environment,
+            policy: Some(inputs.policy),
+            source_binding_ref: Some(inputs.source_binding_ref),
+        },
+    )
     .map_err(crate::failures::Failure::from_kernel)
 }
 

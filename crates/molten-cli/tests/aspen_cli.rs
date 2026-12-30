@@ -25,10 +25,13 @@ fn fixture_bundle() -> std::io::Result<PathBuf> {
     Ok(repo_root()?.join("tests/fixtures/wasm-component-runtime/producer-tree-handoff/materialization-bundle.json"))
 }
 
-fn collect_subcommand_paths(command: &clap::Command, out: &mut Vec<String>) {
+fn collect_subcommand_paths(command: &clap::Command) -> Vec<String> {
+    const MAX_SUBCOMMAND_PATHS: usize = 512;
+    let mut out = Vec::with_capacity(64);
     let mut stack: Vec<(&clap::Command, String)> = vec![(command, String::new())];
     while let Some((current, prefix)) = stack.pop() {
         if !prefix.is_empty() {
+            assert!(out.len() < MAX_SUBCOMMAND_PATHS, "CLI subcommand count exceeded bound {MAX_SUBCOMMAND_PATHS}");
             out.push(prefix.clone());
         }
         let children: Vec<&clap::Command> = current.get_subcommands().filter(|sub| sub.get_name() != "help").collect();
@@ -42,6 +45,7 @@ fn collect_subcommand_paths(command: &clap::Command, out: &mut Vec<String>) {
             stack.push((sub, path));
         }
     }
+    out
 }
 
 // r[verify molten.operator_workflow.consolidated_cli_and_readonly_status]
@@ -54,8 +58,7 @@ fn aspen_cli_has_ten_nouns_exposes_dev_build_and_zero_fixtures() {
     assert!(top_level.len() <= 10, "aspen CLI must have <= 10 top-level nouns, got: {top_level:?}");
     assert_eq!(top_level, molten_cli::ASPEN_TOP_LEVEL_NOUNS);
 
-    let mut all_paths = Vec::new();
-    collect_subcommand_paths(&command, &mut all_paths);
+    let all_paths = collect_subcommand_paths(&command);
     assert!(all_paths.iter().any(|path| path == "dev build"), "aspen CLI must expose `aspen dev build`");
     assert!(
         all_paths.iter().any(|path| path == "node status"),
@@ -64,9 +67,11 @@ fn aspen_cli_has_ten_nouns_exposes_dev_build_and_zero_fixtures() {
 
     for path in &all_paths {
         let lowered = path.to_ascii_lowercase();
+        assert!(!lowered.contains("fixture"), "aspen primary CLI must not expose internal fixture command: `{path}`");
+        assert!(!lowered.contains("harness"), "aspen primary CLI must not expose internal harness command: `{path}`");
         assert!(
-            !lowered.contains("fixture") && !lowered.contains("harness") && !lowered.contains("prod-soak"),
-            "aspen primary CLI must not expose internal fixture or harness command: `{path}`"
+            !lowered.contains("prod-soak"),
+            "aspen primary CLI must not expose internal prod-soak command: `{path}`"
         );
     }
 

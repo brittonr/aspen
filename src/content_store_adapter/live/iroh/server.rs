@@ -36,8 +36,9 @@ impl DurableBlobNode {
         chunk_root: crate::blocks::CapabilityChunkRoot,
         config: DurableBlobNodeConfig,
     ) -> crate::failures::Result<Self> {
-        let store =
-            std::sync::Arc::new(crate::blocks::PersistentBlobStore::from_root(chunk_root, config.max_blob_bytes)?);
+        let max_blob_bytes = u64::try_from(config.max_blob_bytes)
+            .map_err(|_| crate::failures::Failure::invalid_harness("max_blob_bytes does not fit u64"))?;
+        let store = std::sync::Arc::new(crate::blocks::PersistentBlobStore::from_root(chunk_root, max_blob_bytes)?);
         let endpoint = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
             .secret_key(config.secret_key)
             .relay_mode(iroh::RelayMode::Disabled)

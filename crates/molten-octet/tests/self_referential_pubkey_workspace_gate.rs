@@ -21,11 +21,11 @@ const REQUIRE_WORKSPACE_GATE_ENV: &str = "MOLTEN_REQUIRE_WORKSPACE_GATE";
 fn open_workspace_dir(
     path: &std::path::Path,
     label: &str,
-    require_gate: bool,
+    is_gate_required: bool,
 ) -> Result<Option<cap_std::fs::Dir>, String> {
     match cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()) {
         Ok(dir) => Ok(Some(dir)),
-        Err(error) if require_gate => Err(format!(
+        Err(error) if is_gate_required => Err(format!(
             "{REQUIRE_WORKSPACE_GATE_ENV}=1 requires full workspace access, but failed to open `{label}` at `{}`: {error}",
             path.display()
         )),
@@ -51,16 +51,16 @@ fn workspace_gate_fails_closed_when_required_and_directory_cannot_be_opened() {
 fn workspace_crates_and_src_enforce_self_referential_pubkey_verification_gate() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.join("../..");
-    let require_gate = std::env::var(REQUIRE_WORKSPACE_GATE_ENV).as_deref() == Ok("1");
-    let Some(crates_dir) =
-        open_workspace_dir(&workspace_root.join("crates"), "crates", require_gate).expect("open workspace crates/ dir")
+    let is_gate_required = std::env::var(REQUIRE_WORKSPACE_GATE_ENV).as_deref() == Ok("1");
+    let Some(crates_dir) = open_workspace_dir(&workspace_root.join("crates"), "crates", is_gate_required)
+        .expect("open workspace crates/ dir")
     else {
         // Sandboxed single-crate Nix builds without MOLTEN_REQUIRE_WORKSPACE_GATE=1 only mount
         // `crates/molten-octet`.
         return;
     };
     let Some(src_dir) =
-        open_workspace_dir(&workspace_root.join("src"), "src", require_gate).expect("open workspace src/ dir")
+        open_workspace_dir(&workspace_root.join("src"), "src", is_gate_required).expect("open workspace src/ dir")
     else {
         return;
     };

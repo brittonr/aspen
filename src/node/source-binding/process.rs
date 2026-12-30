@@ -70,14 +70,10 @@ impl super::store::Store for Verifier<'_> {
 
     fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::failures::Result<Vec<String>> {
         let arguments = ["hash", "path", "--type", "blake3", "--format", "base16"];
-        let bytes = run_paths(
-            self,
-            StoreAccess::ReadOnly,
-            &arguments,
-            paths,
-            paths.len() * HASH_LINE_BYTES,
-            VERIFY_TIMEOUT_MS,
-        )?;
+        let bytes = run_paths(self, StoreAccess::ReadOnly, &arguments, paths, RunBudget {
+            stdout_max_bytes: paths.len() * HASH_LINE_BYTES,
+            timeout_ms: VERIFY_TIMEOUT_MS,
+        })?;
         let text = std::str::from_utf8(&bytes)
             .map_err(|error| super::invalid(format!("NAR measurement is not UTF-8: {error}")))?;
         Ok(text
@@ -91,8 +87,11 @@ impl super::store::Store for Verifier<'_> {
     fn rebuild(&self, derivation: &str) -> crate::failures::Result<()> {
         let installable = std::path::PathBuf::from(format!("{derivation}^*"));
         let arguments = ["build", "--rebuild", "--no-link"];
-        run_paths(self, StoreAccess::Writable, &arguments, &[installable], REBUILD_STDOUT_BYTES, REBUILD_TIMEOUT_MS)
-            .map(drop)
+        run_paths(self, StoreAccess::Writable, &arguments, &[installable], RunBudget {
+            stdout_max_bytes: REBUILD_STDOUT_BYTES,
+            timeout_ms: REBUILD_TIMEOUT_MS,
+        })
+        .map(drop)
     }
 }
 
@@ -127,7 +126,10 @@ impl Verifier<'_> {
         let stdout = molten_core::startup_binding::closure::MAX_PATHS
             * molten_core::startup_binding::closure::MAX_PATH_JSON_BYTES
             + PATH_INFO_SLACK_BYTES;
-        run_paths(self, StoreAccess::ReadOnly, arguments, &[output.to_path_buf()], stdout, VERIFY_TIMEOUT_MS)
+        run_paths(self, StoreAccess::ReadOnly, arguments, &[output.to_path_buf()], RunBudget {
+            stdout_max_bytes: stdout,
+            timeout_ms: VERIFY_TIMEOUT_MS,
+        })
     }
 }
 
@@ -162,6 +164,11 @@ pub(super) fn authenticated_closure(
     Ok(info.keys().cloned().collect())
 }
 
+struct RunBudget {
+    stdout_max_bytes: usize,
+    timeout_ms: u64,
+}
+
 /// One verifier process per call. Both the daemon store and the read-only local store keep
 /// signature and NAR checks client-side against the overridden trusted keys while remaining usable
 /// by unprivileged node users. Writable operations fail closed without a daemon store.
@@ -170,8 +177,7 @@ fn run_paths(
     access: StoreAccess,
     arguments: &[&str],
     paths: &[std::path::PathBuf],
-    stdout_max_bytes: usize,
-    timeout_ms: u64,
+    budget: RunBudget,
 ) -> crate::failures::Result<Vec<u8>> {
     let backend = verifier.resolve_store_backend(access)?;
     let policy = bounded_exec::OutcomePolicy::new(vec![0], true, true)
@@ -210,10 +216,10 @@ fn run_paths(
             input: bounded_exec::Input::Null,
         },
         limits: bounded_exec::ExecutionLimits {
-            timeout_ms,
+            timeout_ms: budget.timeout_ms,
             // bounded-exec rejects a zero stdin bound; `Input::Null` still supplies no bytes.
             stdin_max_bytes: 1,
-            stdout_max_bytes,
+            stdout_max_bytes: budget.stdout_max_bytes,
             stderr_max_bytes: 65_536,
             poll_interval_ms: 10,
             teardown_timeout_ms: 1000,

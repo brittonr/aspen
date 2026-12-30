@@ -122,11 +122,11 @@ pub fn inspect_state_root_readonly(
         let plan = molten::cluster::plan(state_root, &nodes)?;
         for node in &plan.nodes {
             let lifecycle = molten::daemon_core::inspect_node_lifecycle_state(&node.state_root);
-            let healthy = lifecycle == molten::daemon_core::NodeLifecycleState::Running;
+            let is_healthy = lifecycle == molten::daemon_core::NodeLifecycleState::Running;
             members.push(TopClusterMember {
                 node_id: node.node_id.clone(),
                 role: TopMemberRole::Voter,
-                healthy,
+                healthy: is_healthy,
                 match_index: 0,
                 rtt_ms: None,
             });
@@ -136,7 +136,7 @@ pub fn inspect_state_root_readonly(
     let (vault_status, raft_term_from_vault, raft_commit_index) = inspect_vault_readonly(state_root);
     let healthy_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter && member.healthy).count();
     let total_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter).count();
-    let quorum_healthy = total_voters > 0 && healthy_voters * 2 > total_voters;
+    let is_quorum_healthy = total_voters > 0 && healthy_voters * 2 > total_voters;
     let raft_leader = members
         .iter()
         .find(|member| member.role == TopMemberRole::Voter && member.healthy)
@@ -144,10 +144,10 @@ pub fn inspect_state_root_readonly(
 
     Ok(AspenTopSnapshot {
         cluster_id,
-        raft_term: raft_term_from_vault.max(u64::from(quorum_healthy)),
+        raft_term: raft_term_from_vault.max(u64::from(is_quorum_healthy)),
         raft_commit_index,
         raft_leader,
-        quorum_healthy,
+        quorum_healthy: is_quorum_healthy,
         members,
         active_leases: 0,
         active_schedules: 0,

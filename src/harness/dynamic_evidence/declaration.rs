@@ -166,7 +166,7 @@ fn validate_dynamic_declaration(decl: &DynamicEnvironmentDeclaration) -> Result<
 fn validate_membership(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
     let m = &decl.membership;
     let initial_count = decl.hosts.iter().filter(|host| host.initial_role == "voter").count();
-    let seq_ok = m.reconfiguration_sequence.len() >= 3
+    let is_seq_valid = m.reconfiguration_sequence.len() >= 3
         && m.reconfiguration_sequence.first() == Some(&m.initial_voters)
         && m.reconfiguration_sequence.contains(&m.max_voters)
         && m.reconfiguration_sequence.iter().all(|&count| count >= m.min_voters && count <= m.max_voters)
@@ -177,7 +177,7 @@ fn validate_membership(decl: &DynamicEnvironmentDeclaration) -> Result<(), Dynam
         || m.max_voters <= m.initial_voters
         || decl.hosts.len() != m.max_voters
         || initial_count != m.initial_voters
-        || !seq_ok
+        || !is_seq_valid
     {
         return Err(DynamicIssue::Declaration);
     }
@@ -206,12 +206,12 @@ fn validate_keys_and_addresses(decl: &DynamicEnvironmentDeclaration) -> Result<(
         if !is_key(&host.probe_public_key) || host.probe_public_key == client {
             return Err(DynamicIssue::Declaration);
         }
-        let unique = members.insert(host.member.as_str())
+        let is_unique = members.insert(host.member.as_str())
             && node_ids.insert(host.node_id.as_str())
             && domains.insert(host.fault_domain.as_str())
             && addrs.insert(host.address)
             && probes.insert(host.probe_public_key.as_str());
-        if !unique {
+        if !is_unique {
             return Err(DynamicIssue::Declaration);
         }
     }
@@ -219,17 +219,17 @@ fn validate_keys_and_addresses(decl: &DynamicEnvironmentDeclaration) -> Result<(
 }
 
 fn validate_classes_and_kinds(decl: &DynamicEnvironmentDeclaration) -> Result<(), DynamicIssue> {
-    let classes_match = decl.evidence_classes.len() == DYNAMIC_EVIDENCE_CLASSES.len()
+    let has_matching_classes = decl.evidence_classes.len() == DYNAMIC_EVIDENCE_CLASSES.len()
         && decl.evidence_classes.iter().zip(DYNAMIC_EVIDENCE_CLASSES).all(|(a, b)| a == b);
-    let kinds_match = decl.admissible_run_kinds.len() == ADMISSIBLE_DYNAMIC_RUN_KINDS.len()
+    let has_matching_kinds = decl.admissible_run_kinds.len() == ADMISSIBLE_DYNAMIC_RUN_KINDS.len()
         && decl.admissible_run_kinds.iter().zip(ADMISSIBLE_DYNAMIC_RUN_KINDS).all(|(a, b)| a == b);
-    let rejects_simulated = REQUIRED_REJECTED_SIMULATED_BACKENDS
+    let is_rejecting_simulated = REQUIRED_REJECTED_SIMULATED_BACKENDS
         .iter()
         .all(|backend| decl.placement_readback.reject_simulated_network_backends.iter().any(|b| b == backend));
-    if !classes_match
-        || !kinds_match
+    if !has_matching_classes
+        || !has_matching_kinds
         || !decl.placement_readback.reject_loopback_paths
-        || !rejects_simulated
+        || !is_rejecting_simulated
         || decl.capability_scope.unexecuted_row_status != "not-recorded"
     {
         return Err(DynamicIssue::Declaration);
@@ -249,8 +249,8 @@ fn validate_rail_invariants(decl: &DynamicEnvironmentDeclaration) -> Result<(), 
         ExecutionRail::MultiHostLan => {
             let phys_hosts: BTreeSet<&str> = decl.hosts.iter().map(|h| h.physical_host.as_str()).collect();
             let phys_addrs: BTreeSet<Ipv4Addr> = decl.hosts.iter().map(|h| h.physical_address).collect();
-            let allowed_ok = allowed.iter().all(|family| CROSS_HOST_FAMILIES.contains(family));
-            let forbidden_ok = NIXOS_VM_FAMILIES.iter().all(|family| forbidden.contains(family));
+            let is_allowed_valid = allowed.iter().all(|family| CROSS_HOST_FAMILIES.contains(family));
+            let is_forbidden_valid = NIXOS_VM_FAMILIES.iter().all(|family| forbidden.contains(family));
             if phys_hosts.len() != decl.hosts.len()
                 || phys_addrs.len() != decl.hosts.len()
                 || !pr.required
@@ -260,22 +260,22 @@ fn validate_rail_invariants(decl: &DynamicEnvironmentDeclaration) -> Result<(), 
                 || !pr.reject_guest_signature_only
                 || !pr.reject_same_physical_host_endpoints
                 || !scope.cross_host_admissible
-                || !allowed_ok
-                || !forbidden_ok
+                || !is_allowed_valid
+                || !is_forbidden_valid
             {
                 return Err(DynamicIssue::Declaration);
             }
         }
         ExecutionRail::HermeticNixosVm => {
-            let allowed_ok = allowed.iter().all(|family| NIXOS_VM_FAMILIES.contains(family));
-            let forbidden_ok = CROSS_HOST_FAMILIES.iter().all(|family| forbidden.contains(family));
+            let is_allowed_valid = allowed.iter().all(|family| NIXOS_VM_FAMILIES.contains(family));
+            let is_forbidden_valid = CROSS_HOST_FAMILIES.iter().all(|family| forbidden.contains(family));
             if pr.required
                 || pr.distinct_physical_hosts_required
                 || pr.independent_of_guest_endpoint_signature
                 || pr.mode != PLACEMENT_MODE_NIXOS_VM_LOCAL
                 || scope.cross_host_admissible
-                || !allowed_ok
-                || !forbidden_ok
+                || !is_allowed_valid
+                || !is_forbidden_valid
             {
                 return Err(DynamicIssue::Declaration);
             }

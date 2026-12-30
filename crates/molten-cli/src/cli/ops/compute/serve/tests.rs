@@ -26,10 +26,12 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_json() {
     assert_eq!(summary.revision, 1);
     assert_eq!(summary.topology_generation, 1);
     assert!(summary.observed_at_ms > 0);
-    assert!(summary.bytes_written > 0 && summary.bytes_written <= MAX_COMPUTE_OFFER_PUBLISH_BYTES);
+    assert!(summary.bytes_written > 0);
+    assert!(summary.bytes_written <= MAX_COMPUTE_OFFER_PUBLISH_BYTES);
 
     let meta = std::fs::symlink_metadata(&offer_path).expect("metadata");
-    assert!(meta.is_file() && !meta.file_type().is_symlink());
+    assert!(meta.is_file());
+    assert!(!meta.file_type().is_symlink());
     let raw = std::fs::read(&offer_path).expect("read offer");
     assert!(raw.len() <= MAX_COMPUTE_OFFER_PUBLISH_BYTES);
 

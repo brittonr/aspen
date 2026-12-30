@@ -100,10 +100,9 @@ pub async fn publish_chunks(
         identity.backend_ref,
     )?;
     let blob_root = crate::node_state::DirectoryRoot::from_dir(root.root().try_clone_dir()?).chunk_store()?;
-    let store = std::sync::Arc::new(crate::blocks::PersistentBlobStore::from_root(
-        blob_root,
-        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
-    )?);
+    let max_blob_bytes = u64::try_from(crate::blocks::DEFAULT_MAX_BLOB_BYTES)
+        .map_err(|_| crate::failures::Failure::invalid_harness("DEFAULT_MAX_BLOB_BYTES does not fit u64"))?;
+    let store = std::sync::Arc::new(crate::blocks::PersistentBlobStore::from_root(blob_root, max_blob_bytes)?);
     let endpoint = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .secret_key(secret_key)
         .relay_mode(iroh::RelayMode::Disabled)

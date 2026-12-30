@@ -73,15 +73,15 @@ pub struct DurableBlobFetchInput<'a> {
 pub async fn fetch_and_commit_durable_blob(
     input: DurableBlobFetchInput<'_>,
 ) -> std::result::Result<DurableBlobFetchReceipt, BlobTransferError> {
-    if input.max_blob_bytes == 0 || input.max_blob_bytes > input.destination_store.max_blob_bytes() {
+    let max_bytes_u64 = u64::try_from(input.max_blob_bytes)
+        .map_err(|_| BlobTransferError::InvalidRequest("max_blob_bytes does not fit u64".to_owned()))?;
+    if max_bytes_u64 == 0 || max_bytes_u64 > input.destination_store.max_blob_bytes() {
         return Err(BlobTransferError::InvalidRequest(
             "fetch max_blob_bytes must be within 1..=destination_store.max_blob_bytes()".to_owned(),
         ));
     }
     let expected_hash = crate::blocks::iroh_hash_from_ref(input.expected_blob_ref)
         .map_err(|error| BlobTransferError::InvalidRequest(error.to_string()))?;
-    let max_bytes_u64 = u64::try_from(input.max_blob_bytes)
-        .map_err(|_| BlobTransferError::InvalidRequest("max_blob_bytes does not fit u64".to_owned()))?;
     let connection = tokio::time::timeout(input.timeout, input.client.connect(input.provider_addr, iroh_blobs::ALPN))
         .await
         .map_err(|_| BlobTransferError::Timeout)?

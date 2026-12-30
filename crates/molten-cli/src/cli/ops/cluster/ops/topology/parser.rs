@@ -64,26 +64,28 @@ pub(super) fn parse_bounded_record(raw: &str) -> molten::failures::Result<BTreeM
 fn strip_line_comments(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for line in raw.lines() {
-        let mut in_string = false;
-        let mut escaped = false;
+        let mut is_in_string = false;
+        let mut is_escaped = false;
         for ch in line.chars() {
-            if in_string {
+            if is_in_string {
                 out.push(ch);
-                if escaped {
-                    escaped = false;
-                } else if ch == '\\' {
-                    escaped = true;
-                } else if ch == '"' {
-                    in_string = false;
+                match (is_escaped, ch) {
+                    (true, _) => is_escaped = false,
+                    (false, '\\') => is_escaped = true,
+                    (false, '"') => is_in_string = false,
+                    (false, _) => {}
                 }
-            } else if ch == '"' {
-                in_string = true;
-                out.push(ch);
-            } else if ch == '#' {
-                break;
-            } else {
-                out.push(ch);
+                continue;
             }
+            if ch == '"' {
+                is_in_string = true;
+                out.push(ch);
+                continue;
+            }
+            if ch == '#' {
+                break;
+            }
+            out.push(ch);
         }
         out.push('\n');
     }

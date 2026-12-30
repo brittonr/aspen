@@ -436,11 +436,13 @@ fn daemon_v2_admits_pinned_compiled_and_attested_roots_and_denies_self_signed_an
     // 7. Negative: raw legacy JSON fed into v2 admission DENIES fail-closed.
     let pins_hash = blake3::hash(&pins_bytes);
     let legacy_trust = seal_mantle_trust_from_digests(
-        "aspen-daemon-v2",
-        &fixture.store_bin_path,
-        bin_hash,
-        &fixture.store_ca_dir,
-        pins_hash,
+        &super::TrustDigestInputs {
+            host: "aspen-daemon-v2",
+            molten_bin_path: &fixture.store_bin_path,
+            molten_bin_hash: bin_hash,
+            fleet_tcb_ca_dir: &fixture.store_ca_dir,
+            fleet_tcb_pins_hash: pins_hash,
+        },
         &fixture.legacy_signing_key,
     )
     .expect("seal legacy");
@@ -495,10 +497,12 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     };
     let admitted_b = admit_root_v2_with_generation_fallback(
         &root,
-        Some(hash_b),
-        Measurement::SelectedOutput,
-        &pinned_set,
-        None,
+        &super::V2FallbackContext {
+            current_bin_hash: Some(hash_b),
+            measurement: Measurement::SelectedOutput,
+            pinned_roots: &pinned_set,
+            legacy_rollback_keys: None,
+        },
         &fs_b,
     )
     .expect("Gen B admits via primary v2 envelope");
@@ -513,10 +517,12 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     };
     let admitted_a = admit_root_v2_with_generation_fallback(
         &root,
-        Some(hash_a),
-        Measurement::SelectedOutput,
-        &pinned_set,
-        None,
+        &super::V2FallbackContext {
+            current_bin_hash: Some(hash_a),
+            measurement: Measurement::SelectedOutput,
+            pinned_roots: &pinned_set,
+            legacy_rollback_keys: None,
+        },
         &fs_a,
     )
     .expect("Gen A admits via companion v2 envelope");
@@ -527,19 +533,30 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
         dirs,
         bins: BTreeMap::from([(PathBuf::from(gen_b_path), bin_gen_c)]),
     };
-    admit_root_v2_with_generation_fallback(&root, Some(hash_c), Measurement::SelectedOutput, &pinned_set, None, &fs_c)
-        .expect_err("unsealed Gen C must fail closed");
+    admit_root_v2_with_generation_fallback(
+        &root,
+        &super::V2FallbackContext {
+            current_bin_hash: Some(hash_c),
+            measurement: Measurement::SelectedOutput,
+            pinned_roots: &pinned_set,
+            legacy_rollback_keys: None,
+        },
+        &fs_c,
+    )
+    .expect_err("unsealed Gen C must fail closed");
 
     // 4. Explicit legacy JSON rollback gating: `None` fails closed, `Some(&keys)` admits rollback.
     std::fs::remove_file(fixture.root_path.join(SOURCE_GATE_TRUST_V2_FILE)).expect("remove primary v2");
     std::fs::remove_file(fixture.root_path.join(&gen_a_v2_file)).expect("remove gen A v2");
     let pins_hash = blake3::hash(&std::fs::read(&fixture.pins_file).expect("read pins"));
     let legacy_trust_a = seal_mantle_trust_from_digests(
-        "aspen-daemon-v2",
-        gen_a_path,
-        hash_a,
-        &fixture.store_ca_dir,
-        pins_hash,
+        &super::TrustDigestInputs {
+            host: "aspen-daemon-v2",
+            molten_bin_path: gen_a_path,
+            molten_bin_hash: hash_a,
+            fleet_tcb_ca_dir: &fixture.store_ca_dir,
+            fleet_tcb_pins_hash: pins_hash,
+        },
         &fixture.legacy_signing_key,
     )
     .expect("seal legacy A");
@@ -548,15 +565,26 @@ fn daemon_v2_dual_generation_rollback_and_explicit_legacy_json_gate() {
     std::fs::write(fixture.root_path.join(generation_keyed_trust_filename(hash_a)), &legacy_bytes)
         .expect("write legacy companion");
 
-    admit_root_v2_with_generation_fallback(&root, Some(hash_a), Measurement::SelectedOutput, &pinned_set, None, &fs_a)
-        .expect_err("legacy JSON must fail closed when legacy rollback is disabled");
+    admit_root_v2_with_generation_fallback(
+        &root,
+        &super::V2FallbackContext {
+            current_bin_hash: Some(hash_a),
+            measurement: Measurement::SelectedOutput,
+            pinned_roots: &pinned_set,
+            legacy_rollback_keys: None,
+        },
+        &fs_a,
+    )
+    .expect_err("legacy JSON must fail closed when legacy rollback is disabled");
     let legacy_keys = fixture.legacy_trusted_pubkeys();
     admit_root_v2_with_generation_fallback(
         &root,
-        Some(hash_a),
-        Measurement::SelectedOutput,
-        &pinned_set,
-        Some(&legacy_keys),
+        &super::V2FallbackContext {
+            current_bin_hash: Some(hash_a),
+            measurement: Measurement::SelectedOutput,
+            pinned_roots: &pinned_set,
+            legacy_rollback_keys: Some(&legacy_keys),
+        },
         &fs_a,
     )
     .expect("legacy JSON admits only when explicitly gated for $PREV_GEN rollback");

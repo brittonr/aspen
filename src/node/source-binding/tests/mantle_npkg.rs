@@ -1,4 +1,3 @@
-use super::super as binding;
 use super::MantleFixture;
 use super::NIX_BIN_PATH;
 use super::NIX_CA_DIR;
@@ -30,12 +29,12 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
 
     // 2. Padded 600-byte raw substring-spoofed container without valid hashes MUST be rejected.
     let mut padded_fake = vec![0u8; 600];
-    padded_fake[0..8].copy_from_slice(binding::mantle::NPKG_V3_MAGIC);
-    padded_fake[8..12].copy_from_slice(&binding::mantle::NPKG_VERSION_V3.to_le_bytes());
-    padded_fake[12..16].copy_from_slice(&binding::mantle::NPKG_FLAG_HAS_PROOF_TABLE.to_le_bytes());
+    padded_fake[0..8].copy_from_slice(super::super::mantle::NPKG_V3_MAGIC);
+    padded_fake[8..12].copy_from_slice(&super::super::mantle::NPKG_VERSION_V3.to_le_bytes());
+    padded_fake[12..16].copy_from_slice(&super::super::mantle::NPKG_FLAG_HAS_PROOF_TABLE.to_le_bytes());
     padded_fake[240..248].copy_from_slice(&600u64.to_le_bytes());
-    padded_fake[576..584].copy_from_slice(binding::mantle::NPTB_V1_MAGIC);
-    padded_fake[584..588].copy_from_slice(binding::mantle::NLD1_MAGIC);
+    padded_fake[576..584].copy_from_slice(super::super::mantle::NPTB_V1_MAGIC);
+    padded_fake[584..588].copy_from_slice(super::super::mantle::NLD1_MAGIC);
     padded_fake[588..592].copy_from_slice(&[1, 2, 3, 4]);
     cases.push(("padded-substring-fake", padded_fake, "ext_hdr_blake3 digest mismatch"));
 
@@ -104,7 +103,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     let mut bad_table_hash = valid_base.clone();
     bad_table_hash[544] ^= 0x01;
     let mut ext_hasher = blake3::Hasher::new();
-    ext_hasher.update(binding::mantle::NPKG_V3_EXT_HDR_DOMAIN);
+    ext_hasher.update(super::super::mantle::NPKG_V3_EXT_HDR_DOMAIN);
     ext_hasher.update(&bad_table_hash[512..576]);
     bad_table_hash[448..480].copy_from_slice(ext_hasher.finalize().as_bytes());
     let hdr_hash = blake3::hash(&bad_table_hash[0..480]);
@@ -156,7 +155,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
 
     // 20. All-zero NLD1 payload after 96-byte header.
     let mut all_zero_nld1 = valid_base.clone();
-    all_zero_nld1[first_nld1_abs + binding::mantle::NLD1_HEADER_SIZE..first_nld1_abs + first_nld1_len].fill(0);
+    all_zero_nld1[first_nld1_abs + super::super::mantle::NLD1_HEADER_SIZE..first_nld1_abs + first_nld1_len].fill(0);
     seal_nld1_internal_digest(&mut all_zero_nld1[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     let zero_proof_hash = blake3::hash(&all_zero_nld1[first_nld1_abs..first_nld1_abs + first_nld1_len]);
     all_zero_nld1[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(zero_proof_hash.as_bytes());
@@ -181,7 +180,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
         let fixture = MantleFixture::new(&format!("mantle-v2-npkg-{label}"), NIX_BIN_PATH, NIX_CA_DIR);
         std::fs::write(fixture.ca_dir.join("bad.npkg"), &bad_npkg).expect("write bad npkg");
         let pins = serde_json::json!({
-            "schema": binding::mantle::FLEET_TCB_PINS_SCHEMA,
+            "schema": super::super::mantle::FLEET_TCB_PINS_SCHEMA,
             "total_dual_isa_kernels": 36,
             "bundles": [
                 {
@@ -195,9 +194,9 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
         let trusted_keys = fixture.trusted_pubkeys();
         let err = format!(
             "{:?}",
-            binding::mantle::admit_measured_with_fs(
+            super::super::mantle::admit_measured_with_fs(
                 &trust_bytes,
-                binding::Measurement::SelectedOutput,
+                super::super::Measurement::SelectedOutput,
                 &trusted_keys,
                 &fixture.fs(),
             )
@@ -210,7 +209,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
 #[test]
 fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     let valid = build_valid_npkg_v3(b"split-brain-check", 2);
-    binding::mantle::validate_npkg_v3_bytes(&valid).expect("valid bound container passes");
+    super::super::mantle::validate_npkg_v3_bytes(&valid).expect("valid bound container passes");
 
     let payload_off = read_le_usize(&valid, 176, "payload_off");
     let payload_len = read_le_usize(&valid, 184, "payload_len");
@@ -230,8 +229,10 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     split_brain[112..144].copy_from_slice(new_payload_b3.as_bytes());
     split_brain[320..352].copy_from_slice(new_payload_b3.as_bytes());
     reseal_npkg_v3_headers(&mut split_brain);
-    let err =
-        format!("{:?}", binding::mantle::validate_npkg_v3_bytes(&split_brain).expect_err("split-brain must fail"));
+    let err = format!(
+        "{:?}",
+        super::super::mantle::validate_npkg_v3_bytes(&split_brain).expect_err("split-brain must fail")
+    );
     assert!(err.contains("split-brain"), "expected split-brain diagnostic, got: {err}");
 
     // 2. W^X violation: mark PT_LOAD(PF_X) as also writable (PF_W | PF_X) and reseal hashes.
@@ -244,7 +245,8 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     wx_violation[112..144].copy_from_slice(new_payload_b3.as_bytes());
     wx_violation[320..352].copy_from_slice(new_payload_b3.as_bytes());
     reseal_npkg_v3_headers(&mut wx_violation);
-    let wx_err = format!("{:?}", binding::mantle::validate_npkg_v3_bytes(&wx_violation).expect_err("W^X must fail"));
+    let wx_err =
+        format!("{:?}", super::super::mantle::validate_npkg_v3_bytes(&wx_violation).expect_err("W^X must fail"));
     assert!(wx_err.contains("W^X"), "expected W^X diagnostic, got: {wx_err}");
 
     // 3. Zeroed `artifact_blake3` bypass: zero bytes [112..144] and reseal extended header digests so
@@ -254,7 +256,7 @@ fn mantle_v2_npkg_v3_rejects_elf64_pf_x_split_brain_and_wx_violations() {
     reseal_npkg_v3_headers(&mut zero_artifact);
     let zero_err = format!(
         "{:?}",
-        binding::mantle::validate_npkg_v3_bytes(&zero_artifact).expect_err("all-zero artifact_blake3 must fail")
+        super::super::mantle::validate_npkg_v3_bytes(&zero_artifact).expect_err("all-zero artifact_blake3 must fail")
     );
     assert!(
         zero_err.contains("artifact_blake3"),

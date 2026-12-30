@@ -12,6 +12,14 @@ pub const RECONFIG_FILE: &str = "reconfiguration-3-4-3.json";
 pub const CONTROLLER_ACTION_FILE: &str = "controller-action.json";
 pub const BOUNDED_LIVE_VALID: &str = "bounded-live-valid";
 
+const fn absent_u64() -> Option<u64> {
+    None
+}
+
+const fn absent_string() -> Option<String> {
+    None
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DynamicRunSummary {
@@ -27,9 +35,9 @@ pub struct DynamicRunSummary {
     pub run_kind: DynamicRunKind,
     pub execution_rail: String,
     pub network_backend: String,
-    #[serde(default)]
+    #[serde(default = "absent_u64")]
     pub soak_gap_ms: Option<u64>,
-    #[serde(default)]
+    #[serde(default = "absent_u64")]
     pub max_soak_gap_ms: Option<u64>,
 }
 
@@ -40,7 +48,7 @@ pub struct DynamicSelectedHost {
     pub endpoint: String,
     pub physical_host: String,
     pub fault_domain: String,
-    #[serde(default)]
+    #[serde(default = "absent_string")]
     pub probe_public_key: Option<String>,
 }
 
@@ -58,7 +66,7 @@ pub struct DynamicRunSelection {
     pub run_kind: DynamicRunKind,
     pub hosts: Vec<DynamicSelectedHost>,
     pub reconfiguration_sequence: Vec<usize>,
-    #[serde(default)]
+    #[serde(default = "absent_string")]
     pub controller_client_public_key: Option<String>,
 }
 

@@ -232,7 +232,7 @@ async fn live_replication_repairs_large_blob_and_preserves_verified_commit_acros
     let reopened_b = crate::node_state::DirectoryRoot::open_existing(&cluster.dir_b).expect("reopen B");
     let reopened_store_b = crate::blocks::PersistentBlobStore::from_root(
         reopened_b.chunk_store().expect("reopened chunk store B"),
-        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+        crate::blocks::DEFAULT_MAX_BLOB_BYTES as u64,
     )
     .expect("reopened store B");
     assert_eq!(

@@ -18,15 +18,14 @@ struct SummarySpec {
 const fn schema_spec(
     label: &'static str,
     arities: &'static [usize],
-    schema: &'static str,
-    schema_label: &'static str,
+    schema: (&'static str, &'static str),
     prefix: &'static str,
     fields: &'static [(&'static str, FieldSpec)],
 ) -> SummarySpec {
     SummarySpec {
         label,
         arities,
-        schema: Some((schema, schema_label)),
+        schema: Some(schema),
         prefix,
         fields,
     }
@@ -51,8 +50,7 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-v1",
         &[10],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
-        "node control live workflow bundle",
+        (crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA, "node control live workflow bundle"),
         "node control live workflow bundle",
         &[
             ("ticket", FieldSpec::Str(5, "ticket-ref")),
@@ -64,8 +62,10 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-export-receipt-v1",
         &[9],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA,
-        "node control live workflow bundle export receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA,
+            "node control live workflow bundle export receipt",
+        ),
         "node control live workflow bundle export",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -76,8 +76,10 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-import-receipt-v1",
         &[12],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA,
-        "node control live workflow bundle import receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA,
+            "node control live workflow bundle import receipt",
+        ),
         "node control live workflow bundle import",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -91,8 +93,10 @@ const GATE_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-verify-receipt-v1",
         &[10],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
-        "node control live workflow bundle verify receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
+            "node control live workflow bundle verify receipt",
+        ),
         "node control live workflow bundle verify",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -103,8 +107,10 @@ const GATE_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-gate-receipt-v1",
         &[12],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
-        "node control live workflow bundle gate receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
+            "node control live workflow bundle gate receipt",
+        ),
         "node control live workflow bundle gate",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -118,8 +124,10 @@ const APPLY_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-apply-receipt-v1",
         &[17, 15],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
-        "node control live workflow bundle apply receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
+            "node control live workflow bundle apply receipt",
+        ),
         "node control live workflow bundle apply",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -131,8 +139,10 @@ const APPLY_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-workflow-bundle-reconcile-receipt-v1",
         &[13],
-        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
-        "node control live workflow bundle reconcile receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
+            "node control live workflow bundle reconcile receipt",
+        ),
         "node control live workflow bundle reconcile",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -147,8 +157,7 @@ const SEND_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-send-retry-receipt-v1",
         &[14],
-        crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA,
-        "node control live send retry receipt",
+        (crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA, "node control live send retry receipt"),
         "node control live send retry",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -159,8 +168,10 @@ const SEND_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-send-duplicate-receipt-v1",
         &[13],
-        crate::codec::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA,
-        "node control live send duplicate receipt",
+        (
+            crate::codec::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA,
+            "node control live send duplicate receipt",
+        ),
         "node control live send duplicate",
         &[
             ("operation", FieldSpec::Str(9, "operation")),
@@ -170,8 +181,7 @@ const SEND_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-send-receipt-v1",
         &[15, 13],
-        crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
-        "node control live send receipt",
+        (crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA, "node control live send receipt"),
         "node control live send",
         &[
             ("decision", FieldSpec::Str(1, "decision")),
@@ -184,8 +194,7 @@ const SEND_SPECS: &[SummarySpec] = &[
     schema_spec(
         "node-control-live-transport-receipt-v1",
         &[13, 11],
-        crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
-        "node control live transport receipt",
+        (crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA, "node control live transport receipt"),
         "node control live transport",
         &[
             ("operation", FieldSpec::Str(1, "operation")),

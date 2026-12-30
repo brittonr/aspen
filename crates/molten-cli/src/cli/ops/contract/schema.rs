@@ -82,6 +82,10 @@ pub struct CommandSpec {
     pub subcommands: BTreeMap<String, CommandSpec>,
 }
 
+fn empty_string_vec() -> Vec<String> {
+    Vec::new()
+}
+
 /// Introspected Clap flag or positional argument specification.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,14 +95,14 @@ pub struct ArgSpec {
     pub long: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
     pub is_positional: bool,
     pub is_required: bool,
     pub action: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
     pub default_values: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
     pub possible_values: Vec<String>,
 }
 

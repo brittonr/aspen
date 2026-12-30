@@ -995,9 +995,10 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         !missing_prefix_emit.status.success(),
         "nonexistent prefix before `..` in state-root must fail closed"
     );
+    assert!(!tmp.path().join("missing").exists(), "rejected traversal path must not create missing dir");
     assert!(
-        !tmp.path().join("missing").exists() && !tmp.path().join("escape-state").exists(),
-        "rejected traversal path must create zero directories"
+        !tmp.path().join("escape-state").exists(),
+        "rejected traversal path must not create escape-state dir"
     );
 }
 

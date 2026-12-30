@@ -65,10 +65,12 @@ pub(super) fn load_measured_with_v2_roots(
         if let Some(pinned_roots) = injected_v2_roots {
             return super::mantle::admit_root_v2_with_generation_fallback(
                 root,
-                current_bin_hash,
-                measurement,
-                pinned_roots,
-                None,
+                &super::mantle::V2FallbackContext {
+                    current_bin_hash,
+                    measurement,
+                    pinned_roots,
+                    legacy_rollback_keys: None,
+                },
                 fs,
             );
         }
@@ -76,10 +78,12 @@ pub(super) fn load_measured_with_v2_roots(
             Ok(compiled_roots) => {
                 return super::mantle::admit_root_v2_with_generation_fallback(
                     root,
-                    current_bin_hash,
-                    measurement,
-                    &compiled_roots,
-                    None,
+                    &super::mantle::V2FallbackContext {
+                        current_bin_hash,
+                        measurement,
+                        pinned_roots: &compiled_roots,
+                        legacy_rollback_keys: None,
+                    },
                     fs,
                 );
             }

@@ -753,11 +753,15 @@ mod tests {
         };
         let daemon_err_text = format!("{daemon_err:#}");
         assert!(
-            daemon_err_text.contains("/nix/store") || daemon_err_text.contains("molten_bin_path"),
+            ["/nix/store", "molten_bin_path"].iter().any(|needle| daemon_err_text.contains(needle)),
             "daemon admission must recognize sealed source-gate-trust.json as MantleTrust v2; got: {daemon_err_text}"
         );
         assert!(
-            !daemon_err_text.contains("source trust selection") && !daemon_err_text.contains("parse failed"),
+            !daemon_err_text.contains("source trust selection"),
+            "daemon admission must not fail source trust selection on sealed source-gate-trust.json; got: {daemon_err_text}"
+        );
+        assert!(
+            !daemon_err_text.contains("parse failed"),
             "daemon admission must not fail JSON parsing on sealed source-gate-trust.json; got: {daemon_err_text}"
         );
 

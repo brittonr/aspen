@@ -163,6 +163,7 @@ pub use source_binding::SOURCE_GATE_TRUST_FILE;
 pub use source_binding::SelectedNodeOutputValidation;
 pub use source_binding::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
 pub use source_binding::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+pub use source_binding::TrustDigestInputs;
 pub use source_binding::TrustedSourceGatePubkeysFile;
 pub use source_binding::authenticated_gate_with_root;
 pub use source_binding::canonical_signing_message;

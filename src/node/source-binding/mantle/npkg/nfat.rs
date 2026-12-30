@@ -137,10 +137,10 @@ fn verify_exec_text_matches_pf_x(
         && end >= last_end
         && end <= exec_text.len()
     {
-        let overlaps_other_isa = all_symbols
+        let has_other_isa_overlap = all_symbols
             .iter()
             .any(|sym| sym.isa != isa && sym.exec_offset < end && (sym.exec_offset + sym.size_bytes) > first_start);
-        if !overlaps_other_isa
+        if !has_other_isa_overlap
             && let Some(contiguous) = exec_text.get(first_start..end)
             && elf_pf_x_bytes == contiguous
             && verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()

@@ -92,7 +92,7 @@ where
             .await?;
     let bound_endpoint_id = router.bound_endpoint_id().to_owned();
     let mounted_alpns = router.mounted_alpns().to_vec();
-    let gossip_suppressed = router.gossip_plaintext_peer_data_suppressed();
+    let is_gossip_suppressed = router.gossip_plaintext_peer_data_suppressed();
 
     let start = super::super::restarts::start_service_run(
         state_root,
@@ -130,11 +130,21 @@ where
     finish_continuous_run(
         state_root,
         start.service_lock_ref,
-        bound_endpoint_id,
-        mounted_alpns,
-        gossip_suppressed,
+        RouterSnapshot {
+            bound_endpoint_id,
+            mounted_alpns,
+            is_gossip_suppressed,
+        },
         state,
     )
+}
+
+#[cfg(test)]
+pub(in super::super) struct PacedLoopConfig<'a> {
+    pub(in super::super) topic: &'a str,
+    pub(in super::super) liveness_interval_ms: u64,
+    pub(in super::super) max_requests_per_tick: u64,
+    pub(in super::super) stop_marker: Option<&'a str>,
 }
 
 /// Deterministic paced continuous loop using an injectable [`ServiceWaitPort`] for low-I/O and
@@ -142,40 +152,57 @@ where
 #[cfg(test)]
 pub(in super::super) fn serve_continuous_with_wait(
     state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    liveness_interval_ms: u64,
-    max_requests_per_tick: u64,
-    stop_marker: Option<&str>,
+    config: &PacedLoopConfig<'_>,
     wait: &dyn super::super::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<ContinuousServeOutcome> {
-    let stop_marker_path =
-        validate_continuous_start(state_root, topic, liveness_interval_ms, max_requests_per_tick, stop_marker)?;
+    let stop_marker_path = validate_continuous_start(
+        state_root,
+        config.topic,
+        config.liveness_interval_ms,
+        config.max_requests_per_tick,
+        config.stop_marker,
+    )?;
     let startup = super::super::leases::current_startup_receipt(state_root)?;
     let lock_input = super::super::requests::ControlServeInput {
         state_root: std::path::Path::new("continuous"),
-        topic,
+        topic: config.topic,
         max_ticks: 1,
-        tick_interval_ms: liveness_interval_ms,
-        max_requests_per_tick,
+        tick_interval_ms: config.liveness_interval_ms,
+        max_requests_per_tick: config.max_requests_per_tick,
         supervisor_policy_value: None,
-        stop_marker,
+        stop_marker: config.stop_marker,
     };
     let start = super::super::restarts::start_service_run(state_root, &lock_input, &startup, None, Vec::new())?;
 
     let mut state = ContinuousLoopState::default();
     loop {
-        if stop_marker.is_some() && stop_marker_exists(state_root, stop_marker_path.as_ref())? {
+        if config.stop_marker.is_some() && stop_marker_exists(state_root, stop_marker_path.as_ref())? {
             state.has_stopped = true;
             state.diagnostics.push(super::super::ticking::STOP_MARKER_OBSERVED.to_owned());
             break;
         }
-        if run_continuous_turn(state_root, topic, max_requests_per_tick, &mut state)? {
+        if run_continuous_turn(state_root, config.topic, config.max_requests_per_tick, &mut state)? {
             break;
         }
-        wait.sleep_ms(liveness_interval_ms);
+        wait.sleep_ms(config.liveness_interval_ms);
     }
 
-    finish_continuous_run(state_root, start.service_lock_ref, String::new(), Vec::new(), true, state)
+    finish_continuous_run(
+        state_root,
+        start.service_lock_ref,
+        RouterSnapshot {
+            bound_endpoint_id: String::new(),
+            mounted_alpns: Vec::new(),
+            is_gossip_suppressed: true,
+        },
+        state,
+    )
+}
+
+struct RouterSnapshot {
+    bound_endpoint_id: String,
+    mounted_alpns: Vec<Vec<u8>>,
+    is_gossip_suppressed: bool,
 }
 
 #[derive(Default)]
@@ -209,9 +236,7 @@ fn validate_continuous_start(
 fn finish_continuous_run(
     state_root: &crate::node_state::DirectoryRoot,
     service_lock_ref: String,
-    bound_endpoint_id: String,
-    mounted_alpns: Vec<Vec<u8>>,
-    gossip_plaintext_peer_data_suppressed: bool,
+    router: RouterSnapshot,
     state: ContinuousLoopState,
 ) -> crate::failures::Result<ContinuousServeOutcome> {
     super::super::draining::remove_service_lock(state_root, &service_lock_ref)?;
@@ -220,9 +245,9 @@ fn finish_continuous_run(
     Ok(ContinuousServeOutcome {
         decision: if is_denied { "deny" } else { "pass" }.to_owned(),
         service_lock_ref: Some(service_lock_ref),
-        bound_endpoint_id,
-        mounted_alpns,
-        gossip_plaintext_peer_data_suppressed,
+        bound_endpoint_id: router.bound_endpoint_id,
+        mounted_alpns: router.mounted_alpns,
+        gossip_plaintext_peer_data_suppressed: router.is_gossip_suppressed,
         liveness_cycles: state.liveness_cycles,
         active_work_turns: state.active_work_turns,
         idle_cycles: state.idle_cycles,

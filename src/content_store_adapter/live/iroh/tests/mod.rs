@@ -124,7 +124,7 @@ async fn multi_megabyte_snapshot_streams_survives_root_replacement_and_persists_
     let node_state_b = crate::node_state::DirectoryRoot::open(&root_b_path).expect("open node B state root");
     let store_b = crate::blocks::PersistentBlobStore::from_root(
         node_state_b.chunk_store().expect("node B chunk store"),
-        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+        crate::blocks::DEFAULT_MAX_BLOB_BYTES as u64,
     )
     .expect("persistent store B");
 
@@ -154,7 +154,7 @@ async fn multi_megabyte_snapshot_streams_survives_root_replacement_and_persists_
         crate::node_state::DirectoryRoot::open_existing(&root_b_path).expect("reopen node B state root");
     let restarted_store_b = crate::blocks::PersistentBlobStore::from_root(
         restarted_state_b.chunk_store().expect("restarted node B chunk store"),
-        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+        crate::blocks::DEFAULT_MAX_BLOB_BYTES as u64,
     )
     .expect("restarted persistent store B");
     assert!(restarted_store_b.contains_verified(&expected_ref).expect("contains verified after restart"));
@@ -197,7 +197,7 @@ async fn tampered_chunk_stream_unauthorized_fetch_and_direct_path_loss_fail_clos
     let node_state_b = crate::node_state::DirectoryRoot::open(&root_b_path).expect("open neg B");
     let store_b = crate::blocks::PersistentBlobStore::from_root(
         node_state_b.chunk_store().expect("neg B chunk store"),
-        crate::blocks::DEFAULT_MAX_BLOB_BYTES,
+        crate::blocks::DEFAULT_MAX_BLOB_BYTES as u64,
     )
     .expect("neg store B");
 

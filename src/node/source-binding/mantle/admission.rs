@@ -71,31 +71,41 @@ pub fn generation_keyed_trust_filename(molten_bin_hash: blake3::Hash) -> String 
     format!("source-gate-trust.{}.json", &hex.as_str()[..16])
 }
 
+/// Precomputed digest inputs for sealing a canonical `molten-node-source-trust-v2-mantle` document.
+pub struct TrustDigestInputs<'a> {
+    pub host: &'a str,
+    pub molten_bin_path: &'a str,
+    pub molten_bin_hash: blake3::Hash,
+    pub fleet_tcb_ca_dir: &'a str,
+    pub fleet_tcb_pins_hash: blake3::Hash,
+}
+
 /// Signs precomputed digests into a canonical `molten-node-source-trust-v2-mantle` trust document.
 pub fn seal_mantle_trust_from_digests(
-    host: &str,
-    molten_bin_path: &str,
-    molten_bin_hash: blake3::Hash,
-    fleet_tcb_ca_dir: &str,
-    fleet_tcb_pins_hash: blake3::Hash,
+    inputs: &TrustDigestInputs<'_>,
     signing_key: &ed25519_dalek::SigningKey,
 ) -> crate::failures::Result<MantleTrust> {
-    validate_host(host)?;
-    validate_absolute_clean_path(molten_bin_path, "molten_bin_path")?;
-    validate_absolute_clean_path(fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
-    let molten_bin_blake3 = molten_bin_hash.to_hex().to_string();
-    let fleet_tcb_pins_blake3 = fleet_tcb_pins_hash.to_hex().to_string();
+    validate_host(inputs.host)?;
+    validate_absolute_clean_path(inputs.molten_bin_path, "molten_bin_path")?;
+    validate_absolute_clean_path(inputs.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    let molten_bin_blake3 = inputs.molten_bin_hash.to_hex().to_string();
+    let fleet_tcb_pins_blake3 = inputs.fleet_tcb_pins_hash.to_hex().to_string();
     let ed25519_public_key = hex::encode(signing_key.verifying_key().to_bytes());
-    let message =
-        canonical_signing_message(host, molten_bin_path, &molten_bin_blake3, fleet_tcb_ca_dir, &fleet_tcb_pins_blake3);
+    let message = canonical_signing_message(
+        inputs.host,
+        inputs.molten_bin_path,
+        &molten_bin_blake3,
+        inputs.fleet_tcb_ca_dir,
+        &fleet_tcb_pins_blake3,
+    );
     let signature = ed25519_dalek::Signer::sign(signing_key, message.as_bytes());
     let signature_hex = hex::encode(signature.to_bytes());
     Ok(MantleTrust {
         schema: MANTLE_TRUST_SCHEMA.to_owned(),
-        host: host.to_owned(),
-        molten_bin_path: molten_bin_path.to_owned(),
+        host: inputs.host.to_owned(),
+        molten_bin_path: inputs.molten_bin_path.to_owned(),
         molten_bin_blake3,
-        fleet_tcb_ca_dir: fleet_tcb_ca_dir.to_owned(),
+        fleet_tcb_ca_dir: inputs.fleet_tcb_ca_dir.to_owned(),
         fleet_tcb_pins_blake3,
         ed25519_public_key,
         signature_hex,
@@ -126,11 +136,13 @@ pub fn seal_mantle_trust_paths(
         super::super::measure::read_regular_nofollow(&ca_dir, FLEET_TCB_PINS_FILE, FLEET_TCB_PINS_MAX_BYTES)?;
     let verified_ca = verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     seal_mantle_trust_from_digests(
-        host,
-        molten_bin_str,
-        molten_bin_hash,
-        ca_dir_str,
-        verified_ca.pins_hash,
+        &TrustDigestInputs {
+            host,
+            molten_bin_path: molten_bin_str,
+            molten_bin_hash,
+            fleet_tcb_ca_dir: ca_dir_str,
+            fleet_tcb_pins_hash: verified_ca.pins_hash,
+        },
         signing_key,
     )
 }
@@ -193,6 +205,13 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
     build_accepted_evidence_v2(envelope_bytes, &admitted, &executing_ref, &verified_ca)
 }
 
+pub(in super::super) struct V2FallbackContext<'a> {
+    pub(in super::super) current_bin_hash: Option<blake3::Hash>,
+    pub(in super::super) measurement: super::super::Measurement,
+    pub(in super::super) pinned_roots: &'a PinnedTrustRootSet,
+    pub(in super::super) legacy_rollback_keys: Option<&'a [String]>,
+}
+
 /// Attempts daemon startup admission against canonical `source-gate-trust.v2.preserves` verified
 /// through `noble-admit-core` + `&PinnedTrustRootSet`, falling back to generation-keyed
 /// `source-gate-trust.<molten_b3_prefix16>.v2.preserves` when `current_bin_hash` is known (e.g.
@@ -203,16 +222,13 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
 /// closed.
 pub(in super::super) fn admit_root_v2_with_generation_fallback(
     root: &crate::node_state::DirectoryRoot,
-    current_bin_hash: Option<blake3::Hash>,
-    measurement: super::super::Measurement,
-    pinned_roots: &PinnedTrustRootSet,
-    legacy_rollback_keys: Option<&[String]>,
+    context: &V2FallbackContext<'_>,
     fs: &dyn MantleFs,
 ) -> crate::failures::Result<super::super::Accepted> {
     let default_v2_path = crate::node_state::RelativePath::parse(SOURCE_GATE_TRUST_V2_FILE)?;
     let primary_v2_err = if root.try_exists(&default_v2_path)? {
         let primary_bytes = root.read(&default_v2_path, SOURCE_GATE_TRUST_MAX_BYTES)?;
-        match admit_v2_envelope_with_fs(&primary_bytes, measurement, pinned_roots, fs) {
+        match admit_v2_envelope_with_fs(&primary_bytes, context.measurement, context.pinned_roots, fs) {
             Ok(accepted) => return Ok(accepted),
             Err(err) => Some(err),
         }
@@ -220,20 +236,20 @@ pub(in super::super) fn admit_root_v2_with_generation_fallback(
         None
     };
 
-    if let Some(bin_hash) = current_bin_hash {
+    if let Some(bin_hash) = context.current_bin_hash {
         let gen_v2_file = generation_keyed_trust_v2_filename(bin_hash);
         let gen_v2_path = crate::node_state::RelativePath::parse(&gen_v2_file)?;
         if root.try_exists(&gen_v2_path)? {
             let gen_bytes = root.read(&gen_v2_path, SOURCE_GATE_TRUST_MAX_BYTES)?;
-            return admit_v2_envelope_with_fs(&gen_bytes, measurement, pinned_roots, fs);
+            return admit_v2_envelope_with_fs(&gen_bytes, context.measurement, context.pinned_roots, fs);
         }
     }
 
-    if let Some(trusted_legacy_keys) = legacy_rollback_keys {
+    if let Some(trusted_legacy_keys) = context.legacy_rollback_keys {
         return admit_root_legacy_json_with_generation_fallback(
             root,
-            current_bin_hash,
-            measurement,
+            context.current_bin_hash,
+            context.measurement,
             trusted_legacy_keys,
             fs,
         );
@@ -274,10 +290,12 @@ pub(in super::super) fn admit_root_with_generation_fallback(
         let compiled_roots = load_compiled_pinned_trust_root_set()?;
         return admit_root_v2_with_generation_fallback(
             root,
-            current_bin_hash,
-            measurement,
-            &compiled_roots,
-            Some(trusted_ed25519_public_keys),
+            &V2FallbackContext {
+                current_bin_hash,
+                measurement,
+                pinned_roots: &compiled_roots,
+                legacy_rollback_keys: Some(trusted_ed25519_public_keys),
+            },
             fs,
         );
     }

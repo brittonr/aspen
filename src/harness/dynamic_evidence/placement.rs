@@ -90,10 +90,10 @@ pub fn verify_physical_placement(
         {
             return Err(DynamicIssue::LoopbackPathDenied);
         }
-        let distinct = phys_hosts.insert(record.physical_host.as_str())
+        let is_distinct = phys_hosts.insert(record.physical_host.as_str())
             && phys_addrs.insert(record.physical_address)
             && machine_ids.insert(record.host_machine_id_digest.as_str());
-        if !distinct {
+        if !is_distinct {
             return Err(DynamicIssue::PlacementSamePhysicalHost);
         }
         let Some(declared) = declaration.hosts.iter().find(|h| h.node_id == record.node_id) else {
@@ -119,9 +119,9 @@ pub fn verify_disk_loss_proof(
     if proof.trigger_mechanism == "vm-reboot" || proof.trigger_mechanism == "reboot" {
         return Err(DynamicIssue::RebootSubstitutedForDiskLoss);
     }
-    let member_exists = declaration.hosts.iter().any(|h| h.member == proof.wiped_member);
+    let has_member = declaration.hosts.iter().any(|h| h.member == proof.wiped_member);
     if proof.trigger_mechanism != "single-member-disk-loss"
-        || !member_exists
+        || !has_member
         || !proof.wiped_raft_store_empty
         || !proof.preserved_identity_and_keys
         || proof.fence_term <= proof.max_reported_term
@@ -136,11 +136,11 @@ pub fn verify_reconfiguration_proof(
     declaration: &DynamicEnvironmentDeclaration,
     proof: &ReconfigurationProof,
 ) -> Result<(), DynamicIssue> {
-    let added_exists = declaration.hosts.iter().any(|h| h.member == proof.added_voter);
-    let removed_exists = declaration.hosts.iter().any(|h| h.member == proof.removed_voter);
+    let has_added_voter = declaration.hosts.iter().any(|h| h.member == proof.added_voter);
+    let has_removed_voter = declaration.hosts.iter().any(|h| h.member == proof.removed_voter);
     if proof.observed_sequence != declaration.membership.reconfiguration_sequence
-        || !added_exists
-        || !removed_exists
+        || !has_added_voter
+        || !has_removed_voter
         || !proof.single_server_step_only
         || !proof.zero_safety_violations
         || proof.committed_writes_linearizable == 0

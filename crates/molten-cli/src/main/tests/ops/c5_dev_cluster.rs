@@ -30,7 +30,9 @@ fn dev_up_build_deploy_down_emits_ephemeral_receipt_under_two_seconds() {
     // `dev build`: verified Mantle bundle readback with zero cross-builds.
     let build = inspect_mantle_bundle(Some(&bundle), None).expect("dev build readback");
     assert_eq!(build.schema, DEV_MANTLE_BUILD_RECEIPT_SCHEMA);
-    assert!(!build.cross_build_invoked && build.verified_local_members >= 2 && build.stage_receipt_count > 0);
+    assert!(!build.cross_build_invoked);
+    assert!(build.verified_local_members >= 2);
+    assert!(build.stage_receipt_count > 0);
 
     // Planted negative: non-loopback listener rejected fail-closed by DevEphemeralCa.
     assert!(dev_up_cluster(&c5_dev_up_args(dir.path().join("bad"), 1, "dev-bad", Some("0.0.0.0:9001"))).is_err());
@@ -43,7 +45,8 @@ fn dev_up_build_deploy_down_emits_ephemeral_receipt_under_two_seconds() {
     assert_eq!(startup.nodes.len(), 3);
     assert_ne!(startup.state_root_ref, startup.keyring_ref);
     assert!(startup.startup_elapsed_ms < 2_000, "cold dev up exceeded 2s: {}ms", startup.startup_elapsed_ms);
-    assert!(root.join(DEV_STARTUP_RECEIPT_FILE).is_file() && !root.join("source-gate-trust.json").exists());
+    assert!(root.join(DEV_STARTUP_RECEIPT_FILE).is_file());
+    assert!(!root.join("source-gate-trust.json").exists());
     assert_eq!(reconstruct_dev_anchor(&root, &startup).expect("anchor").anchor_ref(), startup.anchor_ref);
 
     // `dev deploy` stages verified bundle using cluster's DevTrustAnchor wire token.
@@ -67,7 +70,8 @@ fn dev_up_build_deploy_down_emits_ephemeral_receipt_under_two_seconds() {
     .expect("dev down");
     assert_eq!(down.schema, DEV_SHUTDOWN_RECEIPT_SCHEMA);
     assert_eq!(down.stopped_nodes.len(), 3);
-    assert!(!root.join("state").exists() && !root.join("keyring").exists());
+    assert!(!root.join("state").exists());
+    assert!(!root.join("keyring").exists());
 
     // Planted negative: `dev down` refuses a non-dev/production root.
     let prod_root = dir.path().join("prod-root");
@@ -163,10 +167,8 @@ fn cluster_join_enforces_single_use_concurrency_restart_replay_unsigned_ticket_a
     assert_eq!(admitted.admitted_role, BootstrapJoinRole::Learner);
     assert!(!admitted.is_voter_promotion_admitted);
     let receipt = std::fs::read_to_string(state_root.join("nodes/node-4/learner-onboarding-receipt.json")).expect("r");
-    assert!(
-        receipt.contains(LEARNER_ONBOARDING_RECEIPT_SCHEMA)
-            && receipt.contains("\"is_voter_promotion_admitted\": false")
-    );
+    assert!(receipt.contains(LEARNER_ONBOARDING_RECEIPT_SCHEMA));
+    assert!(receipt.contains("\"is_voter_promotion_admitted\": false"));
 
     // Post-restart replay (fresh DurableNonceStore reopen from disk) denied fail-closed.
     assert!(redeem_bound_cluster_join(&c5_join_args(&state_root, &wire_token, "node-5", 1_001, false)).is_err());
@@ -229,7 +231,8 @@ fn cluster_init_topology_positive_and_overbound_or_authority_fabricating_denials
         .expect("cluster init from valid topology");
     assert_eq!(receipt.schema, CLUSTER_TOPOLOGY_RECEIPT_SCHEMA);
     assert_eq!(receipt.initialized_nodes.len(), 3);
-    assert!(!receipt.authority_fabricated && !good_root.join("source-gate-trust.json").exists());
+    assert!(!receipt.authority_fabricated);
+    assert!(!good_root.join("source-gate-trust.json").exists());
 
     let overbound_root = dir.path().join("overbound-state");
     assert!(init_from_topology(&c5_topo_args(valid_ncl, overbound_root.clone(), 32)).is_err());

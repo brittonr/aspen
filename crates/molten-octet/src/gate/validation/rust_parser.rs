@@ -274,21 +274,27 @@ fn parse_impl_block(tokens: &[Token], impl_idx: usize) -> Option<(String, usize,
     let mut last_type_ident: Option<String> = None;
     let mut angle_depth = 0_usize;
     while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
-        if tokens[cursor].is_punct('<') {
+        let token = &tokens[cursor];
+        if token.is_punct('<') {
             angle_depth = angle_depth.saturating_add(1);
-        } else if tokens[cursor].is_punct('>') {
+            cursor = cursor.saturating_add(1);
+            continue;
+        }
+        if token.is_punct('>') {
             angle_depth = angle_depth.saturating_sub(1);
-        } else if angle_depth == 0 {
-            if tokens[cursor].is_ident("where") {
-                break;
-            }
-            if let Some(ident) = tokens[cursor].as_ident()
-                && ident != "for"
-                && ident != "unsafe"
-                && ident != "const"
-            {
-                last_type_ident = Some(ident.to_owned());
-            }
+            cursor = cursor.saturating_add(1);
+            continue;
+        }
+        if angle_depth == 0 && token.is_ident("where") {
+            break;
+        }
+        if angle_depth == 0
+            && let Some(ident) = token.as_ident()
+            && ident != "for"
+            && ident != "unsafe"
+            && ident != "const"
+        {
+            last_type_ident = Some(ident.to_owned());
         }
         cursor = cursor.saturating_add(1);
     }

@@ -69,23 +69,31 @@ pub struct MantleTrust {
     pub signature_hex: String,
 }
 
+const fn absent_string() -> Option<String> {
+    None
+}
+
+const fn absent_u64() -> Option<u64> {
+    None
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FleetTcbBundlePin {
     #[serde(alias = "file", alias = "path", alias = "bundle")]
     pub filename: String,
     #[serde(alias = "npkg_blake3", alias = "artifact_blake3")]
     pub blake3: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default = "absent_string", skip_serializing_if = "Option::is_none")]
     pub lms_pubkey_blake3: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FleetTcbPinsManifest {
     pub schema: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default = "absent_u64", skip_serializing_if = "Option::is_none")]
     pub total_dual_isa_kernels: Option<u64>,
     pub bundles: Vec<FleetTcbBundlePin>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default = "absent_string", skip_serializing_if = "Option::is_none")]
     pub lms_pubkey_blake3: Option<String>,
 }
 

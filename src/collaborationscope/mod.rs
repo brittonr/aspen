@@ -17,7 +17,9 @@ use self::codec::command;
 use self::codec::decode;
 use self::codec::projection;
 mod native;
-pub use self::native::runtime as native_runtime;
+pub mod native_runtime {
+    pub use super::native::runtime::*;
+}
 
 #[cfg(test)]
 pub(crate) mod fixtures;

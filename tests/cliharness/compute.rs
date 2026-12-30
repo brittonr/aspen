@@ -20,7 +20,8 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_file() -> CliResult<()>
     assert!((1..=65_536).contains(&bytes_written));
 
     let meta = std::fs::symlink_metadata(&offer_path)?;
-    assert!(meta.is_file() && !meta.file_type().is_symlink());
+    assert!(meta.is_file());
+    assert!(!meta.file_type().is_symlink());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;

@@ -64,13 +64,13 @@ pub fn evaluate_network_preflight(input: &NetworkPreflightInput) -> NetworkPrefl
     if input.direct_path_status != DirectPathStatus::DirectUpgraded {
         diagnostics.push("direct LAN/UDP path upgrade not observed".into());
     }
-    let rtt_within_bound = input.observed_peer_rtt_max_ms.is_some_and(|rtt| rtt <= input.declared_rtt_max_ms);
-    if !rtt_within_bound {
+    let is_rtt_within_bound = input.observed_peer_rtt_max_ms.is_some_and(|rtt| rtt <= input.declared_rtt_max_ms);
+    if !is_rtt_within_bound {
         diagnostics
             .push(format!("observed peer RTT missing or exceeds declared {}ms bound", input.declared_rtt_max_ms));
     }
-    let ready_for_campaign =
-        input.relay_reachable && input.direct_path_status == DirectPathStatus::DirectUpgraded && rtt_within_bound;
+    let is_ready_for_campaign =
+        input.relay_reachable && input.direct_path_status == DirectPathStatus::DirectUpgraded && is_rtt_within_bound;
     NetworkPreflightReport {
         schema: PREFLIGHT_SCHEMA.into(),
         environment: input.environment.clone(),
@@ -78,8 +78,8 @@ pub fn evaluate_network_preflight(input: &NetworkPreflightInput) -> NetworkPrefl
         relay_reachable: input.relay_reachable,
         nat_class: input.nat_class,
         direct_path_status: input.direct_path_status,
-        rtt_within_bound,
-        ready_for_campaign,
+        rtt_within_bound: is_rtt_within_bound,
+        ready_for_campaign: is_ready_for_campaign,
         advisory_only: true,
         substitutes_for_placement_readback: false,
         diagnostics,
@@ -115,14 +115,14 @@ pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), DynamicIssue> 
     if run.stale_incarnation_commits_accepted > 0 {
         return Err(DynamicIssue::StaleIncarnationDenied);
     }
-    let roles_distinct = !run.caller_host.is_empty()
+    let has_distinct_roles = !run.caller_host.is_empty()
         && !run.initial_owner.is_empty()
         && !run.failover_owner.is_empty()
         && run.caller_host != run.initial_owner
         && run.caller_host != run.failover_owner
         && run.initial_owner != run.failover_owner
         && run.returned_owner == run.initial_owner;
-    if !roles_distinct
+    if !has_distinct_roles
         || run.committed_before_failover == 0
         || run.committed_during_failover == 0
         || run.committed_after_return == 0
@@ -177,9 +177,9 @@ pub fn evaluate_lattice_promotion_gate(
         };
         return Err((DynamicIssue::CassetteReplayDenied, verdict));
     }
-    let stage_failed = input.stages.is_empty() || input.stages.iter().any(|stage| !stage.passed);
-    let soak_gap_exceeded = input.observed_soak_gap_ms > input.max_soak_gap_ms;
-    if stage_failed || soak_gap_exceeded {
+    let has_stage_failed = input.stages.is_empty() || input.stages.iter().any(|stage| !stage.passed);
+    let is_soak_gap_exceeded = input.observed_soak_gap_ms > input.max_soak_gap_ms;
+    if has_stage_failed || is_soak_gap_exceeded {
         let verdict = LatticePromotionVerdict {
             promoted: false,
             denial: Some(DynamicIssue::SoakGapOrFailure.as_str().into()),

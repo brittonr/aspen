@@ -62,24 +62,28 @@ pub fn ref_from_iroh_hash(hash: iroh_blobs::Hash) -> String {
 #[derive(Debug)]
 pub struct PersistentBlobStore {
     root: crate::blocks::CapabilityChunkRoot,
-    max_blob_bytes: usize,
+    max_blob_bytes: u64,
 }
 
 impl PersistentBlobStore {
     /// Open or initialize a persistent blob store at `root_path` with [`DEFAULT_MAX_BLOB_BYTES`].
     pub fn open(root_path: &std::path::Path) -> crate::failures::Result<Self> {
-        Self::open_with_max_bytes(root_path, DEFAULT_MAX_BLOB_BYTES)
+        let max_blob_bytes = u64::try_from(DEFAULT_MAX_BLOB_BYTES)
+            .map_err(|_| crate::failures::Failure::invalid_harness("DEFAULT_MAX_BLOB_BYTES does not fit u64"))?;
+        Self::open_with_max_bytes(root_path, max_blob_bytes)
     }
 
     /// Open or initialize a persistent blob store at `root_path` with an explicit byte bound.
-    pub fn open_with_max_bytes(root_path: &std::path::Path, max_blob_bytes: usize) -> crate::failures::Result<Self> {
+    pub fn open_with_max_bytes(root_path: &std::path::Path, max_blob_bytes: u64) -> crate::failures::Result<Self> {
         let root = crate::blocks::open_capability_chunk_root(root_path)?;
         Self::from_root(root, max_blob_bytes)
     }
 
     /// Wrap an already-opened capability chunk root with an explicit per-blob byte bound.
-    pub fn from_root(root: crate::blocks::CapabilityChunkRoot, max_blob_bytes: usize) -> crate::failures::Result<Self> {
-        if max_blob_bytes == 0 || max_blob_bytes > crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES {
+    pub fn from_root(root: crate::blocks::CapabilityChunkRoot, max_blob_bytes: u64) -> crate::failures::Result<Self> {
+        let max_allowed = u64::try_from(crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES)
+            .map_err(|_| crate::failures::Failure::invalid_harness("MAX_CHUNK_STORE_OBJECT_BYTES does not fit u64"))?;
+        if max_blob_bytes == 0 || max_blob_bytes > max_allowed {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob store max_blob_bytes must be within 1..={}",
                 crate::blocks::limits::MAX_CHUNK_STORE_OBJECT_BYTES
@@ -99,7 +103,7 @@ impl PersistentBlobStore {
 
     /// Maximum allowed single-blob payload size in bytes.
     #[must_use]
-    pub const fn max_blob_bytes(&self) -> usize {
+    pub const fn max_blob_bytes(&self) -> u64 {
         self.max_blob_bytes
     }
 
@@ -115,7 +119,9 @@ impl PersistentBlobStore {
         if bytes.is_empty() {
             return Err(crate::failures::Failure::invalid_harness("persistent blob payload must not be empty"));
         }
-        if bytes.len() > self.max_blob_bytes {
+        let byte_len = u64::try_from(bytes.len())
+            .map_err(|_| crate::failures::Failure::invalid_harness("blob length does not fit u64"))?;
+        if byte_len > self.max_blob_bytes {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob payload length {} exceeds bound {}",
                 bytes.len(),
@@ -133,10 +139,7 @@ impl PersistentBlobStore {
             }
         }
         let blob_path = crate::blocks::layout::iroh_blob_path(&blob_ref)?;
-        let max_u64 = u64::try_from(self.max_blob_bytes)
-            .map_err(|_| crate::failures::Failure::invalid_harness("max_blob_bytes does not fit u64"))?;
-        let byte_len = u64::try_from(bytes.len())
-            .map_err(|_| crate::failures::Failure::invalid_harness("blob length does not fit u64"))?;
+        let max_u64 = self.max_blob_bytes;
 
         match self.root.root().entry_kind_optional(&blob_path)? {
             None => {}
@@ -182,7 +185,9 @@ impl PersistentBlobStore {
 
         let expected_for_verify = actual_hash;
         let member = self.root.root().publish_content_member(&blob_path, bytes, |existing| {
-            if existing.len() > self.max_blob_bytes {
+            let existing_len = u64::try_from(existing.len())
+                .map_err(|_| crate::failures::Failure::invalid_harness("existing blob length does not fit u64"))?;
+            if existing_len > self.max_blob_bytes {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "existing persistent blob {blob_ref} exceeds byte bound"
                 )));
@@ -195,12 +200,12 @@ impl PersistentBlobStore {
             Ok(())
         })?;
 
-        let deduplicated = matches!(member, crate::local_store::ContentMember::Existing);
+        let is_deduplicated = matches!(member, crate::local_store::ContentMember::Existing);
         Ok(BlobPutOutcome {
             blob_ref,
             iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
             byte_len,
-            deduplicated,
+            deduplicated: is_deduplicated,
         })
     }
 
@@ -242,8 +247,7 @@ impl PersistentBlobStore {
         blob_ref: &str,
         expected_len: Option<u64>,
     ) -> crate::failures::Result<Vec<u8>> {
-        let max_u64 = u64::try_from(self.max_blob_bytes)
-            .map_err(|_| crate::failures::Failure::invalid_harness("max_blob_bytes does not fit u64"))?;
+        let max_u64 = self.max_blob_bytes;
         let dir = self.root.root().try_clone_dir()?;
         let mut options = cap_std::fs::OpenOptions::new();
         options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
@@ -281,14 +285,14 @@ impl PersistentBlobStore {
         bounded.read_to_end(&mut bytes).map_err(|error| {
             crate::failures::Failure::invalid_harness(format!("read persistent blob {blob_ref}: {error}"))
         })?;
-        if bytes.len() > self.max_blob_bytes {
+        let actual_len = u64::try_from(bytes.len())
+            .map_err(|_| crate::failures::Failure::invalid_harness("read blob length does not fit u64"))?;
+        if actual_len > self.max_blob_bytes {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob {blob_ref} grew beyond bound {} during read",
                 self.max_blob_bytes
             )));
         }
-        let actual_len = u64::try_from(bytes.len())
-            .map_err(|_| crate::failures::Failure::invalid_harness("read blob length does not fit u64"))?;
         if actual_len == 0 || actual_len != on_disk_len {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "persistent blob {blob_ref} truncated read: read {actual_len} bytes, expected {on_disk_len}"

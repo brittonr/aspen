@@ -22,6 +22,8 @@ mod pins;
 mod types;
 mod validate;
 
+pub use admission::TrustDigestInputs;
+pub(super) use admission::V2FallbackContext;
 pub(super) use admission::admit_measured;
 #[cfg(test)]
 pub(super) use admission::admit_measured_with_fs;
