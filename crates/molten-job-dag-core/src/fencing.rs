@@ -4,6 +4,7 @@
 //! strictly monotonic [`JobFenceToken`] `(term, log_index, sequence)`. Stale leaders or workers
 //! whose leases have expired or been superseded can NEVER mutate or complete a fenced job.
 
+mod guards;
 mod model;
 mod registry;
 
@@ -11,10 +12,10 @@ mod registry;
 mod tests;
 
 pub use model::FencedJobClaim;
+pub use model::JobClaimRequest;
 pub use model::JobFenceError;
 pub use model::JobFenceToken;
 pub use model::JobOwnershipPhase;
 pub use registry::FencedJobOwnershipRegistry;
-pub use registry::JobClaimRequest;
 
 pub const JOB_FENCED_CLAIM_SCHEMA: &str = "aspen.job-dag.fenced-claim.v1";

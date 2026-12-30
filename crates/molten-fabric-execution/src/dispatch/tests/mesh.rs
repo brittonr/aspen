@@ -148,6 +148,56 @@ fn generic_orders_actor_forwards_remotely_and_wakes_from_dormant_snapshot() {
     assert_eq!(handler.applied_requests, vec!["req-1", "req-2"]);
 }
 
+fn verify_post_failover_dedup_and_commit(
+    router: &mut ClusterActorRouter,
+    handler: &mut OrderCartHandler,
+    transport: &mut RecordingForwardTransport,
+    r1: &ClusterInvocationReceipt,
+) {
+    let r1_retry = router
+        .invoke_actor_uri(
+            &ClusterInvocationRequest {
+                caller_node: "node-a",
+                actor_uri: "actor://orders/cart-42",
+                logical_request_id: "req-1",
+                payload: b"sku-laptop=1",
+                now_tick: 6,
+            },
+            handler,
+            transport,
+        )
+        .expect("deduplicated retry req-1");
+    assert!(r1_retry.deduplicated);
+    assert!(r1_retry.forwarded);
+    assert_eq!(r1_retry.owner_node, "node-c");
+    assert_eq!(r1_retry.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
+    assert_eq!(r1_retry.after_state_ref, r1.after_state_ref);
+    assert_eq!(r1_retry.output_ref, r1.output_ref);
+    assert_eq!(r1_retry.dedup_key, r1.dedup_key);
+    assert_eq!(handler.applied_requests, vec!["req-1"]);
+
+    let r2 = router
+        .invoke_actor_uri(
+            &ClusterInvocationRequest {
+                caller_node: "node-a",
+                actor_uri: "actor://orders/cart-42",
+                logical_request_id: "req-2",
+                payload: b"sku-dock=1",
+                now_tick: 7,
+            },
+            handler,
+            transport,
+        )
+        .expect("invoke req-2 on node-c");
+    assert_eq!(r2.owner_node, "node-c");
+    assert_eq!(r2.placement_epoch, 2);
+    assert_eq!(r2.incarnation_id, 2);
+    assert_eq!(handler.applied_requests, vec!["req-1", "req-2"]);
+    let final_state = String::from_utf8(router.snapshot("actor://orders/cart-42").expect("snap").state_bytes.clone())
+        .expect("utf8 state");
+    assert_eq!(final_state, "init=cart-42\nsku-laptop=1\nsku-dock=1");
+}
+
 #[test]
 fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exactly_once() {
     let mut router = setup_orders_cluster();
@@ -191,46 +241,5 @@ fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exa
     assert!(failover.woke_from_snapshot);
     assert_eq!(failover.replayed_entries, 1);
 
-    let r1_retry = router
-        .invoke_actor_uri(
-            &ClusterInvocationRequest {
-                caller_node: "node-a",
-                actor_uri: "actor://orders/cart-42",
-                logical_request_id: "req-1",
-                payload: b"sku-laptop=1",
-                now_tick: 6,
-            },
-            &mut handler,
-            &mut transport,
-        )
-        .expect("deduplicated retry req-1");
-    assert!(r1_retry.deduplicated);
-    assert!(r1_retry.forwarded);
-    assert_eq!(r1_retry.owner_node, "node-c");
-    assert_eq!(r1_retry.outcome, molten_core::addressable_actor::ActorInvocationOutcomeClass::DeduplicatedReplay);
-    assert_eq!(r1_retry.after_state_ref, r1.after_state_ref);
-    assert_eq!(r1_retry.output_ref, r1.output_ref);
-    assert_eq!(r1_retry.dedup_key, r1.dedup_key);
-    assert_eq!(handler.applied_requests, vec!["req-1"]);
-
-    let r2 = router
-        .invoke_actor_uri(
-            &ClusterInvocationRequest {
-                caller_node: "node-a",
-                actor_uri: "actor://orders/cart-42",
-                logical_request_id: "req-2",
-                payload: b"sku-dock=1",
-                now_tick: 7,
-            },
-            &mut handler,
-            &mut transport,
-        )
-        .expect("invoke req-2 on node-c");
-    assert_eq!(r2.owner_node, "node-c");
-    assert_eq!(r2.placement_epoch, 2);
-    assert_eq!(r2.incarnation_id, 2);
-    assert_eq!(handler.applied_requests, vec!["req-1", "req-2"]);
-    let final_state = String::from_utf8(router.snapshot("actor://orders/cart-42").expect("snap").state_bytes.clone())
-        .expect("utf8 state");
-    assert_eq!(final_state, "init=cart-42\nsku-laptop=1\nsku-dock=1");
+    verify_post_failover_dedup_and_commit(&mut router, &mut handler, &mut transport, &r1);
 }

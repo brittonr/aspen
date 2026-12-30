@@ -1,65 +1,7 @@
-pub(super) use redb::ReadableDatabase;
-pub(super) use redb::ReadableTable;
+mod aliases;
 
+pub(crate) use self::aliases::*;
 use super::*;
-
-pub(super) type Database = redb::Database;
-pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = molten_node_host::error::Failure;
-pub(super) type Path = std::path::Path;
-pub(super) type Result<T> = molten_node_host::error::Result<T>;
-pub(super) type Value<T> = preserves::Value<T>;
-
-pub(super) const ADAPTER_KIND_STORAGE: &str = molten_actions::ADAPTER_KIND_STORAGE;
-pub(super) type EffectScope = molten_actions::EffectScope;
-
-pub(super) fn effect_handle_value(input: &molten_actions::EffectHandleInput) -> Result<IoValue> {
-    molten_actions::effect_handle_value(input)
-}
-
-pub(super) fn handler_binding_value(input: &molten_actions::HandlerBindingInput) -> Result<IoValue> {
-    molten_actions::handler_binding_value(input)
-}
-
-pub(super) fn validate_handle_for_request(
-    handler_value: &IoValue,
-    handle_value: &IoValue,
-    request: &molten_actions::EffectHandleRequest<'_>,
-) -> Result<molten_actions::EffectHandleValidation> {
-    molten_actions::validate_handle_for_request(handler_value, handle_value, request)
-}
-
-pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    molten_preserves_shell::canonical_bytes(value)
-}
-
-pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    molten_preserves_shell::canonical_hash(value)
-}
-
-pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    molten_preserves_shell::parse_canonical_bytes(bytes)
-}
-
-pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    molten_preserves_shell::record(label, fields)
-}
-
-pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    molten_preserves_shell::sequence(values)
-}
-
-pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    molten_preserves_shell::string(value)
-}
-
-pub(super) fn u64_value(value: u64) -> IoValue {
-    molten_preserves_shell::u64_value(value)
-}
-
-pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    molten_preserves_shell::value_to_iovalue(value)
-}
 
 pub const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = 64 * 1024;
 const _: () = assert!(DEFAULT_FIXED_V1_CHUNK_SIZE > 0);

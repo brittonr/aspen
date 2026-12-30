@@ -125,6 +125,32 @@ fn active_retention_hold_pins_mantle_cas_closure_against_host_gc() {
     assert_eq!(report.protected_refs.len(), 5);
 }
 
+fn release_request(
+    hold_ref: molten_preserves_core::identity::ContentRef,
+    authority_witness: Option<VerifiedRetentionAuthorityWitness>,
+) -> ContinuityHoldReleaseRequest {
+    ContinuityHoldReleaseRequest {
+        hold_name: "workspace.alice.snap1".to_string(),
+        hold_ref,
+        requester_ref: cref('e'),
+        authority_evidence_refs: vec![cref('d')],
+        authority_witness,
+    }
+}
+
+fn assert_denied_release(
+    ledger: &mut ContinuityRetentionLedger,
+    request: &ContinuityHoldReleaseRequest,
+    now_tick: u64,
+    expected_reason: &str,
+) {
+    let manifest_before = ledger.gc_root_manifest();
+    let denied = ledger.release_hold(request, now_tick).expect_err("release must deny");
+    assert_eq!(denied.decision, "deny");
+    assert_eq!(denied.release_reason, expected_reason);
+    assert_eq!(ledger.gc_root_manifest(), manifest_before);
+}
+
 // r[verify molten.world_commit.mantle_cas_gc_root_coordination]
 #[test]
 fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
@@ -132,7 +158,6 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
     let reg = ledger
         .register_hold(&hold_request("workspace.alice.snap1", '5', 1_000, 100), 100)
         .expect("register");
-    let manifest_before = ledger.gc_root_manifest();
 
     // 0. Unwired authority verifier MUST refuse to mint a witness fail-closed!
     let unwired_claim = RetentionAuthorityClaim {
@@ -152,90 +177,39 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
     );
 
     // 1. Missing authority witness (`None`) denies fail-closed and preserves pins.
-    let unauth = ledger
-        .release_hold(
-            &ContinuityHoldReleaseRequest {
-                hold_name: "workspace.alice.snap1".to_string(),
-                hold_ref: reg.hold_ref.clone(),
-                requester_ref: cref('e'),
-                authority_evidence_refs: vec![cref('d')],
-                authority_witness: None,
-            },
-            120,
-        )
-        .expect_err("unauthorized release must deny");
-    assert_eq!(unauth.decision, "deny");
-    assert_eq!(unauth.release_reason, "missing-retention-authority");
-    assert_eq!(ledger.gc_root_manifest(), manifest_before);
+    assert_denied_release(
+        &mut ledger,
+        &release_request(reg.hold_ref.clone(), None),
+        120,
+        "missing-retention-authority",
+    );
 
     // 2. Wrong-action witness (RegisterHold reused for ReleaseHold) denies fail-closed.
     let wrong_action_witness = mint_register_witness("workspace.alice.snap1", cref('e'), 120);
-    let wrong_action = ledger
-        .release_hold(
-            &ContinuityHoldReleaseRequest {
-                hold_name: "workspace.alice.snap1".to_string(),
-                hold_ref: reg.hold_ref.clone(),
-                requester_ref: cref('e'),
-                authority_evidence_refs: vec![cref('d')],
-                authority_witness: Some(wrong_action_witness),
-            },
-            125,
-        )
-        .expect_err("wrong-action witness must deny");
-    assert_eq!(wrong_action.decision, "deny");
-    assert_eq!(wrong_action.release_reason, "invalid-retention-authority-action");
-    assert_eq!(ledger.gc_root_manifest(), manifest_before);
+    assert_denied_release(
+        &mut ledger,
+        &release_request(reg.hold_ref.clone(), Some(wrong_action_witness)),
+        125,
+        "invalid-retention-authority-action",
+    );
 
-    // 3. Stale hold_ref denies fail-closed and preserves pins (even with a witness minted for that
-    //    stale ref).
+    // 3. Stale hold_ref denies fail-closed and preserves pins.
     let stale_witness = mint_release_witness("workspace.alice.snap1", cref('9'), cref('e'), 120, 400, 130);
-    let stale = ledger
-        .release_hold(
-            &ContinuityHoldReleaseRequest {
-                hold_name: "workspace.alice.snap1".to_string(),
-                hold_ref: cref('9'),
-                requester_ref: cref('e'),
-                authority_evidence_refs: vec![cref('d')],
-                authority_witness: Some(stale_witness),
-            },
-            130,
-        )
-        .expect_err("stale hold_ref must deny");
-    assert_eq!(stale.decision, "deny");
-    assert_eq!(stale.release_reason, "stale-hold-ref");
-    assert_eq!(ledger.gc_root_manifest(), manifest_before);
+    assert_denied_release(&mut ledger, &release_request(cref('9'), Some(stale_witness)), 130, "stale-hold-ref");
 
     // 4. Witness bound to a different hold_ref or expired denies fail-closed.
     let expired_witness = mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), 120, 135, 130);
-    let expired_release = ledger
-        .release_hold(
-            &ContinuityHoldReleaseRequest {
-                hold_name: "workspace.alice.snap1".to_string(),
-                hold_ref: reg.hold_ref.clone(),
-                requester_ref: cref('e'),
-                authority_evidence_refs: vec![cref('d')],
-                authority_witness: Some(expired_witness),
-            },
-            135,
-        )
-        .expect_err("expired witness must deny");
-    assert_eq!(expired_release.decision, "deny");
-    assert_eq!(expired_release.release_reason, "expired-retention-authority-witness");
-    assert_eq!(ledger.gc_root_manifest(), manifest_before);
+    assert_denied_release(
+        &mut ledger,
+        &release_request(reg.hold_ref.clone(), Some(expired_witness)),
+        135,
+        "expired-retention-authority-witness",
+    );
 
     // 5. Valid authority witness + exact hold_ref releases and makes blob sweep-eligible.
     let valid_witness = mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), 135, 500, 140);
     let released = ledger
-        .release_hold(
-            &ContinuityHoldReleaseRequest {
-                hold_name: "workspace.alice.snap1".to_string(),
-                hold_ref: reg.hold_ref,
-                requester_ref: cref('e'),
-                authority_evidence_refs: vec![cref('d')],
-                authority_witness: Some(valid_witness),
-            },
-            140,
-        )
+        .release_hold(&release_request(reg.hold_ref, Some(valid_witness)), 140)
         .expect("authorized release succeeds");
     assert_eq!(released.decision, "pass");
     assert_eq!(ledger.evaluate_sweep_candidates(&[cref('5')]).sweep_eligible_refs, vec![cref('5')]);

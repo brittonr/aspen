@@ -29,6 +29,52 @@ const PLUGIN_HOST_GLOBS: &[&str] = &[
     "docs/plugin-extension-contracts/**/*.ncl",
 ];
 
+const TEST_WORKSPACE_SHELL_SCOPES: &[&str] = &[
+    "src/test/support.rs",
+    "src/test/workspace.rs",
+    "src/test/bridge.rs",
+    "src/test/tests.rs",
+    "crates/molten-cli/src/main/tests/ops/helpers.rs",
+    "crates/molten-local-materialization/src/local_store/tests.rs",
+    "src/chunk/store/tests/mod.rs",
+    "src/retention/tests/verdicts.rs",
+    "src/retention/tests/screening/forgery.rs",
+    "src/remote/dataspace/tests/workspace.rs",
+    "src/iroh/exchange/tests/support.rs",
+    "src/evidence/chain/tests/support.rs",
+    "src/node/daemon/tests/lifecycle/startup.rs",
+    "src/node/daemon/tests/lifecycle/mailbox.rs",
+    "src/node/daemon/tests/lifecycle/looping.rs",
+    "src/node/daemon/tests/services/loopbacks.rs",
+    "src/node/daemon/tests/services/supervisors.rs",
+    "tests/cliharness/config/happy.rs",
+    "tests/cliharness/support/command.rs",
+    "tests/cliharness/support/archive.rs",
+    "tests/cliharness/support/nodeops.rs",
+];
+
+const NODE_STATE_ADAPTER_SCOPES: &[&str] = &[
+    "src/node/daemon.rs",
+    "src/node/daemon/**/*.rs",
+    "src/node/ingress/*.rs",
+    "src/node/identity/outcomes.rs",
+    "src/node/identity/storage.rs",
+    "src/job/dag/admission/gatekeeping.rs",
+    "src/job/dag/execution/{launches,targeting}.rs",
+    "src/job/dag/runner/{caching,emit,ingest,operators}.rs",
+    "crates/molten-job-dag-core/src/**/*.rs",
+];
+
+const FILESYSTEM_MATERIALIZER_SCOPES: &[&str] = &[
+    "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
+    "crates/molten-cli/src/cli/runtime/repro/bundle/unpack.rs",
+    "src/retention/parcel/**/*.rs",
+    "src/retention/rehearsal.rs",
+    "crates/molten-cli/src/cli/ops/dogfood/{archive,io}.rs",
+    "src/operator/dogfood/storage.rs",
+    "src/operator/dogfood/staging.rs",
+];
+
 pub(super) fn required_surfaces() -> Vec<AuditSurface> {
     vec![
         surface("core-runtime", CORE_RUNTIME_SCAN_SCOPES),
@@ -60,49 +106,9 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
             "src/remote/dataspace/**/*.rs",
             "src/iroh/exchange/**/*.rs",
         ]),
-        surface("test-workspace-shells", &[
-            "src/test/support.rs",
-            "src/test/workspace.rs",
-            "src/test/bridge.rs",
-            "src/test/tests.rs",
-            "crates/molten-cli/src/main/tests/ops/helpers.rs",
-            "crates/molten-local-materialization/src/local_store/tests.rs",
-            "src/chunk/store/tests/mod.rs",
-            "src/retention/tests/verdicts.rs",
-            "src/retention/tests/screening/forgery.rs",
-            "src/remote/dataspace/tests/workspace.rs",
-            "src/iroh/exchange/tests/support.rs",
-            "src/evidence/chain/tests/support.rs",
-            "src/node/daemon/tests/lifecycle/startup.rs",
-            "src/node/daemon/tests/lifecycle/mailbox.rs",
-            "src/node/daemon/tests/lifecycle/looping.rs",
-            "src/node/daemon/tests/services/loopbacks.rs",
-            "src/node/daemon/tests/services/supervisors.rs",
-            "tests/cliharness/config/happy.rs",
-            "tests/cliharness/support/command.rs",
-            "tests/cliharness/support/archive.rs",
-            "tests/cliharness/support/nodeops.rs",
-        ]),
-        surface("node-state-adapters", &[
-            "src/node/daemon.rs",
-            "src/node/daemon/**/*.rs",
-            "src/node/ingress/*.rs",
-            "src/node/identity/outcomes.rs",
-            "src/node/identity/storage.rs",
-            "src/job/dag/admission/gatekeeping.rs",
-            "src/job/dag/execution/{launches,targeting}.rs",
-            "src/job/dag/runner/{caching,emit,ingest,operators}.rs",
-            "crates/molten-job-dag-core/src/**/*.rs",
-        ]),
-        surface("filesystem-materializers", &[
-            "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
-            "crates/molten-cli/src/cli/runtime/repro/bundle/unpack.rs",
-            "src/retention/parcel/**/*.rs",
-            "src/retention/rehearsal.rs",
-            "crates/molten-cli/src/cli/ops/dogfood/{archive,io}.rs",
-            "src/operator/dogfood/storage.rs",
-            "src/operator/dogfood/staging.rs",
-        ]),
+        surface("test-workspace-shells", TEST_WORKSPACE_SHELL_SCOPES),
+        surface("node-state-adapters", NODE_STATE_ADAPTER_SCOPES),
+        surface("filesystem-materializers", FILESYSTEM_MATERIALIZER_SCOPES),
     ]
 }
 

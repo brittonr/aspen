@@ -203,4 +203,15 @@ impl core::fmt::Display for JobFenceError {
     }
 }
 
+/// Parameters for claiming a job via [`super::FencedJobOwnershipRegistry::claim_job`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JobClaimRequest<'a> {
+    pub job_ref: &'a str,
+    pub owner_node: &'a str,
+    pub worker_session: &'a str,
+    pub fence: JobFenceToken,
+    pub lease_ticks: u64,
+    pub now_tick: u64,
+}
+
 impl core::error::Error for JobFenceError {}

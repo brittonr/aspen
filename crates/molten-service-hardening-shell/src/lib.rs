@@ -11,6 +11,7 @@ mod response;
 pub mod auto_containment {
     pub use crate::response::*;
 }
+#[path = "matrix.rs"]
 pub mod evidence_matrix;
 pub mod hardening_core;
 pub mod registry;

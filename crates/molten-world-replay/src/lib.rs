@@ -20,8 +20,10 @@
 
 mod adapters;
 mod boundary;
+#[path = "precanary/mod.rs"]
 pub mod cluster_pre_canary;
 pub mod forensic_capsule;
+#[path = "rebase/mod.rs"]
 pub mod policy_rebase;
 mod ports;
 pub mod quarantine;

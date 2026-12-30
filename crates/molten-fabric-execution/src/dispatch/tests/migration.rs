@@ -38,6 +38,66 @@ fn make_portable_snapshot(
     .unwrap()
 }
 
+fn verify_arm_dedup_and_return_transfer(
+    router: &mut ClusterActorRouter,
+    handler: &mut super::AccumulatorHandler,
+    module_ref: &str,
+) {
+    // Stale x86_64 owner at epoch 1 is fenced out fail-closed.
+    let p2 = 2u64.to_le_bytes();
+    let stale = router.execute_on_node(&super::exec_req("actor-wasm", "aspen1", 1, "cmd-stale", &p2, 3), handler);
+    assert!(matches!(
+        stale,
+        Err(ClusterRouterError::StalePlacementEpoch {
+            presented_epoch: 1,
+            current_epoch: 2,
+            ..
+        })
+    ));
+
+    // Retrying BOTH cmd-x86-1 and snapshot-carried cmd-wasm-internal on aarch64 deduplicates!
+    let p5 = 5u64.to_le_bytes();
+    let dup_x86 = router
+        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-x86-1", &p5, 3), handler)
+        .unwrap();
+    assert!(dup_x86.deduplicated);
+    let dup_internal = router
+        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-wasm-internal", &p5, 3), handler)
+        .unwrap();
+    assert!(dup_internal.deduplicated);
+    assert_eq!(handler.side_effects, vec!["cmd-x86-1"]);
+
+    // Execute new command on aarch64-linux at epoch 2.
+    let p7 = 7u64.to_le_bytes();
+    let r2 = router
+        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-arm-2", &p7, 4), handler)
+        .unwrap();
+    assert_eq!(r2.seq, 2);
+    assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
+
+    // Migrate back aarch64-linux (britton-mac-pro) -> x86_64-linux (aspen2) at epoch 3.
+    let snap_arm = make_portable_snapshot(
+        "actor-wasm",
+        NodeArch::Aarch64Linux,
+        module_ref,
+        2,
+        &["cmd-x86-1", "cmd-wasm-internal", "cmd-arm-2"],
+        22,
+    );
+    let receipt_to_x86 = router.migrate_actor_portable("actor-wasm", "britton-mac-pro", "aspen2", snap_arm, 5).unwrap();
+    assert_eq!(receipt_to_x86.source_arch, NodeArch::Aarch64Linux);
+    assert_eq!(receipt_to_x86.target_arch, NodeArch::X86_64Linux);
+    assert_eq!(receipt_to_x86.new_epoch, 3);
+    assert_eq!(router.migration_receipts().len(), 2);
+
+    // Retrying cmd-arm-2 on aspen2 deduplicates cleanly with zero duplicate side effects.
+    let dup_arm = router
+        .execute_on_node(&super::exec_req("actor-wasm", "aspen2", 3, "cmd-arm-2", &p7, 6), handler)
+        .unwrap();
+    assert!(dup_arm.deduplicated);
+    assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
+}
+
 #[test]
 fn cross_isa_portable_transfer_fences_epochs_preserves_idempotency_and_emits_receipts() {
     let mut router = ClusterActorRouter::new(20).unwrap();
@@ -80,61 +140,7 @@ fn cross_isa_portable_transfer_fences_epochs_preserves_idempotency_and_emits_rec
     assert!(receipt_to_arm.freeze_latency_micros > 0);
     assert!(receipt_to_arm.receipt_digest.starts_with("blake3:"));
 
-    // Stale x86_64 owner at epoch 1 is fenced out fail-closed.
-    let p2 = 2u64.to_le_bytes();
-    let stale = router.execute_on_node(&super::exec_req("actor-wasm", "aspen1", 1, "cmd-stale", &p2, 3), &mut handler);
-    assert!(matches!(
-        stale,
-        Err(ClusterRouterError::StalePlacementEpoch {
-            presented_epoch: 1,
-            current_epoch: 2,
-            ..
-        })
-    ));
-
-    // Retrying BOTH cmd-x86-1 and snapshot-carried cmd-wasm-internal on aarch64 deduplicates!
-    let dup_x86 = router
-        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-x86-1", &p5, 3), &mut handler)
-        .unwrap();
-    assert!(dup_x86.deduplicated);
-    let dup_internal = router
-        .execute_on_node(
-            &super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-wasm-internal", &p5, 3),
-            &mut handler,
-        )
-        .unwrap();
-    assert!(dup_internal.deduplicated);
-    assert_eq!(handler.side_effects, vec!["cmd-x86-1"]);
-
-    // Execute new command on aarch64-linux at epoch 2.
-    let p7 = 7u64.to_le_bytes();
-    let r2 = router
-        .execute_on_node(&super::exec_req("actor-wasm", "britton-mac-pro", 2, "cmd-arm-2", &p7, 4), &mut handler)
-        .unwrap();
-    assert_eq!(r2.seq, 2);
-    assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
-
-    // Migrate back aarch64-linux (britton-mac-pro) -> x86_64-linux (aspen2) at epoch 3.
-    let snap_arm = make_portable_snapshot(
-        "actor-wasm",
-        NodeArch::Aarch64Linux,
-        &module_ref,
-        2,
-        &["cmd-x86-1", "cmd-wasm-internal", "cmd-arm-2"],
-        22,
-    );
-    let receipt_to_x86 = router.migrate_actor_portable("actor-wasm", "britton-mac-pro", "aspen2", snap_arm, 5).unwrap();
-    assert_eq!(receipt_to_x86.source_arch, NodeArch::Aarch64Linux);
-    assert_eq!(receipt_to_x86.target_arch, NodeArch::X86_64Linux);
-    assert_eq!(receipt_to_x86.new_epoch, 3);
-    assert_eq!(router.migration_receipts().len(), 2);
-
-    // Retrying cmd-arm-2 on aspen2 deduplicates cleanly with zero duplicate side effects.
-    let dup_arm = router
-        .execute_on_node(&super::exec_req("actor-wasm", "aspen2", 3, "cmd-arm-2", &p7, 6), &mut handler)
-        .unwrap();
-    assert!(dup_arm.deduplicated);
-    assert_eq!(handler.side_effects, vec!["cmd-x86-1", "cmd-arm-2"]);
+    verify_arm_dedup_and_return_transfer(&mut router, &mut handler, &module_ref);
 }
 
 #[test]

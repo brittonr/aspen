@@ -12,10 +12,9 @@ mod publish;
 mod registry;
 
 use self::bounds::*;
-use self::core::attestation::*;
 pub use self::core::blobs::*;
 use self::core::codec::*;
-use self::core::fingerprint::*;
+use self::core::evidence::*;
 pub use self::core::ingest::*;
 use self::core::storage::*;
 pub use self::core::types::*;

@@ -18,6 +18,7 @@ pub(crate) mod bounded {
 pub mod config_portability_core;
 pub mod context_profile_core;
 pub mod effective_config_core;
+#[path = "readiness.rs"]
 pub mod pilot_readiness;
 pub mod profiling;
 pub mod release_profile_core;

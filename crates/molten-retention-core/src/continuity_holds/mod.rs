@@ -5,6 +5,7 @@
 //! logical time so Mantle CAS GC roots cannot leak unboundedly, and releasing an active hold
 //! requires affirmative retention authority evidence plus an exact active hold reference.
 
+mod codec;
 mod journal;
 mod model;
 mod permit;

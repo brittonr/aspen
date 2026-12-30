@@ -1,0 +1,195 @@
+const SHADOW_UPGRADE_PRESERVES_CONTEXT: &str = "onixresearch.molten.world-verification.shadow-upgrade.v1";
+const MAX_SHADOW_UPGRADE_RECEIPT_BYTES: usize = 524_288;
+const MAX_ID_BYTES: usize = 128;
+const BLAKE3_HEX_LEN: usize = 64;
+
+/// Fail-closed verification of a `ShadowUpgradeGateReceipt`.
+///
+/// # Errors
+/// Returns `ShadowUpgradeGateError` on schema drift, digest tampering, or canonical Preserves
+/// record mismatch.
+pub fn verify_shadow_upgrade_gate_receipt(
+    receipt: &super::types::ShadowUpgradeGateReceipt,
+) -> Result<(), super::types::ShadowUpgradeGateError> {
+    if receipt.schema != super::SHADOW_UPGRADE_GATE_SCHEMA_V1 {
+        return Err(super::types::ShadowUpgradeGateError::UnsupportedSchema {
+            schema: receipt.schema.clone(),
+        });
+    }
+    validate_id("world_id", &receipt.world_id)?;
+    validate_id("service_id", &receipt.service_id)?;
+    validate_hex_64("from_prolly_root_digest", &receipt.from_prolly_root_digest)?;
+    validate_hex_64("to_prolly_root_digest", &receipt.to_prolly_root_digest)?;
+    validate_hex_64("extent_receipt_digest", &receipt.extent_receipt_digest)?;
+    validate_hex_64("wasm_policy_receipt_digest", &receipt.wasm_policy_receipt_digest)?;
+    validate_hex_64("shadow_rebase_receipt_digest", &receipt.shadow_rebase_receipt_digest)?;
+    validate_hex_64("world_verification_digest", &receipt.world_verification_digest)?;
+    validate_hex_64("reliability_slo_digest", &receipt.reliability_slo_digest)?;
+    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+
+    let expected_digest = compute_record_digest(receipt);
+    if receipt.receipt_digest != expected_digest {
+        return Err(super::types::ShadowUpgradeGateError::ReceiptDigestMismatch {
+            expected: expected_digest,
+            actual: receipt.receipt_digest.clone(),
+        });
+    }
+    let expected_record = encode_canonical_record(receipt)?;
+    if receipt.canonical_record.bytes != expected_record.bytes
+        || receipt.canonical_record.record_ref != expected_record.record_ref
+    {
+        return Err(super::types::ShadowUpgradeGateError::CanonicalEncodingFailed {
+            reason: "canonical Preserves bytes or record_ref mismatch".to_string(),
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn validate_candidate(
+    candidate: &super::types::ShadowUpgradeCandidate,
+) -> Result<(), super::types::ShadowUpgradeGateError> {
+    validate_id("service_id", &candidate.service_id)?;
+    validate_hex_64("base_prolly_root_digest", &candidate.base_prolly_root_digest)?;
+    validate_hex_64("candidate_extent_digest", &candidate.candidate_extent_digest)?;
+    validate_hex_64("candidate_wasm_module_digest", &candidate.candidate_wasm_module_digest)?;
+    validate_id("candidate_catalog_ref", &candidate.candidate_catalog_ref)?;
+    validate_id("migration_recipe_ref", &candidate.migration_recipe_ref)?;
+    if candidate.rollback_recipe_ref.is_empty() {
+        return Err(super::types::ShadowUpgradeGateError::MissingRollbackRecipe);
+    }
+    validate_id("rollback_recipe_ref", &candidate.rollback_recipe_ref)?;
+    if candidate.test_evidence_ref.is_empty() {
+        return Err(super::types::ShadowUpgradeGateError::MissingTestEvidence);
+    }
+    validate_id("test_evidence_ref", &candidate.test_evidence_ref)?;
+    Ok(())
+}
+
+pub(super) struct GateRecordInput<'a> {
+    pub(super) action: &'a str,
+    pub(super) world_id: &'a str,
+    pub(super) service_id: &'a str,
+    pub(super) from_generation: u64,
+    pub(super) to_generation: u64,
+    pub(super) from_prolly_root_digest: &'a str,
+    pub(super) to_prolly_root_digest: &'a str,
+    pub(super) extent_receipt_digest: &'a str,
+    pub(super) wasm_policy_receipt_digest: &'a str,
+    pub(super) shadow_rebase_receipt_digest: &'a str,
+    pub(super) world_verification_digest: &'a str,
+    pub(super) reliability_slo_digest: &'a str,
+}
+
+pub(super) fn seal_gate_record(
+    input: GateRecordInput<'_>,
+) -> Result<super::types::ShadowUpgradeGateReceipt, super::types::ShadowUpgradeGateError> {
+    let mut receipt = super::types::ShadowUpgradeGateReceipt {
+        schema: super::SHADOW_UPGRADE_GATE_SCHEMA_V1.to_string(),
+        action: input.action.to_string(),
+        world_id: input.world_id.to_string(),
+        service_id: input.service_id.to_string(),
+        from_generation: input.from_generation,
+        to_generation: input.to_generation,
+        from_prolly_root_digest: input.from_prolly_root_digest.to_string(),
+        to_prolly_root_digest: input.to_prolly_root_digest.to_string(),
+        extent_receipt_digest: input.extent_receipt_digest.to_string(),
+        wasm_policy_receipt_digest: input.wasm_policy_receipt_digest.to_string(),
+        shadow_rebase_receipt_digest: input.shadow_rebase_receipt_digest.to_string(),
+        world_verification_digest: input.world_verification_digest.to_string(),
+        reliability_slo_digest: input.reliability_slo_digest.to_string(),
+        receipt_digest: String::new(),
+        canonical_record: molten_preserves_shell::CanonicalPreservesRecord {
+            record_ref: String::new(),
+            value: preserves::IOValue::symbol("pending"),
+            bytes: Vec::new(),
+        },
+    };
+    receipt.receipt_digest = compute_record_digest(&receipt);
+    receipt.canonical_record = encode_canonical_record(&receipt)?;
+    Ok(receipt)
+}
+
+fn compute_record_digest(receipt: &super::types::ShadowUpgradeGateReceipt) -> String {
+    let mut hasher = blake3::Hasher::new_derive_key(super::SHADOW_UPGRADE_GATE_DOMAIN_V1);
+    update_field(&mut hasher, receipt.schema.as_bytes());
+    update_field(&mut hasher, receipt.action.as_bytes());
+    update_field(&mut hasher, receipt.world_id.as_bytes());
+    update_field(&mut hasher, receipt.service_id.as_bytes());
+    hasher.update(&receipt.from_generation.to_be_bytes());
+    hasher.update(&receipt.to_generation.to_be_bytes());
+    update_field(&mut hasher, receipt.from_prolly_root_digest.as_bytes());
+    update_field(&mut hasher, receipt.to_prolly_root_digest.as_bytes());
+    update_field(&mut hasher, receipt.extent_receipt_digest.as_bytes());
+    update_field(&mut hasher, receipt.wasm_policy_receipt_digest.as_bytes());
+    update_field(&mut hasher, receipt.shadow_rebase_receipt_digest.as_bytes());
+    update_field(&mut hasher, receipt.world_verification_digest.as_bytes());
+    update_field(&mut hasher, receipt.reliability_slo_digest.as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
+fn encode_canonical_record(
+    receipt: &super::types::ShadowUpgradeGateReceipt,
+) -> Result<molten_preserves_shell::CanonicalPreservesRecord, super::types::ShadowUpgradeGateError> {
+    let value = molten_preserves_shell::record(super::SHADOW_UPGRADE_GATE_RECORD, vec![
+        field("schema", molten_preserves_shell::string(&receipt.schema)),
+        field("action", molten_preserves_shell::string(&receipt.action)),
+        field("world-id", molten_preserves_shell::string(&receipt.world_id)),
+        field("service-id", molten_preserves_shell::string(&receipt.service_id)),
+        field("from-generation", preserves::IOValue::new(receipt.from_generation)),
+        field("to-generation", preserves::IOValue::new(receipt.to_generation)),
+        field("from-prolly-root-digest", molten_preserves_shell::string(&receipt.from_prolly_root_digest)),
+        field("to-prolly-root-digest", molten_preserves_shell::string(&receipt.to_prolly_root_digest)),
+        field("extent-receipt-digest", molten_preserves_shell::string(&receipt.extent_receipt_digest)),
+        field("wasm-policy-receipt-digest", molten_preserves_shell::string(&receipt.wasm_policy_receipt_digest)),
+        field(
+            "shadow-rebase-receipt-digest",
+            molten_preserves_shell::string(&receipt.shadow_rebase_receipt_digest),
+        ),
+        field("world-verification-digest", molten_preserves_shell::string(&receipt.world_verification_digest)),
+        field("reliability-slo-digest", molten_preserves_shell::string(&receipt.reliability_slo_digest)),
+        field("receipt-digest", molten_preserves_shell::string(&receipt.receipt_digest)),
+    ]);
+    molten_preserves_shell::bounded_keyed_canonical_preserves_record(
+        SHADOW_UPGRADE_PRESERVES_CONTEXT,
+        super::SHADOW_UPGRADE_GATE_RECORD,
+        value,
+        Some(MAX_SHADOW_UPGRADE_RECEIPT_BYTES),
+    )
+    .map_err(|err| super::types::ShadowUpgradeGateError::CanonicalEncodingFailed {
+        reason: err.to_string(),
+    })
+}
+
+fn field(name: &'static str, value: preserves::IOValue) -> preserves::IOValue {
+    molten_preserves_shell::record(name, vec![value])
+}
+
+fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
+    hasher.update(&(bytes.len() as u64).to_be_bytes());
+    hasher.update(bytes);
+}
+
+pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), super::types::ShadowUpgradeGateError> {
+    let is_valid =
+        value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if !is_valid {
+        return Err(super::types::ShadowUpgradeGateError::InvalidDigest {
+            field,
+            value: value.to_string(),
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn validate_id(field: &'static str, value: &str) -> Result<(), super::types::ShadowUpgradeGateError> {
+    let is_valid = !value.is_empty()
+        && value.len() <= MAX_ID_BYTES
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
+    if !is_valid {
+        return Err(super::types::ShadowUpgradeGateError::InvalidIdentifier {
+            field,
+            value: value.to_string(),
+        });
+    }
+    Ok(())
+}

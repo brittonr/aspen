@@ -188,6 +188,31 @@ pub(in super::super) fn release_snapshot_subject_input_from_snapshot(
     }
 }
 
+fn verify_snapshot_dependency_index(
+    root: &CapabilityArtifactRoot,
+    snapshot: &ReleaseSnapshot,
+    expected_members: &[String],
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+) -> Result<bool> {
+    let (is_dependency_index_digest, index_ref) = match release_snapshot_dependency_index_digest(root, expected_members)
+    {
+        Ok(index_ref) => (index_ref == snapshot.dependency_index_ref, Some(index_ref)),
+        Err(error) => {
+            push_snapshot_diagnostic(diagnostics, format!("dependency index digest could not be recomputed: {error}"))?;
+            (false, None)
+        }
+    };
+    if let Some(index_ref) = index_ref
+        && index_ref != snapshot.dependency_index_ref
+    {
+        push_snapshot_diagnostic(
+            diagnostics,
+            format!("dependency index digest mismatch: got {index_ref}, expected {}", snapshot.dependency_index_ref),
+        )?;
+    }
+    Ok(is_dependency_index_digest)
+}
+
 pub(in super::super) fn release_snapshot_verify_core(
     root: &CapabilityArtifactRoot,
     artifact: &ArtifactRecord,
@@ -205,25 +230,8 @@ pub(in super::super) fn release_snapshot_verify_core(
 
     let expected_members = sorted_unique(&snapshot.artifact_refs);
     let is_exact_member_closure = exact_member_closure(root, artifact, snapshot, &expected_members, &mut diagnostics)?;
-
-    let (dependency_index_digest, index_ref) = match release_snapshot_dependency_index_digest(root, &expected_members) {
-        Ok(index_ref) => (index_ref == snapshot.dependency_index_ref, Some(index_ref)),
-        Err(error) => {
-            push_snapshot_diagnostic(
-                &mut diagnostics,
-                format!("dependency index digest could not be recomputed: {error}"),
-            )?;
-            (false, None)
-        }
-    };
-    if let Some(index_ref) = index_ref
-        && index_ref != snapshot.dependency_index_ref
-    {
-        push_snapshot_diagnostic(
-            &mut diagnostics,
-            format!("dependency index digest mismatch: got {index_ref}, expected {}", snapshot.dependency_index_ref),
-        )?;
-    }
+    let is_dependency_index_digest =
+        verify_snapshot_dependency_index(root, snapshot, &expected_members, &mut diagnostics)?;
 
     let recomputed_subject = release_snapshot_subject_ref(&release_snapshot_subject_input_from_snapshot(snapshot))?;
     let is_signature_subject_bound =
@@ -259,7 +267,7 @@ pub(in super::super) fn release_snapshot_verify_core(
         diagnostics,
         snapshot_artifact_kind: is_snapshot_artifact_kind,
         exact_member_closure: is_exact_member_closure,
-        dependency_index_digest,
+        dependency_index_digest: is_dependency_index_digest,
         signature_subject_bound: is_signature_subject_bound,
         caveats_rendered: is_caveats_rendered,
         fresh_evidence: is_fresh_evidence,

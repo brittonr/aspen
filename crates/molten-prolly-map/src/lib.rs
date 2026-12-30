@@ -12,6 +12,7 @@
     )
 )]
 
+#[path = "cutoff/mod.rs"]
 pub mod early_cutoff;
 #[cfg(feature = "marble-object-store")]
 mod marble;

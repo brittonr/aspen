@@ -1,7 +1,6 @@
-pub(super) mod attestation;
 pub(super) mod blobs;
 pub(super) mod codec;
-pub(super) mod fingerprint;
+pub(super) mod evidence;
 #[path = "install.rs"]
 pub(super) mod ingest;
 pub(super) mod storage;

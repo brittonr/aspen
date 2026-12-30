@@ -1,3 +1,7 @@
+#[path = "payload/checks.rs"]
+mod checks;
+
+pub(super) use self::checks::*;
 use super::*;
 
 pub(super) fn store_payload(
@@ -223,80 +227,4 @@ pub(super) fn index_path(root: &Path) -> std::path::PathBuf {
 
 pub(super) fn index_error(error: impl std::fmt::Display) -> MoltenError {
     MoltenError::invalid_harness(format!("typed storage redb index error: {error}"))
-}
-
-pub(super) fn validate_admission(admission: &Admission) -> Result<()> {
-    require_ref(&admission.actor_ref, "typed storage actor ref")?;
-    require_ref(&admission.capability_ref, "typed storage capability ref")?;
-    require_ref(&admission.policy_ref, "typed storage policy ref")?;
-    if admission.resource_refs.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage admission requires at least one resource ref"));
-    }
-    validate_refs(&admission.resource_refs, "typed storage resource ref")?;
-    validate_refs(&admission.evidence_refs, "typed storage admission evidence ref")
-}
-
-pub(super) fn validate_namespace_key(namespace: &str, key: &str) -> Result<()> {
-    validate_namespace(namespace)?;
-    if key.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage key must not be empty"));
-    }
-    Ok(())
-}
-
-pub(super) fn validate_namespace(namespace: &str) -> Result<()> {
-    if namespace.is_empty() {
-        return Err(MoltenError::invalid_harness("typed storage namespace must not be empty"));
-    }
-    if namespace.chars().any(char::is_whitespace) {
-        return Err(MoltenError::invalid_harness("typed storage namespace must not contain whitespace"));
-    }
-    Ok(())
-}
-
-pub(super) fn validate_operations(operations: &[String]) -> Result<()> {
-    if operations.is_empty() {
-        return Err(MoltenError::invalid_harness("storage effect manifest operations must not be empty"));
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    for operation in operations {
-        validate_operation(operation)?;
-        if !seen.insert(operation.as_str()) {
-            return Err(MoltenError::invalid_harness(format!("duplicate storage operation {operation}")));
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn validate_operation(operation: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(
-        operation,
-        &["put", "get", "verify", "migrate"],
-        "typed storage operation",
-    )
-}
-
-pub(super) fn validate_transformer_kind(kind: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(
-        kind,
-        &["identity", "schema-rename"],
-        "typed storage migration transformer kind",
-    )
-}
-
-pub(super) fn validate_migration_mode(mode: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(
-        mode,
-        &["explicit", "lazy-on-read", "batch"],
-        "typed storage migration mode",
-    )
-}
-
-pub(super) fn push_bounded<T>(
-    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
-    value: T,
-    maximum: usize,
-    label: &str,
-) -> Result<()> {
-    molten_preserves_shell::push_bounded(values, value, maximum, label)
 }

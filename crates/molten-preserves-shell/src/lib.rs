@@ -23,12 +23,12 @@ mod bridge;
 mod builders;
 mod encoding;
 mod fields;
+mod guards;
+#[path = "envelope/mod.rs"]
 pub mod kamacite_v2;
 mod probe;
-mod scan;
 mod schemas;
 mod toolkit;
-mod validation;
 
 pub mod packed_bounds {
     pub use crate::bridge::bounds::*;
@@ -36,11 +36,10 @@ pub mod packed_bounds {
 pub use self::builders::*;
 pub use self::encoding::*;
 pub use self::fields::*;
+use self::guards::*;
 pub use self::probe::*;
-pub use self::scan::*;
 pub use self::schemas::*;
 pub use self::toolkit::*;
-use self::validation::*;
 
 #[cfg(test)]
 mod tests;

@@ -14,17 +14,6 @@ pub struct FencedJobOwnershipRegistry {
     high_water_fence: alloc::collections::BTreeMap<alloc::string::String, super::JobFenceToken>,
 }
 
-/// Parameters for claiming a job via [`FencedJobOwnershipRegistry::claim_job`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct JobClaimRequest<'a> {
-    pub job_ref: &'a str,
-    pub owner_node: &'a str,
-    pub worker_session: &'a str,
-    pub fence: super::JobFenceToken,
-    pub lease_ticks: u64,
-    pub now_tick: u64,
-}
-
 impl FencedJobOwnershipRegistry {
     pub fn new() -> Self {
         Self::default()
@@ -44,7 +33,7 @@ impl FencedJobOwnershipRegistry {
 
     /// Register a new job in the [`JobOwnershipPhase::Queued`] state.
     pub fn register_job(&mut self, job_ref: &str) -> Result<(), super::JobFenceError> {
-        require_non_empty(job_ref, "job_ref")?;
+        super::guards::require_non_empty(job_ref, "job_ref")?;
         if self.jobs.contains_key(job_ref) {
             return Err(super::JobFenceError::JobAlreadyRegistered(job_ref.to_owned()));
         }
@@ -63,8 +52,11 @@ impl FencedJobOwnershipRegistry {
     }
 
     /// Claim a queued, failed, or lease-expired job with a strictly monotonic Raft `fence`.
-    pub fn claim_job(&mut self, request: JobClaimRequest<'_>) -> Result<&super::FencedJobClaim, super::JobFenceError> {
-        let JobClaimRequest {
+    pub fn claim_job(
+        &mut self,
+        request: super::JobClaimRequest<'_>,
+    ) -> Result<&super::FencedJobClaim, super::JobFenceError> {
+        let super::JobClaimRequest {
             job_ref,
             owner_node,
             worker_session,
@@ -72,32 +64,16 @@ impl FencedJobOwnershipRegistry {
             lease_ticks,
             now_tick,
         } = request;
-        require_non_empty(job_ref, "job_ref")?;
-        require_non_empty(owner_node, "owner_node")?;
-        require_non_empty(worker_session, "worker_session")?;
+        super::guards::require_non_empty(job_ref, "job_ref")?;
+        super::guards::require_non_empty(owner_node, "owner_node")?;
+        super::guards::require_non_empty(worker_session, "worker_session")?;
         if lease_ticks == 0 {
             return Err(super::JobFenceError::EmptyField("lease_ticks"));
         }
-        self.check_tick_monotonic(now_tick)?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
         let lease_until_tick =
             now_tick.checked_add(lease_ticks).ok_or(super::JobFenceError::EmptyField("lease_ticks"))?;
-
-        if let Some(&hwm) = self.high_water_fence.get(job_ref)
-            && fence <= hwm
-        {
-            return Err(super::JobFenceError::StaleFenceToken {
-                job_ref: job_ref.to_owned(),
-                high_water: hwm,
-                presented: fence,
-            });
-        }
-        if fence == super::JobFenceToken::ZERO {
-            return Err(super::JobFenceError::StaleFenceToken {
-                job_ref: job_ref.to_owned(),
-                high_water: super::JobFenceToken::ZERO,
-                presented: fence,
-            });
-        }
+        super::guards::verify_claim_fence(&self.high_water_fence, job_ref, fence)?;
 
         let entry = self.jobs.get(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?;
         if entry.phase.is_terminal() {
@@ -136,8 +112,8 @@ impl FencedJobOwnershipRegistry {
         fence: super::JobFenceToken,
         now_tick: u64,
     ) -> Result<&super::FencedJobClaim, super::JobFenceError> {
-        self.check_tick_monotonic(now_tick)?;
-        self.verify_active_holder(job_ref, owner_node, fence, now_tick)?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
+        self.verify_active(job_ref, owner_node, fence, now_tick)?;
         let current_phase =
             self.jobs.get(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?.phase;
         if current_phase != super::JobOwnershipPhase::Claimed {
@@ -165,10 +141,10 @@ impl FencedJobOwnershipRegistry {
         if lease_ticks == 0 {
             return Err(super::JobFenceError::EmptyField("lease_ticks"));
         }
-        self.check_tick_monotonic(now_tick)?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
         let lease_until_tick =
             now_tick.checked_add(lease_ticks).ok_or(super::JobFenceError::EmptyField("lease_ticks"))?;
-        self.verify_active_holder(job_ref, owner_node, fence, now_tick)?;
+        self.verify_active(job_ref, owner_node, fence, now_tick)?;
         self.logical_tick = now_tick;
         let entry = self.jobs.get_mut(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?;
         entry.lease_until_tick = lease_until_tick;
@@ -187,9 +163,9 @@ impl FencedJobOwnershipRegistry {
         receipt_ref: &str,
         now_tick: u64,
     ) -> Result<&super::FencedJobClaim, super::JobFenceError> {
-        require_non_empty(receipt_ref, "receipt_ref")?;
-        self.check_tick_monotonic(now_tick)?;
-        self.verify_active_holder(job_ref, owner_node, fence, now_tick)?;
+        super::guards::require_non_empty(receipt_ref, "receipt_ref")?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
+        self.verify_active(job_ref, owner_node, fence, now_tick)?;
         let current_phase =
             self.jobs.get(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?.phase;
         if !matches!(current_phase, super::JobOwnershipPhase::Claimed | super::JobOwnershipPhase::Running) {
@@ -215,9 +191,9 @@ impl FencedJobOwnershipRegistry {
         diagnostic: &str,
         now_tick: u64,
     ) -> Result<&super::FencedJobClaim, super::JobFenceError> {
-        require_non_empty(diagnostic, "diagnostic")?;
-        self.check_tick_monotonic(now_tick)?;
-        self.verify_active_holder(job_ref, owner_node, fence, now_tick)?;
+        super::guards::require_non_empty(diagnostic, "diagnostic")?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
+        self.verify_active(job_ref, owner_node, fence, now_tick)?;
         self.logical_tick = now_tick;
         let entry = self.jobs.get_mut(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?;
         entry.phase = super::JobOwnershipPhase::Failed;
@@ -235,7 +211,7 @@ impl FencedJobOwnershipRegistry {
         &mut self,
         now_tick: u64,
     ) -> Result<alloc::vec::Vec<alloc::string::String>, super::JobFenceError> {
-        self.check_tick_monotonic(now_tick)?;
+        super::guards::check_tick_monotonic(self.logical_tick, now_tick)?;
         self.logical_tick = now_tick;
         let mut reclaimed = alloc::vec::Vec::with_capacity(self.jobs.len());
         for (job_ref, entry) in &mut self.jobs {
@@ -252,70 +228,18 @@ impl FencedJobOwnershipRegistry {
         Ok(reclaimed)
     }
 
-    fn check_tick_monotonic(&self, now_tick: u64) -> Result<(), super::JobFenceError> {
-        if now_tick < self.logical_tick {
-            return Err(super::JobFenceError::TickRegression {
-                current_tick: self.logical_tick,
-                presented_tick: now_tick,
-            });
-        }
-        Ok(())
-    }
-
-    fn verify_active_holder(
+    fn verify_active(
         &self,
         job_ref: &str,
         owner_node: &str,
         fence: super::JobFenceToken,
         now_tick: u64,
     ) -> Result<(), super::JobFenceError> {
-        let entry = self.jobs.get(job_ref).ok_or_else(|| super::JobFenceError::JobNotFound(job_ref.to_owned()))?;
-        if entry.phase.is_terminal() {
-            return Err(super::JobFenceError::JobTerminal {
-                job_ref: job_ref.to_owned(),
-                phase: entry.phase,
-            });
-        }
-        if let Some(&hwm) = self.high_water_fence.get(job_ref)
-            && fence < hwm
-        {
-            return Err(super::JobFenceError::StaleFenceToken {
-                job_ref: job_ref.to_owned(),
-                high_water: hwm,
-                presented: fence,
-            });
-        }
-        let Some(current_owner) = entry.owner_node.as_deref() else {
-            return Err(super::JobFenceError::NotClaimed(job_ref.to_owned()));
-        };
-        if entry.fence != fence {
-            return Err(super::JobFenceError::StaleFenceToken {
-                job_ref: job_ref.to_owned(),
-                high_water: entry.fence,
-                presented: fence,
-            });
-        }
-        if current_owner != owner_node {
-            return Err(super::JobFenceError::OwnerMismatch {
-                job_ref: job_ref.to_owned(),
-                expected: current_owner.to_owned(),
-                presented: owner_node.to_owned(),
-            });
-        }
-        if now_tick >= entry.lease_until_tick {
-            return Err(super::JobFenceError::LeaseExpired {
-                job_ref: job_ref.to_owned(),
-                lease_until_tick: entry.lease_until_tick,
-                now_tick,
-            });
-        }
-        Ok(())
+        super::guards::verify_active_holder(&self.jobs, &self.high_water_fence, super::guards::ActiveHolderCheck {
+            job_ref,
+            owner_node,
+            fence,
+            now_tick,
+        })
     }
-}
-
-fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::JobFenceError> {
-    if value.trim().is_empty() {
-        return Err(super::JobFenceError::EmptyField(field));
-    }
-    Ok(())
 }

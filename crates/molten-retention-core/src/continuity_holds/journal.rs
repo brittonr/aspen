@@ -67,7 +67,7 @@ impl ContinuityRetentionLedger {
         evidence_refs.sort();
         evidence_refs.dedup();
 
-        let hold_ref = canonical_hold_ref(request, now_tick);
+        let hold_ref = super::codec::canonical_hold_ref(request, now_tick);
         let hold = ContinuitySnapshotHold {
             hold_name: request.hold_name.clone(),
             hold_ref,
@@ -84,7 +84,7 @@ impl ContinuityRetentionLedger {
         };
         self.holds.insert(hold.hold_name.clone(), hold.clone());
         let manifest = self.gc_root_manifest();
-        Ok(build_registration_receipt(&hold, &manifest.manifest_ref))
+        Ok(super::codec::build_registration_receipt(&hold, &manifest.manifest_ref))
     }
 
     /// Computes the canonical sorted Mantle CAS GC-root manifest covering every active hold's
@@ -112,7 +112,7 @@ impl ContinuityRetentionLedger {
         let protected_commit_refs: Vec<molten_preserves_core::identity::ContentRef> = commits.into_iter().collect();
         let protected_prolly_refs: Vec<molten_preserves_core::identity::ContentRef> = prolly.into_iter().collect();
         let protected_mantle_blob_refs: Vec<molten_preserves_core::identity::ContentRef> = blobs.into_iter().collect();
-        let value = build_manifest_value(
+        let value = super::codec::build_manifest_value(
             &active_hold_refs,
             &protected_commit_refs,
             &protected_prolly_refs,
@@ -178,52 +178,28 @@ impl ContinuityRetentionLedger {
     ) -> core::result::Result<GcRootReleaseReceipt, Box<GcRootReleaseReceipt>> {
         if now_tick < self.logical_tick {
             let manifest = self.gc_root_manifest();
-            return Err(Box::new(build_release_receipt(
-                "deny",
-                &request.hold_name,
-                &request.hold_ref,
-                "logical-tick-regression",
-                &manifest.manifest_ref,
-            )));
+            return Err(Box::new(deny_release(request, "logical-tick-regression", &manifest.manifest_ref)));
         }
         self.logical_tick = now_tick;
         let manifest_before = self.gc_root_manifest();
         if let Some(denial_reason) = validate_release_authority_witness(request, now_tick) {
-            return Err(Box::new(build_release_receipt(
-                "deny",
-                &request.hold_name,
-                &request.hold_ref,
-                denial_reason,
-                &manifest_before.manifest_ref,
-            )));
+            return Err(Box::new(deny_release(request, denial_reason, &manifest_before.manifest_ref)));
         }
         let Some(existing) = self.holds.get(&request.hold_name) else {
-            return Err(Box::new(build_release_receipt(
-                "deny",
-                &request.hold_name,
-                &request.hold_ref,
-                "unknown-hold",
-                &manifest_before.manifest_ref,
-            )));
+            return Err(Box::new(deny_release(request, "unknown-hold", &manifest_before.manifest_ref)));
         };
         if existing.hold_ref != request.hold_ref {
-            return Err(Box::new(build_release_receipt(
-                "deny",
-                &request.hold_name,
-                &request.hold_ref,
-                "stale-hold-ref",
-                &manifest_before.manifest_ref,
-            )));
+            return Err(Box::new(deny_release(request, "stale-hold-ref", &manifest_before.manifest_ref)));
         }
         self.holds.remove(&request.hold_name);
         let manifest_after = self.gc_root_manifest();
-        Ok(build_release_receipt(
-            "pass",
-            &request.hold_name,
-            &request.hold_ref,
-            "authority-approved-release",
-            &manifest_after.manifest_ref,
-        ))
+        Ok(super::codec::build_release_receipt(super::codec::ReleaseReceiptInput {
+            decision: "pass",
+            hold_name: &request.hold_name,
+            hold_ref: &request.hold_ref,
+            release_reason: "authority-approved-release",
+            manifest_ref: &manifest_after.manifest_ref,
+        }))
     }
 
     /// Deterministically expires holds whose `expires_at_tick <= now_tick` using injected logical
@@ -243,7 +219,13 @@ impl ContinuityRetentionLedger {
         let receipts = expired
             .into_iter()
             .map(|(name, hold_ref)| {
-                build_release_receipt("pass", &name, &hold_ref, "ttl-expired", &manifest_after.manifest_ref)
+                super::codec::build_release_receipt(super::codec::ReleaseReceiptInput {
+                    decision: "pass",
+                    hold_name: &name,
+                    hold_ref: &hold_ref,
+                    release_reason: "ttl-expired",
+                    manifest_ref: &manifest_after.manifest_ref,
+                })
             })
             .collect();
         Ok(receipts)
@@ -258,6 +240,20 @@ impl ContinuityRetentionLedger {
         self.logical_tick = now_tick;
         Ok(())
     }
+}
+
+fn deny_release(
+    request: &ContinuityHoldReleaseRequest,
+    release_reason: &str,
+    manifest_ref: &molten_preserves_core::identity::ContentRef,
+) -> GcRootReleaseReceipt {
+    super::codec::build_release_receipt(super::codec::ReleaseReceiptInput {
+        decision: "deny",
+        hold_name: &request.hold_name,
+        hold_ref: &request.hold_ref,
+        release_reason,
+        manifest_ref,
+    })
 }
 
 fn validate_release_authority_witness(request: &ContinuityHoldReleaseRequest, now_tick: u64) -> Option<&'static str> {
