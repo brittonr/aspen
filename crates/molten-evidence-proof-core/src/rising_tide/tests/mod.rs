@@ -3,6 +3,7 @@ use super::*;
 mod breakglass;
 mod envelopes;
 mod matrix;
+mod policy;
 mod promotion;
 mod receipt;
 mod schedule;

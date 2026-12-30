@@ -10,6 +10,7 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
+kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "091609d77027c429e5568e4e40a53ba1a874e735", version = "0.1.0", default-features = false }
 molten-core = { path = "../molten-core", default-features = false }
 molten-preserves-core = { path = "../molten-preserves-core", default-features = false }
 

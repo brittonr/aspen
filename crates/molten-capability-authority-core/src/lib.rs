@@ -49,6 +49,7 @@ pub mod continuity_lease;
 pub mod credential;
 pub mod delegation;
 pub mod denial;
+pub mod fleet_policy;
 pub mod hot_rotation;
 pub mod isolation;
 pub mod join_token;
@@ -57,6 +58,7 @@ pub mod onboarding;
 pub mod wire;
 pub mod zero_trust;
 
+pub use crate::fleet_policy::QuorumAuthPolicy;
 pub use crate::noble_admit_core::PinnedTrustRoot;
 
 #[cfg(test)]

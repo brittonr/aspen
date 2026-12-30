@@ -142,3 +142,37 @@ fn malformed_leases_candidate_roots_protected_paths_and_trailing_slashes_fail_cl
     bad_store_dir.store_dir = alloc::string::String::from("relative/store");
     assert!(!evaluate_gc_plan_safety(&bad_store_dir, &[], &[], &[]).is_allowed());
 }
+
+// r[verify molten.kamacite.vein_generated_nostd_domain_types]
+#[test]
+fn kamacite_mantle_gc_lease_and_flake_replay_record_parity() {
+    assert_eq!(MANTLE_GC_LEASE_SCHEMA, kamacite_core::fleet_domain_types::MantleGcLease::SCHEMA_VERSION);
+    assert_eq!(FLAKE_REPLAY_V1_SCHEMA, kamacite_core::fleet_domain_types::FlakeReplayRecord::SCHEMA_VERSION);
+    assert_eq!(KAMACITE_FLEET_DOMAIN_SCHEMA_BLAKE3, kamacite_core::fleet_domain_types::SCHEMA_BLAKE3);
+
+    // MantleGcLease is directly the Kamacite domain type (zero hand-forked shadow struct).
+    let lease: kamacite_core::fleet_domain_types::MantleGcLease =
+        sample_lease("kamacite-lease-1", &["/nix/store/aaa"], 1_000, 5_000);
+    assert!(lease.validate().is_ok());
+    assert!(lease.is_active(2_000));
+    assert!(lease.is_expired(5_000));
+
+    // FlakeReplayRecord converts losslessly to/from KamaciteFlakeReplayRecord with bit-identical
+    // envelopes.
+    let record = sample_replay("kamacite-replay-1", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "OnixResearch/aspen", 3_000);
+    let kamacite = KamaciteFlakeReplayRecord::try_from(&record).expect("valid record converts to Kamacite");
+    assert_eq!(kamacite.bundle_blake3.as_str(), record.bundle_blake3.as_str());
+    assert_eq!(FlakeReplayRecord::from(&kamacite), record);
+
+    let env_aspen = encode_flake_replay_record_envelope(&record).expect("encode aspen envelope");
+    let env_kamacite = encode_kamacite_flake_replay_record_envelope(&kamacite).expect("encode kamacite envelope");
+    assert_eq!(env_aspen.canonical_bytes(), env_kamacite.canonical_bytes());
+
+    let (decoded_kamacite, _) =
+        decode_kamacite_flake_replay_record_envelope(env_aspen.canonical_bytes()).expect("decode kamacite envelope");
+    assert_eq!(decoded_kamacite, kamacite);
+
+    let mut invalid = record;
+    invalid.bundle_blake3 = alloc::string::String::from("UPPERCASE_INVALID");
+    assert!(KamaciteFlakeReplayRecord::try_from(&invalid).is_err());
+}

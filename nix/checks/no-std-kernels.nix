@@ -42,9 +42,9 @@ let
       moltenCoreNoStdPlan.roots == [ moltenCoreNoStdPlan.workspaceMembers."molten-core" ]
       && root.features == [ "executable-extents" ]
       && !(builtins.elem "basalt" dependencyNames)
-      && !(builtins.elem "kamacite_core" dependencyNames)
+      && builtins.elem "kamacite_core" dependencyNames
       && stdEnabledCrates == [ ]
-    ) "molten-core no_std plan must resolve --no-default-features --features executable-extents with no std feature in its linked closure";
+    ) "molten-core no_std plan must resolve --no-default-features --features executable-extents with kamacite_core linked no_std and no std feature in its linked closure";
   moltenCoreNoStdWs = mkUnit2nixWorkspace {
     enableKache = false;
     resolvedJson = moltenCoreNoStdPlanPath;
@@ -77,7 +77,8 @@ let
     # r[impl molten.authority.no_std_capability_authority_kernel]
     "molten-capability-authority-core" = {
       # molten-core (no default features) supplies the nominal reference domains;
-      # molten-preserves-core supplies canonical packed values and BLAKE3 identity.
+      # molten-preserves-core supplies canonical packed values and BLAKE3 identity;
+      # kamacite-core (no default features) supplies canonical fleet domain types.
       linkedAllowlist = [
         "arrayref"
         "arrayvec"
@@ -89,13 +90,18 @@ let
         "constant_time_eq"
         "content-identity-core"
         "cpufeatures"
+        "itoa"
+        "kamacite-core"
+        "memchr"
         "molten-core"
         "molten-preserves-core"
         "schema-identity-core"
         "schema-migration-core"
         "serde"
         "serde_core"
+        "serde_json"
         "transactional-reconciliation-core"
+        "zmij"
       ];
       compileProbeModule = "src/actions/usage.rs";
       sourceProbeModule = "src/denial.rs";
@@ -109,13 +115,31 @@ let
         "arrayref"
         "arrayvec"
         "blake3"
+        "block-buffer"
         "cfg-if"
         "constant_time_eq"
         "cpufeatures"
+        "crypto-common"
+        "curve25519-dalek"
+        "digest"
+        "ed25519"
+        "ed25519-dalek"
+        "generic-array"
+        "itoa"
+        "kamacite-core"
+        "memchr"
         "molten-evidence-proof-core"
         "molten-preserves-core"
         "molten-protocol-session-core"
         "molten-retention-core"
+        "serde"
+        "serde_core"
+        "serde_json"
+        "sha2"
+        "signature"
+        "subtle"
+        "typenum"
+        "zmij"
       ];
       compileProbeModule = "src/failure.rs";
       sourceProbeModule = "src/peering/mod.rs";
@@ -158,16 +182,36 @@ let
       sourceProbeModule = "src/dataspace/turns.rs";
     };
     # r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
-    # molten-preserves-core supplies the canonical packed values and BLAKE3 identity.
+    # molten-preserves-core supplies the canonical packed values and BLAKE3 identity;
+    # ed25519-dalek supplies no_std receipt signature verification; kamacite-core (no default
+    # features) supplies canonical fleet domain types.
     "molten-evidence-proof-core" = {
       linkedAllowlist = [
         "arrayref"
         "arrayvec"
         "blake3"
+        "block-buffer"
         "cfg-if"
         "constant_time_eq"
         "cpufeatures"
+        "crypto-common"
+        "curve25519-dalek"
+        "digest"
+        "ed25519"
+        "ed25519-dalek"
+        "generic-array"
+        "itoa"
+        "kamacite-core"
+        "memchr"
         "molten-preserves-core"
+        "serde"
+        "serde_core"
+        "serde_json"
+        "sha2"
+        "signature"
+        "subtle"
+        "typenum"
+        "zmij"
       ];
       compileProbeModule = "src/chain/admission/rules.rs";
       sourceProbeModule = "src/refs.rs";
@@ -221,7 +265,8 @@ let
       sourceProbeModule = "src/rules.rs";
     };
     "molten-raft-core" = {
-      # molten-core (no default features) supplies the pure recovery reconciliation core.
+      # molten-core (no default features) supplies the pure recovery reconciliation core
+      # (including no_std kamacite-core fleet domain types).
       linkedAllowlist = [
         "arrayref"
         "arrayvec"
@@ -233,12 +278,17 @@ let
         "constant_time_eq"
         "content-identity-core"
         "cpufeatures"
+        "itoa"
+        "kamacite-core"
+        "memchr"
         "molten-core"
         "schema-identity-core"
         "schema-migration-core"
         "serde"
         "serde_core"
+        "serde_json"
         "transactional-reconciliation-core"
+        "zmij"
       ];
       compileProbeModule = "src/transition.rs";
       sourceProbeModule = "src/transition/wire.rs";

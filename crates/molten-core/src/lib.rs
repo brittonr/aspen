@@ -15,9 +15,10 @@
 //! Wasmtime, Steel, Nickel runtime, Iroh, or CLI dependencies. It owns small
 //! in-memory decision cores that adapter shells can call before side effects.
 //!
-//! Without the default `std` feature the crate is `#![no_std]` and uses only `core` and `alloc`.
-//! The `std` feature adds `live_binding` and `world_merge` (which depend on `kamacite-core`) and
-//! `world_branch_authority` (which depends on `basalt`); those upstream crates still require `std`.
+//! Without the default `std` feature the crate is `#![no_std]` and uses only `core`, `alloc`,
+//! and `#![no_std]` dependencies including `kamacite-core` (`fleet_domain_types`). The `std`
+//! feature enables `kamacite-core/std` for `live_binding` and `world_merge`, and adds
+//! `world_branch_authority` (which depends on `basalt`, still requiring `std`).
 
 extern crate alloc;
 
@@ -65,6 +66,7 @@ pub mod fabric_simulation;
 pub mod fabric_time;
 pub mod fabric_transport;
 pub mod federation;
+pub mod fleet_domain_types;
 #[cfg(feature = "std")]
 pub mod live_binding;
 pub mod marble_store;

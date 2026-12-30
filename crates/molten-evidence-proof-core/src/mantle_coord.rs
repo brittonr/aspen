@@ -17,6 +17,7 @@ mod policy;
 mod tests;
 
 pub use self::bundle::FlakeReplayRecord;
+pub use self::bundle::KamaciteFlakeReplayRecord;
 pub use self::catalog::FlakeReplayIndex;
 pub use self::checks::validate_blake3_hex;
 pub use self::checks::validate_iroh_blob_ticket;
@@ -30,21 +31,28 @@ pub use self::envelope::decode_flake_replay_record_envelope;
 pub use self::envelope::decode_gc_lease_envelope;
 pub use self::envelope::decode_gc_plan_envelope;
 pub use self::envelope::decode_gc_receipt_envelope;
+pub use self::envelope::decode_kamacite_flake_replay_record_envelope;
 pub use self::envelope::encode_flake_replay_index_envelope;
 pub use self::envelope::encode_flake_replay_record_envelope;
 pub use self::envelope::encode_gc_lease_envelope;
 pub use self::envelope::encode_gc_plan_envelope;
+pub use self::envelope::encode_kamacite_flake_replay_record_envelope;
 pub use self::envelope::evaluate_gc_plan_envelope_safety;
 pub use self::faults::MantleCoordError;
 pub use self::guard::evaluate_gc_plan_safety;
 pub use self::policy::GcSafetyDecision;
 pub use self::policy::MantleGcLease;
+pub use self::policy::MantleGcLeaseExt;
 pub use self::policy::MantleGcPlan;
+pub use self::policy::gc_lease_is_active;
+pub use self::policy::gc_lease_is_expired;
+pub use self::policy::validate_gc_lease;
 
-pub const MANTLE_GC_LEASE_SCHEMA: &str = "aspen.mantle.gc-lease.v1";
+pub const KAMACITE_FLEET_DOMAIN_SCHEMA_BLAKE3: &str = kamacite_core::fleet_domain_types::SCHEMA_BLAKE3;
+pub const MANTLE_GC_LEASE_SCHEMA: &str = kamacite_core::fleet_domain_types::MantleGcLease::SCHEMA_VERSION;
 pub const MANTLE_GC_PLAN_SCHEMA: &str = "aspen.mantle.gc-plan.v1";
 pub const MANTLE_GC_DECISION_SCHEMA: &str = "aspen.mantle.gc-decision.v1";
-pub const FLAKE_REPLAY_V1_SCHEMA: &str = "aspen.mantle.flake-replay-index-entry.v1";
+pub const FLAKE_REPLAY_V1_SCHEMA: &str = kamacite_core::fleet_domain_types::FlakeReplayRecord::SCHEMA_VERSION;
 pub const DEBUG_SNAPSHOT_V1_SCHEMA: &str = "mantle.debug-snapshot.v1";
 pub const FLAKE_REPLAY_INDEX_SCHEMA: &str = "aspen.mantle.flake-replay-index.v1";
 

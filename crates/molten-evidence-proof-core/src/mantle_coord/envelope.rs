@@ -87,6 +87,16 @@ pub fn encode_flake_replay_record_envelope(record: &FlakeReplayRecord) -> Result
     )?)
 }
 
+/// Encodes a validated canonical Kamacite [`KamaciteFlakeReplayRecord`] into a canonical
+/// `vein_envelope`, guaranteeing bit-identical wire bytes with
+/// [`encode_flake_replay_record_envelope`].
+pub fn encode_kamacite_flake_replay_record_envelope(
+    record: &KamaciteFlakeReplayRecord,
+) -> Result<VeinEnvelope, MantleCoordError> {
+    let projected = FlakeReplayRecord::from(record);
+    encode_flake_replay_record_envelope(&projected)
+}
+
 /// Strictly decodes and validates a [`FlakeReplayRecord`] from a canonical `vein_envelope`.
 pub fn decode_flake_replay_record_envelope(
     bytes: &[u8],
@@ -114,6 +124,16 @@ pub fn decode_flake_replay_record_envelope(
         });
     }
     Ok((record, envelope))
+}
+
+/// Strictly decodes and validates a canonical Kamacite [`KamaciteFlakeReplayRecord`] from a
+/// canonical `vein_envelope`.
+pub fn decode_kamacite_flake_replay_record_envelope(
+    bytes: &[u8],
+) -> Result<(KamaciteFlakeReplayRecord, VeinEnvelope), MantleCoordError> {
+    let (record, envelope) = decode_flake_replay_record_envelope(bytes)?;
+    let kamacite = record.to_kamacite()?;
+    Ok((kamacite, envelope))
 }
 
 /// Encodes a [`FlakeReplayIndex`] into a canonical `vein_envelope`.

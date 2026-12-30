@@ -1,62 +1,79 @@
 //! Fleet GC pin lease, eviction plan, and fail-closed safety decision types.
+// r[impl molten.kamacite.vein_generated_nostd_domain_types]
+
+pub use kamacite_core::fleet_domain_types::MantleGcLease;
 
 use super::checks::*;
 use super::*;
 
-/// Aspen-owned active fleet build lease pinning Mantle store paths against garbage collection
-/// (`aspen.mantle.gc-lease.v1`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MantleGcLease {
-    pub schema: alloc::string::String,
-    pub lease_id: alloc::string::String,
-    pub host: alloc::string::String,
-    pub pinned_store_paths: alloc::vec::Vec<alloc::string::String>,
-    pub created_at_ms: u64,
-    pub expires_at_ms: u64,
-}
-
-impl MantleGcLease {
+/// Behavioral validation and expiry extension methods for the canonical Kamacite
+/// [`MantleGcLease`] domain type (`aspen.mantle.gc-lease.v1`).
+pub trait MantleGcLeaseExt {
     /// Validates all structural invariants of a fleet GC pin lease.
-    pub fn validate(&self) -> Result<(), MantleCoordError> {
-        if self.schema != MANTLE_GC_LEASE_SCHEMA {
-            return Err(MantleCoordError::InvalidSchema {
-                expected: MANTLE_GC_LEASE_SCHEMA,
-                actual: self.schema.clone(),
-            });
-        }
-        validate_safe_stem(&self.lease_id, "lease_id")?;
-        validate_safe_stem(&self.host, "host")?;
-        if self.pinned_store_paths.is_empty() {
-            return Err(MantleCoordError::InvalidLease(alloc::string::String::from(
-                "pinned_store_paths must not be empty",
-            )));
-        }
-        for path in &self.pinned_store_paths {
-            validate_store_path(path, "pinned_store_paths")?;
-        }
-        if self.expires_at_ms <= self.created_at_ms {
-            return Err(MantleCoordError::InvalidLease(alloc::format!(
-                "expires_at_ms ({}) must be > created_at_ms ({})",
-                self.expires_at_ms,
-                self.created_at_ms
-            )));
-        }
-        Ok(())
-    }
+    fn validate(&self) -> Result<(), MantleCoordError>;
 
     /// Returns `true` once `now_ms >= expires_at_ms`.
     ///
     /// Note: when `now_ms < created_at_ms` (e.g. under cross-host clock skew), this returns
     /// `false` so the lease stays fail-closed active until `expires_at_ms` is reached.
-    pub fn is_expired(&self, now_ms: u64) -> bool {
-        now_ms >= self.expires_at_ms
-    }
+    fn is_expired(&self, now_ms: u64) -> bool;
 
     /// Returns `true` when the lease is still active at `now_ms` (including fail-closed active
     /// when `now_ms < created_at_ms` under cross-host clock skew).
-    pub fn is_active(&self, now_ms: u64) -> bool {
-        !self.is_expired(now_ms)
+    fn is_active(&self, now_ms: u64) -> bool;
+}
+
+/// Validates all structural invariants of a canonical Kamacite [`MantleGcLease`].
+pub fn validate_gc_lease(lease: &MantleGcLease) -> Result<(), MantleCoordError> {
+    if lease.schema != MANTLE_GC_LEASE_SCHEMA {
+        return Err(MantleCoordError::InvalidSchema {
+            expected: MANTLE_GC_LEASE_SCHEMA,
+            actual: lease.schema.clone(),
+        });
+    }
+    validate_safe_stem(&lease.lease_id, "lease_id")?;
+    validate_safe_stem(&lease.host, "host")?;
+    if lease.pinned_store_paths.is_empty() {
+        return Err(MantleCoordError::InvalidLease(alloc::string::String::from(
+            "pinned_store_paths must not be empty",
+        )));
+    }
+    for path in &lease.pinned_store_paths {
+        validate_store_path(path, "pinned_store_paths")?;
+    }
+    if lease.expires_at_ms <= lease.created_at_ms {
+        return Err(MantleCoordError::InvalidLease(alloc::format!(
+            "expires_at_ms ({}) must be > created_at_ms ({})",
+            lease.expires_at_ms,
+            lease.created_at_ms
+        )));
+    }
+    Ok(())
+}
+
+/// Returns `true` once `now_ms >= lease.expires_at_ms`.
+#[must_use]
+pub const fn gc_lease_is_expired(lease: &MantleGcLease, now_ms: u64) -> bool {
+    now_ms >= lease.expires_at_ms
+}
+
+/// Returns `true` while `lease` remains active at `now_ms` (fail-closed under clock skew).
+#[must_use]
+pub const fn gc_lease_is_active(lease: &MantleGcLease, now_ms: u64) -> bool {
+    !gc_lease_is_expired(lease, now_ms)
+}
+
+impl MantleGcLeaseExt for MantleGcLease {
+    fn validate(&self) -> Result<(), MantleCoordError> {
+        validate_gc_lease(self)
+    }
+
+    fn is_expired(&self, now_ms: u64) -> bool {
+        gc_lease_is_expired(self, now_ms)
+    }
+
+    fn is_active(&self, now_ms: u64) -> bool {
+        gc_lease_is_active(self, now_ms)
     }
 }
 

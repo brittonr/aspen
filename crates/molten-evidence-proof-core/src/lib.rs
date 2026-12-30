@@ -43,6 +43,7 @@ pub mod attestation;
 pub mod conformance;
 pub mod denial;
 pub mod drift;
+pub mod fleet_domain_types;
 pub mod hardening;
 #[path = "chain/mod.rs"]
 pub mod lineage;
