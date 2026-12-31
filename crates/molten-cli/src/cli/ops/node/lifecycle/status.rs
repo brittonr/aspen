@@ -1,28 +1,32 @@
 use super::*;
 
-async fn run_live_iroh_loop(
-    input: &molten::daemon_core::ControlLiveServeInput<'_>,
-    hosted: &mut hosting::Session,
-    live_ticket_out: Option<&std::path::Path>,
+struct LiveIrohLoopCtx<'a> {
+    input: &'a molten::daemon_core::ControlLiveServeInput<'a>,
+    live_ticket_out: Option<&'a std::path::Path>,
     service_host_control_stdio: bool,
     continuous: bool,
-    stop_marker_path: Option<&molten::node_state::RelativePath>,
-    root: &molten_node_host::node_state::DirectoryRoot,
-    shutdown_signal: &molten_node_host::serve_loop::ShutdownSignal,
-) -> molten::failures::Result<Option<molten::daemon_core::ControlLiveServeRun>> {
+    stop_marker_path: Option<&'a molten::node_state::RelativePath>,
+    root: &'a molten_node_host::node_state::DirectoryRoot,
+    shutdown_signal: &'a molten_node_host::serve_loop::ShutdownSignal,
+}
+
+async fn run_live_iroh_loop(
+    ctx: &LiveIrohLoopCtx<'_>,
+    hosted: &mut hosting::Session,
+) -> molten::failures::Result<Option<molten::daemon_core::ControlLiveServe>> {
     let mut last_served = None;
     let mut published_ready = false;
     loop {
-        if continuous
-            && (shutdown_signal.is_triggered()
-                || stop_marker_path.as_ref().is_some_and(|m| root.try_exists(m).unwrap_or(false)))
+        if ctx.continuous
+            && (ctx.shutdown_signal.is_triggered()
+                || ctx.stop_marker_path.is_some_and(|m| ctx.root.try_exists(m).unwrap_or(false)))
         {
             break;
         }
-        let bound = molten::daemon_core::bind_control_live_listener(input).await?;
+        let bound = molten::daemon_core::bind_control_live_listener(ctx.input).await?;
         // The ticket is published once the endpoint is bound, so a peer can
         // send while the listener waits. The rename makes it appear whole.
-        if let Some(path) = live_ticket_out {
+        if let Some(path) = ctx.live_ticket_out {
             super::super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
         }
         if !published_ready {
@@ -30,17 +34,45 @@ async fn run_live_iroh_loop(
             hosted.publish_ready()?;
             published_ready = true;
         }
-        if service_host_control_stdio {
+        if ctx.service_host_control_stdio {
             return stdio::serve(hosted, bound).await;
         }
         let run = bound.serve().await?;
         let stopped = run.service.has_stopped;
         last_served = Some(run);
-        if !continuous || stopped || shutdown_signal.is_triggered() {
+        if !ctx.continuous || stopped || ctx.shutdown_signal.is_triggered() {
             break;
         }
     }
     Ok(last_served)
+}
+
+fn emit_live_serve_receipts(
+    served: &molten::daemon_core::ControlLiveServe,
+    service_receipt_out: Option<&std::path::Path>,
+    receipt_out: Option<&std::path::PathBuf>,
+) -> molten::failures::Result<()> {
+    if let Some(path) = service_receipt_out {
+        crate::app::shared::io::write_file(path, &molten::codec::to_text(&served.service.service_receipt_value)?)?;
+    }
+    crate::app::shared::io::emit_named_receipt(
+        receipt_out,
+        "node control live listener receipt",
+        &served.listener_receipt_value,
+    )?;
+    println!(
+        "node serve live-iroh listener={} service={} endpoint={} events={} transports={} processed={} stopped={}",
+        served.listener_receipt_ref,
+        served.service.service_receipt_ref,
+        served.bound_endpoint_id,
+        served.observed_events,
+        served.transport_receipt_refs.len(),
+        served.service.processed_request_refs.len(),
+        if served.service.has_stopped { "yes" } else { "no" }
+    );
+    debug_assert!(!served.listener_receipt_ref.is_empty());
+    debug_assert!(!served.bound_endpoint_id.is_empty());
+    Ok(())
 }
 
 pub(super) fn serve_live(
@@ -88,43 +120,23 @@ pub(super) fn serve_live(
         None
     };
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(&state_root)?;
-    let served = runtime.block_on(run_live_iroh_loop(
-        &input,
-        &mut hosted,
-        live_ticket_out.as_deref(),
+    let loop_ctx = LiveIrohLoopCtx {
+        input: &input,
+        live_ticket_out: live_ticket_out.as_deref(),
         service_host_control_stdio,
         continuous,
-        stop_marker_path.as_ref(),
-        &root,
-        &shutdown_signal,
-    ));
+        stop_marker_path: stop_marker_path.as_ref(),
+        root: &root,
+        shutdown_signal: &shutdown_signal,
+    };
+    let served = runtime.block_on(run_live_iroh_loop(&loop_ctx, &mut hosted));
     drop(_signal_watcher);
     drop(hosted);
     let Some(served) = served? else {
         // EOF closes this explicitly owned session, not a successful listener receipt.
         return Ok(());
     };
-    if let Some(path) = service_receipt_out.as_ref() {
-        crate::app::shared::io::write_file(path, &molten::codec::to_text(&served.service.service_receipt_value)?)?;
-    }
-    crate::app::shared::io::emit_named_receipt(
-        receipt_out.as_ref(),
-        "node control live listener receipt",
-        &served.listener_receipt_value,
-    )?;
-    println!(
-        "node serve live-iroh listener={} service={} endpoint={} events={} transports={} processed={} stopped={}",
-        served.listener_receipt_ref,
-        served.service.service_receipt_ref,
-        served.bound_endpoint_id,
-        served.observed_events,
-        served.transport_receipt_refs.len(),
-        served.service.processed_request_refs.len(),
-        if served.service.has_stopped { "yes" } else { "no" }
-    );
-    debug_assert!(!served.listener_receipt_ref.is_empty());
-    debug_assert!(!served.bound_endpoint_id.is_empty());
-    Ok(())
+    emit_live_serve_receipts(&served, service_receipt_out.as_deref(), receipt_out.as_ref())
 }
 
 pub(crate) fn status(input: super::super::command::base::Status) -> molten::failures::Result<()> {
