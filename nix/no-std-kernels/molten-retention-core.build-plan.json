@@ -8,8 +8,8 @@
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-retention-core": "path+file:///workspace/crates/molten-retention-core#0.1.0"
   },
-  "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
-  "inputsHash": "39359efb35f3d4e1babf2dc68fc28e9b2df8d8cea43b5ec3d74cdf48561ce75e",
+  "cargoLockHash": "c1fa0ed76bf54545bdcf5bcdeb08d1a7819b06f4ee975167e831341e1c555d96",
+  "inputsHash": "5974e294d1f1c3818d6c27af5b3b0d1cd854ed3416ae37241013dde6ff04332e",
   "crates": {
     "path+file:///workspace/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",

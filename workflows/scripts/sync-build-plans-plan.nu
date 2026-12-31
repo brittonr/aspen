@@ -40,6 +40,11 @@ def stage_plan [spec: record, meta: record] {
         error make { msg: $"fail-closed: unit2nix failed for ($spec.plan_path) \(exit=($res.exit_code)\): ($res.stderr | str trim)" }
     }
 
+    # Normalize host checkout path to canonical `/workspace` so committed build plans never leak host paths.
+    let raw_plan = (open --raw $stage_plan_path)
+    let normalized_plan = ($raw_plan | str replace --all $meta.repo_root "/workspace")
+    $normalized_plan | save --force $stage_plan_path
+
     mut stage_b3_path = ""
     if not ($spec.inputs_b3_path | is-empty) {
         $stage_b3_path = ($meta.run_dir | path join "stage" $spec.inputs_b3_path)
@@ -112,6 +117,15 @@ def main [plan_id: string] {
             let version = ($plan.version? | default (-1))
             if $version != 1 {
                 $errors = ($errors | append $"($spec.plan_path): expected schema version 1, got ($version)")
+            }
+
+            let raw_text = (open --raw $target.plan_file)
+            let ws_root = ($plan.workspaceRoot? | default "")
+            if $ws_root != "/workspace" {
+                $errors = ($errors | append $"($spec.plan_path): expected canonical workspaceRoot='/workspace', got '($ws_root)'")
+            }
+            if ($raw_text | str contains "/home/") or ($raw_text | str contains "/Users/") {
+                $errors = ($errors | append $"($spec.plan_path): host-specific home path leak detected")
             }
 
             let inputs_hash = ($plan.inputsHash? | default "")

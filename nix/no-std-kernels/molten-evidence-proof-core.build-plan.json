@@ -8,8 +8,8 @@
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
-  "inputsHash": "bdd691e8a3dc4f29232d54777f36bc2378f20dd75be2f30beec185ab00122dc4",
+  "cargoLockHash": "c1fa0ed76bf54545bdcf5bcdeb08d1a7819b06f4ee975167e831341e1c555d96",
+  "inputsHash": "d6c8be58b0a6f5c03e0ff053ecbdaafd46db09f18c210419cff572aed4b16cb7",
   "crates": {
     "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0": {
       "crateName": "kamacite-core",

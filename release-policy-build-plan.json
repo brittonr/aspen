@@ -2,15 +2,14 @@
   "version": 1,
   "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///workspace/crates/molten-release-policy#0.1.0",
     "path+file:///workspace/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
-  "inputsHash": "103c029d2e3c35ff7abe4e82cefdad7d3d03261c6455c58e79bffcef6af20381",
+  "cargoLockHash": "c1fa0ed76bf54545bdcf5bcdeb08d1a7819b06f4ee975167e831341e1c555d96",
+  "inputsHash": "40dba6d50a2c6c4f351f6dc907ea020f6b97c26d70ec7ebfb6d3706cb44147ba",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -848,6 +847,7 @@
       },
       "features": [
         "default",
+        "nightly-lints",
         "std"
       ],
       "dependencies": [

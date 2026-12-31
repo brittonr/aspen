@@ -222,9 +222,19 @@ def "main plan-lock-sync" [] {
         | where {|p| $p | path exists }
     )
     let stale = ($plans | each {|p|
-        let got = (open $p | get -o cargoLockHash | default "")
-        if $got != $expected {
-            { plan: ($p | path relative-to $root), expected: $expected, got: $got }
+        let raw = (open --raw $p)
+        let doc = ($raw | from json)
+        let got = ($doc | get -o cargoLockHash | default "")
+        let ws_root = ($doc | get -o workspaceRoot | default "")
+        let has_host_leak = ($raw | str contains "/home/") or ($raw | str contains "/Users/")
+        if ($got != $expected) or ($ws_root != "/workspace") or $has_host_leak {
+            {
+                plan: ($p | path relative-to $root)
+                expected: $expected
+                got: $got
+                workspace_root: $ws_root
+                host_path_leak: $has_host_leak
+            }
         } else {
             null
         }

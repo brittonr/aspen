@@ -162,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "a9f48b5c4feb58b8c0bf9772db5f089665cc080f52e3a03ca8855d1d1aab1b3e",
-  "inputsHash": "8ea14bbc44370c5b4088d62bb852735644114ea9b3de681df5e47a6563c4799c",
+  "cargoLockHash": "c1fa0ed76bf54545bdcf5bcdeb08d1a7819b06f4ee975167e831341e1c555d96",
+  "inputsHash": "d7ab5a682d9b210dd7c2f5a0f059256be30ae803ca339fef235cca3904c3f345",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -3701,6 +3701,7 @@
       "features": [
         "default",
         "executable-extents",
+        "nightly-lints",
         "std"
       ],
       "dependencies": [
@@ -4958,6 +4959,10 @@
         {
           "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
           "externCrateName": "molten_vault_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.4",
+          "externCrateName": "rustix"
         }
       ],
       "buildDependencies": [],
@@ -5528,7 +5533,10 @@
         "type": "local",
         "path": "crates/molten-raft-runtime"
       },
-      "features": [],
+      "features": [
+        "default",
+        "iroh-relay"
+      ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
@@ -5537,6 +5545,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
           "externCrateName": "iroh"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
+          "externCrateName": "iroh_base"
         },
         {
           "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
