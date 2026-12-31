@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the canonical header writer appends to one profile-bounded byte vector"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the canonical header writer appends to one profile-bounded byte vector"
+    )
 )]
 
 use super::super::*;

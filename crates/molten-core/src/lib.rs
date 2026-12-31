@@ -6,8 +6,8 @@
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items that the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles and the
 // standalone Octet consumers that mount these modules keep compiling against `std`.
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
+#![cfg_attr(feature = "nightly-lints", feature(register_tool))]
+#![cfg_attr(feature = "nightly-lints", register_tool(tigerstyle))]
 
 //! Pure Molten boundary cores.
 //!

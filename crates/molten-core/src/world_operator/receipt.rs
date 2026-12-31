@@ -6,8 +6,6 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-const BLAKE3_REFERENCE_PREFIX: &str = "blake3:";
-const BLAKE3_HEX_DIGITS: usize = 64;
 const PLAN_AND_SHELL_BLOCKER_CAPACITY: usize = 2;
 
 // r[impl molten.world_operator.receipt]
@@ -97,9 +95,12 @@ fn validate_links(plan: &WorldWorkflowPlan, links: &[WorldReceiptLink]) -> Vec<W
     issues
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the bounded validator appends typed issues to one preallocated local sink"
+#[cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the bounded validator appends typed issues to one preallocated local sink"
+    )
 )]
 fn validate_link(
     link: &WorldReceiptLink,
@@ -168,9 +169,12 @@ fn blocker_position(plan: &WorldWorkflowPlan, blocker: &WorldWorkflowBlocker) ->
         .unwrap_or(plan.operations.len())
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the bounded validator appends typed issues to one preallocated local sink"
+#[cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the bounded validator appends typed issues to one preallocated local sink"
+    )
 )]
 fn validate_blocker_boundary(
     plan: &WorldWorkflowPlan,
@@ -222,11 +226,4 @@ fn classify_completion(
     } else {
         WorldWorkflowCompletionState::Partial
     }
-}
-
-fn is_content_ref(value: &str) -> bool {
-    let Some(digest) = value.strip_prefix(BLAKE3_REFERENCE_PREFIX) else {
-        return false;
-    };
-    digest.len() == BLAKE3_HEX_DIGITS && digest.bytes().all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
 }

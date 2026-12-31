@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the actor identity projection uses one private framing owner throughout"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the actor identity projection uses one private framing owner throughout"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

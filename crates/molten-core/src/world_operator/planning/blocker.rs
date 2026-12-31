@@ -122,9 +122,12 @@ fn required_observations(
     required
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "this internal helper must append to the caller-owned bounded observation vector"
+#[cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "this internal helper must append to the caller-owned bounded observation vector"
+    )
 )]
 fn append_operation_observations(operation: &WorldOperationRequest, required: &mut Vec<ObservationRequirement>) {
     match operation.kind {
@@ -165,9 +168,12 @@ fn append_operation_observations(operation: &WorldOperationRequest, required: &m
     }
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "this internal helper must append to the caller-owned bounded observation vector"
+#[cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "this internal helper must append to the caller-owned bounded observation vector"
+    )
 )]
 fn append_profile_observation(
     operation: &WorldOperationRequest,

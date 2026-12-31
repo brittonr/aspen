@@ -3,13 +3,19 @@
 //! Generic DAG synchronization, content replication, and Artifact Binding keep
 //! their mechanism ownership. This module adds only Molten world meaning.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "world distribution composes closed generic core DTOs through explicit pure adapters"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "world distribution composes closed generic core DTOs through explicit pure adapters"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world distribution protocol names remain explicit at repository boundaries"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world distribution protocol names remain explicit at repository boundaries"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

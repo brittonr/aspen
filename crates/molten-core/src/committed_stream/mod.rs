@@ -7,9 +7,12 @@
 //! Possessing an event, a cursor, or the stream authorizes nothing. Reading the
 //! content an event references requires the existing current capability checks.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public stream-prefixed types remain unambiguous when consumers import them outside this module"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "public stream-prefixed types remain unambiguous when consumers import them outside this module"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

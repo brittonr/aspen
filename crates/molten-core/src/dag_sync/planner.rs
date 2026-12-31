@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the pure planner uses ordered maps and sets repeatedly to preserve canonical plans"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the pure planner uses ordered maps and sets repeatedly to preserve canonical plans"
+    )
 )]
 
 use alloc::collections::BTreeMap;

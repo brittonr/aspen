@@ -1,8 +1,11 @@
 //! Domain-neutral deterministic DAG synchronization planning.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public DAG-prefixed protocol types remain unambiguous when consumers import them outside this module"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "public DAG-prefixed protocol types remain unambiguous when consumers import them outside this module"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

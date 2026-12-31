@@ -37,10 +37,16 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_file() -> CliResult<()>
         "revision",
         "topology_generation",
         "observed_at_ms",
+        "free_cpu_cores",
+        "free_memory_mib",
+        "total_memory_mib",
+        "free_storage_mib",
+        "cgroup_v2_delegated",
         "accelerators",
         "warm_model_digests",
         "kv_cache_prefixes",
         "peer_links",
+        "views",
     ]
     .into_iter()
     .collect();
@@ -50,8 +56,14 @@ fn compute_serve_once_writes_valid_kiln_compatible_offer_file() -> CliResult<()>
     assert!(offer["revision"].as_u64().unwrap_or(0) >= 1);
     assert!(offer["topology_generation"].as_u64().unwrap_or(0) >= 1);
     assert!(offer["observed_at_ms"].as_u64().unwrap_or(0) > 0);
+    assert!(offer["free_cpu_cores"].is_u64());
+    assert!(offer["total_memory_mib"].as_u64().is_some_and(|m| m > 0));
+    assert!(offer["free_memory_mib"].as_u64().unwrap_or(u64::MAX) <= offer["total_memory_mib"].as_u64().unwrap_or(0));
+    assert!(offer["free_storage_mib"].is_u64());
+    assert!(offer["cgroup_v2_delegated"].is_boolean());
     assert!(offer["accelerators"].is_array());
     assert!(offer["peer_links"].is_array());
+    assert!(offer["views"].as_array().is_some_and(|views| !views.is_empty()));
     Ok(())
 }
 

@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the admission unit uses one explicit ordered-set type throughout validation"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the admission unit uses one explicit ordered-set type throughout validation"
+    )
 )]
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "private validation helpers append to one caller-owned bounded issue buffer"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "private validation helpers append to one caller-owned bounded issue buffer"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

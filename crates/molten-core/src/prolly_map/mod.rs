@@ -1,9 +1,12 @@
 //! Pure bounded Prolly semantic-state map.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "domain-qualified map and evidence types keep profile, node, oracle, and benchmark ownership explicit"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "domain-qualified map and evidence types keep profile, node, oracle, and benchmark ownership explicit"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

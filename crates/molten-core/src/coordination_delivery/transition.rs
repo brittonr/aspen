@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
+    )
 )]
 
 #[cfg(not(any(feature = "std", test)))]

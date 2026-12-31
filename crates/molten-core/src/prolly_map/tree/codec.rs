@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "codec writers require the growable bounded byte vector that they extend"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "codec writers require the growable bounded byte vector that they extend"
+    )
 )]
 
 use super::super::ProllyIssue;

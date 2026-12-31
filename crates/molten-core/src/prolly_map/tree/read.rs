@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "snapshot validators append bounded diagnostics to the caller-owned vector"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "snapshot validators append bounded diagnostics to the caller-owned vector"
+    )
 )]
 
 use alloc::collections::BTreeMap;

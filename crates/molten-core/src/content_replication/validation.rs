@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "validation uses ordered sets to bound and stabilize diagnostics"
+#![cfg_attr(
+    feature = "nightly-lints",
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "validation uses ordered sets to bound and stabilize diagnostics"
+    )
 )]
 
 use alloc::collections::BTreeMap;
