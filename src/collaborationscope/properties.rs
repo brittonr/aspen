@@ -3,6 +3,8 @@
 //! replays keep their original result, allowed authority is never misreported as an authority
 //! denial, collections stay bounded, and every resource keeps exactly one current owner scope.
 
+#![cfg(test)]
+
 use super::*;
 
 const SUBJECTS: usize = 6;

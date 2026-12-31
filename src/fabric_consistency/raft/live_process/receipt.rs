@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use preserves::ValueImpl as _;
 
 use super::*;

@@ -1,3 +1,5 @@
+// pqc-interop-quarantine: world-witness pilot CLI exercising legacy v1 Ed25519 signing keys
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config {

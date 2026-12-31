@@ -1,5 +1,7 @@
 //! Shared bounded fixtures for the conformance fault and safety tests.
 
+#![cfg(test)]
+
 pub(super) fn id(label: &str) -> String {
     crate::codec::canonical_hash(&crate::codec::string(label)).expect("canonical fixture identity")
 }

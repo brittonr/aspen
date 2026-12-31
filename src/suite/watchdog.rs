@@ -2,6 +2,8 @@
 //! supervision artifacts, plus cross-module malformed link rejection. Pure facade tests live in
 //! `molten-runtime-policy-shell`.
 
+#![cfg(test)]
+
 use crate::watchdog::*;
 
 type IoValue = preserves::IOValue;

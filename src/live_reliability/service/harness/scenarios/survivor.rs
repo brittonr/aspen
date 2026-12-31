@@ -6,6 +6,8 @@
 //! deadline uncertain while the host served one operation at a time, and the backlog stretched a
 //! short planned outage tenfold.
 
+#![cfg(test)]
+
 /// The followers' Raft tick: their elections take 10–20 s, so node A leads, and after their
 /// restart they rejoin its term from its heartbeats instead of electing.
 const FOLLOWER_TICK_MS: u64 = 500;

@@ -1,6 +1,8 @@
 //! The committed runtime-spine world the world producers capture, restore and
 //! replay, and its world-commit roots.
 
+// pqc-interop-quarantine: world qualification harness deriving legacy v1 Ed25519 fixture keys
+
 use crate::world_commit::WorldRevisionRecheckPort;
 use crate::world_commit::WorldRootObservationPort;
 

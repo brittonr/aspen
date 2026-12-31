@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 // These reference records are assembled field-by-field from raw-u64 fixture inputs,

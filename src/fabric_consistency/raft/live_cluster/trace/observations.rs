@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 pub(super) fn observed_ack(
     received: &crate::fabric_consistency::raft::iroh::ReceivedReplicaEvent,
     state: &crate::fabric_consistency::raft::ReplicaState,

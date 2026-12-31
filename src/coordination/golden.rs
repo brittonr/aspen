@@ -3,6 +3,8 @@
 //! is folded into one digest, so any change to an encoder, a check list, or a transition shows up
 //! here.
 
+#![cfg(test)]
+
 use super::tests::InstallClockForTest;
 use super::*;
 

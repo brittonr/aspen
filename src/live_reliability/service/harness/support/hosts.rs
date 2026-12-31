@@ -1,5 +1,7 @@
 //! A running three-host cohort: node roots, one host process per node, and the signing client.
 
+#![cfg(test)]
+
 /// Bound on any cluster-wide condition: an election, a commit, a restart's rejoin.
 pub(in super::super) const CONVERGENCE: std::time::Duration = std::time::Duration::from_secs(60);
 /// Bound on a host exiting once it has been told or forced to stop.

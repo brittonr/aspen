@@ -3,6 +3,8 @@
 //! loopback harness selection (operator decision D1), or the same descriptor disabled. Also the
 //! client operations the scripts submit, the fixed fast route, and the supervision policy.
 
+#![cfg(test)]
+
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Contract = molten_fastpath_core::acceleration::charter::ConflictClassifierContract;

@@ -2,6 +2,8 @@
 //! for a child's published state to satisfy a predicate. Every wait is bounded and fails closed
 //! with every child's log, and fails at once when a child records its own failure.
 
+#![cfg(test)]
+
 use super::*;
 
 /// Waits poll every `FILE_POLL_MILLISECONDS` for at most this many polls: enough for the few

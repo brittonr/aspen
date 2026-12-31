@@ -1,6 +1,8 @@
 //! Shared campaign test material: a three-guest config on per-host routed subnets, the readiness
 //! hook that answers with independently signed fixture probes, and an in-memory checker report.
 
+#![cfg(test)]
+
 pub(in super::super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }

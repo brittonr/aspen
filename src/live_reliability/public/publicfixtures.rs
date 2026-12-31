@@ -1,6 +1,8 @@
 //! Deliberately faulty TCP peers: observations are real public client results, never a consensus
 //! oracle.
 
+#![cfg(test)]
+
 #[derive(Debug, Clone, Copy)]
 enum Fault {
     Stale,

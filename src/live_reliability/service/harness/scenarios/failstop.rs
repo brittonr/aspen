@@ -1,5 +1,7 @@
 //! A `Failed` replica outcome latches fail-stop on the host that observed it; plain denials do not.
 
+#![cfg(test)]
+
 const QUARANTINED: &str = "replica quarantined";
 const FENCED: &str = "fenced to Raft term";
 /// Node A's durable log holds its startup, its election and a few writes, then a durable append

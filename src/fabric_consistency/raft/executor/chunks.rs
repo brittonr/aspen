@@ -1,6 +1,8 @@
 //! Effect-bounded commit through the live executor: a full message batch commits in chunks that
 //! each fit the fenced effect bound.
 
+#![cfg(test)]
+
 use super::*;
 
 /// The reliability service's admitted per-step effect bound (`reliability/service/recipe/node.rs`).

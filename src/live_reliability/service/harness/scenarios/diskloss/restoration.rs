@@ -4,6 +4,8 @@
 //! claim against its own log, makes its `detected` rebuild marker durable, and votes on nothing
 //! until it is admitted again.
 
+#![cfg(test)]
+
 /// Copy the directory tree `from` to `to`.
 fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
     let mut pending = vec![(from.to_path_buf(), to.to_path_buf())];

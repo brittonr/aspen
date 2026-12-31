@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 const ASSEMBLY_GENERATION: u64 = 1;

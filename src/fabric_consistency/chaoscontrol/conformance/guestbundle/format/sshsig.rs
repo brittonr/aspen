@@ -2,6 +2,9 @@
 //! ChaosControl's campaign tool writes with one disposable ed25519 key. Only ed25519 keys and the
 //! `sha512` message hash are admitted.
 
+// pqc-interop-quarantine: OpenSSH SSHSIG (ssh-keygen -Y sign) external Ed25519 detached signature
+// interop
+
 use sha2::Digest;
 
 const MAGIC: &[u8] = b"SSHSIG";

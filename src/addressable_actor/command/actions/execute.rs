@@ -72,24 +72,37 @@ fn native(
             serde_json::json!({"receipt_ref": reference, "receipt": crate::codec::to_text(&value)?, "semantic_outcome":"progress"}),
         );
     }
-    let selection = match kind {
-        "observe" => crate::node_service_hosting::native::actor::Input::Observe(&member),
-        "checkpoint" => crate::node_service_hosting::native::actor::Input::Checkpoint(&member),
-        "sleep" => crate::node_service_hosting::native::actor::Input::Sleep(&member),
-        "drain" => crate::node_service_hosting::native::actor::Input::Drain(&member),
-        "rewake" => crate::node_service_hosting::native::actor::Input::Rewake(&member),
+    enum NativeActorOp {
+        Observe,
+        Checkpoint,
+        Sleep,
+        Drain,
+        Rewake,
+    }
+    let op = match kind {
+        "observe" => NativeActorOp::Observe,
+        "checkpoint" => NativeActorOp::Checkpoint,
+        "sleep" => NativeActorOp::Sleep,
+        "drain" => NativeActorOp::Drain,
+        "rewake" => NativeActorOp::Rewake,
         "state" => return state(session, false),
         "checkpoint-value" => return state(session, true),
         _ => return Err(super::super::invalid("unsupported native actor operation")),
     };
+    let selection = match op {
+        NativeActorOp::Observe => crate::node_service_hosting::native::actor::Input::Observe(&member),
+        NativeActorOp::Checkpoint => crate::node_service_hosting::native::actor::Input::Checkpoint(&member),
+        NativeActorOp::Sleep => crate::node_service_hosting::native::actor::Input::Sleep(&member),
+        NativeActorOp::Drain => crate::node_service_hosting::native::actor::Input::Drain(&member),
+        NativeActorOp::Rewake => crate::node_service_hosting::native::actor::Input::Rewake(&member),
+    };
     session.signing.prepare(&session.owner.actor_preview(selection, session.tick)?)?;
-    let record = match kind {
-        "observe" => session.owner.actor_instance(&member, session.tick)?,
-        "checkpoint" => session.owner.actor_checkpoint(&member, session.tick)?,
-        "sleep" => session.owner.actor_sleep(&member, session.tick)?,
-        "drain" => session.owner.actor_drain(&member, session.tick)?,
-        "rewake" => session.owner.actor_rewake(&member, session.tick)?,
-        _ => unreachable!(),
+    let record = match op {
+        NativeActorOp::Observe => session.owner.actor_instance(&member, session.tick)?,
+        NativeActorOp::Checkpoint => session.owner.actor_checkpoint(&member, session.tick)?,
+        NativeActorOp::Sleep => session.owner.actor_sleep(&member, session.tick)?,
+        NativeActorOp::Drain => session.owner.actor_drain(&member, session.tick)?,
+        NativeActorOp::Rewake => session.owner.actor_rewake(&member, session.tick)?,
     };
     let canonical = crate::system_extension::canonical_instance_record(&record)?;
     session.retain(&canonical.value)?;

@@ -2,6 +2,8 @@
 //! and the node daemon's explicit fixture source binding. The recipe materializes every node's
 //! configuration and unsigned grant; the harness only varies documented per-node operator choices.
 
+#![cfg(test)]
+
 pub(in super::super) const NODES: [&str; 3] = ["node-a", "node-b", "node-c"];
 pub(in super::super) const RUN_ID: &str = "reliability-harness";
 pub(in super::super) const CLIENT_PROCESS: &str = "client";

@@ -1,4 +1,7 @@
 //! Actual OS processes, Iroh peers, Redb recovery and collaboration application.
+
+#![cfg(test)]
+
 use super::*;
 #[path = "process/child.rs"]
 mod child;

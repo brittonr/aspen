@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 #[path = "observations.rs"]
 mod observations;
 

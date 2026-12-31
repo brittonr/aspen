@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 const VOTERS: [&str; 3] = [

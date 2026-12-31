@@ -2,6 +2,8 @@
 //! policy and authority observation, destination grants, activation and
 //! receipts, with linear transfer, simulation and promotion failing closed.
 
+// pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 branch authority
+
 use ed25519_dalek::Signer;
 
 use crate::world_branch_authority::BranchActivationPort;

@@ -4,6 +4,8 @@
 //! peer recovery reports through the live transition, persists the pre-snapshot effects through the
 //! durable port, stops, and replays the store, so the committed tail survives the restart.
 
+#![cfg(test)]
+
 use super::*;
 
 const RECOVERY_TERM: u64 = 2;

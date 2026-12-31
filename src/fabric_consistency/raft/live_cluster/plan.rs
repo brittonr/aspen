@@ -1,4 +1,7 @@
 //! Pure live-cluster replica plan builders shared by fresh and recovered startup.
+
+#![cfg(test)]
+
 use super::*;
 
 pub(super) fn bind_state_profile(

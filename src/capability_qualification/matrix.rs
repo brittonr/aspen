@@ -3,6 +3,8 @@
 //! producer actually computes. The pure parser lives in
 //! `molten_service_hardening_shell::evidence_matrix`.
 
+#![cfg(test)]
+
 /// The checked-in row of one native producer scenario.
 pub(crate) fn scenario_entry(scenario: super::Scenario) -> molten_service_hardening_shell::evidence_matrix::Entry {
     molten_service_hardening_shell::evidence_matrix::entry(&format!("--scenario {} ", scenario.id()))

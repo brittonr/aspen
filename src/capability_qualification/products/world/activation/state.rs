@@ -1,6 +1,8 @@
 //! The durable branch-authority state of one qualification node: its policy
 //! document, revocation ledger, signed branch token and activation records.
 
+// pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 branch tokens
+
 use ed25519_dalek::Signer;
 use ed25519_dalek::Verifier;
 

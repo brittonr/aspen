@@ -1,5 +1,7 @@
 //! Current replay admission and the signed execution token it admits.
 
+// pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 execution tokens
+
 use ed25519_dalek::Signer;
 use ed25519_dalek::Verifier;
 

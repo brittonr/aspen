@@ -2,6 +2,8 @@
 //! declaration (each member's probe key and the controller's client key) and the admitted
 //! selection each generated run retains, as `molten reliability campaign` writes it.
 
+#![cfg(test)]
+
 type Site = super::super::content::contentfixtures::Site;
 
 /// The fixture cohort's run id every member grant admits.

@@ -1,5 +1,8 @@
 //! Operator Ed25519 key generation, parsing, canonical signing messages, and pinned allowlists.
 
+// pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 operator key parsing and
+// allowlist interop
+
 pub(super) struct PinnedEd25519Allowlist {
     keys: std::collections::BTreeMap<String, ed25519_dalek::VerifyingKey>,
 }

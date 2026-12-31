@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use basalt::ucan::TokenSigner;
 
 use super::*;

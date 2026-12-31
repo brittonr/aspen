@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 fn artifact(label: &str) -> molten_core::nominal::ArtifactRef {

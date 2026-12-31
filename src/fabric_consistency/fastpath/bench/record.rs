@@ -5,6 +5,8 @@
 //! descriptor the fast arms ran, written as a run directory, and verified offline; as a production
 //! verdict input it denies.
 
+#![cfg(test)]
+
 type Ledger = molten_fastpath_core::acceleration::ledger::BenchmarkDecision;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;

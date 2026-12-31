@@ -1,5 +1,8 @@
 //! Legacy JSON `$PREV_GEN` rollback admission and trust document parsing.
 
+// pqc-interop-quarantine: molten-node-source-trust-v2-mantle legacy JSON $PREV_GEN rollback Ed25519
+// interop
+
 use super::super::types::MantleFs;
 
 fn looks_like_json_object(bytes: &[u8]) -> bool {

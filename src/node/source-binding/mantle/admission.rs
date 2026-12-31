@@ -1,5 +1,9 @@
 //! Mantle trust sealing, canonical Preserves v2 `noble-admit-core` admission pinned to
 //! `&PinnedTrustRootSet`, generation-keyed rollback fallback, and accepted evidence receipts.
+
+// pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 operator signing and admission
+// interop
+
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 

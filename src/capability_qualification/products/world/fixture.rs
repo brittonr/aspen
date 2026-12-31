@@ -1,6 +1,8 @@
 //! The node state roots the world producers capture, restore and replay in,
 //! and the runtime-spine snapshot admission they publish.
 
+// pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 snapshot signers
+
 const RUNTIME_STORE: &str = "ledger/world-snapshot/runtime.redb";
 const ADMISSION_EXPIRY: u64 = u64::MAX;
 

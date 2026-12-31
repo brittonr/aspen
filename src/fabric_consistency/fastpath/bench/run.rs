@@ -3,6 +3,8 @@
 //! schedule, then read every replica process's CPU and peak memory before stopping it. Every put
 //! must commit and every replica must converge; an arm over its duration bound fails.
 
+#![cfg(test)]
+
 use super::*;
 
 type Put = super::super::script::Put;

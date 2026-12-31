@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 use crate::content_store_adapter::ClientConfig;
 use crate::content_store_adapter::LocalTier;

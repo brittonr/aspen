@@ -3,6 +3,8 @@
 //! crashed it still commits with A, B and C; with C crashed too it stops committing. Every process
 //! then crashes, restarts from its own durable store, rejoins, and commits again.
 
+#![cfg(test)]
+
 use super::*;
 
 mod ledger;

@@ -1,5 +1,7 @@
 //! Supplied offline committed-apply fixtures, not guest execution evidence.
 
+#![cfg(test)]
+
 pub(super) fn id(label: &str) -> String {
     crate::codec::canonical_hash(&crate::codec::string(label)).expect("canonical fixture identity")
 }

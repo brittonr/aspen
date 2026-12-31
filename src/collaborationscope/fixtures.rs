@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 pub(crate) const POLICY: &str = r#"{"backends":{},"contracts":{"collaboration-scope":{"abilities":["resource/read","resource/use","resource/share","resource/bind","resource/move","scope/create","scope/membership"],"description":"Bounded collaboration fixture","id":"collaboration-scope","resource_prefixes":["molten://collaboration/"]}},"schema_version":"ucan-nickel-contracts.policy.v1"}"#;

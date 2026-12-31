@@ -2,6 +2,8 @@
 //! their answers, and settle the cluster so every running follower holds the leader's committed
 //! log. Each step waits on published state, never on elapsed time.
 
+#![cfg(test)]
+
 use super::super::*;
 
 type State = super::super::state::NodeState;

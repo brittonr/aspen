@@ -1,6 +1,8 @@
 //! A complete synthetic campaign in the retained OnixOS shapes (`0a1f01c7` rail plus runner).
 //! Tests mutate a scenario and rebuild, so every digest stays consistent unless a test breaks it.
 
+#![cfg(test)]
+
 pub(crate) const NODES: [(&str, &str); 3] = [
     ("node-a", "192.168.1.1"),
     ("node-b", "192.168.1.2"),

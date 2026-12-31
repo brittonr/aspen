@@ -2,6 +2,8 @@
 //! registry and consensus artifacts. Pure facade, text-screen, golden, and Redb persistence tests
 //! live in `molten-runtime-policy-shell`.
 
+#![cfg(test)]
+
 use crate::quorum::*;
 
 type ListInput = crate::inventory::ListInput;

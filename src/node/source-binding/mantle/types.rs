@@ -1,5 +1,7 @@
 //! Shared constants, public schema structs, and filesystem abstraction for Mantle admission.
 
+// pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 signature schema interop
+
 pub const MANTLE_TRUST_SCHEMA: &str = "molten-node-source-trust-v2-mantle";
 pub const MANTLE_PRODUCER_PROFILE: &str = "mantle-zero-nix-fleet-tcb-v2";
 pub const FLEET_TCB_PINS_SCHEMA: &str = "noble-fleet-tcb-npkg-v3-manifest/v1";

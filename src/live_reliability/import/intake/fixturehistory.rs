@@ -1,5 +1,7 @@
 //! The synthetic campaign's semantic history, in the order and shape the OnixOS rail records it.
 
+#![cfg(test)]
+
 const MS: u64 = 1_000_000;
 
 /// How the fault stage looks in the rail history.

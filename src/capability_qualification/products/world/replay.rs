@@ -4,6 +4,9 @@
 //! re-executes the same committed turns, captures each successor through the
 //! world-commit capture shell, and lets `run_world_replay` compare and receipt.
 
+// pqc-interop-quarantine: world qualification harness exercising legacy v1 Ed25519 replay
+// verification
+
 mod admission;
 mod closure;
 mod history;

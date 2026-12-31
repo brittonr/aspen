@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 fn proposal_plan(state: &ReplicaState) -> ReplicaTransition {

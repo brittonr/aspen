@@ -2,6 +2,8 @@
 //! records (`molten_service_hardening_shell::registry`). The pure facade and parity tests live in
 //! `crates/molten-service-hardening-shell/src/registry/tests/`.
 
+#![cfg(test)]
+
 use crate::registry::ServiceManifestInput;
 use crate::registry::service_manifest_value;
 

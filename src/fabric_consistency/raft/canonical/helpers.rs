@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 pub(super) fn recovery_entry(index: u64) -> ReplicatedEntry {

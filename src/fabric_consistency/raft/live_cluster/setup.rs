@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod clock;
 #[path = "setup/explicit.rs"]
 mod member;

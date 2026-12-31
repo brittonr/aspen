@@ -2,6 +2,8 @@
 //! Pure remediation planning and source-scope classification tests live in
 //! `molten-runtime-policy-shell`.
 
+#![cfg(test)]
+
 type IoValue = preserves::IOValue;
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;

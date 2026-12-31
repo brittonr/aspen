@@ -1,3 +1,5 @@
+// pqc-interop-quarantine: world-witness pilot CLI exercising legacy v1 Ed25519 signing keys
+
 const ADMIN_SEED: [u8; 32] = [81; 32];
 const WRITER_SEED: [u8; 32] = [83; 32];
 const SERVER_SEED: [u8; 32] = [85; 32];

@@ -78,6 +78,15 @@ repos:
         stages:
           - pre-push
 
+      - id: root-src-guard
+        name: shift-left root crate src/ Tier-0 octet guard
+        entry: nu workflows/scripts/shift-left-gate.nu root-src-guard
+        language: system
+        pass_filenames: false
+        files: ^src/.*\.rs$
+        stages:
+          - pre-push
+
       - id: octet-seams-changed
         name: shift-left octet seams (diff-scoped)
         entry: nu workflows/scripts/shift-left-gate.nu octet-seams

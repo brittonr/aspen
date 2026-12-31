@@ -5,6 +5,8 @@
 //! fixture controller's client key. The bundle and content tests build on them; [`committed`]
 //! lists the runs copied to [`COMMITTED`] for the CLI harness.
 
+#![cfg(test)]
+
 pub(crate) type Files = std::collections::BTreeMap<String, Vec<u8>>;
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
 

@@ -4,6 +4,8 @@
 //! first and alone. A host restored from a stale backup is detected by its leader and rebuilds
 //! (`restoration`).
 
+#![cfg(test)]
+
 mod restoration;
 
 use preserves::ValueImpl;

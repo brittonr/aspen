@@ -1,6 +1,8 @@
 //! Native in-process consumer-adapter qualification over the real Raft and
 //! application paths. This is not guest, KVM, or production evidence.
 
+#![cfg(test)]
+
 use super::*;
 use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
 use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;

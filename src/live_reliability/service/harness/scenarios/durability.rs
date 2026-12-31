@@ -1,6 +1,8 @@
 //! The recipe's durable mechanism admits the live Raft port's buffered log append; only the
 //! machine-loss `FlushLog` makes an append durable, and acknowledgement still follows that flush.
 
+#![cfg(test)]
+
 use crate::fabric_consistency::raft::ReplicaDurabilityEffects as _;
 
 const BUFFERED: &str = "buffered";

@@ -1,5 +1,7 @@
 //! Binary field readers, strict path/hex/key validators, and `O_NOFOLLOW` filesystem helpers.
 
+// pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 verifying key parser interop
+
 pub(super) fn read_u16_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u16> {
     let end = offset.checked_add(2).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
     let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
