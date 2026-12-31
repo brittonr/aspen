@@ -1,5 +1,7 @@
 //! Shared test fixtures for `observability` telemetry, OpenMetrics, and eBPF stream suites.
 
+#![cfg(test)]
+
 pub(super) fn b3(seed: u8) -> String {
     format!("blake3:{seed:064x}")
 }

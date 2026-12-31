@@ -1,6 +1,8 @@
 //! Kernel refusals cross the shell boundary as `Failure::InvalidHarness` with the exact text the
 //! root module produced before extraction.
 
+#![cfg(test)]
+
 use super::*;
 
 fn record_with_resource_ref(resource_ref: &str, generation: u64) -> ResourceRecord {

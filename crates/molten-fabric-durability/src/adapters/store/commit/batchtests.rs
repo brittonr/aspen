@@ -1,5 +1,7 @@
 // r[verify molten.consensus.raft_group_commit_and_pipelined_fanout]
 
+#![cfg(test)]
+
 use crate::adapters::*;
 
 fn make_append(descriptor: &DurableNamespaceDescriptor, sequence: u64, payload: &[u8]) -> AppendRequest {

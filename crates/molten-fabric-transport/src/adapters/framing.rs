@@ -1,6 +1,8 @@
 //! The Iroh loopback server reads and echoes one length-prefixed bounded frame: a valid frame
 //! round-trips, while an over-bound, zero, short or trailing frame is refused.
 
+#![cfg(test)]
+
 use super::*;
 
 const TEST_MAX_FRAME_BYTES: u64 = 64;

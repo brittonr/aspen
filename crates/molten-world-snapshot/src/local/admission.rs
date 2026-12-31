@@ -1,3 +1,6 @@
+// pqc-interop-quarantine: world-snapshot v1 Ed25519 admission verification interop pending
+// ML-DSA-87 snapshot v2 migration
+
 use ed25519_dalek::Signer;
 use ed25519_dalek::Verifier;
 use molten_node_host::error::Failure;

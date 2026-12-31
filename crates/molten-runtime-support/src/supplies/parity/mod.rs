@@ -6,6 +6,8 @@
 //! the kernel value. The `Failure` conversion tests check class and text at the shell boundary.
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
+#![cfg(test)]
+
 mod grants;
 mod records;
 mod refusals;

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 fn b3(seed: u8) -> String {

@@ -3,6 +3,8 @@
 //! The files are explicit operator inputs. They are verified before use and do
 //! not turn a caller-provided boolean into authority. Signatures cover canonical
 //! packed Preserves records, never delimiter-joined text.
+// pqc-interop-quarantine: world-promotion v1 Ed25519 operator-fact verification interop pending
+// ML-DSA-87 promotion v2 migration
 
 mod grant;
 

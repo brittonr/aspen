@@ -69,6 +69,15 @@ repos:
           - pre-commit
           - pre-push
 
+      - id: workspace-crates-guard
+        name: shift-left workspace crates Tier-0 octet guard
+        entry: nu workflows/scripts/shift-left-gate.nu workspace-crates-guard
+        language: system
+        pass_filenames: false
+        files: ^crates/[^/]+/src/.*\.rs$
+        stages:
+          - pre-push
+
       - id: octet-seams-changed
         name: shift-left octet seams (diff-scoped)
         entry: nu workflows/scripts/shift-left-gate.nu octet-seams

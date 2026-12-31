@@ -1,3 +1,6 @@
+// pqc-interop-quarantine: world-snapshot v1 Ed25519 operator-overlay signing interop pending
+// ML-DSA-87 snapshot v2 migration
+
 const OVERLAY_DOMAIN: &str = "onixresearch.molten.world-snapshot.operator-overlay.v1";
 
 pub(super) struct CaptureInput<'a> {

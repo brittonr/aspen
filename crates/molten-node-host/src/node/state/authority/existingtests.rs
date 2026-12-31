@@ -1,5 +1,7 @@
 //! Regression tests for opening an existing node-state root.
 
+#![cfg(test)]
+
 const MARKER: &str = "root-marker";
 
 /// A test-owned directory under the system temporary directory; only this exact path is

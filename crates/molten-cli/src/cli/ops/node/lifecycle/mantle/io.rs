@@ -1,3 +1,6 @@
+// pqc-interop-quarantine: Mantle trust v1 Ed25519 signing-key I/O interop pending ML-DSA-87
+// trust-root v2 migration
+
 const SIGNING_KEY_MAX_BYTES: u64 = 256;
 const OWNER_ONLY_KEY_MODE: u32 = 0o600;
 

@@ -1,3 +1,6 @@
+// pqc-interop-quarantine: world-witness v1 Ed25519 provider key interop pending ML-DSA-87 witness
+// v2 migration
+
 pub mod inclusion;
 pub mod normalize;
 pub mod ordinal;

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use ed25519_dalek::Signer;
 use ed25519_dalek::SigningKey;
 use molten_core::world_promotion::WorldPromotionGrantTarget;

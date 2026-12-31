@@ -1,3 +1,6 @@
+// pqc-interop-quarantine: world-snapshot v1 Ed25519 local capture signing interop pending ML-DSA-87
+// snapshot v2 migration
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;

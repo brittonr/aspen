@@ -1,4 +1,6 @@
 //! Signed provenance receipt emission and Ed25519 signing-key management.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt signing interop pending ML-DSA-87 receipt
+// v2 migration
 
 pub(super) fn run_emit(args: super::input::EmitArgs) -> molten::failures::Result<()> {
     super::io::validate_clean_state_root(&args.state_root)?;

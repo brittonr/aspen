@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     let ehdr_size: usize = 64;
     let phent_size: usize = 56;

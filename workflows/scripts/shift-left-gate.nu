@@ -339,6 +339,51 @@ def "main shell-guard" [] {
     }
 }
 
+def "main workspace-crates-guard" [] {
+    let root = (repo_root)
+    let bin = (resolve_bin "cargo-octet")
+    if ($bin | is-empty) {
+        { arm: "workspace_crates_guard", passed: false, reason: "cargo-octet binary not found" } | to json -r | print
+        exit 1
+    }
+    cd $root
+    let crate_dirs = (
+        glob "crates/*/src"
+        | where {|p|
+            ($p | path exists) and (not ($p | str ends-with "crates/molten-raft-runtime/src"))
+        }
+        | sort
+    )
+    let res = (
+        ^$bin guard
+            ...$crate_dirs
+            --fail-on-errors
+            --output-format json
+        | complete
+    )
+    let stdout = ($res.stdout | str trim)
+    if ($stdout | is-empty) {
+        { arm: "workspace_crates_guard", passed: false, exit_code: $res.exit_code, stderr: ($res.stderr | str trim) } | to json -r | print
+        exit 1
+    }
+    let parsed = ($stdout | from json)
+    let error_count = ($parsed.error_count? | default 0)
+    let finding_count = ($parsed.finding_count? | default 0)
+    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    {
+        arm: "workspace_crates_guard"
+        passed: $ok
+        workspace_crates: ($crate_dirs | length)
+        files_scanned: ($parsed.files_scanned? | default 0)
+        elapsed_ms: ($parsed.elapsed_ms? | default 0)
+        finding_count: $finding_count
+        error_count: $error_count
+    } | to json -r | print
+    if not $ok {
+        exit 1
+    }
+}
+
 def "main verdict" [] {
     let raw = ($in | default "" | str trim)
     let has_pass = ($raw | str contains "\"passed\":true") or ($raw | str contains "\"passed\": true")
@@ -351,5 +396,5 @@ def "main verdict" [] {
 }
 
 def main [] {
-    print "usage: shift-left-gate.nu <preflight|octet-guard|octet-seams|vein-drift|lattice-lint|nostd-ratchet|plan-lock-sync|pure-core-guard|shell-guard|verdict>"
+    print "usage: shift-left-gate.nu <preflight|octet-guard|octet-seams|vein-drift|lattice-lint|nostd-ratchet|plan-lock-sync|pure-core-guard|shell-guard|workspace-crates-guard|verdict>"
 }
