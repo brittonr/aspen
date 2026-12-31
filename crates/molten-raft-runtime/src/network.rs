@@ -71,6 +71,8 @@ mod driver {
                 .inner
                 .await
                 .map_err(|err| crate::member::NodeError::Transport(format!("accept incoming peer: {err}")))?;
+            #[cfg(all(feature = "no-reqwest", not(feature = "iroh-relay")))]
+            noq_backend::verify_post_quantum_handshake(&conn)?;
             Ok(QuicConnection { inner: conn })
         }
     }

@@ -6,16 +6,10 @@
 //! identities derived from `(ClusterKey, node_id)` and explicit `allowed_senders` pinning — with
 //! zero `iroh` / `reqwest` / HTTP relay dependencies.
 //!
-//! ## FIPS-203 ML-KEM / Post-Quantum Key Exchange Readiness
-//! TLS 1.3 handshake configuration uses [`quic_crypto_provider`], which honors any process-default
-//! `noq::rustls::crypto::CryptoProvider` installed via `CryptoProvider::install_default` before
-//! falling back to `noq::rustls::crypto::ring::default_provider()`.
-//!
-//! **Provider constraint:** `ring` 0.17 does not yet implement FIPS-203 ML-KEM key exchange groups.
-//! Installing a `rustls::crypto::aws_lc_rs` provider (with `noq/rustls-aws-lc-rs` and
-//! `rustls/prefer-post-quantum`) transparently negotiates hybrid `X25519MLKEM768` post-quantum key
-//! exchange on this transport without modifying the TLS 1.3 / RFC 7250 Ed25519 authentication
-//! layer or MTU settings (`noq` natively accommodates 1274-byte ML-KEM-768 initial handshakes).
+//! ## FIPS-203 ML-KEM / Post-Quantum Key Exchange
+//! TLS 1.3 handshake configuration uses [`quic_crypto_provider`], backed by `aws-lc-rs` with
+//! `prefer-post-quantum` (`X25519MLKEM768` / `MLKEM1024`). When feature `pq-kex` is enabled,
+//! classical KEX groups are stripped and every handshake verifies a FIPS-203 ML-KEM group.
 
 use std::fmt::Write as _;
 
@@ -27,15 +21,59 @@ const SUPPORTED_SIG_ALGS: noq::rustls::crypto::WebPkiSupportedAlgorithms =
         mapping: &[(noq::rustls::SignatureScheme::ED25519, &[&ED25519_VERIFIER])],
     };
 
+/// Return `true` when `group` is a FIPS-203 ML-KEM hybrid or pure post-quantum key exchange group.
+#[cfg(feature = "pq-kex")]
+fn is_pq_named_group(group: noq::rustls::NamedGroup) -> bool {
+    matches!(
+        group,
+        noq::rustls::NamedGroup::X25519MLKEM768
+            | noq::rustls::NamedGroup::MLKEM1024
+            | noq::rustls::NamedGroup::secp256r1MLKEM768
+    )
+}
+
 /// Select the TLS 1.3 `CryptoProvider` for direct-QUIC connections.
 ///
-/// Honors any process-wide provider installed via `CryptoProvider::install_default` (for example
-/// an `aws-lc-rs` provider offering FIPS-203 `X25519MLKEM768` hybrid post-quantum key exchange),
-/// falling back to `noq::rustls::crypto::ring::default_provider()`.
+/// With feature `pq-kex`, selects an `aws-lc-rs` provider restricted strictly to FIPS-203 ML-KEM
+/// key exchange groups (`X25519MLKEM768`, `MLKEM1024`, `secp256r1MLKEM768`) so classical downgrade
+/// is impossible. Without `pq-kex`, honors any process-wide provider installed via
+/// `CryptoProvider::install_default` before falling back to `ring`.
+#[cfg(feature = "pq-kex")]
+fn quic_crypto_provider() -> std::sync::Arc<noq::rustls::crypto::CryptoProvider> {
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider.kx_groups.retain(|g| is_pq_named_group(g.name()));
+    std::sync::Arc::new(provider)
+}
+
+#[cfg(not(feature = "pq-kex"))]
 fn quic_crypto_provider() -> std::sync::Arc<noq::rustls::crypto::CryptoProvider> {
     noq::rustls::crypto::CryptoProvider::get_default()
         .cloned()
-        .unwrap_or_else(|| std::sync::Arc::new(noq::rustls::crypto::ring::default_provider()))
+        .unwrap_or_else(|| std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+}
+
+#[cfg(feature = "pq-kex")]
+pub(in crate::network) fn verify_post_quantum_handshake(
+    conn: &noq::Connection,
+) -> Result<(), crate::member::NodeError> {
+    let negotiated = conn
+        .handshake_data()
+        .and_then(|d| d.downcast::<noq::crypto::rustls::HandshakeData>().ok())
+        .and_then(|hd| hd.negotiated_key_exchange_group);
+    if negotiated.is_some_and(is_pq_named_group) {
+        return Ok(());
+    }
+    conn.close(1_u32.into(), b"pq-kex-required");
+    Err(crate::member::NodeError::Transport(format!(
+        "strict-PQ KEX required for direct QUIC, negotiated {negotiated:?}"
+    )))
+}
+
+#[cfg(not(feature = "pq-kex"))]
+pub(in crate::network) fn verify_post_quantum_handshake(
+    _conn: &noq::Connection,
+) -> Result<(), crate::member::NodeError> {
+    Ok(())
 }
 
 /// Bound peer endpoint address carrying an Ed25519 public key and direct UDP socket address.
@@ -209,6 +247,7 @@ impl QuicEndpoint {
         let conn = connecting
             .await
             .map_err(|err| crate::member::NodeError::Transport(format!("direct QUIC handshake failed: {err}")))?;
+        verify_post_quantum_handshake(&conn)?;
         Ok(QuicConnection { inner: conn })
     }
 
