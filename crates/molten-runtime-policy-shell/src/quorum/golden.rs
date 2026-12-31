@@ -1,6 +1,8 @@
 //! Byte-parity goldens for the control registry kernel: canonical refs captured from the
 //! pre-extraction `IOValue` implementation, folded into one digest per scenario.
 
+#![cfg(test)]
+
 use super::*;
 
 fn g_ref(label: &str) -> String {

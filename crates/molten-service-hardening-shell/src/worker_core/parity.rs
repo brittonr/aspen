@@ -3,6 +3,8 @@
 //!
 //! The goldens are the kernel's own parity table, mounted here rather than copied.
 
+#![cfg(test)]
+
 #[path = "../../../molten-service-fsm-core/src/service/runtime/tests/goldens.rs"]
 mod goldens;
 

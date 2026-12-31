@@ -59,6 +59,16 @@ repos:
           - pre-commit
           - pre-push
 
+      - id: shell-guard
+        name: shift-left 10-crate hexagonal shell Tier-0 octet guard
+        entry: nu workflows/scripts/shift-left-gate.nu shell-guard
+        language: system
+        pass_filenames: false
+        files: ^crates/molten-.*shell/src/.*\.rs$
+        stages:
+          - pre-commit
+          - pre-push
+
       - id: octet-seams-changed
         name: shift-left octet seams (diff-scoped)
         entry: nu workflows/scripts/shift-left-gate.nu octet-seams

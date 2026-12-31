@@ -1,5 +1,7 @@
 //! Effect manifest, profile, request, response, binding, handle, and admission bytes.
 
+#![cfg(test)]
+
 use molten_actions::*;
 
 use super::*;

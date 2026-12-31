@@ -1,5 +1,7 @@
 //! Authority identity, context, revocation, receipt, admission, live-ref, and cleanup bytes.
 
+#![cfg(test)]
+
 use super::*;
 
 fn context(subject: &str, not_before: Option<u64>) -> IoValue {

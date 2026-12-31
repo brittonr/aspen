@@ -4,6 +4,8 @@
 //! identities were recorded from the pre-extraction root implementation, so any change to the
 //! canonical packed bytes of a receipt, token, claim, or effect record fails here.
 
+#![cfg(test)]
+
 mod authority;
 mod capability;
 mod effects;

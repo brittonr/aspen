@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 
 pub(super) const POLICY_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";

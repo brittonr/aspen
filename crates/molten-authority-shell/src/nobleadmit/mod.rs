@@ -9,6 +9,8 @@
 //!   [`AdmittedSourceGateTrust`] witness.
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
+// pqc-interop-quarantine: noble-admit-core v1 pinned Ed25519 trust-root verification interop
+// pending ML-DSA-87 trust-root v2 migration
 
 pub type Ed25519SigningKey = ed25519_dalek::SigningKey;
 pub use molten_capability_authority_core::noble_admit_core::AdmissionNonClaims;

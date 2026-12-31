@@ -1,5 +1,7 @@
 //! Capability token, proofset, admission, UCAN, and claim-authority bytes.
 
+#![cfg(test)]
+
 use molten_capabilities_shell::*;
 
 use super::*;

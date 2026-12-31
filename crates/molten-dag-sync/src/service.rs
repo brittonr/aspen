@@ -28,14 +28,10 @@ pub struct DagSyncOutcome {
 // r[impl molten.dag_sync.receiver_driven]
 // r[impl molten.dag_sync.content_adapter_boundary]
 // r[impl molten.dag_sync.resume_fencing]
-#[allow(
-    clippy::too_many_lines,
-    reason = "the imperative shell keeps authority, resource, transfer, verification, persistence, observation, and receipt order visible"
-)]
 pub fn run_dag_sync<A, R, T, C, P, O, E>(
     graph: &DagGraph,
     mut request: DagSyncRequest,
-    ports: DagSyncPorts<'_, A, R, T, C, P, O, E>,
+    mut ports: DagSyncPorts<'_, A, R, T, C, P, O, E>,
 ) -> Result<DagSyncOutcome>
 where
     A: DagAuthorityPort,
@@ -69,39 +65,20 @@ where
         if progress.verified.contains(&fetch.object_ref) {
             continue;
         }
-        // Authority and the reservation are re-admitted before every object fetch, so a revocation or
-        // released reservation observed mid-transfer stops the next request.
-        // r[impl molten.runtime_spine.admission_and_capability_hardening]
-        let current_authority = ports.authority.observe_authority(&plan)?;
-        validate_authority(&current_authority, &plan)?;
-        let current_resources = ports.resources.confirm(&plan, &resources.reservation_ref)?;
-        validate_resources(&current_resources, &plan)?;
-        if current_resources.reservation_ref != resources.reservation_ref {
-            return Err(Failure::invalid_harness("DAG resource reservation changed during transfer"));
-        }
-        evidence_refs.push(current_authority.authority_ref.clone());
-        let envelope = match received_envelope(ports.transport.request(fetch)?)? {
-            Ok(envelope) => envelope,
-            Err(issue) => {
+        match execute_dag_fetch_step(
+            &plan,
+            fetch,
+            &resources.reservation_ref,
+            &progress,
+            &mut ports,
+            &mut evidence_refs,
+        )? {
+            DagFetchStepOutcome::Verified(next) => progress = next,
+            DagFetchStepOutcome::Stopped(issue) => {
                 terminal_issue = Some(issue);
                 break;
             }
-        };
-        validate_envelope(&envelope, fetch)?;
-        evidence_refs.push(envelope.transport_observation_ref.clone());
-        let response = ports.content.verify(&plan, &envelope, &current_authority.authority_ref)?;
-        let next = admit_dag_response(&plan, &progress, &response)
-            .map_err(|issue| Failure::invalid_harness(format!("DAG response denied: {issue:?}")))?;
-        let canonical_response = canonical_dag_response(&response)?;
-        ports.observations.publish_response(&canonical_response)?;
-        evidence_refs.push(canonical_response.record_ref);
-        let durable_ref = ports.progress.store(&next)?;
-        validate_ref(&durable_ref, "DAG durable progress")?;
-        evidence_refs.push(durable_ref);
-        let canonical_progress = canonical_dag_progress(&next)?;
-        ports.observations.publish_progress(&canonical_progress)?;
-        evidence_refs.push(canonical_progress.record_ref);
-        progress = next;
+        }
     }
 
     let receipt = sync_receipt(&plan, &progress, terminal_issue);
@@ -119,6 +96,60 @@ where
         evidence_refs,
         canonical_receipt,
     })
+}
+
+enum DagFetchStepOutcome {
+    Verified(DagSyncProgress),
+    Stopped(DagSyncIssue),
+}
+
+fn execute_dag_fetch_step<A, R, T, C, P, O, E>(
+    plan: &DagSyncPlan,
+    fetch: &DagFetchRequest,
+    reservation_ref: &str,
+    progress: &DagSyncProgress,
+    ports: &mut DagSyncPorts<'_, A, R, T, C, P, O, E>,
+    evidence_refs: &mut Vec<String>,
+) -> Result<DagFetchStepOutcome>
+where
+    A: DagAuthorityPort,
+    R: DagResourcePort,
+    T: DagTransportPort,
+    C: DagContentVerificationPort,
+    P: DagProgressPort,
+    O: DagObservationPort,
+    E: DagReceiptPort,
+{
+    // Authority and the reservation are re-admitted before every object fetch, so a revocation or
+    // released reservation observed mid-transfer stops the next request.
+    // r[impl molten.runtime_spine.admission_and_capability_hardening]
+    let current_authority = ports.authority.observe_authority(plan)?;
+    validate_authority(&current_authority, plan)?;
+    let current_resources = ports.resources.confirm(plan, reservation_ref)?;
+    validate_resources(&current_resources, plan)?;
+    if current_resources.reservation_ref != reservation_ref {
+        return Err(Failure::invalid_harness("DAG resource reservation changed during transfer"));
+    }
+    evidence_refs.push(current_authority.authority_ref.clone());
+    let envelope = match received_envelope(ports.transport.request(fetch)?)? {
+        Ok(envelope) => envelope,
+        Err(issue) => return Ok(DagFetchStepOutcome::Stopped(issue)),
+    };
+    validate_envelope(&envelope, fetch)?;
+    evidence_refs.push(envelope.transport_observation_ref.clone());
+    let response = ports.content.verify(plan, &envelope, &current_authority.authority_ref)?;
+    let next = admit_dag_response(plan, progress, &response)
+        .map_err(|issue| Failure::invalid_harness(format!("DAG response denied: {issue:?}")))?;
+    let canonical_response = canonical_dag_response(&response)?;
+    ports.observations.publish_response(&canonical_response)?;
+    evidence_refs.push(canonical_response.record_ref);
+    let durable_ref = ports.progress.store(&next)?;
+    validate_ref(&durable_ref, "DAG durable progress")?;
+    evidence_refs.push(durable_ref);
+    let canonical_progress = canonical_dag_progress(&next)?;
+    ports.observations.publish_progress(&canonical_progress)?;
+    evidence_refs.push(canonical_progress.record_ref);
+    Ok(DagFetchStepOutcome::Verified(next))
 }
 
 fn initial_progress(plan: &DagSyncPlan, policy_ref: &DagPolicyRef) -> DagSyncProgress {
