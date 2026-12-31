@@ -2,6 +2,8 @@
 //! decoding for [`RisingTideReceipt`].
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
 // r[impl molten.preserves.mantle_coord_and_rising_tide_envelopes]
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 /// Domain separation tag for Rising-Tide canonical Preserves v2 envelopes.
 pub const RISING_TIDE_ENVELOPE_DOMAIN: &str = "aspen.rising-tide.envelope.v2";

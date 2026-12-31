@@ -1,5 +1,7 @@
 //! Unit tests for federated Synit/SAM dataspace lease retraction and revocation tombstones.
 
+#![cfg(test)]
+
 use super::*;
 use crate::datum::*;
 use crate::predicates::*;

@@ -1,5 +1,7 @@
 //! Cryptographic key/signature helpers, canonical encoding primitives, and shared receipt
 //! rejection records for Rising-Tide verification.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 const BLAKE3_HEX_LEN: usize = 64;
 const ED25519_PUBKEY_HEX_LEN: usize = 64;

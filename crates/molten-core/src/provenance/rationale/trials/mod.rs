@@ -1,6 +1,8 @@
 //! Test-only explanation trials: the fixture corpus, outcome and reference cases, and the
 //! comparison with a minimal relational pilot (issue #11).
 
+#![cfg(test)]
+
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

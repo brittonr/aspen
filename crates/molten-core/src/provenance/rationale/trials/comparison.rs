@@ -8,6 +8,8 @@
 //! the same number of times and include snapshot identity, validation and
 //! explanation rendering on both paths.
 
+#![cfg(test)]
+
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]

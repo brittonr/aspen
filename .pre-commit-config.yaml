@@ -49,6 +49,16 @@ repos:
           - pre-commit
           - pre-push
 
+      - id: pure-core-guard
+        name: shift-left 23-crate pure-core Tier-0 octet guard
+        entry: nu workflows/scripts/shift-left-gate.nu pure-core-guard
+        language: system
+        pass_filenames: false
+        files: ^crates/molten-.*core/src/.*\.rs$
+        stages:
+          - pre-commit
+          - pre-push
+
       - id: octet-seams-changed
         name: shift-left octet seams (diff-scoped)
         entry: nu workflows/scripts/shift-left-gate.nu octet-seams

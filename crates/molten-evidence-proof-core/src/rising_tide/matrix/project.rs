@@ -1,5 +1,7 @@
 //! Top-level deterministic projection of Rising-Tide receipts into the 9-repo × 6-column fleet
 //! capability matrix.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 /// Projects signed Rising-Tide receipts into the deterministic 9-repo × 6-column fleet capability
 /// matrix (`OnixOS`, `Mantle`, `Aspen`, `Kiln`, `Noble`, `ChaosControl`, `Tile`, `Onix-Mesh`,

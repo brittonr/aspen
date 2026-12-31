@@ -1,4 +1,6 @@
 //! Hardware-backed emergency override (`aspen.rising-tide.break-glass.v1`) for world promotion.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 /// Hardware-backed emergency override for world promotion (`aspen.rising-tide.break-glass.v1`).
 ///

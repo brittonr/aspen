@@ -1,4 +1,6 @@
 //! Verdict types and top-level fail-closed world promotion gate evaluation.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 /// Final outcome of the Rising-Tide world promotion gate.
 #[derive(

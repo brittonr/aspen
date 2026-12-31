@@ -1,5 +1,7 @@
 //! Slot-capacity boundary tests for the Rising-Tide promotion gate.
 
+#![cfg(test)]
+
 use super::gate::*;
 
 fn signed_receipt(

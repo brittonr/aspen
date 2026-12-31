@@ -3,6 +3,8 @@
 //! reconciliation + signed digest anti-entropy.
 // r[verify molten.remote_dataspace.live_federated_mesh_sync]
 
+#![cfg(test)]
+
 use super::*;
 use crate::datum::*;
 use crate::predicates::*;

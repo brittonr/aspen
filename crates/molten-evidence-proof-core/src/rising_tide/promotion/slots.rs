@@ -1,5 +1,7 @@
 //! Per-slot receipt selection, anti-substitution checking, and freshness validation for world
 //! promotion.
+// pqc-interop-quarantine: Rising-Tide v1 Ed25519 receipt verification interop pending ML-DSA-87
+// receipt v2 migration
 
 pub(super) type PromotionSlotMap<'a> = alloc::collections::BTreeMap<
     (&'a str, crate::rising_tide::RisingTideProvenanceClass, &'a str),
