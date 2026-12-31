@@ -11,7 +11,7 @@ world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
 [dependencies]
 blake3 = "1"
 chaoscontrol-snapshot-descriptor = { git = "https://github.com/brittonr/chaoscontrol.git", rev = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7", version = "0.1.0" }
-ed25519-dalek = "2.2"
+ed25519-dalek = "3" # pqc-interop-quarantine: Rising-Tide v1 Ed25519 interop pending ML-DSA-87 v2 migration
 hex = "0.4.3"
 molten-core = { path = "../molten-core" }
 molten-engine-shell = { path = "../molten-engine-shell" }

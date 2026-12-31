@@ -6,7 +6,7 @@ license.workspace = true
 description = "Authority delegation, currentness, revocation cleanup, and IOValue admission shell for Aspen"
 
 [dependencies]
-ed25519-dalek = "2.2"
+ed25519-dalek = "3" # pqc-interop-quarantine: Rising-Tide v1 Ed25519 interop pending ML-DSA-87 v2 migration
 molten-actions = { path = "../molten-actions" }
 molten-capability-authority-core = { path = "../molten-capability-authority-core" }
 molten-dataspace-core = { path = "../molten-dataspace-core" }

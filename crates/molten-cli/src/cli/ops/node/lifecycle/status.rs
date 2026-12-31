@@ -1,5 +1,48 @@
 use super::*;
 
+async fn run_live_iroh_loop(
+    input: &molten::daemon_core::ControlLiveServeInput<'_>,
+    hosted: &mut hosting::Session,
+    live_ticket_out: Option<&std::path::Path>,
+    service_host_control_stdio: bool,
+    continuous: bool,
+    stop_marker_path: Option<&molten::node_state::RelativePath>,
+    root: &molten_node_host::node_state::DirectoryRoot,
+    shutdown_signal: &molten_node_host::serve_loop::ShutdownSignal,
+) -> molten::failures::Result<Option<molten::daemon_core::ControlLiveServeRun>> {
+    let mut last_served = None;
+    let mut published_ready = false;
+    loop {
+        if continuous
+            && (shutdown_signal.is_triggered()
+                || stop_marker_path.as_ref().is_some_and(|m| root.try_exists(m).unwrap_or(false)))
+        {
+            break;
+        }
+        let bound = molten::daemon_core::bind_control_live_listener(input).await?;
+        // The ticket is published once the endpoint is bound, so a peer can
+        // send while the listener waits. The rename makes it appear whole.
+        if let Some(path) = live_ticket_out {
+            super::super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
+        }
+        if !published_ready {
+            println!("node serve live-iroh bound endpoint={}", bound.bound_endpoint_id());
+            hosted.publish_ready()?;
+            published_ready = true;
+        }
+        if service_host_control_stdio {
+            return stdio::serve(hosted, bound).await;
+        }
+        let run = bound.serve().await?;
+        let stopped = run.service.has_stopped;
+        last_served = Some(run);
+        if !continuous || stopped || shutdown_signal.is_triggered() {
+            break;
+        }
+    }
+    Ok(last_served)
+}
+
 pub(super) fn serve_live(
     input: super::super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
@@ -16,8 +59,11 @@ pub(super) fn serve_live(
         live_ticket_out,
         receipt_out,
         service_host_control_stdio,
+        continuous,
+        stop_marker,
         ..
     } = input;
+    let stop_marker_path = stop_marker.as_deref().map(molten::node_state::RelativePath::parse).transpose()?;
     let mut hosted = hosting::Session::open(&state_root, linux_observation_selection.as_deref())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -32,21 +78,27 @@ pub(super) fn serve_live(
         supervisor_policy_value,
         bind_addr: live_bind,
     };
-    let served = runtime.block_on(async {
-        let bound = molten::daemon_core::bind_control_live_listener(&input).await?;
-        // The ticket is published once the endpoint is bound, so a peer can
-        // send while the listener waits. The rename makes it appear whole.
-        if let Some(path) = live_ticket_out.as_ref() {
-            super::super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
-        }
-        println!("node serve live-iroh bound endpoint={}", bound.bound_endpoint_id());
-        hosted.publish_ready()?;
-        if service_host_control_stdio {
-            stdio::serve(&mut hosted, bound).await
-        } else {
-            bound.serve().await.map(Some)
-        }
-    });
+    let (shutdown_handle, shutdown_signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
+    let _signal_watcher = if continuous && !service_host_control_stdio {
+        Some(crate::app::shared::signal::ShutdownSignalWatcher::spawn(
+            shutdown_handle,
+            "aspen-live-iroh-signal-watcher",
+        )?)
+    } else {
+        None
+    };
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(&state_root)?;
+    let served = runtime.block_on(run_live_iroh_loop(
+        &input,
+        &mut hosted,
+        live_ticket_out.as_deref(),
+        service_host_control_stdio,
+        continuous,
+        stop_marker_path.as_ref(),
+        &root,
+        &shutdown_signal,
+    ));
+    drop(_signal_watcher);
     drop(hosted);
     let Some(served) = served? else {
         // EOF closes this explicitly owned session, not a successful listener receipt.

@@ -7,7 +7,7 @@ description = "World promotion, signed current-facts authority grants, atomic Re
 
 [dependencies]
 blake3 = "1"
-ed25519-dalek = "2.2"
+ed25519-dalek = "3" # pqc-interop-quarantine: Rising-Tide v1 Ed25519 interop pending ML-DSA-87 v2 migration
 molten-core = { path = "../molten-core" }
 molten-node-host = { path = "../molten-node-host" }
 molten-preserves-shell = { path = "../molten-preserves-shell" }
