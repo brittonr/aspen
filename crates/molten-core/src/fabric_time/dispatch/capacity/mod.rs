@@ -134,12 +134,12 @@ const fn platform_maximum() -> u64 {
 
 #[cfg(target_pointer_width = "32")]
 const fn platform_maximum() -> u64 {
-    u64::from(u32::MAX)
+    0xFFFF_FFFF
 }
 
 #[cfg(target_pointer_width = "16")]
 const fn platform_maximum() -> u64 {
-    u64::from(u16::MAX)
+    0xFFFF
 }
 
 fn validate_count_against(field: &'static str, bound: crate::shared::U64Bound) -> Result<(), PlanIssue> {
