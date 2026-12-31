@@ -1,11 +1,9 @@
+use crate::app::shared::safe_fs::PlannedArtifact;
+use crate::app::shared::safe_fs::plan_preserves_artifact as planned;
+use crate::app::shared::safe_fs::write_planned_artifacts as write_artifacts;
+
 const ARTIFACT_INDEX_WIDTH: usize = 3;
 const MAX_STATUS_ARTIFACT_BYTES: u64 = 65_536;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct PlannedArtifact {
-    relative_path: std::path::PathBuf,
-    content: String,
-}
 
 pub(super) fn run_fixture(
     profile: molten::system_extension::ExecutionProfile,
@@ -74,28 +72,6 @@ fn plan_fixture_artifacts(
         artifacts.push(planned(filename, value)?);
     }
     Ok(artifacts)
-}
-
-fn planned(
-    relative_path: impl Into<std::path::PathBuf>,
-    value: &preserves::IOValue,
-) -> molten::failures::Result<PlannedArtifact> {
-    Ok(PlannedArtifact {
-        relative_path: relative_path.into(),
-        content: molten::codec::to_text(value)?,
-    })
-}
-
-fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
-    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
-    for artifact in artifacts {
-        let path = root.join(&artifact.relative_path);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-        }
-        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

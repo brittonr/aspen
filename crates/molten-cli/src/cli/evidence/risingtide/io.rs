@@ -2,6 +2,7 @@
 //! `molten rising-tide`.
 
 use crate::app::shared::safe_fs::check_optional_regular_dir;
+pub(super) use crate::app::shared::safe_fs::current_unix_secs;
 pub(super) use crate::app::shared::safe_fs::invalid;
 pub(super) use crate::app::shared::safe_fs::open_regular_nofollow_readonly;
 pub(super) use crate::app::shared::safe_fs::read_bounded_bytes;
@@ -67,9 +68,4 @@ pub(super) fn read_bounded_json<T: serde::de::DeserializeOwned>(path: &std::path
         )));
     }
     serde_json::from_slice(&bytes).map_err(|error| invalid(format!("parse JSON {}: {error}", path.display())))
-}
-
-pub(super) fn current_unix_secs() -> molten::failures::Result<u64> {
-    let mut clock = molten::world_witness::live_clock()?;
-    molten::world_witness::WallClock::unix_seconds(&mut clock)
 }

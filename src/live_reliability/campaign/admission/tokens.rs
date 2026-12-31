@@ -33,7 +33,7 @@ pub fn is_environment(value: &str) -> bool {
 
 /// An exact 40-hex git revision.
 pub fn is_revision(value: &str) -> bool {
-    value.len() == 40 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    molten_core::release_dependency::is_exact_revision(value)
 }
 
 /// `root@<host>`: fault mechanisms need root.

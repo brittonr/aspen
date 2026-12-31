@@ -83,7 +83,9 @@ fn validate_archive_expectation(
         );
     }
     for evidence in &receipt.evidence_files {
-        if !is_safe_relative_path(&evidence.relative_path) || !is_blake3_hex(&evidence.blake3) {
+        if !is_safe_relative_path(&evidence.relative_path)
+            || !is_lowercase_hex_bytes(evidence.blake3.as_bytes(), BLAKE3_HEX_LENGTH)
+        {
             push_diagnostic(
                 diagnostics,
                 DiagnosticCode::InvalidArchiveReceipt,

@@ -155,7 +155,4 @@ pub(super) fn write_atomic_0600(path: &std::path::Path, contents: &[u8]) -> molt
     Ok(())
 }
 
-pub(super) fn current_unix_epoch_secs() -> molten::failures::Result<u64> {
-    let mut clock = molten::world_witness::live_clock()?;
-    molten::world_witness::WallClock::unix_seconds(&mut clock)
-}
+pub(super) use crate::app::shared::safe_fs::current_unix_secs as current_unix_epoch_secs;

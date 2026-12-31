@@ -107,7 +107,7 @@ fn validate_header(input: &super::DynamicInput) -> Result<(), super::DynamicIssu
     if !environment_admitted(&input.environment) {
         return Err(super::DynamicIssue::Environment);
     }
-    if !revision_admitted(&input.aspen_rev) {
+    if !molten_core::release_dependency::is_exact_revision(&input.aspen_rev) {
         return Err(super::DynamicIssue::AspenRev);
     }
     if !crate::live_reliability::profile::is_ref(&input.binding_ref) {
@@ -129,10 +129,6 @@ fn environment_admitted(environment: &str) -> bool {
     (1..=crate::live_reliability::campaign::bundle::MAX_NAME_BYTES).contains(&environment.len())
         && is_charset
         && !is_reserved
-}
-
-fn revision_admitted(revision: &str) -> bool {
-    revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn name_admitted(name: &str) -> bool {

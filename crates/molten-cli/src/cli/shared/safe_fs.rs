@@ -184,6 +184,42 @@ pub(crate) fn list_envelope_files(
     Ok(out)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PlannedArtifact {
+    pub(crate) relative_path: std::path::PathBuf,
+    pub(crate) content: String,
+}
+
+pub(crate) fn plan_preserves_artifact(
+    relative_path: impl Into<std::path::PathBuf>,
+    value: &preserves::IOValue,
+) -> molten::failures::Result<PlannedArtifact> {
+    Ok(PlannedArtifact {
+        relative_path: relative_path.into(),
+        content: molten::codec::to_text(value)?,
+    })
+}
+
+pub(crate) fn write_planned_artifacts(
+    root: &std::path::Path,
+    artifacts: &[PlannedArtifact],
+) -> molten::failures::Result<()> {
+    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
+    for artifact in artifacts {
+        let path = root.join(&artifact.relative_path);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
+        }
+        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn current_unix_secs() -> molten::failures::Result<u64> {
+    let mut clock = molten::world_witness::live_clock()?;
+    molten::world_witness::WallClock::unix_seconds(&mut clock)
+}
+
 pub(crate) fn invalid(message: impl Into<String>) -> molten::failures::Failure {
     molten::failures::Failure::invalid_harness(message)
 }

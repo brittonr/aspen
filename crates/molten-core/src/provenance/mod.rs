@@ -129,12 +129,14 @@ fn is_safe_relative_path(value: &str) -> bool {
     value.split('/').all(|segment| !segment.is_empty() && segment != "." && segment != "..")
 }
 
-fn is_exact_revision(value: &str) -> bool {
-    value.len() == SHA1_HEX_LENGTH && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+/// Returns `true` when `value` is a canonical 40-character lowercase hexadecimal Git SHA-1
+/// revision.
+pub fn is_exact_revision(value: &str) -> bool {
+    is_lowercase_hex_bytes(value.as_bytes(), SHA1_HEX_LENGTH)
 }
 
-fn is_blake3_hex(value: &str) -> bool {
-    value.len() == BLAKE3_HEX_LENGTH && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+fn is_lowercase_hex_bytes(bytes: &[u8], expected_len: usize) -> bool {
+    bytes.len() == expected_len && bytes.iter().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn push_diagnostic(

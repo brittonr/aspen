@@ -177,9 +177,11 @@ fn terminate(child: &mut std::process::Child, diagnostic: String) -> String {
 }
 
 pub fn reference(value: &str) -> bool {
-    value
-        .strip_prefix("blake3:")
-        .is_some_and(|v| v.len() == 64 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(
+        value,
+        molten_preserves_core::kamacite_v2::DigestPrefixPolicy::RequiredBlake3,
+    )
+    .is_ok()
 }
 
 /// JSON values a canonical projection takes outside admitted live evidence.

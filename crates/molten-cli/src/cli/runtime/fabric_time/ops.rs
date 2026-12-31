@@ -1,13 +1,11 @@
+use crate::app::shared::safe_fs::PlannedArtifact;
+use crate::app::shared::safe_fs::plan_preserves_artifact as planned;
+use crate::app::shared::safe_fs::write_planned_artifacts as write_artifacts;
+
 const ARTIFACT_INDEX_WIDTH: usize = 4;
 const FIXED_ARTIFACT_COUNT: usize = 3;
 const MAX_ARTIFACTS: usize = 4_096;
 const MAX_REPORT_ARTIFACT_BYTES: u64 = 1_048_576;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct PlannedArtifact {
-    relative_path: std::path::PathBuf,
-    content: String,
-}
 
 pub(super) fn run_fixture(
     selection: molten::fabric_time::Selection,
@@ -82,16 +80,6 @@ fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::f
     Ok(artifacts)
 }
 
-fn planned(
-    relative_path: impl Into<std::path::PathBuf>,
-    value: &preserves::IOValue,
-) -> molten::failures::Result<PlannedArtifact> {
-    Ok(PlannedArtifact {
-        relative_path: relative_path.into(),
-        content: molten::codec::to_text(value)?,
-    })
-}
-
 fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
     let mut paths = std::collections::BTreeSet::new();
     for artifact in artifacts {
@@ -122,18 +110,6 @@ fn validate_relative_artifact_path(path: &std::path::Path) -> molten::failures::
             "fabric-time artifact path escapes output root: {}",
             path.display()
         )));
-    }
-    Ok(())
-}
-
-fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
-    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
-    for artifact in artifacts {
-        let path = root.join(&artifact.relative_path);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-        }
-        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
     }
     Ok(())
 }

@@ -219,31 +219,33 @@ pub(in super::super) fn validate_profiled_output(
     while let Some(current) = stack.pop() {
         if current.is_record() {
             if let Some(label) = current.label().as_symbol() {
-                let label = label.as_ref();
-                if matches!(label, "secret" | "confidential" | "credential" | "private" | "secret-ref-v1") {
-                    return Err(crate::failures::Failure::invalid_harness(format!(
-                        "redaction transform missed sensitive marker {label}"
-                    )));
-                }
-                if label == "encrypted-ref" {
-                    return Err(crate::failures::Failure::invalid_harness(
-                        "malformed encrypted-ref marker in redacted repro bundle",
-                    ));
-                }
-                if label == "encrypted-ref-v1" {
-                    if profile != super::super::model::ReproExportProfile::EncryptedPrivate {
+                match label.as_ref() {
+                    "secret" | "confidential" | "credential" | "private" | "secret-ref-v1" => {
+                        return Err(crate::failures::Failure::invalid_harness(format!(
+                            "redaction transform missed sensitive marker {label}"
+                        )));
+                    }
+                    "encrypted-ref" => {
+                        return Err(crate::failures::Failure::invalid_harness(
+                            "malformed encrypted-ref marker in redacted repro bundle",
+                        ));
+                    }
+                    "encrypted-ref-v1" if profile != super::super::model::ReproExportProfile::EncryptedPrivate => {
                         return Err(crate::failures::Failure::invalid_harness(
                             "encrypted refs are allowed only in encrypted-private repro bundles",
                         ));
                     }
-                    let encrypted = crate::vault::parse_encrypted_ref(&current)?;
-                    super::super::filters::scrub::ensure_redaction_bound(
-                        encrypted_refs.len() + 1,
-                        MAX_REDACTION_ENCRYPTED_REFS,
-                        "redaction encrypted refs",
-                    )?;
-                    encrypted_refs.push(encrypted.encrypted_ref);
-                    continue;
+                    "encrypted-ref-v1" => {
+                        let encrypted = crate::vault::parse_encrypted_ref(&current)?;
+                        super::super::filters::scrub::ensure_redaction_bound(
+                            encrypted_refs.len() + 1,
+                            MAX_REDACTION_ENCRYPTED_REFS,
+                            "redaction encrypted refs",
+                        )?;
+                        encrypted_refs.push(encrypted.encrypted_ref);
+                        continue;
+                    }
+                    _ => {}
                 }
             }
             stack.push(crate::codec::value_to_iovalue(&current.label()));

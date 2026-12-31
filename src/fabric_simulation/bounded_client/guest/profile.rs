@@ -25,7 +25,6 @@ pub const GUEST_NON_CLAIMS: [&str; 6] = [
 ];
 const ED25519_PUBLIC_KEY_BYTES: usize = 32;
 const ED25519_SIGNATURE_BYTES: usize = 64;
-const GIT_REVISION_HEX: usize = 40;
 
 /// One measured file of the guest package: its package-relative path, raw-byte BLAKE3 ref and size.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -86,8 +85,12 @@ pub fn verify_guest_closure(
     }
     let public_key = fixed_hex::<ED25519_PUBLIC_KEY_BYTES>(public_key_hex, "guest signing public key")?;
     let signature = fixed_hex::<ED25519_SIGNATURE_BYTES>(signature_hex, "guest manifest signature")?;
+    // pqc-interop-quarantine: ChaosControl guest closure manifest Ed25519 verification pending
+    // ML-DSA-87 guest migration
     let key = ed25519_dalek::VerifyingKey::from_bytes(&public_key)
         .map_err(|_| crate::failures::Failure::invalid_harness("guest signing public key is not a valid point"))?;
+    // pqc-interop-quarantine: ChaosControl guest closure manifest Ed25519 verification pending
+    // ML-DSA-87 guest migration
     key.verify_strict(manifest_bytes, &ed25519_dalek::Signature::from_bytes(&signature))
         .map_err(|_| crate::failures::Failure::invalid_harness("guest manifest signature does not verify"))?;
     let manifest: GuestClosureManifest = serde_json::from_slice(manifest_bytes)
@@ -126,7 +129,7 @@ pub fn decode_guest_kernel(bytes: &[u8]) -> crate::failures::Result<GuestKernelB
     if binding.schema != GUEST_KERNEL_SCHEMA || binding.attribute != GUEST_KERNEL_ATTRIBUTE {
         return Err(crate::failures::Failure::invalid_harness("unsupported guest kernel schema or attribute"));
     }
-    if !is_git_revision(&binding.chaoscontrol_revision) {
+    if !molten_core::release_dependency::is_exact_revision(&binding.chaoscontrol_revision) {
         return Err(crate::failures::Failure::invalid_harness("guest kernel needs an immutable ChaosControl revision"));
     }
     validate_artifact(&binding.kernel)?;
@@ -141,10 +144,6 @@ fn validate_artifact(artifact: &GuestArtifact) -> crate::failures::Result<()> {
         return Err(crate::failures::Failure::invalid_harness("guest artifact needs a nonempty package-relative path"));
     }
     crate::codec::validate_content_ref(&artifact.blake3)
-}
-
-fn is_git_revision(value: &str) -> bool {
-    value.len() == GIT_REVISION_HEX && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn fixed_hex<const N: usize>(text: &str, label: &str) -> crate::failures::Result<[u8; N]> {

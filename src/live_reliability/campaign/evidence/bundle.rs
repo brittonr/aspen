@@ -234,7 +234,7 @@ fn validate_header(input: &Input) -> Result<(), Issue> {
             Issue::Class,
         ),
         (environment_admitted(&input.environment), Issue::Environment),
-        (revision_admitted(&input.aspen_rev), Issue::AspenRev),
+        (molten_core::release_dependency::is_exact_revision(&input.aspen_rev), Issue::AspenRev),
         (crate::live_reliability::profile::is_ref(&input.binding_ref), Issue::BindingRef),
     ];
     first_failed(checks)
@@ -252,10 +252,6 @@ fn environment_admitted(environment: &str) -> bool {
     .contains(&environment);
     let is_charset = environment.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
     (1..=MAX_NAME_BYTES).contains(&environment.len()) && is_charset && !is_reserved
-}
-
-fn revision_admitted(revision: &str) -> bool {
-    revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn name_admitted(name: &str) -> bool {
