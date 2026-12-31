@@ -46,56 +46,20 @@ pub(super) fn run_test_sign(input: Sign) -> molten::failures::Result<()> {
 }
 
 pub(super) fn run_operator_verify(input: Verify) -> molten::failures::Result<()> {
-    let signed_value = crate::app::shared::io::read_preserves_file(&input.signed_receipt)?;
-    super::ensure_keyring_selector_has_ledger(
-        input.key_ledger.as_deref(),
-        input.key_ref.as_deref(),
-        input.key_id.as_deref(),
-    )?;
-    if let Some(ledger) = input.key_ledger {
-        let keyring = super::load_signed_receipt_keyring(&ledger)?;
-        let verified = molten::proofs::verify_signed_receipt_with_keyring_policy(
-            &signed_value,
-            &molten::proofs::VerifySignedReceiptKeyringPolicy {
-                required_purpose: &input.purpose,
-                trust_root: &input.trust_root,
-                expected_signer: input.signer.as_deref(),
-                expected_subject_ref: input.subject_ref.as_deref(),
-                required_key_ref: input.key_ref.as_deref(),
-                required_key_id: input.key_id.as_deref(),
-                keys: &keyring.keys,
-                revocations: &keyring.revocations,
-            },
-        )?;
-        println!(
-            "receipts verify-signed ok envelope={} subject={} signer={} purpose={} key={} key-id={} keyring=current evidence-only=pass",
-            verified.receipt.envelope_ref,
-            verified.receipt.subject_ref,
-            verified.receipt.signer,
-            verified.receipt.purpose,
-            verified.key_ref,
-            verified.key_id
-        );
-    } else {
-        let verified = molten::proofs::verify_signed_receipt_with_policy(
-            &signed_value,
-            &molten::proofs::VerifySignedReceiptPolicy {
-                required_purpose: &input.purpose,
-                trust_root: &input.trust_root,
-                key: &input.key,
-                expected_signer: input.signer.as_deref(),
-                expected_subject_ref: input.subject_ref.as_deref(),
-            },
-        )?;
-        println!(
-            "receipts verify-signed ok envelope={} subject={} signer={} purpose={} evidence-only=pass",
-            verified.envelope_ref, verified.subject_ref, verified.signer, verified.purpose
-        );
-    }
-    Ok(())
+    verify_signed_receipt(input, VerifyOutput::Operator)
 }
 
 pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
+    verify_signed_receipt(input, VerifyOutput::Test)
+}
+
+#[derive(Clone, Copy)]
+enum VerifyOutput {
+    Operator,
+    Test,
+}
+
+fn verify_signed_receipt(input: Verify, output: VerifyOutput) -> molten::failures::Result<()> {
     let signed_value = crate::app::shared::io::read_preserves_file(&input.signed_receipt)?;
     super::ensure_keyring_selector_has_ledger(
         input.key_ledger.as_deref(),
@@ -117,15 +81,26 @@ pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
                 revocations: &keyring.revocations,
             },
         )?;
-        println!(
-            "signed receipt verify ok envelope={} subject={} signer={} purpose={} key={} key-id={}",
-            verified.receipt.envelope_ref,
-            verified.receipt.subject_ref,
-            verified.receipt.signer,
-            verified.receipt.purpose,
-            verified.key_ref,
-            verified.key_id
-        );
+        match output {
+            VerifyOutput::Operator => println!(
+                "receipts verify-signed ok envelope={} subject={} signer={} purpose={} key={} key-id={} keyring=current evidence-only=pass",
+                verified.receipt.envelope_ref,
+                verified.receipt.subject_ref,
+                verified.receipt.signer,
+                verified.receipt.purpose,
+                verified.key_ref,
+                verified.key_id
+            ),
+            VerifyOutput::Test => println!(
+                "signed receipt verify ok envelope={} subject={} signer={} purpose={} key={} key-id={}",
+                verified.receipt.envelope_ref,
+                verified.receipt.subject_ref,
+                verified.receipt.signer,
+                verified.receipt.purpose,
+                verified.key_ref,
+                verified.key_id
+            ),
+        }
     } else {
         let verified = molten::proofs::verify_signed_receipt_with_policy(
             &signed_value,
@@ -137,10 +112,16 @@ pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
                 expected_subject_ref: input.subject_ref.as_deref(),
             },
         )?;
-        println!(
-            "signed receipt verify ok envelope={} subject={} signer={} purpose={}",
-            verified.envelope_ref, verified.subject_ref, verified.signer, verified.purpose
-        );
+        match output {
+            VerifyOutput::Operator => println!(
+                "receipts verify-signed ok envelope={} subject={} signer={} purpose={} evidence-only=pass",
+                verified.envelope_ref, verified.subject_ref, verified.signer, verified.purpose
+            ),
+            VerifyOutput::Test => println!(
+                "signed receipt verify ok envelope={} subject={} signer={} purpose={}",
+                verified.envelope_ref, verified.subject_ref, verified.signer, verified.purpose
+            ),
+        }
     }
     Ok(())
 }

@@ -40,6 +40,15 @@ repos:
           - pre-commit
           - pre-push
 
+      - id: octet-guard-changed
+        name: shift-left octet guard (diff-scoped Tier-0)
+        entry: nu workflows/scripts/shift-left-gate.nu octet-guard
+        language: system
+        pass_filenames: false
+        stages:
+          - pre-commit
+          - pre-push
+
       - id: octet-seams-changed
         name: shift-left octet seams (diff-scoped)
         entry: nu workflows/scripts/shift-left-gate.nu octet-seams
@@ -55,6 +64,16 @@ repos:
         language: system
         pass_filenames: false
         files: ^workflows/.*\.ncl$
+        stages:
+          - pre-commit
+          - pre-push
+
+      - id: build-plan-lock-sync
+        name: shift-left unit2nix build-plan cargoLockHash check
+        entry: nu workflows/scripts/shift-left-gate.nu plan-lock-sync
+        language: system
+        pass_filenames: false
+        files: ^(Cargo\.lock|.*build-plan\.json)$
         stages:
           - pre-commit
           - pre-push

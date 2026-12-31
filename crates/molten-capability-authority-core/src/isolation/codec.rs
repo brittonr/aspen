@@ -176,16 +176,3 @@ pub(super) fn parse_wire_token<'a>(
         digest_blake3,
     })
 }
-
-pub(super) fn constant_time_eq_str(left: &str, right: &str) -> bool {
-    let left_bytes = left.as_bytes();
-    let right_bytes = right.as_bytes();
-    if left_bytes.len() != right_bytes.len() {
-        return false;
-    }
-    let mut diff = 0_u8;
-    for (&a, &b) in left_bytes.iter().zip(right_bytes.iter()) {
-        diff |= a ^ b;
-    }
-    diff == 0
-}

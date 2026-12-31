@@ -1,5 +1,5 @@
 # Pure Nushell step runner for `workflows/shift-left-gate.ncl`.
-# Subcommands: preflight | octet-seams | vein-drift | lattice-lint | nostd-ratchet | verdict
+# Subcommands: preflight | octet-guard | octet-seams | vein-drift | lattice-lint | nostd-ratchet | verdict
 
 def repo_root [] {
     $env.CURRENT_FILE | path dirname | path dirname | path dirname
@@ -31,6 +31,45 @@ def "main preflight" [] {
     } | to json -r | print
 }
 
+def "main octet-guard" [] {
+    let root = (repo_root)
+    let bin = (resolve_bin "cargo-octet")
+    if ($bin | is-empty) {
+        { arm: "octet_guard", passed: false, reason: "cargo-octet binary not found" } | to json -r | print
+        exit 1
+    }
+    let diff_base = ($env.SHIFT_LEFT_DIFF_BASE? | default "HEAD")
+    cd $root
+    let res = (
+        ^$bin guard
+            --changed-only
+            --diff-base $diff_base
+            --fail-on-errors
+            --output-format json
+        | complete
+    )
+    let stdout = ($res.stdout | str trim)
+    if ($stdout | is-empty) {
+        { arm: "octet_guard", passed: false, exit_code: $res.exit_code, stderr: ($res.stderr | str trim) } | to json -r | print
+        exit 1
+    }
+    let parsed = ($stdout | from json)
+    let error_count = ($parsed.error_count? | default 0)
+    let finding_count = ($parsed.finding_count? | default 0)
+    let ok = ($res.exit_code == 0) and ($error_count == 0)
+    {
+        arm: "octet_guard"
+        passed: $ok
+        files_scanned: ($parsed.files_scanned? | default 0)
+        elapsed_ms: ($parsed.elapsed_ms? | default 0)
+        finding_count: $finding_count
+        error_count: $error_count
+    } | to json -r | print
+    if not $ok {
+        exit 1
+    }
+}
+
 def "main octet-seams" [] {
     let root = (repo_root)
     let bin = (resolve_bin "cargo-octet")
@@ -54,15 +93,19 @@ def "main octet-seams" [] {
         exit 1
     }
     let parsed = ($res.stdout | from json)
-    let diag_count = ($parsed.diagnostics? | default [] | length)
+    let diags = ($parsed.diagnostics? | default [])
+    let blocking = ($diags | where {|d| ($d.severity? | default "error") != "note" })
+    let blocking_count = ($blocking | length)
+    let note_count = (($diags | length) - $blocking_count)
     {
         arm: "octet_seams"
-        passed: ($diag_count == 0)
+        passed: ($blocking_count == 0)
         files_scanned: ($parsed.files_scanned? | default 0)
-        diagnostics: $diag_count
+        blocking_diagnostics: $blocking_count
+        note_diagnostics: $note_count
         rule_counts: ($parsed.rule_counts? | default {})
     } | to json -r | print
-    if $diag_count != 0 {
+    if $blocking_count != 0 {
         exit 1
     }
 }
@@ -165,10 +208,45 @@ def "main nostd-ratchet" [] {
     }
 }
 
+def "main plan-lock-sync" [] {
+    let root = (repo_root)
+    let lock_path = ($root | path join "Cargo.lock")
+    let expected = (open --raw $lock_path | hash sha256)
+    let plans = (
+        [
+            ($root | path join "build-plan.json")
+            ($root | path join "release-policy-build-plan.json")
+            ($root | path join "molten-core-no-std-build-plan.json")
+        ]
+        | append (glob ($root | path join "nix" "no-std-kernels" "*.build-plan.json") | sort)
+        | where {|p| $p | path exists }
+    )
+    let stale = ($plans | each {|p|
+        let got = (open $p | get -o cargoLockHash | default "")
+        if $got != $expected {
+            { plan: ($p | path relative-to $root), expected: $expected, got: $got }
+        } else {
+            null
+        }
+    } | compact)
+    let ok = ($stale | is-empty)
+    {
+        arm: "plan_lock_sync"
+        passed: $ok
+        checked_plans: ($plans | length)
+        stale_count: ($stale | length)
+        stale: $stale
+    } | to json -r | print
+    if not $ok {
+        exit 1
+    }
+}
+
 def "main verdict" [] {
     let raw = ($in | default "" | str trim)
+    let has_pass = ($raw | str contains "\"passed\":true") or ($raw | str contains "\"passed\": true")
     let has_fail = ($raw | str contains "\"passed\":false") or ($raw | str contains "\"passed\": false")
-    let verdict = if $has_fail { "FAIL" } else { "PASS" }
+    let verdict = if ($raw | is-empty) or $has_fail or (not $has_pass) { "FAIL" } else { "PASS" }
     print $"SHIFT_LEFT_VERDICT=($verdict)"
     if $verdict != "PASS" {
         exit 1
@@ -176,5 +254,5 @@ def "main verdict" [] {
 }
 
 def main [] {
-    print "usage: shift-left-gate.nu <preflight|octet-seams|vein-drift|lattice-lint|nostd-ratchet|verdict>"
+    print "usage: shift-left-gate.nu <preflight|octet-guard|octet-seams|vein-drift|lattice-lint|nostd-ratchet|plan-lock-sync|verdict>"
 }

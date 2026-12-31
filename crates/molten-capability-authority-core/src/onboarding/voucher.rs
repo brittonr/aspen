@@ -229,7 +229,7 @@ impl JoinToken {
             issuer_ref: &self.issuer_ref,
             cluster_secret_ref: context.cluster_secret_ref,
         });
-        if !codec::constant_time_eq_str(&self.digest_blake3, &expected) {
+        if !crate::wire::constant_time_eq_str(&self.digest_blake3, &expected) {
             return Err(JoinTokenDenial::DigestVerificationFailed);
         }
         Ok(())

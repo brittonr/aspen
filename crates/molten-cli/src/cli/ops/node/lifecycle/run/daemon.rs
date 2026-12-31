@@ -9,7 +9,8 @@ pub(super) fn serve_local_continuous(
 
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(&input.state_root)?;
     let (shutdown_handle, shutdown_signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
-    let _signal_watcher = ContinuousSignalWatcher::spawn(shutdown_handle)?;
+    let _signal_watcher =
+        crate::app::shared::signal::ShutdownSignalWatcher::spawn(shutdown_handle, "aspen-serve-signal-watcher")?;
     let sink = molten_node_host::observability::StderrJsonSink;
     let controller = molten_node_host::serve_loop::ServeLoopController::new(
         molten_node_host::serve_loop::ServeLoopConfig {
@@ -57,75 +58,4 @@ pub(super) fn serve_local_continuous(
         summary.ticks_executed, summary.total_processed, summary.exit_reason, summary.wal_status
     );
     Ok(())
-}
-
-struct ContinuousSignalWatcher {
-    cancel_tx: Option<tokio::sync::oneshot::Sender<()>>,
-    thread: Option<std::thread::JoinHandle<()>>,
-}
-
-impl ContinuousSignalWatcher {
-    fn spawn(shutdown_handle: molten_node_host::serve_loop::ShutdownHandle) -> molten::failures::Result<Self> {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(molten::failures::Failure::from)?;
-        let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
-        let thread = std::thread::Builder::new()
-            .name(String::from("aspen-serve-signal-watcher"))
-            .spawn(move || {
-                runtime.block_on(wait_for_shutdown_signal(shutdown_handle, cancel_rx));
-            })
-            .map_err(molten::failures::Failure::from)?;
-        Ok(Self {
-            cancel_tx: Some(cancel_tx),
-            thread: Some(thread),
-        })
-    }
-}
-
-impl Drop for ContinuousSignalWatcher {
-    fn drop(&mut self) {
-        if let Some(tx) = self.cancel_tx.take() {
-            let _ = tx.send(());
-        }
-        if let Some(handle) = self.thread.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-async fn wait_for_shutdown_signal(
-    shutdown_handle: molten_node_host::serve_loop::ShutdownHandle,
-    mut cancel_rx: tokio::sync::oneshot::Receiver<()>,
-) {
-    #[cfg(unix)]
-    {
-        let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
-        tokio::select! {
-            _ = &mut cancel_rx => {}
-            _ = tokio::signal::ctrl_c() => {
-                shutdown_handle.trigger();
-            }
-            _ = async {
-                match sigterm.as_mut() {
-                    Some(stream) => {
-                        let _ = stream.recv().await;
-                    }
-                    None => std::future::pending::<()>().await,
-                }
-            } => {
-                shutdown_handle.trigger();
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        tokio::select! {
-            _ = &mut cancel_rx => {}
-            _ = tokio::signal::ctrl_c() => {
-                shutdown_handle.trigger();
-            }
-        }
-    }
 }

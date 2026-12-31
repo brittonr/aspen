@@ -73,3 +73,17 @@ pub(crate) fn require_supported_schema(value: &PackedValue, expected: &'static s
     }
     .into())
 }
+
+/// Constant-time equality comparison over UTF-8 byte slices of equal length.
+pub(crate) fn constant_time_eq_str(left: &str, right: &str) -> bool {
+    let left_bytes = left.as_bytes();
+    let right_bytes = right.as_bytes();
+    if left_bytes.len() != right_bytes.len() {
+        return false;
+    }
+    let mut diff = 0_u8;
+    for (&a, &b) in left_bytes.iter().zip(right_bytes.iter()) {
+        diff |= a ^ b;
+    }
+    diff == 0
+}

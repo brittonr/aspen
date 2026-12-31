@@ -185,7 +185,7 @@ fn verify_domain_wire_token<'a>(
         nonce_ref: parsed.nonce_ref,
         expires_at_secs: parsed.expires_at_secs,
     });
-    if !codec::constant_time_eq_str(parsed.digest_blake3, &expected_mac) {
+    if !crate::wire::constant_time_eq_str(parsed.digest_blake3, &expected_mac) {
         return Err(TrustDomainDenial::DigestVerificationFailed);
     }
     Ok(parsed)
