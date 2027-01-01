@@ -237,15 +237,13 @@ fn history(
 fn completions(
     observation: &Observation,
 ) -> Vec<(super::super::history::Outcome, Option<super::super::generator::Value>)> {
-    observation
-        .history
-        .events
-        .iter()
-        .filter_map(|event| match event {
-            super::super::history::Event::Complete { outcome, output, .. } => Some((*outcome, *output)),
-            _ => None,
-        })
-        .collect()
+    let mut out = Vec::new();
+    for event in &observation.history.events {
+        if let super::super::history::Event::Complete { outcome, output, .. } = event {
+            out.push((*outcome, *output));
+        }
+    }
+    out
 }
 
 // r[verify molten.testing.live_reliability_validation]

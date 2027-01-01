@@ -8,11 +8,7 @@
 //! module and needs Iroh listeners and process workspaces, while a fast-path shell sees exactly one
 //! replica, so one scoped leader with kernel followers is the closest real harness to drive it.
 
-mod ports;
-
-use ports::Outbox;
-use ports::Quiet;
-pub(super) use ports::Recording;
+pub(super) mod ports;
 
 use crate::fabric_consistency::fastpath::shell::BaseReplica;
 
@@ -21,7 +17,13 @@ type Event = crate::fabric_consistency::raft::ReplicaEvent;
 type Effect = crate::fabric_consistency::raft::ReplicaEffect;
 type State = crate::fabric_consistency::raft::ReplicaState;
 type Group = crate::fabric_consistency::Group;
-type Ports = crate::fabric_consistency::raft::ReplicaPortBundle<Quiet, Outbox, Quiet, Quiet, Quiet>;
+type Ports = crate::fabric_consistency::raft::ReplicaPortBundle<
+    ports::Quiet,
+    ports::Outbox,
+    ports::Quiet,
+    ports::Quiet,
+    ports::Quiet,
+>;
 pub(super) type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<Ports>;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
@@ -29,7 +31,7 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 pub(super) type Service =
-    crate::fabric_consistency::fastpath::shell::FastPathService<Recording, super::FixedRoute, super::Fifo>;
+    crate::fabric_consistency::fastpath::shell::FastPathService<ports::Recording, super::FixedRoute, super::Fifo>;
 
 pub(super) const LEADER: &str = "node-a";
 const MAX_ROUTING_ROUNDS: usize = 16;
@@ -146,11 +148,11 @@ impl Cluster {
             .collect();
         let plan = start_plan(&group, bindings);
         let adapters = crate::fabric_consistency::raft::ReplicaAdapterSet {
-            durability: Quiet,
-            transport: Outbox::default(),
-            time: Quiet,
-            application: Quiet,
-            control: Quiet,
+            durability: ports::Quiet,
+            transport: ports::Outbox::default(),
+            time: ports::Quiet,
+            application: ports::Quiet,
+            control: ports::Quiet,
         };
         let ports = Ports::new(identity(&plan), adapters).expect("bound port bundle");
         let (_events, inbox) = tokio::sync::mpsc::channel(INBOX_CAPACITY);
@@ -254,7 +256,7 @@ pub(super) fn start(
     decision: &Decision,
     descriptor: Descriptor,
     replica: &Replica,
-    bound: (&Storage, &Recording),
+    bound: (&Storage, &ports::Recording),
 ) -> Service {
     let ports = ports(descriptor, bound, super::FixedRoute::fast(), std::time::Instant::now);
     Service::start(decision, replica, ports).expect("fast-path service start")
@@ -264,10 +266,10 @@ pub(super) fn start(
 /// port reads `clock`.
 pub(super) fn ports<R>(
     descriptor: Descriptor,
-    (storage, wire): (&Storage, &Recording),
+    (storage, wire): (&Storage, &ports::Recording),
     router: R,
     clock: fn() -> std::time::Instant,
-) -> crate::fabric_consistency::fastpath::shell::FastPathPorts<Recording, R, super::Fifo> {
+) -> crate::fabric_consistency::fastpath::shell::FastPathPorts<ports::Recording, R, super::Fifo> {
     crate::fabric_consistency::fastpath::shell::FastPathPorts {
         descriptor,
         service_profile_ref: super::test_ref("cluster-service-profile"),

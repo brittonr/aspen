@@ -5,10 +5,6 @@
 //! path. Items naming the harness selection exist only where `molten-fastpath-core/test-fixtures`
 //! compiles it.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
-
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
@@ -19,9 +15,14 @@ type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 /// Start a service for `decision` on `descriptor` beside a fresh elected replica; report its status
 /// and whether it created the fast-acceptance table.
 async fn started(decision: &Decision, descriptor: Descriptor) -> (Status, bool) {
-    let cluster = Cluster::elected().await;
-    let storage = Storage::new();
-    let service = super::cluster::start(decision, descriptor, &cluster.leader, (&storage, &Recording::default()));
+    let cluster = super::cluster::Cluster::elected().await;
+    let storage = super::cluster::Storage::new();
+    let service = super::cluster::start(
+        decision,
+        descriptor,
+        &cluster.leader,
+        (&storage, &super::cluster::ports::Recording::default()),
+    );
     (service.status().expect("status"), storage.has_table())
 }
 
@@ -49,9 +50,9 @@ async fn an_admitted_simulation_composite_never_runs_live() {
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[tokio::test]
 async fn an_inactive_service_commits_submissions_on_the_original_path() {
-    let mut cluster = Cluster::elected().await;
-    let storage = Storage::new();
-    let wire = Recording::default();
+    let mut cluster = super::cluster::Cluster::elected().await;
+    let storage = super::cluster::Storage::new();
+    let wire = super::cluster::ports::Recording::default();
     let mut service = super::cluster::start(&Decision::BaseOnly, base_descriptor(), &cluster.leader, (&storage, &wire));
     let operation = super::operation("session-a", 1);
     let request_ref = crate::fabric_consistency::fastpath::shell::request_ref(&operation).expect("request ref");
@@ -96,12 +97,12 @@ molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.fast_path_acceleration.evidence]
     #[tokio::test]
     async fn a_matching_loopback_composite_runs_live_beside_the_replica() {
-        let cluster = Cluster::elected().await;
-        let storage = Storage::new();
+        let cluster = super::cluster::Cluster::elected().await;
+        let storage = super::cluster::Storage::new();
         let descriptor = loopback();
         let decision = super::cluster::admit(&descriptor);
         let non_claims = descriptor.non_claims.clone();
-        let service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &Recording::default()));
+        let service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &super::cluster::ports::Recording::default()));
         let status = service.status().expect("status");
         assert!(status.is_active);
         assert_eq!(status.inactive_reason, None);

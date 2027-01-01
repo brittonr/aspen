@@ -205,40 +205,72 @@ pub fn canonical_value_within(value: &serde_json::Value, budget: u64) -> Result<
     project(value, 0, &mut remaining)
 }
 
-fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Result<preserves::IOValue, String> {
+#[octet::sealed_enum]
+enum ProjectStep<'a> {
+    Visit(&'a serde_json::Value, usize),
+    Array(usize),
+    Entry(&'a str),
+    Map(usize),
+}
+
+fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Result<preserves::IOValue, String> {
+    let mut work = vec![ProjectStep::Visit(root, depth)];
+    let mut out = Vec::new();
+    while let Some(step) = work.pop() {
+        match step {
+            ProjectStep::Visit(value, depth) => project_visit(value, depth, remaining, &mut work, &mut out)?,
+            ProjectStep::Array(count) => {
+                let start = out.len().saturating_sub(count);
+                let items = out.split_off(start);
+                out.push(crate::codec::sequence(items));
+            }
+            ProjectStep::Entry(key) => {
+                let item = out.pop().ok_or_else(|| "canonical-value-bound".to_owned())?;
+                out.push(crate::codec::record("entry", vec![crate::codec::string(key), item]));
+            }
+            ProjectStep::Map(count) => {
+                let start = out.len().saturating_sub(count);
+                let fields = out.split_off(start);
+                out.push(crate::codec::record("map", fields));
+            }
+        }
+    }
+    out.pop().ok_or_else(|| "canonical-value-bound".to_owned())
+}
+
+fn project_visit<'a>(
+    value: &'a serde_json::Value,
+    depth: usize,
+    remaining: &mut u64,
+    work: &mut Vec<ProjectStep<'a>>,
+    out: &mut Vec<preserves::IOValue>,
+) -> Result<(), String> {
     if depth > 32 || *remaining == 0 {
         return Err("canonical-value-bound".into());
     }
     *remaining = (*remaining).saturating_sub(1);
-    let fields = match value {
-        serde_json::Value::Null => return Ok(crate::codec::record("null", vec![])),
-        serde_json::Value::Bool(v) => return Ok(crate::codec::bool_value(*v)),
+    match value {
+        serde_json::Value::Null => out.push(crate::codec::record("null", vec![])),
+        serde_json::Value::Bool(v) => out.push(crate::codec::bool_value(*v)),
         serde_json::Value::Number(v) => {
-            return Ok(crate::codec::record("integer", vec![crate::codec::string(v.to_string())]));
+            out.push(crate::codec::record("integer", vec![crate::codec::string(v.to_string())]));
         }
-        serde_json::Value::String(v) if v.len() <= 1_048_576 => return Ok(crate::codec::string(v)),
+        serde_json::Value::String(v) if v.len() <= 1_048_576 => out.push(crate::codec::string(v)),
         serde_json::Value::String(_) => return Err("canonical-string-bound".into()),
         serde_json::Value::Array(values) => {
-            let values = values
-                .iter()
-                .map(|v| project(v, depth.saturating_add(1), remaining))
-                .collect::<Result<Vec<_>, _>>()?;
-            return Ok(crate::codec::sequence(values));
+            work.push(ProjectStep::Array(values.len()));
+            work.extend(values.iter().rev().map(|v| ProjectStep::Visit(v, depth.saturating_add(1))));
         }
         serde_json::Value::Object(values) => {
             let ordered: std::collections::BTreeMap<_, _> = values.iter().collect();
-            ordered
-                .into_iter()
-                .map(|(k, v)| {
-                    Ok(crate::codec::record("entry", vec![
-                        crate::codec::string(k),
-                        project(v, depth.saturating_add(1), remaining)?,
-                    ]))
-                })
-                .collect::<Result<Vec<_>, String>>()?
+            work.push(ProjectStep::Map(ordered.len()));
+            for (k, v) in ordered.into_iter().rev() {
+                work.push(ProjectStep::Entry(k.as_str()));
+                work.push(ProjectStep::Visit(v, depth.saturating_add(1)));
+            }
         }
-    };
-    Ok(crate::codec::record("map", fields))
+    }
+    Ok(())
 }
 
 /// Producer-owned identity protocol, distinct from Molten canonical receipt references.
@@ -252,42 +284,5 @@ pub fn semantic_history_id(history: &crate::live_reliability::history::Document)
 }
 
 #[cfg(all(test, target_os = "linux"))]
-mod tests {
-    // r[verify molten.consensus.live_linearizability]
-    #[test]
-    fn executes_only_the_pinned_image_for_both_actions() {
-        use std::os::unix::fs::PermissionsExt;
-
-        // A shell fixture exercises execution and substitution, not register semantics.
-        let script = "#!/bin/sh\nset -eu\ncase \"$1\" in\ncheck) printf '%s\\n' '{\"verdict\":\"valid\"}' > \"$3\"; [ -f \"${3%/*}/rewrite\" ] && printf '#!/bin/sh\\nexit 0\\n' > \"${3%/*}/checker\" ;;\nvalidate) [ ! -f \"${3%/*}/rewrite\" ] ;;\n*) exit 2 ;;\nesac\n";
-        let workspace = crate::test_support::process_workspace("live-checker-image").expect("owned workspace");
-        let root: &std::path::Path = workspace.as_ref();
-        let directory =
-            cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).expect("open work directory");
-        let executable = root.join("checker");
-        std::fs::write(&executable, script).expect("write checker");
-        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).expect("make checker executable");
-        let config = super::Admitted {
-            executable,
-            executable_blake3: format!("blake3:{}", blake3::hash(script.as_bytes()).to_hex()),
-            checker_ref: format!("blake3:{}", blake3::hash(b"reference-fixture").to_hex()),
-            timeout_ms: 5_000,
-            max_bytes: 1024,
-        };
-        let history = serde_json::json!({"input":"synthetic"});
-        let files = super::Files {
-            root: &directory,
-            history: &history,
-        };
-        let checked = super::run(&config, &files).expect("execute check then validate with the original image");
-        assert_eq!(checked.report(), &serde_json::json!({"verdict":"valid"}));
-
-        directory.write("rewrite", b"").expect("enable substitution during check");
-        assert_eq!(super::run(&config, &files).unwrap_err(), "checker-validate-failed");
-        assert_eq!(directory.read("checker").expect("rewritten inode").as_slice(), b"#!/bin/sh\nexit 0\n");
-
-        directory.remove_file("history.json").expect("clear work history");
-        assert_eq!(super::run(&config, &files).unwrap_err(), "checker-identity");
-        assert!(!directory.exists("history.json"));
-    }
-}
+#[path = "checker/tests.rs"]
+mod tests;

@@ -5,6 +5,27 @@ where
     P: ExecutionFabricPort,
     J: NativeHostJournal,
 {
+    fn finish_receipt(
+        &mut self,
+        operation_ref: &str,
+        envelope: &CanonicalCallbackEnvelope,
+        state: NativeOperationState,
+        receipt_ref: String,
+        lifecycle: ExecutionLifecycleState,
+        diagnostic_code: Option<&'static str>,
+    ) -> Result<(), CallbackFailure> {
+        self.complete_callback(CallbackCompletionInput {
+            operation_ref,
+            envelope_ref: &envelope.envelope_ref,
+            invocation: &envelope.invocation,
+            state,
+            terminal_ref: (state == NativeOperationState::Terminal).then(|| receipt_ref.clone()),
+            execution_receipt_ref: Some(receipt_ref),
+            lifecycle,
+            diagnostic_code,
+        })
+    }
+
     pub(super) fn accept_execution_receipt(
         &mut self,
         operation_ref: &str,
@@ -15,16 +36,14 @@ where
             && receipt.process.disposition == ObservedDisposition::ExitPolicyAccepted
             && !receipt.process.stdout.truncated;
         if !is_accepted {
-            self.complete_callback(CallbackCompletionInput {
+            self.finish_receipt(
                 operation_ref,
-                envelope_ref: &envelope.envelope_ref,
-                invocation: &envelope.invocation,
-                state: NativeOperationState::Terminal,
-                terminal_ref: Some(receipt.receipt_ref.clone()),
-                execution_receipt_ref: Some(receipt.receipt_ref.clone()),
-                lifecycle: receipt.process.lifecycle,
-                diagnostic_code: Some(CALLBACK_DIAGNOSTIC_CODE),
-            })?;
+                envelope,
+                NativeOperationState::Terminal,
+                receipt.receipt_ref,
+                receipt.process.lifecycle,
+                Some(CALLBACK_DIAGNOSTIC_CODE),
+            )?;
             return Err(CallbackFailure::ProcessObservation(CALLBACK_DIAGNOSTIC_CODE));
         }
         let maximum_values = self.maximum_materialized_values()?;
@@ -36,24 +55,18 @@ where
         ) {
             Ok(outcome) => outcome,
             Err(error) => {
-                self.complete_callback(CallbackCompletionInput {
+                self.finish_receipt(
                     operation_ref,
-                    envelope_ref: &envelope.envelope_ref,
-                    invocation: &envelope.invocation,
-                    state: NativeOperationState::Terminal,
-                    terminal_ref: Some(receipt.receipt_ref.clone()),
-                    execution_receipt_ref: Some(receipt.receipt_ref),
-                    lifecycle: ExecutionLifecycleState::Exited,
-                    diagnostic_code: Some(CALLBACK_WIRE_CODE),
-                })?;
+                    envelope,
+                    NativeOperationState::Terminal,
+                    receipt.receipt_ref,
+                    ExecutionLifecycleState::Exited,
+                    Some(CALLBACK_WIRE_CODE),
+                )?;
                 return Err(CallbackFailure::Wire(error.to_string()));
             }
         };
         let outcome = materialized.project();
-        // The native process answered this invocation, so the materialized
-        // outcome must carry the invocation's own generation and incarnation.
-        // The executing host checks the invocation against the current
-        // instance when it validates the completion it receives.
         let issues = validate_callback_outcome(
             self.template.admitted.manifest(),
             envelope.invocation.generation,
@@ -62,46 +75,53 @@ where
             &outcome,
         );
         if !issues.is_empty() {
-            self.complete_callback(CallbackCompletionInput {
+            self.finish_receipt(
                 operation_ref,
-                envelope_ref: &envelope.envelope_ref,
-                invocation: &envelope.invocation,
-                state: NativeOperationState::Terminal,
-                terminal_ref: Some(receipt.receipt_ref.clone()),
-                execution_receipt_ref: Some(receipt.receipt_ref),
-                lifecycle: ExecutionLifecycleState::Exited,
-                diagnostic_code: Some(CALLBACK_WIRE_CODE),
-            })?;
+                envelope,
+                NativeOperationState::Terminal,
+                receipt.receipt_ref,
+                ExecutionLifecycleState::Exited,
+                Some(CALLBACK_WIRE_CODE),
+            )?;
             return Err(CallbackFailure::Admission(format!("callback outcome denied: {issues:?}")));
         }
         if let Err(error) = self.publish_outcome_values(operation_ref, &materialized) {
-            let state = match &error {
-                CallbackFailure::Value(failure) if failure.may_have_published() => NativeOperationState::Unknown,
-                _ => NativeOperationState::Terminal,
-            };
-            self.complete_callback(CallbackCompletionInput {
-                operation_ref,
-                envelope_ref: &envelope.envelope_ref,
-                invocation: &envelope.invocation,
-                state,
-                terminal_ref: (state == NativeOperationState::Terminal).then(|| receipt.receipt_ref.clone()),
-                execution_receipt_ref: Some(receipt.receipt_ref),
-                lifecycle: ExecutionLifecycleState::Exited,
-                diagnostic_code: Some(CALLBACK_VALUE_CODE),
-            })?;
-            return Err(error);
+            return self.record_publish_failure(operation_ref, envelope, receipt.receipt_ref, error);
         }
-        self.complete_callback(CallbackCompletionInput {
+        self.finish_receipt(
             operation_ref,
-            envelope_ref: &envelope.envelope_ref,
-            invocation: &envelope.invocation,
-            state: NativeOperationState::Terminal,
-            terminal_ref: Some(receipt.receipt_ref.clone()),
-            execution_receipt_ref: Some(receipt.receipt_ref),
-            lifecycle: ExecutionLifecycleState::Exited,
-            diagnostic_code: None,
-        })?;
+            envelope,
+            NativeOperationState::Terminal,
+            receipt.receipt_ref,
+            ExecutionLifecycleState::Exited,
+            None,
+        )?;
         Ok(outcome)
+    }
+
+    fn record_publish_failure(
+        &mut self,
+        operation_ref: &str,
+        envelope: &CanonicalCallbackEnvelope,
+        receipt_ref: String,
+        error: CallbackFailure,
+    ) -> Result<CallbackOutcome, CallbackFailure> {
+        let state = if let CallbackFailure::Value(failure) = &error
+            && failure.may_have_published()
+        {
+            NativeOperationState::Unknown
+        } else {
+            NativeOperationState::Terminal
+        };
+        self.finish_receipt(
+            operation_ref,
+            envelope,
+            state,
+            receipt_ref,
+            ExecutionLifecycleState::Exited,
+            Some(CALLBACK_VALUE_CODE),
+        )?;
+        Err(error)
     }
 
     fn publish_outcome_values(
@@ -255,31 +275,4 @@ where
         next.state_ref = Some(state_ref.clone());
         self.replace_instance(next).map_err(|error| error.diagnostic_code().to_string())
     }
-}
-
-pub(super) fn callback_operation_ref(context: &CallbackContext, invocation: &CallbackInvocation) -> String {
-    native_identity_ref(&[
-        "native-callback-operation-v2",
-        &context.instance_id,
-        &context.manifest_ref,
-        invocation.callback.as_str(),
-        &invocation.generation.to_string(),
-        &invocation.sequence.to_string(),
-        &invocation.event_ref,
-    ])
-}
-
-pub(super) fn insert_publication_value<'a>(
-    values: &mut std::collections::BTreeMap<String, (String, &'a NativeCallbackValue)>,
-    role: String,
-    value: &'a NativeCallbackValue,
-) -> Result<(), CallbackFailure> {
-    if let Some((_existing_role, existing)) = values.get(&value.value_ref) {
-        if existing.bytes != value.bytes {
-            return Err(CallbackFailure::Admission("equal native value references carry different bytes".to_string()));
-        }
-        return Ok(());
-    }
-    values.insert(value.value_ref.clone(), (role, value));
-    Ok(())
 }

@@ -30,7 +30,6 @@
 //! fails closed to the original path (no fast acceptance or attempt; the base engine alone).
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "fast-path wire and base-replica names stay explicit at the shell boundary"
 )]
@@ -40,38 +39,29 @@
 // time port and telemetry under `telemetry/`; the module paths stay flat.
 mod activation;
 mod base;
+mod drive;
 mod framing;
+mod node;
+mod ports;
 mod reporting;
+mod service;
 mod supervision;
 mod telemetry;
 
-use self::framing::codec;
-use self::framing::wire;
-use self::reporting::evidence;
-use self::reporting::status;
-use self::reporting::verify;
-use self::supervision::policy;
-use self::supervision::supervisor;
-use self::telemetry::clock;
-mod drive;
-mod node;
-mod ports;
-mod service;
-
 pub use activation::*;
 pub use base::*;
-pub use clock::*;
-pub use codec::MAX_FAST_PATH_VIEW_OPERATIONS;
-pub use codec::record_bytes;
-pub use codec::record_of;
-pub use codec::request_ref;
-pub use evidence::*;
+pub use framing::codec::MAX_FAST_PATH_VIEW_OPERATIONS;
+pub use framing::codec::record_bytes;
+pub use framing::codec::record_of;
+pub use framing::codec::request_ref;
+pub use framing::wire::*;
 pub use node::*;
-pub use policy::*;
 pub use ports::*;
+pub use reporting::evidence::*;
+pub use reporting::status::*;
+pub use reporting::verify::*;
 pub use service::*;
-pub use status::*;
-pub use supervisor::*;
+pub use supervision::policy::*;
+pub use supervision::supervisor::*;
+pub use telemetry::clock::*;
 pub use telemetry::*;
-pub use verify::*;
-pub use wire::*;

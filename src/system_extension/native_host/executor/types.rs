@@ -67,6 +67,8 @@ impl CallbackFailure {
     }
 }
 
+/// Lock ordering: `journal`, `values`, and `instance` are never nested in cycles; acquire in
+/// `journal` -> `instance` -> `values` order when combined.
 pub struct Process<P, J>
 where
     P: ExecutionFabricPort,
@@ -90,4 +92,31 @@ pub(super) struct CallbackCompletionInput<'a> {
     pub(super) execution_receipt_ref: Option<String>,
     pub(super) lifecycle: ExecutionLifecycleState,
     pub(super) diagnostic_code: Option<&'static str>,
+}
+
+pub(super) fn callback_operation_ref(context: &CallbackContext, invocation: &CallbackInvocation) -> String {
+    native_identity_ref(&[
+        "native-callback-operation-v2",
+        &context.instance_id,
+        &context.manifest_ref,
+        invocation.callback.as_str(),
+        &invocation.generation.to_string(),
+        &invocation.sequence.to_string(),
+        &invocation.event_ref,
+    ])
+}
+
+pub(super) fn insert_publication_value<'a>(
+    values: &mut std::collections::BTreeMap<String, (String, &'a NativeCallbackValue)>,
+    role: String,
+    value: &'a NativeCallbackValue,
+) -> Result<(), CallbackFailure> {
+    if let Some((_existing_role, existing)) = values.get(&value.value_ref) {
+        if existing.bytes != value.bytes {
+            return Err(CallbackFailure::Admission("equal native value references carry different bytes".to_string()));
+        }
+        return Ok(());
+    }
+    values.insert(value.value_ref.clone(), (role, value));
+    Ok(())
 }

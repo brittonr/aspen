@@ -1,19 +1,9 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the integration fixture composes published world-commit ports and DTOs explicitly"
-)]
-use std::collections::BTreeMap;
-
 use molten::world_commit::*;
 use molten_core::world_commit::*;
-use molten_node_host::node_state::NamespaceKind;
-use molten_node_host::node_state::Scope;
 const INITIAL_REVISION: u64 = 1;
 const DRIFTED_REVISION: u64 = 2;
 #[derive(Debug, Default)]
-struct Roots(BTreeMap<RootKind, ObservedRootMaterial>);
+struct Roots(std::collections::BTreeMap<RootKind, ObservedRootMaterial>);
 impl WorldRootObservationPort for Roots {
     fn observe_root(&mut self, kind: RootKind) -> std::result::Result<ObservedRootMaterial, WorldCommitPortError> {
         self.0
@@ -24,8 +14,8 @@ impl WorldRootObservationPort for Roots {
 }
 #[derive(Debug, Default)]
 struct Store {
-    roots: BTreeMap<String, Vec<u8>>,
-    commits: BTreeMap<String, Vec<u8>>,
+    roots: std::collections::BTreeMap<String, Vec<u8>>,
+    commits: std::collections::BTreeMap<String, Vec<u8>>,
     mutations: Vec<String>,
     outcome: Option<PublicationOutcome>,
 }
@@ -67,7 +57,7 @@ impl WorldCommitPublicationPort for Store {
     }
 }
 #[derive(Debug, Default)]
-struct Revisions(BTreeMap<String, RevisionRecheck>);
+struct Revisions(std::collections::BTreeMap<String, RevisionRecheck>);
 impl WorldRevisionRecheckPort for Revisions {
     fn recheck_revision(
         &mut self,
@@ -268,7 +258,13 @@ fn closure_accepts_shared_ancestor_and_requires_transitive_parent_objects() -> T
 fn local_store_closure_and_restore_roundtrip() -> TestResult {
     // r[verify molten.world_commit.restore]
     let temporary = ok("temporary root", cap_tempfile::tempdir(cap_tempfile::ambient_authority()))?;
-    let storage = ok("storage", Scope::from_dir(NamespaceKind::Storage, ok("clone root", temporary.try_clone())?))?;
+    let storage = ok(
+        "storage",
+        molten_node_host::node_state::Scope::from_dir(
+            molten_node_host::node_state::NamespaceKind::Storage,
+            ok("clone root", temporary.try_clone())?,
+        ),
+    )?;
     let mut store = ok("store", LocalWorldCommitStore::open(&storage))?;
     let (input, mut roots, mut revisions) = inputs()?;
     let execution = ok("capture", capture_world_commit(&input, &mut roots, &mut store, &mut revisions))?;

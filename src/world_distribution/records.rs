@@ -1,9 +1,4 @@
-use artifact_binding_core::RetirementClassification;
 use molten_core::world_distribution::*;
-use preserves::IOValue;
-
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const WORLD_DISTRIBUTION_RECORD_CONTEXT: &str = "onixresearch.molten.world-distribution.record.v1";
 const SYNC_REQUEST_RECORD: &str = "molten-world-sync-request-v1";
@@ -15,7 +10,9 @@ const REACHABILITY_RECEIPT_RECORD: &str = "molten-world-reachability-receipt-v1"
 
 pub type CanonicalWorldDistributionRecord = crate::codec::CanonicalPreservesRecord;
 
-pub fn canonical_world_sync_request(plan: &WorldClosurePlan) -> Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_world_sync_request(
+    plan: &WorldClosurePlan,
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "sync-request",
@@ -43,7 +40,9 @@ pub fn canonical_world_sync_request(plan: &WorldClosurePlan) -> Result<Canonical
     )
 }
 
-pub fn canonical_world_closure_plan(plan: &WorldClosurePlan) -> Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_world_closure_plan(
+    plan: &WorldClosurePlan,
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&plan.non_claims)?;
     canonical(
         "closure-plan",
@@ -68,7 +67,9 @@ pub fn canonical_world_closure_plan(plan: &WorldClosurePlan) -> Result<Canonical
     )
 }
 
-pub fn canonical_world_claim_admission(admission: &WorldClaimAdmission) -> Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_world_claim_admission(
+    admission: &WorldClaimAdmission,
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&admission.non_claims)?;
     let conflict = admission.conflict.as_ref().map_or_else(
         || record("none", Vec::new()),
@@ -126,7 +127,9 @@ pub fn canonical_world_claim_admission(admission: &WorldClaimAdmission) -> Resul
     )
 }
 
-pub fn canonical_world_retention_report(report: &WorldRetentionReport) -> Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_world_retention_report(
+    report: &WorldRetentionReport,
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     require_non_claims(&report.non_claims)?;
     canonical(
         "retention-report",
@@ -151,7 +154,9 @@ pub fn canonical_world_retention_report(report: &WorldRetentionReport) -> Result
     )
 }
 
-pub fn canonical_world_reachability_receipt(report: &WorldRetentionReport) -> Result<CanonicalWorldDistributionRecord> {
+pub fn canonical_world_reachability_receipt(
+    report: &WorldRetentionReport,
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     let roots = canonical_world_retention_report(report)?;
     canonical(
         "reachability-receipt",
@@ -173,9 +178,9 @@ pub fn canonical_world_sync_receipt(
     dag_receipt_ref: &str,
     complete: bool,
     verified: u64,
-) -> Result<CanonicalWorldDistributionRecord> {
+) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     crate::codec::validate_content_ref(dag_receipt_ref)
-        .map_err(|_| Failure::invalid_harness("world sync DAG receipt ref is invalid"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("world sync DAG receipt ref is invalid"))?;
     require_non_claims(&plan.non_claims)?;
     canonical(
         "sync-receipt",
@@ -191,61 +196,61 @@ pub fn canonical_world_sync_receipt(
     )
 }
 
-fn require_non_claims(non_claims: &[String]) -> Result<()> {
+fn require_non_claims(non_claims: &[String]) -> crate::failures::Result<()> {
     let expected = distribution_non_claims();
     if non_claims != expected {
-        return Err(Failure::invalid_harness("world distribution non-claims are incomplete"));
+        return Err(crate::failures::Failure::invalid_harness("world distribution non-claims are incomplete"));
     }
     Ok(())
 }
 
-fn classification(value: RetirementClassification) -> &'static str {
+fn classification(value: artifact_binding_core::RetirementClassification) -> &'static str {
     match value {
-        RetirementClassification::Retired => "retired",
-        RetirementClassification::Live => "live",
-        RetirementClassification::Incomplete => "incomplete",
-        RetirementClassification::Unknown => "unknown",
+        artifact_binding_core::RetirementClassification::Retired => "retired",
+        artifact_binding_core::RetirementClassification::Live => "live",
+        artifact_binding_core::RetirementClassification::Incomplete => "incomplete",
+        artifact_binding_core::RetirementClassification::Unknown => "unknown",
     }
 }
 
-fn canonical(kind: &str, value: IOValue) -> Result<CanonicalWorldDistributionRecord> {
+fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalWorldDistributionRecord> {
     crate::codec::keyed_canonical_preserves_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
 }
 
-fn non_claims() -> IOValue {
+fn non_claims() -> preserves::IOValue {
     field("non-claims", sequence(WORLD_DISTRIBUTION_NON_CLAIMS.iter().map(string).collect()))
 }
 
-fn refs(values: &[String]) -> IOValue {
+fn refs(values: &[String]) -> preserves::IOValue {
     sequence(values.iter().map(string).collect())
 }
 
-fn field(label: &'static str, value: IOValue) -> IOValue {
+fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
     record(label, vec![value])
 }
 
-fn boolean(value: bool) -> IOValue {
+fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-fn usize_value(value: usize) -> crate::failures::Result<IOValue> {
+fn usize_value(value: usize) -> crate::failures::Result<preserves::IOValue> {
     let converted = u64::try_from(value)
         .map_err(|_| crate::failures::Failure::invalid_harness("world distribution count exceeds u64"))?;
     Ok(crate::codec::u64_value(converted))
 }
 
-fn number(value: u64) -> IOValue {
+fn number(value: u64) -> preserves::IOValue {
     crate::codec::u64_value(value)
 }
 
-fn string(value: impl AsRef<str>) -> IOValue {
+fn string(value: impl AsRef<str>) -> preserves::IOValue {
     crate::codec::string(value.as_ref())
 }
 
-fn sequence(values: Vec<IOValue>) -> IOValue {
+fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
     crate::codec::sequence(values)
 }
 
-fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
+fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
     crate::codec::record(label, fields)
 }

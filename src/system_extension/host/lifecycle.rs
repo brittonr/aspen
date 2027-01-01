@@ -128,8 +128,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .require_executed("start")?;
         self.apply_simple_transition(super::LifecycleEventKind::StartSucceeded)?;
 
-        let (lifecycle_receipts, callback_receipts) =
-            super::recovery::collect_artifacts(&self.evidence[evidence_start..]);
+        let (lifecycle_receipts, callback_receipts) = super::types::collect_artifacts(&self.evidence[evidence_start..]);
         Ok(ActivationArtifacts {
             lifecycle_receipts,
             callback_receipts,
@@ -169,7 +168,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             &event,
             self.invocation_sequence,
         )
-        .map_err(|issues| super::recovery::validation_error("callback dispatch", &issues))?;
+        .map_err(|issues| super::types::validation_error("callback dispatch", &issues))?;
         self.usage = plan.next_usage;
         let Some(invocation) = plan.invocation else {
             return Ok(DispatchResult::Deferred {
@@ -180,90 +179,90 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         self.invocation_sequence = invocation.sequence;
         self.record_observed_invocation(invocation.callback)?;
 
-        let execution = self.executor.invoke(&invocation);
-        match execution {
-            Err(_executor_error) => self.fail_invocation(InvocationFailureInput {
+        match self.executor.invoke(&invocation) {
+            Err(executor_error) => self.fail_invocation(InvocationFailureInput {
                 invocation: &invocation,
                 accounted_bytes: event.accounted_bytes,
                 decision: super::CallbackExecutionDecision::ExecutorFailed,
                 // The executor reports its own bounded code (wire, value, journal, execution);
                 // the generic label would hide which check refused the callback.
-                diagnostic: &_executor_error,
+                diagnostic: &executor_error,
                 outcome: None,
                 failure_class: self.executor.failure_class(),
             }),
-            Ok(outcome) => {
-                let outcome_issues = super::validate_callback_outcome(
-                    self.admitted.manifest(),
-                    self.state.generation,
-                    self.state.incarnation,
-                    &invocation,
-                    &outcome,
-                );
-                if !outcome_issues.is_empty() {
-                    return self.fail_invocation(InvocationFailureInput {
-                        invocation: &invocation,
-                        accounted_bytes: event.accounted_bytes,
-                        decision: super::CallbackExecutionDecision::OutcomeDenied,
-                        diagnostic: OUTCOME_DENIED_DIAGNOSTIC,
-                        outcome: Some(&outcome),
-                        failure_class: super::FailureClass::PolicyViolation,
-                    });
-                }
-                let reserved = super::effects::effect_request_count(outcome.effects.len()).and_then(|effect_count| {
-                    super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
-                });
-                let reserved = match reserved {
-                    Ok(usage) => usage,
-                    Err(_resource_issues) => {
-                        return self.fail_invocation(InvocationFailureInput {
-                            invocation: &invocation,
-                            accounted_bytes: event.accounted_bytes,
-                            decision: super::CallbackExecutionDecision::OutcomeDenied,
-                            diagnostic: OUTCOME_DENIED_DIAGNOSTIC,
-                            outcome: Some(&outcome),
-                            failure_class: super::FailureClass::ResourceViolation,
-                        });
-                    }
-                };
-                if self.executor.commit_admitted_outcome(&invocation, &outcome).is_err() {
-                    return self.fail_invocation(InvocationFailureInput {
-                        invocation: &invocation,
-                        accounted_bytes: event.accounted_bytes,
-                        decision: super::CallbackExecutionDecision::ExecutorFailed,
-                        diagnostic: EXECUTOR_ERROR_DIAGNOSTIC,
-                        outcome: Some(&outcome),
-                        failure_class: self.executor.failure_class(),
-                    });
-                }
-                self.usage = super::effects::effect_request_count(outcome.effects.len())
-                    .and_then(|effect_count| {
-                        super::release_callback_resources(reserved, event.accounted_bytes, effect_count)
-                    })
-                    .map_err(|issues| super::recovery::validation_error("callback resource release", &issues))?;
-                if let Some(state_ref) = &outcome.state_ref {
-                    self.semantic_state_ref = Some(state_ref.clone());
-                }
-                self.state.health = outcome.health;
-                let receipt =
-                    super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
-                        manifest_ref: self.admitted.manifest_ref(),
-                        extension_id: &self.admitted.manifest().extension_id,
-                        service_id: &self.admitted.manifest().service_id,
-                        execution_profile: self.admitted.manifest().execution_profile,
-                        invocation: &invocation,
-                        decision: super::CallbackExecutionDecision::Succeeded,
-                        outcome: Some(&outcome),
-                        diagnostic: None,
-                    })?;
-                self.record_callback_receipt(receipt.clone())?;
-                self.record_current_readiness(&receipt.receipt_ref)?;
-                Ok(DispatchResult::Executed {
-                    approved_effects: receipt.approved_effects.clone(),
-                    receipt,
-                    outcome,
-                })
-            }
+            Ok(outcome) => self.complete_dispatched_outcome(&invocation, event.accounted_bytes, outcome),
         }
+    }
+
+    fn complete_dispatched_outcome(
+        &mut self,
+        invocation: &super::CallbackInvocation,
+        accounted_bytes: u64,
+        outcome: super::CallbackOutcome,
+    ) -> crate::failures::Result<DispatchResult> {
+        let outcome_issues = super::validate_callback_outcome(
+            self.admitted.manifest(),
+            self.state.generation,
+            self.state.incarnation,
+            invocation,
+            &outcome,
+        );
+        if !outcome_issues.is_empty() {
+            return self.fail_invocation(InvocationFailureInput {
+                invocation,
+                accounted_bytes,
+                decision: super::CallbackExecutionDecision::OutcomeDenied,
+                diagnostic: OUTCOME_DENIED_DIAGNOSTIC,
+                outcome: Some(&outcome),
+                failure_class: super::FailureClass::PolicyViolation,
+            });
+        }
+        let reserved = super::effects::effect_request_count(outcome.effects.len()).and_then(|effect_count| {
+            super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
+        });
+        let Ok(reserved) = reserved else {
+            return self.fail_invocation(InvocationFailureInput {
+                invocation,
+                accounted_bytes,
+                decision: super::CallbackExecutionDecision::OutcomeDenied,
+                diagnostic: OUTCOME_DENIED_DIAGNOSTIC,
+                outcome: Some(&outcome),
+                failure_class: super::FailureClass::ResourceViolation,
+            });
+        };
+        if self.executor.commit_admitted_outcome(invocation, &outcome).is_err() {
+            return self.fail_invocation(InvocationFailureInput {
+                invocation,
+                accounted_bytes,
+                decision: super::CallbackExecutionDecision::ExecutorFailed,
+                diagnostic: EXECUTOR_ERROR_DIAGNOSTIC,
+                outcome: Some(&outcome),
+                failure_class: self.executor.failure_class(),
+            });
+        }
+        self.usage = super::effects::effect_request_count(outcome.effects.len())
+            .and_then(|effect_count| super::release_callback_resources(reserved, accounted_bytes, effect_count))
+            .map_err(|issues| super::types::validation_error("callback resource release", &issues))?;
+        if let Some(state_ref) = &outcome.state_ref {
+            self.semantic_state_ref = Some(state_ref.clone());
+        }
+        self.state.health = outcome.health;
+        let receipt = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
+            manifest_ref: self.admitted.manifest_ref(),
+            extension_id: &self.admitted.manifest().extension_id,
+            service_id: &self.admitted.manifest().service_id,
+            execution_profile: self.admitted.manifest().execution_profile,
+            invocation,
+            decision: super::CallbackExecutionDecision::Succeeded,
+            outcome: Some(&outcome),
+            diagnostic: None,
+        })?;
+        self.record_callback_receipt(receipt.clone())?;
+        self.record_current_readiness(&receipt.receipt_ref)?;
+        Ok(DispatchResult::Executed {
+            approved_effects: receipt.approved_effects.clone(),
+            receipt,
+            outcome,
+        })
     }
 }

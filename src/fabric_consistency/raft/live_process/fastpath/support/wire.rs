@@ -161,8 +161,8 @@ impl LiveWire {
         Ok(wire)
     }
 
-    pub(in super::super) fn counts(&self) -> super::super::state::WireCounts {
-        super::super::state::WireCounts {
+    pub(in super::super) fn counts(&self) -> super::super::codec::state::WireCounts {
+        super::super::codec::state::WireCounts {
             sent: self.counts.sent.load(ordering()),
             received: self.counts.received.load(ordering()),
             failed: self.counts.failed.load(ordering()),

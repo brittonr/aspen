@@ -53,7 +53,7 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
     };
     let replication = plan_world_replication(&projection, &request).expect("replication plan");
     let bridge = WorldReplicationBridge::new(&replication).expect("replication bridge");
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
     let mut content = ReplicationContent { corrupt: false };
     let mut dag_transport = bridge.transport(&mut transfer);
@@ -62,18 +62,18 @@ fn content_replication_bridge_completes_sync_and_publishes_domain_receipt_last()
     let mut resources = DagResources;
     let mut progress = Progress {
         loaded: None,
-        events: Rc::clone(&events),
+        events: std::rc::Rc::clone(&events),
     };
     let mut observations = Observations;
     let mut dag_receipts = DagReceipts {
-        events: Rc::clone(&events),
+        events: std::rc::Rc::clone(&events),
     };
     let mut world_receipts = WorldReceipts {
-        events: Rc::clone(&events),
+        events: std::rc::Rc::clone(&events),
         count: 0,
     };
     let outcome = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
-        dag: DagSyncPorts {
+        dag: crate::dag_sync::DagSyncPorts {
             authority: &mut authority,
             resources: &mut resources,
             transport: &mut dag_transport,
@@ -112,7 +112,7 @@ fn corruption_fails_before_progress_or_world_receipt() {
     };
     let replication = plan_world_replication(&projection, &request).expect("replication plan");
     let bridge = WorldReplicationBridge::new(&replication).expect("bridge");
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut transfer = ReplicationTransport { corrupt: false };
     let mut content = ReplicationContent { corrupt: true };
     let mut dag_transport = bridge.transport(&mut transfer);
@@ -121,15 +121,15 @@ fn corruption_fails_before_progress_or_world_receipt() {
     let mut resources = DagResources;
     let mut progress = Progress {
         loaded: None,
-        events: Rc::clone(&events),
+        events: std::rc::Rc::clone(&events),
     };
     let mut observations = Observations;
     let mut dag_receipts = DagReceipts {
-        events: Rc::clone(&events),
+        events: std::rc::Rc::clone(&events),
     };
     let mut world_receipts = WorldReceipts { events, count: 0 };
     let result = run_world_sync(&projection, &sync_context(), WorldSyncPorts {
-        dag: DagSyncPorts {
+        dag: crate::dag_sync::DagSyncPorts {
             authority: &mut authority,
             resources: &mut resources,
             transport: &mut dag_transport,
@@ -153,7 +153,7 @@ fn claim_exchange_rechecks_local_facts_and_never_mutates_a_head() {
     };
     let mut authentication = ClaimAuthentication;
     let mut authority = ClaimAuthority { admitted: true };
-    let events = Rc::new(RefCell::new(Vec::new()));
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut receipts = WorldReceipts { events, count: 0 };
     let outcome = run_world_claim_exchange(&claim_context(), WorldClaimPorts {
         transport: &mut transport,
@@ -172,7 +172,7 @@ fn claim_exchange_rechecks_local_facts_and_never_mutates_a_head() {
     };
     let mut authority = ClaimAuthority { admitted: false };
     let mut denied_receipts = WorldReceipts {
-        events: Rc::new(RefCell::new(Vec::new())),
+        events: std::rc::Rc::new(std::cell::RefCell::new(Vec::new())),
         count: 0,
     };
     let denied = run_world_claim_exchange(&claim_context(), WorldClaimPorts {
@@ -210,9 +210,9 @@ fn retention_handoff_preserves_existing_destructive_gates() {
     })
     .expect("retention report");
     let temp = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("retention tempdir");
-    let descriptor_path = PathBuf::from(format!("/proc/self/fd/{}", temp.as_raw_fd()));
+    let descriptor_path = std::path::PathBuf::from(format!("/proc/self/fd/{}", temp.as_raw_fd()));
     let retention_root = std::fs::read_link(descriptor_path).expect("retention host path");
-    let existing = DestructiveEvidence {
+    let existing = crate::custody::DestructiveEvidence {
         requester_ref: Some(reference("retention-requester")),
         policy_refs: vec![reference("retention-policy")],
         authority_refs: vec![reference("deletion-authority")],
@@ -230,8 +230,8 @@ fn retention_handoff_preserves_existing_destructive_gates() {
         report: &report,
         object_ref: commit.commit_ref.as_str(),
         object_kind: "world-commit",
-        retention_class: CLASS_DURABLE_VALUE,
-        action: ACTION_DELETE,
+        retention_class: crate::custody::CLASS_DURABLE_VALUE,
+        action: crate::custody::ACTION_DELETE,
         existing_evidence: &existing,
     })
     .expect("retention handoff");

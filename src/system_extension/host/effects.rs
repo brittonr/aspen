@@ -25,14 +25,14 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             &callback_receipt.approved_effects,
         );
         if !effect_issues.is_empty() {
-            return Err(super::recovery::validation_error("effect routing", &effect_issues));
+            return Err(super::types::validation_error("effect routing", &effect_issues));
         }
         self.ensure_evidence_capacity(callback_receipt.approved_effects.len())?;
         self.usage = super::effects::effect_request_count(callback_receipt.approved_effects.len())
             .and_then(|effect_count| {
                 super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
             })
-            .map_err(|issues| super::recovery::validation_error("effect routing resources", &issues))?;
+            .map_err(|issues| super::types::validation_error("effect routing resources", &issues))?;
 
         let routing_result = (|| {
             let mut completions = Vec::with_capacity(callback_receipt.approved_effects.len());
@@ -66,7 +66,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         })();
         self.usage = super::effects::effect_request_count(callback_receipt.approved_effects.len())
             .and_then(|effect_count| super::release_effect_requests(self.usage, effect_count))
-            .map_err(|issues| super::recovery::validation_error("effect routing resource release", &issues))?;
+            .map_err(|issues| super::types::validation_error("effect routing resource release", &issues))?;
         routing_result
     }
 

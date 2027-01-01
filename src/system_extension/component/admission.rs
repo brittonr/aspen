@@ -18,18 +18,8 @@ pub struct Installation {
 }
 
 impl Installation {
-    pub(super) fn admit(&self) -> crate::wasm_component::Result<crate::system_extension::CallbackContext> {
+    fn verify_materialization(&self) -> crate::wasm_component::Result<crate::wasm_component::Admission> {
         let manifest = self.admitted.manifest();
-        if manifest.execution_profile != crate::system_extension::ExecutionProfile::SandboxedComponent {
-            return Err(crate::wasm_component::Denial::new(
-                "component executor requires a sandboxed-component manifest",
-            ));
-        }
-        if self.instance_id.is_empty() || self.instance_id.len() > MAX_INSTANCE_ID_BYTES {
-            return Err(crate::wasm_component::Denial::new(
-                "component extension instance identifier is outside its byte bound",
-            ));
-        }
         let materialization = crate::wasm_component::verify(
             &self.profile,
             crate::wasm_component::EvidenceScope::Production,
@@ -64,6 +54,22 @@ impl Installation {
                 "extension policy references are absent from current component admission",
             ));
         }
+        Ok(materialization)
+    }
+
+    pub(super) fn admit(&self) -> crate::wasm_component::Result<crate::system_extension::CallbackContext> {
+        let manifest = self.admitted.manifest();
+        if manifest.execution_profile != crate::system_extension::ExecutionProfile::SandboxedComponent {
+            return Err(crate::wasm_component::Denial::new(
+                "component executor requires a sandboxed-component manifest",
+            ));
+        }
+        if self.instance_id.is_empty() || self.instance_id.len() > MAX_INSTANCE_ID_BYTES {
+            return Err(crate::wasm_component::Denial::new(
+                "component extension instance identifier is outside its byte bound",
+            ));
+        }
+        let materialization = self.verify_materialization()?;
         if self.profile.resources.max_hostcall_bytes > manifest.resources.max_inflight_bytes
             || self.profile.resources.max_result_bytes > manifest.resources.max_inflight_bytes
             || self.profile.resources.max_concurrency > manifest.resources.max_concurrent_callbacks

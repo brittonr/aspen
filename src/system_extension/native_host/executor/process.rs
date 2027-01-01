@@ -62,7 +62,7 @@ where
     // r[impl molten.system_extension.native_host.value_materialization]
     pub fn invoke_native(&mut self, invocation: &CallbackInvocation) -> Result<CallbackOutcome, CallbackFailure> {
         let context = self.callback_context()?;
-        let operation_ref = super::admit::callback_operation_ref(&context, invocation);
+        let operation_ref = super::types::callback_operation_ref(&context, invocation);
         self.commit_callback_intent(&operation_ref, invocation)?;
         let inputs = match self.materialize_inputs(&context, invocation) {
             Ok(inputs) => inputs,

@@ -237,29 +237,31 @@ fn supervision(
         .host
         .evidence()
         .iter()
-        .find_map(|evidence| match evidence {
-            crate::system_extension::Evidence::Callback(receipt)
-                if receipt.invocation.callback == crate::system_extension::CallbackKind::Request
-                    && receipt.decision == crate::system_extension::CallbackExecutionDecision::Succeeded =>
+        .find_map(|evidence| {
+            if let crate::system_extension::Evidence::Callback(receipt) = evidence
+                && receipt.invocation.callback == crate::system_extension::CallbackKind::Request
+                && receipt.decision == crate::system_extension::CallbackExecutionDecision::Succeeded
             {
                 Some(receipt)
+            } else {
+                None
             }
-            _ => None,
         })
         .ok_or_else(|| super::super::invalid("missing actual host-owned request callback receipt"))?;
     let completion = service
         .host
         .evidence()
         .iter()
-        .find_map(|evidence| match evidence {
-            crate::system_extension::Evidence::EffectCompletion(receipt)
-                if receipt.callback_receipt_ref == callback.receipt_ref
-                    && receipt.binding_ref == service.manifest.dag_binding_ref()
-                    && receipt.output_ref == dag_ref =>
+        .find_map(|evidence| {
+            if let crate::system_extension::Evidence::EffectCompletion(receipt) = evidence
+                && receipt.callback_receipt_ref == callback.receipt_ref
+                && receipt.binding_ref == service.manifest.dag_binding_ref()
+                && receipt.output_ref == dag_ref
             {
                 Some(receipt)
+            } else {
+                None
             }
-            _ => None,
         })
         .ok_or_else(|| super::super::invalid("missing actual correlated supervised DAG completion"))?;
     let binding = service

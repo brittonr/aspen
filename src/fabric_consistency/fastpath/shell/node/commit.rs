@@ -32,7 +32,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         if entry.command_schema_ref == self.marker_schema_ref {
             return self.observe_marker(entry);
         }
-        if self.anchored.len() <= super::super::codec::MAX_FAST_PATH_VIEW_OPERATIONS {
+        if self.anchored.len() <= super::super::framing::codec::MAX_FAST_PATH_VIEW_OPERATIONS {
             self.anchored.push(entry.clone());
         }
         let Some((operation, _)) = self.known.get(&entry.request_ref).cloned() else {

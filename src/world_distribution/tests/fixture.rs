@@ -3,8 +3,8 @@ use super::*;
 
 #[derive(Default)]
 pub(super) struct FixtureStore {
-    pub(super) commits: BTreeMap<String, Vec<u8>>,
-    pub(super) roots: BTreeMap<String, Vec<u8>>,
+    pub(super) commits: std::collections::BTreeMap<String, Vec<u8>>,
+    pub(super) roots: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl WorldCommitPublicationPort for FixtureStore {
@@ -12,20 +12,26 @@ impl WorldCommitPublicationPort for FixtureStore {
         &mut self,
         _commit_ref: &WorldCommitRef,
         _canonical_bytes: &[u8],
-    ) -> std::result::Result<PublicationOutcome, WorldCommitPortError> {
-        Err(WorldCommitPortError::new("fixture", "publication disabled"))
+    ) -> std::result::Result<crate::world_commit::PublicationOutcome, crate::world_commit::WorldCommitPortError> {
+        Err(crate::world_commit::WorldCommitPortError::new("fixture", "publication disabled"))
     }
 
-    fn read_commit(&self, commit_ref: &WorldCommitRef) -> std::result::Result<Vec<u8>, WorldCommitPortError> {
+    fn read_commit(
+        &self,
+        commit_ref: &WorldCommitRef,
+    ) -> std::result::Result<Vec<u8>, crate::world_commit::WorldCommitPortError> {
         self.commits
             .get(commit_ref.as_str())
             .cloned()
-            .ok_or_else(|| WorldCommitPortError::new("fixture", "missing commit"))
+            .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("fixture", "missing commit"))
     }
 }
 
 impl WorldImmutableObjectPort for FixtureStore {
-    fn contains_root(&self, root: &WorldRootRef) -> std::result::Result<bool, WorldCommitPortError> {
+    fn contains_root(
+        &self,
+        root: &WorldRootRef,
+    ) -> std::result::Result<bool, crate::world_commit::WorldCommitPortError> {
         Ok(self.roots.contains_key(root.as_str()))
     }
 
@@ -33,19 +39,22 @@ impl WorldImmutableObjectPort for FixtureStore {
         &mut self,
         _root: &WorldRootRef,
         _canonical_bytes: &[u8],
-    ) -> std::result::Result<(), WorldCommitPortError> {
-        Err(WorldCommitPortError::new("fixture", "persistence disabled"))
+    ) -> std::result::Result<(), crate::world_commit::WorldCommitPortError> {
+        Err(crate::world_commit::WorldCommitPortError::new("fixture", "persistence disabled"))
     }
 
-    fn read_root(&self, root: &WorldRootRef) -> std::result::Result<Vec<u8>, WorldCommitPortError> {
+    fn read_root(
+        &self,
+        root: &WorldRootRef,
+    ) -> std::result::Result<Vec<u8>, crate::world_commit::WorldCommitPortError> {
         self.roots
             .get(root.as_str())
             .cloned()
-            .ok_or_else(|| WorldCommitPortError::new("fixture", "missing root"))
+            .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("fixture", "missing root"))
     }
 }
 
-pub(super) fn fixture_store() -> (FixtureStore, CanonicalWorldCommit) {
+pub(super) fn fixture_store() -> (FixtureStore, crate::world_commit::CanonicalWorldCommit) {
     let mut store = FixtureStore::default();
     let roots = SnapshotProfileKind::Logical
         .required_roots()
@@ -71,7 +80,7 @@ pub(super) fn fixture_store() -> (FixtureStore, CanonicalWorldCommit) {
         roots,
         completeness: CompletenessClaim::for_profile(SnapshotProfileKind::Logical),
     };
-    let commit = canonical_world_commit(&core, &world_bounds()).expect("canonical commit");
+    let commit = crate::world_commit::canonical_world_commit(&core, &world_bounds()).expect("canonical commit");
     store.commits.insert(commit.commit_ref.as_str().to_string(), commit.bytes.clone());
     (store, commit)
 }
@@ -81,21 +90,23 @@ pub(super) struct ReplicationTransport {
 }
 
 impl TransportPort for ReplicationTransport {
-    fn fetch(&mut self, action: &Action) -> Result<TransferOutcome> {
-        Ok(TransferOutcome::Received(TransferEnvelope {
-            transfer_ref: reference(if self.corrupt { "corrupt-transfer" } else { "transfer" }),
-            transport_verification_ref: reference("transport-verification"),
-            operation_id: action.operation_id.clone(),
-            content_ref: action.content_ref.clone(),
-            manifest_ref: reference("transport-manifest"),
-            source_peer: action.source_peer.clone().unwrap_or_else(|| reference("source-peer")),
-            target_peer: action.target_peer.clone(),
-            generation: CURRENT_GENERATION,
-            membership_epoch: CURRENT_GENERATION,
-            placement_epoch: CURRENT_GENERATION,
-            encoded_bytes: action.encoded_bytes,
-            protected: action.preserve_protected_form,
-        }))
+    fn fetch(&mut self, action: &Action) -> crate::failures::Result<crate::content_replication::TransferOutcome> {
+        Ok(crate::content_replication::TransferOutcome::Received(
+            crate::content_replication::TransferEnvelope {
+                transfer_ref: reference(if self.corrupt { "corrupt-transfer" } else { "transfer" }),
+                transport_verification_ref: reference("transport-verification"),
+                operation_id: action.operation_id.clone(),
+                content_ref: action.content_ref.clone(),
+                manifest_ref: reference("transport-manifest"),
+                source_peer: action.source_peer.clone().unwrap_or_else(|| reference("source-peer")),
+                target_peer: action.target_peer.clone(),
+                generation: CURRENT_GENERATION,
+                membership_epoch: CURRENT_GENERATION,
+                placement_epoch: CURRENT_GENERATION,
+                encoded_bytes: action.encoded_bytes,
+                protected: action.preserve_protected_form,
+            },
+        ))
     }
 }
 
@@ -104,12 +115,16 @@ pub(super) struct ReplicationContent {
 }
 
 impl ContentPort for ReplicationContent {
-    fn inventory(&mut self, _manifest: &Manifest) -> Result<Inventory> {
+    fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         Ok(Inventory::default())
     }
 
-    fn verify(&mut self, action: &Action, envelope: &TransferEnvelope) -> Result<VerificationObservation> {
-        Ok(VerificationObservation {
+    fn verify(
+        &mut self,
+        action: &Action,
+        envelope: &crate::content_replication::TransferEnvelope,
+    ) -> crate::failures::Result<crate::content_replication::VerificationObservation> {
+        Ok(crate::content_replication::VerificationObservation {
             verification_ref: reference("content-verification"),
             operation_id: action.operation_id.clone(),
             replica: Replica {
@@ -131,7 +146,11 @@ impl ContentPort for ReplicationContent {
         })
     }
 
-    fn cleanup(&mut self, _action: &Action, _admission: &CleanupObservation) -> Result<String> {
+    fn cleanup(
+        &mut self,
+        _action: &Action,
+        _admission: &crate::content_replication::CleanupObservation,
+    ) -> crate::failures::Result<String> {
         Ok(reference("cleanup"))
     }
 }
@@ -139,8 +158,11 @@ impl ContentPort for ReplicationContent {
 pub(super) struct DagAuthority;
 
 impl DagAuthorityPort for DagAuthority {
-    fn observe_authority(&mut self, plan: &DagSyncPlan) -> Result<DagAuthorityObservation> {
-        Ok(DagAuthorityObservation {
+    fn observe_authority(
+        &mut self,
+        plan: &DagSyncPlan,
+    ) -> crate::failures::Result<crate::dag_sync::DagAuthorityObservation> {
+        Ok(crate::dag_sync::DagAuthorityObservation {
             authority_ref: reference("dag-authority"),
             plan_ref: plan.plan_ref.clone(),
             epoch_ref: plan.epoch_ref.clone(),
@@ -153,30 +175,34 @@ impl DagAuthorityPort for DagAuthority {
 pub(super) struct DagResources;
 
 impl DagResourcePort for DagResources {
-    fn reserve(&mut self, plan: &DagSyncPlan) -> Result<DagResourceObservation> {
-        Ok(DagResourceObservation {
+    fn reserve(&mut self, plan: &DagSyncPlan) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
+        Ok(crate::dag_sync::DagResourceObservation {
             reservation_ref: reference("dag-resources"),
             plan_ref: plan.plan_ref.clone(),
             admitted: true,
         })
     }
 
-    fn confirm(&mut self, plan: &DagSyncPlan, _reservation_ref: &str) -> Result<DagResourceObservation> {
+    fn confirm(
+        &mut self,
+        plan: &DagSyncPlan,
+        _reservation_ref: &str,
+    ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         self.reserve(plan)
     }
 }
 
 pub(super) struct Progress {
     pub(super) loaded: Option<DagSyncProgress>,
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagProgressPort for Progress {
-    fn load(&mut self, _epoch_ref: &DagEpochRef) -> Result<Option<DagSyncProgress>> {
+    fn load(&mut self, _epoch_ref: &DagEpochRef) -> crate::failures::Result<Option<DagSyncProgress>> {
         Ok(self.loaded.clone())
     }
 
-    fn store(&mut self, progress: &DagSyncProgress) -> Result<String> {
+    fn store(&mut self, progress: &DagSyncProgress) -> crate::failures::Result<String> {
         self.loaded = Some(progress.clone());
         self.events.borrow_mut().push("progress");
         Ok(reference("durable-progress"))
@@ -186,109 +212,38 @@ impl DagProgressPort for Progress {
 pub(super) struct Observations;
 
 impl DagObservationPort for Observations {
-    fn publish_response(&mut self, _response: &crate::dag_sync::CanonicalDagRecord) -> Result<()> {
+    fn publish_response(&mut self, _response: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         Ok(())
     }
 
-    fn publish_progress(&mut self, _progress: &crate::dag_sync::CanonicalDagRecord) -> Result<()> {
+    fn publish_progress(&mut self, _progress: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         Ok(())
     }
 }
 
 pub(super) struct DagReceipts {
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl DagReceiptPort for DagReceipts {
-    fn publish_receipt(&mut self, _receipt: &crate::dag_sync::CanonicalDagRecord) -> Result<()> {
+    fn publish_receipt(&mut self, _receipt: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("dag-receipt");
         Ok(())
     }
 }
 
 pub(super) struct WorldReceipts {
-    pub(super) events: Rc<RefCell<Vec<&'static str>>>,
+    pub(super) events: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>,
     pub(super) count: usize,
 }
 
 impl WorldDistributionReceiptPort for WorldReceipts {
-    fn publish_world_distribution_receipt(&mut self, _receipt: &CanonicalWorldDistributionRecord) -> Result<()> {
+    fn publish_world_distribution_receipt(
+        &mut self,
+        _receipt: &CanonicalWorldDistributionRecord,
+    ) -> crate::failures::Result<()> {
         self.events.borrow_mut().push("world-receipt");
         self.count = self.count.saturating_add(1);
         Ok(())
-    }
-}
-
-pub(super) struct ClaimTransport {
-    pub(super) carriers: Vec<WorldClaimCarrier>,
-}
-
-impl WorldClaimTransportPort for ClaimTransport {
-    fn receive_claims(&mut self, _maximum: usize) -> Result<Vec<WorldClaimCarrier>> {
-        Ok(self.carriers.clone())
-    }
-}
-
-pub(super) struct ClaimAuthentication;
-
-impl WorldClaimAuthenticationPort for ClaimAuthentication {
-    fn authenticate_claim(&mut self, carrier: &WorldClaimCarrier) -> Result<WorldHeadAuthenticationObservation> {
-        Ok(WorldHeadAuthenticationObservation {
-            statement_ref: WorldHeadStatementRef::new(reference("claim-statement")).expect("statement ref"),
-            decision_ref: WorldHeadAuthenticationDecisionRef::new(reference("claim-authentication"))
-                .expect("authentication ref"),
-            passed: true,
-            purpose_matches: true,
-            policy_matches: true,
-            signers: vec![WorldHeadSignerObservation {
-                key_identity_ref: reference("claim-key"),
-                role: Some(WorldHeadSignerRole::Maintainer),
-                authenticated: true,
-                current: true,
-                revoked: false,
-                authority_admitted: carrier.claim.successor_generation == NEXT_GENERATION,
-            }],
-        })
-    }
-}
-
-pub(super) struct ClaimAuthority {
-    pub(super) admitted: bool,
-}
-
-impl WorldClaimAuthorityPort for ClaimAuthority {
-    fn observe_claim_authority(&mut self, _carrier: &WorldClaimCarrier) -> Result<WorldClaimAuthorityFacts> {
-        Ok(WorldClaimAuthorityFacts {
-            authority: WorldHeadAuthorityObservation {
-                authority_ref: WorldHeadAuthorityRef::new(reference("claim-authority")).expect("authority ref"),
-                policy_ref: claim_policy_ref(),
-                admitted: self.admitted,
-                observed_generation: CURRENT_GENERATION,
-            },
-            currentness: WorldHeadCurrentnessObservation {
-                durable_generation_observed: true,
-                independent_ref: None,
-            },
-            evidence_ref: reference("claim-authority-evidence"),
-        })
-    }
-}
-
-pub(super) fn claim_carrier() -> WorldClaimCarrier {
-    WorldClaimCarrier {
-        peer_ref: reference("claim-peer"),
-        claim_ref: WorldHeadClaimRef::new(reference("claim-ref")).expect("claim ref"),
-        claim: WorldHeadClaim {
-            branch_id: branch(),
-            branch_class: WorldBranchClass::Local,
-            expected_head: Some(commit_ref("claim-root")),
-            successor_head: commit_ref("claim-successor"),
-            expected_generation: CURRENT_GENERATION,
-            successor_generation: NEXT_GENERATION,
-            purpose: WorldHeadPurpose::Advance,
-            policy_ref: claim_policy_ref(),
-            source_heads: Vec::new(),
-        },
-        encoded_bytes: ROOT_BYTES,
     }
 }

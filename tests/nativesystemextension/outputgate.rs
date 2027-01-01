@@ -87,6 +87,7 @@ fn materializing_native_host_rejects_missing_mismatched_and_oversized_effect_val
     Ok(())
 }
 
+/// Lock ordering: `failure` is acquired and released before `inner`; never held simultaneously.
 #[derive(Clone, Default)]
 pub(crate) struct ControlledValuePort {
     inner: std::sync::Arc<std::sync::Mutex<InMemoryCallbackValuePort>>,

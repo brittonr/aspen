@@ -1,29 +1,67 @@
+#[octet::sealed_enum]
+enum Frame<'a> {
+    Visit(&'a serde_json::Value),
+    Array(usize),
+    Field(&'a str),
+    Object(usize),
+}
+
 pub fn value(input: &serde_json::Value) -> crate::failures::Result<preserves::IOValue> {
-    let record = |label, fields| crate::codec::record(label, fields);
-    Ok(match input {
-        serde_json::Value::Null => record("null", vec![]),
-        serde_json::Value::Bool(v) => record("boolean", vec![crate::codec::bool_value(*v)]),
+    let mut work = vec![Frame::Visit(input)];
+    let mut out = Vec::new();
+    while let Some(frame) = work.pop() {
+        match frame {
+            Frame::Visit(node) => push_visit(node, &mut work, &mut out)?,
+            Frame::Array(count) => {
+                let start = out.len().saturating_sub(count);
+                let fields = out.split_off(start);
+                out.push(crate::codec::record("array", fields));
+            }
+            Frame::Field(key) => {
+                let item = out.pop().ok_or_else(|| super::denied("canonical field value missing"))?;
+                out.push(crate::codec::record("field", vec![crate::codec::string(key), item]));
+            }
+            Frame::Object(count) => {
+                let start = out.len().saturating_sub(count);
+                let fields = out.split_off(start);
+                out.push(crate::codec::record("object", fields));
+            }
+        }
+    }
+    out.pop().ok_or_else(|| super::denied("canonical payload missing"))
+}
+
+fn push_visit<'a>(
+    node: &'a serde_json::Value,
+    work: &mut Vec<Frame<'a>>,
+    out: &mut Vec<preserves::IOValue>,
+) -> crate::failures::Result<()> {
+    match node {
+        serde_json::Value::Null => out.push(crate::codec::record("null", vec![])),
+        serde_json::Value::Bool(v) => out.push(crate::codec::record("boolean", vec![crate::codec::bool_value(*v)])),
         serde_json::Value::Number(v) => {
             let integer = v
                 .as_i64()
                 .map(preserves::IOValue::new)
                 .or_else(|| v.as_u64().map(preserves::IOValue::new))
                 .ok_or_else(|| super::denied("coordination canonical payload forbids floating point"))?;
-            record("integer", vec![integer])
+            out.push(crate::codec::record("integer", vec![integer]));
         }
-        serde_json::Value::String(v) => record("string", vec![crate::codec::string(v)]),
-        serde_json::Value::Array(v) => record("array", v.iter().map(value).collect::<crate::failures::Result<_>>()?),
+        serde_json::Value::String(v) => out.push(crate::codec::record("string", vec![crate::codec::string(v)])),
+        serde_json::Value::Array(v) => {
+            work.push(Frame::Array(v.len()));
+            work.extend(v.iter().rev().map(Frame::Visit));
+        }
         serde_json::Value::Object(v) => {
             let sorted: std::collections::BTreeMap<_, _> = v.iter().collect();
-            record(
-                "object",
-                sorted
-                    .into_iter()
-                    .map(|(k, v)| Ok(record("field", vec![crate::codec::string(k), value(v)?])))
-                    .collect::<crate::failures::Result<_>>()?,
-            )
+            work.push(Frame::Object(sorted.len()));
+            for (k, val) in sorted.into_iter().rev() {
+                work.push(Frame::Field(k.as_str()));
+                work.push(Frame::Visit(val));
+            }
         }
-    })
+    }
+    Ok(())
 }
 
 pub fn identity<T: serde::Serialize>(purpose: &str, payload: &T) -> crate::failures::Result<String> {

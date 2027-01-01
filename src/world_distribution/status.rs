@@ -1,9 +1,3 @@
-use molten_core::world_distribution::WorldClaimAdmission;
-use molten_core::world_distribution::WorldRetentionReport;
-use molten_core::world_distribution::distribution_non_claims;
-
-use super::WorldSyncOutcome;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldDistributionStatusView {
     pub commit_ref: String,
@@ -26,9 +20,9 @@ pub struct WorldDistributionStatusView {
 }
 
 pub fn world_distribution_status(
-    sync: &WorldSyncOutcome,
-    claims: Option<&WorldClaimAdmission>,
-    retention: Option<&WorldRetentionReport>,
+    sync: &super::WorldSyncOutcome,
+    claims: Option<&molten_core::world_distribution::WorldClaimAdmission>,
+    retention: Option<&molten_core::world_distribution::WorldRetentionReport>,
 ) -> WorldDistributionStatusView {
     let mut missing = sync
         .missing
@@ -67,6 +61,6 @@ pub fn world_distribution_status(
         evidence_refs,
         activation_authorized: false,
         deletion_authorized: false,
-        non_claims: distribution_non_claims(),
+        non_claims: molten_core::world_distribution::distribution_non_claims(),
     }
 }

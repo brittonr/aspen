@@ -58,18 +58,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                         budget = budget.saturating_sub(1);
                     }
                     Err(rejected) => {
-                        let count = dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
-                        if matches!(rejected, RejectedReplicaFrame::Unauthenticated(_)) {
-                            unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        }
-                        tracing::warn!(
-                            target: "molten_fabric_consistency",
-                            session_ref = %config.session_ref,
-                            dropped_frames = count,
-                            error = %rejected.failure(),
-                            is_unauthenticated = matches!(rejected, RejectedReplicaFrame::Unauthenticated(_)),
-                            "dropped rejected live Raft ingress connection"
-                        );
+                        record_rejected_frame(&rejected, &dropped, &unauthenticated, &config.session_ref);
                     }
                     Ok(None) => {}
                 }
@@ -138,6 +127,27 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
             crate::failures::Failure::invalid_harness(format!("live Raft ingress task failed: {error}"))
         })?
     }
+}
+
+fn record_rejected_frame(
+    rejected: &RejectedReplicaFrame,
+    dropped: &std::sync::atomic::AtomicU64,
+    unauthenticated: &std::sync::atomic::AtomicU64,
+    session_ref: &str,
+) {
+    let count = dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);
+    let is_unauthenticated = matches!(rejected, RejectedReplicaFrame::Unauthenticated(_));
+    if is_unauthenticated {
+        unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    tracing::warn!(
+        target: "molten_fabric_consistency",
+        session_ref = %session_ref,
+        dropped_frames = count,
+        error = %rejected.failure(),
+        is_unauthenticated,
+        "dropped rejected live Raft ingress connection"
+    );
 }
 
 /// A poll dropped mid-exchange leaves its one session counted; retire it so the returned listener

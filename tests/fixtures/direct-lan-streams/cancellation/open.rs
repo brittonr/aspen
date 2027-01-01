@@ -70,7 +70,7 @@ async fn interrupted_open(interruption: Interruption, clock: fn() -> std::time::
         mut client_service,
         mut listener_peer,
         client_peer,
-    } = super::pair(interruption.action()).await?;
+    } = super::pair(interruption.action(), clock).await?;
     let release = listener_service.release();
     let (cancel_listener, listener_cancel) = tokio::sync::watch::channel(false);
     let (cancel_client, client_cancel) = tokio::sync::watch::channel(false);
@@ -162,7 +162,7 @@ async fn cancellation_before_admission_retains_known_non_delivery() -> crate::Te
         mut listener_service,
         mut listener_peer,
         ..
-    } = super::pair(super::service::OpenAction::HoldAfterEffect).await?;
+    } = super::pair(super::service::OpenAction::HoldAfterEffect, std::time::Instant::now).await?;
     let (_owner, cancel) = tokio::sync::watch::channel(true);
     let started = std::time::Instant::now();
     let result = tokio::time::timeout(

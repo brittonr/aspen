@@ -5,10 +5,6 @@
 //! the fast-path wire, create no fast-acceptance table, commit every submission on the original
 //! path, and leave the base replica's state and evidence byte-identical to the run without it.
 
-use super::super::cluster::Cluster;
-use super::super::cluster::Recording;
-use super::super::cluster::Storage;
-
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
@@ -34,11 +30,11 @@ struct Run {
 struct Shelled {
     run: Run,
     status: Status,
-    wire: Recording,
+    wire: super::super::cluster::ports::Recording,
     has_table: bool,
 }
 
-fn workload(cluster: &Cluster) -> Vec<Operation> {
+fn workload(cluster: &super::super::cluster::Cluster) -> Vec<Operation> {
     let fencing_epoch = cluster.leader.state().profile.fencing_epoch;
     WORKLOAD
         .iter()
@@ -61,7 +57,7 @@ fn request_refs(operations: &[Operation]) -> Vec<String> {
         .collect()
 }
 
-fn finish(cluster: &Cluster, outcomes: Vec<Outcome>) -> Run {
+fn finish(cluster: &super::super::cluster::Cluster, outcomes: Vec<Outcome>) -> Run {
     let evidence = cluster.leader.evidence().clone();
     Run {
         state: cluster.leader.state().clone(),
@@ -76,7 +72,7 @@ fn finish(cluster: &Cluster, outcomes: Vec<Outcome>) -> Run {
 /// The workload on the original path alone: a submission's outcome is whether the base committed
 /// it.
 async fn without_shell() -> Run {
-    let mut cluster = Cluster::elected().await;
+    let mut cluster = super::super::cluster::Cluster::elected().await;
     let mut outcomes: [Outcome; WORKLOAD.len()] = std::array::from_fn(|_| Outcome::Uncertain);
     for (outcome, operation) in outcomes.iter_mut().zip(workload(&cluster)) {
         let receipt = cluster.commit(&operation).await;
@@ -91,9 +87,9 @@ async fn without_shell() -> Run {
 
 /// The same workload submitted through a service started under `decision`.
 async fn with_shell(decision: &Decision, descriptor: Descriptor) -> Shelled {
-    let mut cluster = Cluster::elected().await;
-    let storage = Storage::new();
-    let wire = Recording::default();
+    let mut cluster = super::super::cluster::Cluster::elected().await;
+    let storage = super::super::cluster::Storage::new();
+    let wire = super::super::cluster::ports::Recording::default();
     let mut service = super::super::cluster::start(decision, descriptor, &cluster.leader, (&storage, &wire));
     let mut outcomes: [Outcome; WORKLOAD.len()] = std::array::from_fn(|_| Outcome::Uncertain);
     for (outcome, operation) in outcomes.iter_mut().zip(workload(&cluster)) {
@@ -133,7 +129,7 @@ fn inactive_decisions() -> Vec<(Decision, Descriptor, Reason)> {
 #[tokio::test]
 async fn the_workload_commits_on_the_original_path_without_a_shell() {
     let base = without_shell().await;
-    let cluster = Cluster::elected().await;
+    let cluster = super::super::cluster::Cluster::elected().await;
     assert_eq!(base.outcomes, vec![Outcome::Committed; WORKLOAD.len()]);
     assert_eq!(base.committed, request_refs(&workload(&cluster)));
     assert!(cluster.committed().is_empty());
@@ -164,9 +160,9 @@ molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.fast_path_acceleration.production_admission]
     #[tokio::test]
     async fn an_admitted_harness_service_creates_the_table_and_uses_its_wire() {
-        let mut cluster = Cluster::elected().await;
-        let storage = Storage::new();
-        let wire = Recording::default();
+        let mut cluster = super::super::cluster::Cluster::elected().await;
+        let storage = super::super::cluster::Storage::new();
+        let wire = super::super::cluster::ports::Recording::default();
         let descriptor = super::super::cluster::descriptor(
             Mode::ExperimentalLoopbackHarness,
             molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT,

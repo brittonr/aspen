@@ -29,21 +29,21 @@ fn supervision_phase(phase: Supervision) -> String {
 }
 
 impl super::super::turn::Replica {
-    pub(in super::super) fn observe(&self) -> crate::failures::Result<super::super::state::NodeState> {
+    pub(in super::super) fn observe(&self) -> crate::failures::Result<super::state::NodeState> {
         let state = self.state();
         let marker_schema_ref = crate::fabric_consistency::fastpath::shell::marker_schema_ref()?;
         let log = state
             .log
             .iter()
-            .map(|entry| super::super::state::LogEntry {
+            .map(|entry| super::state::LogEntry {
                 index: entry.index,
                 term: entry.term,
                 kind: if entry.is_leader_noop() {
-                    super::super::state::EntryKind::Noop
+                    super::state::EntryKind::Noop
                 } else if entry.command_schema_ref == marker_schema_ref {
-                    super::super::state::EntryKind::Marker
+                    super::state::EntryKind::Marker
                 } else {
-                    super::super::state::EntryKind::Command
+                    super::state::EntryKind::Command
                 },
                 request_ref: entry.request_ref.clone(),
                 is_committed: entry.index <= state.commit_index,
@@ -55,7 +55,7 @@ impl super::super::turn::Replica {
             crate::codec::canonical_hash(&crate::codec::record("fastpath-live-base-evidence-v1", vec![
                 crate::codec::sequence(record_refs.map(crate::codec::string).collect()),
             ]))?;
-        Ok(super::super::state::NodeState {
+        Ok(super::state::NodeState {
             node_id: self.node_id.clone(),
             process_id: u64::from(std::process::id()),
             commands_done: self.commands_done,
@@ -72,13 +72,13 @@ impl super::super::turn::Replica {
         })
     }
 
-    fn shell_state(&self) -> crate::failures::Result<super::super::state::ShellState> {
+    fn shell_state(&self) -> crate::failures::Result<super::state::ShellState> {
         let storage = self.parts.storage.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
         let has_table = crate::fabric_consistency::raft::FastAcceptanceTable::exists(&storage)?;
         let Some(shell) = self.parts.shell.as_ref() else {
-            return Ok(super::super::state::ShellState {
+            return Ok(super::state::ShellState {
                 has_table,
-                ..super::super::state::ShellState::default()
+                ..super::state::ShellState::default()
             });
         };
         let status = shell.service().status()?;
@@ -93,7 +93,7 @@ impl super::super::turn::Replica {
             })
             .transpose()?
             .unwrap_or_default();
-        Ok(super::super::state::ShellState {
+        Ok(super::state::ShellState {
             is_active: status.is_active,
             inactive: status.inactive_reason.map(|reason| format!("{reason:?}")).unwrap_or_default(),
             supervision: supervision_phase(shell.phase()),

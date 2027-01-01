@@ -76,6 +76,13 @@ impl super::super::runner::runtime::Host {
         {
             return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
         }
+        self.sign_verified_probe(challenge)
+    }
+
+    fn sign_verified_probe(
+        &self,
+        challenge: &super::super::super::authority::Challenge,
+    ) -> crate::failures::Result<serde_json::Value> {
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
         super::super::operator::control::check_bootstrap(&self.context.authorization)?;
         let bootstrap_ref = super::super::operator::control::bootstrap_ref(&self.context.authorization.root)?;

@@ -226,7 +226,9 @@ fn judge_durability_or_uncertainty(payload: &FamilyEvidencePayload) -> Result<()
             }
             Ok(())
         }
-        _ => Err(super::issue::DynamicIssue::ContentMalformed),
+        FamilyEvidencePayload::TransportFrameAndFencing { .. }
+        | FamilyEvidencePayload::WorldRestoreCurrentAdmission { .. }
+        | FamilyEvidencePayload::ControlPlaneRaftDynamic { .. } => Err(super::issue::DynamicIssue::ContentMalformed),
     }
 }
 

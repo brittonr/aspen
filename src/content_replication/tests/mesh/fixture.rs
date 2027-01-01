@@ -20,7 +20,7 @@ fn unique_dir(label: &str) -> std::path::PathBuf {
 fn payload_bytes(len: usize, seed: u8) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(len);
     for idx in 0..len {
-        bytes.push((idx.wrapping_mul(29).wrapping_add(usize::from(seed)) & 0xFF) as u8);
+        bytes.push(u8::try_from(idx.wrapping_mul(29).wrapping_add(usize::from(seed)) & 0xFF).expect("masked byte"));
     }
     bytes
 }

@@ -25,29 +25,12 @@ pub struct NetworkDagPort<'a> {
     pub diagnostics: &'a crate::node_state::Scope,
 }
 
-// r[impl molten.federated_pull_runtime.receiver_pull]
-impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
-    fn request(
+impl NetworkDagPort<'_> {
+    fn send_signed_request(
         &mut self,
         request: &molten_core::dag_sync::DagFetchRequest,
-    ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
-        if self.staged.borrow().is_some() || request.assigned_peer.as_ref() != Some(&self.peer) {
-            return Err(invalid("federation transfer has pending bytes or unassigned peer"));
-        }
-        if self.requests.borrow().len() >= molten_core::federation::MAX_FEDERATION_ENTRIES
-            || self.request_transport.borrow().len() >= molten_core::federation::MAX_FEDERATION_ENTRIES
-        {
-            return Err(invalid("federation signed request evidence bound exhausted"));
-        }
-        let maximum_bytes = self.maximum_bytes.min(self.remaining_bytes);
-        if maximum_bytes == 0 {
-            return Err(invalid("federation session byte budget exhausted"));
-        }
-        if self.signing.purpose != molten_core::federation::RecordPurpose::Request
-            || self.verification.purpose != molten_core::federation::RecordPurpose::Response
-        {
-            return Err(invalid("federation DAG transfer requires request/response signature domains"));
-        }
+        maximum_bytes: u64,
+    ) -> crate::failures::Result<String> {
         let payload = crate::codec::record("federation-fetch-v1", vec![
             crate::codec::string(self.session_ref),
             crate::codec::string(request.object_ref.as_str()),
@@ -77,6 +60,15 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
         self.requests.borrow_mut().push(record);
         let request_ref = sent.request_ref.clone();
         self.request_transport.borrow_mut().push(sent);
+        Ok(request_ref)
+    }
+
+    fn receive_correlated_response(
+        &mut self,
+        request: &molten_core::dag_sync::DagFetchRequest,
+        request_ref: &str,
+        maximum_bytes: u64,
+    ) -> crate::failures::Result<crate::mesh::envelope::network::VerifiedRecord> {
         let timeout = bounded_timeout(&mut self.deadline, self.timeout)?;
         let response = self.runtime.block_on(crate::mesh::envelope::network::receive_record(
             self.listener,
@@ -105,7 +97,7 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
             .payload
             .collect_simple_record("federation-object-v1", Some(4))
             .ok_or_else(|| invalid("malformed signed federation object response"))?;
-        if fields[0].as_string().as_deref() != Some(request_ref.as_str())
+        if fields[0].as_string().as_deref() != Some(request_ref)
             || fields[1].as_string().as_deref() != Some(request.object_ref.as_str())
         {
             crate::mesh::envelope::boundary::observe(
@@ -117,6 +109,35 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
             )?;
             return Err(invalid("unsolicited or miscorrelated federation object response"));
         }
+        Ok(response)
+    }
+}
+
+// r[impl molten.federated_pull_runtime.receiver_pull]
+impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
+    fn request(
+        &mut self,
+        request: &molten_core::dag_sync::DagFetchRequest,
+    ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
+        if self.staged.borrow().is_some() || request.assigned_peer.as_ref() != Some(&self.peer) {
+            return Err(invalid("federation transfer has pending bytes or unassigned peer"));
+        }
+        if self.requests.borrow().len() >= molten_core::federation::MAX_FEDERATION_ENTRIES
+            || self.request_transport.borrow().len() >= molten_core::federation::MAX_FEDERATION_ENTRIES
+        {
+            return Err(invalid("federation signed request evidence bound exhausted"));
+        }
+        let maximum_bytes = self.maximum_bytes.min(self.remaining_bytes);
+        if maximum_bytes == 0 {
+            return Err(invalid("federation session byte budget exhausted"));
+        }
+        if self.signing.purpose != molten_core::federation::RecordPurpose::Request
+            || self.verification.purpose != molten_core::federation::RecordPurpose::Response
+        {
+            return Err(invalid("federation DAG transfer requires request/response signature domains"));
+        }
+        let request_ref = self.send_signed_request(request, maximum_bytes)?;
+        let response = self.receive_correlated_response(request, &request_ref, maximum_bytes)?;
         let encoded_bytes = response.transport().payload_bytes;
         self.remaining_bytes = self
             .remaining_bytes

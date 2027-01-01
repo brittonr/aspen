@@ -1,12 +1,10 @@
 use super::*;
 
 impl Signers {
-    pub(crate) fn snapshot(
-        &self,
+    fn build_audience_request(
         application: &Application,
-        current: CurrentState,
-        replay: &NonceLedger,
-    ) -> crate::failures::Result<ScopeAdmissionSnapshot> {
+        current: &CurrentState,
+    ) -> crate::failures::Result<AudienceRequest> {
         let scope = application.state().scopes.get(&space_ref()).ok_or_else(|| denied(Denial::Missing))?;
         let binding = application.state().bindings.values().next().ok_or_else(|| denied(Denial::Missing))?;
         let mut request = AudienceRequest {
@@ -28,6 +26,16 @@ impl Signers {
             currentness: current.currentness.clone(),
         };
         request.reference = audience_request_ref(&request)?;
+        Ok(request)
+    }
+
+    pub(crate) fn snapshot(
+        &self,
+        application: &Application,
+        current: CurrentState,
+        replay: &NonceLedger,
+    ) -> crate::failures::Result<ScopeAdmissionSnapshot> {
+        let request = Self::build_audience_request(application, &current)?;
         let resource = format!("molten://collaboration/{}", request.resource.as_str());
         let capabilities = basalt::ucan::CapabilitySet::new(vec![
             basalt::ucan::CapabilityDocument::new(resource.clone(), "resource/read".to_string())

@@ -117,8 +117,9 @@ fn write_selection_and_summary(spec: &RunSpec<'_>, files: &mut super::fixtures::
 
 fn write_member_readiness(spec: &RunSpec<'_>, files: &mut super::fixtures::Files) {
     for (idx, host) in spec.decl.hosts.iter().enumerate() {
+        let host_idx = u8::try_from(idx).expect("host index");
         let challenge = crate::live_reliability::authority::Challenge {
-            nonce: [idx as u8 + 1; 32],
+            nonce: [host_idx.saturating_add(1); 32],
             node_id: host.node_id.clone(),
             endpoint: host.endpoint(),
             source_binding_ref: spec.binding.into(),
@@ -135,7 +136,7 @@ fn write_member_readiness(spec: &RunSpec<'_>, files: &mut super::fixtures::Files
             ready: true,
         };
         let signed_probe = crate::live_reliability::authority::signed_probe_fixture(
-            &super::fixtures::member_key(idx as u8),
+            &super::fixtures::member_key(host_idx),
             challenge.clone(),
             state,
         );

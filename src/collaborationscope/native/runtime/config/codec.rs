@@ -100,7 +100,69 @@ fn visit<'a>(json: &'a serde_json::Value, depth: usize, stacks: &mut Stacks<'a>)
     Ok(())
 }
 
+#[octet::sealed_enum]
+enum ParseTask {
+    Visit(preserves::IOValue, usize),
+    Array(usize),
+    Entry(String),
+    Object(usize),
+}
+
+struct ParseStacks {
+    pending: Vec<ParseTask>,
+    built: Vec<serde_json::Value>,
+    entries: Vec<(String, serde_json::Value)>,
+}
+
 pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures::Result<serde_json::Value> {
+    let mut stacks = ParseStacks {
+        pending: vec![ParseTask::Visit(value.clone(), depth)],
+        built: Vec::new(),
+        entries: Vec::new(),
+    };
+    while let Some(task) = stacks.pending.pop() {
+        if stacks.built.len() >= MAX_NODES {
+            return Err(invalid("configuration node bound"));
+        }
+        match task {
+            ParseTask::Visit(node, depth) => visit_parse(&node, depth, &mut stacks)?,
+            ParseTask::Array(count) => {
+                let start = stacks
+                    .built
+                    .len()
+                    .checked_sub(count)
+                    .ok_or_else(|| invalid("configuration array fields missing"))?;
+                let items = stacks.built.split_off(start);
+                stacks.built.push(serde_json::Value::Array(items));
+            }
+            ParseTask::Entry(key) => {
+                let item = stacks.built.pop().ok_or_else(|| invalid("configuration entry value missing"))?;
+                stacks.entries.push((key, item));
+            }
+            ParseTask::Object(count) => {
+                let start = stacks
+                    .entries
+                    .len()
+                    .checked_sub(count)
+                    .ok_or_else(|| invalid("configuration object entries missing"))?;
+                let mut result = serde_json::Map::new();
+                for (key, item) in stacks.entries.drain(start..) {
+                    if result.insert(key, item).is_some() {
+                        return Err(invalid("duplicate configuration key"));
+                    }
+                }
+                stacks.built.push(serde_json::Value::Object(result));
+            }
+        }
+    }
+    let root = stacks.built.pop().ok_or_else(|| invalid("configuration value missing"))?;
+    if !stacks.built.is_empty() || !stacks.entries.is_empty() {
+        return Err(invalid("configuration traversal left unconsumed values"));
+    }
+    Ok(root)
+}
+
+fn visit_parse(value: &preserves::IOValue, depth: usize, stacks: &mut ParseStacks) -> crate::failures::Result<()> {
     if depth > MAX_DEPTH {
         return Err(invalid("configuration nesting bound"));
     }
@@ -110,7 +172,8 @@ pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures
         ("false", false.into()),
     ] {
         if value.collect_simple_record(label, Some(0)).is_some() {
-            return Ok(result);
+            stacks.built.push(result);
+            return Ok(());
         }
     }
     if let Ok(fields) = super::super::super::super::codec::decode::fields(value, "text", 1) {
@@ -118,38 +181,45 @@ pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures
         if text.len() > 65536 {
             return Err(invalid("configuration text bound"));
         }
-        return Ok(text.into());
+        stacks.built.push(text.into());
+        return Ok(());
     }
     if let Ok(fields) = super::super::super::super::codec::decode::fields(value, "uint", 1) {
-        return Ok(super::super::super::super::codec::decode::integer(&fields[0])?.into());
+        stacks.built.push(super::super::super::super::codec::decode::integer(&fields[0])?.into());
+        return Ok(());
     }
     if let Some(items) = value.collect_simple_record("array", None) {
-        if items.fields_iter().count() > MAX_ITEMS {
+        let collected: Vec<_> = items.fields_iter().map(crate::codec::value_to_iovalue).collect();
+        if collected.len() > MAX_ITEMS {
             return Err(invalid("configuration array bound"));
         }
-        return Ok(serde_json::Value::Array(
-            items
-                .fields_iter()
-                .map(|item| parse(&crate::codec::value_to_iovalue(item), depth.saturating_add(1)))
-                .collect::<crate::failures::Result<_>>()?,
-        ));
+        stacks.pending.push(ParseTask::Array(collected.len()));
+        stacks
+            .pending
+            .extend(collected.into_iter().rev().map(|item| ParseTask::Visit(item, depth.saturating_add(1))));
+        return Ok(());
     }
-    object(value, depth)
+    visit_object(value, depth, stacks)
 }
 
-fn object(value: &preserves::IOValue, depth: usize) -> crate::failures::Result<serde_json::Value> {
+fn visit_object(value: &preserves::IOValue, depth: usize, stacks: &mut ParseStacks) -> crate::failures::Result<()> {
     let entries = value.collect_simple_record("object", None).ok_or_else(|| invalid("unknown configuration record"))?;
-    if entries.fields_iter().count() > 128 {
+    let raw: Vec<_> = entries.fields_iter().map(crate::codec::value_to_iovalue).collect();
+    if raw.len() > 128 {
         return Err(invalid("configuration object bound"));
     }
-    let mut result = serde_json::Map::new();
-    for entry in entries.fields_iter() {
-        let fields =
-            super::super::super::super::codec::decode::fields(&crate::codec::value_to_iovalue(entry), "entry", 2)?;
-        let key = super::super::super::super::codec::decode::string(&fields[0])?;
-        if result.insert(key, parse(&fields[1], depth.saturating_add(1))?).is_some() {
-            return Err(invalid("duplicate configuration key"));
-        }
+    let mut decoded = Vec::with_capacity(raw.len());
+    for entry in raw {
+        let mut fields = super::super::super::super::codec::decode::fields(&entry, "entry", 2)?;
+        let item = fields.pop().ok_or_else(|| invalid("configuration entry value missing"))?;
+        let key_val = fields.pop().ok_or_else(|| invalid("configuration entry key missing"))?;
+        let key = super::super::super::super::codec::decode::string(&key_val)?;
+        decoded.push((key, item));
     }
-    Ok(serde_json::Value::Object(result))
+    stacks.pending.push(ParseTask::Object(decoded.len()));
+    for (key, item) in decoded.into_iter().rev() {
+        stacks.pending.push(ParseTask::Entry(key));
+        stacks.pending.push(ParseTask::Visit(item, depth.saturating_add(1)));
+    }
+    Ok(())
 }

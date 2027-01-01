@@ -24,7 +24,7 @@ fn unique_temp_dir(label: &str) -> std::path::PathBuf {
 fn deterministic_snapshot_payload(len: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(len);
     for idx in 0..len {
-        out.push(((idx.wrapping_mul(31).wrapping_add(idx >> 8)) & 0xFF) as u8);
+        out.push(u8::try_from((idx.wrapping_mul(31).wrapping_add(idx >> 8)) & 0xFF).expect("masked byte"));
     }
     out
 }

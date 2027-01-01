@@ -149,16 +149,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         if observed.instance.lifecycle.incarnation.get() != fence.incarnation {
             return Err(super::super::invalid("stale native actor incarnation"));
         }
-        if let ActorOperation::IdleSleep {
-            pending_mailbox_items,
-            unresolved_effects,
-            ..
-        } = &mut operation
-        {
-            *pending_mailbox_items = self.delivery.pending_items(&self.configuration.queue_id)?;
-            *unresolved_effects = u32::try_from(observed.instance.unresolved.len())
-                .map_err(|_| super::super::invalid("native unresolved operation count exceeds actor bound"))?;
-        }
+        self.populate_idle_sleep(&mut operation, observed.instance.unresolved.len())?;
         let host = observed.host(self.configuration);
         self.validate_survival(&operation, logical_tick)?;
         let proof = self.validate_operation(&operation, work, acknowledgement)?;
@@ -200,21 +191,50 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         )
         .map_err(problem)?;
         if crate::addressable_actor::public_outcome(&outcome) == crate::addressable_actor::PublicOutcome::Applied {
-            let work =
-                work.ok_or_else(|| super::super::invalid("successful completion lost original native ingress"))?;
-            let acknowledgement = acknowledgement
-                .ok_or_else(|| super::super::invalid("successful completion lost original acknowledgement"))?;
-            self.store
-                .retain_completion(&crate::addressable_actor::store::completion::Evidence {
-                    ingress_ref: work.ingress.request_ref.clone(),
-                    actor_key_ref: request.actor_key_ref.clone(),
-                    operation: request.operation,
-                    acknowledgement: acknowledgement.clone(),
-                    receipt_bytes: outcome.receipt.bytes.clone(),
-                    receipt_ref: outcome.receipt.receipt_ref.clone(),
-                })
-                .map_err(problem)?;
+            let ingress_ref = work.map(|item| item.ingress.request_ref.as_str());
+            self.retain_applied_completion(request, &outcome, ingress_ref, acknowledgement)?;
         }
         Ok(outcome)
+    }
+
+    fn populate_idle_sleep(
+        &self,
+        operation: &mut ActorOperation,
+        unresolved_count: usize,
+    ) -> crate::failures::Result<()> {
+        if let ActorOperation::IdleSleep {
+            pending_mailbox_items,
+            unresolved_effects,
+            ..
+        } = operation
+        {
+            *pending_mailbox_items = self.delivery.pending_items(&self.configuration.queue_id)?;
+            *unresolved_effects = u32::try_from(unresolved_count)
+                .map_err(|_| super::super::invalid("native unresolved operation count exceeds actor bound"))?;
+        }
+        Ok(())
+    }
+
+    fn retain_applied_completion(
+        &mut self,
+        request: ActorRequest,
+        outcome: &crate::addressable_actor::Outcome,
+        ingress_ref: Option<&str>,
+        acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
+    ) -> crate::failures::Result<()> {
+        let ingress_ref =
+            ingress_ref.ok_or_else(|| super::super::invalid("successful completion lost original native ingress"))?;
+        let acknowledgement = acknowledgement
+            .ok_or_else(|| super::super::invalid("successful completion lost original acknowledgement"))?;
+        self.store
+            .retain_completion(&crate::addressable_actor::store::completion::Evidence {
+                ingress_ref: ingress_ref.to_owned(),
+                actor_key_ref: request.actor_key_ref,
+                operation: request.operation,
+                acknowledgement: acknowledgement.clone(),
+                receipt_bytes: outcome.receipt.bytes.clone(),
+                receipt_ref: outcome.receipt.receipt_ref.clone(),
+            })
+            .map_err(problem)
     }
 }

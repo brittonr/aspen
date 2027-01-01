@@ -103,6 +103,16 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
             execution = crate::wasm_component::runtime::denial::deny_completed_execution(execution, denial);
         }
         let host_records = binding.recording.snapshot();
+        self.record_execution_outcome(invocation, envelope, execution, host_records)
+    }
+
+    fn record_execution_outcome(
+        &mut self,
+        invocation: &crate::system_extension::CallbackInvocation,
+        envelope: crate::system_extension::CanonicalCallbackEnvelope,
+        mut execution: crate::wasm_component::ExecutionOutcome,
+        host_records: crate::wasm_component::Result<crate::wasm_component::consumer::host::Records>,
+    ) -> Result<crate::system_extension::CallbackOutcome, String> {
         let is_uncertain = host_records.as_ref().map_or(true, |records| records.has_uncertain_publication());
         if execution.is_pass() && is_uncertain {
             execution = crate::wasm_component::runtime::denial::deny_completed_execution(

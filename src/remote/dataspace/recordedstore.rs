@@ -71,22 +71,8 @@ impl RecordedSessionStore {
             {
                 return Err(recorded_error("session count bound exceeded"));
             }
-            if let Some(prior) = &previous {
-                if recorded_key(&prior.sender, &prior.receiver, &prior.topic)? != key {
-                    return Err(recorded_error("recorded key binding mismatch"));
-                }
-                replay_recorded(prior)?;
-                if !prior.closed
-                    && prior.sender_identity == sender.identity_ref
-                    && prior.receiver_identity == self.receiver_identity
-                {
-                    return Err(recorded_error("close the current generation before readmission"));
-                }
-            }
-            let generation = previous
-                .as_ref()
-                .map_or(Some(1), |prior| prior.generation.checked_add(1))
-                .ok_or_else(|| recorded_error("generation exhausted"))?;
+            let generation =
+                validate_prior_session(previous.as_ref(), &key, &sender.identity_ref, &self.receiver_identity)?;
             let prior_head = previous
                 .as_ref()
                 .and_then(|prior| prior.observations.last())
@@ -292,4 +278,23 @@ impl RecordedSessionStore {
         write.commit().map_err(recorded_error)?;
         Ok(RecordedSessionOutcome::Committed(result))
     }
+}
+
+fn validate_prior_session(
+    previous: Option<&RecordedSessionData>,
+    key: &str,
+    sender_identity: &str,
+    receiver_identity: &str,
+) -> Result<u64> {
+    let Some(prior) = previous else {
+        return Ok(1);
+    };
+    if recorded_key(&prior.sender, &prior.receiver, &prior.topic)? != key {
+        return Err(recorded_error("recorded key binding mismatch"));
+    }
+    replay_recorded(prior)?;
+    if !prior.closed && prior.sender_identity == sender_identity && prior.receiver_identity == receiver_identity {
+        return Err(recorded_error("close the current generation before readmission"));
+    }
+    prior.generation.checked_add(1).ok_or_else(|| recorded_error("generation exhausted"))
 }

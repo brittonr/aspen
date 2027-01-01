@@ -59,46 +59,17 @@ impl VerifiedReplicationRunner {
         while let Some((chunk_ref, peer_id)) =
             state.pending_assignments().iter().next().map(|(k, v)| (k.clone(), v.clone()))
         {
-            match transport.pull_chunk(&peer_id, &chunk_ref) {
-                Ok(bytes) => {
-                    let byte_len = u64::try_from(bytes.len()).map_err(|_| {
-                        crate::failures::Failure::invalid_harness("pulled chunk length does not fit u64")
-                    })?;
-                    let observed_ref = if bytes.len() <= config.max_chunk_bytes {
-                        crate::codec::content_ref_from_bytes(&bytes)
-                    } else {
-                        // Oversized payload is rejected before hashing full untrusted buffer.
-                        String::new()
-                    };
-                    match state.validate_incoming_chunk(&chunk_ref, &observed_ref, byte_len) {
-                        Ok(()) => {
-                            // Persist durably FIRST; only mark committed in coordinator state
-                            // after `put_verified` succeeds.
-                            let _outcome = local_store.put_verified(Some(&chunk_ref), &bytes)?;
-                            let _decision = state.mark_chunk_committed(&peer_id, &chunk_ref);
-                            peer_assignments.entry(peer_id).or_default().push(chunk_ref);
-                        }
-                        Err(reason) => {
-                            let _decision = state.record_rejected_chunk(&peer_id, &chunk_ref, reason);
-                            if let CoordinatorDecision::UnrecoverableChunk { .. } =
-                                state.on_peer_failure(&peer_id, &chunk_ref)
-                            {
-                                return Err(crate::failures::Failure::invalid_harness(format!(
-                                    "pull failed closed for chunk {chunk_ref} from peer {peer_id}: {reason:?}"
-                                )));
-                            }
-                        }
-                    }
-                }
-                Err(error) => {
-                    if let CoordinatorDecision::UnrecoverableChunk { .. } = state.on_peer_failure(&peer_id, &chunk_ref)
-                    {
-                        return Err(crate::failures::Failure::invalid_harness(format!(
-                            "pull exhausted all peers for chunk {chunk_ref}: {error}"
-                        )));
-                    }
-                }
-            }
+            pull_one_chunk(
+                &mut PullStep {
+                    state: &mut state,
+                    local_store,
+                    max_chunk_bytes: config.max_chunk_bytes,
+                    transport,
+                    peer_assignments: &mut peer_assignments,
+                },
+                &peer_id,
+                &chunk_ref,
+            )?;
         }
 
         if !state.is_complete() {
@@ -213,4 +184,49 @@ impl VerifiedReplicationRunner {
             }
         }
     }
+}
+
+struct PullStep<'a> {
+    state: &'a mut TransferCoordinatorState,
+    local_store: &'a crate::blocks::PersistentBlobStore,
+    max_chunk_bytes: usize,
+    transport: &'a mut dyn ChunkPeerTransport,
+    peer_assignments: &'a mut std::collections::BTreeMap<String, Vec<String>>,
+}
+
+fn pull_one_chunk(step: &mut PullStep<'_>, peer_id: &str, chunk_ref: &str) -> crate::failures::Result<()> {
+    let bytes = match step.transport.pull_chunk(peer_id, chunk_ref) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            if let CoordinatorDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
+                return Err(crate::failures::Failure::invalid_harness(format!(
+                    "pull exhausted all peers for chunk {chunk_ref}: {error}"
+                )));
+            }
+            return Ok(());
+        }
+    };
+    let byte_len = u64::try_from(bytes.len())
+        .map_err(|_| crate::failures::Failure::invalid_harness("pulled chunk length does not fit u64"))?;
+    let observed_ref = if bytes.len() <= step.max_chunk_bytes {
+        crate::codec::content_ref_from_bytes(&bytes)
+    } else {
+        String::new()
+    };
+    match step.state.validate_incoming_chunk(chunk_ref, &observed_ref, byte_len) {
+        Ok(()) => {
+            let _outcome = step.local_store.put_verified(Some(chunk_ref), &bytes)?;
+            let _decision = step.state.mark_chunk_committed(peer_id, chunk_ref);
+            step.peer_assignments.entry(peer_id.to_owned()).or_default().push(chunk_ref.to_owned());
+        }
+        Err(reason) => {
+            let _decision = step.state.record_rejected_chunk(peer_id, chunk_ref, reason);
+            if let CoordinatorDecision::UnrecoverableChunk { .. } = step.state.on_peer_failure(peer_id, chunk_ref) {
+                return Err(crate::failures::Failure::invalid_harness(format!(
+                    "pull failed closed for chunk {chunk_ref} from peer {peer_id}: {reason:?}"
+                )));
+            }
+        }
+    }
+    Ok(())
 }

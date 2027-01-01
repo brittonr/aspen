@@ -135,10 +135,10 @@ pub fn write_atom(output: &mut alloc::vec::Vec<u8>, tag: u8, bytes: &[u8]) {
     let mut size = bytes.len();
     loop {
         if size < 128 {
-            output.push(size as u8);
+            output.push(u8::try_from(size).unwrap_or_default());
             break;
         }
-        output.push((size & 127) as u8 | 128);
+        output.push(u8::try_from(size & 127).unwrap_or_default() | 128);
         size >>= 7;
     }
     output.extend_from_slice(bytes);

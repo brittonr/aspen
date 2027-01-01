@@ -1,10 +1,3 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the integration test names each external type and command at the CLI boundary"
-)]
-
 mod worldpromotionsupport;
 
 #[path = "worldpromotioncli/actions.rs"]
@@ -12,10 +5,6 @@ mod actions;
 #[path = "worldpromotioncli/support.rs"]
 mod support;
 
-use molten_core::world_promotion::WorldAttemptOutcome;
-use molten_core::world_promotion::WorldAttemptRecord;
-use molten_core::world_promotion::WorldReleaseAttemptRef;
-use molten_core::world_promotion::WorldReleaseState;
 use support::*;
 use worldpromotionsupport::*;
 
@@ -72,11 +61,11 @@ fn reconcile_command_classifies_an_interrupted_attempt_once() -> TestResult {
         .read_attempt(&attempt_ref)
         .map_err(|err| fail("attempt read", err))?
         .ok_or_else(|| "missing attempt".to_string())?;
-    assert_eq!(attempt.state, WorldReleaseState::Uncertain);
-    assert_eq!(attempt.outcome, WorldAttemptOutcome::Unknown);
+    assert_eq!(attempt.state, molten_core::world_promotion::WorldReleaseState::Uncertain);
+    assert_eq!(attempt.outcome, molten_core::world_promotion::WorldAttemptOutcome::Unknown);
     assert_eq!(
         store.list_reservations().map_err(|err| fail("reservations", err))?[0].state,
-        WorldReleaseState::Uncertain
+        molten_core::world_promotion::WorldReleaseState::Uncertain
     );
     let receipts_path = RelativePath::parse("world-promotion/receipts").map_err(|err| fail("path", err))?;
     let receipts = storage

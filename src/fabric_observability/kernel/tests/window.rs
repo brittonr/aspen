@@ -54,7 +54,7 @@ fn mappings(signals: &[EbpfSignal], profile_ref: &str) -> Vec<EbpfMapping> {
             descriptor: MetricDescriptor {
                 schema: METRIC_DESCRIPTOR_SCHEMA.into(),
                 descriptor_id: format!("synthetic-signal-{index}"),
-                descriptor_ref: reference(index as u8 + 20),
+                descriptor_ref: reference(u8::try_from(index).expect("signal index").saturating_add(20)),
                 profile_ref: profile_ref.to_string(),
                 name: format!("synthetic-signal-{index}"),
                 unit: "count".into(),
@@ -98,7 +98,7 @@ fn fixture() -> (ObservationProfile, EbpfProfile, EbpfWindow, ObservationContext
         .iter()
         .enumerate()
         .map(|(index, signal)| EbpfRecord {
-            stream: index as u32,
+            stream: u32::try_from(index).expect("stream index"),
             sequence: 0,
             tick: 5,
             signal: *signal,

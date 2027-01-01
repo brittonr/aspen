@@ -1,37 +1,27 @@
-use std::path::Path;
-
-use molten_core::world_distribution::WorldRetentionReport;
-
-use super::CanonicalWorldDistributionRecord;
-use super::canonical_world_retention_report;
-use crate::custody::DestructiveEvidence;
-use crate::custody::GcPlan;
-use crate::custody::GcPlanInput;
-use crate::custody::store_gc_plan;
-use crate::failures::Result;
-
 const WORLD_DISTRIBUTION_SUBSYSTEM: &str = "world-distribution";
 
 pub struct WorldRetentionHandoffInput<'a> {
-    pub retention_root: &'a Path,
-    pub report: &'a WorldRetentionReport,
+    pub retention_root: &'a std::path::Path,
+    pub report: &'a molten_core::world_distribution::WorldRetentionReport,
     pub object_ref: &'a str,
     pub object_kind: &'a str,
     pub retention_class: &'a str,
     pub action: &'a str,
-    pub existing_evidence: &'a DestructiveEvidence,
+    pub existing_evidence: &'a crate::custody::DestructiveEvidence,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldRetentionHandoff {
-    pub report: CanonicalWorldDistributionRecord,
-    pub plan: GcPlan,
+    pub report: super::CanonicalWorldDistributionRecord,
+    pub plan: crate::custody::GcPlan,
     pub report_granted_deletion_authority: bool,
 }
 
 // r[impl molten.world_distribution.gc_boundary]
-pub fn handoff_world_retention(input: WorldRetentionHandoffInput<'_>) -> Result<WorldRetentionHandoff> {
-    let report = canonical_world_retention_report(input.report)?;
+pub fn handoff_world_retention(
+    input: WorldRetentionHandoffInput<'_>,
+) -> crate::failures::Result<WorldRetentionHandoff> {
+    let report = super::canonical_world_retention_report(input.report)?;
     let mut evidence = input.existing_evidence.clone();
     evidence.retained_refs.extend(input.report.retained_refs.iter().cloned());
     evidence.remote_refs.extend(input.report.remote_refs.iter().cloned());
@@ -46,7 +36,7 @@ pub fn handoff_world_retention(input: WorldRetentionHandoffInput<'_>) -> Result<
     evidence.evidence_refs = normalize_refs(std::mem::take(&mut evidence.evidence_refs));
     evidence.reference_index_refs = normalize_refs(std::mem::take(&mut evidence.reference_index_refs));
     evidence.remote_gc_refs = normalize_refs(std::mem::take(&mut evidence.remote_gc_refs));
-    let plan = store_gc_plan(GcPlanInput {
+    let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root: input.retention_root,
         subsystem: WORLD_DISTRIBUTION_SUBSYSTEM,
         object_ref: input.object_ref,

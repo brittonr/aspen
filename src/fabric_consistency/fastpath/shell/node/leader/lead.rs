@@ -44,7 +44,7 @@ pub(in super::super) struct Leadership {
     pub(in super::super) reports:
         std::collections::BTreeMap<String, molten_fastpath_core::acceleration::recover::RecoveryReport>,
     pub(in super::super) report_requests: u32,
-    pub(in super::super) recovery: Option<super::super::recover::Planned>,
+    pub(in super::super) recovery: Option<super::recover::Planned>,
     pub(in super::super) is_resumed: bool,
     next_position: usize,
     is_order_broken: bool,

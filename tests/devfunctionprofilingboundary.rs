@@ -4,17 +4,6 @@
     tigerstyle::borrowed_argument_types,
     reason = "borrowed source fixtures make the structural boundary test explicit"
 )]
-#![allow(
-    tigerstyle::no_recursion,
-    reason = "the test walks a finite repository source tree without following links"
-)]
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "filesystem and path modules are explicit test-shell dependencies"
-)]
-
-use std::fs;
-use std::path::Path;
 
 const FLUX_REVISION: &str = "2a1916465ae6649aebef3758233cfea98e5d33db";
 const PROFILER_TOKENS: &[&str] = &["flux_profiler", "flux-profiler", "#[timed", "enable_profiler"];
@@ -61,19 +50,22 @@ fn capture_command_issues(document: &str) -> Vec<String> {
         .collect()
 }
 
-fn collect_rust_files(root: &Path, files: &mut Vec<(String, String)>) -> std::io::Result<()> {
-    if !root.exists() {
-        return Ok(());
-    }
-    for entry in fs::read_dir(root)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            collect_rust_files(&path, files)?;
-        } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
-            if files.len() >= MAX_CORE_SOURCE_FILES {
-                return Err(std::io::Error::other("core source file limit exceeded"));
+fn collect_rust_files(root: &std::path::Path, files: &mut Vec<(String, String)>) -> std::io::Result<()> {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        if !dir.exists() {
+            continue;
+        }
+        for entry in std::fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
+                if files.len() >= MAX_CORE_SOURCE_FILES {
+                    return Err(std::io::Error::other("core source file limit exceeded"));
+                }
+                files.push((path.display().to_string(), std::fs::read_to_string(&path)?));
             }
-            files.push((path.display().to_string(), fs::read_to_string(&path)?));
         }
     }
     Ok(())
@@ -84,9 +76,9 @@ fn collect_rust_files(root: &Path, files: &mut Vec<(String, String)>) -> std::io
 // r[verify dev_profiling.verification]
 #[test]
 fn repository_uses_one_pinned_profiler_revision() -> std::io::Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cargo_manifest = fs::read_to_string(root.join("Cargo.toml"))?;
-    let flake = fs::read_to_string(root.join("flake.nix"))?;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let cargo_manifest = std::fs::read_to_string(root.join("Cargo.toml"))?;
+    let flake = std::fs::read_to_string(root.join("flake.nix"))?;
     assert_eq!(dependency_issues(&cargo_manifest, &flake), Vec::<&str>::new());
     Ok(())
 }
@@ -104,7 +96,7 @@ fn unpinned_or_mismatched_dependency_is_denied() {
 // r[verify dev_profiling.verification]
 #[test]
 fn pure_cores_have_no_profiler_side_effects() -> std::io::Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut owned_files = Vec::with_capacity(MAX_CORE_SOURCE_FILES);
     collect_rust_files(&root.join("crates/molten-core"), &mut owned_files)?;
     collect_rust_files(&root.join("crates/aspen-core"), &mut owned_files)?;
@@ -125,8 +117,8 @@ fn profiler_reference_in_a_pure_core_is_denied() {
 // r[verify dev_profiling.verification]
 #[test]
 fn documented_capture_is_bounded() -> std::io::Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let document = fs::read_to_string(root.join("docs/development-function-profiling.md"))?;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let document = std::fs::read_to_string(root.join("docs/development-function-profiling.md"))?;
     assert_eq!(capture_command_issues(&document), Vec::<String>::new());
     Ok(())
 }

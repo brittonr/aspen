@@ -5,6 +5,8 @@ use crate::support::*;
 /// Advances the live supervisor generation while a callback's inputs are materialized: after the
 /// callback intent is committed and before execution is admitted, the window only independent
 /// execution admission can observe.
+///
+/// Lock ordering: `fence` is acquired and released before `inner`; never held simultaneously.
 #[derive(Clone, Default)]
 struct FencingValuePort {
     inner: std::sync::Arc<std::sync::Mutex<InMemoryCallbackValuePort>>,

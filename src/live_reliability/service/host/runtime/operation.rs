@@ -172,7 +172,9 @@ fn classify(
                 super::super::super::super::protocol::Outcome::Info
             }
         }),
-        _ => None,
+        crate::fabric_consistency::raft::ReplicaObservationKind::Proposal { .. }
+        | crate::fabric_consistency::raft::ReplicaObservationKind::Read { .. }
+        | crate::fabric_consistency::raft::ReplicaObservationKind::Lifecycle { .. } => None,
     }
 }
 

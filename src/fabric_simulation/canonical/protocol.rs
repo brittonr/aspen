@@ -44,9 +44,12 @@ pub fn protocol_status(
     let first_failure = evidence
         .safety
         .iter()
-        .filter_map(|result| match &result.verdict {
-            molten_core::protocol_oracle::OracleVerdict::Fail(witness) => Some((witness.run_sequence, result)),
-            _ => None,
+        .filter_map(|result| {
+            if let molten_core::protocol_oracle::OracleVerdict::Fail(witness) = &result.verdict {
+                Some((witness.run_sequence, result))
+            } else {
+                None
+            }
         })
         .min_by_key(|(run_sequence, _)| *run_sequence)
         .map(|(run_sequence, result)| {

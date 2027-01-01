@@ -1,8 +1,4 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "world distribution shell adapters keep generic mechanism boundaries and effect order explicit"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "world distribution protocol names remain explicit at the product boundary"
 )]

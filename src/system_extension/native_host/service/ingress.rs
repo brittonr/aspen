@@ -82,6 +82,7 @@ where
     }
 }
 
+/// Lock ordering: acquire `journal` before `instance` when both are needed; never reverse.
 pub(super) struct IntentRecordingEffectPort<'a, E, J>
 where
     E: FabricEffectPort + ?Sized,

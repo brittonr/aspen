@@ -7,8 +7,8 @@
 
 use super::*;
 
-type Put = super::super::script::Put;
-type States = std::collections::BTreeMap<&'static str, super::super::state::NodeState>;
+type Put = super::super::codec::script::Put;
+type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeState>;
 type Profile = super::profile::BenchProfile;
 
 /// The measurements of one arm, before they become a ledger run.
@@ -61,7 +61,7 @@ pub(super) fn run_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSamples
         })
         .collect();
     let sent = super::probe::now();
-    cluster.submit(leader, &batch, super::super::script::When::Now);
+    cluster.submit(leader, &batch, super::super::codec::script::When::Now);
     for put in &batch {
         assert_eq!(cluster.answer(leader, put).outcome, "committed", "batch put {} committed", put.request_ref());
     }
@@ -95,10 +95,10 @@ fn partition(
     leader: &'static str,
     isolated: &'static str,
 ) -> u64 {
-    cluster.set(isolated, super::super::script::Switch::Isolate, true);
+    cluster.set(isolated, super::super::codec::script::Switch::Isolate, true);
     let missed = put(arm, "partition", 0, "p0");
     commit(cluster, leader, &missed);
-    cluster.set(isolated, super::super::script::Switch::Isolate, false);
+    cluster.set(isolated, super::super::codec::script::Switch::Isolate, false);
     let healed = super::probe::now();
     let request_ref = missed.request_ref();
     cluster.wait(isolated, "the healed base log", |state| state.commands().contains(&request_ref));
@@ -112,7 +112,7 @@ fn processes(settled: &States) -> Vec<super::probe::ProcessSample> {
         .collect()
 }
 
-fn contention(leader: &super::super::state::NodeState) -> molten_fastpath_core::acceleration::ledger::Contention {
+fn contention(leader: &super::super::codec::state::NodeState) -> molten_fastpath_core::acceleration::ledger::Contention {
     let counters = leader.shell.counters;
     molten_fastpath_core::acceleration::ledger::Contention {
         fast_commits: counters.fast_commits,
@@ -134,7 +134,7 @@ fn assert_arm_shape(arm: super::profile::Arm, settled: &States) {
         }
     }
     if arm.runs_fast_path() {
-        super::super::steps::assert_shells_healthy(settled);
+        super::super::scenarios::steps::assert_shells_healthy(settled);
     }
 }
 

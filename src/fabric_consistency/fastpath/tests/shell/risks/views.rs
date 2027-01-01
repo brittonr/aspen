@@ -3,10 +3,6 @@
 //! acceleration view makes the attempt fall back instead of counting; and positions count commands
 //! only, so the leader's election no-op and the recovery marker never take a command position.
 
-use super::super::solo::A;
-use super::super::solo::B;
-use super::super::solo::C;
-
 type Frame = crate::fabric_consistency::fastpath::shell::FastPathFrame;
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
@@ -31,8 +27,8 @@ fn acknowledged_position(frame: &Frame) -> Option<usize> {
     Some(ack.position)
 }
 
-/// Submit through leader `A`, fan the accepts out by hand, and return the followers' ack frames
-/// undelivered.
+/// Submit through leader `super::super::solo::A`, fan the accepts out by hand, and return the
+/// followers' ack frames undelivered.
 fn follower_acks(trio: &mut super::super::solo::Trio, operation: &super::super::Operation, key: &str) -> Vec<Frame> {
     trio.is_holding_frames = true;
     trio.submit(operation, key);
@@ -49,17 +45,17 @@ fn follower_acks(trio: &mut super::super::solo::Trio, operation: &super::super::
 
 fn deliver_to_leader(trio: &mut super::super::solo::Trio, acks: Vec<Frame>) {
     for ack in acks {
-        trio.node_mut(A).on_frame(ack).expect("acknowledgement");
+        trio.node_mut(super::super::solo::A).on_frame(ack).expect("acknowledgement");
     }
     trio.route();
 }
 
-/// Rewrite the acknowledgement `C` sent.
+/// Rewrite the acknowledgement `super::super::solo::C` sent.
 fn rewrite_c(
     acks: &mut [Frame],
     rewrite: impl Fn(&mut molten_fastpath_core::acceleration::accept::PositionedAcknowledgement),
 ) {
-    for frame in acks.iter_mut().filter(|frame| frame.from == C) {
+    for frame in acks.iter_mut().filter(|frame| frame.from == super::super::solo::C) {
         if let Message::Acknowledge(ack) = &mut frame.message {
             rewrite(ack);
         }
@@ -69,7 +65,7 @@ fn rewrite_c(
 fn accept_frame(term: u64) -> Frame {
     let operation = super::super::operation("session-a", 1);
     let command = super::super::put(&operation, "k1");
-    super::super::solo::frame(A, B, term, Message::Accept {
+    super::super::solo::frame(super::super::solo::A, super::super::solo::B, term, Message::Accept {
         operation: Box::new(operation),
         command,
     })
@@ -79,14 +75,14 @@ fn accept_frame(term: u64) -> Frame {
 #[test]
 fn frames_of_another_term_fencing_or_configuration_epoch_are_dropped() {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let stale_term = accept_frame(0);
     let later_term = accept_frame(2);
     let mut stale_fence = accept_frame(1);
     stale_fence.fencing_epoch = super::super::solo::FENCING_EPOCH.saturating_add(1);
     let mut stale_config = accept_frame(1);
     stale_config.config_epoch = super::super::solo::CONFIG_EPOCH.saturating_add(1);
-    let follower = trio.node_mut(B);
+    let follower = trio.node_mut(super::super::solo::B);
     for frame in [stale_term, later_term, stale_fence, stale_config] {
         follower.on_frame(frame).expect("dropped, not failed");
     }
@@ -103,27 +99,31 @@ fn frames_of_another_term_fencing_or_configuration_epoch_are_dropped() {
 #[test]
 fn same_view_acknowledgements_commit_fast() {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let operation = super::super::operation("session-a", 1);
     let acks = follower_acks(&mut trio, &operation, "k1");
     assert_eq!(acks.len(), 2);
     deliver_to_leader(&mut trio, acks);
-    assert_eq!(trio.node(A).counters().fast_commits, 1);
-    assert_eq!(trio.node(A).counters().fallbacks, 0);
+    assert_eq!(trio.node(super::super::solo::A).counters().fast_commits, 1);
+    assert_eq!(trio.node(super::super::solo::A).counters().fallbacks, 0);
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn an_acknowledgement_of_another_view_makes_the_attempt_fall_back() {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let operation = super::super::operation("session-a", 1);
     let mut acks = follower_acks(&mut trio, &operation, "k1");
     rewrite_c(&mut acks, |ack| ack.acknowledgement.acceleration_view = 0);
     deliver_to_leader(&mut trio, acks);
-    assert_eq!(trio.node(A).counters().fast_commits, 0, "a mixed-view attempt never commits fast");
-    assert_eq!(trio.node(A).counters().fallbacks, 1);
-    trio.elect(B);
+    assert_eq!(
+        trio.node(super::super::solo::A).counters().fast_commits,
+        0,
+        "a mixed-view attempt never commits fast"
+    );
+    assert_eq!(trio.node(super::super::solo::A).counters().fallbacks, 1);
+    trio.elect(super::super::solo::B);
     assert_eq!(super::super::closed_fallbacks(&trio), vec![FallbackClass::Attempt(Reason::MixedView)]);
 }
 
@@ -131,7 +131,7 @@ fn an_acknowledgement_of_another_view_makes_the_attempt_fall_back() {
 #[test]
 fn positions_count_commands_and_skip_the_election_no_op_and_the_marker() {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let operations = [
         super::super::operation("session-a", 1),
         super::super::operation("session-a", 2),
@@ -150,19 +150,23 @@ fn positions_count_commands_and_skip_the_election_no_op_and_the_marker() {
         .map(|(position, entry)| (position, entry.index))
         .collect();
     assert_eq!(projected, vec![(1, 3), (2, 4)], "the no-op and the marker hold Raft indexes 1 and 2");
-    assert_eq!(trio.node(A).counters().fast_commits, 2);
+    assert_eq!(trio.node(super::super::solo::A).counters().fast_commits, 2);
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn an_acknowledgement_at_the_raft_index_instead_of_the_command_position_does_not_count() {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let operation = super::super::operation("session-a", 1);
     let mut acks = follower_acks(&mut trio, &operation, "k1");
     let raft_index = trio.next_index().try_into().expect("raft index");
     rewrite_c(&mut acks, |ack| ack.position = raft_index);
     deliver_to_leader(&mut trio, acks);
-    assert_eq!(trio.node(A).counters().fast_commits, 0, "split positions never reach the superquorum");
-    assert_eq!(trio.node(A).counters().fallbacks, 1);
+    assert_eq!(
+        trio.node(super::super::solo::A).counters().fast_commits,
+        0,
+        "split positions never reach the superquorum"
+    );
+    assert_eq!(trio.node(super::super::solo::A).counters().fallbacks, 1);
 }

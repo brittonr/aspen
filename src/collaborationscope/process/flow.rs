@@ -29,28 +29,7 @@ impl Progress {
                 begin_read(node, "scope-current-first").await?;
                 self.step = 1;
             }
-            1 => {
-                if let Some(current) = current(node)? {
-                    if self.recovering {
-                        let command = self.stage_add(node, current, "recovered-member")?;
-                        propose(node, command).await?;
-                        self.step = 10;
-                    } else {
-                        let snapshot = crate::collaboration_scope::fixtures::Signers::new().snapshot(
-                            application(node)?,
-                            current,
-                            &self.replay,
-                        )?;
-                        write(
-                            &root.join("prior-allowed-snapshot.preserves"),
-                            &crate::collaboration_scope::snapshot_value(&snapshot),
-                        )?;
-                        self.snapshot = Some(snapshot);
-                        begin_read(node, "scope-current-stage-first").await?;
-                        self.step = 12;
-                    }
-                }
-            }
+            1 => self.tick_step_1(node, root).await?,
             12 => {
                 if let Some(current) = current(node)? {
                     self.first = Some(self.stage_add(node, current, "first-member")?);
@@ -66,39 +45,8 @@ impl Progress {
                     self.step = 3;
                 }
             }
-            3 if node.service.state().last_applied == FRESH_PAIR_INDEX => {
-                let app = application(node)?;
-                if app.state().scopes[&crate::collaboration_scope::fixtures::space_ref()].membership_epoch != 2 {
-                    return Err(invalid("conflict changed membership"));
-                }
-                let snapshot = self.snapshot.as_ref().ok_or_else(|| invalid("prior allowed snapshot missing"))?;
-                if crate::collaboration_scope::revalidate_snapshot(
-                    app.state(),
-                    app.state_ref(),
-                    snapshot,
-                    &snapshot.decisions,
-                )
-                .is_ok()
-                {
-                    return Err(invalid("stale consumer snapshot admitted"));
-                }
-                begin_read(node, "scope-current-remove").await?;
-                self.step = 4;
-            }
-            4 => {
-                if let Some(current) = current(node)? {
-                    let mutation = crate::collaboration_scope::Mutation::RemoveMember {
-                        scope: crate::collaboration_scope::fixtures::space_ref(),
-                        subject: crate::collaboration_scope::SubjectRef::new(
-                            crate::collaboration_scope::fixtures::reference("subject-first-member"),
-                        )
-                        .map_err(|_| invalid("subject"))?,
-                    };
-                    let command = self.stage(node, current, mutation)?;
-                    propose(node, command).await?;
-                    self.step = 5;
-                }
-            }
+            3 if node.service.state().last_applied == FRESH_PAIR_INDEX => self.tick_step_3(node).await?,
+            4 => self.tick_step_4(node).await?,
             5 if node.service.state().last_applied == FRESH_REMOVAL_INDEX => {
                 begin_read(node, "scope-current-partition").await?;
                 self.step = 6;
@@ -124,6 +72,65 @@ impl Progress {
             }
             _ => {}
         }
+        Ok(())
+    }
+
+    async fn tick_step_1(
+        &mut self,
+        node: &mut live_cluster::Node,
+        root: &std::path::Path,
+    ) -> crate::failures::Result<()> {
+        let Some(current) = current(node)? else {
+            return Ok(());
+        };
+        if self.recovering {
+            let command = self.stage_add(node, current, "recovered-member")?;
+            propose(node, command).await?;
+            self.step = 10;
+            return Ok(());
+        }
+        let snapshot =
+            crate::collaboration_scope::fixtures::Signers::new().snapshot(application(node)?, current, &self.replay)?;
+        write(
+            &root.join("prior-allowed-snapshot.preserves"),
+            &crate::collaboration_scope::snapshot_value(&snapshot),
+        )?;
+        self.snapshot = Some(snapshot);
+        begin_read(node, "scope-current-stage-first").await?;
+        self.step = 12;
+        Ok(())
+    }
+
+    async fn tick_step_3(&mut self, node: &mut live_cluster::Node) -> crate::failures::Result<()> {
+        let app = application(node)?;
+        if app.state().scopes[&crate::collaboration_scope::fixtures::space_ref()].membership_epoch != 2 {
+            return Err(invalid("conflict changed membership"));
+        }
+        let snapshot = self.snapshot.as_ref().ok_or_else(|| invalid("prior allowed snapshot missing"))?;
+        if crate::collaboration_scope::revalidate_snapshot(app.state(), app.state_ref(), snapshot, &snapshot.decisions)
+            .is_ok()
+        {
+            return Err(invalid("stale consumer snapshot admitted"));
+        }
+        begin_read(node, "scope-current-remove").await?;
+        self.step = 4;
+        Ok(())
+    }
+
+    async fn tick_step_4(&mut self, node: &mut live_cluster::Node) -> crate::failures::Result<()> {
+        let Some(current) = current(node)? else {
+            return Ok(());
+        };
+        let mutation = crate::collaboration_scope::Mutation::RemoveMember {
+            scope: crate::collaboration_scope::fixtures::space_ref(),
+            subject: crate::collaboration_scope::SubjectRef::new(crate::collaboration_scope::fixtures::reference(
+                "subject-first-member",
+            ))
+            .map_err(|_| invalid("subject"))?,
+        };
+        let command = self.stage(node, current, mutation)?;
+        propose(node, command).await?;
+        self.step = 5;
         Ok(())
     }
     pub(super) fn partition_pending(&self, node: &live_cluster::Node) -> bool {

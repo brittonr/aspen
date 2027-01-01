@@ -28,15 +28,50 @@ fn canonical_json(value: &serde_json::Value) -> String {
     }
 }
 
+#[octet::sealed_enum]
+enum SortStep<'a> {
+    Visit(&'a serde_json::Value),
+    Array(usize),
+    Entry(&'a str),
+    Object(usize),
+}
+
 fn sorted(value: &serde_json::Value) -> serde_json::Value {
-    match value {
-        serde_json::Value::Object(object) => {
-            let ordered = object.iter().collect::<std::collections::BTreeMap<_, _>>();
-            serde_json::Value::Object(ordered.into_iter().map(|(key, child)| (key.clone(), sorted(child))).collect())
+    let mut work = vec![SortStep::Visit(value)];
+    let mut built = Vec::new();
+    let mut entries: Vec<(String, serde_json::Value)> = Vec::new();
+    while let Some(step) = work.pop() {
+        match step {
+            SortStep::Visit(serde_json::Value::Object(object)) => {
+                let ordered = object.iter().collect::<std::collections::BTreeMap<_, _>>();
+                work.push(SortStep::Object(ordered.len()));
+                for (key, child) in ordered.into_iter().rev() {
+                    work.push(SortStep::Entry(key.as_str()));
+                    work.push(SortStep::Visit(child));
+                }
+            }
+            SortStep::Visit(serde_json::Value::Array(items)) => {
+                work.push(SortStep::Array(items.len()));
+                work.extend(items.iter().rev().map(SortStep::Visit));
+            }
+            SortStep::Visit(scalar) => built.push(scalar.clone()),
+            SortStep::Array(count) => {
+                let start = built.len().saturating_sub(count);
+                let items = built.split_off(start);
+                built.push(serde_json::Value::Array(items));
+            }
+            SortStep::Entry(key) => {
+                let child = built.pop().unwrap_or(serde_json::Value::Null);
+                entries.push((key.to_owned(), child));
+            }
+            SortStep::Object(count) => {
+                let start = entries.len().saturating_sub(count);
+                let map = entries.drain(start..).collect();
+                built.push(serde_json::Value::Object(map));
+            }
         }
-        serde_json::Value::Array(items) => serde_json::Value::Array(items.iter().map(sorted).collect()),
-        scalar => scalar.clone(),
     }
+    built.pop().unwrap_or_else(|| value.clone())
 }
 
 #[cfg(test)]

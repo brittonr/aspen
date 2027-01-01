@@ -173,6 +173,16 @@ impl LiveMeshTransferAdapter {
         .await;
 
         let terminal_input = build_terminal_input(action, submitted, fetch_result, active_fault);
+        self.finalize_transfer(action, source_peer_id, manifest_ref, terminal_input)
+    }
+
+    fn finalize_transfer(
+        &mut self,
+        action: &molten_core::content_replication::Action,
+        source_peer_id: &str,
+        manifest_ref: String,
+        terminal_input: MeshTransferTerminalInput,
+    ) -> crate::failures::Result<TransferOutcome> {
         let classification = classify_live_mesh_transfer(&terminal_input);
         let evidence_ref = classification_evidence_ref(
             &action.operation_id,
@@ -188,7 +198,6 @@ impl LiveMeshTransferAdapter {
             classification: classification.clone(),
             evidence_ref: evidence_ref.clone(),
         });
-
         match classification.delivery_outcome {
             molten_core::fabric_transport::DeliveryOutcome::Delivered if classification.is_durable_repair_verified => {
                 let commit_ref = terminal_input

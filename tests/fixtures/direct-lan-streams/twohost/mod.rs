@@ -123,7 +123,7 @@ fn qualify(
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
-            .block_on(crossed_context(config))?;
+            .block_on(crossed_context(config, shell.monotonic))?;
         Ok(CaseArtifacts::default())
     });
     let wall_ms = elapsed_ms(started, (shell.monotonic)())?;

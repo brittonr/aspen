@@ -84,27 +84,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         else {
             return Ok(None);
         };
-        let acknowledgement = &completion.acknowledgement;
-        let molten_core::addressable_actor::ActorOperation::CompleteDelivery {
-            delivery_item_ref,
-            semantic_event_ref,
-            semantic_commit_ref,
-            ..
-        } = &completion.operation
-        else {
-            return Err(super::invalid("retained actor completion is not a delivery completion"));
-        };
-        if delivery_item_ref != &payload.value_ref
-            || semantic_event_ref != proof.event_ref()
-            || semantic_commit_ref != proof.commit_ref()
-            || !has_proof_references(&acknowledgement.evidence_refs, [
-                proof.event_ref(),
-                proof.commit_ref(),
-                proof.state().value_ref.as_str(),
-            ])
-        {
-            return Err(super::invalid("retained actor completion differs from original native proof"));
-        }
+        verify_completion_binding(&payload.value_ref, &proof, &completion)?;
         let delivery_state_ref = self
             .delivery
             .queue_state_ref(&self.configuration.queue_id)?
@@ -116,6 +96,34 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
             completion: &completion,
         })
     }
+}
+
+fn verify_completion_binding(
+    payload_ref: &str,
+    proof: &crate::addressable_actor::delivery::Commit,
+    completion: &crate::addressable_actor::store::completion::Evidence,
+) -> crate::failures::Result<()> {
+    let molten_core::addressable_actor::ActorOperation::CompleteDelivery {
+        delivery_item_ref,
+        semantic_event_ref,
+        semantic_commit_ref,
+        ..
+    } = &completion.operation
+    else {
+        return Err(super::invalid("retained actor completion is not a delivery completion"));
+    };
+    if delivery_item_ref != payload_ref
+        || semantic_event_ref != proof.event_ref()
+        || semantic_commit_ref != proof.commit_ref()
+        || !has_proof_references(&completion.acknowledgement.evidence_refs, [
+            proof.event_ref(),
+            proof.commit_ref(),
+            proof.state().value_ref.as_str(),
+        ])
+    {
+        return Err(super::invalid("retained actor completion differs from original native proof"));
+    }
+    Ok(())
 }
 
 fn has_proof_references(evidence: &[String], required: [&str; 3]) -> bool {

@@ -15,7 +15,6 @@
 //! - the time port's horizon and the telemetry shell's resource caps: `caps`.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
 )]
@@ -26,15 +25,10 @@
 mod alpn;
 mod checks;
 mod cluster;
-mod risks;
-mod supervised;
-
-use self::risks::durable;
-use self::supervised::gauges;
-use self::supervised::mesh;
-use self::supervised::rig;
 mod harness;
+mod risks;
 mod solo;
+mod supervised;
 mod wire;
 
 type Operation = molten_fastpath_core::quorate::OperationIdentity;

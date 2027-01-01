@@ -123,7 +123,7 @@ pub(super) struct Fixture {
 }
 
 impl Fixture {
-    pub(super) async fn new() -> crate::TestResult<Self> {
+    pub(super) async fn new(clock: fn() -> std::time::Instant) -> crate::TestResult<Self> {
         let listener = molten::fabric_transport::direct::Acceptor::bind(molten::fabric_transport::direct::Config {
             listener: crate::config::listener_input(&role())?,
             peer: crate::config::peer(false, 1)?,
@@ -133,7 +133,7 @@ impl Fixture {
                 refill_ticks: 100,
                 max_sources: 1,
             },
-            clock: std::time::Instant::now,
+            clock,
         })
         .await?;
         let (service, peer, events) = service(false)?;

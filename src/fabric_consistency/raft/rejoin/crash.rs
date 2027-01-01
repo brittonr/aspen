@@ -137,9 +137,12 @@ fn report(state: &ReplicaState, peer: &str, corpus: &RecoveryObservation) -> Rep
 }
 
 fn suffix_retention(transition: &ReplicaTransition) -> Option<bool> {
-    transition.effects.iter().find_map(|effect| match effect {
-        ReplicaEffect::PersistSnapshot { is_suffix_retained, .. } => Some(*is_suffix_retained),
-        _ => None,
+    transition.effects.iter().find_map(|effect| {
+        if let ReplicaEffect::PersistSnapshot { is_suffix_retained, .. } = effect {
+            Some(*is_suffix_retained)
+        } else {
+            None
+        }
     })
 }
 

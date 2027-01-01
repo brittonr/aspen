@@ -121,7 +121,7 @@ pub(super) fn benchmark(
 pub(super) fn admitted_descriptor() -> crate::failures::Result<(Descriptor, Payload, molten_fastpath_core::acceleration::ledger::EvidenceScope)> {
     let group = crate::fabric_consistency::raft::tests::active_group();
     let state = crate::fabric_consistency::raft::tests::started_state(&group, super::super::VOTERS[0]);
-    let (decision, descriptor) = super::super::profile::decision(&state, true)?;
+    let (decision, descriptor) = super::super::support::profile::decision(&state, true)?;
     let binding = crate::fabric_consistency::fastpath::shell::replica_binding(&descriptor, &state);
     let admission = molten_fastpath_core::acceleration::ledger::AdmissionEvidence::observe(
         &decision,

@@ -13,14 +13,4 @@ use self::wire::journal::*;
 pub use self::wire::outcome::*;
 pub use self::wire::spec::*;
 use super::*;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "the simulation shell implements the application-owned typed effect-port boundary"
-)]
-use crate::fabric::FabricPortError;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "the simulation shell implements the application-owned typed effect-port boundary"
-)]
-use crate::fabric::FabricPortResult;
 use crate::system_extension::FabricEffectPort;

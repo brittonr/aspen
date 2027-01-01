@@ -54,7 +54,7 @@ pub(in super::super) fn record_recovery<
     R: super::super::FastPathRouter,
 >(
     node: &mut super::super::FastPathNode<D, B, R>,
-    planned: &super::super::recover::Planned,
+    planned: &super::recover::Planned,
     marker_index: u64,
 ) {
     let last_normal_view = planned.last_normal_view;

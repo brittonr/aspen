@@ -57,7 +57,7 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
         let node = self.active.as_ref().map(|active| &active.node);
         let quorums = match &self.decision {
             Decision::Admitted(composite) => Some(composite.quorums),
-            _ => None,
+            Decision::BaseOnly | Decision::FallbackToBase(_) | Decision::Denied(_) => None,
         };
         Ok(FastPathStatusSnapshot {
             node_id: self.node_id.clone(),

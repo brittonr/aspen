@@ -80,10 +80,10 @@ fn the_adaptive_arm_routes_by_its_profile_and_the_fixed_arm_always_attempts() {
         base_available: true,
         fast_available: true,
     };
-    let mut adaptive = super::ArmRoute::for_shell(super::super::script::Shell::Adaptive).expect("adaptive route");
+    let mut adaptive = super::route::ArmRoute::for_shell(super::super::codec::script::Shell::Adaptive).expect("adaptive route");
     let without_telemetry = adaptive.route(available);
     assert_eq!(without_telemetry.choice, molten_fastpath_core::acceleration::helm::RouteChoice::OriginalOnly);
-    let mut fixed = super::ArmRoute::for_shell(super::super::script::Shell::Admitted).expect("fixed route");
+    let mut fixed = super::route::ArmRoute::for_shell(super::super::codec::script::Shell::Admitted).expect("fixed route");
     assert_eq!(fixed.route(available).choice, molten_fastpath_core::acceleration::helm::RouteChoice::FastAttempt);
     let base = super::route::scale(Observation::BaseLatency { latency_ticks: 4_999 });
     assert_eq!(base, Observation::BaseLatency { latency_ticks: 4 }, "5 ms of the time port is 4 whole routing ticks");

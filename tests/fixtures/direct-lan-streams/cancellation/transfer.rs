@@ -34,7 +34,7 @@ struct Probe<'a> {
 }
 
 async fn qualify(barrier: Barrier, interrupt: Interrupt, clock: fn() -> std::time::Instant) -> crate::TestResult {
-    let mut fixture = fixture::Fixture::new().await?;
+    let mut fixture = fixture::Fixture::new(clock).await?;
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
     let mut ledger = fixture::Ledger::new(barrier, clock);
     let mut raw = fixture::Raw::new().await?;
@@ -265,7 +265,7 @@ async fn stream_shutdown_outer_drop_has_no_cleanup_receipt() -> crate::TestResul
 
 #[tokio::test]
 async fn partial_header_survives_local_readiness_and_clean_completion() -> crate::TestResult {
-    let mut fixture = fixture::Fixture::new().await?;
+    let mut fixture = fixture::Fixture::new(std::time::Instant::now).await?;
     let (_cancel, cancelled) = tokio::sync::watch::channel(false);
     let mut raw = fixture::Raw::new().await?;
     let handoff = fixture.listener.handoff().clone();
@@ -340,7 +340,7 @@ async fn cleanup_timeout_and_broken_progress_are_rejected_by_resource_observer()
 
 async fn blocked_write(interrupt: Interrupt, clock: fn() -> std::time::Instant) -> crate::TestResult {
     let started = clock();
-    let mut fixture = fixture::Fixture::new().await?;
+    let mut fixture = fixture::Fixture::new(clock).await?;
     let prefill = tokio::time::timeout(crate::CHILD_BUDGET, fixture.service.fill_protected_send_buffer()).await??;
     let mut raw = fixture::Raw::new().await?;
     let handoff = fixture.listener.handoff().clone();

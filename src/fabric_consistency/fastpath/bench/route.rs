@@ -8,10 +8,8 @@
 //! each (the benchmark profile's `arms.adaptive.tick_micros`), so the router sees every tick and
 //! latency the shell measures divided by that scale. Its thresholds are unreviewed inputs (H3).
 
-use molten_fastpath_core::acceleration::helm::course;
-
-type Shell = super::super::script::Shell;
-type Profile = course::RoutingProfile;
+type Shell = super::super::codec::script::Shell;
+type Profile = molten_fastpath_core::acceleration::helm::course::RoutingProfile;
 type Observation = molten_fastpath_core::acceleration::helm::gauge::Observation;
 type Decision = molten_fastpath_core::acceleration::helm::RouteDecision;
 type Availability = molten_fastpath_core::acceleration::compose::PathAvailability;
@@ -26,7 +24,7 @@ const MIN_SAMPLES: u32 = 8;
 /// The routing port of one benchmark child.
 #[octet::sealed_enum]
 pub(in super::super) enum ArmRoute {
-    Fixed(super::super::profile::FastRoute),
+    Fixed(super::super::support::profile::FastRoute),
     Adaptive(Box<crate::fabric_consistency::fastpath::shell::HelmRouter>),
 }
 
@@ -34,10 +32,10 @@ impl ArmRoute {
     /// The route `shell` runs: adaptive for the adaptive arm, the fixed route otherwise.
     pub(in super::super) fn for_shell(shell: Shell) -> crate::failures::Result<Self> {
         if shell != Shell::Adaptive {
-            return Ok(Self::Fixed(super::super::profile::FastRoute));
+            return Ok(Self::Fixed(super::super::support::profile::FastRoute));
         }
         let profile = adaptive_loopback();
-        course::validate(&profile).map_err(crate::fabric_consistency::fastpath::failure)?;
+        molten_fastpath_core::acceleration::helm::course::validate(&profile).map_err(crate::fabric_consistency::fastpath::failure)?;
         let topology = adaptive_policy(&profile)?.topology.clone();
         let window = molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow::new(TELEMETRY_CAPACITY, topology, 0)
             .map_err(crate::fabric_consistency::fastpath::failure)?;
@@ -81,10 +79,10 @@ pub(super) fn scale(observation: Observation) -> Observation {
     }
 }
 
-fn adaptive_policy(profile: &Profile) -> crate::failures::Result<&course::AdaptivePolicy> {
+fn adaptive_policy(profile: &Profile) -> crate::failures::Result<&molten_fastpath_core::acceleration::helm::course::AdaptivePolicy> {
     match &profile.policy {
-        course::RoutingPolicy::Adaptive(policy) => Ok(policy),
-        course::RoutingPolicy::OriginalOnly => {
+        molten_fastpath_core::acceleration::helm::course::RoutingPolicy::Adaptive(policy) => Ok(policy),
+        molten_fastpath_core::acceleration::helm::course::RoutingPolicy::OriginalOnly => {
             Err(crate::failures::Failure::invalid_harness("the adaptive benchmark route has no adaptive policy"))
         }
     }
@@ -92,58 +90,58 @@ fn adaptive_policy(profile: &Profile) -> crate::failures::Result<&course::Adapti
 
 /// `adaptive_loopback`, enabled for the loopback harness arm.
 pub(super) fn adaptive_loopback() -> Profile {
-    let window = course::ObservationWindow {
+    let window = molten_fastpath_core::acceleration::helm::course::ObservationWindow {
         span_ticks: WINDOW_SPAN_TICKS,
         min_samples: MIN_SAMPLES,
     };
-    let adaptive = course::AdaptivePolicy {
+    let adaptive = molten_fastpath_core::acceleration::helm::course::AdaptivePolicy {
         telemetry_capacity: TELEMETRY_CAPACITY,
-        windows: course::ObservationWindows {
+        windows: molten_fastpath_core::acceleration::helm::course::ObservationWindows {
             health: window,
             latency: window,
             conflict: window,
             resource: window,
             attempts: window,
         },
-        attempts: course::AttemptBounds {
+        attempts: molten_fastpath_core::acceleration::helm::course::AttemptBounds {
             max_fast_attempts: 128,
             max_probes: 4,
             probe_interval_ticks: 100,
         },
-        resources: course::ResourceThresholds {
+        resources: molten_fastpath_core::acceleration::helm::course::ResourceThresholds {
             max_inflight_fast_attempts: 4,
             max_fast_resource_permille: 800,
         },
-        latency: course::LatencyThresholds {
+        latency: molten_fastpath_core::acceleration::helm::course::LatencyThresholds {
             min_base_latency_ticks: 2,
             max_fast_to_base_latency_permille: 900,
         },
-        conflict: course::ConflictThresholds {
+        conflict: molten_fastpath_core::acceleration::helm::course::ConflictThresholds {
             max_conflict_permille: 50,
         },
-        health: course::HealthRequirements {
+        health: molten_fastpath_core::acceleration::helm::course::HealthRequirements {
             max_unhealthy_samples: 0,
         },
-        topology: course::TopologyInputs {
+        topology: molten_fastpath_core::acceleration::helm::course::TopologyInputs {
             placement_ref: "static-three-replica-placement-v1".to_owned(),
             replica_count: 3,
             locality_ref: "loopback-single-host-v1".to_owned(),
         },
-        backoff: course::BackoffPolicy {
+        backoff: molten_fastpath_core::acceleration::helm::course::BackoffPolicy {
             lookback_ticks: WINDOW_SPAN_TICKS,
             initial_ticks: 100,
             max_ticks: 1_600,
             multiplier: 2,
         },
-        on_missing_telemetry: course::MissingTelemetryPolicy::OriginalOnly,
+        on_missing_telemetry: molten_fastpath_core::acceleration::helm::course::MissingTelemetryPolicy::OriginalOnly,
     };
     Profile {
-        identity: course::RoutingIdentity {
+        identity: molten_fastpath_core::acceleration::helm::course::RoutingIdentity {
             routing_id: ADAPTIVE_ROUTING_REF.to_owned(),
             version: 1,
         },
-        enablement: course::RoutingEnablement::Enabled,
-        policy: course::RoutingPolicy::Adaptive(Box::new(adaptive)),
-        ..course::original_only_profile()
+        enablement: molten_fastpath_core::acceleration::helm::course::RoutingEnablement::Enabled,
+        policy: molten_fastpath_core::acceleration::helm::course::RoutingPolicy::Adaptive(Box::new(adaptive)),
+        ..molten_fastpath_core::acceleration::helm::course::original_only_profile()
     }
 }

@@ -42,17 +42,23 @@ fn delayed_completion_changes_whether_an_acknowledged_write_survives_a_crash() {
     let durable_state = durable
         .service_states
         .get("node-transactional-key-value")
-        .and_then(|state| match state {
-            ReferenceServiceState::TransactionalKeyValue(inner) => Some(inner.clone()),
-            _ => None,
+        .and_then(|state| {
+            if let ReferenceServiceState::TransactionalKeyValue(inner) = state {
+                Some(inner.clone())
+            } else {
+                None
+            }
         })
         .expect("durable run recovered its transactional service");
     let delayed_state = delayed
         .service_states
         .get("node-transactional-key-value")
-        .and_then(|state| match state {
-            ReferenceServiceState::TransactionalKeyValue(inner) => Some(inner.clone()),
-            _ => None,
+        .and_then(|state| {
+            if let ReferenceServiceState::TransactionalKeyValue(inner) = state {
+                Some(inner.clone())
+            } else {
+                None
+            }
         })
         .expect("delayed run recovered its transactional service");
     assert!(durable_state.values.contains_key("key-a"));

@@ -151,76 +151,35 @@ impl super::super::model::cluster::FastPathWorld {
         let is_faultable = is_active && is_fault_step;
         let budget = &self.budget;
         let is_timer_free = budget.election_timeouts > 0 || self.is_idle_and_leaderless();
+        let timer = molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire;
+        let storage = molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion;
+        let lifecycle = molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle;
+        let fault = molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation;
         [
-            (
-                is_faultable && !is_leader && is_timer_free,
-                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
-                "timeout",
-                Action::ElectionTimeout(index),
-            ),
-            (
-                is_faultable && !is_leader && is_timer_free,
-                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
-                "depose",
-                Action::Depose(index),
-            ),
+            (is_faultable && !is_leader && is_timer_free, timer, "timeout", Action::ElectionTimeout(index)),
+            (is_faultable && !is_leader && is_timer_free, timer, "depose", Action::Depose(index)),
             (
                 is_faultable && node.raft.is_leader_contact_fresh && is_timer_free,
-                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
+                timer,
                 "lapse",
                 Action::LapseLeaderContact(index),
             ),
-            (
-                is_active && is_leader && budget.heartbeats > 0,
-                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
-                "heartbeat",
-                Action::Heartbeat(index),
-            ),
-            (
-                is_active && node.staged.is_some(),
-                molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion,
-                "persist",
-                Action::Persist(index),
-            ),
-            (
-                is_active && node.persisted.is_some(),
-                molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion,
-                "ack",
-                Action::Acknowledge(index),
-            ),
-            (
-                is_active && !node.unflushed.is_empty(),
-                molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion,
-                "flush",
-                Action::Flush(index),
-            ),
-            (
-                is_faultable && budget.crashes > 0,
-                molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle,
-                "crash",
-                Action::Crash(index),
-            ),
-            (
-                !node.is_up,
-                molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle,
-                "restart",
-                Action::Restart(index),
-            ),
-            (
-                is_faultable && budget.drains > 0,
-                molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle,
-                "drain",
-                Action::Drain(index),
-            ),
+            (is_active && is_leader && budget.heartbeats > 0, timer, "heartbeat", Action::Heartbeat(index)),
+            (is_active && node.staged.is_some(), storage, "persist", Action::Persist(index)),
+            (is_active && node.persisted.is_some(), storage, "ack", Action::Acknowledge(index)),
+            (is_active && !node.unflushed.is_empty(), storage, "flush", Action::Flush(index)),
+            (is_faultable && budget.crashes > 0, lifecycle, "crash", Action::Crash(index)),
+            (!node.is_up, lifecycle, "restart", Action::Restart(index)),
+            (is_faultable && budget.drains > 0, lifecycle, "drain", Action::Drain(index)),
             (
                 is_fault_step && self.isolated.is_none() && budget.partitions > 0,
-                molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation,
+                fault,
                 "isolate",
                 Action::Isolate(index),
             ),
             (
                 is_faultable && node.staged.is_some() && budget.storage_exhaustions > 0,
-                molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation,
+                fault,
                 "exhaust",
                 Action::ExhaustStorage(index),
             ),

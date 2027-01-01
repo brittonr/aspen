@@ -98,7 +98,7 @@ fn finish_case(
 
 /// A listener whose configured peer context differs from its own expected context denies before
 /// binding.
-async fn crossed_context(config: config::RoleConfig) -> TestResult {
+async fn crossed_context(config: config::RoleConfig, clock: fn() -> std::time::Instant) -> TestResult {
     let mut peer = config::peer_for(&config, false, config.generation)?;
     peer.peer_context_ref = reference("crossed-listener-context")?;
     let result = molten::fabric_transport::direct::Acceptor::bind(molten::fabric_transport::direct::Config {
@@ -110,7 +110,7 @@ async fn crossed_context(config: config::RoleConfig) -> TestResult {
             refill_ticks: 100,
             max_sources: 1,
         },
-        clock: std::time::Instant::now,
+        clock,
     })
     .await;
     let error = match result {

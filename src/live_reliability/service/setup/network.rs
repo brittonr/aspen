@@ -38,6 +38,35 @@ pub struct Peer {
 }
 
 impl Transport {
+    fn register_protocol(
+        authority: &super::super::operator::access::Authorization,
+        profile: &crate::fabric_transport::Profile,
+        protocol: &crate::fabric_transport::ProtocolDescriptor,
+        admission: &crate::fabric_transport::EndpointAdmissionState,
+    ) -> crate::failures::Result<crate::fabric_transport::IrohAdapter> {
+        let mut registration = crate::fabric_transport::IrohAdapter::new(profile.clone())?;
+        crate::fabric_transport::TransportCommandShell::execute_command(
+            &mut registration,
+            &crate::fabric_transport::TransportCommand::Register {
+                operation_id: authority.grant.grant_ref().to_string(),
+                descriptor: protocol.clone(),
+            },
+        )
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("protocol registration failed: {error}")))?;
+        if !registration.state().protocols.values().any(|registered| {
+            registered.descriptor == *protocol
+                && registered.phase == crate::fabric_transport::ProtocolRegistrationPhase::Active
+        }) || !admission.registration_active
+            || !admission.transport_capability_active
+            || !admission.protocol_capability_active
+            || !admission.profile_active
+            || !admission.listener_ready
+        {
+            return Err(crate::failures::Failure::invalid_harness("protocol registration is not actively admitted"));
+        }
+        Ok(registration)
+    }
+
     pub async fn open(
         &self,
         authority: &super::super::operator::access::Authorization,
@@ -51,26 +80,7 @@ impl Transport {
         let profile = self.profile.clone().into_profile()?;
         let protocol = self.protocol.clone().into_descriptor(&profile)?;
         let admission = self.admission.clone().into_state()?;
-        let mut registration = crate::fabric_transport::IrohAdapter::new(profile.clone())?;
-        crate::fabric_transport::TransportCommandShell::execute_command(
-            &mut registration,
-            &crate::fabric_transport::TransportCommand::Register {
-                operation_id: authority.grant.grant_ref().to_string(),
-                descriptor: protocol.clone(),
-            },
-        )
-        .map_err(|error| crate::failures::Failure::invalid_harness(format!("protocol registration failed: {error}")))?;
-        if !registration.state().protocols.values().any(|registered| {
-            registered.descriptor == protocol
-                && registered.phase == crate::fabric_transport::ProtocolRegistrationPhase::Active
-        }) || !admission.registration_active
-            || !admission.transport_capability_active
-            || !admission.protocol_capability_active
-            || !admission.profile_active
-            || !admission.listener_ready
-        {
-            return Err(crate::failures::Failure::invalid_harness("protocol registration is not actively admitted"));
-        }
+        let registration = Self::register_protocol(authority, &profile, &protocol, &admission)?;
         let endpoints = self.peer_endpoints()?;
         let listener = crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
             profile: profile.clone(),

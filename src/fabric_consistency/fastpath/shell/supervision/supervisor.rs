@@ -135,7 +135,7 @@ where
         if self.phase == SupervisionPhase::Stopped {
             return;
         }
-        let timeout = super::super::clock::ticks(self.policy.drain_timeout);
+        let timeout = super::super::telemetry::clock::ticks(self.policy.drain_timeout);
         self.service.begin_drain();
         self.phase = SupervisionPhase::Draining {
             deadline_tick: self.service.telemetry.tick().saturating_add(timeout),
@@ -180,7 +180,7 @@ where
             SupervisionPhase::Running | SupervisionPhase::BackingOff { .. } => {}
         }
         let now = self.service.telemetry.tick();
-        let window = super::super::clock::ticks(self.policy.restart_window);
+        let window = super::super::telemetry::clock::ticks(self.policy.restart_window);
         while self.window.front().is_some_and(|tick| now.saturating_sub(*tick) >= window) {
             self.window.pop_front();
         }

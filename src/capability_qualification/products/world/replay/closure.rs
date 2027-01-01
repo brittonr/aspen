@@ -49,9 +49,12 @@ impl CapsuleStore<'_> {
                 .map_err(|issue| super::super::invalid(format!("ledger identity: {issue:?}")))?;
             return Ok((super::history::ledger_bytes(&self.boundary.ledger)?, identity));
         }
-        let root_kind = roles.iter().find_map(|role| match role {
-            molten_core::world_replay::WorldReplayCapsuleMemberRole::TypedRoot(kind) => Some(*kind),
-            _ => None,
+        let root_kind = roles.iter().find_map(|role| {
+            if let molten_core::world_replay::WorldReplayCapsuleMemberRole::TypedRoot(kind) = role {
+                Some(*kind)
+            } else {
+                None
+            }
         });
         let bytes = match root_kind {
             Some(kind) => self.root(kind, object_ref)?,

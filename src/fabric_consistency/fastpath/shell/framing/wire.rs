@@ -4,8 +4,6 @@
 //! the Raft term), the fencing epoch, and the configuration epoch it was sent under; receivers drop
 //! frames of any other term or epoch.
 
-use super::super::codec;
-
 type Value = preserves::Value<preserves::IOValue>;
 type Operation = molten_fastpath_core::quorate::OperationIdentity;
 type Command = molten_fastpath_core::acceleration::charter::BoundCommand;
@@ -56,37 +54,38 @@ fn ack_value(ack: &Ack) -> crate::failures::Result<preserves::IOValue> {
         crate::codec::string(&acknowledgement.replica_id),
         crate::codec::u64_value(acknowledgement.acceleration_view),
         crate::codec::u64_value(acknowledgement.base_view),
-        codec::operation_value(&acknowledgement.operation),
-        codec::position_value(ack.position)?,
-        codec::operations_value(&ack.prefix),
+        super::codec::operation_value(&acknowledgement.operation),
+        super::codec::position_value(ack.position)?,
+        super::codec::operations_value(&ack.prefix),
     ]))
 }
 
 fn ack_of(fields: &[Value]) -> crate::failures::Result<FastPathMessage> {
     Ok(FastPathMessage::Acknowledge(Box::new(Ack {
         acknowledgement: molten_fastpath_core::quorate::FastAcknowledgement {
-            replica_id: codec::string_of(&fields[0], "acknowledging replica")?,
-            acceleration_view: codec::count_of(&fields[1], "acknowledged acceleration view")?,
-            base_view: codec::count_of(&fields[2], "acknowledged base view")?,
-            operation: codec::operation_of(&fields[3])?,
+            replica_id: super::codec::string_of(&fields[0], "acknowledging replica")?,
+            acceleration_view: super::codec::count_of(&fields[1], "acknowledged acceleration view")?,
+            base_view: super::codec::count_of(&fields[2], "acknowledged base view")?,
+            operation: super::codec::operation_of(&fields[3])?,
         },
-        position: codec::position_of(&fields[4], "acknowledged position")?,
-        prefix: codec::operations_of(&fields[5], "acknowledged prefix")?,
+        position: super::codec::position_of(&fields[4], "acknowledged position")?,
+        prefix: super::codec::operations_of(&fields[5], "acknowledged prefix")?,
     })))
 }
 
 fn message_value(message: &FastPathMessage) -> crate::failures::Result<preserves::IOValue> {
     Ok(match message {
-        FastPathMessage::Accept { operation, command } => {
-            crate::codec::record("accept", vec![codec::operation_value(operation), codec::command_value(command)])
-        }
+        FastPathMessage::Accept { operation, command } => crate::codec::record("accept", vec![
+            super::codec::operation_value(operation),
+            super::codec::command_value(command),
+        ]),
         FastPathMessage::Acknowledge(ack) => ack_value(ack)?,
         FastPathMessage::RequestReports => crate::codec::record("request-reports", Vec::new()),
         FastPathMessage::Report { report, commands } => crate::codec::record("report", vec![
             crate::codec::string(&report.replica_id),
             crate::codec::u64_value(report.base_view),
-            codec::operations_value(&report.accepted),
-            crate::codec::sequence(commands.iter().map(codec::command_value).collect()),
+            super::codec::operations_value(&report.accepted),
+            crate::codec::sequence(commands.iter().map(super::codec::command_value).collect()),
         ]),
         FastPathMessage::Install { view } => crate::codec::record("install", vec![crate::codec::u64_value(*view)]),
     })
@@ -97,8 +96,8 @@ fn message_of(value: &Value) -> crate::failures::Result<FastPathMessage> {
     if let Some(fields) = value.collect_simple_record("accept", Some(ACCEPT_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
         return Ok(FastPathMessage::Accept {
-            operation: Box::new(codec::operation_of(&fields[0])?),
-            command: codec::command_of(&fields[1])?,
+            operation: Box::new(super::codec::operation_of(&fields[0])?),
+            command: super::codec::command_of(&fields[1])?,
         });
     }
     if let Some(fields) = value.collect_simple_record("acknowledge", Some(ACKNOWLEDGE_ARITY)) {
@@ -110,20 +109,24 @@ fn message_of(value: &Value) -> crate::failures::Result<FastPathMessage> {
     }
     if let Some(fields) = value.collect_simple_record("report", Some(REPORT_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
-        let commands = codec::items_of(&fields[3], "reported commands")?;
+        let commands = super::codec::items_of(&fields[3], "reported commands")?;
         return Ok(FastPathMessage::Report {
             report: Report {
-                replica_id: codec::string_of(&fields[0], "reporting replica")?,
-                base_view: codec::count_of(&fields[1], "report base view")?,
-                accepted: codec::operations_of(&fields[2], "reported acceptance order")?,
+                replica_id: super::codec::string_of(&fields[0], "reporting replica")?,
+                base_view: super::codec::count_of(&fields[1], "report base view")?,
+                accepted: super::codec::operations_of(&fields[2], "reported acceptance order")?,
             },
-            commands: commands.as_slice().iter().map(codec::command_of).collect::<crate::failures::Result<_>>()?,
+            commands: commands
+                .as_slice()
+                .iter()
+                .map(super::codec::command_of)
+                .collect::<crate::failures::Result<_>>()?,
         });
     }
     if let Some(fields) = value.collect_simple_record("install", Some(INSTALL_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
         return Ok(FastPathMessage::Install {
-            view: codec::count_of(&fields[0], "installed view")?,
+            view: super::codec::count_of(&fields[0], "installed view")?,
         });
     }
     Err(crate::failures::Failure::invalid_harness("unsupported canonical fast-path message"))
@@ -147,17 +150,17 @@ pub fn encode_frame(frame: &FastPathFrame) -> crate::failures::Result<Vec<u8>> {
 /// Decode canonical frame bytes strictly.
 pub fn decode_frame(bytes: &[u8]) -> crate::failures::Result<FastPathFrame> {
     let decoded = crate::codec::strict_canonical_decode(bytes)?;
-    let fields = codec::fields(&decoded.value, "fastpath-frame-v1", FRAME_ARITY)?;
-    if codec::string_of(&fields[0], "frame schema")? != FAST_PATH_FRAME_SCHEMA {
+    let fields = super::codec::fields(&decoded.value, "fastpath-frame-v1", FRAME_ARITY)?;
+    if super::codec::string_of(&fields[0], "frame schema")? != FAST_PATH_FRAME_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness("unsupported canonical fast-path frame schema"));
     }
     Ok(FastPathFrame {
-        group_binding_ref: codec::string_of(&fields[1], "frame group binding")?,
-        from: codec::string_of(&fields[2], "frame sender")?,
-        to: codec::string_of(&fields[3], "frame recipient")?,
-        term: codec::count_of(&fields[4], "frame term")?,
-        fencing_epoch: codec::count_of(&fields[5], "frame fencing epoch")?,
-        config_epoch: codec::count_of(&fields[6], "frame config epoch")?,
+        group_binding_ref: super::codec::string_of(&fields[1], "frame group binding")?,
+        from: super::codec::string_of(&fields[2], "frame sender")?,
+        to: super::codec::string_of(&fields[3], "frame recipient")?,
+        term: super::codec::count_of(&fields[4], "frame term")?,
+        fencing_epoch: super::codec::count_of(&fields[5], "frame fencing epoch")?,
+        config_epoch: super::codec::count_of(&fields[6], "frame config epoch")?,
         message: message_of(&fields[7])?,
     })
 }

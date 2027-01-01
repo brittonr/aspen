@@ -1,9 +1,4 @@
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::os::fd::AsRawFd;
-use std::path::PathBuf;
-use std::rc::Rc;
 
 use molten_core::content_replication::*;
 use molten_core::dag_sync::*;
@@ -12,30 +7,15 @@ use molten_core::world_distribution::*;
 use molten_core::world_head::*;
 
 use super::*;
-use crate::content_replication::CleanupObservation;
 use crate::content_replication::ContentPort;
-use crate::content_replication::TransferEnvelope;
-use crate::content_replication::TransferOutcome;
 use crate::content_replication::TransportPort;
-use crate::content_replication::VerificationObservation;
-use crate::custody::ACTION_DELETE;
-use crate::custody::CLASS_DURABLE_VALUE;
-use crate::custody::DestructiveEvidence;
-use crate::dag_sync::DagAuthorityObservation;
 use crate::dag_sync::DagAuthorityPort;
 use crate::dag_sync::DagObservationPort;
 use crate::dag_sync::DagProgressPort;
 use crate::dag_sync::DagReceiptPort;
-use crate::dag_sync::DagResourceObservation;
 use crate::dag_sync::DagResourcePort;
-use crate::dag_sync::DagSyncPorts;
-use crate::failures::Result;
-use crate::world_commit::CanonicalWorldCommit;
-use crate::world_commit::PublicationOutcome;
-use crate::world_commit::WorldCommitPortError;
 use crate::world_commit::WorldCommitPublicationPort;
 use crate::world_commit::WorldImmutableObjectPort;
-use crate::world_commit::canonical_world_commit;
 
 const CURRENT_GENERATION: u64 = 1;
 const NEXT_GENERATION: u64 = CURRENT_GENERATION + 1;

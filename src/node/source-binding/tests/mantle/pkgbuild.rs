@@ -25,8 +25,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&(ehdr_size as u16).to_le_bytes());
-    elf[54..56].copy_from_slice(&(phent_size as u16).to_le_bytes());
+    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size).expect("ehdr_size").to_le_bytes());
+    elf[54..56].copy_from_slice(&u16::try_from(phent_size).expect("phent_size").to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
     let ph = &mut elf[ehdr_size..ehdr_size + phent_size];
@@ -195,7 +195,8 @@ fn assemble_npkg_v3(parts: &NpkgV3Parts<'_>) -> Vec<u8> {
     bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
     bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
     bytes[528..532].copy_from_slice(&parts.entry_count.to_le_bytes());
-    bytes[532..536].copy_from_slice(&(super::super::crown::NPTB_ENTRY_SIZE as u32).to_le_bytes());
+    bytes[532..536]
+        .copy_from_slice(&u32::try_from(super::super::crown::NPTB_ENTRY_SIZE).expect("nptb entry size").to_le_bytes());
     bytes[536..540].copy_from_slice(&super::super::crown::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
     reseal_npkg_v3_headers(&mut bytes);
@@ -209,7 +210,10 @@ pub(super) fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u
     let mut exec_text = vec![0u8; 4096 + arm_code.len()];
     exec_text[0..x86_code.len()].copy_from_slice(&x86_code);
     exec_text[4096..4096 + arm_code.len()].copy_from_slice(&arm_code);
-    let symtab = build_dual_isa_symtab(x86_code.len() as u32, arm_code.len() as u32);
+    let symtab = build_dual_isa_symtab(
+        u32::try_from(x86_code.len()).expect("x86 len"),
+        u32::try_from(arm_code.len()).expect("arm len"),
+    );
     let payload = build_nfat_payload(&x86_code, &arm_code);
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
     let proof_table = build_proof_table(entry_count);

@@ -97,11 +97,11 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         } = ports;
         let telemetry = super::FastPathTelemetry::new(super::FastPathClock::new(clock), sample_interval)?;
         let mut ledger = super::FastPathLedger::new(
-            super::status::evidence_scope(&descriptor, &service_profile_ref, state),
+            super::reporting::status::evidence_scope(&descriptor, &service_profile_ref, state),
             descriptor.resources,
             descriptor.non_claims.clone(),
         );
-        let binding = super::status::replica_binding(&descriptor, state);
+        let binding = super::reporting::status::replica_binding(&descriptor, state);
         let selection = descriptor.environment.selection;
         let admission =
             molten_fastpath_core::acceleration::ledger::AdmissionEvidence::observe(decision, selection, &binding);

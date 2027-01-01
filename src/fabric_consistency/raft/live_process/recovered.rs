@@ -51,9 +51,10 @@ pub(super) async fn run(
             is_stale_frame_sent = true;
         }
         if let Some(event) = child::poll_event(&mut ingress).await? {
-            let message_term = match &event.event {
-                ReplicaEvent::Message { envelope } => Some(envelope.message.term()),
-                _ => None,
+            let message_term = if let ReplicaEvent::Message { envelope } = &event.event {
+                Some(envelope.message.term())
+            } else {
+                None
             };
             child::require_applied(node.service.handle_event(event.event).await)?;
             if node_id == super::super::tests::NODE_B && node.service.state().role == ReplicaRole::Leader {

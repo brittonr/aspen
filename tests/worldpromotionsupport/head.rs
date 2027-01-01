@@ -1,57 +1,48 @@
-use molten::world_head::LocalWorldHeadStore;
-use molten::world_head::WorldHeadFreshAdmission;
 use molten::world_head::WorldHeadStatePort;
-use molten::world_head::WorldHeadTransitionReceiptInput;
-use molten::world_head::canonical_world_head_transition_receipt;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_head::WorldBranchClass;
-use molten_core::world_head::WorldHeadAuthorityObservation;
-use molten_core::world_head::WorldHeadClaimRef;
-use molten_core::world_head::WorldHeadCurrentnessClass;
-use molten_core::world_head::WorldHeadState;
-use molten_core::world_head::WorldHeadStatementRef;
-use molten_core::world_head::WorldHeadTransitionPlan;
 
 use super::*;
 
 pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) -> TestResult {
     let storage = root.namespace(NamespaceKind::Storage).map_err(|err| fail("storage", err))?;
-    let mut heads = LocalWorldHeadStore::open(&storage).map_err(|err| fail("head store", err))?;
-    let state = WorldHeadState {
+    let mut heads = molten::world_head::LocalWorldHeadStore::open(&storage).map_err(|err| fail("head store", err))?;
+    let state = molten_core::world_head::WorldHeadState {
         branch_id: WorldBranchId::new("release").map_err(|err| fail("branch", err))?,
-        branch_class: WorldBranchClass::Candidate,
-        head: WorldCommitRef::new(reference("active")).map_err(|err| fail("head", err))?,
+        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+        head: molten_core::world_commit::WorldCommitRef::new(reference("active")).map_err(|err| fail("head", err))?,
         generation: 1,
         policy_ref: policy_ref.clone(),
     };
-    let claim_ref = WorldHeadClaimRef::new(reference("seed-claim")).map_err(|err| fail("claim", err))?;
-    let plan = WorldHeadTransitionPlan {
+    let claim_ref =
+        molten_core::world_head::WorldHeadClaimRef::new(reference("seed-claim")).map_err(|err| fail("claim", err))?;
+    let plan = molten_core::world_head::WorldHeadTransitionPlan {
         claim_ref: claim_ref.clone(),
         before: None,
         after: state,
         choregraph_before_identity: None,
         choregraph_after_identity: reference("seed-choregraph"),
-        currentness: WorldHeadCurrentnessClass::RelativeToObservedStore,
+        currentness: molten_core::world_head::WorldHeadCurrentnessClass::RelativeToObservedStore,
     };
-    let statement_ref =
-        WorldHeadStatementRef::new(reference("seed-statement")).map_err(|err| fail("statement", err))?;
-    let receipt = canonical_world_head_transition_receipt(&WorldHeadTransitionReceiptInput {
-        decision: "admitted",
-        plan: Some(&plan),
-        claim_ref: &claim_ref,
-        statement_ref: &statement_ref,
-        authentication_decision_ref: &reference("seed-authentication"),
-        authority_ref: &reference("seed-authority"),
-        issue_codes: &[],
-    })
+    let statement_ref = molten_core::world_head::WorldHeadStatementRef::new(reference("seed-statement"))
+        .map_err(|err| fail("statement", err))?;
+    let receipt = molten::world_head::canonical_world_head_transition_receipt(
+        &molten::world_head::WorldHeadTransitionReceiptInput {
+            decision: "admitted",
+            plan: Some(&plan),
+            claim_ref: &claim_ref,
+            statement_ref: &statement_ref,
+            authentication_decision_ref: &reference("seed-authentication"),
+            authority_ref: &reference("seed-authority"),
+            issue_codes: &[],
+        },
+    )
     .map_err(|err| fail("receipt", err))?;
     let seed_authority = molten_core::world_head::WorldHeadAuthorityRef::new(reference("seed-authority"))
         .map_err(|err| fail("authority", err))?;
     heads
         .apply_transition(&plan, &receipt, |_observed| {
-            Ok(WorldHeadFreshAdmission {
+            Ok(molten::world_head::WorldHeadFreshAdmission {
                 authentication_passed: true,
-                authority: WorldHeadAuthorityObservation {
+                authority: molten_core::world_head::WorldHeadAuthorityObservation {
                     authority_ref: seed_authority.clone(),
                     policy_ref: policy_ref.clone(),
                     admitted: true,

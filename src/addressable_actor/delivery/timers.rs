@@ -99,32 +99,37 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         self.poll_due()
     }
 
+    fn cancel_intent(&mut self, intent: &DeliveryTimerIntent) -> crate::failures::Result<()> {
+        let scheduled_kind = if intent.kind == DeliveryTimerIntentKind::CancelLeaseExpiry {
+            DeliveryTimerIntentKind::ScheduleLeaseExpiry
+        } else {
+            DeliveryTimerIntentKind::ScheduleDeadLetterRetention
+        };
+        let id = self.scheduled.iter().find_map(|(id, scheduled)| {
+            let prior = &scheduled.intent;
+            (prior.kind == scheduled_kind
+                && prior.item_ref == intent.item_ref
+                && prior.delivery_id == intent.delivery_id
+                && prior.deadline_tick == intent.deadline_tick
+                && prior.service_generation == intent.service_generation
+                && prior.consistency_epoch == intent.consistency_epoch)
+                .then(|| id.clone())
+        });
+        // An already fired timer is absent; cancellation does not invent a schedule.
+        if let Some(id) = id {
+            let scheduled = self.scheduled.get(&id).ok_or_else(|| super::invalid("actor timer disappeared"))?;
+            crate::fabric_time::cancel_timer(&scheduled.timer, intent.service_generation).map_err(super::problem)?;
+            self.scheduled.remove(&id);
+        }
+        Ok(())
+    }
+
     fn apply(&mut self, intent: &DeliveryTimerIntent) -> crate::failures::Result<()> {
-        use DeliveryTimerIntentKind::*;
-        if matches!(intent.kind, CancelLeaseExpiry | CancelDeadLetterRetention) {
-            let scheduled_kind = if intent.kind == CancelLeaseExpiry {
-                ScheduleLeaseExpiry
-            } else {
-                ScheduleDeadLetterRetention
-            };
-            let id = self.scheduled.iter().find_map(|(id, scheduled)| {
-                let prior = &scheduled.intent;
-                (prior.kind == scheduled_kind
-                    && prior.item_ref == intent.item_ref
-                    && prior.delivery_id == intent.delivery_id
-                    && prior.deadline_tick == intent.deadline_tick
-                    && prior.service_generation == intent.service_generation
-                    && prior.consistency_epoch == intent.consistency_epoch)
-                    .then(|| id.clone())
-            });
-            // An already fired timer is absent; cancellation does not invent a schedule.
-            if let Some(id) = id {
-                let scheduled = self.scheduled.get(&id).ok_or_else(|| super::invalid("actor timer disappeared"))?;
-                crate::fabric_time::cancel_timer(&scheduled.timer, intent.service_generation)
-                    .map_err(super::problem)?;
-                self.scheduled.remove(&id);
-            }
-            return Ok(());
+        if matches!(
+            intent.kind,
+            DeliveryTimerIntentKind::CancelLeaseExpiry | DeliveryTimerIntentKind::CancelDeadLetterRetention
+        ) {
+            return self.cancel_intent(intent);
         }
         if let Some(existing) = self.scheduled.get(&intent.timer_id) {
             if existing.intent == *intent {

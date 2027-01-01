@@ -63,29 +63,7 @@ impl FederatedDataspaceShell {
                 left,
                 right,
                 depth,
-            } => {
-                let next_depth = depth.saturating_add(1);
-                let left_local = WireRangeSummary::from_core(&self.state.range_summary(&left.into_core().bounds));
-                let right_local = WireRangeSummary::from_core(&self.state.range_summary(&right.into_core().bounds));
-                Ok(vec![
-                    FederatedShellAction::AntiEntropyReply {
-                        to_node: sender_node.clone(),
-                        frame: Box::new(FederatedGossipFrame::RangeProbe {
-                            sender_node: self.local_node_id.clone(),
-                            summary: Box::new(left_local),
-                            depth: next_depth,
-                        }),
-                    },
-                    FederatedShellAction::AntiEntropyReply {
-                        to_node: sender_node,
-                        frame: Box::new(FederatedGossipFrame::RangeProbe {
-                            sender_node: self.local_node_id.clone(),
-                            summary: Box::new(right_local),
-                            depth: next_depth,
-                        }),
-                    },
-                ])
-            }
+            } => Ok(self.handle_range_split(sender_node, *left, *right, depth)),
             FederatedGossipFrame::RangeDelta {
                 tombstones,
                 facet_fences,
@@ -94,6 +72,36 @@ impl FederatedDataspaceShell {
                 ..
             } => self.handle_range_delta(tombstones, facet_fences, peer_retracted_epochs, assertions),
         }
+    }
+
+    fn handle_range_split(
+        &self,
+        sender_node: String,
+        left: WireRangeSummary,
+        right: WireRangeSummary,
+        depth: usize,
+    ) -> Vec<FederatedShellAction> {
+        let next_depth = depth.saturating_add(1);
+        let left_local = WireRangeSummary::from_core(&self.state.range_summary(&left.into_core().bounds));
+        let right_local = WireRangeSummary::from_core(&self.state.range_summary(&right.into_core().bounds));
+        vec![
+            FederatedShellAction::AntiEntropyReply {
+                to_node: sender_node.clone(),
+                frame: Box::new(FederatedGossipFrame::RangeProbe {
+                    sender_node: self.local_node_id.clone(),
+                    summary: Box::new(left_local),
+                    depth: next_depth,
+                }),
+            },
+            FederatedShellAction::AntiEntropyReply {
+                to_node: sender_node,
+                frame: Box::new(FederatedGossipFrame::RangeProbe {
+                    sender_node: self.local_node_id.clone(),
+                    summary: Box::new(right_local),
+                    depth: next_depth,
+                }),
+            },
+        ]
     }
 
     fn handle_signed_digest(

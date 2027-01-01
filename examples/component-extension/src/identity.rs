@@ -77,42 +77,52 @@ impl Output {
         ]
     }
     fn chaining(&self) -> [u32; 8] {
-        self.compress(false)[..8].try_into().unwrap()
+        let out = self.compress(false);
+        [out[0], out[1], out[2], out[3], out[4], out[5], out[6], out[7]]
     }
+}
+
+fn chunk_block(bytes: &[u8], start: usize) -> ([u32; 16], u32) {
+    let end = bytes.len().min(start + 64);
+    let part = &bytes[start..end];
+    let mut padded;
+    let full = if part.len() == 64 {
+        part
+    } else {
+        padded = [0; 64];
+        padded[..part.len()].copy_from_slice(part);
+        &padded
+    };
+    // Both branches provide 64 initialized bytes. A byte slice has no
+    // word alignment guarantee; conversion preserves little-endian BLAKE3
+    // words on native test hosts as well as the admitted Wasm target.
+    let block = unsafe { full.as_ptr().cast::<[u32; 16]>().read_unaligned() }.map(u32::from_le);
+    (block, u32::try_from(part.len()).unwrap_or(64))
 }
 
 fn chunk(bytes: &[u8], counter: u64) -> Output {
     let mut cv = IV;
     let blocks = bytes.len().max(1).div_ceil(64);
-    for index in 0..blocks {
-        let start = index * 64;
-        let end = bytes.len().min(start + 64);
-        let part = &bytes[start..end];
-        let mut padded;
-        let full = if part.len() == 64 {
-            part
-        } else {
-            padded = [0; 64];
-            padded[..part.len()].copy_from_slice(part);
-            &padded
-        };
-        // Both branches provide 64 initialized bytes. A byte slice has no
-        // word alignment guarantee; conversion preserves little-endian BLAKE3
-        // words on native test hosts as well as the admitted Wasm target.
-        let block = unsafe { full.as_ptr().cast::<[u32; 16]>().read_unaligned() }.map(u32::from_le);
+    let last = blocks.saturating_sub(1);
+    for index in 0..last {
+        let (block, length) = chunk_block(bytes, index * 64);
         let output = Output {
             cv,
             block,
             counter,
-            length: part.len() as u32,
-            flags: (if index == 0 { 1 } else { 0 }) | (if index + 1 == blocks { 2 } else { 0 }),
+            length,
+            flags: if index == 0 { 1 } else { 0 },
         };
-        if index + 1 == blocks {
-            return output;
-        }
         cv = output.chaining();
     }
-    unreachable!()
+    let (block, length) = chunk_block(bytes, last * 64);
+    Output {
+        cv,
+        block,
+        counter,
+        length,
+        flags: (if last == 0 { 1 } else { 0 }) | 2,
+    }
 }
 fn parent(left: [u32; 8], right: [u32; 8]) -> Output {
     let mut block = [0; 16];

@@ -121,9 +121,12 @@ fn assert_raw_lifecycle(run: &super::fixture::ExecutableRun, admitted: &Admitted
     let lifecycle = run
         .evidence
         .iter()
-        .find_map(|item| match item {
-            Evidence::Lifecycle(receipt) => Some(receipt),
-            _ => None,
+        .find_map(|item| {
+            if let Evidence::Lifecycle(receipt) = item {
+                Some(receipt)
+            } else {
+                None
+            }
         })
         .expect("lifecycle receipt");
     assert_eq!(lifecycle.event.kind, LifecycleEventKind::Install);
@@ -165,9 +168,12 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
     let source = run
         .evidence
         .iter()
-        .find_map(|item| match item {
-            Evidence::Callback(receipt) => Some(receipt),
-            _ => None,
+        .find_map(|item| {
+            if let Evidence::Callback(receipt) = item {
+                Some(receipt)
+            } else {
+                None
+            }
         })
         .expect("callback invocation");
     let invocation = &source.invocation;

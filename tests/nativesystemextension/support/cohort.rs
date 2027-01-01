@@ -132,6 +132,7 @@ pub type Port = Adapter<Publisher>;
 pub type Journal = InMemory;
 pub type Service = Supervisor<Port, Journal>;
 
+/// Lock ordering: `journal` and `values` are acquired independently and never held simultaneously.
 #[derive(Clone)]
 pub struct Cohort {
     pub native_profile: AdmittedNativeHostProfile,

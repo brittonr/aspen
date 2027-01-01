@@ -1,38 +1,33 @@
-use molten_core::dag_sync::DagSyncDecision;
 use molten_core::world_distribution::*;
 
-use super::CanonicalWorldDistributionRecord;
-use super::canonical_world_sync_receipt;
 use crate::dag_sync::DagAuthorityPort;
 use crate::dag_sync::DagContentVerificationPort;
 use crate::dag_sync::DagObservationPort;
 use crate::dag_sync::DagProgressPort;
 use crate::dag_sync::DagReceiptPort;
 use crate::dag_sync::DagResourcePort;
-use crate::dag_sync::DagSyncOutcome;
-use crate::dag_sync::DagSyncPorts;
 use crate::dag_sync::DagTransportPort;
-use crate::dag_sync::run_dag_sync;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 pub trait WorldDistributionReceiptPort {
-    fn publish_world_distribution_receipt(&mut self, receipt: &CanonicalWorldDistributionRecord) -> Result<()>;
+    fn publish_world_distribution_receipt(
+        &mut self,
+        receipt: &super::CanonicalWorldDistributionRecord,
+    ) -> crate::failures::Result<()>;
 }
 
 pub struct WorldSyncPorts<'a, A, R, T, C, P, O, E, W> {
-    pub dag: DagSyncPorts<'a, A, R, T, C, P, O, E>,
+    pub dag: crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>,
     pub receipts: &'a mut W,
 }
 
 #[derive(Debug, Clone)]
 pub struct WorldSyncOutcome {
     pub initial_plan: WorldClosurePlan,
-    pub dag: DagSyncOutcome,
+    pub dag: crate::dag_sync::DagSyncOutcome,
     pub complete: bool,
     pub missing: Vec<WorldObjectRef>,
     pub activation_authorized: bool,
-    pub canonical_receipt: CanonicalWorldDistributionRecord,
+    pub canonical_receipt: super::CanonicalWorldDistributionRecord,
 }
 
 // r[impl molten.world_distribution.closure]
@@ -41,7 +36,7 @@ pub fn run_world_sync<A, R, T, C, P, O, E, W>(
     projection: &WorldDagProjection,
     context: &WorldSyncContext,
     ports: WorldSyncPorts<'_, A, R, T, C, P, O, E, W>,
-) -> Result<WorldSyncOutcome>
+) -> crate::failures::Result<WorldSyncOutcome>
 where
     A: DagAuthorityPort,
     R: DagResourcePort,
@@ -52,23 +47,25 @@ where
     E: DagReceiptPort,
     W: WorldDistributionReceiptPort,
 {
-    let initial_plan = plan_world_closure(projection, context)
-        .map_err(|issues| Failure::invalid_harness(format!("world closure planning denied: {issues:?}")))?;
-    let dag = run_dag_sync(&projection.graph, initial_plan.request.clone(), ports.dag)?;
+    let initial_plan = plan_world_closure(projection, context).map_err(|issues| {
+        crate::failures::Failure::invalid_harness(format!("world closure planning denied: {issues:?}"))
+    })?;
+    let dag = crate::dag_sync::run_dag_sync(&projection.graph, initial_plan.request.clone(), ports.dag)?;
     if dag.plan.plan_ref != initial_plan.shared_plan.plan_ref {
-        return Err(Failure::invalid_harness("world closure plan drifted before DAG synchronization"));
+        return Err(crate::failures::Failure::invalid_harness("world closure plan drifted before DAG synchronization"));
     }
     let missing = dag
         .receipt
         .missing
         .iter()
         .map(|object| {
-            dag_object_to_world(object, &projection.objects)
-                .ok_or_else(|| Failure::invalid_harness("DAG receipt contains an untyped world object"))
+            dag_object_to_world(object, &projection.objects).ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("DAG receipt contains an untyped world object")
+            })
         })
-        .collect::<Result<Vec<_>>>()?;
-    let is_complete = dag.receipt.decision == DagSyncDecision::Complete && missing.is_empty();
-    let canonical_receipt = canonical_world_sync_receipt(
+        .collect::<crate::failures::Result<Vec<_>>>()?;
+    let is_complete = dag.receipt.decision == molten_core::dag_sync::DagSyncDecision::Complete && missing.is_empty();
+    let canonical_receipt = super::canonical_world_sync_receipt(
         &initial_plan,
         &dag.canonical_receipt.record_ref,
         is_complete,

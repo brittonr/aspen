@@ -9,40 +9,42 @@ impl FabricEffectPort for DeterministicPortRouter {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> FabricPortResult<crate::system_extension::PortEffectOutput> {
-        let profile = self
-            .profiles
-            .get(&binding.binding.key.port_id)
-            .cloned()
-            .ok_or_else(|| FabricPortError::malformed("simulation effect used an unknown port profile"))?;
+    ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
+        let profile = self.profiles.get(&binding.binding.key.port_id).cloned().ok_or_else(|| {
+            crate::fabric::FabricPortError::malformed("simulation effect used an unknown port profile")
+        })?;
         if binding.binding.key.version != profile.version
             || binding.binding.class != profile.class
             || binding.binding.implementation_profile != profile.implementation_profile
         {
-            return Err(FabricPortError::malformed("simulation effect profile substitution denied"));
+            return Err(crate::fabric::FabricPortError::malformed("simulation effect profile substitution denied"));
         }
         if !profile.deterministic {
-            return Err(FabricPortError::capability("simulation effect cannot route through a live adapter"));
+            return Err(crate::fabric::FabricPortError::capability(
+                "simulation effect cannot route through a live adapter",
+            ));
         }
         let is_target_matches = matches!(
             &effect.target,
             crate::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key
         );
         if !is_target_matches {
-            return Err(FabricPortError::malformed("simulation effect target does not match its canonical binding"));
+            return Err(crate::fabric::FabricPortError::malformed(
+                "simulation effect target does not match its canonical binding",
+            ));
         }
         let active_fault = self.active_fault(&profile).cloned();
         let fault_cost = active_fault.as_ref().map_or(0, |fault| fault.resource_cost);
         let increment = effect
             .accounted_bytes
             .checked_add(fault_cost)
-            .ok_or_else(|| FabricPortError::malformed("simulation resource increment overflow"))?;
+            .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation resource increment overflow"))?;
         let next_units = self
             .resource_units
             .checked_add(increment)
-            .ok_or_else(|| FabricPortError::malformed("simulation resource counter overflow"))?;
+            .ok_or_else(|| crate::fabric::FabricPortError::malformed("simulation resource counter overflow"))?;
         if next_units > self.max_resource_units {
-            return Err(FabricPortError::capability("simulation resource envelope exhausted"));
+            return Err(crate::fabric::FabricPortError::capability("simulation resource envelope exhausted"));
         }
         let output_ref = match profile.class {
             crate::fabric::FabricPortClass::Transport => {

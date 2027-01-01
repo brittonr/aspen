@@ -1,18 +1,7 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the adapter stores explicit payload and manifest bindings in deterministic maps"
-)]
-
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-
 use molten_core::content_replication::*;
 
 use super::*;
-use crate::cluster_harness::DistinctProcessRunInput;
 use crate::fabric_durability::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const DURABLE_PROFILE_REF: &str = "blake3:7171717171717171717171717171717171717171717171717171717171717171";
 const DURABLE_VALUE_SCHEMA_REF: &str = "blake3:7272727272727272727272727272727272727272727272727272727272727272";
@@ -23,11 +12,11 @@ const DURABLE_NAMESPACE_BYTE_LIMIT: u64 = 16_777_216;
 
 // r[impl molten.content_replication.same_core]
 pub struct DistinctProcessTransferAdapter {
-    run_root: PathBuf,
-    process_binary: PathBuf,
+    run_root: std::path::PathBuf,
+    process_binary: std::path::PathBuf,
     child_timeout_ms: u64,
-    manifest_refs: BTreeMap<String, String>,
-    payloads: BTreeMap<String, Vec<u8>>,
+    manifest_refs: std::collections::BTreeMap<String, String>,
+    payloads: std::collections::BTreeMap<String, Vec<u8>>,
     generation: u64,
     membership_epoch: u64,
     placement_epoch: u64,
@@ -37,30 +26,30 @@ pub struct DistinctProcessTransferAdapter {
 impl DistinctProcessTransferAdapter {
     pub fn open(
         manifest: &Manifest,
-        run_root: PathBuf,
-        process_binary: PathBuf,
+        run_root: std::path::PathBuf,
+        process_binary: std::path::PathBuf,
         child_timeout_ms: u64,
-        payloads: BTreeMap<String, Vec<u8>>,
-    ) -> Result<Self> {
+        payloads: std::collections::BTreeMap<String, Vec<u8>>,
+    ) -> crate::failures::Result<Self> {
         if run_root.as_os_str().is_empty() || process_binary.as_os_str().is_empty() {
-            return Err(Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "multiprocess replication requires explicit run root and process binary",
             ));
         }
         for content in &manifest.contents {
-            let payload = payloads
-                .get(&content.content_ref)
-                .ok_or_else(|| Failure::invalid_harness("multiprocess replication lacks a declared content payload"))?;
+            let payload = payloads.get(&content.content_ref).ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("multiprocess replication lacks a declared content payload")
+            })?;
             let actual_ref = crate::codec::content_ref_from_bytes(payload);
             if actual_ref != content.content_ref {
-                return Err(Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "multiprocess replication payload does not match its content identity",
                 ));
             }
             let payload_bytes = u64::try_from(payload.len())
-                .map_err(|_| Failure::invalid_harness("multiprocess payload length exceeds u64"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("multiprocess payload length exceeds u64"))?;
             if payload_bytes != content.encoded_bytes {
-                return Err(Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "multiprocess replication payload length does not match the content rule",
                 ));
             }
@@ -88,29 +77,30 @@ impl DistinctProcessTransferAdapter {
 }
 
 impl TransportPort for DistinctProcessTransferAdapter {
-    fn fetch(&mut self, action: &Action) -> Result<TransferOutcome> {
-        let payload = self
-            .payloads
-            .get(&action.content_ref)
-            .cloned()
-            .ok_or_else(|| Failure::invalid_harness("multiprocess transfer lacks payload bytes"))?;
-        let operation_leaf = action
-            .operation_id
-            .strip_prefix("blake3:")
-            .ok_or_else(|| Failure::invalid_harness("multiprocess operation is not a BLAKE3 reference"))?;
-        if !operation_leaf.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
-            return Err(Failure::invalid_harness("multiprocess operation leaf is not canonical lowercase hex"));
-        }
-        let run = crate::cluster_harness::execute_distinct_process_run(&DistinctProcessRunInput {
-            run_directory: self.run_root.join(operation_leaf),
-            process_binary: self.process_binary.clone(),
-            child_timeout_ms: self.child_timeout_ms,
-            force: false,
-            request_ref: action.operation_id.clone(),
-            payload,
+    fn fetch(&mut self, action: &Action) -> crate::failures::Result<TransferOutcome> {
+        let payload =
+            self.payloads.get(&action.content_ref).cloned().ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("multiprocess transfer lacks payload bytes")
+            })?;
+        let operation_leaf = action.operation_id.strip_prefix("blake3:").ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("multiprocess operation is not a BLAKE3 reference")
         })?;
+        if !operation_leaf.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
+            return Err(crate::failures::Failure::invalid_harness(
+                "multiprocess operation leaf is not canonical lowercase hex",
+            ));
+        }
+        let run =
+            crate::cluster_harness::execute_distinct_process_run(&crate::cluster_harness::DistinctProcessRunInput {
+                run_directory: self.run_root.join(operation_leaf),
+                process_binary: self.process_binary.clone(),
+                child_timeout_ms: self.child_timeout_ms,
+                force: false,
+                request_ref: action.operation_id.clone(),
+                payload,
+            })?;
         if run.decision != "pass" || !run.diagnostics.is_empty() {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "multiprocess replication transport denied: {:?}",
                 run.diagnostics
             )));
@@ -118,12 +108,11 @@ impl TransportPort for DistinctProcessTransferAdapter {
         self.call_count = self
             .call_count
             .checked_add(1)
-            .ok_or_else(|| Failure::invalid_harness("multiprocess transfer call count overflow"))?;
-        let manifest_ref = self
-            .manifest_refs
-            .get(&action.content_ref)
-            .cloned()
-            .ok_or_else(|| Failure::invalid_harness("multiprocess transfer lacks manifest binding"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("multiprocess transfer call count overflow"))?;
+        let manifest_ref =
+            self.manifest_refs.get(&action.content_ref).cloned().ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("multiprocess transfer lacks manifest binding")
+            })?;
         Ok(TransferOutcome::Received(TransferEnvelope {
             transfer_ref: run.parent_ref,
             transport_verification_ref: run.verification_ref,
@@ -150,7 +139,7 @@ pub struct SimulatedDurableReplicationAdapter {
 }
 
 impl SimulatedDurableReplicationAdapter {
-    pub fn open(manifest: &Manifest, next_fault: Option<SimulatedFault>) -> Result<Self> {
+    pub fn open(manifest: &Manifest, next_fault: Option<SimulatedFault>) -> crate::failures::Result<Self> {
         let profile = durable_profile(&DurableStateProfile {
             schema: DURABLE_STATE_PROFILE_SCHEMA.to_string(),
             profile_id: "content-replication-simulation-v1".to_string(),
@@ -207,7 +196,7 @@ impl SimulatedDurableReplicationAdapter {
         &self.history
     }
 
-    fn store_record(&mut self, key: &[u8], record: &CanonicalReplicationRecord) -> Result<String> {
+    fn store_record(&mut self, key: &[u8], record: &CanonicalReplicationRecord) -> crate::failures::Result<String> {
         let request = AtomicBatchRequest {
             domain: self.inner.state().descriptor.atomicity_domain.clone(),
             generation: self.inner.state().descriptor.generation,
@@ -221,7 +210,7 @@ impl SimulatedDurableReplicationAdapter {
         };
         let transition = self.inner.apply_batch(&request, self.next_fault.take().as_ref())?;
         if transition.outcome != MutationOutcome::Durable {
-            return Err(Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "simulated replication durability did not commit: {:?}",
                 transition.outcome
             )));
@@ -231,18 +220,18 @@ impl SimulatedDurableReplicationAdapter {
 }
 
 impl DurablePort for SimulatedDurableReplicationAdapter {
-    fn load_history(&mut self, _manifest: &Manifest) -> Result<Vec<PriorOperation>> {
+    fn load_history(&mut self, _manifest: &Manifest) -> crate::failures::Result<Vec<PriorOperation>> {
         Ok(self.history.clone())
     }
 
-    fn store_operation(&mut self, operation: &PriorOperation) -> Result<String> {
+    fn store_operation(&mut self, operation: &PriorOperation) -> crate::failures::Result<String> {
         let canonical = canonical_operation(operation)?;
         let durable_ref = self.store_record(operation.operation_id.as_bytes(), &canonical)?;
         self.history.push(operation.clone());
         Ok(durable_ref)
     }
 
-    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> Result<String> {
+    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<String> {
         self.store_record(status.record_ref.as_bytes(), status)
     }
 }

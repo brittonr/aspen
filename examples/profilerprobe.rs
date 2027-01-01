@@ -1,10 +1,3 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the development-only profiler probe requires elapsed host time for a bounded capture"
-)]
-
 const PROBE_RUNTIME: std::time::Duration = std::time::Duration::from_secs(3);
 const PROBE_PAUSE: std::time::Duration = std::time::Duration::from_millis(1);
 
@@ -18,9 +11,10 @@ fn profiled_probe_frame(value: u64) -> u64 {
 
 fn main() {
     molten::profiling::enable_development_profiler();
-    let start = std::time::Instant::now();
+    let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
+    let start = clock.now();
     let mut value = 1_u64;
-    while start.elapsed() < PROBE_RUNTIME {
+    while clock.now().duration_since(start) < PROBE_RUNTIME {
         value = profiled_probe_frame(value);
         std::thread::sleep(PROBE_PAUSE);
     }

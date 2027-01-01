@@ -112,7 +112,7 @@ impl Put {
 
     /// The request ref this put commits under.
     pub(in super::super) fn request_ref(&self) -> String {
-        super::super::profile::request_ref(&self.session, self.sequence)
+        super::super::support::profile::request_ref(&self.session, self.sequence)
     }
 }
 

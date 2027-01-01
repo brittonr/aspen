@@ -1,14 +1,12 @@
 use super::*;
 
 impl<E: SystemExtensionExecutor> Dispatcher<E> {
-    pub(super) fn replace_generation(
-        &mut self,
-        operation: super::MigrationOperation,
-        next: super::AdmittedManifest,
-        next_executor: E,
+    fn validate_replacement(
+        &self,
+        next: &super::AdmittedManifest,
+        next_executor: &E,
         checkpoint_ref: &str,
-        logical_tick: u64,
-    ) -> crate::failures::Result<GenerationReplacementArtifacts> {
+    ) -> crate::failures::Result<(String, String)> {
         self.ensure_evidence_capacity(REPLACEMENT_EVIDENCE_ITEMS)?;
         if self.admitted.manifest().extension_id != next.manifest().extension_id
             || self.admitted.manifest().service_id != next.manifest().service_id
@@ -24,20 +22,32 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                 next.manifest().execution_profile.as_str()
             )));
         }
-        if !next.manifest().declares_callback(super::CallbackKind::Recover) {
-            return Err(crate::failures::Failure::invalid_harness(
-                "system-extension replacement manifest must declare recover callback",
-            ));
-        }
-        if self.state.checkpoint_ref.as_deref() != Some(checkpoint_ref) {
-            return Err(crate::failures::Failure::invalid_harness(
-                "system-extension replacement checkpoint does not match active state",
-            ));
+        if !next.manifest().declares_callback(super::CallbackKind::Recover)
+            || self.state.checkpoint_ref.as_deref() != Some(checkpoint_ref)
+        {
+            let msg = if !next.manifest().declares_callback(super::CallbackKind::Recover) {
+                "system-extension replacement manifest must declare recover callback"
+            } else {
+                "system-extension replacement checkpoint does not match active state"
+            };
+            return Err(crate::failures::Failure::invalid_harness(msg));
         }
         let source_schema = self.admitted.manifest().state_schema.clone();
         let target_schema = next.manifest().state_schema.clone();
         super::plan_state_migration(next.manifest(), &source_schema, &target_schema)
-            .map_err(|issues| super::recovery::validation_error("state migration", &issues))?;
+            .map_err(|issues| super::types::validation_error("state migration", &issues))?;
+        Ok((source_schema, target_schema))
+    }
+
+    pub(super) fn replace_generation(
+        &mut self,
+        operation: super::MigrationOperation,
+        next: super::AdmittedManifest,
+        next_executor: E,
+        checkpoint_ref: &str,
+        logical_tick: u64,
+    ) -> crate::failures::Result<GenerationReplacementArtifacts> {
+        let (source_schema, target_schema) = self.validate_replacement(&next, &next_executor, checkpoint_ref)?;
         let previous_manifest_ref = self.admitted.manifest_ref().to_string();
         let next_manifest_ref = next.manifest_ref().to_string();
         let next_generation = self
@@ -45,13 +55,13 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .generation
             .checked_add(GENERATION_INCREMENT)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension generation overflow"))?;
-        let begin_kind = match operation {
-            super::MigrationOperation::Upgrade => super::LifecycleEventKind::BeginUpgrade,
-            super::MigrationOperation::Rollback => super::LifecycleEventKind::BeginRollback,
-        };
-        let completion_kind = match operation {
-            super::MigrationOperation::Upgrade => super::LifecycleEventKind::UpgradeSucceeded,
-            super::MigrationOperation::Rollback => super::LifecycleEventKind::RollbackSucceeded,
+        let (begin_kind, completion_kind) = match operation {
+            super::MigrationOperation::Upgrade => {
+                (super::LifecycleEventKind::BeginUpgrade, super::LifecycleEventKind::UpgradeSucceeded)
+            }
+            super::MigrationOperation::Rollback => {
+                (super::LifecycleEventKind::BeginRollback, super::LifecycleEventKind::RollbackSucceeded)
+            }
         };
         let begin = self.apply_transition(super::LifecycleEvent {
             kind: begin_kind,
@@ -150,7 +160,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             failure_class,
         } = input;
         self.usage = super::release_callback_resources(self.usage, accounted_bytes, 0)
-            .map_err(|issues| super::recovery::validation_error("failed callback resource release", &issues))?;
+            .map_err(|issues| super::types::validation_error("failed callback resource release", &issues))?;
         let receipt = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),
             extension_id: &self.admitted.manifest().extension_id,
@@ -197,7 +207,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             self.usage,
             self.admitted.manifest().resources.max_restart_attempts,
         )
-        .map_err(|issues| super::recovery::validation_error("lifecycle transition", &issues))?;
+        .map_err(|issues| super::types::validation_error("lifecycle transition", &issues))?;
         let receipt = super::canonical::catalog::lifecycle_receipt(super::canonical::catalog::LifecycleReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),
             extension_id: &self.admitted.manifest().extension_id,
@@ -272,26 +282,4 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         self.evidence.push(evidence);
         Ok(())
     }
-}
-
-pub(super) fn collect_artifacts(evidence: &[Evidence]) -> (Vec<super::LifecycleReceipt>, Vec<super::CallbackReceipt>) {
-    let lifecycle = evidence
-        .iter()
-        .filter_map(|item| match item {
-            Evidence::Lifecycle(receipt) => Some(receipt.clone()),
-            _ => None,
-        })
-        .collect();
-    let callbacks = evidence
-        .iter()
-        .filter_map(|item| match item {
-            Evidence::Callback(receipt) => Some(receipt.clone()),
-            _ => None,
-        })
-        .collect();
-    (lifecycle, callbacks)
-}
-
-pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
-    crate::failures::Failure::invalid_harness(format!("system-extension {label} denied: {issues:?}"))
 }

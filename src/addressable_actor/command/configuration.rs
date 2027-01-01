@@ -50,6 +50,28 @@ impl TimeSelection {
         }
     }
 
+    fn scheduler_policy(&self) -> crate::failures::Result<crate::fabric_time::SchedulerPolicy> {
+        let ordering = match self.ordering.as_str() {
+            "fifo" => crate::fabric_time::SchedulerOrdering::Fifo,
+            "priority-then-fifo" => crate::fabric_time::SchedulerOrdering::PriorityThenFifo,
+            _ => return Err(invalid("unknown scheduler ordering")),
+        };
+        let replay = match self.replay.as_str() {
+            "deterministic" => crate::fabric_time::SchedulerReplayPolicy::Deterministic,
+            "recorded-choice-required" => crate::fabric_time::SchedulerReplayPolicy::RecordedChoiceRequired,
+            _ => return Err(invalid("unknown scheduler replay policy")),
+        };
+        let overload = match self.overload.as_str() {
+            "reject" => crate::fabric_time::SchedulerOverloadPolicy::Reject,
+            _ => return Err(invalid("unsupported scheduler overload policy")),
+        };
+        Ok(crate::fabric_time::SchedulerPolicy {
+            ordering,
+            replay,
+            overload,
+        })
+    }
+
     pub fn admit(&self) -> crate::failures::Result<crate::fabric_time::Profile> {
         let required: Vec<_> =
             crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.iter().map(|v| v.as_str().to_string()).collect();
@@ -76,20 +98,6 @@ impl TimeSelection {
                 _ => Err(invalid("unknown time domain")),
             })
             .collect::<crate::failures::Result<Vec<_>>>()?;
-        let ordering = match self.ordering.as_str() {
-            "fifo" => crate::fabric_time::SchedulerOrdering::Fifo,
-            "priority-then-fifo" => crate::fabric_time::SchedulerOrdering::PriorityThenFifo,
-            _ => return Err(invalid("unknown scheduler ordering")),
-        };
-        let replay = match self.replay.as_str() {
-            "deterministic" => crate::fabric_time::SchedulerReplayPolicy::Deterministic,
-            "recorded-choice-required" => crate::fabric_time::SchedulerReplayPolicy::RecordedChoiceRequired,
-            _ => return Err(invalid("unknown scheduler replay policy")),
-        };
-        let overload = match self.overload.as_str() {
-            "reject" => crate::fabric_time::SchedulerOverloadPolicy::Reject,
-            _ => return Err(invalid("unsupported scheduler overload policy")),
-        };
         let evidence_mode = match self.evidence_mode.as_str() {
             "aggregate" => crate::fabric_time::TimeEvidenceMode::Aggregate,
             "selected-semantic-boundaries" => crate::fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
@@ -110,11 +118,7 @@ impl TimeSelection {
             max_scheduler_concurrency: self.max_scheduler_concurrency,
             max_scheduler_queue_depth: self.max_scheduler_queue_depth,
             fairness_bound_turns: self.fairness_bound_turns,
-            scheduler_policy: crate::fabric_time::SchedulerPolicy {
-                ordering,
-                replay,
-                overload,
-            },
+            scheduler_policy: self.scheduler_policy()?,
             evidence_mode,
             non_claims: crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
         })?;

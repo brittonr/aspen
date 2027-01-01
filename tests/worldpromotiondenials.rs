@@ -1,10 +1,3 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the integration test names each external type and command at the CLI boundary"
-)]
-
 mod worldpromotionsupport;
 
 use worldpromotionsupport::*;

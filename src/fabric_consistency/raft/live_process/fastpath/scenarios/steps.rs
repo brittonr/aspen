@@ -6,7 +6,7 @@
 
 use super::super::*;
 
-type State = super::super::state::NodeState;
+type State = super::super::codec::state::NodeState;
 type States = std::collections::BTreeMap<&'static str, State>;
 
 /// Whether `state` leads with its view resumed: an active shell's recovery marker committed and its
@@ -26,9 +26,9 @@ impl super::super::cluster::Cluster {
     /// leader still runs, as they would once its messages stopped reaching them in time.
     pub(in super::super) fn elect(&mut self, leader: &'static str) -> State {
         for voter in self.live().into_iter().filter(|node_id| *node_id != leader) {
-            self.apply(voter, &super::super::script::Command::Lapse);
+            self.apply(voter, &super::super::codec::script::Command::Lapse);
         }
-        self.apply(leader, &super::super::script::Command::Campaign);
+        self.apply(leader, &super::super::codec::script::Command::Campaign);
         let elected =
             self.wait(leader, "leading a resumed view", |state| state.role == ReplicaRole::Leader && is_resumed(state));
         for follower in self.live().into_iter().filter(|node_id| *node_id != leader) {
@@ -40,27 +40,27 @@ impl super::super::cluster::Cluster {
         elected
     }
 
-    pub(in super::super) fn set(&mut self, node_id: &'static str, switch: super::super::script::Switch, is_on: bool) {
-        self.apply(node_id, &super::super::script::Command::Set(switch, is_on));
+    pub(in super::super) fn set(&mut self, node_id: &'static str, switch: super::super::codec::script::Switch, is_on: bool) {
+        self.apply(node_id, &super::super::codec::script::Command::Set(switch, is_on));
     }
 
-    pub(in super::super) fn submit(&mut self, node_id: &'static str, puts: &[super::super::script::Put], when: super::super::script::When) {
-        self.apply(node_id, &super::super::script::Command::Submit {
+    pub(in super::super) fn submit(&mut self, node_id: &'static str, puts: &[super::super::codec::script::Put], when: super::super::codec::script::When) {
+        self.apply(node_id, &super::super::codec::script::Command::Submit {
             puts: puts.to_vec(),
             when,
         });
     }
 
     /// Wait for `node_id`'s answer to `put`.
-    pub(in super::super) fn answer(&self, node_id: &'static str, put: &super::super::script::Put) -> super::super::state::Reply {
+    pub(in super::super) fn answer(&self, node_id: &'static str, put: &super::super::codec::script::Put) -> super::super::codec::state::Reply {
         let request_ref = put.request_ref();
         let state = self.wait(node_id, "a client answer", |state| state.reply(&request_ref).is_some());
         state.reply(&request_ref).cloned().expect("the awaited answer")
     }
 
     /// Submit `put` through `node_id` now and wait for its answer.
-    pub(in super::super) fn put(&mut self, node_id: &'static str, put: &super::super::script::Put) -> super::super::state::Reply {
-        self.submit(node_id, std::slice::from_ref(put), super::super::script::When::Now);
+    pub(in super::super) fn put(&mut self, node_id: &'static str, put: &super::super::codec::script::Put) -> super::super::codec::state::Reply {
+        self.submit(node_id, std::slice::from_ref(put), super::super::codec::script::When::Now);
         self.answer(node_id, put)
     }
 
@@ -102,6 +102,6 @@ pub(in super::super) fn assert_shells_healthy(states: &States) {
     }
 }
 
-pub(in super::super) fn refs(puts: &[&super::super::script::Put]) -> Vec<String> {
+pub(in super::super) fn refs(puts: &[&super::super::codec::script::Put]) -> Vec<String> {
     puts.iter().map(|put| put.request_ref()).collect()
 }

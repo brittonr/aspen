@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn transport_profile(kind: TransportAdapterKind) -> Result<Profile> {
+pub(super) fn transport_profile(kind: TransportAdapterKind) -> crate::failures::Result<Profile> {
     profile(&TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: format!("content-replication-{}", kind.as_str()),
@@ -98,11 +98,11 @@ pub(super) fn send_command(
     stream_id: &ScopedTransportId,
     action: &Action,
     payload: &[u8],
-) -> Result<TransportCommand> {
-    let payload_bytes =
-        u64::try_from(payload.len()).map_err(|_| Failure::invalid_harness("replication payload length exceeds u64"))?;
-    let attempt =
-        usize::try_from(action.attempt).map_err(|_| Failure::invalid_harness("replication attempt exceeds usize"))?;
+) -> crate::failures::Result<TransportCommand> {
+    let payload_bytes = u64::try_from(payload.len())
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication payload length exceeds u64"))?;
+    let attempt = usize::try_from(action.attempt)
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication attempt exceeds usize"))?;
     Ok(TransportCommand::SendFrame {
         operation_id: action.operation_id.clone(),
         session_id: session_id.clone(),
@@ -113,8 +113,9 @@ pub(super) fn send_command(
     })
 }
 
-pub(super) fn observed_tick(position: usize) -> Result<u64> {
-    let position = u64::try_from(position).map_err(|_| Failure::invalid_harness("replication position exceeds u64"))?;
+pub(super) fn observed_tick(position: usize) -> crate::failures::Result<u64> {
+    let position = u64::try_from(position)
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication position exceeds u64"))?;
     Ok(INITIAL_TICK.saturating_add(position))
 }
 

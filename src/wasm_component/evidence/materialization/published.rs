@@ -88,26 +88,13 @@ impl VerifiedBundle {
             .find(|object| format!("blake3:{}", object.digest_blake3) == profile.wit.source_ref)
             .map(|object| object.logical_path.clone());
         let is_portable_only = bundle.aot.is_none();
-        let mut evidence_refs = vec![
+        let evidence_refs = vec![
             format!("blake3:{}", bundle.manifest_blake3),
             format!("blake3:{}", bundle.cohort_blake3),
             format!("blake3:{}", bundle.expected_octet_profile_blake3),
         ];
         let structural_report = mantle_wasm_consumer_verifier::verify_consumer_bundle(bundle.clone());
-        require_structural(&structural_report)?;
-        let profile_ref = super::super::super::profile::r#ref(profile);
-        let expected_profile = structural_report
-            .expected_runtime_profile_blake3
-            .as_deref()
-            .map(|digest| format!("blake3:{digest}"));
-        if expected_profile.as_deref() != Some(profile_ref.as_str()) {
-            return Err(Denial::new(
-                "published Mantle bundle runtime profile differs from the admitted Molten profile",
-            ));
-        }
-        if !is_portable_only {
-            return Err(Denial::new("published Mantle bundle includes unsupported precompiled admission"));
-        }
+        let profile_ref = verify_structural_and_profile(&structural_report, profile, is_portable_only)?;
         let wit_path = wit_path.ok_or_else(|| Denial::new("published Mantle bundle lacks the admitted Molten WIT"))?;
         let measured = measurement::measure_members(
             root,
@@ -124,24 +111,7 @@ impl VerifiedBundle {
         let verification_report = published_root
             .verify_bundle(bundle)
             .map_err(|_| Denial::new("published Mantle byte verifier could not resolve staged members"))?;
-        require_complete(&structural_report, &verification_report, &measured.observations)?;
-        let bundle_ref =
-            structural_report
-                .bundle_identity_blake3
-                .as_deref()
-                .map(|digest| format!("blake3:{digest}"))
-                .ok_or_else(|| Denial::new("published Mantle structural verification omitted bundle identity"))?;
-        evidence_refs.extend(members.iter().map(|member| format!("blake3:{}", member.digest)));
-        Ok(Self {
-            component_bytes: measured.component_bytes,
-            wit_bytes: measured.wit_bytes,
-            bundle_ref,
-            profile_ref,
-            mantle_evidence_refs: super::super::super::model::sorted_unique(&evidence_refs),
-            structural_report,
-            verification_report,
-            member_observations: measured.observations,
-        })
+        finalize_verified_bundle(structural_report, verification_report, measured, &members, profile_ref, evidence_refs)
     }
 
     pub const fn component_bytes(&self) -> &[u8] {
@@ -229,6 +199,53 @@ fn decode_bundle<T: serde::de::DeserializeOwned>(
     _verifier: fn(T) -> mantle_wasm_consumer_verifier::ConsumerVerificationReport,
 ) -> Result<T> {
     serde_json::from_slice(bytes).map_err(|_| Denial::new("published Mantle bundle JSON is malformed"))
+}
+
+fn verify_structural_and_profile(
+    structural_report: &mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+    profile: &super::super::super::model::RuntimeProfile,
+    is_portable_only: bool,
+) -> Result<String> {
+    require_structural(structural_report)?;
+    let profile_ref = super::super::super::profile::r#ref(profile);
+    let expected_profile = structural_report
+        .expected_runtime_profile_blake3
+        .as_deref()
+        .map(|digest| format!("blake3:{digest}"));
+    if expected_profile.as_deref() != Some(profile_ref.as_str()) {
+        return Err(Denial::new("published Mantle bundle runtime profile differs from the admitted Molten profile"));
+    }
+    if !is_portable_only {
+        return Err(Denial::new("published Mantle bundle includes unsupported precompiled admission"));
+    }
+    Ok(profile_ref)
+}
+
+fn finalize_verified_bundle(
+    structural_report: mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+    verification_report: mantle_wasm_consumer_verifier::ConsumerVerificationReport,
+    measured: measurement::MeasuredMembers,
+    members: &[RequiredMember],
+    profile_ref: String,
+    mut evidence_refs: Vec<String>,
+) -> Result<VerifiedBundle> {
+    require_complete(&structural_report, &verification_report, &measured.observations)?;
+    let bundle_ref = structural_report
+        .bundle_identity_blake3
+        .as_deref()
+        .map(|digest| format!("blake3:{digest}"))
+        .ok_or_else(|| Denial::new("published Mantle structural verification omitted bundle identity"))?;
+    evidence_refs.extend(members.iter().map(|member| format!("blake3:{}", member.digest)));
+    Ok(VerifiedBundle {
+        component_bytes: measured.component_bytes,
+        wit_bytes: measured.wit_bytes,
+        bundle_ref,
+        profile_ref,
+        mantle_evidence_refs: super::super::super::model::sorted_unique(&evidence_refs),
+        structural_report,
+        verification_report,
+        member_observations: measured.observations,
+    })
 }
 
 fn require_structural(report: &mantle_wasm_consumer_verifier::ConsumerVerificationReport) -> Result<()> {

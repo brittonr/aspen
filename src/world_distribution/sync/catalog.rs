@@ -1,81 +1,43 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-
-use molten_core::dag_sync::DagSchemaRef;
-use molten_core::world_commit::RootKind;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS;
-use molten_core::world_distribution::WorldCommitObject;
-use molten_core::world_distribution::WorldDagProjection;
-use molten_core::world_distribution::WorldDagProjectionInput;
-use molten_core::world_distribution::WorldRootObject;
-use molten_core::world_distribution::project_world_dag;
-
-use crate::failures::Failure;
-use crate::failures::Result;
 use crate::world_commit::WorldCommitPublicationPort;
 use crate::world_commit::WorldImmutableObjectPort;
-use crate::world_commit::parse_canonical_world_commit_with_ref;
 
 pub fn load_world_dag_projection<S>(
     store: &S,
-    requested: &WorldCommitRef,
-    bounds: &WorldCommitBounds,
-) -> Result<WorldDagProjection>
+    requested: &molten_core::world_commit::WorldCommitRef,
+    bounds: &molten_core::world_commit::WorldCommitBounds,
+) -> crate::failures::Result<molten_core::world_distribution::WorldDagProjection>
 where
     S: WorldCommitPublicationPort + WorldImmutableObjectPort,
 {
-    if bounds.max_closure_objects == 0 || bounds.max_closure_objects > MAX_WORLD_DISTRIBUTION_OBJECTS {
-        return Err(Failure::invalid_harness("world distribution store bounds exceed the supported object cohort"));
+    if bounds.max_closure_objects == 0
+        || bounds.max_closure_objects > molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS
+    {
+        return Err(crate::failures::Failure::invalid_harness(
+            "world distribution store bounds exceed the supported object cohort",
+        ));
     }
-    let mut pending = VecDeque::from([requested.clone()]);
-    let mut seen_commits = BTreeSet::new();
+    let mut pending = std::collections::VecDeque::from([requested.clone()]);
+    let mut seen_commits = std::collections::BTreeSet::new();
     let mut commits = Vec::new();
-    let mut roots = BTreeMap::new();
+    let mut roots = std::collections::BTreeMap::new();
     while let Some(commit_ref) = pending.pop_front() {
         if !seen_commits.insert(commit_ref.clone()) {
             continue;
         }
         if seen_commits.len().saturating_add(roots.len()) > bounds.max_closure_objects {
-            return Err(Failure::invalid_harness("world distribution closure exceeds its object bound"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "world distribution closure exceeds its object bound",
+            ));
         }
-        let bytes = store
-            .read_commit(&commit_ref)
-            .map_err(|error| Failure::invalid_harness(format!("world distribution commit read failed: {error}")))?;
-        let canonical = parse_canonical_world_commit_with_ref(&bytes, &commit_ref, bounds)?;
-        let schema_root = canonical
-            .core
-            .roots
-            .iter()
-            .find(|root| root.kind() == RootKind::Schema)
-            .ok_or_else(|| Failure::invalid_harness("world commit has no schema root"))?;
-        let schema_ref = DagSchemaRef::new(schema_root.as_str().to_string())
-            .map_err(|error| Failure::invalid_harness(format!("world root schema ref is invalid: {error:?}")))?;
-        for root in &canonical.core.roots {
-            let root_bytes = store
-                .read_root(root)
-                .map_err(|error| Failure::invalid_harness(format!("world distribution root read failed: {error}")))?;
-            let encoded_bytes =
-                u64::try_from(root_bytes.len()).map_err(|_| Failure::invalid_harness("world root size exceeds u64"))?;
-            let descriptor = WorldRootObject {
-                root: root.clone(),
-                schema_ref: schema_ref.clone(),
-                encoded_bytes,
-            };
-            if let Some(existing) = roots.insert(root.clone(), descriptor.clone())
-                && existing != descriptor
-            {
-                return Err(Failure::invalid_harness(
-                    "one world root was observed under incompatible schema descriptors",
-                ));
-            }
-        }
+        let bytes = store.read_commit(&commit_ref).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("world distribution commit read failed: {error}"))
+        })?;
+        let canonical = crate::world_commit::parse_canonical_world_commit_with_ref(&bytes, &commit_ref, bounds)?;
+        collect_commit_roots(store, &canonical.core.roots, &mut roots)?;
         pending.extend(canonical.core.parents.iter().cloned());
         crate::bounded::push(
             &mut commits,
-            WorldCommitObject {
+            molten_core::world_distribution::WorldCommitObject {
                 commit_ref,
                 core: canonical.core,
                 canonical_bytes: bytes,
@@ -84,12 +46,50 @@ where
             "world distribution closure commits",
         )?;
     }
-    let input = WorldDagProjectionInput {
+    let input = molten_core::world_distribution::WorldDagProjectionInput {
         requested: requested.clone(),
         commits,
         roots: roots.into_values().collect(),
         bounds: bounds.clone(),
     };
-    project_world_dag(&input)
-        .map_err(|issues| Failure::invalid_harness(format!("world distribution projection denied: {issues:?}")))
+    molten_core::world_distribution::project_world_dag(&input).map_err(|issues| {
+        crate::failures::Failure::invalid_harness(format!("world distribution projection denied: {issues:?}"))
+    })
+}
+
+fn collect_commit_roots<S: WorldImmutableObjectPort>(
+    store: &S,
+    commit_roots: &[molten_core::world_commit::WorldRootRef],
+    roots: &mut std::collections::BTreeMap<
+        molten_core::world_commit::WorldRootRef,
+        molten_core::world_distribution::WorldRootObject,
+    >,
+) -> crate::failures::Result<()> {
+    let schema_root = commit_roots
+        .iter()
+        .find(|root| root.kind() == molten_core::world_commit::RootKind::Schema)
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("world commit has no schema root"))?;
+    let schema_ref = molten_core::dag_sync::DagSchemaRef::new(schema_root.as_str().to_string()).map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("world root schema ref is invalid: {error:?}"))
+    })?;
+    for root in commit_roots {
+        let root_bytes = store.read_root(root).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("world distribution root read failed: {error}"))
+        })?;
+        let encoded_bytes = u64::try_from(root_bytes.len())
+            .map_err(|_| crate::failures::Failure::invalid_harness("world root size exceeds u64"))?;
+        let descriptor = molten_core::world_distribution::WorldRootObject {
+            root: root.clone(),
+            schema_ref: schema_ref.clone(),
+            encoded_bytes,
+        };
+        if let Some(existing) = roots.insert(root.clone(), descriptor.clone())
+            && existing != descriptor
+        {
+            return Err(crate::failures::Failure::invalid_harness(
+                "one world root was observed under incompatible schema descriptors",
+            ));
+        }
+    }
+    Ok(())
 }

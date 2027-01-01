@@ -1,15 +1,5 @@
 //! Test-only signed pair: a runtime output and its build attestation as real retained bytes, with
 //! a recorded store standing in for signatures, closures and NAR identities.
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the test fixture spells recorded store maps and output paths at every fact it records"
-)]
-
-use std::collections::BTreeMap;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_core::startup_binding::closure;
 
 pub(super) const RUNTIME: &str = "/nix/store/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-molten-node-source-binding-v2";
 pub(super) const ATTESTATION: &str =
@@ -21,27 +11,27 @@ pub(super) const LOADED: &str = "/nix/store/llllllllllllllllllllllllllllllll-lib
 
 /// Recorded store facts: output directories, signed closures, NAR identities, rebuild outcome.
 pub(super) struct RecordedStore {
-    pub(super) outputs: BTreeMap<PathBuf, PathBuf>,
-    pub(super) closures: BTreeMap<PathBuf, Vec<String>>,
-    pub(super) nar: BTreeMap<String, String>,
+    pub(super) outputs: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
+    pub(super) closures: std::collections::BTreeMap<std::path::PathBuf, Vec<String>>,
+    pub(super) nar: std::collections::BTreeMap<String, String>,
     pub(super) rebuild_matches: bool,
 }
 
 impl super::store::Store for RecordedStore {
-    fn open(&self, output: &Path) -> crate::failures::Result<cap_std::fs::Dir> {
+    fn open(&self, output: &std::path::Path) -> crate::failures::Result<cap_std::fs::Dir> {
         let directory = self.outputs.get(output).ok_or_else(|| super::invalid("output is not in the store"))?;
         cap_std::fs::Dir::open_ambient_dir(directory, cap_std::ambient_authority())
             .map_err(crate::failures::Failure::from)
     }
 
-    fn authenticate(&self, output: &Path) -> crate::failures::Result<Vec<String>> {
+    fn authenticate(&self, output: &std::path::Path) -> crate::failures::Result<Vec<String>> {
         self.closures
             .get(output)
             .cloned()
             .ok_or_else(|| super::invalid("output has no signature by the selected key"))
     }
 
-    fn nar_refs(&self, paths: &[PathBuf]) -> crate::failures::Result<Vec<String>> {
+    fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::failures::Result<Vec<String>> {
         Ok(paths.iter().filter_map(|path| self.nar.get(path.to_string_lossy().as_ref()).cloned()).collect())
     }
 
@@ -54,7 +44,7 @@ impl super::store::Store for RecordedStore {
 }
 
 pub(super) struct Pair {
-    pub(super) root: PathBuf,
+    pub(super) root: std::path::PathBuf,
     pub(super) store: RecordedStore,
     _workspace: crate::test_support::ProcessWorkspace,
 }
@@ -63,7 +53,7 @@ fn reference(bytes: &[u8]) -> String {
     crate::codec::content_ref_from_bytes(bytes)
 }
 
-fn write(directory: &Path, name: &str, bytes: &[u8]) -> String {
+fn write(directory: &std::path::Path, name: &str, bytes: &[u8]) -> String {
     std::fs::write(directory.join(name), bytes).expect("retained fixture file");
     reference(bytes)
 }
@@ -73,7 +63,11 @@ fn nar(path: &str) -> String {
 }
 
 /// Writes one measured closure (graphs plus the union with NAR identities) for `profile`.
-pub(super) fn write_closure(directory: &Path, profile: &closure::Profile, graphs: &[(&str, Vec<&str>)]) -> String {
+pub(super) fn write_closure(
+    directory: &std::path::Path,
+    profile: &molten_core::startup_binding::closure::Profile,
+    graphs: &[(&str, Vec<&str>)],
+) -> String {
     let mut records = Vec::with_capacity(graphs.len());
     let mut union = std::collections::BTreeSet::new();
     for (role, paths) in graphs {
@@ -93,7 +87,7 @@ pub(super) fn write_closure(directory: &Path, profile: &closure::Profile, graphs
 }
 
 fn build_graphs() -> Vec<(&'static str, Vec<&'static str>)> {
-    closure::ROLES
+    molten_core::startup_binding::closure::ROLES
         .iter()
         .map(|role| match *role {
             "candidate-build" => (*role, vec![GLIBC, DERIVATION]),
@@ -103,7 +97,7 @@ fn build_graphs() -> Vec<(&'static str, Vec<&'static str>)> {
         .collect()
 }
 
-fn directory(workspace: &Path, name: &str) -> PathBuf {
+fn directory(workspace: &std::path::Path, name: &str) -> std::path::PathBuf {
     let path = workspace.join(name);
     std::fs::create_dir_all(path.join("bin")).expect("fixture output directory");
     std::fs::write(path.join("bin/molten"), b"\x7fELF fixture candidate").expect("fixture executable");
@@ -119,8 +113,11 @@ pub(super) fn pair(label: &str) -> Pair {
         directory(&workspace, "candidate"),
     );
     let executable_ref = reference(b"\x7fELF fixture candidate");
-    let dependencies_ref = write_closure(&runtime, &closure::RUNTIME, &[("candidate-runtime", vec![CANDIDATE, GLIBC])]);
-    let provenance_ref = write_closure(&attestation, &closure::BUILD, &build_graphs());
+    let dependencies_ref =
+        write_closure(&runtime, &molten_core::startup_binding::closure::RUNTIME, &[("candidate-runtime", vec![
+            CANDIDATE, GLIBC,
+        ])]);
+    let provenance_ref = write_closure(&attestation, &molten_core::startup_binding::closure::BUILD, &build_graphs());
     let derivation_ref = write(&attestation, "candidate.drv", b"Derive(fixture)");
     let (policy_ref, profile_ref) = (write(&runtime, "policy", b"policy"), write(&runtime, "profile", b"profile"));
     let attested = serde_json::json!({
@@ -141,14 +138,14 @@ pub(super) fn pair(label: &str) -> Pair {
     let store = RecordedStore {
         outputs: [(RUNTIME, runtime), (ATTESTATION, attestation), (CANDIDATE, candidate)]
             .into_iter()
-            .map(|(path, directory)| (PathBuf::from(path), directory))
+            .map(|(path, directory)| (std::path::PathBuf::from(path), directory))
             .collect(),
         closures: [
             (RUNTIME, vec![RUNTIME, CANDIDATE, GLIBC]),
             (ATTESTATION, vec![ATTESTATION, GLIBC, DERIVATION]),
         ]
         .into_iter()
-        .map(|(path, closure)| (PathBuf::from(path), closure.into_iter().map(String::from).collect()))
+        .map(|(path, closure)| (std::path::PathBuf::from(path), closure.into_iter().map(String::from).collect()))
         .collect(),
         nar,
         rebuild_matches: true,
@@ -161,16 +158,16 @@ pub(super) fn pair(label: &str) -> Pair {
 }
 
 impl Pair {
-    pub(super) fn runtime(&self) -> PathBuf {
+    pub(super) fn runtime(&self) -> std::path::PathBuf {
         self.root.join("runtime")
     }
 
-    pub(super) fn attestation(&self) -> PathBuf {
+    pub(super) fn attestation(&self) -> std::path::PathBuf {
         self.root.join("attestation")
     }
 
     /// Rewrites one JSON file of an output through `edit`.
-    pub(super) fn edit_json(&self, path: PathBuf, edit: impl FnOnce(&mut serde_json::Value)) {
+    pub(super) fn edit_json(&self, path: std::path::PathBuf, edit: impl FnOnce(&mut serde_json::Value)) {
         let mut value: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).expect("fixture JSON")).expect("fixture JSON value");
         edit(&mut value);

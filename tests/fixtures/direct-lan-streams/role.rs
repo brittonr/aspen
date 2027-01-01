@@ -1,6 +1,6 @@
 use crate::*;
 
-pub async fn run(config: config::RoleConfig) -> TestResult {
+pub async fn run(config: config::RoleConfig, clock: fn() -> std::time::Instant) -> TestResult {
     let is_client = config.role != "listener";
     if config.role == "raw" {
         let endpoint = read_endpoint(&config.root.join(if config.case == "restart" {
@@ -26,7 +26,7 @@ pub async fn run(config: config::RoleConfig) -> TestResult {
     }
     let application = spawn_application(local_listener, &config, is_client, revoked);
     let (cancel, cancellation) = tokio::sync::watch::channel(config.case == "cancel");
-    let evidence = proxy(&config, is_client, &mut service, cancellation).await?;
+    let evidence = proxy(&config, is_client, &mut service, cancellation, clock).await?;
     drop(cancel);
     assert_bounds(&config.case, &evidence);
     if matches!(config.case.as_str(), "positive" | "queue-saturation") {
@@ -92,6 +92,7 @@ async fn proxy(
     is_client: bool,
     service: &mut service::SocketService,
     cancellation: tokio::sync::watch::Receiver<bool>,
+    clock: fn() -> std::time::Instant,
 ) -> TestResult<molten::fabric_transport::direct::Evidence> {
     if is_client {
         let endpoint = read_endpoint(&config.root.join("handoff.preserves"))?;
@@ -101,7 +102,7 @@ async fn proxy(
                 peer: config::peer_for(config, true, config.client_generation)?,
                 bounds: config::bounds_for(&config.case),
                 request: config::request(config.client_generation)?,
-                clock: std::time::Instant::now,
+                clock,
             },
             service,
             cancellation,
@@ -121,7 +122,7 @@ async fn proxy(
             refill_ticks: 100,
             max_sources: 4,
         },
-        clock: std::time::Instant::now,
+        clock,
     })
     .await?;
     atomic_value(&config.root.join("handoff.preserves"), &listener.handoff().value)?;

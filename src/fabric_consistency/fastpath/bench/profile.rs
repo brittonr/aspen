@@ -2,7 +2,7 @@
 //! profiles, their four arms, and the threshold set they are measured against, whose status stays
 //! unaccepted (H3). `checks.consensus-fastpath-model-profile` pins the Nickel values mirrored here.
 
-type Shell = super::super::script::Shell;
+type Shell = super::super::codec::script::Shell;
 type LedgerArm = molten_fastpath_core::acceleration::ledger::BenchmarkArm;
 
 pub(super) const THRESHOLDS_REF: &str = "loopback-diagnostic-thresholds-v1";

@@ -38,7 +38,7 @@ fn canonical_input_round_trips_and_rejects_invalid_boundaries() {
     wrong.child_timeout_seconds = 0;
     assert!(wrong.validate().is_err());
     assert!(Input::native(0, SemanticControl::Healthy).is_err());
-    for length in 1..=CLIENT_PHASES.len() as u32 {
+    for length in 1..=u32::try_from(CLIENT_PHASES.len()).expect("phase count") {
         assert!(input.valid_prefix(length).expect("prefix").validate().is_ok());
     }
     assert!(input.valid_prefix(0).is_err());

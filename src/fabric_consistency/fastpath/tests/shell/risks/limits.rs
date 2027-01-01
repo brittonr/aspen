@@ -1,12 +1,8 @@
 //! The tracking bound fails closed to the original path. Below it every submission takes a durable
 //! fast acceptance and a fast attempt; past it a submission goes to the base engine alone, with no
 //! acceptance, fan-out, or attempt, is delivered exactly once when the base log commits it, and a
-//! later view change still recovers and resumes. A started service binds the 65,536-operation
-//! bound (`harness`); these tests bind a small one so the bound is reachable.
-
-use super::super::solo::A;
-use super::super::solo::B;
-use super::super::solo::C;
+//! later view change still recovers and resumes. super::super::solo::A started service binds the
+//! 65,536-operation bound (`harness`); these tests bind a small one so the bound is reachable.
 
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
@@ -44,10 +40,11 @@ fn committed(
     }]
 }
 
-/// A resumed group with the small bound and two fast-committed operations on the leader.
+/// super::super::solo::A resumed group with the small bound and two fast-committed operations on
+/// the leader.
 fn at_bound() -> (super::super::solo::Trio, [super::super::Operation; 2]) {
     let mut trio = super::super::solo::Trio::build(SMALL_BOUND, &[]);
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     let operations = [
         super::super::operation("session-a", 1),
         super::super::operation("session-a", 2),
@@ -64,7 +61,7 @@ fn at_bound() -> (super::super::solo::Trio, [super::super::Operation; 2]) {
 #[test]
 fn below_the_tracking_bound_every_submission_takes_the_fast_path() {
     let (trio, operations) = at_bound();
-    let leader = trio.node(A);
+    let leader = trio.node(super::super::solo::A);
     assert!(leader.fault().is_none(), "{:?}", leader.fault());
     assert_eq!(leader.counters().fast_commits, 2);
     assert_eq!(leader.counters().original_only, 0);
@@ -81,12 +78,12 @@ fn past_the_tracking_bound_a_submission_fails_closed_to_the_original_path() {
     let (mut trio, operations) = at_bound();
     let over = super::super::operation("session-a", 3);
     trio.submit(&over, "k3");
-    let leader = trio.node(A);
+    let leader = trio.node(super::super::solo::A);
     assert_eq!(leader.fault(), Some(&crate::fabric_consistency::fastpath::shell::NodeFault::TrackingBound));
     assert_eq!(leader.counters().original_only, 1);
-    assert_eq!(proposals_of(&trio, A, &over), 1, "the base engine still receives it, once");
+    assert_eq!(proposals_of(&trio, super::super::solo::A, &over), 1, "the base engine still receives it, once");
     assert_eq!(accept_frames(&trio, &over), 0, "no fast fan-out past the bound");
-    for id in [A, B, C] {
+    for id in [super::super::solo::A, super::super::solo::B, super::super::solo::C] {
         assert_eq!(trio.node(id).accepted(), operations.to_vec(), "no durable fast acceptance on {id}");
     }
     assert!(trio.deliveries_of(&over).is_empty(), "nothing is delivered before the base log commits it");
@@ -94,7 +91,7 @@ fn past_the_tracking_bound_a_submission_fails_closed_to_the_original_path() {
     trio.append_proposals();
     trio.commit_all();
     assert_eq!(trio.deliveries_of(&over), committed(&over), "the original path delivers it exactly once");
-    assert_eq!(trio.node(A).counters().fast_commits, 2, "no fast commit past the bound");
+    assert_eq!(trio.node(super::super::solo::A).counters().fast_commits, 2, "no fast commit past the bound");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
@@ -106,8 +103,8 @@ fn a_view_change_after_the_bound_still_recovers_and_serves_the_original_path() {
     trio.append_proposals();
     trio.commit_all();
 
-    trio.elect_and_resume(B);
-    assert!(trio.node(B).gate().admits_new_view_work(), "recovery resumes the next view");
+    trio.elect_and_resume(super::super::solo::B);
+    assert!(trio.node(super::super::solo::B).gate().admits_new_view_work(), "recovery resumes the next view");
     let request_ref = request_ref(&over);
     assert_eq!(trio.log.iter().filter(|entry| entry.request_ref == request_ref).count(), 1);
     let later = super::super::operation("session-b", 1);
@@ -115,5 +112,5 @@ fn a_view_change_after_the_bound_still_recovers_and_serves_the_original_path() {
     trio.append_proposals();
     trio.commit_all();
     assert_eq!(trio.deliveries_of(&later), committed(&later), "the bounded leader still serves clients");
-    assert_eq!(trio.node(B).counters().fast_commits, 0);
+    assert_eq!(trio.node(super::super::solo::B).counters().fast_commits, 0);
 }

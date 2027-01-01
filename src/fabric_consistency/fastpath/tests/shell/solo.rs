@@ -212,9 +212,14 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
             .effects
             .iter()
             .skip(self.proposed)
-            .filter_map(|(id, effect)| match effect {
-                Effect::Propose(proposal) if *id == self.leader => Some(proposal.clone()),
-                _ => None,
+            .filter_map(|(id, effect)| {
+                if let Effect::Propose(proposal) = effect
+                    && *id == self.leader
+                {
+                    Some(proposal.clone())
+                } else {
+                    None
+                }
             })
             .collect();
         self.proposed = self.effects.len();
@@ -251,9 +256,14 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
     pub(super) fn deliveries_of(&self, operation: &super::Operation) -> Vec<Delivery> {
         self.effects
             .iter()
-            .filter_map(|(_, effect)| match effect {
-                Effect::Deliver(delivery) if delivery.operation == *operation => Some(delivery.clone()),
-                _ => None,
+            .filter_map(|(_, effect)| {
+                if let Effect::Deliver(delivery) = effect
+                    && delivery.operation == *operation
+                {
+                    Some(delivery.clone())
+                } else {
+                    None
+                }
             })
             .collect()
     }

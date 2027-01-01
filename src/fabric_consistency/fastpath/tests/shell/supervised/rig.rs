@@ -2,10 +2,6 @@
 //! three- and five-replica service profiles bound to the live Raft group they run beside, and
 //! service admission against that group.
 
-use super::super::cluster::Cluster;
-use super::super::cluster::Recording;
-use super::super::cluster::Storage;
-
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Binding = molten_fastpath_core::acceleration::compose::berth::ReplicaBinding;
@@ -15,10 +11,13 @@ type State = crate::fabric_consistency::raft::ReplicaState;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
-pub(in super::super) type Ports =
-    crate::fabric_consistency::fastpath::shell::FastPathPorts<Recording, super::super::FixedRoute, super::super::Fifo>;
+pub(in super::super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathPorts<
+    super::super::cluster::ports::Recording,
+    super::super::FixedRoute,
+    super::super::Fifo,
+>;
 pub(in super::super) type Supervisor<F> = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
-    Recording,
+    super::super::cluster::ports::Recording,
     super::super::FixedRoute,
     super::super::Fifo,
     F,
@@ -187,8 +186,8 @@ pub(in super::super) fn submission(state: &State, session: &str, sequence: u64, 
 pub(in super::super) fn supervise<'a>(
     decision: &Decision,
     descriptor: &'a Descriptor,
-    cluster: &Cluster,
-    bound: (&'a Storage, &'a Recording),
+    cluster: &super::super::cluster::Cluster,
+    bound: (&'a super::super::cluster::Storage, &'a super::super::cluster::ports::Recording),
 ) -> Supervisor<impl FnMut() -> crate::failures::Result<Ports> + 'a> {
     let factory = move || {
         Ok(super::super::cluster::ports(
@@ -205,7 +204,7 @@ pub(in super::super) fn supervise<'a>(
 /// Submit `operation` through the supervisor and tick it beside the cluster until it resolves.
 pub(in super::super) async fn submit<F>(
     supervisor: &mut Supervisor<F>,
-    cluster: &mut Cluster,
+    cluster: &mut super::super::cluster::Cluster,
     operation: Operation,
 ) -> Outcome
 where

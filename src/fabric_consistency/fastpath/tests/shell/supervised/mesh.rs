@@ -138,7 +138,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
                 },
                 router: router(&id),
                 buffer: super::super::Fifo::default(),
-                clock: super::super::rig::scripted_clock,
+                clock: super::rig::scripted_clock,
                 sample_interval: super::super::cluster::SAMPLE_INTERVAL,
             };
             let replica = mesh.replicas.get(&id).expect("replica");
@@ -203,7 +203,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
             if pending.is_finished() {
                 break;
             }
-            super::super::rig::advance(per_round);
+            super::rig::advance(per_round);
             self.round().await;
         }
         assert!(pending.is_finished(), "the submission must resolve");

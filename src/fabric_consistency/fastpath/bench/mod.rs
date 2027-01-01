@@ -24,8 +24,7 @@ use super::*;
 mod probe;
 mod profile;
 mod record;
-mod route;
+pub(super) mod route;
 mod run;
 mod tests;
 
-pub(super) use route::ArmRoute;

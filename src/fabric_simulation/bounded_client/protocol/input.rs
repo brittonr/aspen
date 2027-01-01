@@ -205,7 +205,9 @@ pub fn reduce_valid_prefix(
     if property != APPLY_ONCE_PROPERTY || !reproduces(input, property)? {
         return Err(crate::failures::Failure::invalid_harness("original client failure/property did not reproduce"));
     }
-    for length in 1..=input.steps.len() as u32 {
+    let max_length = u32::try_from(input.steps.len())
+        .map_err(|_| crate::failures::Failure::invalid_harness("client prefix length overflow"))?;
+    for length in 1..=max_length {
         let prefix = input.valid_prefix(length)?;
         if reproduces(&prefix, property)? {
             return Ok(ReducedInput {

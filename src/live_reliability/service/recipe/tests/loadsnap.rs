@@ -30,11 +30,14 @@ fn sent_to(
     transition
         .effects
         .iter()
-        .find_map(|effect| match effect {
-            crate::fabric_consistency::raft::ReplicaEffect::Send { envelope } if envelope.to == recipient => {
+        .find_map(|effect| {
+            if let crate::fabric_consistency::raft::ReplicaEffect::Send { envelope } = effect
+                && envelope.to == recipient
+            {
                 Some(envelope.clone())
+            } else {
+                None
             }
-            _ => None,
         })
         .expect("real transition sends to peer")
 }

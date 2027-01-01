@@ -44,11 +44,11 @@ fn durations_at_or_past_the_horizon_cap_at_the_last_tick() {
 // r[verify molten.consensus.long_running_service_bounds]
 #[test]
 fn a_clock_past_the_horizon_reads_the_last_tick() {
-    let clock = Clock::new(super::super::rig::scripted_clock);
+    let clock = Clock::new(super::super::supervised::rig::scripted_clock);
     assert_eq!(clock.tick(), 0);
-    super::super::rig::advance(std::time::Duration::from_secs(HORIZON_SECS) - MICRO);
+    super::super::supervised::rig::advance(std::time::Duration::from_secs(HORIZON_SECS) - MICRO);
     assert_eq!(clock.tick(), MAX_TICKS - 1, "the last tick before the horizon still counts");
-    super::super::rig::advance(std::time::Duration::from_secs(1));
+    super::super::supervised::rig::advance(std::time::Duration::from_secs(1));
     assert_eq!(clock.tick(), MAX_TICKS, "past the horizon the time port stays at its last tick");
 }
 
@@ -89,7 +89,7 @@ fn resource_use_at_or_past_its_bound_caps_at_full() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn a_resource_sample_past_its_bound_reports_full_use() {
-    let clock = Clock::new(super::super::rig::scripted_clock);
+    let clock = Clock::new(super::super::supervised::rig::scripted_clock);
     let mut telemetry = Telemetry::new(clock, std::time::Duration::from_millis(1)).expect("telemetry");
     assert_eq!(telemetry.sample(true, BOUND + 1, BOUND), vec![
         Observation::FastHealth { healthy: true },

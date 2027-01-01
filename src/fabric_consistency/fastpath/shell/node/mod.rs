@@ -12,13 +12,10 @@
 mod accept;
 mod commit;
 mod leader;
-
-use self::leader::lead;
-use self::leader::recover;
 mod seams;
 mod signals;
 
-pub use lead::QueuedProposal;
+pub use leader::lead::QueuedProposal;
 pub use seams::*;
 pub use signals::*;
 
@@ -101,7 +98,7 @@ pub struct FastPathNode<D, B, R> {
     tracked: usize,
     observed_index: u64,
     gate: Gate,
-    lead: Option<lead::Leadership>,
+    lead: Option<leader::lead::Leadership>,
     reachable: std::collections::BTreeSet<String>,
     tally: Tally,
     peak_inflight: u32,
@@ -199,7 +196,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
     }
 
     pub fn is_order_broken(&self) -> bool {
-        self.lead.as_ref().is_some_and(lead::Leadership::is_order_broken)
+        self.lead.as_ref().is_some_and(leader::lead::Leadership::is_order_broken)
     }
 
     pub(crate) fn inflight_attempts(&self) -> usize {

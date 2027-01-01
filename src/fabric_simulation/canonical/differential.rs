@@ -132,9 +132,10 @@ pub fn differential_evidence(input: DifferentialEvidenceInput<'_>) -> crate::fai
     ] {
         crate::codec::validate_content_ref(reference)?;
     }
-    let incomplete_count = match &execution.decision {
-        LiveDifferentialDecision::Incomplete { incomplete, .. } => incomplete.len(),
-        _ => 0,
+    let incomplete_count = if let LiveDifferentialDecision::Incomplete { incomplete, .. } = &execution.decision {
+        incomplete.len()
+    } else {
+        0
     };
     let value = crate::codec::record("fabric-simulation-differential-evidence-v1", vec![
         crate::codec::string(FABRIC_SIMULATION_DIFFERENTIAL_EVIDENCE_SCHEMA),

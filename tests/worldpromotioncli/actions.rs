@@ -1,6 +1,3 @@
-use std::path::Path;
-use std::path::PathBuf;
-
 use super::*;
 
 struct InterruptedPromotion {
@@ -29,7 +26,7 @@ impl InterruptedPromotion {
         })
     }
 
-    fn retry(&self, authority: Option<&Path>, is_acknowledged: bool) -> TestResult<std::process::Output> {
+    fn retry(&self, authority: Option<&std::path::Path>, is_acknowledged: bool) -> TestResult<std::process::Output> {
         let mut arguments: Vec<&str> = vec![
             "retry-plan",
             "--state-root",
@@ -57,7 +54,7 @@ impl InterruptedPromotion {
         command::run_output(&arguments)
     }
 
-    fn abandon(&self, authority: Option<&Path>, is_acknowledged: bool) -> TestResult<std::process::Output> {
+    fn abandon(&self, authority: Option<&std::path::Path>, is_acknowledged: bool) -> TestResult<std::process::Output> {
         let mut arguments: Vec<&str> = vec![
             "abandon",
             "--state-root",
@@ -83,7 +80,7 @@ impl InterruptedPromotion {
 
     /// A grant for `action` on this reservation and attempt whose file name and single-use nonce
     /// derive from `label`.
-    fn grant(&self, label: &str, action: &str, generation: u64, admitted: bool) -> TestResult<PathBuf> {
+    fn grant(&self, label: &str, action: &str, generation: u64, admitted: bool) -> TestResult<std::path::PathBuf> {
         self.promoted.operator_grant(&format!("{label}.json"), &signed::OperatorGrant {
             action,
             reservation_ref: self.reservation_ref.as_str(),
@@ -96,11 +93,11 @@ impl InterruptedPromotion {
 }
 
 struct OperatorGrants {
-    current: PathBuf,
-    stale: PathBuf,
-    revoked: PathBuf,
-    expired: PathBuf,
-    other_action: PathBuf,
+    current: std::path::PathBuf,
+    stale: std::path::PathBuf,
+    revoked: std::path::PathBuf,
+    expired: std::path::PathBuf,
+    other_action: std::path::PathBuf,
 }
 
 impl OperatorGrants {

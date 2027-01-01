@@ -62,6 +62,7 @@ impl<'a, T: NativeServiceIngressPort> Client<'a, T> {
     }
 }
 
+/// Lock ordering: acquire `journal` before `instance` when both are needed; never reverse.
 pub struct Supervisor<P, J>
 where
     P: crate::fabric_execution::ExecutionFabricPort,

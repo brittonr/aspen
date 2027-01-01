@@ -279,9 +279,14 @@ pub(in super::super) fn sent_envelope_to(transition: &ReplicaTransition, recipie
     transition
         .effects
         .iter()
-        .find_map(|effect| match effect {
-            ReplicaEffect::Send { envelope } if envelope.to == recipient => Some(envelope.clone()),
-            _ => None,
+        .find_map(|effect| {
+            if let ReplicaEffect::Send { envelope } = effect
+                && envelope.to == recipient
+            {
+                Some(envelope.clone())
+            } else {
+                None
+            }
         })
         .expect("sent Raft envelope")
 }

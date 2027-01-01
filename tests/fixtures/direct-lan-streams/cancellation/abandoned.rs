@@ -16,7 +16,7 @@ async fn abandon_at_protected_effect(clock: fn() -> std::time::Instant) -> crate
         mut client_service,
         mut listener_peer,
         client_peer,
-    } = super::pair(super::service::OpenAction::HoldAfterEffect).await?;
+    } = super::pair(super::service::OpenAction::HoldAfterEffect, clock).await?;
     let (_listener_owner, listener_cancel) = tokio::sync::watch::channel(false);
     let (_client_owner, client_cancel) = tokio::sync::watch::channel(false);
     let started = clock();
@@ -65,7 +65,7 @@ async fn dropped_outer_open_quarantines_capacity_and_rejects_stale_generation() 
         dropped_after,
         client,
     } = abandon_at_protected_effect(std::time::Instant::now).await?;
-    let next_outbound = super::outbound(&listener)?;
+    let next_outbound = super::outbound(&listener, std::time::Instant::now)?;
     let (socket, _peer) = tokio::net::UnixStream::pair()?;
     let mut next_service = super::service::Service::new(socket, true, super::service::OpenAction::Ready)?;
     let (_listener_owner, listener_cancel) = tokio::sync::watch::channel(false);

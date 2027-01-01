@@ -22,8 +22,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&(ehdr_size as u16).to_le_bytes());
-    elf[54..56].copy_from_slice(&(phent_size as u16).to_le_bytes());
+    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size).expect("ehdr_size").to_le_bytes());
+    elf[54..56].copy_from_slice(&u16::try_from(phent_size).expect("phent_size").to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
     let ph = &mut elf[ehdr_size..ehdr_size + phent_size];

@@ -166,30 +166,51 @@ impl ScopedHintVault {
         let signature = signer_key.sign(signing_digest.as_bytes()).to_bytes().to_vec();
 
         let plaintext = serialize_hint_plaintext(member_id, new_addr, relay_url);
+        let sealed = self.encrypt_hint_envelope(
+            scope_id,
+            active.key_id,
+            active.membership_epoch,
+            secret,
+            nonce,
+            &plaintext,
+            signature,
+        )?;
+        self.published_hints.push(sealed.clone());
+        Ok(sealed)
+    }
+
+    fn encrypt_hint_envelope(
+        &self,
+        scope_id: molten_core::fabric_transport::mesh_relay::RecipientScopeId,
+        scope_key_id: molten_core::fabric_transport::mesh_relay::ScopeKeyId,
+        membership_epoch: molten_core::fabric_transport::mesh_relay::MembershipEpoch,
+        secret: [u8; 32],
+        nonce: [u8; molten_core::fabric_transport::mesh_relay::HINT_NONCE_BYTES],
+        plaintext: &[u8],
+        signature: Vec<u8>,
+    ) -> Result<ScopedRebindHint, FederatedShellError> {
         let mut envelope = molten_core::fabric_transport::mesh_relay::EncryptedHintEnvelope {
             profile_id: molten_core::fabric_transport::mesh_relay::MESH_RELAY_PROFILE_ID.to_owned(),
             cluster_id: self.registry.cluster_id.clone(),
             allowed_recipient_scope: scope_id,
-            scope_key_id: active.key_id,
-            membership_epoch: active.membership_epoch,
+            scope_key_id,
+            membership_epoch,
             nonce,
             ciphertext_blake3: molten_core::fabric_transport::AckDigest::from_bytes([0u8; 32]),
             ciphertext_len_bytes: 0,
             aad_digest: molten_core::fabric_transport::AckDigest::from_bytes([0u8; 32]),
         };
         let aad_digest = molten_core::fabric_transport::mesh_relay::envelope_aad_digest(&envelope);
-        let ciphertext = xor_keystream(&secret, &nonce, aad_digest.as_bytes(), &plaintext);
+        let ciphertext = xor_keystream(&secret, &nonce, aad_digest.as_bytes(), plaintext);
         envelope.aad_digest = aad_digest;
         envelope.ciphertext_blake3 = molten_core::fabric_transport::AckDigest::from_payload(&ciphertext);
         envelope.ciphertext_len_bytes = u32::try_from(ciphertext.len())
             .map_err(|_| FederatedShellError::HintScopeDenied("hint ciphertext overflow".into()))?;
-        let sealed = ScopedRebindHint {
+        Ok(ScopedRebindHint {
             envelope,
             ciphertext,
             signature,
-        };
-        self.published_hints.push(sealed.clone());
-        Ok(sealed)
+        })
     }
 
     /// Attempts to decrypt a sealed rebind hint as `reader_member_id`, enforcing C1's

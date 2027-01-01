@@ -216,7 +216,19 @@ impl<'a> Renderer<'a> {
                 self.schedule_items(&list.args, depth.saturating_add(1), RenderTask::Datum);
                 Ok(())
             }
-            _ => Err("quoted data must be symbols, literals, or proper lists".to_string()),
+            Expr::List(_)
+            | Expr::If(_)
+            | Expr::LambdaFunction(_)
+            | Expr::Begin(_)
+            | Expr::Quote(_)
+            | Expr::Define(_)
+            | Expr::Let(_)
+            | Expr::Return(_)
+            | Expr::Macro(_)
+            | Expr::SyntaxRules(_)
+            | Expr::Set(_)
+            | Expr::Require(_)
+            | Expr::Vector(_) => Err("quoted data must be symbols, literals, or proper lists".to_string()),
         }
     }
 }

@@ -109,48 +109,8 @@ impl PersistentBlobStore {
             }
         }
         let blob_path = crate::blocks::tree::layout::iroh_blob_path(&blob_ref)?;
-        let max_u64 = self.max_blob_bytes;
-
-        match self.root.root().entry_kind_optional(&blob_path)? {
-            None => {}
-            Some(crate::local_store::MemberKind::File) => {
-                // Pre-check existing file size BEFORE reading any bytes so an oversized file on
-                // disk is rejected fail-closed without allocating it into RAM.
-                let on_disk_len = self.root.root().regular_file_len(&blob_path)?.ok_or_else(|| {
-                    crate::failures::Failure::invalid_harness(format!(
-                        "existing persistent blob {blob_ref} is not a regular file"
-                    ))
-                })?;
-                if on_disk_len > max_u64 {
-                    return Err(crate::failures::Failure::invalid_harness(format!(
-                        "existing persistent blob {blob_ref} length {on_disk_len} exceeds bound {max_u64}"
-                    )));
-                }
-                if on_disk_len >= byte_len {
-                    // Existing file is full-size (or larger than payload, so cannot be a torn
-                    // prefix): verify through a bounded FollowSymlinks::No reader without
-                    // unbounded read_to_end.
-                    let existing = self.read_regular_file_bounded(&blob_path, &blob_ref, None)?;
-                    if existing.len() as u64 != byte_len || blake3::hash(&existing) != actual_hash {
-                        return Err(crate::failures::Failure::invalid_harness(format!(
-                            "existing persistent blob {blob_ref} failed BLAKE3 integrity verification"
-                        )));
-                    }
-                    return Ok(BlobPutOutcome {
-                        blob_ref,
-                        iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
-                        byte_len,
-                        deduplicated: true,
-                    });
-                }
-                // Existing file is strictly shorter than `bytes` (which is <= max_blob_bytes):
-                // fall through to `publish_content_member` to repair a torn prefix or fail closed.
-            }
-            Some(kind) => {
-                return Err(crate::failures::Failure::invalid_harness(format!(
-                    "persistent blob target {blob_ref} must be a regular file, got {kind:?}"
-                )));
-            }
+        if let Some(outcome) = self.check_existing_blob(&blob_path, &blob_ref, actual_hash, byte_len)? {
+            return Ok(outcome);
         }
 
         let expected_for_verify = actual_hash;
@@ -177,6 +137,49 @@ impl PersistentBlobStore {
             byte_len,
             deduplicated: is_deduplicated,
         })
+    }
+
+    fn check_existing_blob(
+        &self,
+        blob_path: &crate::local_store::Locator,
+        blob_ref: &str,
+        actual_hash: blake3::Hash,
+        byte_len: u64,
+    ) -> crate::failures::Result<Option<BlobPutOutcome>> {
+        let max_u64 = self.max_blob_bytes;
+        match self.root.root().entry_kind_optional(blob_path)? {
+            None => Ok(None),
+            Some(crate::local_store::MemberKind::File) => {
+                let on_disk_len = self.root.root().regular_file_len(blob_path)?.ok_or_else(|| {
+                    crate::failures::Failure::invalid_harness(format!(
+                        "existing persistent blob {blob_ref} is not a regular file"
+                    ))
+                })?;
+                if on_disk_len > max_u64 {
+                    return Err(crate::failures::Failure::invalid_harness(format!(
+                        "existing persistent blob {blob_ref} length {on_disk_len} exceeds bound {max_u64}"
+                    )));
+                }
+                if on_disk_len >= byte_len {
+                    let existing = self.read_regular_file_bounded(blob_path, blob_ref, None)?;
+                    if existing.len() as u64 != byte_len || blake3::hash(&existing) != actual_hash {
+                        return Err(crate::failures::Failure::invalid_harness(format!(
+                            "existing persistent blob {blob_ref} failed BLAKE3 integrity verification"
+                        )));
+                    }
+                    return Ok(Some(BlobPutOutcome {
+                        blob_ref: blob_ref.to_owned(),
+                        iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
+                        byte_len,
+                        deduplicated: true,
+                    }));
+                }
+                Ok(None)
+            }
+            Some(kind) => Err(crate::failures::Failure::invalid_harness(format!(
+                "persistent blob target {blob_ref} must be a regular file, got {kind:?}"
+            ))),
+        }
     }
 
     /// Read and strictly BLAKE3-verify one persisted blob. Fails closed on path traversal,

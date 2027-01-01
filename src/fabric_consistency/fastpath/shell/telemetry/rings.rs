@@ -60,7 +60,7 @@ impl FastPathTelemetry {
         clock: super::super::FastPathClock,
         sample_interval: std::time::Duration,
     ) -> crate::failures::Result<Self> {
-        let sample_interval = super::super::clock::ticks(sample_interval);
+        let sample_interval = super::clock::ticks(sample_interval);
         if sample_interval == 0 {
             return Err(crate::failures::Failure::invalid_harness(
                 "fast-path telemetry sample interval must be at least one tick",

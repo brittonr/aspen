@@ -33,17 +33,18 @@ fn configuration() -> crate::config::RoleConfig {
 
 fn outbound(
     listener: &molten::fabric_transport::direct::Acceptor,
+    clock: fn() -> std::time::Instant,
 ) -> crate::TestResult<molten::fabric_transport::direct::Outbound> {
     Ok(molten::fabric_transport::direct::Outbound {
         input: crate::config::client_input(&configuration(), listener.handoff().clone())?,
         peer: crate::config::peer(true, 1)?,
         bounds: crate::config::bounds(),
         request: crate::config::request(1)?,
-        clock: std::time::Instant::now,
+        clock,
     })
 }
 
-async fn pair(action: service::OpenAction) -> crate::TestResult<Pair> {
+async fn pair(action: service::OpenAction, clock: fn() -> std::time::Instant) -> crate::TestResult<Pair> {
     let listener = molten::fabric_transport::direct::Acceptor::bind(molten::fabric_transport::direct::Config {
         listener: crate::config::listener_input(&configuration())?,
         peer: crate::config::peer(false, 1)?,
@@ -55,10 +56,10 @@ async fn pair(action: service::OpenAction) -> crate::TestResult<Pair> {
             refill_ticks: 100,
             max_sources: 1,
         },
-        clock: std::time::Instant::now,
+        clock,
     })
     .await?;
-    let outbound = outbound(&listener)?;
+    let outbound = outbound(&listener, clock)?;
     let (listener_socket, listener_peer) = tokio::net::UnixStream::pair()?;
     let (client_socket, client_peer) = tokio::net::UnixStream::pair()?;
     Ok(Pair {

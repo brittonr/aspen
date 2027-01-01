@@ -22,7 +22,7 @@ const FAST_HOLD_TURNS: usize = 600;
 pub(super) struct Parts {
     pub(super) node: super::child::Node,
     pub(super) ingress: ReplicaIngressPump,
-    pub(super) wire: super::wire::LiveWire,
+    pub(super) wire: super::support::wire::LiveWire,
     pub(super) storage: molten_node_host::node_state::DirectoryRoot,
     pub(super) shell: Option<super::child::Supervisor>,
 }
@@ -66,7 +66,7 @@ pub(super) struct Replica {
     pub(super) pending: Vec<Pending>,
     /// Submissions held back until this node leads a recovering term.
     pub(super) waiting: Vec<crate::fabric_consistency::fastpath::shell::FastPathOperation>,
-    pub(super) replies: Vec<super::state::Reply>,
+    pub(super) replies: Vec<super::codec::state::Reply>,
     pub(super) commands_done: u64,
     pub(super) published: Vec<u8>,
 }
@@ -184,9 +184,10 @@ impl Replica {
         if self.is_lapsed_pre_vote(&event) {
             self.handle(ReplicaEvent::LeaderContactLapsed).await?;
         }
-        let sender = match &event {
-            ReplicaEvent::Message { envelope } => Some(envelope.from.clone()),
-            _ => None,
+        let sender = if let ReplicaEvent::Message { envelope } = &event {
+            Some(envelope.from.clone())
+        } else {
+            None
         };
         match sender {
             Some(sender) if self.switches.is_canonical && self.is_collecting_responses() => {

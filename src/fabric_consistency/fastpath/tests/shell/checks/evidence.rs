@@ -3,9 +3,6 @@
 //! validation, and the verifier re-derives every ref from the run directory alone: it accepts the
 //! directory the shell wrote and rejects one whose records were tampered with.
 
-use super::super::solo::A;
-use super::super::solo::B;
-
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Payload = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 type Ledger = crate::fabric_consistency::fastpath::shell::FastPathLedger;
@@ -51,20 +48,20 @@ fn empty_ledger() -> Ledger {
     Ledger::new(scope(), super::super::resources(), non_claims)
 }
 
-/// The admission record, then leader `A`'s view-boundary evidence from a run with a recovery, two
-/// fast commits, and a view change.
+/// The admission record, then leader `super::super::solo::A`'s view-boundary evidence from a run
+/// with a recovery, two fast commits, and a view change.
 fn run_ledger() -> Ledger {
     let mut trio = super::super::solo::Trio::new();
-    trio.elect_and_resume(A);
+    trio.elect_and_resume(super::super::solo::A);
     for (sequence, key) in [(1, "k1"), (2, "k2")] {
         trio.submit(&super::super::operation("session-a", sequence), key);
     }
     trio.append_proposals();
     trio.commit_all();
-    trio.elect_and_resume(B);
+    trio.elect_and_resume(super::super::solo::B);
     let mut ledger = empty_ledger();
     ledger.append(admission()).expect("admission").expect("admission recorded");
-    for (_, effect) in trio.effects.into_iter().filter(|(id, _)| id == A) {
+    for (_, effect) in trio.effects.into_iter().filter(|(id, _)| id == super::super::solo::A) {
         if let Effect::Evidence(payload) = effect {
             ledger.append(*payload).expect("evidence").expect("evidence recorded");
         }
@@ -84,7 +81,7 @@ fn the_verifier_accepts_the_run_directory_the_shell_wrote() {
     let is_recovered = ledger.entries().iter().any(|entry| matches!(entry.record.payload, Payload::Recovery(_)));
     assert!(is_recovered, "the run recorded its recovery");
     assert!(ledger.entries().len() >= 4, "admission, recovery, view transition, fast-commit range");
-    let (_root, storage) = super::super::durable::storage();
+    let (_root, storage) = super::super::risks::durable::storage();
     crate::fabric_consistency::fastpath::shell::write_run(&storage, &ledger).expect("write run");
     let verification = crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify run");
     assert!(verification.is_valid(), "{:?}", verification.issues);
@@ -97,7 +94,7 @@ fn the_verifier_accepts_the_run_directory_the_shell_wrote() {
 #[test]
 fn the_verifier_rejects_tampered_and_swapped_records() {
     let ledger = run_ledger();
-    let (_root, storage) = super::super::durable::storage();
+    let (_root, storage) = super::super::risks::durable::storage();
     crate::fabric_consistency::fastpath::shell::write_run(&storage, &ledger).expect("write run");
     let mut tampered = ledger.entries()[1].bytes.clone();
     let last = tampered.len() - 1;
@@ -112,7 +109,7 @@ fn the_verifier_rejects_tampered_and_swapped_records() {
 // r[verify molten.consensus.fast_path_acceleration.evidence]
 #[test]
 fn a_run_directory_without_its_manifest_does_not_verify() {
-    let (_root, storage) = super::super::durable::storage();
+    let (_root, storage) = super::super::risks::durable::storage();
     assert!(crate::fabric_consistency::fastpath::shell::verify_run(&storage).is_err());
 }
 

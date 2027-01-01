@@ -4,20 +4,19 @@ pub(in super::super) type Files = std::collections::BTreeMap<std::path::PathBuf,
 
 /// Regular files under `directory`, depth first; the state root is a shallow, test-owned tree.
 fn regular_files(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
-    std::fs::read_dir(directory)
-        .expect("read state directory")
-        .flatten()
-        .flat_map(|entry| {
+    let mut pending = vec![directory.to_path_buf()];
+    let mut files = Vec::new();
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("read state directory").flatten() {
             let kind = entry.file_type().expect("state entry type");
             if kind.is_dir() {
-                regular_files(&entry.path())
+                pending.push(entry.path());
             } else if kind.is_file() {
-                vec![entry.path()]
-            } else {
-                Vec::new()
+                files.push(entry.path());
             }
-        })
-        .collect()
+        }
+    }
+    files
 }
 
 /// Every regular file under `root`, keyed by its state-relative path, with its bytes.

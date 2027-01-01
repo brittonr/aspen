@@ -2,10 +2,6 @@
 //! the record, so a restart cannot drop an acknowledged command below the recovery threshold. The
 //! restart test runs over the real Redb fast-acceptance table in a scoped storage namespace.
 
-use super::super::solo::A;
-use super::super::solo::B;
-use super::super::solo::C;
-
 type Redb = crate::fabric_consistency::fastpath::shell::RedbAcceptance;
 type RedbNode =
     crate::fabric_consistency::fastpath::shell::FastPathNode<Redb, super::super::Fifo, super::super::FixedRoute>;
@@ -23,12 +19,13 @@ pub(in super::super) fn storage() -> (cap_tempfile::TempDir, molten_node_host::n
     (temporary, storage)
 }
 
-/// Follower `B` over the Redb table in `storage`, restored from whatever the table holds.
+/// Follower `super::super::solo::B` over the Redb table in `storage`, restored from whatever the
+/// table holds.
 fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
     let durability = Redb::open(storage).expect("fast-acceptance table");
     let (view, records) = durability.restore().expect("restore");
     crate::fabric_consistency::fastpath::shell::FastPathNode::open(
-        super::super::node_config(B, &super::super::solo::group_ref(), &super::super::solo::VOTERS),
+        super::super::node_config(super::super::solo::B, &super::super::solo::group_ref(), &super::super::solo::VOTERS),
         (durability, super::super::Fifo::default(), super::super::FixedRoute::fast()),
         crate::fabric_consistency::fastpath::shell::NodeOrigin {
             view,
@@ -41,13 +38,14 @@ fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
     .expect("fast-path node")
 }
 
-/// Base term `term`, led by `A`, as follower `B` observes it.
+/// Base term `term`, led by `super::super::solo::A`, as follower `super::super::solo::B` observes
+/// it.
 fn led_by_a(term: u64) -> crate::fabric_consistency::fastpath::shell::BaseView {
     crate::fabric_consistency::fastpath::shell::BaseView {
-        node_id: B.to_owned(),
+        node_id: super::super::solo::B.to_owned(),
         term,
         is_leader: false,
-        leader_id: Some(A.to_owned()),
+        leader_id: Some(super::super::solo::A.to_owned()),
         fencing_epoch: super::super::solo::FENCING_EPOCH,
         config_epoch: super::super::solo::CONFIG_EPOCH,
         is_term_committed: false,
@@ -84,16 +82,21 @@ fn operations() -> Vec<super::super::Operation> {
     (1..=3).map(|sequence| super::super::operation("session-a", sequence)).collect()
 }
 
-/// `B` joins normal view one and accepts `operations` from leader `A`.
+/// `super::super::solo::B` joins normal view one and accepts `operations` from leader
+/// `super::super::solo::A`.
 fn accept_in_view_one(node: &mut RedbNode, operations: &[super::super::Operation]) -> Vec<Ack> {
     node.observe_base(&led_by_a(1)).expect("observe term one");
-    node.on_frame(super::super::solo::frame(A, B, 1, Message::Install { view: 1 })).expect("install");
+    node.on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 1, Message::Install {
+        view: 1,
+    }))
+    .expect("install");
     for (operation, key) in operations.iter().zip(["k1", "k2", "k3"]) {
         let accept = Message::Accept {
             operation: Box::new(operation.clone()),
             command: super::super::put(operation, key),
         };
-        node.on_frame(super::super::solo::frame(A, B, 1, accept)).expect("accept");
+        node.on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 1, accept))
+            .expect("accept");
     }
     acknowledgements(&node.drain_effects())
 }
@@ -121,7 +124,7 @@ fn acknowledgements_name_only_durable_redb_records_and_survive_a_restart() {
     assert_eq!(restarted.accepted(), operations, "the restart restores the durable acceptance order");
     restarted.observe_base(&led_by_a(2)).expect("observe term two");
     restarted
-        .on_frame(super::super::solo::frame(A, B, 2, Message::RequestReports))
+        .on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 2, Message::RequestReports))
         .expect("report request");
     let reported = restarted.drain_effects().into_iter().find_map(report_of);
     let report = reported.expect("the restarted replica reports to the new leader");
@@ -131,11 +134,12 @@ fn acknowledgements_name_only_durable_redb_records_and_survive_a_restart() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn followers_whose_tables_refuse_the_write_acknowledge_nothing() {
-    let mut trio: super::super::solo::Trio = super::super::solo::Trio::build(super::super::MAX_TRACKED, &[B, C]);
-    trio.elect_and_resume(A);
+    let mut trio: super::super::solo::Trio =
+        super::super::solo::Trio::build(super::super::MAX_TRACKED, &[super::super::solo::B, super::super::solo::C]);
+    trio.elect_and_resume(super::super::solo::A);
     let operation = super::super::operation("session-a", 1);
     trio.submit(&operation, "k1");
-    for id in [B, C] {
+    for id in [super::super::solo::B, super::super::solo::C] {
         let follower = trio.node(id);
         assert_eq!(follower.counters().persist_failures, 1, "{id} could not persist");
         assert_eq!(follower.counters().acknowledged, 0, "{id} acknowledged nothing");
@@ -143,7 +147,7 @@ fn followers_whose_tables_refuse_the_write_acknowledge_nothing() {
     }
     let acks = trio.effects.iter().filter(|(_, effect)| !acknowledgements(std::slice::from_ref(effect)).is_empty());
     assert_eq!(acks.count(), 0, "no acknowledgement frame was sent");
-    assert_eq!(trio.node(A).counters().fast_commits, 0);
+    assert_eq!(trio.node(super::super::solo::A).counters().fast_commits, 0);
     trio.append_proposals();
     trio.commit_all();
     assert_eq!(trio.deliveries_of(&operation).len(), 1, "the original path commits it once");
@@ -153,8 +157,9 @@ fn followers_whose_tables_refuse_the_write_acknowledge_nothing() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn a_leader_whose_table_refuses_the_write_proposes_nothing_and_answers_retryable() {
-    let mut trio: super::super::solo::Trio = super::super::solo::Trio::build(super::super::MAX_TRACKED, &[A]);
-    trio.elect_and_resume(A);
+    let mut trio: super::super::solo::Trio =
+        super::super::solo::Trio::build(super::super::MAX_TRACKED, &[super::super::solo::A]);
+    trio.elect_and_resume(super::super::solo::A);
     let operation = super::super::operation("session-a", 1);
     trio.submit(&operation, "k1");
     assert_eq!(trio.deliveries_of(&operation)[0].outcome, Outcome::Retryable);
@@ -164,7 +169,7 @@ fn a_leader_whose_table_refuses_the_write_proposes_nothing_and_answers_retryable
         .iter()
         .any(|(_, effect)| matches!(effect, Effect::Propose(proposal) if proposal.request_ref == request_ref));
     assert!(!is_proposed, "an undurable acceptance is never proposed");
-    assert!(trio.node(A).accepted().is_empty());
+    assert!(trio.node(super::super::solo::A).accepted().is_empty());
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]

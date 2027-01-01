@@ -168,3 +168,19 @@ pub(super) struct InvocationFailureInput<'a> {
     pub(super) outcome: Option<&'a super::CallbackOutcome>,
     pub(super) failure_class: super::FailureClass,
 }
+
+pub(super) fn collect_artifacts(evidence: &[Evidence]) -> (Vec<super::LifecycleReceipt>, Vec<super::CallbackReceipt>) {
+    let (mut lifecycle, mut callbacks) = (Vec::new(), Vec::new());
+    for item in evidence {
+        if let Evidence::Lifecycle(receipt) = item {
+            lifecycle.push(receipt.clone());
+        } else if let Evidence::Callback(receipt) = item {
+            callbacks.push(receipt.clone());
+        }
+    }
+    (lifecycle, callbacks)
+}
+
+pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("system-extension {label} denied: {issues:?}"))
+}

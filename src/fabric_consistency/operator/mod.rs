@@ -237,7 +237,13 @@ fn action_for_operation(operation: &crate::fabric_consistency::operation::Reques
         crate::fabric_consistency::operation::Request::Snapshot { .. } => Ok(Action::Snapshot),
         crate::fabric_consistency::operation::Request::Recover { .. } => Ok(Action::Recover),
         crate::fabric_consistency::operation::Request::Remove => Ok(Action::Remove),
-        _ => Err(crate::failures::Failure::invalid_harness(
+        crate::fabric_consistency::operation::Request::Open {
+            mode: GroupOpenMode::Attach,
+        }
+        | crate::fabric_consistency::operation::Request::Propose { .. }
+        | crate::fabric_consistency::operation::Request::Read { .. }
+        | crate::fabric_consistency::operation::Request::Configure { .. }
+        | crate::fabric_consistency::operation::Request::Health => Err(crate::failures::Failure::invalid_harness(
             "operation is outside the bounded consistency operator surface",
         )),
     }

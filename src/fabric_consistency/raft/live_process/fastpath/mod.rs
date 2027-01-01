@@ -25,7 +25,6 @@
 //! performance or benefit claim. No child admits production.
 
 #![allow(
-    tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the harness names the base replica, the fast-path shell, and their wire explicitly"
 )]
@@ -42,17 +41,8 @@ mod cluster;
 mod codec;
 mod scenarios;
 
-use self::codec::decode;
-
-use self::codec::script;
-use self::codec::state;
-use self::scenarios::steps;
 mod support;
 mod turn;
-
-use self::support::profile;
-use self::support::wire;
-
 
 const REPLICA_CHILD_TEST_FILTER: &str = "fabric_consistency::raft::live_process::fastpath::replica_child";
 /// The static voters of a five-voter run; a three-voter run takes the first three.

@@ -18,6 +18,8 @@ enum Reach {
 }
 
 /// Scripted peers by id, whether the local bind fails, and every dial with the instant it started.
+///
+/// Lock ordering: `reach` and `dials` are acquired independently and never held simultaneously.
 #[derive(Debug, Clone, Default)]
 struct ScriptedLink {
     reach: std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<String, Reach>>>,

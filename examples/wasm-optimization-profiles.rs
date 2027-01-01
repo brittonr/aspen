@@ -16,16 +16,13 @@
 //! - pooling: pooling allocator sized from the reviewed bounds
 //! - cow: copy-on-write heap images on, no pooling allocator
 //! - instance-pre: one pre-instantiation reused for every measured call
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the diagnostic measurement must record elapsed host time per phase"
-)]
-#![allow(
-    tigerstyle::ambient_env,
-    reason = "the diagnostic measurement reads its workload and sample count from process arguments"
-)]
+
+#[derive(clap::Parser)]
+struct Arguments {
+    #[arg(default_value = "loop")]
+    workload: String,
+    samples: Option<u64>,
+}
 
 /// Per-call cost dominates: a bounded integer loop plus one 64 KiB memory page touched per call.
 const LOOP: &str = r#"
@@ -139,65 +136,77 @@ fn phase(mut samples: Vec<std::time::Duration>) -> serde_json::Value {
     serde_json::json!({"median": median, "p90": p90, "max": max})
 }
 
+fn measure_profile(
+    profile: Profile,
+    wat: &str,
+    budget: i64,
+    samples: u64,
+    is_short_lived: bool,
+    clock: &cap_std::time::MonotonicClock,
+) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    let engine = engine(profile)?;
+    let module = wasmtime::Module::new(&engine, wat)?;
+    let linker: wasmtime::Linker<()> = wasmtime::Linker::new(&engine);
+    let pre: Option<wasmtime::InstancePre<()>> = if profile.instance_pre {
+        Some(linker.instantiate_pre(&module)?)
+    } else {
+        None
+    };
+    // One warm-up sample per profile, so the recorded samples measure steady state.
+    let mut compile = Vec::with_capacity(usize::try_from(samples)?);
+    let mut call = Vec::with_capacity(usize::try_from(samples)?);
+    for sample in 0..=samples {
+        let started = clock.now();
+        let fresh = wasmtime::Module::new(&engine, wat)?;
+        let compile_elapsed = clock.now().duration_since(started);
+        let started = clock.now();
+        for _ in 0..if is_short_lived { samples } else { 1 } {
+            let mut store = wasmtime::Store::new(&engine, ());
+            store.set_fuel(FUEL)?;
+            let instance = match &pre {
+                Some(pre) => pre.instantiate(&mut store)?,
+                None => linker.instantiate(&mut store, &fresh)?,
+            };
+            let run = instance.get_typed_func::<i64, i64>(&mut store, "run")?;
+            let result = run.call(&mut store, budget)?;
+            std::hint::black_box(result);
+        }
+        let call_elapsed = clock.now().duration_since(started);
+        if sample > 0 {
+            compile.push(compile_elapsed);
+            call.push(call_elapsed);
+        }
+    }
+    Ok(serde_json::json!({
+        "profile": profile.name,
+        "pooling": profile.pooling,
+        "copy_on_write": profile.copy_on_write,
+        "instance_pre": profile.instance_pre,
+        "compile_us": phase(compile),
+        "instantiate_and_execute_us": phase(call),
+    }))
+}
+
 // r[impl wasm_profile_measurement.reporting]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let workload = std::env::args().nth(1).unwrap_or_else(|| "loop".to_string());
-    let is_short_lived = workload == "short-lived";
+    let args = <Arguments as clap::Parser>::parse();
+    let is_short_lived = args.workload == "short-lived";
     let default_samples = if is_short_lived {
         SHORT_LIVED_SAMPLES
     } else {
         LOOP_SAMPLES
     };
-    let samples: u64 = std::env::args().nth(2).map(|value| value.parse()).transpose()?.unwrap_or(default_samples);
+    let samples = args.samples.unwrap_or(default_samples);
     let wat = if is_short_lived { SHORT_LIVED } else { LOOP };
     let budget = if is_short_lived {
         SHORT_LIVED_BUDGET
     } else {
         LOOP_BUDGET
     };
+    let clock = cap_std::time::MonotonicClock::new(cap_std::ambient_authority());
     let mut profiles = Vec::with_capacity(PROFILES.len());
     for profile in PROFILES.iter() {
-        let engine = engine(*profile)?;
-        let module = wasmtime::Module::new(&engine, wat)?;
-        let linker: wasmtime::Linker<()> = wasmtime::Linker::new(&engine);
-        let pre: Option<wasmtime::InstancePre<()>> = if profile.instance_pre {
-            Some(linker.instantiate_pre(&module)?)
-        } else {
-            None
-        };
-        // One warm-up sample per profile, so the recorded samples measure steady state.
-        let mut compile = Vec::with_capacity(usize::try_from(samples)?);
-        let mut call = Vec::with_capacity(usize::try_from(samples)?);
-        for sample in 0..=samples {
-            let started = std::time::Instant::now();
-            let fresh = wasmtime::Module::new(&engine, wat)?;
-            let compile_elapsed = started.elapsed();
-            let started = std::time::Instant::now();
-            for _ in 0..if is_short_lived { samples } else { 1 } {
-                let mut store = wasmtime::Store::new(&engine, ());
-                store.set_fuel(FUEL)?;
-                let instance = match &pre {
-                    Some(pre) => pre.instantiate(&mut store)?,
-                    None => linker.instantiate(&mut store, &fresh)?,
-                };
-                let run = instance.get_typed_func::<i64, i64>(&mut store, "run")?;
-                let result = run.call(&mut store, budget)?;
-                std::hint::black_box(result);
-            }
-            let call_elapsed = started.elapsed();
-            if sample > 0 {
-                compile.push(compile_elapsed);
-                call.push(call_elapsed);
-            }
-        }
-        profiles.push(serde_json::json!({
-            "profile": profile.name,
-            "pooling": profile.pooling,
-            "copy_on_write": profile.copy_on_write,
-            "instance_pre": profile.instance_pre,
-            "compile_us": phase(compile),
-            "instantiate_and_execute_us": phase(call),
-        }));
+        profiles.push(measure_profile(*profile, wat, budget, samples, is_short_lived, &clock)?);
     }
     let report = serde_json::json!({
         "workload": if is_short_lived { "short-lived-instances-v1" } else { "bounded-integer-loop-v1" },

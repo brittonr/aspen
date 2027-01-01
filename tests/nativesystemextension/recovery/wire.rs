@@ -80,77 +80,94 @@ pub(super) struct Snapshot {
 impl Snapshot {
     pub(super) fn parse(value: &preserves::IOValue) -> TestResult<Self> {
         let fields = molten::codec::simple_record_fields(value, "node-service-host-status-v1", 4)?;
-        let mut result = Self {
-            members: std::collections::BTreeMap::new(),
-            work: std::collections::BTreeMap::new(),
-            groups: std::collections::BTreeMap::new(),
-        };
-        for value in molten::codec::required_sequence_field(&fields[2], "members")?.iter() {
-            let value = molten::codec::value_to_iovalue(value);
-            let fields =
-                value.collect_simple_record("host-member-status-v1", None).or_fail("member observation record")?;
-            if fields.fields_iter().count() < 9 {
-                return Err("incomplete member observation".into());
-            }
-            let member = Member {
-                generation: number(&fields[1])?,
-                incarnation: number(&fields[2])?,
-                phase: text(&fields[3])?,
-                accepting: fields[4].as_boolean().or_fail("actual ingress fence")?,
-                state_ref: optional(&fields[5])?,
-                checkpoint_ref: optional(&fields[6])?,
-                sequence: number(&fields[7])?,
-                manifest_ref: text(&fields[8])?,
-            };
-            if result.members.insert(text(&fields[0])?, member).is_some() {
-                return Err("duplicate member observation".into());
-            }
-        }
-        for value in molten::codec::required_sequence_field(&fields[3], "work")?.iter() {
-            let value = molten::codec::value_to_iovalue(value);
-            let fields = molten::codec::simple_record_fields(&value, "host-work-status-v1", 10)?;
-            let lineage = molten::codec::required_sequence_field(&fields[9], "migration lineage")?
-                .iter()
-                .map(|value| {
-                    let value = molten::codec::value_to_iovalue(value);
-                    let fields = molten::codec::simple_record_fields(&value, "host-work-lineage-v1", 5)?;
-                    text(&fields[3])
-                })
-                .collect::<TestResult<Vec<_>>>()?;
-            let work = LogicalWork {
-                member: text(&fields[0])?,
-                disposition: text(&fields[2])?,
-                claim_ref: optional(&fields[3])?,
-                receipt_ref: optional(&fields[4])?,
-                generation: number(&fields[6])?,
-                incarnation: number(&fields[7])?,
-                payload_ref: text(&fields[8])?,
-                lineage,
-            };
-            if result.work.insert(text(&fields[1])?, work).is_some() {
-                return Err("duplicate work observation".into());
-            }
-        }
-        for value in molten::codec::required_sequence_field(&fields[1], "groups")?.iter() {
-            let value = molten::codec::value_to_iovalue(value);
-            let fields = molten::codec::simple_record_fields(&value, "host-group-status-v1", 8)?;
-            let history = molten::codec::required_sequence_field(&fields[7], "restart history")?
-                .iter()
-                .map(|value| {
-                    let value = molten::codec::value_to_iovalue(value);
-                    let fields = molten::codec::simple_record_fields(&value, "host-attempt-v1", 2)?;
-                    Ok((text(&fields[0])?, number(&fields[1])?))
-                })
-                .collect::<TestResult<Vec<_>>>()?;
-            let group = Group {
-                terminal: fields[4].as_boolean().or_fail("terminal group observation")?,
-                pending: number(&fields[3])?,
-                history,
-            };
-            if result.groups.insert(text(&fields[0])?, group).is_some() {
-                return Err("duplicate group observation".into());
-            }
-        }
-        Ok(result)
+        Ok(Self {
+            members: parse_members(&fields[2])?,
+            work: parse_work(&fields[3])?,
+            groups: parse_groups(&fields[1])?,
+        })
     }
+}
+
+fn parse_members(
+    field: &preserves::Value<preserves::IOValue>,
+) -> TestResult<std::collections::BTreeMap<String, Member>> {
+    let mut members = std::collections::BTreeMap::new();
+    for value in molten::codec::required_sequence_field(field, "members")?.iter() {
+        let value = molten::codec::value_to_iovalue(value);
+        let fields = value.collect_simple_record("host-member-status-v1", None).or_fail("member observation record")?;
+        if fields.fields_iter().count() < 9 {
+            return Err("incomplete member observation".into());
+        }
+        let member = Member {
+            generation: number(&fields[1])?,
+            incarnation: number(&fields[2])?,
+            phase: text(&fields[3])?,
+            accepting: fields[4].as_boolean().or_fail("actual ingress fence")?,
+            state_ref: optional(&fields[5])?,
+            checkpoint_ref: optional(&fields[6])?,
+            sequence: number(&fields[7])?,
+            manifest_ref: text(&fields[8])?,
+        };
+        if members.insert(text(&fields[0])?, member).is_some() {
+            return Err("duplicate member observation".into());
+        }
+    }
+    Ok(members)
+}
+
+fn parse_work(
+    field: &preserves::Value<preserves::IOValue>,
+) -> TestResult<std::collections::BTreeMap<String, LogicalWork>> {
+    let mut work = std::collections::BTreeMap::new();
+    for value in molten::codec::required_sequence_field(field, "work")?.iter() {
+        let value = molten::codec::value_to_iovalue(value);
+        let fields = molten::codec::simple_record_fields(&value, "host-work-status-v1", 10)?;
+        let lineage = molten::codec::required_sequence_field(&fields[9], "migration lineage")?
+            .iter()
+            .map(|value| {
+                let value = molten::codec::value_to_iovalue(value);
+                let fields = molten::codec::simple_record_fields(&value, "host-work-lineage-v1", 5)?;
+                text(&fields[3])
+            })
+            .collect::<TestResult<Vec<_>>>()?;
+        let item = LogicalWork {
+            member: text(&fields[0])?,
+            disposition: text(&fields[2])?,
+            claim_ref: optional(&fields[3])?,
+            receipt_ref: optional(&fields[4])?,
+            generation: number(&fields[6])?,
+            incarnation: number(&fields[7])?,
+            payload_ref: text(&fields[8])?,
+            lineage,
+        };
+        if work.insert(text(&fields[1])?, item).is_some() {
+            return Err("duplicate work observation".into());
+        }
+    }
+    Ok(work)
+}
+
+fn parse_groups(field: &preserves::Value<preserves::IOValue>) -> TestResult<std::collections::BTreeMap<String, Group>> {
+    let mut groups = std::collections::BTreeMap::new();
+    for value in molten::codec::required_sequence_field(field, "groups")?.iter() {
+        let value = molten::codec::value_to_iovalue(value);
+        let fields = molten::codec::simple_record_fields(&value, "host-group-status-v1", 8)?;
+        let history = molten::codec::required_sequence_field(&fields[7], "restart history")?
+            .iter()
+            .map(|value| {
+                let value = molten::codec::value_to_iovalue(value);
+                let fields = molten::codec::simple_record_fields(&value, "host-attempt-v1", 2)?;
+                Ok((text(&fields[0])?, number(&fields[1])?))
+            })
+            .collect::<TestResult<Vec<_>>>()?;
+        let group = Group {
+            terminal: fields[4].as_boolean().or_fail("terminal group observation")?,
+            pending: number(&fields[3])?,
+            history,
+        };
+        if groups.insert(text(&fields[0])?, group).is_some() {
+            return Err("duplicate group observation".into());
+        }
+    }
+    Ok(groups)
 }

@@ -15,7 +15,7 @@ fn values_interoperate_at_integer_and_hash_boundaries() {
         let mut bytes = Vec::with_capacity(size);
         for index in 0..size {
             bytes.push(if index % 32 < 16 {
-                b'a' + (index % 26) as u8
+                b'a' + u8::try_from(index % 26).expect("letter offset")
             } else {
                 [0, 1, 127, 128, 255][index % 5]
             });

@@ -43,7 +43,15 @@ pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, tran
                 port.persist_snapshot(snapshot, *is_suffix_retained, &retained).expect("snapshot");
                 true
             }
-            _ => false,
+            ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::Send { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => false,
         };
     }
     if is_guarded {

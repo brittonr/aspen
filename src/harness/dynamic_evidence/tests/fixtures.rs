@@ -84,7 +84,7 @@ fn multi_host_entries() -> Vec<serde_json::Value> {
             "peer_port": 7400,
             "client_port": 7600,
             "public_port": 7500,
-            "probe_public_key": member_key(idx as u8).public().to_string(),
+            "probe_public_key": member_key(u8::try_from(idx).expect("host index")).public().to_string(),
         })
     })
     .collect()
@@ -114,7 +114,7 @@ fn nixos_vm_entries() -> Vec<serde_json::Value> {
             "peer_port": 7400,
             "client_port": 7600,
             "public_port": 7500,
-            "probe_public_key": member_key(idx as u8).public().to_string(),
+            "probe_public_key": member_key(u8::try_from(idx).expect("host index")).public().to_string(),
         })
     })
     .collect()

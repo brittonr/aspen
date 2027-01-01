@@ -91,9 +91,10 @@ fn direct_stream_child_role() -> TestResult {
     let config = serde_json::from_slice::<config::RoleConfig>(&std::fs::read(path)?)?;
     match config.role.as_str() {
         "identity" => twohost::identity::run_role(&config),
-        "listener" | "client" | "raw" => {
-            tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(role::run(config))
-        }
+        "listener" | "client" | "raw" => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(role::run(config, std::time::Instant::now)),
         _ => Err("unknown direct stream child role".into()),
     }
 }
@@ -135,7 +136,8 @@ qualification_case!(direct_stream_saturated_receiver_preserves_control_admission
 #[tokio::test]
 async fn direct_stream_crossed_listener_context_denies_before_binding() -> TestResult {
     let placement = Placement::same_host(std::net::Ipv4Addr::LOCALHOST.into());
-    crossed_context(placement.listener_config("crossed-context", std::path::Path::new(""))).await
+    crossed_context(placement.listener_config("crossed-context", std::path::Path::new("")), std::time::Instant::now)
+        .await
 }
 
 // Reproduces the 2026-11-29 two-host queue-saturation failure on loopback: the client's protected

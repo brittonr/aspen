@@ -18,7 +18,7 @@ pub(super) struct Cluster {
     _workspace: crate::test_support::ProcessWorkspace,
     run_directory: std::path::PathBuf,
     executable: std::path::PathBuf,
-    config: super::script::RunConfig,
+    config: super::codec::script::RunConfig,
     children: std::collections::BTreeMap<&'static str, process::ChildGuard>,
     issued: std::collections::BTreeMap<&'static str, u64>,
     /// Every child process this run spawned, so a restart proves it runs fresh processes.
@@ -27,11 +27,11 @@ pub(super) struct Cluster {
 
 impl Cluster {
     /// Spawn `voters` fresh children under `shell` and wait until each published its first state.
-    pub(super) fn start(label: &str, voters: usize, shell: super::script::Shell) -> Self {
+    pub(super) fn start(label: &str, voters: usize, shell: super::codec::script::Shell) -> Self {
         let workspace = crate::test_support::process_workspace(label).expect("process workspace");
         let run_directory = workspace.to_path_buf();
-        let config = super::script::RunConfig { voters, shell };
-        super::script::write_config(&run_directory, config).expect("run configuration");
+        let config = super::codec::script::RunConfig { voters, shell };
+        super::codec::script::write_config(&run_directory, config).expect("run configuration");
         let mut cluster = Self {
             _workspace: workspace,
             run_directory,
@@ -69,16 +69,16 @@ impl Cluster {
         self.children.keys().copied().collect()
     }
 
-    pub(super) fn send(&mut self, node_id: &'static str, command: &super::script::Command) -> u64 {
+    pub(super) fn send(&mut self, node_id: &'static str, command: &super::codec::script::Command) -> u64 {
         let number = self.issued.get(node_id).copied().unwrap_or_default().saturating_add(1);
-        let path = super::script::command_path(&self.run_directory, node_id, number);
-        write_value(&path, &super::script::command_value(command)).expect("command file");
+        let path = super::codec::script::command_path(&self.run_directory, node_id, number);
+        write_value(&path, &super::codec::script::command_value(command)).expect("command file");
         self.issued.insert(node_id, number);
         number
     }
 
     /// Send `command` and wait until `node_id` applied it.
-    pub(super) fn apply(&mut self, node_id: &'static str, command: &super::script::Command) -> super::state::NodeState {
+    pub(super) fn apply(&mut self, node_id: &'static str, command: &super::codec::script::Command) -> super::codec::state::NodeState {
         let number = self.send(node_id, command);
         self.wait(node_id, &format!("command {number} applied"), |state| state.commands_done >= number)
     }
@@ -88,16 +88,16 @@ impl Cluster {
         &self,
         node_id: &str,
         what: &str,
-        predicate: impl Fn(&super::state::NodeState) -> bool,
-    ) -> super::state::NodeState {
-        let path = super::state::state_path(&self.run_directory, node_id);
+        predicate: impl Fn(&super::codec::state::NodeState) -> bool,
+    ) -> super::codec::state::NodeState {
+        let path = super::codec::state::state_path(&self.run_directory, node_id);
         let mut last = None;
         for _poll in 0..PHASE_POLL_LIMIT {
             let failed = self.config.voters().iter().find(|voter| failure_path(&self.run_directory, voter).is_file());
             if let Some(failed) = failed {
                 panic!("{failed} failed while waiting for {node_id}: {what}\n{}", self.diagnostics());
             }
-            if let Ok(state) = super::decode::read_state(&path) {
+            if let Ok(state) = super::codec::decode::read_state(&path) {
                 if predicate(&state) {
                     return state;
                 }
@@ -129,10 +129,10 @@ impl Cluster {
             let issued = self.issued.get(voter).copied().unwrap_or_default();
             let mut paths = vec![
                 endpoint_path(&self.run_directory, voter),
-                super::wire::endpoint_file(&self.run_directory, voter),
-                super::state::state_path(&self.run_directory, voter),
+                super::support::wire::endpoint_file(&self.run_directory, voter),
+                super::codec::state::state_path(&self.run_directory, voter),
             ];
-            paths.extend((1..=issued).map(|number| super::script::command_path(&self.run_directory, voter, number)));
+            paths.extend((1..=issued).map(|number| super::codec::script::command_path(&self.run_directory, voter, number)));
             for path in paths {
                 remove_file_if_present(&path).expect("restart cleanup");
             }
@@ -153,10 +153,10 @@ impl Cluster {
     }
 
     /// Ask every running child to stop and wait for each clean exit.
-    pub(super) fn stop(&mut self) -> std::collections::BTreeMap<&'static str, super::state::NodeState> {
+    pub(super) fn stop(&mut self) -> std::collections::BTreeMap<&'static str, super::codec::state::NodeState> {
         let live = self.live();
         for node_id in &live {
-            self.send(node_id, &super::script::Command::Stop);
+            self.send(node_id, &super::codec::script::Command::Stop);
         }
         for child in self.children.values_mut() {
             child
@@ -166,8 +166,8 @@ impl Cluster {
         self.children.clear();
         live.into_iter()
             .map(|node_id| {
-                let path = super::state::state_path(&self.run_directory, node_id);
-                (node_id, super::decode::read_state(&path).expect("final state"))
+                let path = super::codec::state::state_path(&self.run_directory, node_id);
+                (node_id, super::codec::decode::read_state(&path).expect("final state"))
             })
             .collect()
     }

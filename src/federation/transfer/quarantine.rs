@@ -25,27 +25,13 @@ impl QuarantinedObject {
     }
 }
 
-// r[impl molten.federated_pull_runtime.receiver_pull]
-impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
-    fn verify(
-        &mut self,
+impl VerificationPort<'_> {
+    fn decode_staged_payload(
+        &self,
         plan: &molten_core::dag_sync::DagSyncPlan,
         envelope: &crate::dag_sync::DagTransportEnvelope,
-        authority_ref: &str,
-    ) -> crate::failures::Result<molten_core::dag_sync::DagResponseObservation> {
-        crate::codec::validate_content_ref(authority_ref)?;
-        if self.completed.borrow().len() >= self.maximum_objects
-            || self.maximum_objects > molten_core::dag_sync::MAX_DAG_NODES
-        {
-            return Err(invalid("quarantine object bound exceeded"));
-        }
-        let staged = self.staged.borrow_mut().take().ok_or_else(|| invalid("no receiver-requested staged object"))?;
-        if staged.object_ref != envelope.object_ref
-            || staged.transport_ref != envelope.transport_observation_ref
-            || staged.encoded_bytes != envelope.encoded_bytes
-        {
-            return Err(invalid("quarantine envelope correlation denied"));
-        }
+        staged: &super::dagnetwork::StagedObject,
+    ) -> crate::failures::Result<(crate::blocks::ChunkManifest, Vec<u8>)> {
         let fields = staged
             .origin
             .record()
@@ -80,6 +66,32 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
             )?;
             return Err(invalid("federation object canonical identity mismatch"));
         }
+        Ok((manifest, bytes))
+    }
+}
+
+// r[impl molten.federated_pull_runtime.receiver_pull]
+impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
+    fn verify(
+        &mut self,
+        plan: &molten_core::dag_sync::DagSyncPlan,
+        envelope: &crate::dag_sync::DagTransportEnvelope,
+        authority_ref: &str,
+    ) -> crate::failures::Result<molten_core::dag_sync::DagResponseObservation> {
+        crate::codec::validate_content_ref(authority_ref)?;
+        if self.completed.borrow().len() >= self.maximum_objects
+            || self.maximum_objects > molten_core::dag_sync::MAX_DAG_NODES
+        {
+            return Err(invalid("quarantine object bound exceeded"));
+        }
+        let staged = self.staged.borrow_mut().take().ok_or_else(|| invalid("no receiver-requested staged object"))?;
+        if staged.object_ref != envelope.object_ref
+            || staged.transport_ref != envelope.transport_observation_ref
+            || staged.encoded_bytes != envelope.encoded_bytes
+        {
+            return Err(invalid("quarantine envelope correlation denied"));
+        }
+        let (manifest, bytes) = self.decode_staged_payload(plan, envelope, &staged)?;
         let descriptor = crate::content_store_adapter::manifest_descriptor(&manifest);
         let command =
             crate::content_store_adapter::command(self.profile, crate::content_store_adapter::CommandInput {
