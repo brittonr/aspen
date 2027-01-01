@@ -139,7 +139,7 @@ impl NativeCallbackValuePort for ControlledValuePort {
                     Some(kind)
                 }
                 Some((remaining, kind)) => {
-                    *failure = Some((remaining - 1, kind));
+                    *failure = Some((remaining.saturating_sub(1), kind));
                     None
                 }
                 None => None,

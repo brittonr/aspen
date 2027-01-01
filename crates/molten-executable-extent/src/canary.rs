@@ -20,6 +20,7 @@ const BLAKE3_HEX_LEN: usize = 64;
 
 /// Exact typed fail-closed errors for shadow executable-extent staging.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ShadowExtentError {
     UnsupportedSchema { schema: String },
     InvalidIdentifier { field: &'static str, value: String },

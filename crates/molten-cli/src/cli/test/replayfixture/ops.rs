@@ -87,7 +87,7 @@ fn index(
     rollups: Vec<std::path::PathBuf>,
     out: std::path::PathBuf,
 ) -> molten::failures::Result<()> {
-    let mut inputs = Vec::with_capacity(receipts.len() + rollups.len());
+    let mut inputs = Vec::with_capacity(receipts.len().saturating_add(rollups.len()));
     for receipt in receipts {
         let value = super::io::read_preserves_file(&receipt)?;
         inputs.push(molten::playback::ReplayIndexInput {

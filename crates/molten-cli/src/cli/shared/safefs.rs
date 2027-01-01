@@ -87,7 +87,7 @@ pub(crate) fn read_bounded_bytes(path: &std::path::Path, label: &str) -> molten:
     let file = open_regular_nofollow_readonly(path, label)?;
     let mut bytes = Vec::new();
     let max_bytes = molten_preserves_core::kamacite_v2::MAX_VEIN_ENVELOPE_BYTES;
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, max_bytes + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, max_bytes.saturating_add(1)), &mut bytes)
         .map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > max_bytes {
         return Err(invalid(format!("{label} {} exceeds {max_bytes} byte bound", path.display())));

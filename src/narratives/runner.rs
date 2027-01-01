@@ -185,7 +185,7 @@ pub fn parse_transcript_run_receipt(value: &IoValue) -> Result<TranscriptRunRece
     }
     require_schema(&fields[0], TRANSCRIPT_RUN_RECEIPT_SCHEMA, "transcript run receipt")?;
     let outcomes = record_ref_sequence(&fields[5], "outcomes")?;
-    let checks = parse_checks(&fields[field_count - 1])?;
+    let checks = parse_checks(&fields[field_count.saturating_sub(1)])?;
     if checks.is_empty() {
         return Err(MoltenError::invalid_harness("transcript run receipt missing checks"));
     }

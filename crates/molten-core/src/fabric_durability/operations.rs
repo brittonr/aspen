@@ -17,6 +17,7 @@ pub struct AppendRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ValuePrecondition {
     Any,
     Missing,
@@ -25,6 +26,7 @@ pub enum ValuePrecondition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OrderedMutation {
     Put {
         key: Vec<u8>,
@@ -68,6 +70,7 @@ pub struct CoveredTruncationInput<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectTransactionCommand {
     Reserve {
         transaction_id: String,

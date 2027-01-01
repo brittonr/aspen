@@ -149,7 +149,7 @@ fn verify_tamper_rejection(
     ));
 
     let mut tampered_global = decoded_snapshot.clone();
-    tampered_global.committed_seq += 1;
+    tampered_global.committed_seq = tampered_global.committed_seq.saturating_add(1);
     assert!(matches!(
         restore(wasm_bytes, &tampered_global, limits),
         Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::SnapshotDigestMismatch { .. })

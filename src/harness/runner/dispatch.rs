@@ -31,7 +31,10 @@ pub(super) fn boundary_events(
     runtime_events: Vec<preserves::IOValue>,
 ) -> Vec<preserves::IOValue> {
     let mut events = Vec::with_capacity(
-        runtime_events.len() + usize::from(execution.steel.is_some()) + usize::from(execution.wasm.is_some()),
+        runtime_events
+            .len()
+            .saturating_add(usize::from(execution.steel.is_some()))
+            .saturating_add(usize::from(execution.wasm.is_some())),
     );
     if let Some(steel) = execution.steel {
         events.push(steel);

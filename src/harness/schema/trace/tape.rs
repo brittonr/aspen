@@ -206,7 +206,7 @@ pub fn effect_response_sequence_and_value(value: &preserves::IOValue) -> crate::
         )));
     }
     let sequence = super::super::model::fields::required_u64(&response[2], "effect response sequence")?;
-    let value_index = arity - 1;
+    let value_index = arity.saturating_sub(1);
     let value = super::super::model::fields::required_u64(&response[value_index], "effect response value")?;
     Ok((sequence, value))
 }

@@ -52,7 +52,8 @@ pub(in super::super) fn validate_selected_graph(nodes: &[JobNode], edges: &[JobE
         if !connections.insert((&edge.from_node, &edge.from_port, &edge.to_node, &edge.to_port)) {
             return Err(MoltenError::invalid_harness("duplicate selected connection"));
         }
-        *input_counts.entry((edge.to_node.as_str(), edge.to_port.as_str())).or_insert(0usize) += 1;
+        let count = input_counts.entry((edge.to_node.as_str(), edge.to_port.as_str())).or_insert(0usize);
+        *count = count.saturating_add(1);
     }
     for (node, operation) in nodes.iter().zip(&operations) {
         let count = input_counts.get(&(node.id.as_str(), "in")).copied().unwrap_or(0);

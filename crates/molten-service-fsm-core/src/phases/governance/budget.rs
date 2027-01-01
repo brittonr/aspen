@@ -65,7 +65,7 @@ pub fn evaluate_restart_decision(input: &RestartDecisionInput) -> Result<Restart
     }
     Ok(RestartDecision {
         decision: "pass".to_string(),
-        attempt_number: input.prior_restart_attempts + 1,
+        attempt_number: input.prior_restart_attempts.saturating_add(1),
         diagnostics: Vec::new(),
         status_condition_refs: vec!["restarting".to_string()],
     })

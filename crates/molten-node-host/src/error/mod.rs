@@ -72,6 +72,7 @@ impl FailureClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Failure {
     Io(String),
     /// Kernel EACCES/EPERM while opening a node-state file for write, before a

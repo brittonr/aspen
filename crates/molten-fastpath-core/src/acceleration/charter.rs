@@ -38,6 +38,7 @@ pub struct BoundCommand {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ClassifierContractIssue {
     EmptyField(&'static str),
     UnsupportedVersion,

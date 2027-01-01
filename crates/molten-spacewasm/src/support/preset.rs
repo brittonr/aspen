@@ -185,7 +185,7 @@ impl Profile {
             || l.segment_fuel > l.total_fuel
             || l.ir_bytes > l.allocation_bytes
             || l.stack_bytes > l.allocation_bytes
-            || l.hostcall_bytes > u64::from(l.memory_pages) * 65536
+            || l.hostcall_bytes > u64::from(l.memory_pages).saturating_mul(65536)
             || !l.stack_bytes.is_multiple_of(4)
         {
             return Err("invalid independent resource envelope".into());

@@ -33,6 +33,7 @@ const MAX_DURABLE_NONCE_LEDGER_RECORDS: usize = 16_384;
 
 /// Typed error returned by [`DurableNonceStore`].
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum NonceStoreError {
     JoinDenied(JoinTokenDenial),
     Storage(molten_node_host::error::Failure),
@@ -189,7 +190,7 @@ impl DurableNonceStore {
 }
 
 fn encode_ledger_records(records: &[DurableNonceRecord]) -> String {
-    let mut out = String::with_capacity(64 + records.len() * 192);
+    let mut out = String::with_capacity(usize::saturating_add(64, records.len().saturating_mul(192)));
     out.push_str(DURABLE_NONCE_LEDGER_HEADER);
     out.push('\n');
     for record in records {
@@ -242,28 +243,33 @@ fn decode_ledger_records(raw: &str) -> Result<Vec<DurableNonceRecord>, NonceStor
         let token_digest_blake3 = next_field(&mut parts, idx, "token_digest_blake3")?;
         let disposition_raw = next_field(&mut parts, idx, "disposition")?;
         if parts.next().is_some() {
-            return Err(NonceStoreError::CorruptLedger(format!("line {} has trailing fields", idx + 2)));
+            return Err(NonceStoreError::CorruptLedger(format!("line {} has trailing fields", idx.saturating_add(2))));
         }
 
         let role = BootstrapJoinRole::parse(role_raw)
-            .map_err(|_| NonceStoreError::CorruptLedger(format!("line {} has invalid role", idx + 2)))?;
-        let config_epoch = config_epoch_raw
-            .parse::<u64>()
-            .map_err(|_| NonceStoreError::CorruptLedger(format!("line {} has invalid config_epoch", idx + 2)))?;
-        let reserved_at_epoch = reserved_raw
-            .parse::<u64>()
-            .map_err(|_| NonceStoreError::CorruptLedger(format!("line {} has invalid reserved_at_epoch", idx + 2)))?;
+            .map_err(|_| NonceStoreError::CorruptLedger(format!("line {} has invalid role", idx.saturating_add(2))))?;
+        let config_epoch = config_epoch_raw.parse::<u64>().map_err(|_| {
+            NonceStoreError::CorruptLedger(format!("line {} has invalid config_epoch", idx.saturating_add(2)))
+        })?;
+        let reserved_at_epoch = reserved_raw.parse::<u64>().map_err(|_| {
+            NonceStoreError::CorruptLedger(format!("line {} has invalid reserved_at_epoch", idx.saturating_add(2)))
+        })?;
         let consumed_at_epoch = if consumed_raw == "-" {
             None
         } else {
             Some(consumed_raw.parse::<u64>().map_err(|_| {
-                NonceStoreError::CorruptLedger(format!("line {} has invalid consumed_at_epoch", idx + 2))
+                NonceStoreError::CorruptLedger(format!("line {} has invalid consumed_at_epoch", idx.saturating_add(2)))
             })?)
         };
         let disposition = match disposition_raw {
             "reserved" => NonceDisposition::Reserved,
             "consumed" => NonceDisposition::Consumed,
-            _ => return Err(NonceStoreError::CorruptLedger(format!("line {} has invalid disposition", idx + 2))),
+            _ => {
+                return Err(NonceStoreError::CorruptLedger(format!(
+                    "line {} has invalid disposition",
+                    idx.saturating_add(2)
+                )));
+            }
         };
         records.push(DurableNonceRecord {
             nonce_blake3: String::from(nonce_blake3),
@@ -288,5 +294,5 @@ fn next_field<'a>(
 ) -> Result<&'a str, NonceStoreError> {
     parts
         .next()
-        .ok_or_else(|| NonceStoreError::CorruptLedger(format!("line {} missing {field}", idx + 2)))
+        .ok_or_else(|| NonceStoreError::CorruptLedger(format!("line {} missing {field}", idx.saturating_add(2))))
 }

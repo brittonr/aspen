@@ -174,7 +174,7 @@ fn parse_kv_pairs(
                 "invalid --{flag_name} `{item}`: key and value must not be empty"
             )));
         }
-        if map.len() >= MAX_CLI_KV_PAIRS && !map.contains_key(key) {
+        if map.len() >= MAX_CLI_KV_PAIRS {
             return Err(crate::app::shared::safefs::invalid(format!(
                 "--{flag_name} exceeds {MAX_CLI_KV_PAIRS} pair bound"
             )));

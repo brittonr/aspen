@@ -165,10 +165,12 @@ pub(in super::super) fn ingress_idempotency_evidence_refs(
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> Vec<String> {
     let mut refs = Vec::with_capacity(
-        envelope.peer_bootstrap_refs.len()
-            + envelope.authority_refs.len()
-            + envelope.resource_refs.len()
-            + envelope.evidence_refs.len(),
+        envelope
+            .peer_bootstrap_refs
+            .len()
+            .saturating_add(envelope.authority_refs.len())
+            .saturating_add(envelope.resource_refs.len())
+            .saturating_add(envelope.evidence_refs.len()),
     );
     refs.extend(envelope.peer_bootstrap_refs.iter().cloned());
     refs.extend(envelope.authority_refs.iter().cloned());

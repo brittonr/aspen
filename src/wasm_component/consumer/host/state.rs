@@ -51,7 +51,7 @@ impl Recording {
 
     pub(super) fn with_capacity(maximum_effects: usize, replay_remaining: Option<usize>) -> Self {
         let maximum_publications = if replay_remaining.is_none() {
-            maximum_effects * PUBLICATIONS_PER_EFFECT
+            maximum_effects.saturating_mul(PUBLICATIONS_PER_EFFECT)
         } else {
             0
         };

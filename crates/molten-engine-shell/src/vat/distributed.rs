@@ -194,7 +194,7 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
         crate::RuntimeObjectAuthorityKind::HostResource,
     ];
     let mut authority_refs = Vec::with_capacity(authority_kinds.len());
-    let mut receipts = Vec::with_capacity(authority_kinds.len() + 1);
+    let mut receipts = Vec::with_capacity(authority_kinds.len().saturating_add(1));
     for authority_kind in authority_kinds {
         let authority_ref = authority_descriptor_ref(authority_kind)?;
         let denied = crate::evaluate_object_authority(&crate::RuntimeObjectAuthorityState {

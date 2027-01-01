@@ -89,7 +89,7 @@ impl PolicyRebasePlan {
         for (vat_id, target) in target_map {
             match baseline_map.get(vat_id) {
                 Some(baseline) if baseline.surface.surface_digest == target.surface_digest => {
-                    early_cutoff_count += 1;
+                    early_cutoff_count = early_cutoff_count.saturating_add(1);
                     decisions.push(VatRebaseDecision::SkipEarlyCutoff {
                         vat_id: target.vat_id.clone(),
                         surface_digest: target.surface_digest.clone(),
@@ -97,7 +97,7 @@ impl PolicyRebasePlan {
                     });
                 }
                 Some(baseline) => {
-                    replay_required_count += 1;
+                    replay_required_count = replay_required_count.saturating_add(1);
                     decisions.push(VatRebaseDecision::ReplayRequired {
                         vat_id: target.vat_id.clone(),
                         old_surface_digest: Some(baseline.surface.surface_digest.clone()),
@@ -106,7 +106,7 @@ impl PolicyRebasePlan {
                     });
                 }
                 None => {
-                    replay_required_count += 1;
+                    replay_required_count = replay_required_count.saturating_add(1);
                     decisions.push(VatRebaseDecision::ReplayRequired {
                         vat_id: target.vat_id.clone(),
                         old_surface_digest: None,
@@ -186,7 +186,7 @@ impl PolicyRebasePlan {
                 } => {
                     validate_blake3_hex("surface_digest", surface_digest)?;
                     validate_blake3_hex("reused_final_state_hash", reused_final_state_hash)?;
-                    cutoff_count += 1;
+                    cutoff_count = cutoff_count.saturating_add(1);
                 }
                 VatRebaseDecision::ReplayRequired {
                     old_surface_digest,
@@ -197,7 +197,7 @@ impl PolicyRebasePlan {
                         validate_blake3_hex("old_surface_digest", old_digest)?;
                     }
                     validate_blake3_hex("new_surface_digest", new_surface_digest)?;
-                    replay_count += 1;
+                    replay_count = replay_count.saturating_add(1);
                 }
             }
         }

@@ -34,7 +34,7 @@ pub struct WorkloadOperation {
 /// Operation `index`: two client sessions alternate, and keys cycle so neighbours may conflict.
 pub fn workload_operation(index: u32) -> WorkloadOperation {
     let session = index % SESSION_COUNT;
-    let sequence = u64::from(index / SESSION_COUNT) + FIRST_SESSION_SEQUENCE;
+    let sequence = (u64::from(index / SESSION_COUNT)).saturating_add(FIRST_SESSION_SEQUENCE);
     let identity = molten_fastpath_core::quorate::OperationIdentity {
         command_ref: format!("command-{index}"),
         session_ref: format!("session-{session}"),

@@ -50,7 +50,11 @@ impl RedactionFrameStack {
     }
 
     fn push(&mut self, frame: RedactionTraversalFrame) -> crate::failures::Result<()> {
-        ensure_redaction_bound(self.frames.len() + 1, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal stack")?;
+        ensure_redaction_bound(
+            self.frames.len().saturating_add(1),
+            MAX_REDACTION_TRANSFORM_NODES,
+            "redaction traversal stack",
+        )?;
         self.frames.push(frame);
         Ok(())
     }
@@ -61,7 +65,7 @@ impl RedactionFrameStack {
 
     fn push_children(&mut self, child_entries: Vec<(preserves::IOValue, String)>) -> crate::failures::Result<()> {
         ensure_redaction_bound(
-            self.frames.len() + child_entries.len(),
+            self.frames.len().saturating_add(child_entries.len()),
             MAX_REDACTION_TRANSFORM_NODES,
             "redaction traversal stack",
         )?;
@@ -87,7 +91,11 @@ impl RedactionOutputStack {
     }
 
     fn push(&mut self, value: preserves::IOValue) -> crate::failures::Result<()> {
-        ensure_redaction_bound(self.values.len() + 1, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal outputs")?;
+        ensure_redaction_bound(
+            self.values.len().saturating_add(1),
+            MAX_REDACTION_TRANSFORM_NODES,
+            "redaction traversal outputs",
+        )?;
         self.values.push(value);
         Ok(())
     }
@@ -96,7 +104,7 @@ impl RedactionOutputStack {
         if self.values.len() < count {
             return Err(crate::failures::Failure::invalid_harness("redaction traversal stack underflow"));
         }
-        Ok(self.values.split_off(self.values.len() - count))
+        Ok(self.values.split_off(self.values.len().saturating_sub(count)))
     }
 
     fn finish(mut self) -> crate::failures::Result<preserves::IOValue> {
@@ -154,7 +162,7 @@ impl<'a> RedactionTraversal<'a> {
         })?;
         let mut visited_nodes = 0usize;
         while let Some(frame) = self.stack.pop() {
-            visited_nodes += 1;
+            visited_nodes = visited_nodes.saturating_add(1);
             ensure_redaction_bound(visited_nodes, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal visited nodes")?;
             self.handle(frame)?;
         }

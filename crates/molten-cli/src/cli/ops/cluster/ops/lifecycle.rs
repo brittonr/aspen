@@ -31,7 +31,7 @@ pub(super) fn init(input: super::args::Init) -> molten::failures::Result<()> {
             state_root: &node.state_root,
             node_id: &node.node_id,
         })?;
-        initialized_count += 1;
+        initialized_count = initialized_count.saturating_add(1);
         println!(
             "cluster node init node={} state_root={} config={} identity_receipt={}",
             node.node_id,

@@ -132,11 +132,13 @@ fn production_constructors_accept_only_live_clocks() {
     );
 }
 
+#[octet::sealed_enum]
 enum ReplayStep {
     Request(u64, PackedValue),
     ClockTransition(String, u64),
 }
 
+#[octet::sealed_enum]
 enum Committed {
     Request(PackedValue, CoordinationTimeSample),
     ClockTransition(CoordinationTimeSample, CoordinationTimeSample),

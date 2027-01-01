@@ -18,7 +18,7 @@ pub(super) fn check(bytes: &[u8]) -> super::super::model::Result<()> {
             if depth > super::HOST_MAX_DEPTH || nodes >= super::HOST_MAX_NODES {
                 return Err(limit("component effect carrier exceeds its structural bounds"));
             }
-            nodes += 1;
+            nodes = nodes.saturating_add(1);
             consume(tag, &mut remaining, &mut depth)?;
         }
         if depth == 0 {
@@ -48,7 +48,7 @@ fn consume(
         | preserves::packed::constants::Tag::Sequence
         | preserves::packed::constants::Tag::Set
         | preserves::packed::constants::Tag::Dictionary => {
-            *depth += 1;
+            *depth = (*depth).saturating_add(1);
             Ok(())
         }
         preserves::packed::constants::Tag::End

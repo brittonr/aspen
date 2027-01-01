@@ -189,6 +189,7 @@ impl OperatorRelayUrl {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum HintAddress {
     DirectSocket(core::net::SocketAddr),
     AllowlistedRelay(OperatorRelayUrl),

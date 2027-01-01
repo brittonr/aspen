@@ -133,27 +133,30 @@ impl super::Engine {
     }
 
     fn check_retention(&mut self) -> Result<(), crate::continuation::Failure> {
-        let memory = self.store.get_memory(::spacewasm::ModuleRef(0)).size() as u128 * 65536;
+        let memory = (self.store.get_memory(::spacewasm::ModuleRef(0)).size() as u128).saturating_mul(65536);
         let calls = self.shared.calls.borrow();
         let call_bytes: u128 = calls
             .iter()
             .map(|call| {
                 u128::from(crate::usize_to_u64(call.name.capacity()))
-                    + u128::from(crate::usize_to_u64(call.request.capacity()))
-                    + u128::from(call.response.capacity())
-                    + u128::from(crate::usize_to_u64(call.authority.capacity()))
+                    .saturating_add(u128::from(crate::usize_to_u64(call.request.capacity())))
+                    .saturating_add(u128::from(call.response.capacity()))
+                    .saturating_add(u128::from(crate::usize_to_u64(call.authority.capacity())))
             })
             .sum();
         let event_bytes: u128 = self.events.iter().map(|e| u128::from(crate::usize_to_u64(e.retained_bytes()))).sum();
+        let call_cap_bytes = calls.capacity().saturating_mul(std::mem::size_of::<crate::receipt::Hostcall>()) as u128;
+        let event_cap_bytes =
+            self.events.capacity().saturating_mul(std::mem::size_of::<crate::receipt::Event>()) as u128;
         let retained = u128::from(crate::usize_to_u64(self.budget.usage().allocated))
-            + memory
-            + u128::from(crate::usize_to_u64(self.input.capacity()))
-            + u128::from(self.output.capacity())
-            + call_bytes
-            + event_bytes
-            + (calls.capacity() * std::mem::size_of::<crate::receipt::Hostcall>()) as u128
-            + (self.events.capacity() * std::mem::size_of::<crate::receipt::Event>()) as u128
-            + std::mem::size_of::<Self>() as u128;
+            .saturating_add(memory)
+            .saturating_add(u128::from(crate::usize_to_u64(self.input.capacity())))
+            .saturating_add(u128::from(self.output.capacity()))
+            .saturating_add(call_bytes)
+            .saturating_add(event_bytes)
+            .saturating_add(call_cap_bytes)
+            .saturating_add(event_cap_bytes)
+            .saturating_add(std::mem::size_of::<Self>() as u128);
         if retained > self.plan.profile.limits.continuation_bytes as u128 {
             Err(crate::continuation::Failure::Allocation("continuation-retention-bound".into()))
         } else {

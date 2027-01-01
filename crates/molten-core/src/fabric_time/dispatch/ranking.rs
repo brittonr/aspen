@@ -19,7 +19,7 @@ impl SchedulerChoiceDecision {
                 runnable.phase = super::RunnablePhase::Running;
                 runnable.wait_turns = 0;
             } else {
-                runnable.wait_turns += 1;
+                runnable.wait_turns = runnable.wait_turns.saturating_add(1);
             }
         }
         state.choice_sequence = self.choice_sequence;

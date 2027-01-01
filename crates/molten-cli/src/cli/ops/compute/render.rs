@@ -170,7 +170,7 @@ pub fn render_compute_top(
     if out.len() > MAX_COMPUTE_TOP_RENDER_BYTES {
         let mut end = MAX_COMPUTE_TOP_RENDER_BYTES;
         while end > 0 && !out.is_char_boundary(end) {
-            end -= 1;
+            end = end.saturating_sub(1);
         }
         out.truncate(end);
     }

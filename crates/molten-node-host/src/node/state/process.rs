@@ -44,7 +44,7 @@ impl Executable {
         }
         let mut file = self.file.try_clone().map_err(crate::error::Failure::from)?;
         std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(0)).map_err(crate::error::Failure::from)?;
-        let mut bounded = std::io::Read::take(file, maximum + 1);
+        let mut bounded = std::io::Read::take(file, maximum.saturating_add(1));
         let capacity =
             usize::try_from(self.size).map_err(|_| super::invalid("executable size exceeds platform address range"))?;
         let mut bytes = Vec::with_capacity(capacity);

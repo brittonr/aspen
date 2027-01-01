@@ -21,7 +21,7 @@ async fn run_concurrent_multiplexed_streams(
                 &tgt,
                 molten_fabric_transport::MeshFrameSequence::new(seq),
                 &body,
-                molten_fabric_transport::MeshTickMs::new(10 + seq),
+                molten_fabric_transport::MeshTickMs::new(u64::saturating_add(10, seq)),
             )
             .await
             .map_err(|e| e.to_string())

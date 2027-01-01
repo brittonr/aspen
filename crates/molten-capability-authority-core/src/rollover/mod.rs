@@ -54,6 +54,7 @@ impl Default for UcanHotRotationPolicy {
 
 /// Reason why in-place UCAN hot rotation was denied fail-closed.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HotRotationDenial {
     InvalidPolicy(&'static str),
     InvalidGrant(&'static str),

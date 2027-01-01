@@ -185,7 +185,7 @@ fn compute_op_id(
     commit_and_parents: (&molten_vcs_core::VcsDigest, &[molten_vcs_core::VcsDigest]),
 ) -> molten_vcs_core::VcsDigest {
     let (wc_commit_digest, parent_ops) = commit_and_parents;
-    let mut op_parts: Vec<&[u8]> = Vec::with_capacity(4 + parent_ops.len());
+    let mut op_parts: Vec<&[u8]> = Vec::with_capacity(usize::saturating_add(4, parent_ops.len()));
     op_parts.push(repo_name.as_bytes());
     op_parts.push(origin_node.as_bytes());
     op_parts.push(view_digest.as_str().as_bytes());

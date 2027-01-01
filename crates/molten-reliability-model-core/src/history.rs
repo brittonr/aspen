@@ -4,6 +4,7 @@
 mod audit;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PublicOutcome {
     Acknowledged(Option<crate::generator::Value>),
     PreEffectDenied,
@@ -31,6 +32,7 @@ pub enum Input {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum Event {
     Invoke {
         event_index: u64,
@@ -259,7 +261,7 @@ where
     })?;
     let invocations = state.attempts.len() as u64;
     let completions = state.attempts.values().filter(|(_, outcome)| outcome.is_some()).count() as u64;
-    let pending = invocations - completions;
+    let pending = invocations.saturating_sub(completions);
     if state.logical.len() != plan.operations.len()
         || history.completeness.invocations != invocations
         || history.completeness.completions != completions
@@ -270,7 +272,7 @@ where
     if history.completeness.applied_faults != state.applied || history.completeness.observed_faults != state.observed {
         return Err(Issue::Incomplete);
     }
-    if state.uncertain + pending > u64::from(admitted.profile().evidence.max_uncertain) {
+    if state.uncertain.saturating_add(pending) > u64::from(admitted.profile().evidence.max_uncertain) {
         return Err(Issue::Bounds);
     }
     Ok(())

@@ -127,10 +127,10 @@ pub(super) fn validate_store_path(raw: &str, field: &str) -> crate::failures::Re
 }
 
 pub(super) fn decode_lower_hex<const N: usize>(value: &str, field: &str) -> crate::failures::Result<[u8; N]> {
-    if value.len() != N * 2 || !value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
+    if value.len() != N.saturating_mul(2) || !value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
         return Err(super::super::invalid(format!(
             "mantle source trust {field} must be {} lowercase hex characters",
-            N * 2
+            N.saturating_mul(2)
         )));
     }
     let mut out = [0u8; N];

@@ -15,6 +15,7 @@ const VEIN_ENVELOPE_ARITY: u64 = 5;
 
 /// Fail-closed validation or decode error for a Kamacite `vein_envelope`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum VeinEnvelopeError {
     Decode(crate::reader::failure::DecodeError),
     NotVeinEnvelopeRecord,

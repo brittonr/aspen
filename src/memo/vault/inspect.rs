@@ -80,17 +80,17 @@ pub fn status(root: &Path) -> Result<Status> {
         let (_key, bytes) = item.map_err(index_error)?;
         let value = parse_value(&parse_canonical_bytes(bytes.value())?)?;
         match value.tier.as_str() {
-            TIER_PURE => status.pure += 1,
-            TIER_SIMULATED => status.simulated += 1,
-            TIER_POLICY_CURRENT => status.policy_current += 1,
-            TIER_PRODUCTION_TRACE_ONLY => status.trace_only_tier += 1,
+            TIER_PURE => status.pure = status.pure.saturating_add(1),
+            TIER_SIMULATED => status.simulated = status.simulated.saturating_add(1),
+            TIER_POLICY_CURRENT => status.policy_current = status.policy_current.saturating_add(1),
+            TIER_PRODUCTION_TRACE_ONLY => status.trace_only_tier = status.trace_only_tier.saturating_add(1),
             _ => {}
         }
         match value.status.as_str() {
-            STATUS_PASS => status.pass += 1,
-            STATUS_DENY => status.deny += 1,
-            STATUS_ERROR => status.error += 1,
-            STATUS_TRACE_ONLY => status.trace_only_status += 1,
+            STATUS_PASS => status.pass = status.pass.saturating_add(1),
+            STATUS_DENY => status.deny = status.deny.saturating_add(1),
+            STATUS_ERROR => status.error = status.error.saturating_add(1),
+            STATUS_TRACE_ONLY => status.trace_only_status = status.trace_only_status.saturating_add(1),
             _ => {}
         }
     }

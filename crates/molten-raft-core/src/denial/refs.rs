@@ -9,6 +9,7 @@ pub const BLAKE3_HEX_LENGTH: usize = 64;
 pub const MAX_IDENTIFIER_BYTES: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContentRefIssue {
     MissingPrefix { value: String },
     HexLength { value: String },
@@ -32,6 +33,7 @@ impl core::fmt::Display for ContentRefIssue {
 impl core::error::Error for ContentRefIssue {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum IdentifierIssue {
     Length,
     Characters,

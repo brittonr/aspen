@@ -43,6 +43,7 @@ impl WorldPromotionGrantAction {
 /// The exact object a grant's action applies to. The action is the variant, so a grant cannot
 /// name one action with another action's target.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldPromotionGrantTarget {
     Promote {
         candidate_head: WorldCommitRef,

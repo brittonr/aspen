@@ -11,6 +11,7 @@ pub(crate) fn authority_ref(issuer: &str, holder: &str, policy_json: &str, resou
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Blocker {
     ProfileAbsent,
     EngineMismatch,

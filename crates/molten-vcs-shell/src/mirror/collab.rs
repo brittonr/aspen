@@ -107,7 +107,7 @@ fn extract_cob_tree_blob(
         return Ok(None);
     };
     let header = String::from_utf8_lossy(&record[..tab_pos]);
-    let path = String::from_utf8_lossy(&record[tab_pos + 1..]).to_string();
+    let path = String::from_utf8_lossy(&record[tab_pos.saturating_add(1)..]).to_string();
     let mut parts = header.split_whitespace();
     let (Some(_mode), Some(entry_type), Some(entry_oid)) = (parts.next(), parts.next(), parts.next()) else {
         return Ok(None);

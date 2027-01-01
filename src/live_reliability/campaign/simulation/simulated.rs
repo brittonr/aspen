@@ -118,8 +118,10 @@ impl Cohort {
     }
 
     fn advance(&self, milliseconds: u64) {
-        self.now_ns
-            .fetch_add(milliseconds * super::super::effects::NS_PER_MS, std::sync::atomic::Ordering::SeqCst);
+        self.now_ns.fetch_add(
+            milliseconds.saturating_mul(super::super::effects::NS_PER_MS),
+            std::sync::atomic::Ordering::SeqCst,
+        );
     }
 
     fn locked(&self) -> std::sync::MutexGuard<'_, State> {
@@ -160,7 +162,8 @@ impl super::super::ports::Remote for Cohort {
         let Some(node) = node.filter(|node| action.is_on_vm_host() || state.is_reachable(node)) else {
             return output(255, "", "ssh: connect to host: no route to host");
         };
-        let output = remote::act(&mut state, &node, action, now_ns + REBOOT_MS * super::super::effects::NS_PER_MS);
+        let output =
+            remote::act(&mut state, &node, action, now_ns.saturating_add(REBOOT_MS * super::super::effects::NS_PER_MS));
         state.elect(now_ns);
         output
     }
@@ -181,7 +184,7 @@ impl super::super::ports::Client for Cohort {
         fence_term: u64,
     ) -> Result<crate::live_reliability::protocol::Request, String> {
         let mut state = self.locked();
-        state.next_nonce += 1;
+        state.next_nonce = state.next_nonce.saturating_add(1);
         let nonce = *blake3::hash(&state.next_nonce.to_le_bytes()).as_bytes();
         let unsigned = serde_json::to_vec(request).map_err(|error| error.to_string())?;
         let mut signed = request.clone();

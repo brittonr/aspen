@@ -149,7 +149,7 @@ impl Harness {
         let workspace_root = manifest_root.parent().and_then(std::path::Path::parent).unwrap_or(manifest_root);
         command.current_dir(workspace_root).args(arguments);
         self.processes.push(LabeledChild::spawn(label, command, self.max_output_bytes)?);
-        Ok(ProcessHandle(self.processes.len() - 1))
+        Ok(ProcessHandle(self.processes.len().saturating_sub(1)))
     }
 
     /// Wait for an owned process to exit inside the budgets.

@@ -90,6 +90,7 @@ pub struct ContinuityAdmitOutcome {
 /// Replicable Continuity event exchanged over `onix.mesh.continuity.dataspace.v1` in live or
 /// simulated `IrohPeerMesh` transport.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContinuityReplicationEvent {
     Assert(ContinuityAssertionEnvelope),
     OwnerDisconnect(ContinuityDisconnectInput),

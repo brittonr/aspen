@@ -6,6 +6,7 @@
 /// traverse NAT/WAN via validated self-hosted `https://` `mesh-relay-v1` URLs while still
 /// preferring direct QUIC whenever reachable.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum MeshRelayPolicy {
     /// Disable relay servers completely (direct-QUIC LAN/loopback fast-path only).
     #[default]

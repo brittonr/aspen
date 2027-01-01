@@ -189,7 +189,7 @@ impl ChaosControlChainProjector {
             .checked_add(1)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("ChaosControl command index overflow"))?;
         self.last_lifecycle_generation = apply.lifecycle_generation;
-        self.projected_count += 1;
+        self.projected_count = self.projected_count.saturating_add(1);
         Ok(observation)
     }
 

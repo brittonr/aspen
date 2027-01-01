@@ -45,7 +45,7 @@ pub fn plugin_fixture_report_value(input: &PluginFixtureReportInput<'_>) -> Resu
         ("removal", input.removal_receipt_ref),
         ("upgrade", input.upgrade_receipt_ref),
     ];
-    let mut fields = Vec::with_capacity(refs.len() + 2);
+    let mut fields = Vec::with_capacity(refs.len().saturating_add(2));
     fields.push(string(PLUGIN_FIXTURE_REPORT_SCHEMA));
     fields.push(tagged_text("decision", PLUGIN_DECISION_PASS));
     for (label, reference) in refs {

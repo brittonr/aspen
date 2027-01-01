@@ -7,6 +7,7 @@ pub const MAX_EVIDENCE_EVENTS: u32 = 131_072;
 /// Largest `evidence.max_bytes` (128 MiB) [`admit`] accepts; mirrored as for
 /// [`MAX_EVIDENCE_EVENTS`]. The importer's witness, checker and input byte bounds derive from it.
 pub const MAX_EVIDENCE_BYTES: u64 = 134_217_728;
+const MAX_CHECKER_MEMO_BYTES: u64 = MAX_EVIDENCE_BYTES;
 /// Largest `recovery.timeout_ms` (one hour) [`admit`] accepts; mirrored as for
 /// [`MAX_EVIDENCE_EVENTS`].
 pub const MAX_RECOVERY_TIMEOUT_MS: u64 = 3_600_000;
@@ -180,7 +181,7 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
 
 fn validate_bounds(profile: &Register) -> Result<(), Issue> {
     let evidence = &profile.evidence;
-    let attempts = u64::from(profile.operations) * u64::from(evidence.max_attempts_per_operation);
+    let attempts = u64::from(profile.operations).saturating_mul(u64::from(evidence.max_attempts_per_operation));
     if profile.operations == 0
         || profile.operations > 4_096
         || profile.control_operations == 0
@@ -192,8 +193,9 @@ fn validate_bounds(profile: &Register) -> Result<(), Issue> {
         || profile.read_weight.checked_add(profile.write_weight).is_none()
         || evidence.max_attempts_per_operation == 0
         || evidence.max_attempts_per_operation > 16
-        || u64::from(profile.control_operations) + profile.endpoints.len() as u64 > u64::from(profile.operations)
-        || u64::from(evidence.max_events) < attempts * 2
+        || u64::from(profile.control_operations).saturating_add(profile.endpoints.len() as u64)
+            > u64::from(profile.operations)
+        || u64::from(evidence.max_events) < attempts.saturating_mul(2)
         || evidence.max_events > MAX_EVIDENCE_EVENTS
         || u64::from(evidence.max_uncertain) > attempts
         || evidence.max_bytes == 0
@@ -203,7 +205,7 @@ fn validate_bounds(profile: &Register) -> Result<(), Issue> {
         || evidence.checker_branches == 0
         || evidence.checker_branches > 10_000_000
         || evidence.checker_memo_bytes == 0
-        || evidence.checker_memo_bytes > 134_217_728
+        || evidence.checker_memo_bytes > MAX_CHECKER_MEMO_BYTES
         || evidence.checker_reductions == 0
         || evidence.checker_reductions > 1_000_000
     {

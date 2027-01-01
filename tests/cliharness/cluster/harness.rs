@@ -64,7 +64,9 @@ fn cli_cluster_harness_executes_checked_fixture_and_verifies_offline() -> CliRes
 fn bounded_fixture(extra: usize) -> String {
     let prefix = "molten.cluster.nodes.v1\nnode:fixture-a\n";
     let mut source = prefix.to_string();
-    source.push_str(&"\n".repeat(molten::cluster::MAX_CLUSTER_MANIFEST_BYTES - prefix.len() + extra));
+    source.push_str(&"\n".repeat(
+        usize::saturating_sub(molten::cluster::MAX_CLUSTER_MANIFEST_BYTES, prefix.len()).saturating_add(extra),
+    ));
     source
 }
 

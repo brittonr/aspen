@@ -55,7 +55,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                         if std::future::poll_fn(|cx| std::task::Poll::Ready(window.poll_tick(cx).is_ready())).await {
                             budget = config.delivery_limit;
                         }
-                        budget -= 1;
+                        budget = budget.saturating_sub(1);
                     }
                     Err(rejected) => {
                         let count = dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed).saturating_add(1);

@@ -15,6 +15,7 @@ pub const NESTED_PRESERVES_PREFIX: &str = "preserves error: ";
 
 /// Why the service FSM kernel denied an input.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ServiceFsmError {
     /// A record reader denial.
     View(molten_preserves_core::view::ViewError),

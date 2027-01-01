@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 
 /// What a recorded observation returned.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplayObservationOutcome {
     /// A result value, identified by content and length.
     Result { result_ref: String, byte_length: u64 },

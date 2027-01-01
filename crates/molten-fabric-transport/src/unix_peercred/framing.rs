@@ -100,7 +100,7 @@ pub(super) async fn write_admit_reply(
     stream: &mut tokio::net::UnixStream,
     receipt: &molten_core::fabric_transport::LocalPeerAdmissionReceipt,
 ) -> Result<(), super::LocalUnixTransportError> {
-    let mut payload = Vec::with_capacity(1 + receipt.receipt_ref.len());
+    let mut payload = Vec::with_capacity(usize::saturating_add(1, receipt.receipt_ref.len()));
     payload.push(STATUS_ADMIT);
     payload.extend_from_slice(receipt.receipt_ref.as_bytes());
     write_framed_bytes(stream, &payload).await
@@ -126,7 +126,7 @@ async fn write_denial_reply(
     denial: &molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial,
 ) -> Result<(), super::LocalUnixTransportError> {
     let summary = format!("{}:{}", denial.issue.code(), denial.receipt_ref);
-    let mut payload = Vec::with_capacity(1 + summary.len());
+    let mut payload = Vec::with_capacity(usize::saturating_add(1, summary.len()));
     payload.push(STATUS_DENY);
     payload.extend_from_slice(summary.as_bytes());
     write_framed_bytes(stream, &payload).await

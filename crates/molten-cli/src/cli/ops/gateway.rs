@@ -70,8 +70,8 @@ fn collect_fixture_chunks(
         .iter()
         .enumerate()
         .map(|(index, chunk)| {
-            let start = index * GATEWAY_CHUNK_SIZE_USIZE;
-            let end = (start + GATEWAY_CHUNK_SIZE_USIZE).min(body.len());
+            let start = index.saturating_mul(GATEWAY_CHUNK_SIZE_USIZE);
+            let end = start.saturating_add(GATEWAY_CHUNK_SIZE_USIZE).min(body.len());
             (chunk.chunk_ref.clone(), body[start..end].to_vec())
         })
         .collect::<std::collections::BTreeMap<_, _>>();

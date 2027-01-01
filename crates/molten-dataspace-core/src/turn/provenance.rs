@@ -283,8 +283,8 @@ fn valid_incarnation_token(value: &str) -> bool {
 
 fn decode_lower_hex_nibble(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'0'..=b'9' => Some(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Some((byte.saturating_sub(b'a')).saturating_add(10)),
         _ => None,
     }
 }

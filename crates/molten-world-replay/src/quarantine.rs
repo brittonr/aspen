@@ -46,6 +46,7 @@ impl QuarantineDivergenceStage {
 
 /// Fail-closed validation errors when assessing a quarantine replay capsule.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum QuarantineReplayError {
     MalformedCapsule(String),
     UnsupportedSchema(String),

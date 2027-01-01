@@ -209,15 +209,15 @@ pub(in super::super) async fn scan_events(
         };
         match &event {
             iroh_gossip::api::Event::NeighborUp(endpoint) => {
-                observed_events += 1;
+                observed_events = observed_events.saturating_add(1);
                 neighbor_events.push(format!("up:iroh:{endpoint}"));
             }
             iroh_gossip::api::Event::NeighborDown(endpoint) => {
-                observed_events += 1;
+                observed_events = observed_events.saturating_add(1);
                 neighbor_events.push(format!("down:iroh:{endpoint}"));
             }
             iroh_gossip::api::Event::Lagged => {
-                observed_events += 1;
+                observed_events = observed_events.saturating_add(1);
                 diagnostics.push("live Iroh serve listener lagged".to_string());
             }
             iroh_gossip::api::Event::Received(_) => {
@@ -230,14 +230,14 @@ pub(in super::super) async fn scan_events(
                     input.topic,
                     node_id,
                 )? {
-                    observed_events += 1;
+                    observed_events = observed_events.saturating_add(1);
                     transport_receipt_refs.push(received.transport_receipt_ref);
                 } else {
-                    dropped_unauthenticated += 1;
+                    dropped_unauthenticated = dropped_unauthenticated.saturating_add(1);
                 }
             }
             _ => {
-                observed_events += 1;
+                observed_events = observed_events.saturating_add(1);
                 diagnostics.push("live Iroh serve listener observed unrecognized gossip event".to_string());
             }
         }

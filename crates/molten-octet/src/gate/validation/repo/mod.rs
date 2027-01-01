@@ -24,39 +24,39 @@ pub(in crate::verdict) fn parse_effective_command(
     while index < tokens.len() {
         let token = &tokens[index];
         if token == "--" {
-            let args_len = tokens.len().saturating_sub(index + 1);
+            let args_len = tokens.len().saturating_sub(index.saturating_add(1));
             if args_len > MAX_OCTET_COMMAND_TOKENS {
                 return Err("octet cargo-check argument count exceeds command token bound".to_string());
             }
-            cargo_check_args = Some(tokens[index + 1..].to_vec());
+            cargo_check_args = Some(tokens[index.saturating_add(1)..].to_vec());
             break;
         }
         if token == "--output-format" {
-            let Some(value) = tokens.get(index + 1) else {
+            let Some(value) = tokens.get(index.saturating_add(1)) else {
                 return Err("missing value after --output-format in octet command".to_string());
             };
             output_format = value.clone();
-            index += 2;
+            index = index.saturating_add(2);
             continue;
         }
         if let Some(value) = token.strip_prefix("--output-format=") {
             output_format = value.to_string();
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
         if option_takes_value(token) {
-            if tokens.get(index + 1).is_none() {
+            if tokens.get(index.saturating_add(1)).is_none() {
                 return Err(format!("missing value after {token} in octet command"));
             }
-            index += 2;
+            index = index.saturating_add(2);
             continue;
         }
         if option_with_inline_value(token) || token == "--cache" {
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
         push_token_bounded(&mut scope_args, token.clone())?;
-        index += 1;
+        index = index.saturating_add(1);
     }
     let scope_args = if scope_args.is_empty() {
         workspace_config.default_scope.clone()

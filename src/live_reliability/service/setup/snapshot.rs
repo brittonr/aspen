@@ -46,7 +46,9 @@ fn largest_message(retention: u64) -> crate::failures::Result<crate::fabric_cons
         last_included_index: u64::MAX,
         last_included_term: u64::MAX,
         application_state_ref: reference.clone(),
-        completed_requests: (0..retention).map(|offset| (format!("blake3:{offset:064x}"), u64::MAX - offset)).collect(),
+        completed_requests: (0..retention)
+            .map(|offset| (format!("blake3:{offset:064x}"), u64::MAX.saturating_sub(offset)))
+            .collect(),
     };
     snapshot.snapshot_ref = crate::fabric_consistency::raft::snapshot_ref(&snapshot)?;
     let leader = "a".repeat(256);

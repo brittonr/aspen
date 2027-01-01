@@ -105,7 +105,7 @@ pub(in super::super) fn missing_required_adapters(adapters: &[NodeAdapterBinding
 
 pub(in super::super) fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Result<()> {
     for (index, adapter) in adapters.iter().enumerate() {
-        if adapters.iter().skip(index + 1).any(|other| other.name == adapter.name) {
+        if adapters.iter().skip(index.saturating_add(1)).any(|other| other.name == adapter.name) {
             return Err(MoltenError::invalid_harness(format!("duplicate node adapter name {}", adapter.name)));
         }
     }

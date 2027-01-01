@@ -1,5 +1,6 @@
 /// Fail-closed validation and decoding errors for [`super::MoltenTraceDerivationV1`].
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum TraceDerivationError {
     UnsupportedSchemaVersion { version: String },
     UnsupportedMode { mode: String },

@@ -109,6 +109,7 @@ pub struct ExecutionFence {
 
 /// Unified typed error returned by `aspen-sdk` capability handles and guest handlers.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SdkError {
     Host(HostError),
     Codec(crate::wire::CodecError),

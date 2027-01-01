@@ -18,6 +18,7 @@ pub const FORENSIC_CAPSULE_RETENTION_CLASS: &str = "replay-snapshot";
 /// Typed fail-closed errors for `ReplayComplete` redacted forensic capsule capture and
 /// verification.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ForensicCapsuleError {
     ProtectedRescueTargetForbidden { rescue_id: &'static str },
     SecretLeakDetected(&'static str),

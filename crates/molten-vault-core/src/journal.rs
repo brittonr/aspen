@@ -31,6 +31,7 @@ pub enum SecretAuditAction {
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum SecretAuditOutcome {
     Allowed,
     Denied { reason: alloc::string::String },

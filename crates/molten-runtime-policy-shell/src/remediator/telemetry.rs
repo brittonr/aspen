@@ -152,7 +152,8 @@ pub(super) fn parse_index_findings(text: &str) -> Result<Vec<FindingIndexEntry>>
         let location = parts[3].to_string();
         let file = location_file(&location);
         let key = (lint, crate_name, location, file);
-        *by_key.entry(key).or_insert(0) += 1;
+        let entry = by_key.entry(key).or_insert(0);
+        *entry = entry.saturating_add(1);
     }
     let mut findings = by_key
         .into_iter()
@@ -283,12 +284,8 @@ pub(super) fn source_scope_decision(
     )
 }
 
-pub(super) fn inventory_contains(
-    source_inventory: &std::collections::BTreeSet<String>,
-    file: &str,
-    normalized_file: Option<&str>,
-) -> bool {
-    source_inventory.contains(file) || normalized_file.is_some_and(|path| source_inventory.contains(path))
+pub(super) fn inventory_contains(inv: &std::collections::BTreeSet<String>, file: &str, norm: Option<&str>) -> bool {
+    inv.contains(file) || norm.is_some_and(|path| inv.contains(path))
 }
 
 pub(super) fn is_integration_test_path(file: &str, normalized_file: Option<&str>) -> bool {

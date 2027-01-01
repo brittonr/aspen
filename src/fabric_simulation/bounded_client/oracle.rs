@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RecoverySource {
     /// Read back before admitting peer ingress, bound to the owner's recovery receipt.
     Local(String),

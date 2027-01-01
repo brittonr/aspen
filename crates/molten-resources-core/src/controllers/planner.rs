@@ -63,7 +63,7 @@ pub fn validate_reconcile_completion(input: &ReconcileCompletionInput) -> Reconc
             )],
         };
     }
-    let mut diagnostics = Vec::with_capacity(input.required_effect_intents.len() + 3);
+    let mut diagnostics = Vec::with_capacity(input.required_effect_intents.len().saturating_add(3));
     if input.claimed_generation != input.current_generation {
         diagnostics.push(format!(
             "stale generation: claimed {} but current is {}",

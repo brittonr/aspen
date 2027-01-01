@@ -122,9 +122,9 @@ fn actor_output_slot(
         )));
     }
     let actor_output_index = if observation.events.last().is_some_and(super::super::audit::vetting::is_turn_journal) {
-        observation.events.len() - 2
+        observation.events.len().saturating_sub(2)
     } else {
-        observation.events.len() - 1
+        observation.events.len().saturating_sub(1)
     };
     let Some(actor_output_event) = observation.events.as_slice().get(actor_output_index) else {
         return Err(crate::failures::Failure::invalid_harness(format!(

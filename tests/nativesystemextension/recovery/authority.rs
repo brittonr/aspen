@@ -22,7 +22,7 @@ impl Operator {
             basalt::ucan::AudienceDid::from(basalt::ucan::TokenSigner::issuer(&holder).or_fail("operator holder DID")?);
         let now = molten::world_witness::WallClock::unix_seconds(&mut molten::world_witness::live_clock()?)?;
         let not_before = now.saturating_sub(1);
-        let expires = now + OPERATOR_AUTHORITY_SECONDS;
+        let expires = now.saturating_add(OPERATOR_AUTHORITY_SECONDS);
         let trust = molten::node_service_host::authority::wire::Trust {
             issuer: basalt::ucan::TokenSigner::issuer(&issuer).or_fail("operator issuer DID")?.as_str().to_string(),
             issuer_key: basalt::ucan::derive_ed25519_public_key(&[71; 32]).or_fail("operator issuer public key")?,
@@ -51,7 +51,7 @@ impl Operator {
         bundle_ref: &str,
         request: &molten::node_service_hosting::OperationRequest,
     ) -> TestResult<()> {
-        self.nonce += 1;
+        self.nonce = self.nonce.saturating_add(1);
         let capabilities = basalt::ucan::CapabilitySet::new(vec![
             basalt::ucan::CapabilityDocument::new(
                 molten::node_service_host::authority::resource(bundle_ref),

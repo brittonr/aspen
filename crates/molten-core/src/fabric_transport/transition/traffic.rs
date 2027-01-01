@@ -54,7 +54,7 @@ pub(super) fn send_frame(
         .streams
         .get_mut(&handle.stream_id.opaque_ref)
         .ok_or_else(|| vec![TransportIssue::UnknownStream])?;
-    next_stream.send_credit_bytes -= payload_bytes;
+    next_stream.send_credit_bytes = next_stream.send_credit_bytes.saturating_sub(payload_bytes);
     next_stream.inflight_bytes = next_stream_inflight;
     next_stream.next_send_sequence = next_sequence;
     next_session.inflight_bytes = next_session_inflight;
@@ -154,9 +154,9 @@ pub(super) fn acknowledge_frame(
         .streams
         .get_mut(&handle.stream_id.opaque_ref)
         .ok_or_else(|| vec![TransportIssue::UnknownStream])?;
-    next_stream.inflight_bytes -= payload_bytes;
+    next_stream.inflight_bytes = next_stream.inflight_bytes.saturating_sub(payload_bytes);
     next_stream.send_credit_bytes = next_credit;
-    next_session.inflight_bytes -= payload_bytes;
+    next_session.inflight_bytes = next_session.inflight_bytes.saturating_sub(payload_bytes);
     let mut acknowledged = event(
         TransportEventKind::FrameAcknowledged,
         step.operation_id,

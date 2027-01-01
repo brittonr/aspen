@@ -107,6 +107,7 @@ pub enum RolloutRollbackAuthorization<'a> {
 
 /// Exact typed errors emitted by [`ZeroTrustRolloutMachine`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RolloutTransitionError {
     InvalidPolicyBounds,
     AlreadyInEnforce,

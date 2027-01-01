@@ -106,7 +106,7 @@ pub(super) fn replay_effect_events(
         ));
     }
 
-    *replay_effect_index += 1;
+    *replay_effect_index = (*replay_effect_index).saturating_add(1);
     with_time_random_handler_receipt(step, step_index, vec![request_value, response_value])
 }
 

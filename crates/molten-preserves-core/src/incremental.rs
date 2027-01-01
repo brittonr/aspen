@@ -135,7 +135,7 @@ impl CanonicalWriter {
         let arena = &self.arena;
         self.ranges.sort_unstable_by(|left, right| arena[left.0..left.1].cmp(&arena[right.0..right.1]));
         self.sorted.clear();
-        self.sorted.reserve(end - group.base + 1);
+        self.sorted.reserve(end.saturating_sub(group.base).saturating_add(1));
         for &(start, stop) in &self.ranges {
             self.sorted.extend_from_slice(&self.arena[start..stop]);
         }

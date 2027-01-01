@@ -19,6 +19,7 @@ pub use self::framing::LocalUnixPeerCredClient;
 
 /// Typed fail-closed error returned by the async local `AF_UNIX` server/client adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LocalUnixTransportError {
     PolicyDenied(Box<molten_transport_fabric::unix_peercred::CanonicalLocalPeerDenial>),
     Host(molten_node_host::zero_trust::unix_peercred::LocalUnixHostError),

@@ -80,6 +80,7 @@ pub struct DerivedQuorums {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ProfileIssue {
     BaseExecutionReorders,
     BaseProposalReorders,

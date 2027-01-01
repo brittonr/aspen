@@ -3,6 +3,7 @@
 /// Why a bounded collection or count conversion was denied. Every variant is a
 /// [`crate::fault::FailureKind::InvalidHarness`] denial.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BoundError {
     /// `{label} count {count} exceeds maximum {maximum}`.
     CountExceeded {

@@ -98,7 +98,8 @@ pub fn split_kek(
         }
 
         for share_pos in 0..n_usize {
-            let x = u8::try_from(share_pos.saturating_add(1)).unwrap_or(0);
+            let x = u8::try_from(share_pos.saturating_add(1))
+                .map_err(|_| ThresholdError::InvalidParameters(alloc::string::String::from("share index overflow")))?;
             let y = field::eval_polynomial(&coeffs, x);
             if let Some(share_buf) = payloads.get_mut(share_pos)
                 && let Some(slot) = share_buf.get_mut(byte_idx)
@@ -111,7 +112,8 @@ pub fn split_kek(
 
     let mut shares = alloc::vec::Vec::with_capacity(n_usize);
     for (share_pos, payload) in payloads.iter().enumerate() {
-        let index = u8::try_from(share_pos.saturating_add(1)).unwrap_or(0);
+        let index = u8::try_from(share_pos.saturating_add(1))
+            .map_err(|_| ThresholdError::InvalidParameters(alloc::string::String::from("share index overflow")))?;
         shares.push(KekShare {
             schema: alloc::string::String::from(KEK_SHARE_SCHEMA),
             index,

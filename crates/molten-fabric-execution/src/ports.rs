@@ -60,6 +60,7 @@ pub struct PublishedStream {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum StreamPublication {
     Published(PublishedStream),
     Failed { diagnostic_code: &'static str },

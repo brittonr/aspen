@@ -30,14 +30,14 @@ pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crat
         entries: Vec::new(),
         leader_commit: super::REQUEST_INDEX,
         config_epoch: state.membership.config_epoch,
-        fencing_epoch: state.profile.fencing_epoch - 1,
+        fencing_epoch: state.profile.fencing_epoch.saturating_sub(1),
     };
     let group_binding_ref = state.profile.group_binding_ref.clone();
     let generation = state.profile.service_generation;
     let envelopes = [
         (generation, append.clone()),
         (generation, vote),
-        (generation - 1, append),
+        (generation.saturating_sub(1), append),
         (generation, stale_fencing),
     ];
     for (service_generation, message) in envelopes {

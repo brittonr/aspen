@@ -94,7 +94,9 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
             return None;
         }
         let last_index = peer.entries.last_key_value().map_or(snapshot_index, |(index, _)| *index);
-        if last_index < peer.commit_index || u64::try_from(peer.entries.len()) != Ok(last_index - snapshot_index) {
+        if last_index < peer.commit_index
+            || u64::try_from(peer.entries.len()) != Ok(last_index.saturating_sub(snapshot_index))
+        {
             return None;
         }
     }
@@ -126,7 +128,7 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
         }
     }
     if repair_base < committed_through {
-        for index in (repair_base + 1)..=committed_through {
+        for index in repair_base.saturating_add(1)..=committed_through {
             indices.insert(index);
             if indices.len() > MAX_RECONCILED_INDICES {
                 return None;
@@ -137,12 +139,12 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
 }
 
 pub(super) fn decide_unreadable(input: &ReconcileInput, index: u64, local: Option<&LocalEntry>) -> EntryRepairDecision {
-    let mut lacking = 0;
+    let mut lacking = 0usize;
     for peer in input.peers.iter().filter(|peer| !is_compacted(peer, index)) {
         if peer.entries.contains_key(&index) {
             return EntryRepairDecision::Wait;
         }
-        lacking += 1;
+        lacking = lacking.saturating_add(1);
     }
     if index <= input.local_commit_index || lacking < quorum(&input.voters) {
         return EntryRepairDecision::Wait;

@@ -59,7 +59,7 @@ fn find_next_nested_block<'a>(
             && let Some(close) = super::super::scanner::find_matching_delim(stmt, idx, '{', '}')
         {
             *scan_idx = close.saturating_add(1);
-            return Some((&stmt[idx + 1..close], stmt[idx].line));
+            return Some((&stmt[idx.saturating_add(1)..close], stmt[idx].line));
         }
         *scan_idx = idx.saturating_add(1);
     }
@@ -150,7 +150,7 @@ fn process_let_statement(
         return;
     };
     let pat = &stmt[1..eq_pos];
-    let rhs = &stmt[eq_pos + 1..];
+    let rhs = &stmt[eq_pos.saturating_add(1)..];
     let bound_names = match super::super::syntax::extract_bound_identifiers(pat) {
         Ok(names) => names,
         Err(exceeded) => {
@@ -199,15 +199,15 @@ fn scan_calls_in_tokens(
         if tokens[idx].is_punct('(')
             && idx > 0
             && let Some(close_paren) = super::super::scanner::find_matching_delim(tokens, idx, '(', ')')
-            && let Some(callee) = tokens[idx - 1].as_ident()
+            && let Some(callee) = tokens[idx.saturating_sub(1)].as_ident()
         {
             let site = CallSite {
                 file_label,
                 symbol,
                 tokens,
-                callee_idx: idx - 1,
+                callee_idx: idx.saturating_sub(1),
                 callee,
-                args: &tokens[idx + 1..close_paren],
+                args: &tokens[idx.saturating_add(1)..close_paren],
             };
             check_call_site(&site, state, findings);
         }
@@ -223,8 +223,8 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
     }
     let line = site.tokens[site.callee_idx].line;
 
-    if is_verify_call && site.callee_idx >= 2 && site.tokens[site.callee_idx - 1].is_punct('.') {
-        let receiver = super::super::syntax::extract_receiver_slice(site.tokens, site.callee_idx - 1);
+    if is_verify_call && site.callee_idx >= 2 && site.tokens[site.callee_idx.saturating_sub(1)].is_punct('.') {
+        let receiver = super::super::syntax::extract_receiver_slice(site.tokens, site.callee_idx.saturating_sub(1));
         if is_pinned_root_expression(receiver, state) {
             return;
         }

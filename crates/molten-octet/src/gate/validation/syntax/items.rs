@@ -14,7 +14,10 @@ pub(super) fn parse_impl_deserialize_target(
             has_deserialize = true;
         }
         if has_deserialize && tokens[cursor].is_ident("for") {
-            return tokens.get(cursor + 1).and_then(super::super::scanner::Token::as_ident).map(ToOwned::to_owned);
+            return tokens
+                .get(cursor.saturating_add(1))
+                .and_then(super::super::scanner::Token::as_ident)
+                .map(ToOwned::to_owned);
         }
         cursor = cursor.saturating_add(1);
     }
@@ -65,7 +68,7 @@ pub(super) fn parse_fn_item<'a>(
     fn_idx: usize,
     self_type: Option<&str>,
 ) -> Result<Option<(super::ParsedFunction<'a>, usize)>, super::ParserBoundExceeded> {
-    let Some(fn_name) = tokens.get(fn_idx + 1).and_then(super::super::scanner::Token::as_ident) else {
+    let Some(fn_name) = tokens.get(fn_idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident) else {
         return Ok(None);
     };
     let mut cursor = fn_idx.saturating_add(2);
@@ -78,7 +81,7 @@ pub(super) fn parse_fn_item<'a>(
     let Some(close_paren) = super::super::scanner::find_matching_delim(tokens, cursor, '(', ')') else {
         return Ok(None);
     };
-    let params = parse_params(&tokens[cursor + 1..close_paren])?;
+    let params = parse_params(&tokens[cursor.saturating_add(1)..close_paren])?;
     let mut body_cursor = close_paren.saturating_add(1);
     while body_cursor < tokens.len() && !tokens[body_cursor].is_punct('{') {
         if tokens[body_cursor].is_punct(';') {
@@ -98,7 +101,7 @@ pub(super) fn parse_fn_item<'a>(
             symbol,
             enclosing_self_type: self_type.map(ToOwned::to_owned),
             params,
-            body: &tokens[body_cursor + 1..close_brace],
+            body: &tokens[body_cursor.saturating_add(1)..close_brace],
         },
         close_brace.saturating_add(1),
     )))
@@ -120,7 +123,7 @@ fn parse_params(
         if let Some(colon_pos) = segment.iter().position(|tok| tok.is_punct(':'))
             && let Some(name) = segment[..colon_pos].iter().rev().find_map(super::super::scanner::Token::as_ident)
         {
-            params.push((name.to_owned(), &segment[colon_pos + 1..]));
+            params.push((name.to_owned(), &segment[colon_pos.saturating_add(1)..]));
         }
     }
     Ok(params)

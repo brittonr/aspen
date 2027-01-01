@@ -52,6 +52,7 @@ pub struct ServiceProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum BindingIssue {
     /// The declared replica runs another base than the descriptor or its voter count requires.
     BaseMismatch,

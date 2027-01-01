@@ -17,7 +17,7 @@ impl super::VcsStateMachine {
             if steps >= super::MAX_ANCESTRY_WALK_STEPS {
                 return false;
             }
-            steps += 1;
+            steps = steps.saturating_add(1);
             if !visited.insert(current.clone()) {
                 continue;
             }

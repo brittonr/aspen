@@ -39,7 +39,7 @@ impl PackedInteger {
         }
         let fill = if self.is_negative() { 0xff } else { 0x00 };
         let mut buffer = [fill; I128_WIDTH];
-        buffer[I128_WIDTH - self.0.len()..].copy_from_slice(&self.0);
+        buffer[usize::saturating_sub(I128_WIDTH, self.0.len())..].copy_from_slice(&self.0);
         Some(i128::from_be_bytes(buffer))
     }
 
@@ -55,7 +55,7 @@ impl PackedInteger {
             return None;
         }
         let mut buffer = [0; I128_WIDTH];
-        buffer[I128_WIDTH - magnitude.len()..].copy_from_slice(magnitude);
+        buffer[usize::saturating_sub(I128_WIDTH, magnitude.len())..].copy_from_slice(magnitude);
         Some(u128::from_be_bytes(buffer))
     }
 
@@ -82,7 +82,7 @@ impl PackedInteger {
         while magnitude.iter().any(|byte| *byte != 0) {
             let (quotient, remainder) = divide_by_ten(&magnitude);
             magnitude = quotient;
-            digits.push(char::from(b'0' + remainder));
+            digits.push(char::from(u8::saturating_add(b'0', remainder)));
         }
         if is_negative {
             digits.push('-');
@@ -137,7 +137,7 @@ impl From<u128> for PackedInteger {
     }
 }
 
-fn is_redundant_pair(first: u8, second: u8) -> bool {
+const fn is_redundant_pair(first: u8, second: u8) -> bool {
     let is_positive_padding = first == 0x00 && second & 0x80 == 0;
     let is_negative_padding = first == 0xff && second & 0x80 != 0;
     is_positive_padding || is_negative_padding

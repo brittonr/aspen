@@ -232,7 +232,7 @@ impl FramedPayload {
 
 fn encode_hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for &byte in bytes {
         out.push(HEX[usize::from(byte >> 4)] as char);
         out.push(HEX[usize::from(byte & 0x0f)] as char);
@@ -247,8 +247,8 @@ fn decode_hex_32(text: &str) -> crate::error::Result<[u8; super::types::TRUST_RO
     let bytes = text.as_bytes();
     let mut out = [0u8; super::types::TRUST_ROOT_SECRET_BYTES];
     for (index, slot) in out.iter_mut().enumerate() {
-        let hi = hex_nibble(bytes[index * 2])?;
-        let lo = hex_nibble(bytes[index * 2 + 1])?;
+        let hi = hex_nibble(bytes[index.saturating_mul(2)])?;
+        let lo = hex_nibble(bytes[index.saturating_mul(2).saturating_add(1)])?;
         *slot = (hi << 4) | lo;
     }
     Ok(out)
@@ -256,8 +256,8 @@ fn decode_hex_32(text: &str) -> crate::error::Result<[u8; super::types::TRUST_RO
 
 fn hex_nibble(byte: u8) -> crate::error::Result<u8> {
     match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok((byte.saturating_sub(b'a')).saturating_add(10)),
         _ => Err(crate::error::Failure::invalid_harness("local personal trust root secret contains non-hex byte")),
     }
 }

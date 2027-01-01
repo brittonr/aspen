@@ -124,6 +124,7 @@ pub enum FamilyEvidenceKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum FamilyEvidencePayload {
     DurableRestart {
         pre_restart_store_ref: String,
@@ -205,6 +206,7 @@ pub struct VerifiedFamilyRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FamilyRowStatus {
     NotRecorded,
     BoundedObserved(VerifiedFamilyRow),

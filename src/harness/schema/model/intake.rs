@@ -127,9 +127,9 @@ fn suite_fixtures(
 ) -> crate::failures::Result<(usize, SuiteFixtures)> {
     let mut cursor = 3;
     let mut fixtures = SuiteFixtures::default();
-    while cursor < arity - 1 {
+    while cursor < arity.saturating_sub(1) {
         match fixtures.apply_field(&suite[cursor])? {
-            SuiteFieldStatus::Applied => cursor += 1,
+            SuiteFieldStatus::Applied => cursor = cursor.saturating_add(1),
             SuiteFieldStatus::Unknown => {
                 return Err(crate::failures::Failure::invalid_harness(
                     "unexpected suite field before steps; expected optional budget, actor registry, capabilities, policy, then steps",

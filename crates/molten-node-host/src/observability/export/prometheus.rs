@@ -86,6 +86,7 @@ impl Default for ScrapeAuthPolicy {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum ScrapeAuthError {
     MissingCapability,
     UnauthorizedToken,

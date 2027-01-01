@@ -291,8 +291,8 @@ fn decode_hex_utf8(hex: &str) -> Result<String, super::FlightRecorderError> {
 
 fn nibble(byte: u8) -> Result<u8, super::FlightRecorderError> {
     match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok((byte.saturating_sub(b'a')).saturating_add(10)),
         _ => Err(super::FlightRecorderError::Codec(String::from("non-hex nibble"))),
     }
 }

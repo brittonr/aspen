@@ -68,7 +68,7 @@ pub fn verify_record(
         || record.issued_at > input.now
         || record.expires_at < input.now
         || record.expires_at < record.issued_at
-        || input.now - record.issued_at > input.max_age
+        || input.now.saturating_sub(record.issued_at) > input.max_age
     {
         return Err(crate::failures::Failure::invalid_harness(
             "federation record purpose, generation or freshness denied",

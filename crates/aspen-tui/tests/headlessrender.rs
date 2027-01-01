@@ -75,7 +75,7 @@ fn build_sample_recorder() -> molten_node_host::observability::FlightRecorder {
 
 fn seal_capsule(
     kind: molten_core::fabric_observability::CapsuleKind,
-) -> molten_core::fabric_observability::FlightCapsule {
+) -> Result<molten_core::fabric_observability::FlightCapsule, String> {
     let fence = molten_node_host::observability::ObserveGrantFence::new(1);
     let recorder = build_sample_recorder();
     let scope = match kind {
@@ -98,12 +98,7 @@ fn seal_capsule(
         grant: &grant,
         now_ms: 1_000,
     };
-    let sealed = recorder.seal_capsule(&request, &fence);
-    assert!(sealed.is_ok(), "fixture capsule sealing failed");
-    match sealed {
-        Ok(capsule) => capsule,
-        Err(_) => unreachable!(),
-    }
+    recorder.seal_capsule(&request, &fence).map_err(|err| format!("{err:?}"))
 }
 
 #[test]
@@ -197,14 +192,16 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
 
 #[test]
 fn trace_debug_view_refuses_diagnostic_redacted_and_evicted_capsules_fail_closed() {
-    let redacted = seal_capsule(molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted);
+    let redacted =
+        seal_capsule(molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted).expect("redacted capsule");
     let redacted_open = aspen_tui::TraceDebugView::open(redacted);
     assert!(matches!(
         redacted_open,
         Err(ref issues) if issues.contains(&molten_core::fabric_observability::CapsuleIssue::ExactReplayDeniedRedactedCapsule)
     ));
 
-    let mut evicted = seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete);
+    let mut evicted =
+        seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete).expect("evicted capsule");
     evicted.eviction_watermark.evicted_turn_count = 1;
     let evicted_open = aspen_tui::TraceDebugView::open(evicted);
     assert!(matches!(
@@ -218,7 +215,8 @@ fn trace_debug_view_refuses_diagnostic_redacted_and_evicted_capsules_fail_closed
 
 #[test]
 fn trace_debug_view_steps_diffs_and_highlights_first_divergence() {
-    let replay_capsule = seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete);
+    let replay_capsule =
+        seal_capsule(molten_core::fabric_observability::CapsuleKind::ReplayComplete).expect("replay capsule");
     let opened = aspen_tui::TraceDebugView::open(replay_capsule.clone());
     assert!(opened.is_ok(), "ReplayComplete capsule must open cleanly");
     let Ok(mut debugger) = opened else {

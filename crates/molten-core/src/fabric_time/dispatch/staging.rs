@@ -68,10 +68,10 @@ impl SchedulerCommandDecision {
                 }
             }
             if self.enqueue.is_some() {
-                state.next_enqueue_sequence += 1;
+                state.next_enqueue_sequence = state.next_enqueue_sequence.saturating_add(1);
             }
             if self.terminal.is_some() {
-                state.next_terminal_sequence += 1;
+                state.next_terminal_sequence = state.next_terminal_sequence.saturating_add(1);
                 super::upkeep::reclaim_terminal_history(state);
             }
         }

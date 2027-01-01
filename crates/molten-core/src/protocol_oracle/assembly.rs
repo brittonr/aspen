@@ -12,6 +12,7 @@ pub struct AdmittedProjection {
 
 /// Why a cohort cannot support a passing result.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CompletenessGap {
     /// A lossless participant skipped a source sequence.
     SequenceGap {

@@ -23,6 +23,7 @@ pub enum ReplicaErrorClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaError {
     /// The input breaks a protocol, bound, or binding invariant.
     Denied(&'static str),

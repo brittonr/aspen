@@ -26,6 +26,7 @@ pub struct ProvisionInput {
 /// secret and signs readiness probes; a client root keeps only the probe public key its grant
 /// names, so a controller never holds a node's probe secret and its root can never sign a probe.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProbeKey {
     /// A node-owned 32-byte probe secret, persisted owner-only in the root.
     Secret([u8; 32]),

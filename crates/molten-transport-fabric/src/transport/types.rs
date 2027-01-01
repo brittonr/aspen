@@ -11,7 +11,7 @@ pub const METRICS_SNAPSHOT_SCHEMA: &str = "molten.node.metrics-snapshot-receipt.
 pub const EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA: &str = "molten.node.external-diagnostics-bridge-receipt.v1";
 
 pub(super) const MIN_GENERATION: u64 = 1;
-pub(super) const MAX_GENERATION: u64 = u64::MAX - 1;
+pub(super) const MAX_GENERATION: u64 = u64::MAX.saturating_sub(1);
 pub(super) const MAX_ALPN_BYTES: usize = 64;
 pub(super) const MAX_HANDLER_KIND_BYTES: usize = 64;
 pub(super) const MAX_REF_COUNT: usize = 64;

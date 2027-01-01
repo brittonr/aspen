@@ -6,6 +6,7 @@ const REQUEST_RECORD_LABEL: &str = "component-effect-request-v1";
 
 /// Typed WIT effect request envelope for `molten.wasm.component.effects.v1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectRequest {
     KvRead {
         key: alloc::string::String,

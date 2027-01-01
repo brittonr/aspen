@@ -45,6 +45,7 @@ pub enum DagTransportFixtureFault {
     PartitionAt { sequence: usize },
 }
 
+#[octet::sealed_enum]
 enum DagTransportMechanism {
     Deterministic(DeterministicAdapter),
     IrohLive {

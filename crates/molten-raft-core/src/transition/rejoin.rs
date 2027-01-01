@@ -17,7 +17,7 @@ pub(super) fn retry(
     let ReplicaRejoin::Recovering(round) = &mut next.rejoin else {
         return Err(crate::denial::ReplicaError::Denied("recovery retry requires a round"));
     };
-    if round.peers.len() + 1 == voters && round.peers.values().all(|peer| peer.is_complete) {
+    if round.peers.len().saturating_add(1) == voters && round.peers.values().all(|peer| peer.is_complete) {
         round.round_ref = next.active_election_timer_ref.clone();
         round.peers.clear();
     }

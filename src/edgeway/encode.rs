@@ -105,7 +105,7 @@ pub(super) fn required_chunks_for_range(
     }
     let offset = usize::try_from(range.offset)
         .map_err(|error| MoltenError::invalid_harness(format!("gateway range offset unsupported: {error}")))?;
-    let end = usize::try_from(range.offset + range.length)
+    let end = usize::try_from(range.offset.saturating_add(range.length))
         .map_err(|error| MoltenError::invalid_harness(format!("gateway range end unsupported: {error}")))?;
     let first = offset
         .checked_div(chunk_size)
@@ -133,7 +133,7 @@ pub(super) fn reconstruct_verified_range(
     let mut output = Vec::new();
     let offset = usize::try_from(range.offset)
         .map_err(|error| MoltenError::invalid_harness(format!("gateway range offset unsupported: {error}")))?;
-    let end = usize::try_from(range.offset + range.length)
+    let end = usize::try_from(range.offset.saturating_add(range.length))
         .map_err(|error| MoltenError::invalid_harness(format!("gateway range end unsupported: {error}")))?;
     if range.length == EMPTY_RANGE_LENGTH {
         return Ok(output);
@@ -160,7 +160,7 @@ pub(super) fn reconstruct_verified_range(
             push_diagnostic(diagnostics, "wrong chunk length denies before response")?;
             continue;
         }
-        let chunk_start = index * chunk_size;
+        let chunk_start = index.saturating_mul(chunk_size);
         let wanted_start = offset.saturating_sub(chunk_start);
         let wanted_end = end.saturating_sub(chunk_start).min(bytes.len());
         output.extend_from_slice(&bytes[wanted_start..wanted_end]);

@@ -252,10 +252,10 @@ impl RuntimeState {
     }
 
     fn facet_depth(&self, facet_id: &str) -> usize {
-        let mut depth = 1;
+        let mut depth = 1usize;
         let mut cursor = self.facets.get(facet_id).and_then(|facet| facet.parent.clone());
         while let Some(parent) = cursor {
-            depth += 1;
+            depth = depth.saturating_add(1);
             cursor = self.facets.get(&parent).and_then(|facet| facet.parent.clone());
         }
         depth

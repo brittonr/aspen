@@ -29,6 +29,7 @@ pub enum BatchIssue {
 
 /// The fact that permits capacity behind an expired lease to be reused.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EnforcementFact {
     /// An observed stop of the external work.
     ObservedStop { observation_ref: String },

@@ -72,7 +72,7 @@ impl redb::StorageBackend for FaultBackend {
         let start = usize::try_from(offset).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
         let bytes = medium
             .visible
-            .get(start..start + out.len())
+            .get(start..start.saturating_add(out.len()))
             .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::UnexpectedEof))?;
         out.copy_from_slice(bytes);
         Ok(())
@@ -96,10 +96,10 @@ impl redb::StorageBackend for FaultBackend {
     fn write(&self, offset: u64, data: &[u8]) -> Result<(), std::io::Error> {
         let mut medium = self.0.medium();
         let start = usize::try_from(offset).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
-        if medium.visible.len() < start + data.len() {
-            medium.visible.resize(start + data.len(), 0);
+        if medium.visible.len() < start.saturating_add(data.len()) {
+            medium.visible.resize(start.saturating_add(data.len()), 0);
         }
-        medium.visible[start..start + data.len()].copy_from_slice(data);
+        medium.visible[start..start.saturating_add(data.len())].copy_from_slice(data);
         Ok(())
     }
 }

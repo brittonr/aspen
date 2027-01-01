@@ -30,6 +30,7 @@ pub struct BroadcastPriorityRevocationFrame {
 
 /// Typed fail-closed errors returned by [`MeshPriorityRevocationCoordinator`].
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum RevocationLaneError {
     Codec(molten_transport_fabric::revocation::PriorityRevocationCodecError),
     HostLane(molten_node_host::observability::PriorityRevocationLaneError),

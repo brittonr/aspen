@@ -6,6 +6,7 @@ pub const MAX_WATCH_EVENTS: usize = 256;
 
 /// Truthful connection/authorization status of a read-only `molten/observe/1` stream.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum StreamStatus {
     Connected,
     Revoked(String),

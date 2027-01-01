@@ -93,7 +93,7 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
                     return Err(error);
                 }
             };
-            let chunk_start = index * window.chunk_size;
+            let chunk_start = index.saturating_mul(window.chunk_size);
             let wanted_start = window.offset.saturating_sub(chunk_start);
             let wanted_end = window.end.saturating_sub(chunk_start).min(chunk_bytes.len());
             crate::blocks::tree::limits::extend_bytes_bounded(

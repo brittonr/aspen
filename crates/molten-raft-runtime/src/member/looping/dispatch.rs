@@ -7,11 +7,7 @@ use crate::member::backend::RaftTransportBackend;
 type Effect = molten_raft_core::model::ReplicaEffect;
 
 pub(super) fn partition_effects(effects: Vec<Effect>) -> (Vec<Effect>, Vec<Effect>) {
-    // Crash-safe durability order:
-    // 1. Log entries & flushes (`PersistEntries`, `FlushLog`) so log indexes exist on disk before any
-    //    commit_index or hard state referencing them is persisted.
-    // 2. Snapshots (`PersistSnapshot`) so compacted prefixes are durable before metadata commits.
-    // 3. Hard state & commit markers (`PersistRebuildMarker`, `PersistHardState`, `PersistCommit`).
+    // Crash-safe durability order: (1) log entries & flushes, (2) snapshots, (3) hard state & commits.
     let cap = effects.len();
     let mut entries_and_flush = Vec::with_capacity(cap);
     let mut snapshots = Vec::with_capacity(cap);
@@ -27,7 +23,9 @@ pub(super) fn partition_effects(effects: Vec<Effect>) -> (Vec<Effect>, Vec<Effec
             other => post_persist.push(other),
         }
     }
-    let mut persistence = Vec::with_capacity(entries_and_flush.len() + snapshots.len() + hard_state_and_commit.len());
+    let mut persistence = Vec::with_capacity(
+        entries_and_flush.len().saturating_add(snapshots.len()).saturating_add(hard_state_and_commit.len()),
+    );
     persistence.extend(entries_and_flush);
     persistence.extend(snapshots);
     persistence.extend(hard_state_and_commit);
@@ -197,15 +195,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                                 &mut self.term_fence,
                                 &mut self.highest_fencing_token,
                             );
-                            let hard = super::envelope::hard_state_snapshot(
-                                self,
-                                self.replica.current_term,
-                                self.replica.voted_for.clone(),
-                                matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
-                            );
-                            if let Err(err) = self.store.save_hard_state(&hard) {
-                                self.halt_on_storage_error(&err);
-                            }
+                            self.persist_current_hard_state();
                         }
                         Err(err) => {
                             let _ = self.halt_on_apply_error(format!("install snapshot failed: {err}"));
@@ -248,22 +238,20 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
                 if let Some(pending) = self.pending_reads.remove(&request_ref) {
                     type Disp = molten_raft_core::model::ReadDisposition;
                     let result = match disposition {
-                        Disp::Current | Disp::Local => {
+                        Disp::Current | Disp::Local
                             if mode == molten_raft_core::model::ReadMode::Linearizable
-                                && self.verified_last_applied < observed_index
-                            {
-                                Err(crate::member::RuntimeError::LeaderNotReady {
-                                    term: self.replica.current_term,
-                                })
-                            } else {
-                                Ok(crate::member::ReadBarrierOutcome {
-                                    node_id: self.replica.node_id.clone(),
-                                    term: self.replica.current_term,
-                                    mode: mode.as_str().to_owned(),
-                                    observed_index,
-                                })
-                            }
+                                && self.verified_last_applied < observed_index =>
+                        {
+                            Err(crate::member::RuntimeError::LeaderNotReady {
+                                term: self.replica.current_term,
+                            })
                         }
+                        Disp::Current | Disp::Local => Ok(crate::member::ReadBarrierOutcome {
+                            node_id: self.replica.node_id.clone(),
+                            term: self.replica.current_term,
+                            mode: mode.as_str().to_owned(),
+                            observed_index,
+                        }),
                         Disp::Retryable if mode == molten_raft_core::model::ReadMode::Lease => {
                             Err(crate::member::RuntimeError::UnsupportedReadMode {
                                 mode,
@@ -292,6 +280,18 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
             | Effect::FlushLog { .. }
             | Effect::PersistCommit { .. }
             | Effect::PersistSnapshot { .. } => {}
+        }
+    }
+
+    fn persist_current_hard_state(&mut self) {
+        let hard = super::envelope::hard_state_snapshot(
+            self,
+            self.replica.current_term,
+            self.replica.voted_for.clone(),
+            matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+        );
+        if let Err(err) = self.store.save_hard_state(&hard) {
+            self.halt_on_storage_error(&err);
         }
     }
 }

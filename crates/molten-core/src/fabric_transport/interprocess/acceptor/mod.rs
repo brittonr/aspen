@@ -191,6 +191,7 @@ impl CrossProcessListenerCommandKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessListenerCommand {
     Start,
     MarkReady(ListenerReadinessObservation),

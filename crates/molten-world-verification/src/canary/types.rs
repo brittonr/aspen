@@ -1,5 +1,6 @@
 /// Exact typed fail-closed errors for shadow live-upgrade gating and rollback.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ShadowUpgradeGateError {
     UnsupportedSchema {
         schema: String,

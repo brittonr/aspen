@@ -51,6 +51,7 @@ pub trait NativeEffectRouter: crate::system_extension::FabricEffectPort + Send {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum NativeEffectDisposition {
     NotRequested,
     Unrouted,

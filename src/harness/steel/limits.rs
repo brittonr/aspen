@@ -63,7 +63,7 @@ impl Meter {
         if state.hostcall_count >= STEEL_MAX_HOSTCALLS {
             return Err(self.exhaust(&mut state, Exhaustion::Hostcalls));
         }
-        state.hostcall_count += 1;
+        state.hostcall_count = state.hostcall_count.saturating_add(1);
         Ok(())
     }
 

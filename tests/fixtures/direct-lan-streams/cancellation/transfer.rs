@@ -192,11 +192,12 @@ fn assert_receipt(
     interrupt: Interrupt,
     ledger: &fixture::Ledger,
 ) {
-    assert_eq!(receipt.terminal, match interrupt {
-        Interrupt::Cancel => molten::fabric_transport::DirectStreamTerminal::Cancelled,
-        Interrupt::Timeout => molten::fabric_transport::DirectStreamTerminal::Timeout,
-        Interrupt::Drop => unreachable!(),
-    });
+    let expected_terminal = match interrupt {
+        Interrupt::Cancel => Some(molten::fabric_transport::DirectStreamTerminal::Cancelled),
+        Interrupt::Timeout => Some(molten::fabric_transport::DirectStreamTerminal::Timeout),
+        Interrupt::Drop => None,
+    };
+    assert_eq!(Some(receipt.terminal), expected_terminal, "unexpected interrupt kind for receipt assertion");
     assert_eq!(
         receipt.delivery,
         molten::fabric_transport::DeliveryOutcome::Uncertain,

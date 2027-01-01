@@ -80,7 +80,7 @@ fn divide_by_ten(magnitude: &[u8]) -> (Vec<u8>, u8) {
         quotient.push(low_byte(current / 10));
         remainder = current % 10;
     }
-    (quotient, b'0' + low_byte(remainder))
+    (quotient, u8::saturating_add(b'0', low_byte(remainder)))
 }
 
 /// The low byte of `value`, which the caller keeps below 256.

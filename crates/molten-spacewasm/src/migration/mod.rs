@@ -22,6 +22,7 @@ const MAX_ID_BYTES: usize = 128;
 
 /// Exact typed fail-closed errors for shadow Wasm live-upgrade rebasing.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ShadowRebaseError {
     InvalidIdentifier { field: &'static str, value: String },
     InvalidDigest { field: &'static str, value: String },

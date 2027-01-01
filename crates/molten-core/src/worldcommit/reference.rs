@@ -147,6 +147,7 @@ digest_reference!(AuthorityObservationRootRef);
 digest_reference!(OpaqueMachineSnapshotRootRef);
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum WorldRootRef {
     Artifact(ArtifactRootRef),
     Schema(SchemaRootRef),

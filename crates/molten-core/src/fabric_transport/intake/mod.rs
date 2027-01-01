@@ -214,19 +214,19 @@ impl ReceiveGate {
                 })
             }
         };
-        let elapsed = now - bucket.refill_at;
+        let elapsed = now.saturating_sub(bucket.refill_at);
         let refill = elapsed / self.refill_interval;
-        let missing = self.budget.burst - bucket.tokens;
+        let missing = self.budget.burst.saturating_sub(bucket.tokens);
         if refill >= missing {
             bucket.tokens = self.budget.burst;
             bucket.refill_at = now;
         } else {
             // refill < missing guarantees this addition cannot exceed burst.
-            bucket.tokens += refill;
-            bucket.refill_at = now - elapsed % self.refill_interval;
+            bucket.tokens = bucket.tokens.saturating_add(refill);
+            bucket.refill_at = now.saturating_sub(elapsed % self.refill_interval);
         }
         if bucket.tokens == 0 {
-            let retry_ticks = self.budget.refill_ticks - (now - bucket.refill_at);
+            let retry_ticks = self.budget.refill_ticks.saturating_sub(now.saturating_sub(bucket.refill_at));
             if now.checked_add(retry_ticks).is_none() {
                 return Err(ReceiveDeny::terminal(ReceiveDenyReason::TickOverflow));
             }
@@ -235,7 +235,7 @@ impl ReceiveGate {
                 retry_ticks: Some(retry_ticks),
             });
         }
-        bucket.tokens -= 1;
+        bucket.tokens = bucket.tokens.saturating_sub(1);
         validate_observation(&observation)?;
         Ok(GatedInbound { observation })
     }

@@ -149,7 +149,11 @@ pub fn decode_callback_envelope(
     }
     let payload = parse_optional_value(&fields[11], "callback payload", maximum_value_bytes)?;
     let state = parse_optional_value(&fields[14], "callback state", maximum_value_bytes)?;
-    require_item_bound(payload.iter().count() + state.iter().count(), maximum_items, "callback input values")?;
+    require_item_bound(
+        payload.iter().count().saturating_add(state.iter().count()),
+        maximum_items,
+        "callback input values",
+    )?;
     let invocation = CallbackInvocation {
         callback,
         generation: crate::system_extension::Generation::new(required_u64(&fields[6], "callback generation")?),

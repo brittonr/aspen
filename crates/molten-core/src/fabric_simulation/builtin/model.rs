@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReferenceServiceState {
     TransactionalKeyValue(TransactionalKeyValueState),
     ReplicatedLog(ReplicatedLogState),
@@ -28,6 +29,7 @@ pub struct TransactionalKeyValueState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransactionalKeyValueOperation {
     Commit {
         expected_version: u64,
@@ -65,6 +67,7 @@ impl Default for ReplicatedLogState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicatedLogOperation {
     Append {
         payload_ref: String,
@@ -113,6 +116,7 @@ pub struct DistributedSchedulerState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DistributedSchedulerOperation {
     Submit {
         job_id: String,
@@ -134,6 +138,7 @@ pub enum DistributedSchedulerOperation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReferenceServiceOperation {
     TransactionalKeyValue(TransactionalKeyValueOperation),
     ReplicatedLog(ReplicatedLogOperation),

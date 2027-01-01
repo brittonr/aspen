@@ -39,8 +39,9 @@ pub(super) fn validate_faults(
     validate_fault_stages(fault, events)?;
     let disruption = interval_ns(events, fault.applied, fault.healed).ok_or(super::Issue::Fault)?;
     let recovery = interval_ns(events, fault.healed, fault.recovered).ok_or(super::Issue::Fault)?;
-    if !(duration_ms * NS_PER_MS..=profile.heal_deadline_ms * NS_PER_MS).contains(&disruption)
-        || recovery > profile.recovery_deadline_ms * NS_PER_MS
+    if !(duration_ms.saturating_mul(NS_PER_MS)..=profile.heal_deadline_ms.saturating_mul(NS_PER_MS))
+        .contains(&disruption)
+        || recovery > profile.recovery_deadline_ms.saturating_mul(NS_PER_MS)
     {
         return Err(super::Issue::Fault);
     }
@@ -175,7 +176,7 @@ fn validate_final_read(
         .iter()
         .find(|e| e["kind"] == "complete" && e["attempt_id"] == read.attempt_id)
         .ok_or(super::Issue::Recovery)?;
-    let final_start = expected.plan.operations.len() - expected.endpoints.len();
+    let final_start = expected.plan.operations.len().saturating_sub(expected.endpoints.len());
     let operation = expected.plan.operations[final_start..]
         .iter()
         .find(|op| invoke["logical_operation_id"] == op.id)
@@ -197,8 +198,9 @@ fn validate_final_read(
     let fault_policy = &expected.fault.profile;
     let mut samples = stable_membership_observations(events, read.stable_membership_event, last_recovery);
     let first_sample = samples.next().ok_or(super::Issue::Recovery)?;
-    if samples.count() as u64 + 1 < u64::from(read.stable_membership_observations)
-        || elapsed_ns(first_sample, membership).is_none_or(|span| span < fault_policy.stable_membership_ms * NS_PER_MS)
+    if (samples.count() as u64).saturating_add(1) < u64::from(read.stable_membership_observations)
+        || elapsed_ns(first_sample, membership)
+            .is_none_or(|span| span < fault_policy.stable_membership_ms.saturating_mul(NS_PER_MS))
     {
         return Err(super::Issue::Recovery);
     }
@@ -209,10 +211,10 @@ fn validate_final_read(
         membership
     };
     if elapsed / NS_PER_MS != read.elapsed_ms
-        || elapsed > expected.max_recovery_ms * NS_PER_MS
-        || elapsed > expected.admitted.profile().recovery.timeout_ms * NS_PER_MS
+        || elapsed > expected.max_recovery_ms.saturating_mul(NS_PER_MS)
+        || elapsed > expected.admitted.profile().recovery.timeout_ms.saturating_mul(NS_PER_MS)
         || elapsed_ns(final_read_start, complete)
-            .is_none_or(|span| span > fault_policy.final_read_deadline_ms * NS_PER_MS)
+            .is_none_or(|span| span > fault_policy.final_read_deadline_ms.saturating_mul(NS_PER_MS))
     {
         return Err(super::Issue::Recovery);
     }

@@ -7,6 +7,7 @@
 mod trivia;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub(super) enum TokenKind {
     Ident(String),
     Literal,
@@ -94,7 +95,7 @@ fn consume_next_token(source: &str, bytes: &[u8], index: usize) -> (TokenKind, u
         }
         return (TokenKind::Ident(source[index..cursor].to_owned()), cursor, 0);
     }
-    let next = bytes.get(index + 1);
+    let next = bytes.get(index.saturating_add(1));
     match (byte, next) {
         (b':', Some(b':')) => (TokenKind::ColonColon, index.saturating_add(2), 0),
         (b'-', Some(b'>')) => (TokenKind::Arrow, index.saturating_add(2), 0),

@@ -28,7 +28,7 @@ pub fn poll_timer(
         return Ok(unchanged_transition(state, super::TimerAction::NotDue));
     }
 
-    let lateness = now_ticks - state.next_deadline_ticks;
+    let lateness = now_ticks.saturating_sub(state.next_deadline_ticks);
     let periods_due = periods_due(state.kind, lateness)?;
     if is_too_late(state.lateness, lateness) {
         return advance_without_delivery(state, periods_due, lateness, super::TimerAction::DroppedLate);
@@ -67,7 +67,7 @@ fn delivery_plan(policy: super::TimerCoalescingPolicy, periods_due: u64) -> Deli
     let (deliveries, skipped, action) = match policy {
         super::TimerCoalescingPolicy::DeliverEach { max_catch_up } => {
             let delivery_count = periods_due.min(max_catch_up);
-            let skipped_count = periods_due - delivery_count;
+            let skipped_count = periods_due.saturating_sub(delivery_count);
             let action = if skipped_count == 0 {
                 super::TimerAction::Deliver
             } else {

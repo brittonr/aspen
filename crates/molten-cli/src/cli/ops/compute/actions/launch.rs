@@ -70,7 +70,7 @@ fn resolve_exec_env(
         merged.insert(k.clone(), v.clone());
     }
     for (k, v) in planned {
-        if merged.len() >= MAX_EXEC_ENV_VARS && !merged.contains_key(k) {
+        if merged.len() >= MAX_EXEC_ENV_VARS {
             return Err(molten::failures::Failure::invalid_harness("lease environment variables exceed maximum bound"));
         }
         validate_env_pair(k, v)?;

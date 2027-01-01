@@ -244,7 +244,7 @@ pub(super) fn versioned_object_value(
 }
 
 pub(super) fn debug_diagnostics(receipts: &[IoValue]) -> Result<Vec<String>> {
-    let mut diagnostics = Vec::with_capacity(receipts.len() + 1);
+    let mut diagnostics = Vec::with_capacity(receipts.len().saturating_add(1));
     for receipt in receipts {
         let receipt_ref = types::canonical_hash(receipt)?;
         diagnostics.push(format!("debug-receipt:{receipt_ref}"));

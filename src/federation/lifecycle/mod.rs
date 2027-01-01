@@ -99,7 +99,7 @@ impl Service {
                 !history.iter().any(|item| {
                     item.head_ref == entry.head_ref
                         && item.last_query <= now
-                        && now - item.window_started < self.manifest.bounds().session_ticks
+                        && now.saturating_sub(item.window_started) < self.manifest.bounds().session_ticks
                         && item.bytes >= entry.bytes
                         && item.dag_nodes >= entry.dag_nodes
                         && item.chunks >= entry.chunks

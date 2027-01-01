@@ -72,7 +72,7 @@ fn fixture_verify_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<S
     let mut labels = verify_head(fields)?;
     let mut refs = Vec::with_capacity(FIXTURE_REFS.len());
     for (index, (field, label)) in FIXTURE_REFS.iter().enumerate() {
-        refs.push(format!("{label}:{}", record_string(&fields[index + 2], field)?));
+        refs.push(format!("{label}:{}", record_string(&fields[index.saturating_add(2)], field)?));
     }
     let divergence = record_string(&fields[10], "divergence")?;
     labels.push(format!("replay-divergence:{divergence}"));

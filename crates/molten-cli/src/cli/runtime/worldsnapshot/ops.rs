@@ -64,7 +64,9 @@ fn read_bounded(path: &std::path::Path, maximum: u64) -> molten::failures::Resul
         return Err(molten::failures::Failure::invalid_harness("snapshot operator input exceeds byte bound"));
     }
     let mut bytes = Vec::new();
-    file.take(maximum + 1).read_to_end(&mut bytes).map_err(molten::failures::Failure::from)?;
+    file.take(maximum.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > maximum {
         return Err(molten::failures::Failure::invalid_harness("snapshot operator input grew beyond byte bound"));
     }

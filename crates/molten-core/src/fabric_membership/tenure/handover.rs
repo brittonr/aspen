@@ -26,6 +26,7 @@ pub struct QuarantineClearance {
 
 /// What a quarantine reconciliation record is bound to.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum QuarantineReconciliationBasis {
     /// A committed quarantine transition; the evidence is its observed role effect.
     CommittedEffect { intent_ref: String },

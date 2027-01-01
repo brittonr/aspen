@@ -14,6 +14,7 @@ const MAX_IDENTIFIER_BYTES: usize = 128;
 
 /// Exact typed fail-closed errors for Derive-the-World mesh evidence proofs.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum WorldMeshProofError {
     InvalidIdentifier { field: &'static str, value: String },
     InvalidContentRef { field: &'static str, value: String },

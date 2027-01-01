@@ -3,6 +3,7 @@ use alloc::string::ToString;
 use super::*;
 
 /// A minimal runtime step whose values are plain strings.
+#[octet::sealed_enum]
 enum Step {
     Assert { actor: &'static str, value: &'static str },
     Random { actor: &'static str, upper: u64 },

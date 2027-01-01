@@ -11,6 +11,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum KernelError {
     /// A shared record-reader denial.
     View(molten_preserves_core::view::ViewError),
@@ -73,6 +74,7 @@ impl From<molten_preserves_core::bounded::BoundError> for KernelError {
 /// adapter. `Display` renders the shell `Failure` of either side, which `*-unreadable:`
 /// diagnostics embed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PortError<E> {
     Kernel(KernelError),
     Store(E),

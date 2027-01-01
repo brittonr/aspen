@@ -120,7 +120,8 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
         return Err("status profile or source cohort mismatch".into());
     }
     if fields[production_index].as_boolean() != Some(false)
-        || fields[production_index + 1].as_string().as_deref() != Some("experimental-not-release-evidence")
+        || fields[production_index.saturating_add(1)].as_string().as_deref()
+            != Some("experimental-not-release-evidence")
     {
         return Err("production evidence overclaim".into());
     }

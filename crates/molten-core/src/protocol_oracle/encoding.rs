@@ -14,6 +14,7 @@ use crate::no_std_prelude::*;
 
 /// One canonical value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CanonicalValue {
     Integer(i128),
     String(String),
@@ -145,14 +146,14 @@ fn minimal_twos_complement(value: i128) -> Vec<u8> {
         return Vec::new();
     }
     let full = value.to_be_bytes();
-    let mut start = 0;
-    while start + 1 < full.len() {
-        let (current, next) = (full[start], full[start + 1]);
+    let mut start = 0usize;
+    while start.saturating_add(1) < full.len() {
+        let (current, next) = (full[start], full[start.saturating_add(1)]);
         let is_redundant = (current == 0x00 && next & 0x80 == 0) || (current == 0xff && next & 0x80 != 0);
         if !is_redundant {
             break;
         }
-        start += 1;
+        start = start.saturating_add(1);
     }
     full[start..].to_vec()
 }

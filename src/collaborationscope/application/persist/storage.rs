@@ -1,3 +1,4 @@
+#[octet::sealed_enum]
 pub(in super::super::super) enum Backend {
     Live(Box<crate::fabric_durability::RedbDurableStateAdapter>),
     Simulation {

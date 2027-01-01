@@ -52,6 +52,7 @@ pub struct FederatedObserver {
 ///   revocation_epoch`, preventing stale replays from that facet session while allowing a strictly
 ///   newer session epoch to re-establish.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RevocationSubject {
     ValueRef(String),
     Capability(String),
@@ -95,6 +96,7 @@ pub enum RetractionReason {
 
 /// Deterministic notification emitted to observers when assertion visibility changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FederatedNotification {
     Asserted {
         observer_node: String,

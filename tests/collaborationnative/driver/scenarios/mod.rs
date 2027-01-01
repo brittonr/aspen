@@ -94,7 +94,8 @@ impl Session {
         let (actor, tick, observation) = super::scope::select(&nodes, cohort, &[0, 1, 2])?;
         eprintln!("driver: scope selected actor={actor}");
         eprintln!("driver: membership");
-        let (member, native_status) = super::status::membership(&nodes[actor], &cohort.nodes[actor], tick + 1)?;
+        let (member, native_status) =
+            super::status::membership(&nodes[actor], &cohort.nodes[actor], tick.saturating_add(1))?;
         eprintln!("driver: membership complete");
         eprintln!("driver: build intent");
         let intent = build(&nodes[actor].issuer, observation)?;
@@ -105,10 +106,12 @@ impl Session {
             eprintln!("driver: publish complete");
         }
         eprintln!("driver: submit");
-        let work = super::flow::submit(&nodes[actor], &cohort.nodes[actor], &member, &intent, member.tick + 1)?;
+        let work =
+            super::flow::submit(&nodes[actor], &cohort.nodes[actor], &member, &intent, member.tick.saturating_add(1))?;
         eprintln!("driver: submit complete");
         eprintln!("driver: readmit");
-        let claim_ref = super::flow::readmit(&nodes[actor], &cohort.nodes[actor], &work, work.submit_tick + 1)?;
+        let claim_ref =
+            super::flow::readmit(&nodes[actor], &cohort.nodes[actor], &work, work.submit_tick.saturating_add(1))?;
         eprintln!("driver: readmit complete");
         let mut session = Self {
             nodes,
@@ -133,7 +136,7 @@ impl Session {
             work: &self.work,
             intent: &self.intent,
             claim_ref: &self.claim_ref,
-            tick: self.work.submit_tick + 2,
+            tick: self.work.submit_tick.saturating_add(2),
         }
     }
 

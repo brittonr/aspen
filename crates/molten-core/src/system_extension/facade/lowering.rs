@@ -155,7 +155,7 @@ pub fn lower_facade_turn(
         effects,
         timer_intents,
         completed: model_turn.completed,
-        turn_sequence: state.turn_sequence + 1,
+        turn_sequence: state.turn_sequence.saturating_add(1),
     })
 }
 

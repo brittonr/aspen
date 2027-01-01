@@ -7,7 +7,7 @@ pub(super) fn read_bounded(root: &cap_std::fs::Dir, path: &std::path::Path, boun
     relative(path)?;
     let file = root.open(path).map_err(|error| error.to_string())?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, bound + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, bound.saturating_add(1)), &mut bytes)
         .map_err(|error| error.to_string())?;
     if bytes.len() as u64 > bound {
         return Err("evidence member byte bound exceeded".into());

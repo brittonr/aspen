@@ -57,6 +57,7 @@ impl WorldObjectDomain {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[octet::sealed_enum]
 pub enum WorldObjectRef {
     Commit(WorldCommitRef),
     Root(WorldRootRef),

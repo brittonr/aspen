@@ -25,6 +25,7 @@ impl Resource {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Terminal {
     Finished,
     Failed(crate::continuation::Failure),
@@ -40,6 +41,7 @@ impl Terminal {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Output {
     Absent,
     Canonical(Vec<u8>),

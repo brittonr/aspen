@@ -96,15 +96,15 @@ struct PhdrScan {
 }
 
 fn scan_pt_load(elf: &[u8], header: &HeaderInfo, base: usize, scan: &mut PhdrScan) -> crate::failures::Result<()> {
-    let p_flags = super::super::verify::read_u32_le(elf, base + 4, "ELF64 p_flags")?;
+    let p_flags = super::super::verify::read_u32_le(elf, base.saturating_add(4), "ELF64 p_flags")?;
     if (p_flags & (PF_W | PF_X)) == (PF_W | PF_X) {
         return Err(super::invalid("npkg v3 ELF64 W^X violation: PT_LOAD has both PF_W and PF_X"));
     }
-    let p_offset = super::super::verify::read_u64_le(elf, base + 8, "ELF64 p_offset")?;
-    let p_vaddr = super::super::verify::read_u64_le(elf, base + 16, "ELF64 p_vaddr")?;
-    let p_filesz = super::super::verify::read_u64_le(elf, base + 32, "ELF64 p_filesz")?;
-    let p_memsz = super::super::verify::read_u64_le(elf, base + 40, "ELF64 p_memsz")?;
-    let p_align = super::super::verify::read_u64_le(elf, base + 48, "ELF64 p_align")?;
+    let p_offset = super::super::verify::read_u64_le(elf, base.saturating_add(8), "ELF64 p_offset")?;
+    let p_vaddr = super::super::verify::read_u64_le(elf, base.saturating_add(16), "ELF64 p_vaddr")?;
+    let p_filesz = super::super::verify::read_u64_le(elf, base.saturating_add(32), "ELF64 p_filesz")?;
+    let p_memsz = super::super::verify::read_u64_le(elf, base.saturating_add(40), "ELF64 p_memsz")?;
+    let p_align = super::super::verify::read_u64_le(elf, base.saturating_add(48), "ELF64 p_align")?;
     let is_exec = (p_flags & PF_X) != 0;
     if p_filesz > p_memsz || (is_exec && (p_filesz != p_memsz || p_filesz == 0)) {
         return Err(super::invalid("npkg v3 ELF64 PT_LOAD(PF_X) must have non-zero p_filesz == p_memsz"));
@@ -122,7 +122,7 @@ fn scan_pt_load(elf: &[u8], header: &HeaderInfo, base: usize, scan: &mut PhdrSca
     }
     scan.load_vaddrs.push((p_vaddr, vaddr_end));
     if is_exec {
-        scan.pf_x_count += 1;
+        scan.pf_x_count = scan.pf_x_count.saturating_add(1);
         if header.e_entry != 0 && header.e_entry >= p_vaddr && header.e_entry < vaddr_end {
             scan.is_entry_in_pf_x = true;
         }
@@ -148,9 +148,9 @@ pub(super) fn validate_elf64_and_extract_pf_x(
         load_vaddrs: Vec::with_capacity(header.e_phnum),
     };
     for idx in 0..header.e_phnum {
-        let base = header.phoff + idx * phent;
+        let base = header.phoff.saturating_add(idx.saturating_mul(phent));
         let p_type = super::super::verify::read_u32_le(elf, base, "ELF64 p_type")?;
-        let p_flags = super::super::verify::read_u32_le(elf, base + 4, "ELF64 p_flags")?;
+        let p_flags = super::super::verify::read_u32_le(elf, base.saturating_add(4), "ELF64 p_flags")?;
         if p_type == PT_INTERP || p_type == PT_TLS || p_type == PT_DYNAMIC {
             return Err(super::invalid("npkg v3 ELF64 forbids PT_INTERP, PT_TLS, and PT_DYNAMIC segments"));
         }

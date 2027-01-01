@@ -112,27 +112,27 @@ fn merge_sorted_entries(
             (Some(left_entry), Some(right_entry)) => match left_entry.key.cmp(&right_entry.key) {
                 core::cmp::Ordering::Less => {
                     records.push(removed(left_entry));
-                    left_index += 1;
+                    left_index = left_index.saturating_add(1);
                 }
                 core::cmp::Ordering::Greater => {
                     records.push(added(right_entry));
-                    right_index += 1;
+                    right_index = right_index.saturating_add(1);
                 }
                 core::cmp::Ordering::Equal => {
                     if left_entry.value != right_entry.value {
                         records.push(modified(left_entry, right_entry));
                     }
-                    left_index += 1;
-                    right_index += 1;
+                    left_index = left_index.saturating_add(1);
+                    right_index = right_index.saturating_add(1);
                 }
             },
             (Some(left_entry), None) => {
                 records.push(removed(left_entry));
-                left_index += 1;
+                left_index = left_index.saturating_add(1);
             }
             (None, Some(right_entry)) => {
                 records.push(added(right_entry));
-                right_index += 1;
+                right_index = right_index.saturating_add(1);
             }
             (None, None) => break,
         }

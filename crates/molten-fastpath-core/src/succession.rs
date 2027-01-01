@@ -23,6 +23,7 @@ pub struct RecoveryState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RecoveryAction {
     BeginViewChange {
         new_base_view: u64,
@@ -41,6 +42,7 @@ pub enum RecoveryAction {
 /// A refused recovery transition. The variants after `ViewMismatch` come from the ordered recovery
 /// planner and gate in [`crate::acceleration::recover`], which drive this phase machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RecoveryIssue {
     EmptyMarker,
     NewViewNotAhead,

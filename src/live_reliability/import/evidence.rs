@@ -235,14 +235,17 @@ const INPUT_PRETTY_FACTOR: u64 = 2;
 /// records, in pretty layout. `max_bytes` is clamped to the admission cap.
 // r[impl molten.testing.live_reliability_import_bounds]
 pub fn max_input_bytes(max_bytes: u64) -> u64 {
-    (capped(max_bytes) * 3 + INPUT_RECORD_BYTES) * INPUT_PRETTY_FACTOR
+    capped(max_bytes)
+        .saturating_mul(3)
+        .saturating_add(INPUT_RECORD_BYTES)
+        .saturating_mul(INPUT_PRETTY_FACTOR)
 }
 
 /// Most bytes of one retained `history.json` or checker report: compact at most `max_bytes`, in
 /// pretty layout, plus the record allowance.
 // r[impl molten.testing.live_reliability_import_bounds]
 pub fn max_document_bytes(max_bytes: u64) -> u64 {
-    capped(max_bytes) * INPUT_PRETTY_FACTOR + INPUT_RECORD_BYTES
+    capped(max_bytes).saturating_mul(INPUT_PRETTY_FACTOR).saturating_add(INPUT_RECORD_BYTES)
 }
 
 fn capped(max_bytes: u64) -> u64 {

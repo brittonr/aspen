@@ -28,7 +28,7 @@ pub(super) fn key(
     binding_ref: &str,
     executing_ref: &str,
 ) -> crate::failures::Result<String> {
-    let mut retained = Vec::with_capacity(profile.roles.len() + 1);
+    let mut retained = Vec::with_capacity(profile.roles.len().saturating_add(1));
     retained.push(crate::codec::string(crate::codec::content_ref_from_bytes(&read(
         output,
         profile.file,

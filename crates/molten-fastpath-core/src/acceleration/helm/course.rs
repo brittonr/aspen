@@ -119,6 +119,7 @@ pub struct AdaptivePolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RoutingPolicy {
     OriginalOnly,
     Adaptive(alloc::boxed::Box<AdaptivePolicy>),
@@ -135,6 +136,7 @@ pub struct RoutingProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RoutingIssue {
     ClaimOverreach,
     EmptyField(&'static str),

@@ -69,6 +69,7 @@ impl WorldReplayMemberCodec {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldReplayMemberProtection {
     Public,
     Ciphertext { descriptor_ref: String },

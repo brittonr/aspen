@@ -2,6 +2,7 @@ use std::fmt;
 
 /// Exact typed fail-closed errors for linearizable world-mesh replication.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum WorldMeshError {
     UnsupportedSchema {
         field: &'static str,

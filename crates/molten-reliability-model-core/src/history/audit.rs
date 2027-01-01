@@ -43,7 +43,7 @@ where
 {
     let profile = admitted.profile();
     let bounds = &history.profile.bounds;
-    let attempts = u64::from(profile.operations) * u64::from(profile.evidence.max_attempts_per_operation);
+    let attempts = u64::from(profile.operations).saturating_mul(u64::from(profile.evidence.max_attempts_per_operation));
     if history.schema_version != 2
         || history.workload_profile != admitted.profile_ref()
         || history.profile.profile_id != admitted.profile_ref()
@@ -114,7 +114,7 @@ pub(super) fn validate_event<'a>(
                 return Err(super::Issue::Outcome);
             }
             if *outcome == super::Outcome::Info {
-                state.uncertain += 1;
+                state.uncertain = state.uncertain.saturating_add(1);
             }
             *previous = Some(*outcome);
             state.active.remove(&operation.process);
@@ -201,7 +201,7 @@ fn validate_invoke<'a>(
     {
         return Err(super::Issue::Bounds);
     }
-    state.logical.insert(invocation.logical_operation_id.clone(), ordinal + 1);
+    state.logical.insert(invocation.logical_operation_id.clone(), ordinal.saturating_add(1));
     state.active.insert(invocation.process.clone(), invocation.id.clone());
     state.attempts.insert(invocation.id.clone(), (operation, None));
     Ok(state)
@@ -222,17 +222,17 @@ fn validate_fault<'a>(
         "observed" => 3,
         _ => return Err(super::Issue::Order),
     };
-    if state.faults.get(id).copied().unwrap_or(0) + 1 != stage {
+    if state.faults.get(id).copied().unwrap_or(0).saturating_add(1) != stage {
         return Err(super::Issue::Order);
     }
     if stage > 1 && !reference.as_deref().is_some_and(crate::profile::is_ref) {
         return Err(super::Issue::Identity);
     }
     if stage == 2 {
-        state.applied += 1;
+        state.applied = state.applied.saturating_add(1);
     }
     if stage == 3 {
-        state.observed += 1;
+        state.observed = state.observed.saturating_add(1);
     }
     state.faults.insert(id.into(), stage);
     Ok(state)

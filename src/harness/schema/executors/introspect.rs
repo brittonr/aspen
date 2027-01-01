@@ -215,7 +215,7 @@ fn decode_hex_bytes(input: &str, field: &str) -> crate::failures::Result<Vec<u8>
     let normalized = normalize_hex(input, field)?;
     let mut bytes = Vec::with_capacity(normalized.len() / 2);
     for index in (0..normalized.len()).step_by(2) {
-        let byte = u8::from_str_radix(&normalized[index..index + 2], 16).map_err(|error| {
+        let byte = u8::from_str_radix(&normalized[index..index.saturating_add(2)], 16).map_err(|error| {
             crate::failures::Failure::invalid_harness(format!(
                 "{field} contains invalid byte at offset {index}: {error}"
             ))

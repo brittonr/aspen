@@ -193,6 +193,7 @@ pub struct RollbackEvidence {
 
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EvidencePayload {
     Admission(AdmissionEvidence),
     FastCommitRange(CommitRange),

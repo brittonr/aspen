@@ -87,7 +87,7 @@ pub(super) fn write_put_parts(
     for chunk in bytes.chunks(chunk_size) {
         let (chunk_ref, was_present) = ensure_part(root, chunk, chunk_size)?;
         if was_present {
-            dedup_hits += 1;
+            dedup_hits = dedup_hits.saturating_add(1);
             crate::bounded::push(
                 &mut dedup_refs,
                 chunk_ref.clone(),

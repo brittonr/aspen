@@ -12,6 +12,7 @@ pub const NESTED_INVALID_HARNESS_PREFIX: &str = "invalid harness artifact: ";
 /// [`ViewError::failure_kind`] (through [`crate::fault::Classified`]) is its class. Every
 /// reader denial is an invalid-harness denial, like the rail's.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ViewError {
     /// `expected <{label} ...> with arity {arity}`.
     RecordShape { label: String, arity: u64 },

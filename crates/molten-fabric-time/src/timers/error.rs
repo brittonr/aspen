@@ -1,5 +1,6 @@
 /// Typed errors returned by [`super::DurableScheduleRegistry`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DurableScheduleError {
     InvalidSchedule(String),
     DuplicateSchedule(String),

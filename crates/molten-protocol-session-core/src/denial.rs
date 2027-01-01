@@ -13,6 +13,7 @@ use crate::prelude::*;
 pub type Result<T, E = ProtocolError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProtocolError {
     /// A protocol artifact, input, projection, or bound breaks an admitted rule.
     Artifact(String),

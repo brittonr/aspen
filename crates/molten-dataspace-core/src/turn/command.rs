@@ -10,6 +10,7 @@ use crate::datum::*;
 use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeStep {
     Send {
         from: String,

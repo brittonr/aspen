@@ -53,7 +53,7 @@ pub const DEFAULT_COORDINATION_LEASE_TICKS: u64 = 30_000_000_000;
 pub const MAX_COORDINATION_LEASE_TICKS: u64 = 3_600_000_000_000;
 /// Last clock sample a commit may record. Above it a maximal lease would not be representable, so
 /// further mutations are denied instead of overflowing.
-pub const MAX_COORDINATION_TIME_TICKS: u64 = u64::MAX - MAX_COORDINATION_LEASE_TICKS;
+pub const MAX_COORDINATION_TIME_TICKS: u64 = u64::MAX.saturating_sub(MAX_COORDINATION_LEASE_TICKS);
 
 pub const MAX_COORDINATION_REFS: usize = 4096;
 pub const MAX_COORDINATION_ITEMS: usize = 4096;

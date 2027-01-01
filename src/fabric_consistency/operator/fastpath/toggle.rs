@@ -58,6 +58,7 @@ impl AccelerationPosture {
 
 /// What a preflight acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AccelerationSubject {
     /// Enable against a verified status: its evidence ledger and production denial receipt.
     Enable {

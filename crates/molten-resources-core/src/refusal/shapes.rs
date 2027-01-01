@@ -4,6 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DecodeError {
     /// `expected <{label} ...>`: the value is not a `label` record of the expected arity.
     RecordShape { label: &'static str },

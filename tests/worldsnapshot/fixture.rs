@@ -121,7 +121,7 @@ fn initial_image() -> FixtureResult<molten::world_snapshot::LogicalRuntimeImage>
         molten::engine::RuntimeStep::Random { actor: "producer".into(), upper: 97 },
     ] {
         let events = runtime.apply_step(&step);
-        if events.len() > 4095 - history.len() {
+        if events.len() > usize::saturating_sub(4095, history.len()) {
             return Err("fixture history exceeds runtime image entry bound".into());
         }
         history.extend(events.iter().map(|event| event.to_value()));

@@ -58,6 +58,7 @@ fn raft_port(
 /// One durable fact of a stopped host's Raft records, in record order. Every other record (an
 /// entry, a flush boundary, an intent) is `Other`, so record positions are the raw log's.
 #[derive(Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Fact {
     Marker(Option<String>),
     HardState { term: u64, has_vote: bool },

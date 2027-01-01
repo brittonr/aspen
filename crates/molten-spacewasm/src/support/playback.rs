@@ -7,6 +7,7 @@ pub struct Entry {
 }
 
 #[derive(Clone, Debug)]
+#[octet::sealed_enum]
 pub enum RecordedResponse {
     Returned { bytes: Vec<u8>, pause: bool },
     Failed(super::continuation::Failure),
@@ -103,7 +104,7 @@ impl super::host::HostPort for Replay {
         if entry.name != name || entry.request != bytes || entry.authority != binding.authority {
             return Err(super::continuation::Failure::Denied("reordered or cross-authority replay effect".into()));
         }
-        self.next.set(self.next.get() + 1);
+        self.next.set(self.next.get().saturating_add(1));
         match &entry.response {
             RecordedResponse::Returned { bytes, pause } => Ok(super::host::Reply {
                 bytes: bytes.clone(),

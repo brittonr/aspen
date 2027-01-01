@@ -14,6 +14,7 @@ use crate::prelude::*;
 
 /// A refusal of the evidence and proof kernels.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EvidenceError {
     /// A malformed, unbound or policy-violating evidence artifact.
     Invalid(String),

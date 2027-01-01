@@ -266,26 +266,17 @@ pub(in super::super) fn push_dependency_edge(
 }
 
 pub(in super::super) fn dependency_edge(input: DependencyEdgeInput<'_>) -> Result<ArtifactDependencyEdge> {
-    let DependencyEdgeInput {
-        source_ref,
-        target_ref,
-        target_kind,
-        relation,
-        required,
-        scope,
-        evidence_refs,
-    } = input;
     let value = dependency_edge_value(input)?;
     let edge_ref = canonical_hash(&value)?;
     Ok(ArtifactDependencyEdge {
         edge_ref,
-        source_ref: source_ref.to_string(),
-        target_ref: target_ref.to_string(),
-        target_kind: target_kind.to_string(),
-        relation: relation.to_string(),
-        required,
-        scope: scope.to_string(),
-        evidence_refs: evidence_refs.to_vec(),
+        source_ref: input.source_ref.to_string(),
+        target_ref: input.target_ref.to_string(),
+        target_kind: input.target_kind.to_string(),
+        relation: input.relation.to_string(),
+        required: input.required,
+        scope: input.scope.to_string(),
+        evidence_refs: input.evidence_refs.to_vec(),
         value,
     })
 }

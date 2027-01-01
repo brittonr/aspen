@@ -120,8 +120,10 @@ fn packaged_control_gate_validation(
 /// Replaces the gate receipt's Octet configuration hash with a different well-formed one.
 fn with_foreign_config_hash(text: &str) -> CliResult<String> {
     let field = text.find("config-hash").ok_or_else(|| test_error("gate receipt has no config hash"))?;
-    let start = field + text[field..].find("\"b3:").ok_or_else(|| test_error("config hash is not a b3 ref"))? + 4;
-    let end = start + 64;
+    let start = field
+        .saturating_add(text[field..].find("\"b3:").ok_or_else(|| test_error("config hash is not a b3 ref"))?)
+        .saturating_add(4);
+    let end = start.saturating_add(64);
     let foreign = blake3::hash(b"foreign octet configuration").to_hex().to_string();
     if text.get(start..end).is_none_or(|current| current == foreign) {
         return Err(test_error("config hash is not replaceable"));

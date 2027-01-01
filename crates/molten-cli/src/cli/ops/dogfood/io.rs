@@ -39,7 +39,7 @@ pub(super) fn cairn_spec_inventory(root: &cap_std::fs::Dir) -> molten::failures:
     let mut paths = Vec::new();
     let mut visited = 0_usize;
     while let Some(relative) = pending.pop() {
-        visited += 1;
+        visited = visited.saturating_add(1);
         if visited > MAX_SPEC_INVENTORY_ENTRIES {
             return Err(molten::failures::Failure::invalid_harness("Cairn spec inventory exceeds its entry bound"));
         }

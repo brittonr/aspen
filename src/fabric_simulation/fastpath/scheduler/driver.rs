@@ -17,6 +17,7 @@ pub enum Selection<'a> {
 
 /// One scripted step.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Directive {
     /// The first eligible choice whose id contains the pattern; none is a script error.
     Choose(String),

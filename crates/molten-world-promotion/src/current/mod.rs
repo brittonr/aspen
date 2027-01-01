@@ -207,7 +207,7 @@ fn verify(trusted_signer: &str, signer: &str, signature: &str, message: &[u8]) -
 }
 
 fn decode_hex(value: &str, expected_bytes: usize) -> Result<Vec<u8>> {
-    if value.len() != expected_bytes * 2 {
+    if value.len() != expected_bytes.saturating_mul(2) {
         return Err(Failure::invalid_harness("promotion hex input has the wrong length"));
     }
     let mut bytes = Vec::with_capacity(expected_bytes);
@@ -220,9 +220,9 @@ fn decode_hex(value: &str, expected_bytes: usize) -> Result<Vec<u8>> {
 
 fn hex_nibble(value: u8) -> Result<u8> {
     match value {
-        b'0'..=b'9' => Ok(value - b'0'),
-        b'a'..=b'f' => Ok(value - b'a' + 10),
-        b'A'..=b'F' => Ok(value - b'A' + 10),
+        b'0'..=b'9' => Ok(value.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok((value.saturating_sub(b'a')).saturating_add(10)),
+        b'A'..=b'F' => Ok((value.saturating_sub(b'A')).saturating_add(10)),
         _ => Err(Failure::invalid_harness("promotion hex input contains a non-hex digit")),
     }
 }

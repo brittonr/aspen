@@ -177,7 +177,7 @@ pub(crate) fn wide_decimal(integer: &molten_preserves_core::model::signed::Packe
             *byte = (current / 10).to_le_bytes()[0];
             remainder = current % 10;
         }
-        digits.push(char::from(b'0' + remainder.to_le_bytes()[0]));
+        digits.push(char::from(u8::saturating_add(b'0', remainder.to_le_bytes()[0])));
     }
     if digits.is_empty() {
         digits.push('0');

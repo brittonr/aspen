@@ -29,7 +29,7 @@ fn magnitude_limbs(bytes: &[u8], is_negative: bool) -> Vec<u32> {
     }
     let mut magnitude = bytes.iter().map(|byte| u32::from(!byte)).collect::<Vec<_>>();
     for limb in magnitude.iter_mut().rev() {
-        let sum = *limb + 1;
+        let sum = (*limb).saturating_add(1);
         if sum < BYTE_BASE {
             *limb = sum;
             break;
@@ -45,7 +45,7 @@ fn decimal_digits(mut magnitude: Vec<u32>) -> String {
     while magnitude.iter().any(|limb| *limb != 0) {
         let mut remainder = 0_u32;
         for limb in &mut magnitude {
-            let accumulator = remainder * BYTE_BASE + *limb;
+            let accumulator = remainder.saturating_mul(BYTE_BASE).saturating_add(*limb);
             *limb = accumulator / DECIMAL_BASE;
             remainder = accumulator % DECIMAL_BASE;
         }

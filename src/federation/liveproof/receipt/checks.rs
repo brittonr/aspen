@@ -106,7 +106,7 @@ pub(super) fn transport(fields: &[preserves::Value<preserves::IOValue>]) -> crat
         let frame = value
             .collect_simple_record("federation-live-transport-v1", Some(9))
             .ok_or_else(|| invalid("missing actual canonical transport frame"))?;
-        let wire = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&fields[index + 1]))?;
+        let wire = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&fields[index.saturating_add(1)]))?;
         let reference = crate::codec::content_ref_from_bytes(&wire);
         let frame_ref = crate::fabric_transport::cross_process::frame_ref(&reference, &wire);
         if frame[2].as_string().as_deref() != Some(reference.as_str())

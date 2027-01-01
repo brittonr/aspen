@@ -27,7 +27,7 @@ impl<'a> Cursor<'a> {
 
     pub(super) fn next_byte(&mut self) -> Option<u8> {
         let byte = *self.bytes.get(self.position)?;
-        self.position += 1;
+        self.position = self.position.saturating_add(1);
         Some(byte)
     }
 

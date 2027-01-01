@@ -1,5 +1,6 @@
 /// Refusal reasons emitted by [`super::DeliveryFenceGuard`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DeliveryFenceError {
     EmptyField(&'static str),
     TickRegression {

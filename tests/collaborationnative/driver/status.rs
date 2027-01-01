@@ -12,7 +12,7 @@ pub fn completion(
     let operation = super::operations::wire::operation("status", Vec::new());
     let mut last = String::from("absent");
     for attempt in 0..COMPLETION_ATTEMPTS {
-        let at = tick + attempt;
+        let at = tick.saturating_add(attempt);
         super::flow::authorize(&super::process::host_of(node), fixture, &operation, at)?;
         let (success, output) = super::process::invoke(&super::process::host_of(node), "status", at, None)?;
         if !success {
@@ -110,7 +110,7 @@ pub fn membership(
 ) -> crate::producer::Result<(super::operations::Member, preserves::IOValue)> {
     let operation = super::operations::wire::operation("status", Vec::new());
     for attempt in 0..STATUS_ATTEMPTS {
-        let at = tick + attempt;
+        let at = tick.saturating_add(attempt);
         super::flow::authorize(&super::process::host_of(node), fixture, &operation, at)?;
         let (success, output) = super::process::invoke(&super::process::host_of(node), "status", at, None)?;
         if !success {

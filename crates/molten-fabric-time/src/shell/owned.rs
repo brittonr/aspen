@@ -211,11 +211,11 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
         for runnable in self.state().runnables.iter().flatten() {
             match runnable.phase {
                 RunnablePhase::Ready => {
-                    active += 1;
-                    ready += 1;
+                    active = active.saturating_add(1);
+                    ready = ready.saturating_add(1);
                 }
-                RunnablePhase::Running | RunnablePhase::Blocked => active += 1,
-                RunnablePhase::Completed | RunnablePhase::Cancelled => retained += 1,
+                RunnablePhase::Running | RunnablePhase::Blocked => active = active.saturating_add(1),
+                RunnablePhase::Completed | RunnablePhase::Cancelled => retained = retained.saturating_add(1),
             }
         }
         if u64::try_from(active).ok() != Some(self.capacity_state().runnable_usage)

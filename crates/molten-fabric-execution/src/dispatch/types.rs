@@ -147,6 +147,7 @@ pub struct ActorSnapshot {
 
 /// Structured cause of automatic actor quarantine.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum QuarantineReason {
     ActorTrap {
         detail: String,

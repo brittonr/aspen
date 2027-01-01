@@ -5,6 +5,7 @@ use molten_capability_authority_core::zero_trust::BreakGlassDrillVerifierPort;
 
 /// Typed fail-closed errors returned by [`super::HostBreakGlassLocalAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HostBreakGlassError {
     Vault(String),
     AuthorityWitness(molten_capability_authority_core::zero_trust::ThresholdWitnessError),

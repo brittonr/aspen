@@ -29,7 +29,8 @@ pub struct MarbleCatalog {
 pub fn encode_catalog(catalog: &MarbleCatalog) -> Result<Vec<u8>, MarbleStoreIssue> {
     let head_count = bounded_count(catalog.heads.len(), MAX_CATALOG_HEADS, "head-count")?;
     let pin_count = bounded_count(catalog.pins.len(), MAX_CATALOG_PINS, "pin-count")?;
-    let mut bytes = Vec::with_capacity(1 + 8 + 4 + 4 + catalog.pins.len() * DIGEST_BYTES);
+    let mut bytes =
+        Vec::with_capacity(usize::saturating_add(1 + 8 + 4 + 4, catalog.pins.len().saturating_mul(DIGEST_BYTES)));
     bytes.push(CATALOG_VERSION);
     bytes.extend_from_slice(&catalog.retention_generation.to_le_bytes());
     bytes.extend_from_slice(&head_count.to_le_bytes());

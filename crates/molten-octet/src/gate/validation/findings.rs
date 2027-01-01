@@ -160,7 +160,7 @@ pub(in super::super) fn finding_count_delta(
                 let baseline_count = baseline.get(key).map(|entry| entry.count).unwrap_or(0);
                 if current_entry.count > baseline_count {
                     let mut entry = current_entry.clone();
-                    entry.count -= baseline_count;
+                    entry.count = entry.count.saturating_sub(baseline_count);
                     delta.push(entry);
                 }
             }
@@ -170,7 +170,7 @@ pub(in super::super) fn finding_count_delta(
                 let current_count = current.get(key).map(|entry| entry.count).unwrap_or(0);
                 if baseline_entry.count > current_count {
                     let mut entry = baseline_entry.clone();
-                    entry.count -= current_count;
+                    entry.count = entry.count.saturating_sub(current_count);
                     delta.push(entry);
                 }
             }

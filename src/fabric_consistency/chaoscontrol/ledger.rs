@@ -120,7 +120,7 @@ impl ChaosControlObservation {
             if observed_digest == &observation.next_digest
                 && history.state_refs.get(&observation.command_index) == Some(&observation.application_state_ref)
             {
-                self.duplicates_suppressed += 1;
+                self.duplicates_suppressed = self.duplicates_suppressed.saturating_add(1);
                 return Ok(ChaosControlIngestStatus::DuplicateSuppressed);
             }
             self.record_violation(
@@ -138,7 +138,7 @@ impl ChaosControlObservation {
             .is_some();
         let is_successor_conflict = history
             .digests
-            .get(&(observation.command_index + 1))
+            .get(&observation.command_index.saturating_add(1))
             .filter(|successor_prior| **successor_prior != observation.next_digest)
             .is_some();
         if is_predecessor_conflict || is_successor_conflict {
@@ -154,9 +154,9 @@ impl ChaosControlObservation {
             return Ok(ChaosControlIngestStatus::ViolationRecorded);
         }
         if let Some(highest) = history.highest_index
-            && observation.command_index > highest + 1
+            && observation.command_index > highest.saturating_add(1)
         {
-            let gap = observation.command_index - (highest + 1);
+            let gap = observation.command_index.saturating_sub(highest.saturating_add(1));
             let next_dropped = current_dropped.saturating_add(gap);
             if next_dropped > self.max_dropped_events {
                 return Err(crate::failures::Failure::invalid_harness(

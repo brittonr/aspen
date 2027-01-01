@@ -6,6 +6,7 @@ use n0_future::StreamExt;
 
 /// Classified error emitted by durable `/iroh-bytes/4` blob streaming.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BlobTransferError {
     /// Provider aborted stream before sending chunks due to Basalt/UCAN permission denial.
     PermissionDenied,

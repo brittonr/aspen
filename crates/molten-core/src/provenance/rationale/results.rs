@@ -101,6 +101,7 @@ pub enum ExplanationBudget {
 /// Only `Completed` and `Truncated` carry a report; every other outcome is a
 /// refusal and never yields a release pass.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ExplanationOutcome {
     Completed(ExplanationReport),
     /// Evaluation completed but the output bound omitted some explanations.

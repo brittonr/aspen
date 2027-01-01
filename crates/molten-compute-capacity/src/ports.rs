@@ -40,7 +40,7 @@ impl ComputeOfferPort for SuppliedOffers {
     ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
         let offer = self.offers.get(self.next).cloned();
         if offer.is_some() {
-            self.next += 1;
+            self.next = self.next.saturating_add(1);
         }
         Ok(offer)
     }

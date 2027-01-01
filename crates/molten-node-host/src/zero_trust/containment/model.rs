@@ -43,6 +43,7 @@ pub trait HostContainmentRevocationPort {
 
 /// Typed fail-closed errors for host eBPF auto-containment wiring.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HostContainmentError {
     Policy(super::ContainmentPolicyError),
     BpfLoaderMutationForbidden,

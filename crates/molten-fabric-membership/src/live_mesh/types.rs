@@ -21,6 +21,7 @@ impl AdvisoryAuthorityClaim {
 
 /// Authenticated peer liveness or lifecycle probe kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PeerProbeKind {
     Heartbeat,
     JoinIntent { descriptor: crate::NodeDescriptor },
@@ -69,6 +70,7 @@ pub struct AdvisoryProbeObservation {
 
 /// Deterministic kind of Raft-committed membership/placement epoch transition.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EpochTransitionKind {
     MarkUnavailable {
         subject_node_id: String,
@@ -153,6 +155,7 @@ pub struct PlacementAuthorityDecision {
 
 /// Typed fail-closed errors returned by [`super::MeshMembershipProvider`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LiveMeshError {
     UnauthenticatedProbe {
         sender_node_id: String,

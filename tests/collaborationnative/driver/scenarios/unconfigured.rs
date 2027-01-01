@@ -10,8 +10,11 @@ pub(super) fn run(cohort: &crate::producer::Cohort) -> crate::producer::Result<p
     let closed_absence = absent(fixture)?;
     let before = crate::driver::scenarios::admission::readback::native(fixture)?;
     let bridge = require_request(fixture, &session, &live, &before)?;
-    let reopened_output =
-        crate::driver::process::reopened_status(&session.nodes[0], fixture, session.work.submit_tick + 4)?;
+    let reopened_output = crate::driver::process::reopened_status(
+        &session.nodes[0],
+        fixture,
+        session.work.submit_tick.saturating_add(4),
+    )?;
     let reopened = crate::driver::scenarios::admission::readback::receipt(&reopened_output)?;
     crate::driver::scenarios::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let reopened_absence = absent(fixture)?;
@@ -66,16 +69,16 @@ fn prepare(
     if metadata_actor != 1 && metadata_actor != 2 {
         return Err("unconfigured target supplied its own scope metadata".into());
     }
-    let (member, native_status) = crate::driver::status::membership(&nodes[0], fixture, tick + 1)?;
+    let (member, native_status) = crate::driver::status::membership(&nodes[0], fixture, tick.saturating_add(1))?;
     let intent = crate::driver::operations::intent(&nodes[0].issuer, observation)?;
     for replica in &cohort.nodes {
         crate::driver::scope::publish_command(replica, &intent)?;
     }
-    let work = crate::driver::flow::submit(&nodes[0], fixture, &member, &intent, member.tick + 1)?;
+    let work = crate::driver::flow::submit(&nodes[0], fixture, &member, &intent, member.tick.saturating_add(1))?;
     if work.actor != 0 {
         return Err("unconfigured work was not submitted to its declared native target".into());
     }
-    let claim_ref = crate::driver::flow::readmit(&nodes[0], fixture, &work, work.submit_tick + 1)?;
+    let claim_ref = crate::driver::flow::readmit(&nodes[0], fixture, &work, work.submit_tick.saturating_add(1))?;
     let session = crate::driver::scenarios::Session {
         nodes,
         member,
@@ -103,7 +106,7 @@ fn deliver(
     let live = crate::driver::scenarios::admission::readback::live_status(
         &session.nodes[0],
         fixture,
-        session.work.submit_tick + 3,
+        session.work.submit_tick.saturating_add(3),
     )?;
     crate::driver::scenarios::admission::readback::require_unknown(&live, &session.work.presentation.work_ref)?;
     let delivered_absence = absent(fixture)?;

@@ -111,7 +111,7 @@ pub(super) fn identity(value: &str) -> molten_node_host::error::Result<transacti
     for (index, pair) in hex.as_bytes().chunks_exact(2).enumerate() {
         let upper = char::from(pair[0]).to_digit(16).ok_or_else(|| crate::store::failure("invalid identity hex"))?;
         let lower = char::from(pair[1]).to_digit(16).ok_or_else(|| crate::store::failure("invalid identity hex"))?;
-        bytes[index] = u8::try_from(upper * 16 + lower).map_err(crate::store::failure)?;
+        bytes[index] = u8::try_from(upper.saturating_mul(16).saturating_add(lower)).map_err(crate::store::failure)?;
     }
     transactional_reconciliation_core::Identity::new(bytes).map_err(core_error)
 }

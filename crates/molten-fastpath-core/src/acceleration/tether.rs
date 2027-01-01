@@ -51,6 +51,7 @@ pub struct ExtensionDelivery {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DualPathIssue {
     /// The named canonical identity field differs between the paths.
     FieldMismatch(&'static str),

@@ -44,7 +44,7 @@ fn nickel_optional_runtime_value(
 }
 
 pub(in super::super) fn nickel_string(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len() + 2);
+    let mut escaped = String::with_capacity(value.len().saturating_add(2));
     escaped.push('"');
     for character in value.chars() {
         match character {

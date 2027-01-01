@@ -57,12 +57,12 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
                     serde_json::Value::Array(values) => {
                         ensure_count_at_most(values.len(), MAX_JOB_STAGE_VALUES, "captured parameter array")?;
                         output.append("[")?;
-                        pending.push(LiteralFrame::Array(values.iter(), depth + 1, true));
+                        pending.push(LiteralFrame::Array(values.iter(), depth.saturating_add(1), true));
                     }
                     serde_json::Value::Object(values) => {
                         ensure_count_at_most(values.len(), MAX_JOB_NODES, "captured parameter record")?;
                         output.append("{")?;
-                        pending.push(LiteralFrame::Record(values.iter(), depth + 1, true));
+                        pending.push(LiteralFrame::Record(values.iter(), depth.saturating_add(1), true));
                     }
                 }
             }

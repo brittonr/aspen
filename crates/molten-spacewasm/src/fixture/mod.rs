@@ -19,6 +19,7 @@ pub const NAMES: [&str; 8] = [
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum Scenario {
     Standard,
     StaleGeneration,
@@ -52,6 +53,7 @@ pub struct Request<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Outcome {
     Finished,
     Failed(super::continuation::Failure),
@@ -115,7 +117,7 @@ fn drive_engine(
         };
         match progress {
             super::continuation::Progress::Yield { host_pause, .. } => {
-                report.host_pauses += usize::from(host_pause);
+                report.host_pauses = report.host_pauses.saturating_add(usize::from(host_pause));
             }
             super::continuation::Progress::Terminal(observation) => {
                 report.outcome = match &observation.terminal {

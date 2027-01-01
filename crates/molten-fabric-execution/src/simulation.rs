@@ -19,6 +19,7 @@ pub enum SimulatedAdapterBuildError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum Status {
     DefinitePreStartFailure,
     Terminal(String),

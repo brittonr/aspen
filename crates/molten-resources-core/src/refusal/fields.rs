@@ -8,6 +8,7 @@ type RefError = molten_preserves_core::identity::RefError;
 const NESTED_INVALID_HARNESS_PREFIX: &str = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FieldError {
     /// `field` must hold a canonical `blake3:` content ref and `reference` does not. The text
     /// nests the ref-validation failure, as the shell's message did.

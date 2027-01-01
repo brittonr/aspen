@@ -23,7 +23,7 @@ pub(in super::super) fn run_service_ticks(
         }
         let started_ms = input.wait.now_ms();
         let work_before = work_count(&run);
-        run.ticks = tick + 1;
+        run.ticks = tick.saturating_add(1);
         if run_service_tick(&input, &mut run, tick)? {
             break;
         }

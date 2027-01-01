@@ -91,7 +91,7 @@ fn validate_file_record(file: &FileRecord) -> Result<()> {
 fn lint_file(file: &FileRecord) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(file.contents.lines().count());
     for (line_index, line) in file.contents.lines().enumerate() {
-        let line_number = line_index + 1;
+        let line_number = line_index.saturating_add(1);
         if has_user_home_path(line) {
             diagnostics.push(format!("user-home-path:{}:{line_number}", file.path));
         }

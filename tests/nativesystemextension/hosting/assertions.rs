@@ -150,7 +150,11 @@ pub(super) fn assert_rewake_readmission(
     let selected = host.actor_checkpoint(member, 8)?;
     let drained = host.actor_drain(member, 9)?;
     assert_eq!(drained.checkpoint_ref, selected.checkpoint_ref);
-    assert_eq!(drained.callback_sequence, selected.callback_sequence + 1, "drain must not repeat checkpoint");
+    assert_eq!(
+        drained.callback_sequence,
+        selected.callback_sequence.saturating_add(1),
+        "drain must not repeat checkpoint"
+    );
     assert_eq!(drained.lifecycle.phase, molten::system_extension::LifecyclePhase::Drained);
     assert!(!drained.is_accepting_ingress);
     Ok(())

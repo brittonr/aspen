@@ -122,7 +122,7 @@ fn validate_window(adapter: &EbpfProfile, window: &EbpfWindow, now: u64) -> Resu
         || adapter.freshness_ticks == 0
         || window.end.checked_sub(window.start) != Some(adapter.window_ticks)
         || now < window.end
-        || now - window.end > adapter.freshness_ticks
+        || now.saturating_sub(window.end) > adapter.freshness_ticks
     {
         return Err(EbpfIssue::Stale);
     }
@@ -142,7 +142,7 @@ fn aggregate(
     let mut records: Vec<_> = window.records.iter().collect();
     records.sort_unstable_by_key(|record| (record.stream, record.sequence));
     let mut previous: Option<(u32, u64)> = None;
-    let mut stream_count = 0;
+    let mut stream_count = 0usize;
     // Admission and projection share the canonical metric range.
     let mut totals: alloc::collections::BTreeMap<EbpfSignal, i64> =
         adapter.mappings.iter().map(|mapping| (mapping.signal, 0)).collect();
@@ -158,7 +158,7 @@ fn aggregate(
                 }
             }
             _ => {
-                stream_count += 1;
+                stream_count = stream_count.saturating_add(1);
                 if stream_count > adapter.max_streams {
                     return Err(EbpfIssue::Bounds);
                 }

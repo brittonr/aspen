@@ -169,6 +169,7 @@ impl ExplainedField {
 
 /// One supporting fact of an explanation, identified by snapshot occurrence.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SupportRef {
     /// A field of one row occurrence. `None` records a present row whose field is missing.
     Field {

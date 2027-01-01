@@ -19,6 +19,7 @@ pub struct DomainArtifactSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CodecIssue {
     EmptyDomain,
     UnsupportedLabel(String),

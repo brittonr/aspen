@@ -17,6 +17,7 @@ type RefError = molten_preserves_core::identity::RefError;
 pub type Result<T, E = RegistryError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RegistryError {
     /// A collection or count bound.
     Bound(BoundError),

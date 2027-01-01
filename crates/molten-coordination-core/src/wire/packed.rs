@@ -88,5 +88,5 @@ fn divide_by_ten(magnitude: &mut [u8]) -> char {
         *byte = quotient;
         remainder = digit;
     }
-    char::from(b'0' + remainder)
+    char::from(u8::saturating_add(b'0', remainder))
 }

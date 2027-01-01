@@ -17,11 +17,12 @@ pub(super) fn summarize_index_inputs(receipts: &[ParsedReplayVerify], rollups: &
     for parsed in receipts {
         summary.receipt_refs.insert(parsed.receipt_ref.clone());
         summary.identity_refs.extend(parsed.identity_refs.iter().cloned());
-        *summary.divergence_counts.entry(parsed.divergence.clone()).or_insert(0) += 1;
+        let entry = summary.divergence_counts.entry(parsed.divergence.clone()).or_insert(0);
+        *entry = entry.saturating_add(1);
         if parsed.decision == "pass" {
-            summary.pass_count += 1;
+            summary.pass_count = summary.pass_count.saturating_add(1);
         } else {
-            summary.deny_count += 1;
+            summary.deny_count = summary.deny_count.saturating_add(1);
         }
         if let Some(reference) = &parsed.first_divergence_ref {
             summary.first_divergence_refs.insert(reference.clone());
@@ -35,9 +36,9 @@ pub(super) fn summarize_index_inputs(receipts: &[ParsedReplayVerify], rollups: &
         summary.identity_refs.extend(parsed.identity_refs.iter().cloned());
         summary.first_divergence_refs.extend(parsed.first_divergence_refs.iter().cloned());
         merge_divergence_counts(&mut summary.divergence_counts, &parsed.divergence_counts);
-        summary.pass_count += parsed.pass_count;
-        summary.deny_count += parsed.deny_count;
-        summary.total_count += parsed.total_count;
+        summary.pass_count = summary.pass_count.saturating_add(parsed.pass_count);
+        summary.deny_count = summary.deny_count.saturating_add(parsed.deny_count);
+        summary.total_count = summary.total_count.saturating_add(parsed.total_count);
     }
     summary
 }

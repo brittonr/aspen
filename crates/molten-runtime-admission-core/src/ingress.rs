@@ -183,6 +183,7 @@ impl<V> AdmissionRequest<V> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AdmissionAction {
     Send,
     Observe,
@@ -217,6 +218,7 @@ impl AdmissionAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AdmissionDecision {
     Allow { reason: alloc::string::String },
     Deny { reason: alloc::string::String },

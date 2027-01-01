@@ -115,7 +115,7 @@ impl RaftEngineProfile {
                 let mut extra_peers = voting_members.saturating_sub(super::StaticVoterCount::Three.voters());
                 while extra_peers > 0 {
                     effects = effects.saturating_add(1);
-                    extra_peers -= 1;
+                    extra_peers = extra_peers.saturating_sub(1);
                 }
                 effects
             }

@@ -72,7 +72,7 @@ impl super::store::Store for Verifier<'_> {
     fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::failures::Result<Vec<String>> {
         let arguments = ["hash", "path", "--type", "blake3", "--format", "base16"];
         let bytes = run_paths(self, StoreAccess::ReadOnly, &arguments, paths, RunBudget {
-            stdout_max_bytes: paths.len() * HASH_LINE_BYTES,
+            stdout_max_bytes: paths.len().saturating_mul(HASH_LINE_BYTES),
             timeout_ms: VERIFY_TIMEOUT_MS,
         })?;
         let text = std::str::from_utf8(&bytes)

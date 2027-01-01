@@ -15,6 +15,7 @@ impl GroupOpenMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConfigurationTransition {
     StaticMembershipRefresh {
         next_membership_ref: String,
@@ -63,6 +64,7 @@ impl ConfigurationTransition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Request {
     Open {
         mode: GroupOpenMode,

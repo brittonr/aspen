@@ -19,6 +19,7 @@ pub const MAX_WATCHER_QUEUE_FRAMES: usize = 512;
 
 /// Read-only live observation channel kind served over `molten/observe/1`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ObserveStreamKind {
     ClusterTop,
     DataspaceWatch { pattern: String },

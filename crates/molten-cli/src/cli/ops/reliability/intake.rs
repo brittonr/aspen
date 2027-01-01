@@ -51,7 +51,7 @@ pub(super) fn load(root: &cap_std::fs::Dir) -> molten::failures::Result<molten::
         rail_receipt: member(root, "live-receipt.json", MAX_FILE_BYTES)?,
         teardown: member(root, "teardown.json", MAX_FILE_BYTES)?,
         // Together at most the primary and reference reports the import reads.
-        reports: listed(root, "report-", document_bytes, 2 * document_bytes)?,
+        reports: listed(root, "report-", document_bytes, u64::saturating_mul(2, document_bytes))?,
         effects: subdirectory(root, "effects")?,
         readiness: subdirectory(root, "readiness")?,
     })
@@ -107,8 +107,8 @@ fn listed(
         if files.len() >= MAX_LISTED_FILES {
             return Err(molten::failures::Failure::invalid_harness("campaign directory exceeds its file bound"));
         }
-        let bytes = member(directory, name, limit.min(total - kept))?;
-        kept += bytes.len() as u64;
+        let bytes = member(directory, name, limit.min(total.saturating_sub(kept)))?;
+        kept = kept.saturating_add(bytes.len() as u64);
         files.insert(key.to_owned(), bytes);
     }
     Ok(files)
@@ -135,7 +135,9 @@ fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failu
         )));
     }
     let mut bytes = Vec::new();
-    file.take(limit + 1).read_to_end(&mut bytes).map_err(molten::failures::Failure::from)?;
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > limit {
         return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} grew past its bound")));
     }

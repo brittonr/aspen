@@ -2,6 +2,7 @@
 
 /// Typed fail-closed errors returned by [`super::ObservePriorityRevocationLane`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PriorityRevocationLaneError {
     EmptyField(&'static str),
     InvalidAuthoritySignatureRef,

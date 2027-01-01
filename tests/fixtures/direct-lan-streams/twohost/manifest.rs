@@ -146,7 +146,7 @@ pub fn redact(text: &str, redactions: &[(String, &'static str)]) -> String {
     }
     let mut end = redacted.len().min(MAX_DETAIL_BYTES);
     while !redacted.is_char_boundary(end) {
-        end -= 1;
+        end = end.saturating_sub(1);
     }
     redacted.truncate(end);
     redacted
@@ -166,7 +166,10 @@ pub fn value(run: &Run<'_>) -> preserves::IOValue {
     let settings = run.settings;
     let passed = run.cases.iter().filter(|case| case.is_passed()).count() as u64;
     let listener_summaries = run.cases.iter().filter_map(|case| case.listener.as_ref());
-    let stream_bytes = listener_summaries.clone().map(|summary| summary.sent_bytes + summary.received_bytes).sum();
+    let stream_bytes = listener_summaries
+        .clone()
+        .map(|summary| summary.sent_bytes.saturating_add(summary.received_bytes))
+        .sum();
     let stream_ms = listener_summaries.map(|summary| summary.duration_ms).sum();
     molten::codec::record("fabric-direct-stream-two-host-run-v1", vec![
         molten::codec::string("molten.fabric.transport.direct-stream-two-host-run.v1"),
@@ -190,7 +193,7 @@ pub fn value(run: &Run<'_>) -> preserves::IOValue {
         molten::codec::record("totals", vec![
             molten::codec::u64_value(run.cases.len() as u64),
             molten::codec::u64_value(passed),
-            molten::codec::u64_value(run.cases.len() as u64 - passed),
+            molten::codec::u64_value((run.cases.len() as u64).saturating_sub(passed)),
             molten::codec::u64_value(stream_bytes),
             molten::codec::u64_value(stream_ms),
         ]),

@@ -69,7 +69,7 @@ pub fn commit_transition(
     stream.revision = revision;
     stream.state_ref = Some(input.state_ref.clone());
     if stream.events.len() > MAX_RETAINED_STREAM_EVENTS {
-        let overflow = stream.events.len() - MAX_RETAINED_STREAM_EVENTS;
+        let overflow = stream.events.len().saturating_sub(MAX_RETAINED_STREAM_EVENTS);
         stream.events.drain(0..overflow);
         stream.first_retained_revision = stream.events.first().map(|event| event.revision).unwrap_or(revision);
     }

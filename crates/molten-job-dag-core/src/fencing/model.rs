@@ -120,6 +120,7 @@ impl FencedJobClaim {
 #[derive(Clone)]
 #[derive(PartialEq)]
 #[derive(Eq)]
+#[octet::sealed_enum]
 pub enum JobFenceError {
     EmptyField(&'static str),
     JobAlreadyRegistered(alloc::string::String),

@@ -39,6 +39,7 @@ impl WorldHeadBound {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum WorldHeadIssue {
     InvalidBounds(WorldHeadBound),
     PolicyMismatch,

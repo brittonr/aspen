@@ -28,7 +28,7 @@ pub(super) fn prepare_queue_enqueue(
     queue.push(item.clone());
     let fact = molten_preserves_core::build::record("queue-depth", vec![
         molten_preserves_core::build::string(&request.key),
-        molten_preserves_core::build::u64_value(current_len + 1),
+        molten_preserves_core::build::u64_value(current_len.saturating_add(1)),
         molten_preserves_core::build::string(&item),
     ]);
     Ok(super::PreparedMutation::untokened(state, fact, &[
@@ -133,10 +133,10 @@ pub(super) fn prepare_rate_acquire(
         ));
     }
     let mut state = committed.state.clone();
-    state.rates.insert(request.key.clone(), used + 1);
+    state.rates.insert(request.key.clone(), used.saturating_add(1));
     let fact = molten_preserves_core::build::record("rate-limit", vec![
         molten_preserves_core::build::string(&request.key),
-        molten_preserves_core::build::u64_value(used + 1),
+        molten_preserves_core::build::u64_value(used.saturating_add(1)),
         molten_preserves_core::build::u64_value(committed.manifest.rate_limit),
     ]);
     Ok(super::PreparedMutation::untokened(state, fact, &[("rate-limit-bounds", "pass")]))

@@ -148,7 +148,8 @@ pub(super) fn operation_binding(
         .ok_or_else(|| molten_transport_fabric::fabric::FabricPortError::malformed("operation identity prefix"))?;
     let mut bytes = [0_u8; 32];
     for (index, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&digest[index * 2..index * 2 + 2], 16).map_err(port_error)?;
+        *byte = u8::from_str_radix(&digest[index.saturating_mul(2)..index.saturating_mul(2).saturating_add(2)], 16)
+            .map_err(port_error)?;
     }
     Ok(bytes)
 }

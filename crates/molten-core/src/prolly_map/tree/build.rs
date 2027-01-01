@@ -245,15 +245,15 @@ fn logical_bytes(entries: &[SemanticEntry]) -> Result<u64, ProllyIssue> {
 
 fn boundary_threshold(profile: &ProllyProfile, encoded_size: u32) -> Result<u64, ProllyIssue> {
     if encoded_size < profile.target_node_bytes {
-        let progress = u64::from(encoded_size - profile.min_node_bytes);
-        let span = u64::from(profile.target_node_bytes - profile.min_node_bytes);
+        let progress = u64::from(encoded_size.saturating_sub(profile.min_node_bytes));
+        let span = u64::from(profile.target_node_bytes.saturating_sub(profile.min_node_bytes));
         return progress
             .checked_mul(TARGET_BOUNDARY_THRESHOLD)
             .and_then(|value| value.checked_div(span))
             .ok_or(ProllyIssue::ProfileBoundInvalid("boundary-span"));
     }
-    let progress = u64::from(encoded_size - profile.target_node_bytes);
-    let span = u64::from(profile.max_node_bytes - profile.target_node_bytes);
+    let progress = u64::from(encoded_size.saturating_sub(profile.target_node_bytes));
+    let span = u64::from(profile.max_node_bytes.saturating_sub(profile.target_node_bytes));
     let remaining = BOUNDARY_SCALE - TARGET_BOUNDARY_THRESHOLD;
     let growth = progress
         .checked_mul(remaining)

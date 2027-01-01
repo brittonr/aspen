@@ -105,7 +105,7 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
             });
         }
         if current_pages < snapshot.linear_memory_pages {
-            let delta = u64::from(snapshot.linear_memory_pages - current_pages);
+            let delta = u64::from(snapshot.linear_memory_pages.saturating_sub(current_pages));
             memory
                 .grow(&mut host.store, delta)
                 .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;

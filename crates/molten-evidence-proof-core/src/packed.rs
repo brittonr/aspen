@@ -67,7 +67,7 @@ pub(crate) fn decimal(integer: &molten_preserves_core::model::signed::PackedInte
     while magnitude.iter().any(|byte| *byte != 0) {
         let (quotient, remainder) = divide_by_ten(&magnitude);
         magnitude = quotient;
-        digits.push(char::from(b'0' + remainder));
+        digits.push(char::from(u8::saturating_add(b'0', remainder)));
     }
     if is_negative {
         digits.push('-');

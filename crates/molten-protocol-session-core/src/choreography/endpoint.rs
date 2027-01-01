@@ -30,6 +30,7 @@ pub struct ProtocolLocalBranch {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProtocolLocalTerminal {
     End,
     InternalChoice(Vec<ProtocolLocalBranch>),

@@ -125,7 +125,7 @@ pub(super) fn verify(
         || g.not_before_ms < p.not_before_ms
         || g.expires_at_ms > p.expires_at_ms
         || g.expires_at_ms <= g.not_before_ms
-        || g.expires_at_ms - g.not_before_ms > p.max_grant_lifetime_ms
+        || g.expires_at_ms.saturating_sub(g.not_before_ms) > p.max_grant_lifetime_ms
         || !p.allowed_nodes.contains(&g.node_id)
         || !p.allowed_groups.contains(&g.group_ref)
         || !p.allowed_source_bindings.contains(&g.source_binding_ref)

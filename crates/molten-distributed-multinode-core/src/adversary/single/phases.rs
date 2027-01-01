@@ -12,7 +12,7 @@ impl super::runner::ChaosSim {
     fn run_phase1_initial_partition(&mut self) {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
         self.record_trace("place-actor", 1, 1, 0, 0);
-        let initial_writes = 3 + self.rng.next_range(3);
+        let initial_writes = u64::saturating_add(3, self.rng.next_range(3));
         let asym_from = 1;
         let asym_to = 0;
         self.network.block_link(asym_from, asym_to, &mut self.stats);
@@ -62,7 +62,7 @@ impl super::runner::ChaosSim {
             self.record_ownership(1, 1);
         }
 
-        let failover_writes = 3 + self.rng.next_range(3);
+        let failover_writes = u64::saturating_add(3, self.rng.next_range(3));
         for i in 0..failover_writes {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let _ = self.commit_on_owner(2, 2, format!("c2-cmd-{i}"), delta);
@@ -121,7 +121,7 @@ impl super::runner::ChaosSim {
 
         let _ = self.commit_on_owner(1, 3, "c2-cmd-0".into(), 100);
 
-        let failback_writes = 2 + self.rng.next_range(3);
+        let failback_writes = u64::saturating_add(2, self.rng.next_range(3));
         for i in 0..failback_writes {
             let delta = (self.rng.next_range(19) as i64) + 1;
             let _ = self.commit_on_owner(1, 3, format!("b3-cmd-{i}"), delta);

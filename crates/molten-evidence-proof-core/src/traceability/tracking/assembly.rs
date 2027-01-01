@@ -37,14 +37,14 @@ fn extract_requirement_ids(markdown: &str) -> Result<Vec<String>> {
     let mut ids = alloc::collections::BTreeSet::new();
     let mut rest = markdown;
     while let Some(start) = rest.find("r[") {
-        let after_marker = &rest[start + "r[".len()..];
+        let after_marker = &rest[start.saturating_add("r[".len())..];
         let Some(end) = after_marker.find(']') else {
             return Err(EvidenceError::invalid("unterminated requirement marker r[...]"));
         };
         let id = &after_marker[..end];
         validate_requirement_id(id)?;
         ids.insert(id.to_owned());
-        rest = &after_marker[end + "]".len()..];
+        rest = &after_marker[end.saturating_add("]".len())..];
     }
     Ok(ids.into_iter().collect())
 }

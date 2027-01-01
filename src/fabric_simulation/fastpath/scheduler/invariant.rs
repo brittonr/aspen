@@ -62,9 +62,9 @@ pub(in super::super) fn judge(world: &super::super::model::cluster::FastPathWorl
 fn committed_order_agreement(world: &super::super::model::cluster::FastPathWorld) -> Option<String> {
     let fast = world.evidence.fast_decisions.iter().map(|decision| (decision.position, decision.operation));
     let projections = world.committed_projections();
-    let committed = projections
-        .iter()
-        .flat_map(|projection| projection.iter().enumerate().map(|(offset, operation)| (offset + 1, *operation)));
+    let committed = projections.iter().flat_map(|projection| {
+        projection.iter().enumerate().map(|(offset, operation)| (offset.saturating_add(1), *operation))
+    });
     let mut by_position = std::collections::BTreeMap::new();
     let mut by_operation = std::collections::BTreeMap::new();
     for (position, operation) in fast.chain(committed) {

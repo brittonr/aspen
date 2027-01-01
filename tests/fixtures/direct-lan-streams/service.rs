@@ -49,7 +49,7 @@ impl molten::fabric_transport::ProtectedSocketService for SocketService {
         admitted: &molten::fabric_transport::direct::AdmittedOperation,
     ) -> molten::fabric::FabricPortResult<tokio::net::UnixStream> {
         self.check_current(admitted)?;
-        self.opens += 1;
+        self.opens = self.opens.saturating_add(1);
         tokio::net::UnixStream::connect(&self.path)
             .await
             .map_err(|error| molten::fabric::FabricPortError::transport(error.to_string()))
@@ -102,10 +102,10 @@ pub async fn saturation_application(
         let mut has_observed_backpressure = false;
         while written < config::SATURATION_BYTES {
             socket.writable().await?;
-            let remaining = usize::try_from(config::SATURATION_BYTES - written)?;
+            let remaining = usize::try_from(u64::saturating_sub(config::SATURATION_BYTES, written))?;
             match socket.try_write(&chunk[..remaining.min(chunk.len())]) {
                 Ok(0) => return Err("protected producer stopped before admitted byte bound".into()),
-                Ok(count) => written += count as u64,
+                Ok(count) => written = written.saturating_add(count as u64),
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     if !has_observed_backpressure {
                         has_observed_backpressure = true;
@@ -140,7 +140,7 @@ pub async fn saturation_application(
                 break;
             }
             assert!(chunk[..count].iter().all(|byte| *byte == 0x5a), "protected bulk payload changed");
-            received += count as u64;
+            received = received.saturating_add(count as u64);
             assert!(received <= config::SATURATION_BYTES, "protected receiver exceeded admitted bound");
         }
         assert_eq!(received, config::SATURATION_BYTES, "protected receiver missed bulk bytes");

@@ -29,6 +29,7 @@ pub struct AttemptScope {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum AttemptIssue {
     /// The acknowledgement names a different position or prefix than this replica's earlier one.
     ConflictingAcknowledgement,

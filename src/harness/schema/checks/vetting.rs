@@ -33,7 +33,7 @@ pub fn validate_admission_evidence(
             if super::super::trace::tape::event_boundary(event)
                 == super::super::model::observed::EventBoundary::PolicyDecision
             {
-                decision_count += 1;
+                decision_count = decision_count.saturating_add(1);
             }
         }
         if decision_count != 1 {

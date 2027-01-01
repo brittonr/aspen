@@ -75,7 +75,7 @@ impl ClusterSize {
     }
 
     pub const fn quorum(self) -> u32 {
-        (self.node_count() / 2) + 1
+        (self.node_count() / 2).saturating_add(1)
     }
 
     pub fn node_names(self) -> Vec<String> {

@@ -202,6 +202,6 @@ fn required_chunks_for_remote_range(
     Ok(refs)
 }
 
-fn ranges_overlap(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
+const fn ranges_overlap(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
     left_start < right_end && right_start < left_end
 }

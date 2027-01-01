@@ -33,6 +33,7 @@ pub struct OpenMetricsScrapeResponse {
 
 /// Fail-closed error returned by [`MetricsScrapeHandler`] or bind-address validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MetricsHandlerError {
     Auth(super::ScrapeAuthError),
     WildcardBindForbidden(std::net::SocketAddr),

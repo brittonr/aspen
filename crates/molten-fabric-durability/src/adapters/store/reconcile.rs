@@ -15,6 +15,7 @@ pub type RedbBackendFactory = std::sync::Arc<dyn Fn() -> Box<dyn redb::StorageBa
 
 /// Where the adapter's database lives.
 #[derive(Clone)]
+#[octet::sealed_enum]
 pub enum DatabaseSource {
     /// The store file under the capability-rooted durable store.
     File,

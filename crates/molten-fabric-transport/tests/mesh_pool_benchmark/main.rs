@@ -201,7 +201,7 @@ async fn bind_mesh(seed: u8, tag: &str) -> BenchResult<Mesh> {
 async fn send_warm(cli: &Mesh, tgt: &PeerTarget, seq: u64, body: &[u8], clock: ClockFn) -> BenchResult<u64> {
     let s0 = clock();
     let fseq = molten_fabric_transport::MeshFrameSequence::new(seq);
-    let tick = molten_fabric_transport::MeshTickMs::new(100 + seq);
+    let tick = molten_fabric_transport::MeshTickMs::new(u64::saturating_add(100, seq));
     let rcpt = cli.send_request(tgt, fseq, body, tick).await.map_err(|x| x.to_string())?;
     let elapsed = us(s0.elapsed())?;
     assert_eq!(rcpt.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);

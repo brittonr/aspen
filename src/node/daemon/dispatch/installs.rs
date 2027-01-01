@@ -44,8 +44,13 @@ fn install_refs(
         )?],
     };
     let extra_evidence_refs = if request.target_ref.is_some() { 3 } else { 2 };
-    let mut evidence_refs =
-        Vec::with_capacity(request.resource_refs.len() + request.evidence_refs.len() + extra_evidence_refs);
+    let mut evidence_refs = Vec::with_capacity(
+        request
+            .resource_refs
+            .len()
+            .saturating_add(request.evidence_refs.len())
+            .saturating_add(extra_evidence_refs),
+    );
     evidence_refs.extend(request.resource_refs.iter().cloned());
     evidence_refs.extend(request.evidence_refs.iter().cloned());
     evidence_refs.push(provenance_receipt_ref.to_string());

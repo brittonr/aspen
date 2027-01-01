@@ -44,14 +44,14 @@ const MAX_VARINT_BYTES: usize = 10;
 /// The minimal little-endian base-128 varint of `length`, in a stack buffer, and its width.
 fn length_varint(mut length: usize) -> ([u8; MAX_VARINT_BYTES], usize) {
     let mut bytes = [0; MAX_VARINT_BYTES];
-    let mut width = 0;
-    while length >= 0x80 && width + 1 < MAX_VARINT_BYTES {
+    let mut width = 0usize;
+    while length >= 0x80 && width.saturating_add(1) < MAX_VARINT_BYTES {
         bytes[width] = low_seven_bits(length) | 0x80;
         length >>= 7;
-        width += 1;
+        width = width.saturating_add(1);
     }
     bytes[width] = low_seven_bits(length);
-    (bytes, width + 1)
+    (bytes, width.saturating_add(1))
 }
 
 /// Appends one length-prefixed atom with a single reservation.
@@ -67,7 +67,7 @@ pub(crate) trait AtomSink {
 
 impl AtomSink for alloc::vec::Vec<u8> {
     fn append_atom(&mut self, tag: u8, length: &[u8], payload: &[u8]) {
-        self.reserve(1 + length.len() + payload.len());
+        self.reserve(length.len().saturating_add(1).saturating_add(payload.len()));
         self.push(tag);
         self.extend_from_slice(length);
         self.extend_from_slice(payload);

@@ -38,7 +38,7 @@ impl FrameStack {
     fn open(&mut self, frame: Frame) -> Result<(), PreflightDenied> {
         let slot = self.frames.get_mut(self.depth).ok_or(PreflightDenied)?;
         *slot = frame;
-        self.depth += 1;
+        self.depth = self.depth.saturating_add(1);
         Ok(())
     }
 
@@ -60,7 +60,7 @@ impl FrameStack {
                 Frame::Compound => return false,
                 Frame::Prefix(1) => self.depth = top,
                 Frame::Prefix(remaining) => {
-                    self.frames[top] = Frame::Prefix(remaining - 1);
+                    self.frames[top] = Frame::Prefix(remaining.saturating_sub(1));
                     return false;
                 }
             }
@@ -85,7 +85,7 @@ pub fn preflight(bytes: &[u8], maximum_tokens: u64) -> Result<(), PreflightDenie
             return Err(PreflightDenied);
         }
         let tag = bytes.get(position).copied().and_then(crate::tags::Tag::from_byte).ok_or(PreflightDenied)?;
-        position += 1;
+        position = position.saturating_add(1);
         let is_complete = match tag {
             crate::tags::Tag::False | crate::tags::Tag::True => true,
             crate::tags::Tag::Ieee754
@@ -147,7 +147,7 @@ fn read_varint(bytes: &[u8], mut position: usize) -> Result<(u64, usize), Prefli
     let mut value: u64 = 0;
     loop {
         let byte = *bytes.get(position).ok_or(PreflightDenied)?;
-        position += 1;
+        position = position.saturating_add(1);
         if shift == LAST_SHIFT && byte > 1 {
             return Err(PreflightDenied);
         }
@@ -155,6 +155,6 @@ fn read_varint(bytes: &[u8], mut position: usize) -> Result<(u64, usize), Prefli
         if byte & 0x80 == 0 {
             return Ok((value, position));
         }
-        shift += 7;
+        shift = shift.saturating_add(7);
     }
 }

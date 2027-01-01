@@ -105,7 +105,7 @@ impl<'a> RechunkPlan<'a> {
         let prior_len = prior.entries.len();
         let next_len = next_entries.len();
         let prefix = prior.entries.iter().zip(next_entries).take_while(|(left, right)| left == right).count();
-        let max_suffix = prior_len.min(next_len) - prefix;
+        let max_suffix = prior_len.min(next_len).saturating_sub(prefix);
         let suffix = prior
             .entries
             .iter()
@@ -114,10 +114,10 @@ impl<'a> RechunkPlan<'a> {
             .take(max_suffix)
             .take_while(|(left, right)| left == right)
             .count();
-        let anchor = prefix.min(prior_len - 1);
+        let anchor = prefix.min(prior_len.saturating_sub(1));
         let first_leaf = prior.leaf_spans.iter().rposition(|span| span.start <= anchor).unwrap_or(0);
         let start = prior.leaf_spans[first_leaf].start;
-        let aligned_from = next_len - suffix;
+        let aligned_from = next_len.saturating_sub(suffix);
         let prior_starts = prior.leaf_spans.iter().enumerate().map(|(index, span)| (span.start, index)).collect();
         let block_index = prior.blocks.iter().map(|block| (block.node_ref.as_str(), block)).collect();
         Some(Self {
@@ -157,7 +157,7 @@ fn rechunk_leaves(
     let mut resume_from = None;
     for (position, entry) in next_entries.iter().enumerate().skip(plan.start) {
         if current.is_empty() && position > plan.start && position >= plan.aligned_from {
-            let prior_position = position + prior_len - next_len;
+            let prior_position = position.saturating_add(prior_len).saturating_sub(next_len);
             if let Some(&leaf_index) = plan.prior_starts.get(&prior_position) {
                 resume_from = Some(leaf_index);
                 break;

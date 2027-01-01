@@ -73,7 +73,7 @@ pub(in super::super) fn collect_redaction_marker_refs(
     while let Some(current) = stack.pop() {
         if current.collect_simple_record("redaction-marker-v1", None).is_some() {
             super::super::filters::scrub::ensure_redaction_bound(
-                refs.len() + 1,
+                refs.len().saturating_add(1),
                 MAX_REDACTION_MARKER_REFS,
                 "redaction marker refs",
             )?;
@@ -238,7 +238,7 @@ pub(in super::super) fn validate_profiled_output(
                     "encrypted-ref-v1" => {
                         let encrypted = crate::vault::parse_encrypted_ref(&current)?;
                         super::super::filters::scrub::ensure_redaction_bound(
-                            encrypted_refs.len() + 1,
+                            encrypted_refs.len().saturating_add(1),
                             MAX_REDACTION_ENCRYPTED_REFS,
                             "redaction encrypted refs",
                         )?;

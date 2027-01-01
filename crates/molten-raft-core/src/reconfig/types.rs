@@ -31,6 +31,7 @@ pub trait MembershipConfigIdentity {
 /// Every transition adds or removes at most one voting server, ensuring that any strict majority
 /// of `C_old` and any strict majority of `C_new` always intersect in at least one server.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ConfigChange {
     /// Add a brand-new non-voting learner to catch up before voting promotion.
     AddLearner(NodeId),

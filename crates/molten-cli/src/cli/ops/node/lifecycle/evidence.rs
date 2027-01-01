@@ -81,7 +81,7 @@ pub(super) fn capture_process_executable_ref() -> molten::failures::Result<Strin
     if file.metadata().map_err(molten::failures::Failure::from)?.len() > maximum {
         return Err(molten::failures::Failure::invalid_harness("executing image exceeds observation bound"));
     }
-    let mut reader = file.take(maximum + 1);
+    let mut reader = file.take(maximum.saturating_add(1));
     let mut hasher = blake3::Hasher::new();
     let mut buffer = [0u8; 16_384];
     let mut total = 0u64;
@@ -90,8 +90,9 @@ pub(super) fn capture_process_executable_ref() -> molten::failures::Result<Strin
         if bytes == 0 {
             break;
         }
-        total +=
-            u64::try_from(bytes).map_err(|_| molten::failures::Failure::invalid_harness("image read size overflow"))?;
+        total = total.saturating_add(
+            u64::try_from(bytes).map_err(|_| molten::failures::Failure::invalid_harness("image read size overflow"))?,
+        );
         if total > maximum {
             return Err(molten::failures::Failure::invalid_harness("executing image exceeds observation bound"));
         }

@@ -28,7 +28,7 @@ pub(crate) fn decimal_text(integer: &PackedInteger) -> String {
 fn negated(bytes: &[u8]) -> Vec<u16> {
     let mut magnitude: Vec<u16> = bytes.iter().map(|byte| u16::from(!byte)).collect();
     for limb in magnitude.iter_mut().rev() {
-        *limb += 1;
+        *limb = (*limb).saturating_add(1);
         if *limb < BYTE_RADIX {
             break;
         }
@@ -51,9 +51,9 @@ fn magnitude_digits(mut magnitude: Vec<u16>) -> String {
 /// Divide the base-256 `magnitude` by ten, returning `(quotient, remainder)`.
 fn divide_by_ten(magnitude: &[u16]) -> (Vec<u16>, u16) {
     let mut quotient = Vec::with_capacity(magnitude.len());
-    let mut remainder = 0;
+    let mut remainder = 0_u16;
     for &limb in magnitude {
-        let current = remainder * BYTE_RADIX + limb;
+        let current = remainder.saturating_mul(BYTE_RADIX).saturating_add(limb);
         quotient.push(current / DECIMAL_RADIX);
         remainder = current % DECIMAL_RADIX;
     }

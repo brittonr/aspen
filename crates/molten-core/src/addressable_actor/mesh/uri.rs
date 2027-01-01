@@ -16,6 +16,7 @@ const ACTOR_URI_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-u
 /// Structured fail-closed issue returned by generic cluster actor mesh laws.
 #[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum ActorMeshIssue {
     SchemaMismatch,
     MalformedActorUri,

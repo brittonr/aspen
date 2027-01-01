@@ -120,11 +120,11 @@ impl FastPathDriver {
             .map_err(|issue| std::io::Error::other(molten::fabric_consistency::fastpath::failure(issue)))?;
         if outcome.is_applied {
             self.applied.push(command.clone());
-            self.application_events += 1;
+            self.application_events = self.application_events.saturating_add(1);
         }
         if outcome.is_replied {
             self.replied.insert(command);
-            self.reply_events += 1;
+            self.reply_events = self.reply_events.saturating_add(1);
         }
         self.duplicate_suppressed = outcome.is_duplicate_suppressed;
         Ok(())

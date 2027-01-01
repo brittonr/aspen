@@ -124,9 +124,9 @@ fn deterministic_stream_bytes(
         let prior_blocks = SPLITMIX_GAMMA.wrapping_mul(block_index);
         let mut generator = seed.wrapping_add(prior_blocks);
         let sample_bytes = splitmix64_next(&mut generator).to_le_bytes();
-        let remaining = output_len - bytes.len();
-        let take = remaining.min(sample_bytes.len() - byte_index);
-        bytes.extend_from_slice(&sample_bytes[byte_index..byte_index + take]);
+        let remaining = output_len.saturating_sub(bytes.len());
+        let take = remaining.min(sample_bytes.len().saturating_sub(byte_index));
+        bytes.extend_from_slice(&sample_bytes[byte_index..byte_index.saturating_add(take)]);
         absolute = absolute
             .checked_add(u64::try_from(take).map_err(|_| super::EntropyError::Overflow)?)
             .ok_or(super::EntropyError::Overflow)?;
@@ -144,6 +144,6 @@ fn splitmix64_next(state: &mut u64) -> u64 {
 
 /// The high half of a `u64 x u64` product always fits `u64`; the checked conversion cannot fail.
 fn bounded_choice(sample: u64, upper_exclusive: u64) -> Result<u64, super::EntropyError> {
-    let product = u128::from(sample) * u128::from(upper_exclusive);
+    let product = u128::from(sample).saturating_mul(u128::from(upper_exclusive));
     u64::try_from(product >> u64::BITS).map_err(|_| super::EntropyError::Overflow)
 }

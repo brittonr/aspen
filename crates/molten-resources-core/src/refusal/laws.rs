@@ -4,6 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Denial {
     /// A resource generation is zero; generations start at one.
     ZeroGeneration,

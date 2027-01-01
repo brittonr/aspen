@@ -45,6 +45,7 @@ pub struct StatusCondition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConditionStatus {
     True,
     False,
@@ -62,6 +63,7 @@ impl ConditionStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConditionSeverity {
     Info,
     Warning,

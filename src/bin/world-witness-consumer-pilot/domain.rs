@@ -34,12 +34,12 @@ fn successor(
         branch_id: branch()?,
         branch_class: molten_core::world_head::WorldBranchClass::Local,
         expected_head: if generation > 1 {
-            Some(commit(generation - 1)?)
+            Some(commit(generation.saturating_sub(1))?)
         } else {
             None
         },
         successor_head,
-        expected_generation: generation - 1,
+        expected_generation: generation.saturating_sub(1),
         successor_generation: generation,
         purpose: if generation == 1 {
             molten_core::world_head::WorldHeadPurpose::Create
@@ -59,7 +59,7 @@ pub fn history() -> super::Result<Vec<molten_core::world_head::WorldCommitHistor
     (1..=super::payload::GENERATIONS)
         .map(|generation| {
             let parents = if generation > 1 {
-                vec![commit(generation - 1)?]
+                vec![commit(generation.saturating_sub(1))?]
             } else {
                 Vec::new()
             };

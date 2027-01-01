@@ -5,6 +5,7 @@
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum ThresholdError {
     InvalidParameters(alloc::string::String),
     InsufficientEntropy { required: usize, provided: usize },

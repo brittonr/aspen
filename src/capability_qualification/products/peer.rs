@@ -17,6 +17,7 @@ mod harness;
 
 /// How the producer starts a peer of itself.
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub enum Launcher {
     /// `molten evidence qualify-peer --role <role> --run-directory <dir>` of the
     /// executing (admitted) binary.

@@ -173,7 +173,8 @@ pub(super) fn record_divergence_counts_value(value: &PreservesValue<IoValue>) ->
 
 pub(super) fn merge_divergence_counts(target: &mut OrderedMap<String, u64>, source: &OrderedMap<String, u64>) {
     for (kind, count) in source {
-        *target.entry(kind.clone()).or_insert(0) += count;
+        let entry = target.entry(kind.clone()).or_insert(0);
+        *entry = entry.saturating_add(*count);
     }
 }
 

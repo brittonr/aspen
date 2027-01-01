@@ -77,6 +77,7 @@ pub fn decode_snapshot(bytes: &[u8]) -> crate::failures::Result<ScopeAdmissionSn
     Ok(snapshot)
 }
 
+#[octet::sealed_enum]
 pub enum Consumer {
     Lattice,
     Animus,

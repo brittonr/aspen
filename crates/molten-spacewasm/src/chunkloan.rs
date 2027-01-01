@@ -51,7 +51,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         if self.loaned || self.poisoned {
             return Err(1);
         }
-        let count = (self.input.len() - self.position).min(self.capacity_bytes);
+        let count = self.input.len().saturating_sub(self.position).min(self.capacity_bytes);
         if count == 0 {
             return Ok(None);
         }
@@ -59,7 +59,7 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         unsafe {
             std::ptr::copy_nonoverlapping(self.input.as_ptr().add(self.position), self.pointer.as_ptr(), count);
         }
-        self.position += count;
+        self.position = self.position.saturating_add(count);
         self.loaned = true;
         Ok(Some(::spacewasm::InnerVec {
             ptr: self.pointer.as_ptr(),

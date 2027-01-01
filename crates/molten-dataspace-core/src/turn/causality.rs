@@ -63,6 +63,7 @@ pub enum RuntimeCauseIssue {
 // r[impl molten.runtime_spine.turn_causality]
 // r[impl molten.runtime_spine.causal_index_and_live_capsule_capture]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeTurnCause {
     /// The turn that released this work, by turn ref.
     PriorTurn { turn_ref: String },

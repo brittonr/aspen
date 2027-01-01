@@ -8,7 +8,10 @@ pub(super) fn validate_npkg_v3_payload_and_elf_binding(
     let mut syms_by_isa: std::collections::BTreeMap<super::symbols::NpkgIsaProfile, Vec<(usize, usize)>> =
         std::collections::BTreeMap::new();
     for sym in symbols {
-        syms_by_isa.entry(sym.isa).or_default().push((sym.exec_offset, sym.exec_offset + sym.size_bytes));
+        syms_by_isa
+            .entry(sym.isa)
+            .or_default()
+            .push((sym.exec_offset, sym.exec_offset.saturating_add(sym.size_bytes)));
     }
     for spans in syms_by_isa.values_mut() {
         spans.sort_unstable();
@@ -65,13 +68,16 @@ fn validate_nfat_payload_and_elf_binding(
     let mut seen_isas = std::collections::BTreeSet::new();
     let mut cursor = dir_end;
     for idx in 0..count_usize {
-        let rec_off = super::super::types::NFAT_HEADER_SIZE + idx * super::super::types::NFAT_RECORD_SIZE;
+        let rec_off = usize::saturating_add(
+            super::super::types::NFAT_HEADER_SIZE,
+            idx.saturating_mul(super::super::types::NFAT_RECORD_SIZE),
+        );
         let isa_wire_id = super::super::verify::read_u32_le(payload, rec_off, "NFAT isa_wire_id")?;
-        let res0 = super::super::verify::read_u32_le(payload, rec_off + 4, "NFAT reserved0")?;
-        let slice_off = super::super::verify::read_u64_le(payload, rec_off + 8, "NFAT slice_offset")?;
-        let slice_len = super::super::verify::read_u64_le(payload, rec_off + 16, "NFAT slice_len")?;
-        let res1 = super::super::verify::read_u64_le(payload, rec_off + 24, "NFAT reserved1")?;
-        let slice_b3 = super::super::verify::read_bytes32(payload, rec_off + 32, "NFAT slice_blake3")?;
+        let res0 = super::super::verify::read_u32_le(payload, rec_off.saturating_add(4), "NFAT reserved0")?;
+        let slice_off = super::super::verify::read_u64_le(payload, rec_off.saturating_add(8), "NFAT slice_offset")?;
+        let slice_len = super::super::verify::read_u64_le(payload, rec_off.saturating_add(16), "NFAT slice_len")?;
+        let res1 = super::super::verify::read_u64_le(payload, rec_off.saturating_add(24), "NFAT reserved1")?;
+        let slice_b3 = super::super::verify::read_bytes32(payload, rec_off.saturating_add(32), "NFAT slice_blake3")?;
         if res0 != 0 || res1 != 0 || slice_len == 0 || !slice_off.is_multiple_of(8) {
             return Err(super::invalid("npkg v3 NFAT slice record has invalid alignment, length, or reserved bytes"));
         }
@@ -114,7 +120,7 @@ fn verify_exec_text_matches_pf_x(
     isa_spans: &[(usize, usize)],
     elf_pf_x_bytes: &[u8],
 ) -> crate::failures::Result<()> {
-    let total_sym_bytes: usize = isa_spans.iter().map(|&(s, e)| e - s).sum();
+    let total_sym_bytes: usize = isa_spans.iter().map(|&(s, e)| e.saturating_sub(s)).sum();
     let mut concat = Vec::with_capacity(total_sym_bytes);
     for &(start, end) in isa_spans {
         let slice =
@@ -130,9 +136,9 @@ fn verify_exec_text_matches_pf_x(
         && end >= last_end
         && end <= exec_text.len()
     {
-        let has_other_isa_overlap = all_symbols
-            .iter()
-            .any(|sym| sym.isa != isa && sym.exec_offset < end && (sym.exec_offset + sym.size_bytes) > first_start);
+        let has_other_isa_overlap = all_symbols.iter().any(|sym| {
+            sym.isa != isa && sym.exec_offset < end && sym.exec_offset.saturating_add(sym.size_bytes) > first_start
+        });
         if !has_other_isa_overlap
             && let Some(contiguous) = exec_text.get(first_start..end)
             && elf_pf_x_bytes == contiguous

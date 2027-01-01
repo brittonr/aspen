@@ -51,7 +51,7 @@ impl Authority {
             audience,
             policy,
             not_before: now.saturating_sub(1),
-            expires: now + 3600,
+            expires: now.saturating_add(3600),
             revoked: Vec::new(),
         })
     }

@@ -101,7 +101,7 @@ pub(super) fn work_state(status: &preserves::IOValue) -> crate::failures::Result
     let start = text
         .find(&marker)
         .ok_or_else(|| super::super::super::invalid("host status lacks the retained work"))?;
-    let rest = &text[start + marker.len()..];
+    let rest = &text[start.saturating_add(marker.len())..];
     let end = rest.find('"').ok_or_else(|| super::super::super::invalid("malformed host work status"))?;
     Ok(rest[..end].to_string())
 }

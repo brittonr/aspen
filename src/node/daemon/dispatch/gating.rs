@@ -100,7 +100,7 @@ pub(in super::super) fn finalize_operation_dispatch(
         &operation_receipt,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &operation_receipt)?;
-    let mut all_subreceipt_refs = Vec::with_capacity(input.subreceipt_refs.len() + 1);
+    let mut all_subreceipt_refs = Vec::with_capacity(input.subreceipt_refs.len().saturating_add(1));
     all_subreceipt_refs.extend(input.subreceipt_refs.iter().cloned());
     all_subreceipt_refs.push(operation_receipt_ref);
     let control_receipt = control_receipt_for_request(
@@ -156,7 +156,7 @@ pub(in super::super) fn control_receipt_for_request(
     } else {
         "deny"
     };
-    let mut receipt_diagnostics = Vec::with_capacity(diagnostics.len() + 3);
+    let mut receipt_diagnostics = Vec::with_capacity(diagnostics.len().saturating_add(3));
     receipt_diagnostics.extend(diagnostics.iter().cloned());
     if request.authority_refs.is_empty() {
         receipt_diagnostics.push("node control authority refs missing".to_string());

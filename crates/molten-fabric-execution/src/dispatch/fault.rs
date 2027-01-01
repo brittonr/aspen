@@ -2,6 +2,7 @@
 
 /// Fail-closed errors returned by [`super::ClusterActorRouter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ClusterRouterError {
     ZeroLeaseDuration,
     UnknownNode(String),

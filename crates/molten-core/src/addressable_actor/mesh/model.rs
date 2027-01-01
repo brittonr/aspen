@@ -69,6 +69,7 @@ impl ActorIncarnationFence {
 /// Authority provenance distinguishing uncommitted advisory observations from Raft commits.
 #[derive(Clone, Debug, serde::Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum ActorPlacementAuthority {
     AdvisoryUncommitted {
         source_node_id: String,

@@ -144,6 +144,7 @@ impl CrossProcessSessionCommandKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CrossProcessSessionCommand {
     BeginDial {
         observed_descriptor_ref: String,

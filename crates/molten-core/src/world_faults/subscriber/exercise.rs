@@ -41,7 +41,7 @@ pub fn exercise_committed_subscriber_case(
     let delivered_before_restart = unacknowledged_page(&stream, &checkpoint_before, case.buffer_bound)?;
     let checkpoint_after_restart = checkpoint_before.clone();
     let delivered_after_restart = resumed_pages(&stream, &checkpoint_after_restart, case)?;
-    let mut combined = Vec::with_capacity(delivered_before_restart.len() + delivered_after_restart.len());
+    let mut combined = Vec::with_capacity(delivered_before_restart.len().saturating_add(delivered_after_restart.len()));
     combined.extend_from_slice(&delivered_before_restart);
     combined.extend_from_slice(&delivered_after_restart);
     let deduplicated = deduplicate_events(&combined).events;
@@ -93,7 +93,7 @@ fn resumed_pages(
         if events.is_empty() {
             break;
         }
-        if events.len() > buffer_bound || delivered.len() + events.len() > event_count {
+        if events.len() > buffer_bound || delivered.len().saturating_add(events.len()) > event_count {
             return Err(failure("post-restart-page-bound"));
         }
         delivered.extend(events);

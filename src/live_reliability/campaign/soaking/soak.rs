@@ -228,7 +228,7 @@ fn limits(sample: &Sample) -> Result<Limits, Issue> {
 }
 
 fn evaluate_host(declared: &Declared, series: &[&Sample]) -> Result<HostReport, Issue> {
-    let (first, last) = (series[0], series[series.len() - 1]);
+    let (first, last) = (series[0], series[series.len().saturating_sub(1)]);
     let declared_limits = limits(first)?;
     for sample in series {
         steady(first, sample)?;
@@ -240,7 +240,7 @@ fn evaluate_host(declared: &Declared, series: &[&Sample]) -> Result<HostReport, 
     for pair in series.windows(2) {
         step(declared, pair[0], pair[1])?;
     }
-    if last.at_ns - first.at_ns < declared.duration_ms.saturating_mul(NS_PER_MS) {
+    if last.at_ns.saturating_sub(first.at_ns) < declared.duration_ms.saturating_mul(NS_PER_MS) {
         return Err(Issue::Span);
     }
     Ok(summarize(series, &declared_limits))
@@ -275,15 +275,15 @@ fn step(declared: &Declared, previous: &Sample, sample: &Sample) -> Result<(), I
 }
 
 fn summarize(series: &[&Sample], limits: &Limits) -> HostReport {
-    let (first, last) = (series[0], series[series.len() - 1]);
+    let (first, last) = (series[0], series[series.len().saturating_sub(1)]);
     let max = |field: fn(&Sample) -> u64| series.iter().map(|sample| field(sample)).max().unwrap_or(0);
-    let largest_gap = series.windows(2).map(|pair| pair[1].at_ns - pair[0].at_ns).max().unwrap_or(0);
+    let largest_gap = series.windows(2).map(|pair| pair[1].at_ns.saturating_sub(pair[0].at_ns)).max().unwrap_or(0);
     HostReport {
         host: first.host.clone(),
         samples: series.len() as u64,
         first_ns: first.at_ns,
         last_ns: last.at_ns,
-        span_ms: (last.at_ns - first.at_ns) / NS_PER_MS,
+        span_ms: last.at_ns.saturating_sub(first.at_ns) / NS_PER_MS,
         largest_gap_ms: largest_gap / NS_PER_MS,
         main_pid: first.main_pid,
         restarts: first.restarts,

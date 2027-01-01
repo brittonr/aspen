@@ -49,7 +49,7 @@ pub fn explain_release_dependencies(request: &ExplanationRequest<'_>) -> Explana
             limits: request.limits,
         },
         validator_admits: validate_release_dependencies(snapshot).is_valid(),
-        omitted_explanations: derived - explanations.len(),
+        omitted_explanations: derived.saturating_sub(explanations.len()),
         explanations,
         usage: ExplanationUsage {
             facts,
@@ -106,12 +106,14 @@ fn uncompleted_collection(snapshot_ref: &str, collections: CollectionDeclaration
 }
 
 fn projected_fact_count(snapshot: &ReleaseDependencyInput) -> usize {
-    snapshot.dependencies.len()
-        + snapshot.observations.len()
-        + snapshot.registry_dependencies.len()
-        + snapshot.registry_observations.len()
-        + snapshot.archive_receipts.len()
-        + snapshot.archive_observations.len()
+    snapshot
+        .dependencies
+        .len()
+        .saturating_add(snapshot.observations.len())
+        .saturating_add(snapshot.registry_dependencies.len())
+        .saturating_add(snapshot.registry_observations.len())
+        .saturating_add(snapshot.archive_receipts.len())
+        .saturating_add(snapshot.archive_observations.len())
 }
 
 fn bound_output(explanations: Vec<Explanation>, max_output_bytes: usize) -> (Vec<Explanation>, usize) {

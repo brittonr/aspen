@@ -18,6 +18,7 @@ pub const DEFAULT_DECODE_LIMITS: molten_preserves_core::reader::DecodeLimits =
 
 /// Typed error returned when decoding or validating canonical packed Preserves payloads.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CodecError {
     Decode(molten_preserves_core::reader::failure::DecodeError),
     TypeMismatch { expected: &'static str },

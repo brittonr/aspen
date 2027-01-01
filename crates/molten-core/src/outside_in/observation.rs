@@ -83,6 +83,7 @@ pub struct ObservedHistory {
 
 /// How a scenario execution ended before judgment.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ScenarioExecution {
     /// The scenario ran to its observation phase.
     Completed(ObservedHistory),

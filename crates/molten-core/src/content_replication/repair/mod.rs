@@ -52,6 +52,7 @@ pub struct ClosureTransfer {
 
 /// Whether the repair can recover the whole required closure.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum Completeness {
     /// Every required object has an intact verifiable copy.
     Complete,

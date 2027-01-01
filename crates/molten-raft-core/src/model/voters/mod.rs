@@ -47,7 +47,7 @@ impl StaticVoterCount {
 
     /// The smallest voter set any two of which intersect: a strict majority.
     pub const fn quorum(self) -> u32 {
-        self.voters() / 2 + 1
+        (self.voters() / 2).saturating_add(1)
     }
 
     /// The admitted count with exactly `voters` members; any other size has none.
@@ -77,18 +77,19 @@ impl StaticVoterCount {
     /// The fewest effects that hold one complete step of this group: the three-voter minimum, plus
     /// one peer send for every further voter.
     pub(crate) const fn minimum_step_effects(self) -> usize {
-        crate::admission::MINIMUM_LIVE_REPLICA_STEP_EFFECTS + self.voter_total() - THREE_STATIC_VOTERS
+        (usize::saturating_add(crate::admission::MINIMUM_LIVE_REPLICA_STEP_EFFECTS, self.voter_total()))
+            .saturating_sub(THREE_STATIC_VOTERS)
     }
 }
 
 /// The strict-majority quorum of `voters` members.
 pub(crate) const fn majority_quorum(voters: usize) -> usize {
-    voters / 2 + 1
+    (voters / 2).saturating_add(1)
 }
 
 /// The strict-majority quorum of `voters` members as a fixed-width `u32`.
 pub(crate) const fn majority_quorum_u32(voters: u32) -> u32 {
-    voters / 2 + 1
+    (voters / 2).saturating_add(1)
 }
 
 /// Count elements of a small bounded collection as a fixed-width `u32` without integer casts.

@@ -6,6 +6,7 @@ use super::*;
 pub const TOOL_VERSION: &str = "local-structured-rewrite-v1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RewritePattern {
     Any,
     ArtifactKind(String),
@@ -28,6 +29,7 @@ pub struct RewriteQueryInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RewriteReplacement {
     StringValue { from: String, to: String },
 }

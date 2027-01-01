@@ -18,6 +18,7 @@ pub const CONTINUITY_GC_ROOT_MANIFEST_FILENAME: &str = "mantle-cas-gc-root-manif
 
 /// Typed fail-closed errors for host Continuity GC-root hold coordination.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HostGcHoldError {
     MissingAuthorityWitness,
     RegistrationRejected(String),

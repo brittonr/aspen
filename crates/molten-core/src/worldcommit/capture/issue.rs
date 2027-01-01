@@ -4,6 +4,7 @@ use super::super::RootKind;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CaptureIssue {
     ZeroBound(&'static str),
     BoundAboveHardLimit {

@@ -149,7 +149,7 @@ pub(super) fn validate_fixed_chunk_lengths(
         return Ok(());
     }
     for (index, chunk) in chunks.iter().enumerate() {
-        let is_last = index + 1 == chunks.len();
+        let is_last = index.saturating_add(1) == chunks.len();
         if !is_last && chunk.length != chunk_size {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "non-final fixed_v1 chunk {index} has length {}, expected {chunk_size}",

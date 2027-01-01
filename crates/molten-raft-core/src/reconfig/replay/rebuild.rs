@@ -26,6 +26,7 @@ pub struct CommittedRemovalAttestation {
 
 /// Cryptographically / quorum-verifiable proof that `removed_voter` was committed out of `C_auth`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CommittedRemovalProof {
     /// A strict-majority quorum of voters in current `C_auth` attesting a committed removal entry.
     QuorumReports {

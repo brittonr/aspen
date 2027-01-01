@@ -225,7 +225,7 @@ pub fn resource_permille(inflight: u32, bound: u32) -> u32 {
     if inflight >= bound {
         return FULL_RESOURCE_PERMILLE;
     }
-    let scaled = u64::from(inflight) * u64::from(FULL_RESOURCE_PERMILLE);
+    let scaled = u64::from(inflight).saturating_mul(u64::from(FULL_RESOURCE_PERMILLE));
     // Below a non-zero bound the use stays under full use, so it always fits `u32`.
     scaled
         .checked_div(u64::from(bound))

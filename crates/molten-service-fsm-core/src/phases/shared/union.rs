@@ -19,6 +19,7 @@ const MAX_USER_DEFINED_BYTES: usize = 128;
 const BUILT_IN_ASSERTION_COUNT: usize = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ServiceStateAssertion {
     Started,
     Ready,
@@ -221,7 +222,7 @@ pub fn project_service_assertions(input: &ServiceAssertionInput<'_>) -> Result<S
         .into_iter()
         .map(|row| BuiltIn::of_row(row, input.completed_normally))
         .fold(BuiltIn::default(), BuiltIn::merge);
-    let mut values = Vec::with_capacity(BUILT_IN_ASSERTION_COUNT + input.user_defined.len());
+    let mut values = Vec::with_capacity(usize::saturating_add(BUILT_IN_ASSERTION_COUNT, input.user_defined.len()));
     values.extend(built_in.values());
     for value in input.user_defined {
         values.push(user_defined_value(value)?);

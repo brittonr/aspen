@@ -62,7 +62,7 @@ pub(super) fn complete_datagram(
     let mut next = step.state.clone();
     let next_session =
         next.sessions.get_mut(&session_id.opaque_ref).ok_or_else(|| vec![TransportIssue::UnknownSession])?;
-    next_session.inflight_bytes -= payload_bytes;
+    next_session.inflight_bytes = next_session.inflight_bytes.saturating_sub(payload_bytes);
     let mut completed = event(
         TransportEventKind::DatagramCompleted,
         step.operation_id,

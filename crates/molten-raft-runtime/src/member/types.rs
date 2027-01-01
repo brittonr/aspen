@@ -25,6 +25,7 @@ pub struct TermFence {
 
 /// Errors produced by [`super::RaftNode`] and its storage/transport adapters.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeError {
     Config(String),
     Storage(String),

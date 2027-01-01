@@ -1,3 +1,4 @@
+const EXPECTED_PARTIAL_BODY_BYTES: usize = 5;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
 
@@ -43,7 +44,7 @@ impl molten::fabric_transport::ProtectedSocketService for Service {
             .socket
             .take()
             .ok_or_else(|| molten::fabric::FabricPortError::malformed("duplicate protected open"))?;
-        self.authority.opens += 1;
+        self.authority.opens = self.authority.opens.saturating_add(1);
         self.notify(Event::Opened)?;
         Ok(socket)
     }
@@ -319,7 +320,7 @@ impl Ledger {
         }
         let is_progress_retained = match self.barrier {
             super::Barrier::PartialHeader => self.partial_header_bytes == 1,
-            super::Barrier::PartialBody => self.submitted_body_bytes == 5,
+            super::Barrier::PartialBody => self.submitted_body_bytes == EXPECTED_PARTIAL_BODY_BYTES,
             super::Barrier::Shutdown => self.stream_fin_observed,
             super::Barrier::LocalWrite | super::Barrier::DelayedAck => true,
         };

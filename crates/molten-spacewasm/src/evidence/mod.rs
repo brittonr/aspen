@@ -210,7 +210,7 @@ fn run(tool: &Tool, args: &[&std::ffi::OsStr]) -> Result<(), String> {
         if size == 0 {
             break;
         }
-        count += size as u64;
+        count = count.saturating_add(size as u64);
         hasher.update(&bytes[..size]);
     }
     if count > 134_217_728 || hasher.finalize().to_hex().as_str() != tool.blake3 {

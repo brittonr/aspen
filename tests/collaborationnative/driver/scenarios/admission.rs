@@ -23,7 +23,7 @@ pub(super) fn run(
     if is_delivered || expected_code.is_some_and(|code| detail != code) {
         return Err(format!("scope {label} did not return its fail-closed denial: {detail}").into());
     }
-    let tick = session.work.submit_tick + 3;
+    let tick = session.work.submit_tick.saturating_add(3);
     let live = crate::driver::scenarios::admission::readback::live_status(&session.nodes[actor], fixture, tick)?;
     crate::driver::scenarios::admission::readback::require_unknown(&live, &session.work.presentation.work_ref)?;
     session.finish()?;
@@ -34,7 +34,7 @@ pub(super) fn run(
         return Err("scope-denied delivery changed the actual application baseline".into());
     }
     require_unresolved_effect(&before, &session.intent)?;
-    let reopened = crate::driver::process::reopened_status(&session.nodes[actor], fixture, tick + 1)?;
+    let reopened = crate::driver::process::reopened_status(&session.nodes[actor], fixture, tick.saturating_add(1))?;
     let reopened = crate::driver::scenarios::admission::readback::receipt(&reopened)?;
     crate::driver::scenarios::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let after = crate::driver::scenarios::admission::readback::native(fixture)?;
@@ -51,7 +51,7 @@ pub(super) fn run(
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
-        next_tick: tick + 2,
+        next_tick: tick.saturating_add(2),
         value: molten::codec::record("collaboration-native-scope-authority-failure-observation-v1", vec![
             molten::codec::string(label),
             molten::codec::string(current_trust),

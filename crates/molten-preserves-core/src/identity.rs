@@ -11,6 +11,7 @@ pub const BLAKE3_HEX_LEN: usize = 64;
 
 /// Why a string is not a canonical content reference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RefError {
     MissingPrefix,
     /// The digest is not exactly 64 characters long.
@@ -44,14 +45,15 @@ impl ContentRef {
     /// The reference whose digest is the filename-safe `hex`.
     pub fn from_hex(hex: &str) -> Result<Self, RefError> {
         validate_digest(hex)?;
-        let mut reference = alloc::string::String::with_capacity(BLAKE3_REF_PREFIX.len() + hex.len());
+        let mut reference = alloc::string::String::with_capacity(BLAKE3_REF_PREFIX.len().saturating_add(hex.len()));
         reference.push_str(BLAKE3_REF_PREFIX);
         reference.push_str(hex);
         Ok(Self(reference))
     }
 
     pub fn from_hash(hash: blake3::Hash) -> Self {
-        let mut reference = alloc::string::String::with_capacity(BLAKE3_REF_PREFIX.len() + BLAKE3_HEX_LEN);
+        let mut reference =
+            alloc::string::String::with_capacity(BLAKE3_REF_PREFIX.len().saturating_add(BLAKE3_HEX_LEN));
         reference.push_str(BLAKE3_REF_PREFIX);
         reference.push_str(hash.to_hex().as_str());
         Self(reference)

@@ -53,6 +53,7 @@ impl OtlpSpanRecord {
 
 /// Failure reported by an OTLP collector sink.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OtlpExportError {
     CollectorUnreachable(String),
     RejectedByCollector(String),

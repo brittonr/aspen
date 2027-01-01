@@ -64,8 +64,8 @@ pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::testbed:
     let mut is_terminated = false;
     let mut has_sibling_progressed = true;
     for tick in [10_u64, 20, 30, 40, 50] {
-        twin.crash_serving_node(tick - 1)?;
-        let reopened = twin.status(tick - 1)?;
+        twin.crash_serving_node(tick.saturating_sub(1))?;
+        let reopened = twin.status(tick.saturating_sub(1))?;
         let retained = &reopened.groups.get(&group_id).or_fail("reopened group history")?.history;
         // Lost history is itself a consumer-visible durability failure; keep driving the broken rail.
         let has_history_survived = retained == &previous;
@@ -75,14 +75,13 @@ pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::testbed:
         );
         let observed = twin.status(tick)?;
         let group = observed.groups.get(&group_id).or_fail("storm group")?;
-        has_sibling_progressed &= twin.progress_sibling(tick + 1)?;
+        has_sibling_progressed &= twin.progress_sibling(tick.saturating_add(1))?;
         if group.terminal {
             is_terminated = has_history_survived
                 && group.pending == 0
-                && group
-                    .history
-                    .iter()
-                    .all(|(_, observed)| *observed <= tick && tick - observed <= twin.definitions.group.window_ticks);
+                && group.history.iter().all(|(_, observed)| {
+                    *observed <= tick && tick.saturating_sub(*observed) <= twin.definitions.group.window_ticks
+                });
             break;
         }
         previous = group.history.clone();
@@ -145,7 +144,7 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
     let mut facts = molten::testbed::composition::ScenarioFacts::empty();
     facts.upgrade_completed = active.phase == "running"
         && active.accepting
-        && active.generation == prior.generation + 1
+        && active.generation == prior.generation.saturating_add(1)
         && after.groups.get(&twin.definitions.group.group_id).or_fail("upgrade pending inventory")?.pending == 0
         && transformed == expected
         && persisted.generation == active.generation

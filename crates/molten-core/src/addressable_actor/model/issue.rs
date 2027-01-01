@@ -8,6 +8,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum ActorIssue {
     SchemaMismatch,
     UnsupportedProfileVersion,

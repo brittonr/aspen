@@ -1,5 +1,6 @@
 use super::*;
 
+#[octet::sealed_enum]
 enum ScanDir<'a> {
     Root(&'a cap_std::fs::Dir),
     Child(cap_std::fs::Dir),

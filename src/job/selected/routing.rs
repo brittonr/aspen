@@ -61,7 +61,7 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
         "partition-even-u64" => {
             let left_count = integers.iter().filter(|value| *value % 2 == 0).count();
             let mut left = Vec::with_capacity(left_count);
-            let mut right = Vec::with_capacity(inputs.len() - left_count);
+            let mut right = Vec::with_capacity(inputs.len().saturating_sub(left_count));
             for (input, value) in inputs.iter().zip(&integers) {
                 if value % 2 == 0 {
                     left.push(input.clone());

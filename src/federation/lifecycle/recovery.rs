@@ -10,8 +10,11 @@ pub(super) fn save(
         session.phase,
         molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
     );
-    let active_count = service.active.len() - usize::from(service.active.contains_key(&session.session_ref))
-        + usize::from(!is_terminal);
+    let active_count = service
+        .active
+        .len()
+        .saturating_sub(usize::from(service.active.contains_key(&session.session_ref)))
+        .saturating_add(usize::from(!is_terminal));
     if active_count > service.manifest.bounds().concurrent_sessions {
         return Err(invalid("active checkpoint exceeds session bound"));
     }

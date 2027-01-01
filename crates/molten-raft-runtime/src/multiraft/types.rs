@@ -92,6 +92,7 @@ pub struct MultiRaftStepReport {
 
 /// Typed errors returned by the Multi-Raft shell and learner catch-up pipeline.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MultiRaftRuntimeError {
     Router(molten_raft_core::multiraft::MultiRaftError),
     Replica(molten_raft_core::denial::ReplicaError),

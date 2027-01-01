@@ -66,5 +66,5 @@ pub(crate) fn admitted_voter_count(members: usize) -> Option<super::StaticVoterC
 
 /// The strict-majority quorum of `members` voters.
 pub(crate) const fn majority_of(members: usize) -> usize {
-    members / 2 + 1
+    (members / 2).saturating_add(1)
 }

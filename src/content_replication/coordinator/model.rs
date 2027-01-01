@@ -1,3 +1,4 @@
+const MAX_TRANSFER_CHUNKS_PER_BATCH: usize = 65_536;
 /// Default maximum chunks coordinated in a single replication batch.
 pub const DEFAULT_MAX_CHUNKS_PER_BATCH: usize = 4_096;
 /// Default maximum peers coordinated in a single replication batch.
@@ -46,7 +47,7 @@ impl TransferPlanConfig {
                 crate::blocks::DEFAULT_MAX_BLOB_BYTES
             )));
         }
-        if self.max_chunks_per_batch == 0 || self.max_chunks_per_batch > 65_536 {
+        if self.max_chunks_per_batch == 0 || self.max_chunks_per_batch > MAX_TRANSFER_CHUNKS_PER_BATCH {
             return Err(crate::failures::Failure::invalid_harness(
                 "transfer max_chunks_per_batch must be within 1..=65536",
             ));

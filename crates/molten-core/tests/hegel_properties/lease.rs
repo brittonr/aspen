@@ -5,7 +5,7 @@ const MAX_ATTEMPTS: usize = 24;
 const MAX_EPOCH_STEP: u64 = 3;
 
 fn draw_owner(tc: &hegel::TestCase) -> String {
-    let index = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(OWNERS.len() - 1));
+    let index = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(OWNERS.len().saturating_sub(1)));
     OWNERS[index].to_string()
 }
 
@@ -31,7 +31,8 @@ fn draw_attempt(
     let base_epoch = current.epoch.saturating_sub(1);
     let proposed = molten_core::fabric_durability::ownership::CasLease {
         owner: draw_owner(tc),
-        epoch: base_epoch + tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(MAX_EPOCH_STEP)),
+        epoch: base_epoch
+            .saturating_add(tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(MAX_EPOCH_STEP))),
     };
     let membership = if tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(7)) == 0 {
         molten_core::fabric_durability::ownership::MembershipPosture::FixedMembership

@@ -17,6 +17,7 @@ pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 /// A catalog, upgrade, plugin, secret, or peer artifact, input, or bound the kernel rejected.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum KernelError {
     /// A shared record-reader denial.
     View(molten_preserves_core::view::ViewError),

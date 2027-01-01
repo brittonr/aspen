@@ -12,6 +12,7 @@ use super::*;
 // r[impl molten.modularity.fabric_boundary.ports]
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum DurablePortCommand {
     Append(AppendRequest),
     Flush {

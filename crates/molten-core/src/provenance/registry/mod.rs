@@ -206,7 +206,8 @@ fn is_sha256_hex(value: &str) -> bool {
 }
 
 pub(super) fn registry_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
-    let mut rows = Vec::with_capacity(input.registry_dependencies.len() + input.registry_observations.len());
+    let mut rows =
+        Vec::with_capacity(input.registry_dependencies.len().saturating_add(input.registry_observations.len()));
     rows.extend(input.registry_dependencies.iter().map(|row| {
         format!(
             "registry\t{}\t{}\t{}\t{:?}\t{}\t{}\t{:?}\t{:?}\t{:?}",

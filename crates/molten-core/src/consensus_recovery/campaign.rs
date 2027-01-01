@@ -97,7 +97,7 @@ pub fn validate_storage_fault_receipt(
     receipt: &StorageFaultReceipt,
     campaign: &StorageFaultCohort,
 ) -> Vec<StorageFaultReceiptIssue> {
-    let mut issues = Vec::with_capacity(STORAGE_FAULT_NON_CLAIMS.len() + 16);
+    let mut issues = Vec::with_capacity(STORAGE_FAULT_NON_CLAIMS.len().saturating_add(16));
     if receipt.schema != STORAGE_FAULT_RECEIPT_SCHEMA {
         issues.push(StorageFaultReceiptIssue::InvalidSchema);
     }

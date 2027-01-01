@@ -17,17 +17,18 @@ pub(super) fn collect_deserializable_types(tokens: &[super::scanner::Token]) -> 
 
     while idx < tokens.len() {
         if tokens[idx].is_punct('#')
-            && tokens.get(idx + 1).is_some_and(|tok| tok.is_punct('['))
-            && let Some(close) = super::scanner::find_matching_delim(tokens, idx + 1, '[', ']')
+            && tokens.get(idx.saturating_add(1)).is_some_and(|tok| tok.is_punct('['))
+            && let Some(close) = super::scanner::find_matching_delim(tokens, idx.saturating_add(1), '[', ']')
         {
-            if items::attribute_derives_deserialize(&tokens[idx + 2..close]) {
+            if items::attribute_derives_deserialize(&tokens[idx.saturating_add(2)..close]) {
                 is_deserialize_pending = true;
             }
             idx = close.saturating_add(1);
             continue;
         }
         if tokens[idx].is_ident("struct") || tokens[idx].is_ident("enum") {
-            if is_deserialize_pending && let Some(name) = tokens.get(idx + 1).and_then(super::scanner::Token::as_ident)
+            if is_deserialize_pending
+                && let Some(name) = tokens.get(idx.saturating_add(1)).and_then(super::scanner::Token::as_ident)
             {
                 types.insert(name.to_owned());
             }
@@ -94,7 +95,7 @@ pub(super) fn collect_functions<'a>(
                 });
             }
             frames.push(FunctionScanFrame {
-                tokens: &slice[open_brace + 1..close_brace],
+                tokens: &slice[open_brace.saturating_add(1)..close_brace],
                 self_type: Some(target_type),
                 idx: 0,
             });
@@ -122,7 +123,7 @@ pub(super) fn collect_functions<'a>(
 pub(super) fn extract_receiver_slice(tokens: &[super::scanner::Token], dot_idx: usize) -> &[super::scanner::Token] {
     let mut start = dot_idx;
     while start > 0 {
-        let prev = &tokens[start - 1];
+        let prev = &tokens[start.saturating_sub(1)];
         if prev.is_punct('.') || prev.as_ident().is_some() || matches!(prev.kind, super::scanner::TokenKind::ColonColon)
         {
             start = start.saturating_sub(1);
@@ -156,7 +157,7 @@ pub(super) fn extract_bound_identifiers(pat: &[super::scanner::Token]) -> Result
             && ident != "mut"
             && ident != "ref"
             && !pat
-                .get(idx + 1)
+                .get(idx.saturating_add(1))
                 .is_some_and(|next| next.is_punct('{') || matches!(next.kind, super::scanner::TokenKind::ColonColon))
         {
             if out.len() >= MAX_BOUND_IDENTIFIERS {

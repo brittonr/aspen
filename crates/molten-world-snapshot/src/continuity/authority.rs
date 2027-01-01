@@ -40,6 +40,7 @@ pub struct ContinuityRestoreSchemaClaim {
 
 /// Exact typed denial reasons for Continuity restore authority and schema witness admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RestoreAdmissionError {
     UnwiredAuthorityVerifier,
     UnwiredSchemaVerifier,

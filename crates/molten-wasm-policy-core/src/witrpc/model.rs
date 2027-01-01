@@ -46,6 +46,7 @@ impl WireCodecKind {
 /// Truthful transport provenance distinguishing remote pooled QUIC from local in-process channels.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum TransportProvenance {
     RemoteQuic {
         alpn: alloc::string::String,

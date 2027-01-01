@@ -63,7 +63,7 @@ pub fn parse_transcript_artifact(value: &IoValue) -> Result<TranscriptArtifact> 
         .iter()
         .map(|stanza| parse_transcript_stanza(&value_to_iovalue(stanza)))
         .collect::<Result<Vec<_>>>()?;
-    let checks_index = field_count - 1;
+    let checks_index = field_count.saturating_sub(1);
     let checks = parse_checks(&fields[checks_index])?;
     require_check(&checks, "no-ambient-identity", "transcript artifact")?;
     let is_legacy = field_count == TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT;

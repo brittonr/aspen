@@ -28,6 +28,7 @@ pub struct FailureWitness {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum OracleVerdict {
     Pass,
     Fail(FailureWitness),
@@ -57,7 +58,7 @@ pub fn evaluate_safety(
     cohort: &ProtocolCohort,
     semantics: &dyn ProtocolSemantics,
 ) -> Vec<SafetyResult> {
-    let mut results = Vec::with_capacity(profile.services.len() * 4);
+    let mut results = Vec::with_capacity(profile.services.len().saturating_mul(4));
     for service in &profile.services {
         for level in &service.safety {
             match level {

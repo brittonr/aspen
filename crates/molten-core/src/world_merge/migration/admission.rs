@@ -47,7 +47,7 @@ pub fn admit_world_migrations(
         return Ok(Vec::new());
     }
     let context_ref = identity::request_ref(request).map_err(|issue| vec![issue])?;
-    let mut conversions = Vec::with_capacity(request.roots.len() * SIDES.len());
+    let mut conversions = Vec::with_capacity(request.roots.len().saturating_mul(SIDES.len()));
     for root in &request.roots {
         let Some(binding) = request.profile.migrations.get(&root.kind) else {
             continue;

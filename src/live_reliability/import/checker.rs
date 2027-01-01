@@ -113,8 +113,11 @@ pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, Strin
     }
     let file = files.root.open("report.json").map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, checker.max_bytes as u64 + 1), &mut bytes)
-        .map_err(|e| e.to_string())?;
+    std::io::Read::read_to_end(
+        &mut std::io::Read::take(file, (checker.max_bytes as u64).saturating_add(1)),
+        &mut bytes,
+    )
+    .map_err(|e| e.to_string())?;
     if bytes.len() > checker.max_bytes {
         return Err("report-bound".into());
     }
@@ -206,7 +209,7 @@ fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resu
     if depth > 32 || *remaining == 0 {
         return Err("canonical-value-bound".into());
     }
-    *remaining -= 1;
+    *remaining = (*remaining).saturating_sub(1);
     let fields = match value {
         serde_json::Value::Null => return Ok(crate::codec::record("null", vec![])),
         serde_json::Value::Bool(v) => return Ok(crate::codec::bool_value(*v)),
@@ -216,7 +219,10 @@ fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resu
         serde_json::Value::String(v) if v.len() <= 1_048_576 => return Ok(crate::codec::string(v)),
         serde_json::Value::String(_) => return Err("canonical-string-bound".into()),
         serde_json::Value::Array(values) => {
-            let values = values.iter().map(|v| project(v, depth + 1, remaining)).collect::<Result<Vec<_>, _>>()?;
+            let values = values
+                .iter()
+                .map(|v| project(v, depth.saturating_add(1), remaining))
+                .collect::<Result<Vec<_>, _>>()?;
             return Ok(crate::codec::sequence(values));
         }
         serde_json::Value::Object(values) => {
@@ -224,7 +230,10 @@ fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resu
             ordered
                 .into_iter()
                 .map(|(k, v)| {
-                    Ok(crate::codec::record("entry", vec![crate::codec::string(k), project(v, depth + 1, remaining)?]))
+                    Ok(crate::codec::record("entry", vec![
+                        crate::codec::string(k),
+                        project(v, depth.saturating_add(1), remaining)?,
+                    ]))
                 })
                 .collect::<Result<Vec<_>, String>>()?
         }
@@ -250,21 +259,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         // A shell fixture exercises execution and substitution, not register semantics.
-        let script = r#"#!/bin/sh
-set -eu
-case "$1" in
-    check)
-        printf '%s\n' '{"verdict":"valid"}' > "$3"
-        if [ -f "${3%/*}/rewrite" ]; then
-            printf '#!/bin/sh\nexit 0\n' > "${3%/*}/checker"
-        fi
-        ;;
-    validate)
-        [ ! -f "${3%/*}/rewrite" ]
-        ;;
-    *) exit 2 ;;
-esac
-"#;
+        let script = "#!/bin/sh\nset -eu\ncase \"$1\" in\ncheck) printf '%s\\n' '{\"verdict\":\"valid\"}' > \"$3\"; [ -f \"${3%/*}/rewrite\" ] && printf '#!/bin/sh\\nexit 0\\n' > \"${3%/*}/checker\" ;;\nvalidate) [ ! -f \"${3%/*}/rewrite\" ] ;;\n*) exit 2 ;;\nesac\n";
         let workspace = crate::test_support::process_workspace("live-checker-image").expect("owned workspace");
         let root: &std::path::Path = workspace.as_ref();
         let directory =

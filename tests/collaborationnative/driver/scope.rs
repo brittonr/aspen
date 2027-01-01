@@ -26,16 +26,16 @@ pub(super) fn select(
     eligible: &[usize],
 ) -> crate::producer::Result<(usize, u64, molten::collaboration_scope::native_runtime::Observation)> {
     let mut last = String::from("no current replica");
-    let mut tick = 3;
+    let mut tick = 3_u64;
     let mut rounds = 0_u32;
     let started = super::setup::now()?;
     loop {
-        rounds += 1;
+        rounds = rounds.saturating_add(1);
         eprintln!("scope: round {rounds}");
         for &index in eligible {
             let node = nodes.get(index).ok_or("metadata candidate missing")?;
             let fixture = cohort.nodes.get(index).ok_or("metadata fixture missing")?;
-            tick += 1;
+            tick = tick.saturating_add(1);
             let first = match observe(node, fixture, tick)? {
                 Ok(value) => value,
                 Err(error) => {
@@ -51,7 +51,7 @@ pub(super) fn select(
                 logical_position: first.currentness.committed_index,
                 unix_seconds: super::setup::now()?,
             })?;
-            tick += 1;
+            tick = tick.saturating_add(1);
             match observe(node, fixture, tick)? {
                 Ok(final_read)
                     if final_read.currentness.committed_index == first.currentness.committed_index

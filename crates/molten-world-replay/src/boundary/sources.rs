@@ -132,7 +132,13 @@ fn row(
 /// Every runtime source, in canonical identifier order.
 // r[impl molten.world_replay_boundary.inventory]
 pub fn runtime_replay_sources(policy: SchedulerReplayPolicy) -> Vec<ReplaySource> {
-    let mut sources = Vec::with_capacity(RUNTIME_HOSTCALLS.len() + EFFECT_KINDS.len() + ASYNC_CHOICES.len() + 3);
+    let mut sources = Vec::with_capacity(
+        RUNTIME_HOSTCALLS
+            .len()
+            .saturating_add(EFFECT_KINDS.len())
+            .saturating_add(ASYNC_CHOICES.len())
+            .saturating_add(3),
+    );
     sources.extend(RUNTIME_HOSTCALLS.into_iter().map(hostcall_source));
     sources.extend(EFFECT_KINDS.into_iter().map(effect_source));
     sources.extend(ASYNC_CHOICES.into_iter().map(|choice| async_source(choice, policy)));

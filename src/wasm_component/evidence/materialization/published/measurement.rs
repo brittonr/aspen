@@ -274,7 +274,7 @@ fn measure_open_file(
         if count == 0 {
             break;
         }
-        read += count as u64;
+        read = read.saturating_add(count as u64);
         if read > size {
             return Err(super::Denial::new("published Mantle member grew beyond the declared length"));
         }

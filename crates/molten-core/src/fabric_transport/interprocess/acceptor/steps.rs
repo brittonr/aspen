@@ -55,7 +55,7 @@ pub(super) fn transition_session_terminal(
         return Err(vec![CrossProcessTransportIssue::ListenerHasNoActiveSessions]);
     }
     let mut next = state.clone();
-    next.active_sessions -= 1;
+    next.active_sessions = next.active_sessions.saturating_sub(1);
     Ok(CrossProcessListenerTransition {
         next,
         action: ListenerShellAction::None,

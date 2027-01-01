@@ -14,6 +14,7 @@ pub enum RuntimeErrorCategory {
 
 /// A runtime boundary failure naming the boundary that raised it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeBoundaryError {
     InvalidInput { boundary: &'static str, message: String },
     DeniedOperation { boundary: &'static str, message: String },

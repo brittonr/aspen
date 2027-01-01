@@ -66,7 +66,7 @@ fn checkpoints(
     for (index, increment) in [1_u64, 2].into_iter().enumerate() {
         let request_id = super::super::source::record(root, "counter-pinned-logical-request-v1", vec![
             molten::codec::string(key),
-            molten::codec::u64_value(index as u64 + 1),
+            molten::codec::u64_value((index as u64).saturating_add(1)),
             molten::codec::u64_value(increment),
         ])?;
         let add = molten::addressable_actor::counter::Add {
@@ -75,7 +75,7 @@ fn checkpoints(
             increment,
         };
         let payload = add.materialize()?;
-        value(root, &format!("request-{}.preserves", index + 1), &payload)?;
+        value(root, &format!("request-{}.preserves", index.saturating_add(1)), &payload)?;
         if index == 0 {
             let wrong_key = super::super::source::record(root, "counter-negative-target-not-selected-v1", vec![
                 molten::codec::string(key),
@@ -96,11 +96,14 @@ fn checkpoints(
         ]);
         let bytes = molten::codec::canonical_bytes(&expected)?;
         root.write_new(
-            &molten::node_state::RelativePath::parse(&format!("expected-result-{}.preserves", index + 1))?,
+            &molten::node_state::RelativePath::parse(&format!(
+                "expected-result-{}.preserves",
+                index.saturating_add(1)
+            ))?,
             &bytes,
         )?;
         let checkpoint = state.materialize()?;
-        value(root, &format!("expected-checkpoint-{}.preserves", index + 1), &checkpoint)?;
+        value(root, &format!("expected-checkpoint-{}.preserves", index.saturating_add(1)), &checkpoint)?;
         checkpoint_refs.push(checkpoint.value_ref);
     }
     Ok(checkpoint_refs)

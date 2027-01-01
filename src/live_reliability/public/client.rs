@@ -108,11 +108,14 @@ fn read_frame(
         if available.is_empty() {
             return Err("disconnect-uncertain".into());
         }
-        let count = available.iter().position(|byte| *byte == b'\n').map_or(available.len(), |position| position + 1);
-        if (bytes.len() + count) as u64 > super::super::protocol::MAX_FRAME_BYTES {
+        let count = available
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(available.len(), |position| position.saturating_add(1));
+        if bytes.len().saturating_add(count) as u64 > super::super::protocol::MAX_FRAME_BYTES {
             return Err("response-frame-bound".into());
         }
-        let is_complete = available[count - 1] == b'\n';
+        let is_complete = available[count.saturating_sub(1)] == b'\n';
         bytes.extend_from_slice(&available[..count]);
         std::io::BufRead::consume(&mut reader, count);
         if is_complete {

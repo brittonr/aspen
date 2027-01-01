@@ -106,7 +106,12 @@ impl<C: TimerClockAdapter> Bridge<C> {
             && let Some(published) = &observed
         {
             let state = &published.state;
-            let count = state.ready.len() + state.in_flight.len() + state.dead_letter.len() + state.completed.len();
+            let count = state
+                .ready
+                .len()
+                .saturating_add(state.in_flight.len())
+                .saturating_add(state.dead_letter.len())
+                .saturating_add(state.completed.len());
             if count >= MAX_REQUESTS
                 && !state.ready.contains_key(item_ref)
                 && !state.in_flight.contains_key(item_ref)

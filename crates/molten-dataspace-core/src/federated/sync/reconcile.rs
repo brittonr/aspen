@@ -43,6 +43,7 @@ impl ReconcileKey {
 
 /// One endpoint of a canonical reconciliation key range.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RangeBound {
     Unbounded,
     Included(ReconcileKey),

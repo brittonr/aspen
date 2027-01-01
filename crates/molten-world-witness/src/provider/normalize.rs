@@ -150,7 +150,7 @@ pub fn claim_digest(reference: &molten_core::world_head::WorldHeadClaimRef) -> R
         return Err(super::types::Error::invalid("invalid world claim digest"));
     }
     for (index, byte) in digest.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&text[index * 2..index * 2 + 2], 16)
+        *byte = u8::from_str_radix(&text[index.saturating_mul(2)..index.saturating_mul(2).saturating_add(2)], 16)
             .map_err(|error| super::types::Error::invalid(error.to_string()))?;
     }
     Ok(digest)

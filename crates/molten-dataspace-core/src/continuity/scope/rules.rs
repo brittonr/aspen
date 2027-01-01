@@ -2,6 +2,7 @@ use super::*;
 
 /// Fail-closed validation errors for Continuity namespace descriptors and assertions.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContinuityDataspaceError {
     InvalidToken {
         field: &'static str,

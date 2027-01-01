@@ -10,6 +10,7 @@
 pub const FAULT_TABLE: &str = "inet molten-fault";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Action {
     /// The unit's `MainPID` (0 when inactive).
     MainPid,

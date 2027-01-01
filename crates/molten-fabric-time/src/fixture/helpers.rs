@@ -200,7 +200,7 @@ pub(super) fn run_scheduler_saturation(
         })?;
         if action != SchedulerAction::Woken
             || owner.resolve_wake(delivered).is_none_or(|runnable| runnable.key != key)
-            || owner.capacity_state().queue_usage != index + 1
+            || owner.capacity_state().queue_usage != index.saturating_add(1)
         {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "saturation consumer observed inconsistent committed usage",

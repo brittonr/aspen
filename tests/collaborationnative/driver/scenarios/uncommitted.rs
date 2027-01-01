@@ -20,8 +20,11 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
     let fixture = &cohort.nodes[actor];
     let native = crate::driver::status::latest_instance(fixture)?;
     require_unknown(&native, &session.intent.prepared.effect_ref)?;
-    let reopened =
-        crate::driver::process::reopened_status(&session.nodes[actor], fixture, session.work.submit_tick + 15)?;
+    let reopened = crate::driver::process::reopened_status(
+        &session.nodes[actor],
+        fixture,
+        session.work.submit_tick.saturating_add(15),
+    )?;
     let reopened = molten::codec::parse_text(crate::driver::flow::value(&reopened, "node-service-host-receipt-v1")?)?;
     super::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let after = persisted(cohort, &session.intent, actor)?;
@@ -33,7 +36,7 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
-        next_tick: session.work.submit_tick + 16,
+        next_tick: session.work.submit_tick.saturating_add(16),
         value: molten::codec::record("collaboration-native-queued-uncommitted-observation-v1", vec![
             molten::codec::u64_value(budget),
             molten::codec::string(session.intent.observation.state.as_str()),

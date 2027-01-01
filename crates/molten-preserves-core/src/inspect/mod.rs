@@ -80,6 +80,7 @@ impl TraversalLimits {
 
 /// One step of the path from the root to a match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PathSegment {
     Root,
     Label,
@@ -114,6 +115,7 @@ pub struct TokenMatch {
 
 /// A traversal budget was exhausted before the traversal finished.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TraversalError {
     NodeCountOverflow,
     NodesExceeded { limit: u64 },

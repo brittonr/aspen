@@ -52,6 +52,7 @@ pub type ReplicaFrameFuture<'a, T = ReceivedReplicaEvent> =
 
 /// Why ingress dropped one connection without delivering an event.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RejectedReplicaFrame {
     /// The connection failed or stalled (handshake, stream, frame bound, peer close) or its payload
     /// is not a canonical Raft envelope.

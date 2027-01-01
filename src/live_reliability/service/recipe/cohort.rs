@@ -246,9 +246,9 @@ fn operator(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> 
         public_key: keys.operator.clone(),
         policy_generation: 1,
         allowed_operations: ALLOWED_OPERATIONS.map(String::from).into(),
-        not_before_ms: now_ms - GRANT_BACKDATE_MS,
-        expires_at_ms: now_ms + cohort.grant_lifetime_ms,
-        max_grant_lifetime_ms: cohort.grant_lifetime_ms + GRANT_BACKDATE_MS,
+        not_before_ms: now_ms.saturating_sub(GRANT_BACKDATE_MS),
+        expires_at_ms: now_ms.saturating_add(cohort.grant_lifetime_ms),
+        max_grant_lifetime_ms: cohort.grant_lifetime_ms.saturating_add(GRANT_BACKDATE_MS),
     }
 }
 

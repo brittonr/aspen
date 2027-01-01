@@ -12,6 +12,7 @@ pub const MAX_REASON_BYTES: u64 = 256;
 /// Scope of a secret in the Aspen Vault Authority.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", content = "machine", rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum SecretScope {
     /// Bound strictly to a single host machine.
     Machine(alloc::string::String),
@@ -142,6 +143,7 @@ impl core::fmt::Display for SecretId {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum SecretError {
     Validation(alloc::string::String),
     Crypto(alloc::string::String),

@@ -45,7 +45,7 @@ pub(super) fn decode_secret_hex(secret: &str) -> molten_node_host::error::Result
         let offset = index
             .checked_mul(HEX_CHARS_PER_BYTE)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("secret hex offset overflow"))?;
-        let pair = &secret[offset..offset + HEX_CHARS_PER_BYTE];
+        let pair = &secret[offset..offset.saturating_add(HEX_CHARS_PER_BYTE)];
         if !pair.chars().all(|character| matches!(character, '0'..='9' | 'a'..='f')) {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "explicit Ed25519 secret must use lowercase hexadecimal characters",

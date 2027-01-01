@@ -27,6 +27,7 @@ pub struct Session {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SessionEvent {
     BeginFetch,
     Verified {

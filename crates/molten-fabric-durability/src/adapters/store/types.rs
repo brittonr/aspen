@@ -72,6 +72,7 @@ pub(in crate::adapters) fn validate_live_descriptor(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SimulatedFault {
     CrashBeforeMutation,
     ResponseLostAfterCommit,

@@ -96,6 +96,7 @@ pub const REQUIRED_UNIVERSAL_INVARIANTS: [UniversalInvariantKind; REQUIRED_UNIVE
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SimulationInvariant {
     Universal(UniversalInvariantKind),
     ExtensionSemantic {

@@ -20,6 +20,7 @@ pub struct CapsuleCaptureRequest<'a> {
 
 /// Fail-closed error returned by [`FlightRecorder`] or offline empty-root time-travel opening.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FlightRecorderError {
     UnrecognizedScope(String),
     GrantExpired { expires_at_ms: u64, now_ms: u64 },

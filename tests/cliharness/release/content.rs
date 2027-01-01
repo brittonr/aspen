@@ -19,7 +19,7 @@ pub(super) fn run_files(run: &std::path::Path) -> CliResult<std::collections::BT
     let mut found = std::collections::BTreeSet::new();
     let mut pending = vec![run.to_path_buf()];
     while let Some(directory) = pending.pop() {
-        if found.len() + pending.len() > 64 {
+        if found.len().saturating_add(pending.len()) > 64 {
             return Err("fixture run exceeds the bundle's artifact bound".into());
         }
         for entry in std::fs::read_dir(&directory)? {

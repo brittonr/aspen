@@ -225,7 +225,7 @@ fn reference_value(value: &preserves::IOValue) -> crate::failures::Result<()> {
                 .map(crate::codec::value_to_iovalue)
                 .collect(),
         };
-        if nested.len() > MAX_PENDING_REFERENCES - pending.len() {
+        if nested.len() > usize::saturating_sub(MAX_PENDING_REFERENCES, pending.len()) {
             return Err(error("bundle collection bound exceeded"));
         }
         pending.extend(nested);

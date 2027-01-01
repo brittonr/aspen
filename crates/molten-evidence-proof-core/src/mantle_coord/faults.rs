@@ -2,6 +2,7 @@
 
 /// Typed errors returned by Mantle GC coordination and Flake-Replay index validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MantleCoordError {
     InvalidSchema {
         expected: &'static str,

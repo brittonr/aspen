@@ -63,7 +63,7 @@ pub(super) fn register_string_primitives(engine: &mut Engine, meter: &Meter) {
         if start > end || end > text.chars().count() {
             return Err(sandbox_error("substring bounds are outside the string"));
         }
-        let result = text.chars().skip(start).take(end - start).collect::<String>();
+        let result = text.chars().skip(start).take(end.saturating_sub(start)).collect::<String>();
         slice.charge_string(result.len())?;
         Ok(result)
     });
@@ -202,8 +202,8 @@ fn decode_strict_lowercase_hex(raw: &str) -> SteelResult<Vec<u8>> {
 
 fn decode_lowercase_nibble(byte: u8) -> SteelResult<u8> {
     match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok(byte.saturating_sub(b'a').saturating_add(10)),
         _ => Err(sandbox_error("non-canonical hex character (lowercase 0-9a-f required)")),
     }
 }

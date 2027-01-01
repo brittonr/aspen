@@ -66,7 +66,7 @@ fn dependency_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
 }
 
 fn archive_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
-    let mut rows = Vec::with_capacity(input.archive_receipts.len() + input.archive_observations.len());
+    let mut rows = Vec::with_capacity(input.archive_receipts.len().saturating_add(input.archive_observations.len()));
     for receipt in &input.archive_receipts {
         rows.push(format!(
             "archive\t{}\t{}\t{}\t{}\t{}\t{}",

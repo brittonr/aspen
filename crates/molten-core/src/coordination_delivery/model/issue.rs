@@ -7,6 +7,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[octet::sealed_enum]
 pub enum DeliveryIssue {
     SchemaMismatch,
     InvalidManifest,

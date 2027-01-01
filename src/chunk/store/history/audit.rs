@@ -116,7 +116,7 @@ fn parsed_entries(input: EntryInput<'_>) -> crate::failures::Result<ParsedEntrie
         let previous_ref = if position == 0 {
             None
         } else {
-            link_refs.get(position - 1).map(String::as_str)
+            link_refs.get(position.saturating_sub(1)).map(String::as_str)
         };
         let entry = checked_entry(LinkInput {
             manifest_ref: input.manifest_ref,

@@ -9,10 +9,10 @@ pub(super) fn is_pinned_root_expression(
     //    against the pinned set, and the return value is the pinned root itself.
     for (idx, tok) in tokens.iter().enumerate() {
         if tok.is_punct('.')
-            && let Some(method) = tokens.get(idx + 1).and_then(super::super::scanner::Token::as_ident)
+            && let Some(method) = tokens.get(idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident)
             && SAFE_PINNED_LOOKUP_METHODS.contains(&method)
             && idx > 0
-            && tokens[idx - 1].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv))
+            && tokens[idx.saturating_sub(1)].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv))
         {
             return true;
         }
@@ -59,16 +59,16 @@ pub(super) fn expression_carries_tainted_pubkey(
             }
         }
         if tok.is_punct('.')
-            && let Some(field) = tokens.get(idx + 1).and_then(super::super::scanner::Token::as_ident)
+            && let Some(field) = tokens.get(idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident)
             && PUBKEY_FIELD_NAMES.contains(&field)
             && idx > 0
         {
-            if tokens[idx - 1].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)) {
+            if tokens[idx.saturating_sub(1)].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)) {
                 return true;
             }
             if idx >= 3
-                && tokens[idx - 2].is_punct('.')
-                && tokens[idx - 3].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id))
+                && tokens[idx.saturating_sub(2)].is_punct('.')
+                && tokens[idx.saturating_sub(3)].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id))
             {
                 return true;
             }
@@ -83,9 +83,9 @@ fn is_call_invocation_at(tokens: &[super::super::scanner::Token], ident_idx: usi
         return true;
     }
     if tokens.get(next).is_some_and(|tok| matches!(tok.kind, super::super::scanner::TokenKind::ColonColon))
-        && tokens.get(next + 1).is_some_and(|tok| tok.is_punct('<'))
+        && tokens.get(next.saturating_add(1)).is_some_and(|tok| tok.is_punct('<'))
     {
-        next += 2;
+        next = next.saturating_add(2);
         let mut depth = 1_usize;
         while next < tokens.len() && depth > 0 {
             if tokens[next].is_punct('<') {

@@ -47,7 +47,7 @@ impl<'a> Renderer<'a> {
         if depth > STEEL_MAX_NESTING {
             return Err(format!("expressions nest deeper than {STEEL_MAX_NESTING}"));
         }
-        let next = depth + 1;
+        let next = depth.saturating_add(1);
         match expr {
             Expr::Atom(atom) => self.atom(&atom.syn.ty),
             Expr::If(branch) => {
@@ -116,7 +116,7 @@ impl<'a> Renderer<'a> {
         let scope_depth = self.scope.len();
         // Every closure evaluation is charged before the closure escapes: the base cost plus one slot
         // for each variable it can capture (everything in scope) or bind.
-        let slots = u64::try_from(scope_depth + function.args.len())
+        let slots = u64::try_from(scope_depth.saturating_add(function.args.len()))
             .map_err(|_| "lambda closure slots exceed the meter's byte range".to_string())?;
         let closure_bytes = STEEL_CLOSURE_BYTES.saturating_add(STEEL_SCALAR_BYTES.saturating_mul(slots));
         self.text.push('(');
@@ -213,7 +213,7 @@ impl<'a> Renderer<'a> {
             },
             Expr::List(list) if !list.improper => {
                 self.text.push('(');
-                self.schedule_items(&list.args, depth + 1, RenderTask::Datum);
+                self.schedule_items(&list.args, depth.saturating_add(1), RenderTask::Datum);
                 Ok(())
             }
             _ => Err("quoted data must be symbols, literals, or proper lists".to_string()),

@@ -115,8 +115,12 @@ fn assert_evidence_matrix_row(command: &str, artifact_refs: &[String], receipt_r
             .map(str::to_string)
             .collect()
     };
-    assert_eq!(quoted(lines[rows[0] + 1]), artifact_refs, "matrix artifact refs for {command}");
-    assert_eq!(quoted(lines[rows[0] + 2]), [receipt_ref.to_string()], "matrix receipt ref for {command}");
+    assert_eq!(quoted(lines[rows[0].saturating_add(1)]), artifact_refs, "matrix artifact refs for {command}");
+    assert_eq!(
+        quoted(lines[rows[0].saturating_add(2)]),
+        [receipt_ref.to_string()],
+        "matrix receipt ref for {command}"
+    );
 }
 
 // The hidden distinct-process peer entry of the native capability producers

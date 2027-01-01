@@ -38,7 +38,7 @@ pub fn digest_of_node_ref(node_ref: &crate::prolly_map::NodeRef) -> Result<Diges
 
 /// Render a digest as its canonical Prolly node reference.
 pub fn node_ref_of_digest(digest: &Digest) -> crate::prolly_map::NodeRef {
-    let mut text = String::with_capacity(NODE_REF_PREFIX.len() + DIGEST_BYTES * 2);
+    let mut text = String::with_capacity(NODE_REF_PREFIX.len().saturating_add(DIGEST_BYTES * 2));
     text.push_str(NODE_REF_PREFIX);
     for byte in digest {
         text.push(hex_digit(byte >> 4));
@@ -84,15 +84,15 @@ pub fn decode_block_frame(frame: &[u8], max_object_bytes: u32) -> Result<BlockFr
 
 const fn hex_value(digit: u8) -> Result<u8, MarbleStoreIssue> {
     match digit {
-        b'0'..=b'9' => Ok(digit - b'0'),
-        b'a'..=b'f' => Ok(digit - b'a' + 10),
+        b'0'..=b'9' => Ok(digit.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok(digit.saturating_sub(b'a').saturating_add(10)),
         _ => Err(MarbleStoreIssue::InvalidNodeRef),
     }
 }
 
 const fn hex_digit(nibble: u8) -> char {
     match nibble {
-        0..=9 => (b'0' + nibble) as char,
-        _ => (b'a' + nibble - 10) as char,
+        0..=9 => u8::saturating_add(b'0', nibble) as char,
+        _ => u8::saturating_add(b'a', nibble).saturating_sub(10) as char,
     }
 }

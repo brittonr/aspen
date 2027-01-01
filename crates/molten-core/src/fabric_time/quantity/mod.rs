@@ -39,6 +39,7 @@ pub struct CheckedDuration {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TimeValue {
     Wall(WallClockObservation),
     Monotonic(MonotonicInstant),

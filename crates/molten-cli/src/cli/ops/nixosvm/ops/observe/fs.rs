@@ -18,11 +18,11 @@ pub(in super::super) fn read_observed_member(root: &cap_std::fs::Dir, path: &str
     if before.len() > molten::node_state::MAX_NODE_STATE_FILE_BYTES {
         return Err(molten::failures::Failure::invalid_harness("observed member byte bound exceeded"));
     }
-    let capacity = usize::try_from(before.len() + 1)
+    let capacity = usize::try_from(before.len().saturating_add(1))
         .map_err(|_| molten::failures::Failure::invalid_harness("observed member size overflow"))?;
     let mut bytes = Vec::with_capacity(capacity);
     (&mut file)
-        .take(before.len() + 1)
+        .take(before.len().saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(molten::failures::Failure::from)?;
     let after = file.metadata().map_err(molten::failures::Failure::from)?;
@@ -51,14 +51,16 @@ pub(in super::super) fn hash_observed_member(
         return Err(molten::failures::Failure::invalid_harness("observed file byte bound exceeded"));
     }
     let mut hasher = blake3::Hasher::new();
-    let mut reader = (&mut file).take(before.len() + 1);
+    let mut reader = (&mut file).take(before.len().saturating_add(1));
     let mut total = 0u64;
     loop {
         let read = reader.read(block).map_err(molten::failures::Failure::from)?;
         if read == 0 {
             break;
         }
-        total += u64::try_from(read).map_err(|_| molten::failures::Failure::invalid_harness("read size overflow"))?;
+        total = total.saturating_add(
+            u64::try_from(read).map_err(|_| molten::failures::Failure::invalid_harness("read size overflow"))?,
+        );
         if total > before.len() {
             return Err(molten::failures::Failure::invalid_harness("observed file grew during observation"));
         }

@@ -130,7 +130,7 @@ pub fn apply_chunk_observation(
     next.verified_chunk_refs.push(observation.chunk_ref.clone());
     next.missing_chunk_refs.remove(0);
     next.verified_bytes = verified_bytes;
-    next.event_count += 1;
+    next.event_count = next.event_count.saturating_add(1);
     next.last_sequence = Some(observation.sequence);
     next.terminal = if next.missing_chunk_refs.is_empty() {
         ContentTerminal::Verified
@@ -246,7 +246,7 @@ fn record_terminal_event(
     let mut next = state.clone();
     next.terminal = terminal;
     next.failure = failure;
-    next.event_count += 1;
+    next.event_count = next.event_count.saturating_add(1);
     next.last_sequence = Some(sequence);
     Ok(next)
 }

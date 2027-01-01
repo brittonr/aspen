@@ -71,6 +71,7 @@ pub fn is_loopback_harness(_mode: envelope::SelectionMode) -> bool {
 /// The core never names a `molten` failure class; the shell maps every rejection to one, so the
 /// typed reason survives until that outer boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Rejection {
     Acceleration(crate::acceleration::compose::CompatibilityIssue),
     Classifier(crate::acceleration::charter::ClassifierContractIssue),

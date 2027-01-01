@@ -84,7 +84,7 @@ fn collect(scope: &cap_std::fs::Dir) -> crate::failures::Result<Vec<String>> {
             continue;
         };
         let entry = entry.map_err(crate::failures::Failure::from)?;
-        entries += 1;
+        entries = entries.saturating_add(1);
         if entries > MAX_ENTRIES {
             return Err(super::invalid("gate cohort entry bound exceeded"));
         }
@@ -139,7 +139,7 @@ pub(super) fn read(root: &cap_std::fs::Dir, path: &str, limit: u64) -> crate::fa
     }
     let file = root.open(path).map_err(crate::failures::Failure::from)?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit.saturating_add(1)), &mut bytes)
         .map_err(crate::failures::Failure::from)?;
     if bytes.len() as u64 > limit {
         return Err(super::invalid("source evidence grew beyond its bound"));
@@ -162,7 +162,7 @@ pub(super) fn read_regular_nofollow(
         return Err(super::invalid("source evidence must be a bounded regular file"));
     }
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit + 1), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit.saturating_add(1)), &mut bytes)
         .map_err(crate::failures::Failure::from)?;
     if bytes.len() as u64 > limit {
         return Err(super::invalid("source evidence grew beyond its bound"));

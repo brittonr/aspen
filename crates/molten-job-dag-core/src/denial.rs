@@ -13,6 +13,7 @@ use crate::prelude::*;
 pub type Result<T, E = JobDagError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum JobDagError {
     /// A job record, graph, request, bound, or admission input breaks an admitted rule.
     Rejected(String),

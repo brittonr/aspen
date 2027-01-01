@@ -172,7 +172,7 @@ impl Application {
         {
             return Err(denied(Denial::Authority));
         }
-        let mut decisions = Vec::with_capacity(credentials.len() * required.len());
+        let mut decisions = Vec::with_capacity(credentials.len().saturating_mul(required.len()));
         let mut subjects = std::collections::BTreeSet::new();
         for credential in credentials {
             let subject = subject_ref(credential.issuer, credential.holder)?;

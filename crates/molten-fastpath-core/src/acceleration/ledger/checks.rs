@@ -1,6 +1,7 @@
 //! Offline validation of evidence records, one issue family per payload.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum EvidenceIssue {
     /// An admission record names another admission, or a non-admission record names none.
     AdmissionLink,

@@ -25,6 +25,7 @@ pub enum DigestPrefixPolicy {
 
 /// Fail-closed validation error for canonical lowercase 64-hex BLAKE3 digests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[octet::sealed_enum]
 pub enum CanonicalDigestError {
     Empty,
     DuplicatePrefix,

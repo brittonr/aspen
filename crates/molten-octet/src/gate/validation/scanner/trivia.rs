@@ -8,11 +8,11 @@ pub(super) fn skip_ws_or_comment(bytes: &[u8], index: usize) -> (usize, u64, boo
     if byte.is_ascii_whitespace() {
         return (index.saturating_add(1), 0, true);
     }
-    if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
-        return (skip_line_comment(bytes, index + 2), 0, true);
+    if byte == b'/' && bytes.get(index.saturating_add(1)) == Some(&b'/') {
+        return (skip_line_comment(bytes, index.saturating_add(2)), 0, true);
     }
-    if byte == b'/' && bytes.get(index + 1) == Some(&b'*') {
-        let (next_index, added_lines) = skip_block_comment(bytes, index + 2);
+    if byte == b'/' && bytes.get(index.saturating_add(1)) == Some(&b'*') {
+        let (next_index, added_lines) = skip_block_comment(bytes, index.saturating_add(2));
         return (next_index, added_lines, true);
     }
     (index, 0, false)
@@ -23,12 +23,16 @@ pub(super) fn try_consume_literal(bytes: &[u8], index: usize) -> Option<(usize, 
         return Some(res);
     }
     let byte = bytes[index];
-    if byte == b'"' || (byte == b'b' && bytes.get(index + 1) == Some(&b'"')) {
-        let start = if byte == b'b' { index + 2 } else { index + 1 };
+    if byte == b'"' || (byte == b'b' && bytes.get(index.saturating_add(1)) == Some(&b'"')) {
+        let start = if byte == b'b' {
+            index.saturating_add(2)
+        } else {
+            index.saturating_add(1)
+        };
         return Some(consume_quoted_string(bytes, start));
     }
-    if byte == b'\'' || (byte == b'b' && bytes.get(index + 1) == Some(&b'\'')) {
-        let start = if byte == b'b' { index + 1 } else { index };
+    if byte == b'\'' || (byte == b'b' && bytes.get(index.saturating_add(1)) == Some(&b'\'')) {
+        let start = if byte == b'b' { index.saturating_add(1) } else { index };
         if let Some(next_index) = try_consume_char_literal(bytes, start) {
             return Some((next_index, 0));
         }
@@ -60,12 +64,12 @@ fn skip_block_comment(bytes: &[u8], mut index: usize) -> (usize, u64) {
             index = index.saturating_add(1);
             continue;
         }
-        if bytes[index] == b'/' && bytes.get(index + 1) == Some(&b'*') {
+        if bytes[index] == b'/' && bytes.get(index.saturating_add(1)) == Some(&b'*') {
             depth = depth.saturating_add(1);
             index = index.saturating_add(2);
             continue;
         }
-        if bytes[index] == b'*' && bytes.get(index + 1) == Some(&b'/') {
+        if bytes[index] == b'*' && bytes.get(index.saturating_add(1)) == Some(&b'/') {
             depth = depth.saturating_sub(1);
             index = index.saturating_add(2);
             continue;
@@ -102,11 +106,11 @@ fn try_consume_raw_string(bytes: &[u8], index: usize) -> Option<(usize, u64)> {
         }
         if bytes[cursor] == b'"' {
             let mut matched = 0_usize;
-            while matched < hashes && bytes.get(cursor + 1 + matched) == Some(&b'#') {
+            while matched < hashes && bytes.get(cursor.saturating_add(1).saturating_add(matched)) == Some(&b'#') {
                 matched = matched.saturating_add(1);
             }
             if matched == hashes {
-                return Some((cursor + 1 + hashes, added_lines));
+                return Some((cursor.saturating_add(1).saturating_add(hashes), added_lines));
             }
         }
         cursor = cursor.saturating_add(1);
@@ -119,7 +123,7 @@ fn consume_quoted_string(bytes: &[u8], mut index: usize) -> (usize, u64) {
     while index < bytes.len() {
         let byte = bytes[index];
         if byte == b'\\' {
-            if bytes.get(index + 1) == Some(&b'\n') {
+            if bytes.get(index.saturating_add(1)) == Some(&b'\n') {
                 added_lines = added_lines.saturating_add(1);
             }
             index = index.saturating_add(2);
@@ -140,11 +144,11 @@ fn try_consume_char_literal(bytes: &[u8], index: usize) -> Option<usize> {
     if bytes.get(index) != Some(&b'\'') {
         return None;
     }
-    if bytes.get(index + 1) == Some(&b'\\') {
-        let mut cursor = index + 2;
-        while cursor < bytes.len() && cursor <= index + 8 {
+    if bytes.get(index.saturating_add(1)) == Some(&b'\\') {
+        let mut cursor = index.saturating_add(2);
+        while cursor < bytes.len() && cursor <= index.saturating_add(8) {
             if bytes[cursor] == b'\'' {
-                return Some(cursor + 1);
+                return Some(cursor.saturating_add(1));
             }
             if bytes[cursor] == b'\n' {
                 return None;
@@ -153,8 +157,8 @@ fn try_consume_char_literal(bytes: &[u8], index: usize) -> Option<usize> {
         }
         return None;
     }
-    if bytes.get(index + 2) == Some(&b'\'') {
-        return Some(index + 3);
+    if bytes.get(index.saturating_add(2)) == Some(&b'\'') {
+        return Some(index.saturating_add(3));
     }
     None
 }

@@ -101,7 +101,7 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
     if peer.expires_at < input.now
         || inventory.expires_at < input.now
         || inventory.expires_at < inventory.issued_at
-        || input.now - inventory.issued_at > bounds.freshness
+        || input.now.saturating_sub(inventory.issued_at) > bounds.freshness
     {
         return Err(PullIssue::Stale);
     }
@@ -165,14 +165,14 @@ fn check_resources(
             return Err(PullIssue::ResourceHistory);
         }
     }
-    let live = history.iter().filter(|item| now - item.window_started < bounds.session_ticks).count();
+    let live = history.iter().filter(|item| now.saturating_sub(item.window_started) < bounds.session_ticks).count();
     let additional = plan
         .missing
         .iter()
         .filter(|entry| {
-            !history
-                .iter()
-                .any(|item| item.head_ref == entry.head_ref && now - item.window_started < bounds.session_ticks)
+            !history.iter().any(|item| {
+                item.head_ref == entry.head_ref && now.saturating_sub(item.window_started) < bounds.session_ticks
+            })
         })
         .count();
     if live.checked_add(additional).ok_or(PullIssue::ResourceHistory)? > MAX_FEDERATION_ENTRIES {
@@ -190,10 +190,10 @@ fn resource_counters(
     bounds: &PullBounds,
     now: u64,
 ) -> Result<(u64, u32, u64, u64, u64), PullIssue> {
-    let previous = previous.filter(|item| now - item.window_started < bounds.session_ticks);
+    let previous = previous.filter(|item| now.saturating_sub(item.window_started) < bounds.session_ticks);
     let mut counts = (now, 0u32, 0u64, 0u64, 0u64);
     if let Some(item) = previous {
-        if now - item.last_query < bounds.query_interval {
+        if now.saturating_sub(item.last_query) < bounds.query_interval {
             return Err(PullIssue::ResourceRateLimited);
         }
         counts = (item.window_started, item.attempts, item.bytes, item.dag_nodes, item.chunks);
@@ -220,8 +220,11 @@ pub fn reserve_resources(
     now: u64,
 ) -> Result<Vec<ResourceHistory>, PullIssue> {
     check_resources(history, plan, bounds, now)?;
-    let mut next: Vec<_> =
-        history.iter().filter(|item| now - item.window_started < bounds.session_ticks).cloned().collect();
+    let mut next: Vec<_> = history
+        .iter()
+        .filter(|item| now.saturating_sub(item.window_started) < bounds.session_ticks)
+        .cloned()
+        .collect();
     for entry in &plan.missing {
         let previous = history.iter().find(|item| item.head_ref == entry.head_ref);
         let (window_started, attempts, bytes, dag_nodes, chunks) = resource_counters(previous, entry, bounds, now)?;

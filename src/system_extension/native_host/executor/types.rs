@@ -29,6 +29,7 @@ pub struct InvocationObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CallbackFailure {
     Journal(Error),
     StatePoisoned,

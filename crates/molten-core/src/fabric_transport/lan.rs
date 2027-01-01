@@ -90,7 +90,7 @@ pub fn validate_direct_stream_bounds(
         || bounds.max_frame_bytes > profile.limits.max_inflight_bytes
         || bounds.max_total_bytes < bounds.max_frame_bytes
         || bounds.max_frames == 0
-        || bounds.max_frames > (u64::MAX - 2) / 2
+        || bounds.max_frames > u64::MAX.saturating_sub(2) / 2
         || required_buffers.is_none_or(|n| n > bounds.max_buffered_bytes)
         || bounds.max_buffered_bytes > MAX_DIRECT_BUFFERED_BYTES
         || bounds.idle_timeout_ms == 0

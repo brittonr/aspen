@@ -189,6 +189,7 @@ impl VatReplayReason {
 
 /// Per-vat rebase scheduling decision.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum VatRebaseDecision {
     /// Vat's capability surface is invariant across `policy_v1 -> policy_v2`; reuse prior state.
     SkipEarlyCutoff {

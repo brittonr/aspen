@@ -77,6 +77,7 @@ pub enum UkiAttestationOutcome {
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum UkiAttestationDenial {
     MissingMeasurement { machine: alloc::string::String },
     MalformedDigest { machine: alloc::string::String },

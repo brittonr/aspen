@@ -33,6 +33,7 @@ pub trait ChainArtifactStore {
 
 /// A refusal of a chain operation: either the kernel's own refusal or the store's failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChainError<E> {
     Evidence(crate::denial::EvidenceError),
     Store(E),

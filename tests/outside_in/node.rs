@@ -153,7 +153,7 @@ pub(crate) fn build_request(harness: &mut Harness, receiver: &mut Receiver, ordi
 
 /// Start a live listener on the receiver's storage and wait for its bound ticket.
 pub(crate) fn start_listener(harness: &mut Harness, receiver: &mut Receiver) -> StepResult<Listener> {
-    receiver.listener_runs += 1;
+    receiver.listener_runs = receiver.listener_runs.saturating_add(1);
     let ticket = receiver.artifacts.join(format!("ticket-{}.preserves", receiver.listener_runs));
     start_listener_at(harness, &receiver.state_root, ticket)
 }

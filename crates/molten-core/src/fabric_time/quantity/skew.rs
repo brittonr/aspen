@@ -41,9 +41,9 @@ pub fn classify_wall_clock_observation(
     let (kind, delta_nanos) = if observed.uncertainty_nanos > policy.max_uncertainty_nanos {
         (WallClockAnomalyKind::ExcessiveUncertainty, observed.unix_nanos.abs_diff(previous.unix_nanos))
     } else if observed.unix_nanos < previous.unix_nanos {
-        (WallClockAnomalyKind::BackwardJump, previous.unix_nanos - observed.unix_nanos)
+        (WallClockAnomalyKind::BackwardJump, previous.unix_nanos.saturating_sub(observed.unix_nanos))
     } else {
-        let delta = observed.unix_nanos - previous.unix_nanos;
+        let delta = observed.unix_nanos.saturating_sub(previous.unix_nanos);
         if delta > policy.max_forward_jump_nanos {
             (WallClockAnomalyKind::ForwardJump, delta)
         } else {

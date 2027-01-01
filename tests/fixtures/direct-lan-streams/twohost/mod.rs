@@ -110,7 +110,7 @@ fn qualify(
         remote: Some(remote),
     };
     let redactions = redactions(settings, shell, &listener, &client);
-    let mut cases = Vec::with_capacity(PROCESS_CASES.len() + 1);
+    let mut cases = Vec::with_capacity(PROCESS_CASES.len().saturating_add(1));
     for case in PROCESS_CASES {
         let started = (shell.monotonic)();
         let outcome = contained(|| run_case(case, &placement, Some(&settings.evidence_dir)));

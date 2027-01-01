@@ -25,7 +25,6 @@ impl FacadeProfile {
             Self::Task => "task",
         }
     }
-
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "service" => Some(Self::Service),
@@ -236,9 +235,11 @@ fn validate_phase_entry(entry: &FacadePhaseEntry, issues: &mut impl VecSink<Faca
         });
         return;
     }
-    if entry.legal_events.len() + entry.postponable_events.len() > super::super::MAX_SYSTEM_EXTENSION_ITEMS {
+    if entry.legal_events.len().saturating_add(entry.postponable_events.len())
+        > super::super::MAX_SYSTEM_EXTENSION_ITEMS
+    {
         issues.push_item(FacadeAdmissionIssue::TooManyPhases {
-            actual: entry.legal_events.len() + entry.postponable_events.len(),
+            actual: entry.legal_events.len().saturating_add(entry.postponable_events.len()),
             maximum: super::super::MAX_SYSTEM_EXTENSION_ITEMS,
         });
     }

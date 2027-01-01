@@ -43,6 +43,7 @@ pub struct ProtocolPayload {
 
 /// A protocol's global behavior: a linear script, or one choice between linear branches.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProtocolGlobal {
     Script(Vec<ProtocolCommInput>),
     Choice(ProtocolChoiceInput),

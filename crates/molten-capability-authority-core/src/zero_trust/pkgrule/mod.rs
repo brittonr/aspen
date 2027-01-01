@@ -99,6 +99,7 @@ pub struct Nld1ReplayVerification {
 
 /// Exact typed fail-closed denial reasons for `.npkg v3` decision-gate admission and parity.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum NpkgGateError {
     UnprovedUnpkgRejected,
     InvalidBundleSchema,

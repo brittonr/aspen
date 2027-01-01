@@ -14,6 +14,7 @@ pub const HEARTBEAT_BYTES: usize = 24;
 
 /// Typed error surface for `IrohPeerMesh`, bounded ingress, and `EncryptedSignedHintLookup`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FrameError {
     Pool(MeshPoolIssue),
     Relay(MeshRelayIssue),

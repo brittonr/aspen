@@ -85,6 +85,7 @@ pub struct ConvergenceOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum LedgerIssue {
     /// A session operation was retried with a different command or identity.
     ConflictingSessionRetry,

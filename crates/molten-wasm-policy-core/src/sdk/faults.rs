@@ -4,6 +4,7 @@ const AUDIT_RECEIPT_RECORD_LABEL: &str = "component-effect-audit-receipt-v1";
 
 /// Errors produced when encoding or decoding canonical Preserves effect envelopes.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectCodecError {
     PayloadTooLarge { observed: u64, limit: u64 },
     DecodeFailed(alloc::string::String),
@@ -24,6 +25,7 @@ impl core::fmt::Display for EffectCodecError {
 
 /// Errors raised when a guest actor breaches its local fuel, memory, or effect ceiling.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum GuestGuardError {
     FuelExhausted { requested: u64, remaining: u64 },
     MemoryExceeded { requested: u64, remaining: u64 },
@@ -114,6 +116,7 @@ impl EffectAuditReceipt {
 
 /// Fail-closed dispatch error returned by [`super::TypedEffectDispatcher`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectDispatchError {
     InvalidBudget(&'static str),
     Codec(EffectCodecError),

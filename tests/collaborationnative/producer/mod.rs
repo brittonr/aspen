@@ -284,7 +284,7 @@ fn read(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>> {
         return Err("producer input is not a regular file".into());
     }
     let mut bytes = Vec::new();
-    file.take(maximum + 1).read_to_end(&mut bytes)?;
+    file.take(maximum.saturating_add(1)).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > maximum {
         return Err("producer input exceeds bounded size".into());
     }

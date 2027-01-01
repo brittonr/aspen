@@ -97,6 +97,7 @@ impl LeaseRequestAssertion {
 
 /// Exact typed fail-closed denial kinds emitted by `onix.mesh.lease.v1` admission & attenuation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContinuityLeaseDenialKind {
     InvalidRequestSchema,
     InvalidLeasePortId,

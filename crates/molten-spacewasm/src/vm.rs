@@ -73,7 +73,10 @@ pub(crate) fn invoke(
             ::spacewasm::Value::I64(_) | ::spacewasm::Value::F64(_) => 2,
         })
         .sum();
-    let required = argument_words + usize::from(function.stack_usage) + 2 + usize::from(function.local_size);
+    let required = argument_words
+        .saturating_add(usize::from(function.stack_usage))
+        .saturating_add(2)
+        .saturating_add(usize::from(function.local_size));
     if required > stack_bytes / 4 {
         return Err("stack bound".into());
     }

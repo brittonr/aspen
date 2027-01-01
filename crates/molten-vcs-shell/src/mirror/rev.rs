@@ -171,11 +171,12 @@ fn parse_tree_blob_record(
         return Ok(None);
     };
     let header = String::from_utf8_lossy(&record[..tab_pos]);
-    let path_str =
-        String::from_utf8(record[tab_pos + 1..].to_vec()).map_err(|err| crate::store::VcsStoreError::InvalidData {
+    let path_str = String::from_utf8(record[tab_pos.saturating_add(1)..].to_vec()).map_err(|err| {
+        crate::store::VcsStoreError::InvalidData {
             context: format!("ls-tree path utf8 in {commit_oid}"),
             message: err.to_string(),
-        })?;
+        }
+    })?;
     let mut hdr_parts = header.split_whitespace();
     let (Some(mode_str), Some(obj_type), Some(blob_oid)) = (hdr_parts.next(), hdr_parts.next(), hdr_parts.next())
     else {

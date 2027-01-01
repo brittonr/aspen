@@ -12,7 +12,7 @@ pub(super) fn post_effect_failure(cohort: &crate::producer::Cohort) -> crate::pr
     if is_delivered {
         return Err(format!("obstructed completion publication was reported as success: {detail}").into());
     }
-    let tick = session.work.submit_tick + 3;
+    let tick = session.work.submit_tick.saturating_add(3);
     let live = crate::driver::scenarios::admission::readback::live_status(&session.nodes[actor], fixture, tick)?;
     crate::driver::scenarios::admission::readback::require_unknown(&live, &session.work.presentation.work_ref)?;
     // The obstruction is a definite pre-publication rejection, so every owner closes cleanly.
@@ -27,7 +27,7 @@ pub(super) fn post_effect_failure(cohort: &crate::producer::Cohort) -> crate::pr
     let reopened = crate::driver::scenarios::admission::readback::receipt(&crate::driver::process::reopened_status(
         &session.nodes[actor],
         fixture,
-        tick + 1,
+        tick.saturating_add(1),
     )?)?;
     crate::driver::scenarios::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let after = crate::driver::scenarios::admission::readback::native(fixture)?;
@@ -44,7 +44,7 @@ pub(super) fn post_effect_failure(cohort: &crate::producer::Cohort) -> crate::pr
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
-        next_tick: tick + 2,
+        next_tick: tick.saturating_add(2),
         value: molten::codec::record("collaboration-native-completion-failure-observation-v1", vec![
             session.native_status,
             live,

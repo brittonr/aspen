@@ -126,7 +126,9 @@ fn json_round(value: f64) -> f64 {
 // r[impl wasm_profile_measurement.aggregation]
 fn micros(samples: &mut [std::time::Duration]) -> (f64, f64, f64) {
     samples.sort_unstable();
-    let at = |fraction: f64| samples[((samples.len() - 1) as f64 * fraction).round() as usize].as_secs_f64() * 1e6;
+    let at = |fraction: f64| {
+        samples[(samples.len().saturating_sub(1) as f64 * fraction).round() as usize].as_secs_f64() * 1e6
+    };
     let (median, p90, max) = (at(0.5), at(0.9), at(1.0));
     (json_round(median), json_round(p90), json_round(max))
 }

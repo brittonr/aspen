@@ -25,6 +25,7 @@ const MAX_BARRIER_ITEMS: usize = 65_536;
 
 /// Typed `protected_form` classification verified at replication and retention boundaries.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProtectedForm {
     /// Legacy opaque protected payload without scope-envelope metadata.
     OpaqueProtected,

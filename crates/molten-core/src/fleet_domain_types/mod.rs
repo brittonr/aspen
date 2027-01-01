@@ -47,7 +47,7 @@ pub const fn matches_kamacite_schema_blake3(candidate: &str) -> bool {
     let mut diff = 0u8;
     while index < lhs.len() {
         diff |= lhs[index] ^ rhs[index];
-        index += 1;
+        index = index.saturating_add(1);
     }
     diff == 0
 }

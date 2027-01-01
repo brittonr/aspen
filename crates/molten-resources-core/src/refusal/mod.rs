@@ -21,6 +21,7 @@ pub use shapes::*;
 pub type Result<T, E = ResourceError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ResourceError {
     /// A field is empty, too long, malformed, or not a canonical content ref.
     Field(FieldError),

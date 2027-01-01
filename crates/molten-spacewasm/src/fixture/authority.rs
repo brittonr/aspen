@@ -107,7 +107,8 @@ impl Authority {
     }
 
     pub fn advance_generation(&self) {
-        self.current.borrow_mut().generation += 1;
+        let mut state = self.current.borrow_mut();
+        state.generation = state.generation.saturating_add(1);
     }
 
     pub fn with_admission<T>(&self, operation: impl FnOnce(super::admission::Authority<'_>) -> T) -> Result<T, String> {

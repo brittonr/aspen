@@ -9,7 +9,7 @@ pub const ARTIFACT_FORMAT_PRESERVES: &str = "preserves";
 pub const ARTIFACT_FORMAT_TEXT: &str = "text";
 pub const BLAKE3_CONTENT_REF_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;
-const BLAKE3_CONTENT_REF_LENGTH: usize = BLAKE3_CONTENT_REF_PREFIX.len() + BLAKE3_HEX_LENGTH;
+const BLAKE3_CONTENT_REF_LENGTH: usize = BLAKE3_CONTENT_REF_PREFIX.len().saturating_add(BLAKE3_HEX_LENGTH);
 pub const MAX_RUN_ARTIFACTS: usize = 4_096;
 const _: () = assert!(MAX_RUN_ARTIFACTS > 0);
 

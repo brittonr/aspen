@@ -6,6 +6,7 @@ use super::*;
 /// Cryptographic signer suite bound to the hardware-rooted Aspen Vault KEK.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "suite", rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum SignerSuite {
     /// Mantle VCS Ed25519 builder/quorum signing key.
     MantleEd25519Quorum { quorum_threshold: u8, quorum_total: u8 },

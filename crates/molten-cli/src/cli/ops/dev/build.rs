@@ -255,7 +255,7 @@ fn tail_relative_segments(logical_path: &str, count: usize) -> Option<std::path:
     if parts.len() < count {
         return None;
     }
-    let slice = &parts[parts.len() - count..];
+    let slice = &parts[parts.len().saturating_sub(count)..];
     if slice.iter().any(|seg| *seg == "." || *seg == "..") {
         return None;
     }

@@ -49,7 +49,7 @@ pub(super) async fn recovered(
             stale_term = Some(term);
         }
         let Some(event) = super::poll_event(&mut node).await? else {
-            idle_polls += 1;
+            idle_polls = idle_polls.saturating_add(1);
             if idle_polls.is_multiple_of(RECOVERY_RETRY_POLLS) && super::is_recovering(&node) {
                 super::election_timeout(&mut node).await?;
             }
@@ -97,7 +97,7 @@ async fn drive_campaign(
             super::election_timeout(node).await?;
             Ok(Some(0))
         }
-        Some(polls) => Ok(Some(polls + 1)),
+        Some(polls) => Ok(Some(polls.saturating_add(1))),
         None => Ok(None),
     }
 }

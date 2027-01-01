@@ -9,6 +9,7 @@ use crate::no_std_prelude::*;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
+#[octet::sealed_enum]
 pub enum DeliveryOperation {
     Enqueue {
         item_ref: String,

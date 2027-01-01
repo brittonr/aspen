@@ -63,7 +63,7 @@ fn restore_owner_access(stage: &cap_std::fs::Dir) -> std::io::Result<()> {
             if !entry.file_type()?.is_dir() {
                 continue;
             }
-            restored += 1;
+            restored = restored.saturating_add(1);
             if restored > MAX_PRIVATE_STAGE_DIRECTORIES {
                 return Err(std::io::Error::other("private staging directory bound exceeded"));
             }

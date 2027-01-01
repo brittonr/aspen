@@ -94,6 +94,7 @@ pub struct MantleGcPlan {
 /// Fail-closed decision returned by [`super::evaluate_gc_plan_safety`].
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
+#[octet::sealed_enum]
 pub enum GcSafetyDecision {
     Allow {
         schema: alloc::string::String,

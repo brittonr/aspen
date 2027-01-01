@@ -64,13 +64,14 @@ pub(in super::super) async fn bind_endpoint(
     alpn: &[u8],
     bounds: &DirectStreamBounds,
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
-    let window = iroh::endpoint::VarInt::from_u64(bounds.max_frame_bytes * 2 + 512).map_err(error)?;
+    let window = iroh::endpoint::VarInt::from_u64(bounds.max_frame_bytes.saturating_mul(2).saturating_add(512))
+        .map_err(error)?;
     let config = iroh::endpoint::QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(1_u8.into())
         .max_concurrent_uni_streams(0_u8.into())
         .stream_receive_window(window)
         .receive_window(window)
-        .send_window(bounds.max_frame_bytes * 2 + 512)
+        .send_window(bounds.max_frame_bytes.saturating_mul(2).saturating_add(512))
         .datagram_receive_buffer_size(None)
         .datagram_send_buffer_size(0)
         .max_idle_timeout(Some(std::time::Duration::from_millis(bounds.idle_timeout_ms).try_into().map_err(error)?))

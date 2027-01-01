@@ -1,5 +1,6 @@
 //! World crash-restart fault conformance and structural benchmark shells.
 
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 #![feature(register_tool)]
 #![register_tool(tigerstyle)]

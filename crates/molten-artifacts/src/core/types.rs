@@ -81,6 +81,7 @@ pub fn open_capability_artifact_root(root: &Path) -> Result<CapabilityArtifactRo
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ArtifactPayloadRef {
     Inline { value_ref: String, length: u64 },
     ContentRef { manifest_ref: String, length: u64 },

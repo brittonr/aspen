@@ -50,7 +50,7 @@ impl History {
         admitted: &crate::live_reliability::profile::Admitted,
         attempts: &[Attempt],
     ) -> Result<(), super::super::Denial> {
-        let mut timed = Vec::with_capacity(attempts.len() * 2);
+        let mut timed = Vec::with_capacity(attempts.len().saturating_mul(2));
         for attempt in attempts {
             let observation = crate::live_reliability::history::AttemptObservation {
                 ordinal: attempt.ordinal,
@@ -91,7 +91,8 @@ impl History {
         }
         let completeness = completeness(&self.events);
         let profile = admitted.profile();
-        let attempts = u64::from(profile.operations) * u64::from(profile.evidence.max_attempts_per_operation);
+        let attempts =
+            u64::from(profile.operations).saturating_mul(u64::from(profile.evidence.max_attempts_per_operation));
         crate::live_reliability::history::Document {
             schema_version: 2,
             workload_profile: admitted.profile_ref().into(),
@@ -132,7 +133,7 @@ fn completeness(events: &[crate::live_reliability::history::Event]) -> crate::li
     crate::live_reliability::history::Completeness {
         invocations,
         completions,
-        pending: invocations - completions,
+        pending: invocations.saturating_sub(completions),
         applied_faults: count(&fault_phase("applied")),
         observed_faults: count(&fault_phase("observed")),
     }

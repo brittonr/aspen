@@ -20,7 +20,7 @@ fn read<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::failu
 
 fn read_bounded<T: serde::de::DeserializeOwned>(path: &std::path::Path, limit: u64) -> molten::failures::Result<T> {
     let file = std::fs::File::open(path).map_err(molten::failures::Failure::from)?;
-    let mut bounded = std::io::Read::take(file, limit + 1);
+    let mut bounded = std::io::Read::take(file, limit.saturating_add(1));
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut bounded, &mut bytes).map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > limit {

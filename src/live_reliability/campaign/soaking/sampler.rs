@@ -39,7 +39,10 @@ pub fn run(session: &super::super::effects::Session<'_>) -> Result<Soak, super::
             let at_ns = session.now_ns();
             match sample(&host.node, at_ns, &session.run(host, &action)) {
                 Some(sample) => samples.push(sample),
-                None => *failures.entry(host.node.clone()).or_insert(0) += 1,
+                None => {
+                    let entry = failures.entry(host.node.clone()).or_insert(0_u64);
+                    *entry = entry.saturating_add(1);
+                }
             }
         }
         session.hold_until(round, declared.interval_ms);

@@ -47,6 +47,7 @@ impl EphemeralCapabilityLeaseRequest {
 
 /// Exact typed fail-closed denial reasons for ephemeral capability lease admission (`t3`).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EphemeralLeaseError {
     StandingCredentialForbidden,
     ZeroTtlForbidden,

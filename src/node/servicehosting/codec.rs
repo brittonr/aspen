@@ -143,7 +143,7 @@ fn validate_bounds(state: &super::State) -> crate::failures::Result<()> {
             }
         }
         for (index, migration) in work.migrations.iter().enumerate() {
-            let target = work.migrations.get(index + 1).map_or(&work.presentation, |next| &next.source);
+            let target = work.migrations.get(index.saturating_add(1)).map_or(&work.presentation, |next| &next.source);
             if migration.source.work_ref != work.presentation.work_ref
                 || migration.source.class != crate::system_extension::WorkClass::Durable
                 || migration.source.generation.checked_add(1) != Some(target.generation)

@@ -28,27 +28,27 @@ pub fn index_status_with_root(
     let availability = read_txn
         .open_table(crate::blocks::tree::registry::INDEX_AVAILABILITY)
         .map_err(crate::blocks::tree::registry::index_error)?;
-    let mut available_chunks = 0;
-    let mut missing_chunks = 0;
+    let mut available_chunks = 0_u64;
+    let mut missing_chunks = 0_u64;
     for item in availability.iter().map_err(crate::blocks::tree::registry::index_error)? {
         let (_key, value) = item.map_err(crate::blocks::tree::registry::index_error)?;
         match value.value() {
-            "available" => available_chunks += 1,
-            "missing" => missing_chunks += 1,
+            "available" => available_chunks = available_chunks.saturating_add(1),
+            "missing" => missing_chunks = missing_chunks.saturating_add(1),
             _ => {}
         }
     }
     let pins = read_txn
         .open_table(crate::blocks::tree::registry::INDEX_PINS)
         .map_err(crate::blocks::tree::registry::index_error)?;
-    let mut manifest_pins = 0;
-    let mut chunk_pins = 0;
+    let mut manifest_pins = 0_u64;
+    let mut chunk_pins = 0_u64;
     for item in pins.iter().map_err(crate::blocks::tree::registry::index_error)? {
         let (key, _value) = item.map_err(crate::blocks::tree::registry::index_error)?;
         if key.value().starts_with("manifest:") {
-            manifest_pins += 1;
+            manifest_pins = manifest_pins.saturating_add(1);
         } else if key.value().starts_with("chunk:") {
-            chunk_pins += 1;
+            chunk_pins = chunk_pins.saturating_add(1);
         }
     }
     let partial_fetches = read_txn

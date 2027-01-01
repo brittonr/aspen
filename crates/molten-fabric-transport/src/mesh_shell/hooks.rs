@@ -17,6 +17,7 @@ pub fn build_hardened_dns_resolver() -> iroh::dns::DnsResolver {
 
 /// Explicitly selected profile mode for a pooled endpoint.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ProfileMode {
     /// Strictly direct-LAN / loopback fail-closed mode: `RelayMode::Disabled`, no discovery.
     DirectLanStrict,

@@ -31,11 +31,12 @@ pub fn rollup_replay_receipts(inputs: &[ReplayRollupInput]) -> Result<ReplayRoll
     for parsed in &parsed_receipts {
         receipt_refs.insert(parsed.receipt_ref.clone());
         identity_refs.extend(parsed.identity_refs.iter().cloned());
-        *divergence_counts.entry(parsed.divergence.clone()).or_insert(0) += 1;
+        let entry = divergence_counts.entry(parsed.divergence.clone()).or_insert(0);
+        *entry = entry.saturating_add(1);
         if parsed.decision == "pass" {
-            pass_count += 1;
+            pass_count = pass_count.saturating_add(1);
         } else {
-            deny_count += 1;
+            deny_count = deny_count.saturating_add(1);
         }
         if let Some(reference) = &parsed.first_divergence_ref {
             first_divergence_refs.insert(reference.clone());

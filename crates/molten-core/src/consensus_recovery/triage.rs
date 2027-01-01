@@ -69,7 +69,7 @@ pub enum EntryRepairDecision {
 }
 
 fn quorum(voters: &alloc::collections::BTreeSet<String>) -> usize {
-    voters.len() / 2 + 1
+    (voters.len() / 2).saturating_add(1)
 }
 
 /// Decide one index from local and admitted peer facts.
@@ -179,6 +179,7 @@ pub struct PeerSnapshotReport {
 
 /// The snapshot repair decision.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SnapshotRepairDecision {
     KeepLocal,
     InstallFrom {

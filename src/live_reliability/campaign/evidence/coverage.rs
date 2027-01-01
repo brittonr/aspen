@@ -18,7 +18,8 @@ pub struct Verified<'a> {
 pub fn diagnostics(policy: &Policy, bundles: &[Verified<'_>]) -> Vec<String> {
     let mut supplied = std::collections::BTreeMap::<&str, usize>::new();
     for verified in bundles {
-        *supplied.entry(verified.bundle.class.as_str()).or_default() += 1;
+        let count: &mut usize = supplied.entry(verified.bundle.class.as_str()).or_default();
+        *count = count.saturating_add(1);
     }
     let per_bundle = bundles.iter().flat_map(|verified| bundle_diagnostics(policy, verified)).flatten();
     let per_class = policy.evidence.keys().filter_map(|class| match supplied.get(class.as_str()) {

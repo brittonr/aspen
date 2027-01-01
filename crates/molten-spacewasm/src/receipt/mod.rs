@@ -16,6 +16,7 @@ pub struct Hostcall {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Response {
     Returned(String),
     Failed(super::continuation::Failure),
@@ -100,7 +101,9 @@ impl Observation {
                     molten_preserves_shell::validate_content_ref(reference).map_err(|e| e.to_string())?;
                 }
                 Response::Failed(error) => {
-                    if index + 1 != self.hostcalls.len() || self.terminal != Terminal::Failed(error.clone()) {
+                    if index.saturating_add(1) != self.hostcalls.len()
+                        || self.terminal != Terminal::Failed(error.clone())
+                    {
                         return Err("failed dispatch must be the exact terminal cause and last call".into());
                     }
                 }
@@ -130,6 +133,7 @@ pub struct Event {
 }
 
 #[derive(Clone, Debug)]
+#[octet::sealed_enum]
 pub(super) enum EventKind {
     Segment(super::continuation::SegmentObservation),
     Lifecycle { phase: &'static str, detail: String },
@@ -158,11 +162,10 @@ impl Event {
     }
 
     pub(super) fn retained_bytes(&self) -> usize {
-        self.binding.capacity()
-            + match &self.kind {
-                EventKind::Segment(_) => 0,
-                EventKind::Lifecycle { detail, .. } => detail.capacity(),
-            }
+        self.binding.capacity().saturating_add(match &self.kind {
+            EventKind::Segment(_) => 0,
+            EventKind::Lifecycle { detail, .. } => detail.capacity(),
+        })
     }
 
     pub fn value(&self) -> preserves::IOValue {

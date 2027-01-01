@@ -162,6 +162,7 @@ pub struct ActorDecl {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ActorExecutorConfig {
     Steel(SteelExecutorConfig),
     Wasm(WasmExecutorConfig),

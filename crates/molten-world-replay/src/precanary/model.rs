@@ -11,6 +11,7 @@ const BLAKE3_HEX_LEN: usize = 64;
 #[derive(Debug)]
 #[derive(Eq)]
 #[derive(PartialEq)]
+#[octet::sealed_enum]
 pub enum ClusterPreCanaryError {
     InvalidDigest {
         field: &'static str,

@@ -1,5 +1,4 @@
-//! Generation/incarnation fencing, monotone sequence validation, reservation-before-effect,
-//! and permanent session poisoning for `molten.wasm.component.fabric.v1`.
+//! Generation/incarnation fencing, reservation-before-effect, and session poisoning.
 // r[impl molten.wasm_component.admitted_fabric_effect_world]
 
 pub mod replay;
@@ -48,6 +47,7 @@ impl PoisonReason {
 
 /// Deterministic state machine enforcing reservation-before-effect and permanent session poisoning.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum State {
     Active,
     Reserved {
@@ -243,7 +243,6 @@ impl Policy {
         self.state = next_state;
         Ok(entry)
     }
-
     fn ensure_ready_for_reservation(&self) -> super::Result<()> {
         match &self.state {
             State::Active => Ok(()),
@@ -257,7 +256,6 @@ impl Policy {
             )),
         }
     }
-
     fn verify_active_reservation(&self, token: &ReservationToken) -> super::Result<()> {
         match &self.state {
             State::Reserved {
@@ -284,17 +282,18 @@ impl Policy {
 }
 
 fn poisoned_outcome(token: ReservationToken, reason: PoisonReason) -> (State, RecordedEffectEntry) {
-    let state = State::Poisoned {
-        sequence: token.sequence,
-        request_ref: token.request_ref.clone(),
-        reason,
-    };
-    let entry = RecordedEffectEntry {
-        fence: token.fence,
-        sequence: token.sequence,
-        operation: token.operation,
-        request_ref: token.request_ref,
-        outcome: HostcallOutcome::Uncertain { reason },
-    };
-    (state, entry)
+    (
+        State::Poisoned {
+            sequence: token.sequence,
+            request_ref: token.request_ref.clone(),
+            reason,
+        },
+        RecordedEffectEntry {
+            fence: token.fence,
+            sequence: token.sequence,
+            operation: token.operation,
+            request_ref: token.request_ref,
+            outcome: HostcallOutcome::Uncertain { reason },
+        },
+    )
 }

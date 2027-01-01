@@ -254,7 +254,7 @@ pub fn external_digest_for(algorithm: &str, bytes: &[u8]) -> String {
     if algorithm == EXTERNAL_DIGEST_BLAKE3 {
         return molten_preserves_shell::content_ref_from_bytes(bytes);
     }
-    let mut material = Vec::with_capacity(algorithm.len() + bytes.len());
+    let mut material = Vec::with_capacity(algorithm.len().saturating_add(bytes.len()));
     material.extend_from_slice(algorithm.as_bytes());
     material.extend_from_slice(bytes);
     molten_preserves_shell::content_ref_from_bytes(&material)

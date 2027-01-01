@@ -31,20 +31,20 @@ pub(super) fn rebalance_last_group(
     }
     let minimum = usize::from(profile.min_fanout);
     let maximum = usize::from(profile.max_fanout);
-    let last_index = groups.len() - 1;
-    while groups[last_index].len() < minimum && groups[last_index - 1].len() > minimum {
-        let moved = groups[last_index - 1].last().ok_or(ProllyIssue::InternalFanoutExceeded)?;
-        let mut candidate = Vec::with_capacity(groups[last_index].len() + 1);
+    let last_index = groups.len().saturating_sub(1);
+    while groups[last_index].len() < minimum && groups[last_index.saturating_sub(1)].len() > minimum {
+        let moved = groups[last_index.saturating_sub(1)].last().ok_or(ProllyIssue::InternalFanoutExceeded)?;
+        let mut candidate = Vec::with_capacity(groups[last_index].len().saturating_add(1));
         candidate.push(moved.clone());
         candidate.extend(groups[last_index].iter().cloned());
         if internal_encoded_len(profile, &candidate)? > profile.max_node_bytes {
             break;
         }
-        groups[last_index - 1].pop();
+        groups[last_index.saturating_sub(1)].pop();
         groups[last_index] = candidate;
     }
     if groups[last_index].len() < minimum {
-        let combined = groups[last_index - 1]
+        let combined = groups[last_index.saturating_sub(1)]
             .len()
             .checked_add(groups[last_index].len())
             .ok_or(ProllyIssue::InternalFanoutExceeded)?;
@@ -52,13 +52,13 @@ pub(super) fn rebalance_last_group(
             return Ok(BalancedGroups { groups });
         }
         let mut merged = Vec::with_capacity(combined);
-        merged.extend(groups[last_index - 1].iter().cloned());
+        merged.extend(groups[last_index.saturating_sub(1)].iter().cloned());
         merged.extend(groups[last_index].iter().cloned());
         if internal_encoded_len(profile, &merged)? > profile.max_node_bytes {
             return Ok(BalancedGroups { groups });
         }
         groups.pop();
-        groups[last_index - 1] = merged;
+        groups[last_index.saturating_sub(1)] = merged;
     }
     Ok(BalancedGroups { groups })
 }

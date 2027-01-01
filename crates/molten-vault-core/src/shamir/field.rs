@@ -74,7 +74,7 @@ pub(crate) const fn gf256_mul(mut a: u8, mut b: u8) -> u8 {
         let reduce = 0_u8.wrapping_sub(hi >> 7);
         a ^= AES_FIELD_REDUCTION_POLY & reduce;
         b >>= 1;
-        bit += 1;
+        bit = bit.saturating_add(1);
     }
     prod
 }

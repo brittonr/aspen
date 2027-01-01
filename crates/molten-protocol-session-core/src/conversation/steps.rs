@@ -123,8 +123,13 @@ pub fn send_protocol_message(input: super::kinds::ProtocolSendInput) -> Result<P
     if preflight.decision != "pass" {
         return deny_operation("send", &state, None, gates, preflight.diagnostics);
     }
-    let mut evidence_refs =
-        Vec::with_capacity(input.evidence_refs.len() + input.authority_refs.len() + input.resource_refs.len());
+    let mut evidence_refs = Vec::with_capacity(
+        input
+            .evidence_refs
+            .len()
+            .saturating_add(input.authority_refs.len())
+            .saturating_add(input.resource_refs.len()),
+    );
     evidence_refs.extend(input.evidence_refs.iter().cloned());
     evidence_refs.extend(input.authority_refs.iter().cloned());
     evidence_refs.extend(input.resource_refs.iter().cloned());

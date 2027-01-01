@@ -118,7 +118,7 @@ impl<'a> BoundedNclParser<'a> {
     fn skip_ws(&mut self) {
         while let Some(b) = self.peek() {
             if b.is_ascii_whitespace() {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
             } else {
                 break;
             }
@@ -133,8 +133,8 @@ impl<'a> BoundedNclParser<'a> {
         }
         self.skip_ws();
         match self.peek() {
-            Some(b'{') => self.parse_record(depth + 1),
-            Some(b'[') => self.parse_list(depth + 1),
+            Some(b'{') => self.parse_record(depth.saturating_add(1)),
+            Some(b'[') => self.parse_list(depth.saturating_add(1)),
             Some(b'"') => self.parse_string().map(NclValue::String),
             Some(b) if b.is_ascii_digit() => self.parse_int().map(NclValue::Int),
             Some(_) => self.parse_bool(),
@@ -143,12 +143,12 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_record(&mut self, depth: usize) -> molten::failures::Result<NclValue> {
-        self.pos += 1;
+        self.pos = self.pos.saturating_add(1);
         let mut map = std::collections::BTreeMap::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b'}') {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
                 return Ok(NclValue::Record(map));
             }
             self.field_budget = self.field_budget.saturating_add(1);
@@ -168,14 +168,14 @@ impl<'a> BoundedNclParser<'a> {
                     "expected `=` after Nickel record field `{key}`"
                 )));
             }
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             let val = self.parse_value(depth)?;
             if map.insert(key.clone(), val).is_some() {
                 return Err(molten::failures::Failure::invalid_harness(format!("duplicate Nickel record key `{key}`")));
             }
             self.skip_ws();
             match self.peek() {
-                Some(b',') => self.pos += 1,
+                Some(b',') => self.pos = self.pos.saturating_add(1),
                 Some(b'}') => {}
                 _ => return Err(molten::failures::Failure::invalid_harness("expected `,` or `}` in Nickel record")),
             }
@@ -183,12 +183,12 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_list(&mut self, depth: usize) -> molten::failures::Result<NclValue> {
-        self.pos += 1;
+        self.pos = self.pos.saturating_add(1);
         let mut items = Vec::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b']') {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
                 return Ok(NclValue::List(items));
             }
             if items.len() >= MAX_TOPOLOGY_FIELDS {
@@ -197,7 +197,7 @@ impl<'a> BoundedNclParser<'a> {
             items.push(self.parse_value(depth)?);
             self.skip_ws();
             match self.peek() {
-                Some(b',') => self.pos += 1,
+                Some(b',') => self.pos = self.pos.saturating_add(1),
                 Some(b']') => {}
                 _ => return Err(molten::failures::Failure::invalid_harness("expected `,` or `]` in Nickel list")),
             }
@@ -205,10 +205,10 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_string(&mut self) -> molten::failures::Result<String> {
-        self.pos += 1;
+        self.pos = self.pos.saturating_add(1);
         let mut out = String::new();
         while let Some(b) = self.peek() {
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             if b == b'"' {
                 return Ok(out);
             }
@@ -216,7 +216,7 @@ impl<'a> BoundedNclParser<'a> {
                 let esc = self
                     .peek()
                     .ok_or_else(|| molten::failures::Failure::invalid_harness("unterminated string escape"))?;
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
                 match esc {
                     b'"' => out.push('"'),
                     b'\\' => out.push('\\'),
@@ -239,7 +239,7 @@ impl<'a> BoundedNclParser<'a> {
         let start = self.pos;
         while let Some(b) = self.peek() {
             if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-') {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
             } else {
                 break;
             }
@@ -255,7 +255,7 @@ impl<'a> BoundedNclParser<'a> {
         let start = self.pos;
         while let Some(b) = self.peek() {
             if b.is_ascii_digit() {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
             } else {
                 break;
             }

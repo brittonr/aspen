@@ -26,12 +26,18 @@ pub fn parse_manifest_value(
         (crate::blocks::ChunkTransforms::public_plaintext(), 5)
     };
     let metadata_ref = crate::blocks::tree::wire::fields::record_string(&fields[metadata_index], "metadata-ref")?;
-    let policy_refs =
-        crate::blocks::tree::wire::fields::record_string_sequence(&fields[metadata_index + 1], "policy-refs")?;
-    let chunk_values = crate::blocks::tree::wire::fields::record_sequence(&fields[metadata_index + 2], "chunks")?;
-    let root_ref = crate::blocks::tree::wire::fields::record_string(&fields[metadata_index + 3], "root-ref")?;
-    let evidence_refs =
-        crate::blocks::tree::wire::fields::record_string_sequence(&fields[metadata_index + 4], "evidence-refs")?;
+    let policy_refs = crate::blocks::tree::wire::fields::record_string_sequence(
+        &fields[metadata_index.saturating_add(1)],
+        "policy-refs",
+    )?;
+    let chunk_values =
+        crate::blocks::tree::wire::fields::record_sequence(&fields[metadata_index.saturating_add(2)], "chunks")?;
+    let root_ref =
+        crate::blocks::tree::wire::fields::record_string(&fields[metadata_index.saturating_add(3)], "root-ref")?;
+    let evidence_refs = crate::blocks::tree::wire::fields::record_string_sequence(
+        &fields[metadata_index.saturating_add(4)],
+        "evidence-refs",
+    )?;
     validate_manifest_refs(&ManifestRefs {
         metadata_ref: &metadata_ref,
         policy_refs: &policy_refs,
@@ -193,8 +199,10 @@ pub fn parse_chunk_ref_value(
     };
     let _location_hints =
         crate::blocks::tree::wire::fields::record_sequence(&fields[location_index], "location-hints")?;
-    let evidence_refs =
-        crate::blocks::tree::wire::fields::record_string_sequence(&fields[location_index + 1], "evidence-refs")?;
+    let evidence_refs = crate::blocks::tree::wire::fields::record_string_sequence(
+        &fields[location_index.saturating_add(1)],
+        "evidence-refs",
+    )?;
     validate_content_ref_field(&chunk_ref, "chunk ref hash")?;
     validate_content_ref_sequence(&evidence_refs, "chunk ref evidence-ref")?;
     if chunker != crate::blocks::FIXED_V1_CHUNKER {

@@ -126,7 +126,7 @@ pub(super) fn validate_chain_links(
             crate::lineage::validate_genesis(link)?;
         }
         if position > 0 {
-            let previous_ref = &verify.verified_links[position - 1];
+            let previous_ref = &verify.verified_links[position.saturating_sub(1)];
             let previous = links.get(previous_ref).ok_or_else(|| {
                 MoltenError::invalid_harness(format!("chain bundle missing previous link {previous_ref}"))
             })?;

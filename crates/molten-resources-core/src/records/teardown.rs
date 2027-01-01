@@ -15,10 +15,21 @@ struct Blockers {
 // r[impl molten.lifecycle.gc_cleanup_gates.bounded_facts]
 pub fn evaluate_deletion_gate(input: &DeletionGateInput) -> Result<DeletionDecision> {
     validate_deletion_gate_facts(input)?;
-    let mut cleared =
-        Vec::with_capacity(input.owner_refs.len() + input.finalizers.len() + input.deletion_authority_refs.len());
+    let mut cleared = Vec::with_capacity(
+        input
+            .owner_refs
+            .len()
+            .saturating_add(input.finalizers.len())
+            .saturating_add(input.deletion_authority_refs.len()),
+    );
     let mut unresolved = Vec::with_capacity(
-        input.owner_refs.len() + input.finalizers.len() + input.pin_refs.len() + input.retention_policy_refs.len() + 1,
+        (input
+            .owner_refs
+            .len()
+            .saturating_add(input.finalizers.len())
+            .saturating_add(input.pin_refs.len())
+            .saturating_add(input.retention_policy_refs.len()))
+        .saturating_add(1),
     );
     for section in [
         collect_owner_blockers(input),

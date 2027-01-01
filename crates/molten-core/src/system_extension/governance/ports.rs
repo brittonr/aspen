@@ -28,6 +28,7 @@ impl AmbientEffect {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectTarget {
     FabricPort(crate::fabric::FabricPortKey),
     Ambient(AmbientEffect),

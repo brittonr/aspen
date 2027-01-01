@@ -135,7 +135,9 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
 
     for idx in 0..count {
         let base = idx.checked_mul(entry_size).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
-        let entry = symtab.get(base..base + entry_size).ok_or_else(|| super::invalid("symtab entry truncated"))?;
+        let entry = symtab
+            .get(base..base.saturating_add(entry_size))
+            .ok_or_else(|| super::invalid("symtab entry truncated"))?;
         let name =
             decode_npkg_nul_padded_ascii(&entry[0..super::super::types::NPKG_SYM_NAME_MAX], "symtab symbol name")?;
         let offset = super::super::verify::read_u32_le(entry, 64, "symtab exec_offset")?;

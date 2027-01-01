@@ -6,6 +6,7 @@ use crate::prelude::*;
 
 /// Typed errors returned by [`super::ReplicatedCoordinationState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicatedCoordinationError {
     NonMonotonicLogIndex {
         last_applied_index: u64,

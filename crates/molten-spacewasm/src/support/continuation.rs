@@ -74,7 +74,7 @@ impl SegmentPlan {
         if segment_ceiling == 0 || segment_ceiling > total_ceiling || prior_spent > total_ceiling {
             return Err(Failure::Proof("invalid-segment-budget".into()));
         }
-        let grant = segment_ceiling.min(total_ceiling - prior_spent);
+        let grant = segment_ceiling.min(total_ceiling.saturating_sub(prior_spent));
         if grant == 0 {
             return Err(Failure::TotalFuel);
         }
@@ -97,7 +97,7 @@ impl SegmentPlan {
         }
         Ok(SegmentObservation {
             plan: self,
-            post_spent: self.prior_spent + consumed,
+            post_spent: self.prior_spent.saturating_add(consumed),
             end,
         })
     }
@@ -152,6 +152,7 @@ impl SegmentObservation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Failure {
     Denied(String),
     Allocation(String),

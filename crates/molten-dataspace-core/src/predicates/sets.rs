@@ -34,7 +34,7 @@ pub(crate) fn has_revoked_intersection(revoked_refs: &BTreeSet<&str>, refs: &[St
 /// `{label}-{field}-ref-noncanonical` per non-canonical ref, and `{label}-{field}-refs-not-sorted-
 /// unique` when the refs are not strictly increasing.
 pub(crate) fn validate_sorted_content_refs(refs: &[String], label: &str, field: &str) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(refs.len() + 1);
+    let mut diagnostics = Vec::with_capacity(refs.len().saturating_add(1));
     for reference in refs {
         if !is_canonical_ref(reference) {
             diagnostics.push(format!("{label}-{field}-ref-noncanonical"));

@@ -151,13 +151,14 @@ fn finish_commit(
         &nodes[actor],
         &cohort.nodes[actor],
         &work.presentation.work_ref,
-        work.submit_tick + 3,
+        work.submit_tick.saturating_add(3),
     )?;
     for node in nodes.iter_mut() {
         super::finish(node)?;
     }
     let observation = super::status::observed_commit(&cohort.nodes[actor], intent, &effect)?;
-    let reopened = super::process::reopened_status(&nodes[actor], &cohort.nodes[actor], work.submit_tick + 15)?;
+    let reopened =
+        super::process::reopened_status(&nodes[actor], &cohort.nodes[actor], work.submit_tick.saturating_add(15))?;
     if super::status::completed(&reopened, &work.presentation.work_ref)?.as_deref() != Some(completed.as_str()) {
         return Err("the exact work completion did not survive owner shutdown and source-admitted reopen".into());
     }

@@ -81,7 +81,7 @@ pub(super) async fn run<S: ProtectedSocketService>(
                     .map_err(read_error)?
                     .ok_or(DirectStreamTerminal::Disconnected)?;
                 if count == 0 { return Err(DirectStreamTerminal::Disconnected); }
-                transfer.header_bytes += count;
+                transfer.header_bytes = transfer.header_bytes.saturating_add(count);
                 if transfer.header_bytes != HEADER_BYTES { continue; }
                 transfer.header_bytes = 0;
                 transfer.receive_header(send, receive, &mut local_write, &mut context).await?;
@@ -131,7 +131,7 @@ impl Transfer {
         if count == 0 {
             write_header(send, FIN, 0, self.idle).await?;
             self.pending = Some((self.next_sequence, 0, self.empty_digest));
-            self.next_sequence += 1;
+            self.next_sequence = self.next_sequence.saturating_add(1);
             self.is_local_eof = true;
             return Ok(());
         }
@@ -160,10 +160,10 @@ impl Transfer {
             .await
             .map_err(|_| DirectStreamTerminal::Timeout)?
             .map_err(write_error)?;
-        context.progress.sent_bytes += bytes;
-        context.progress.sent_frames += 1;
+        context.progress.sent_bytes = context.progress.sent_bytes.saturating_add(bytes);
+        context.progress.sent_frames = context.progress.sent_frames.saturating_add(1);
         self.pending = Some((self.next_sequence, bytes, digest));
-        self.next_sequence += 1;
+        self.next_sequence = self.next_sequence.saturating_add(1);
         Ok(())
     }
 
@@ -198,7 +198,7 @@ impl Transfer {
                     .await
                     .map_err(|_| DirectStreamTerminal::Timeout)?
                     .map_err(write_error)?;
-                self.receive_sequence += 1;
+                self.receive_sequence = self.receive_sequence.saturating_add(1);
                 Ok(())
             }
             _ => Err(DirectStreamTerminal::Malformed),
@@ -244,8 +244,8 @@ impl Transfer {
             payload_bytes: argument,
             callback_generation: context.admitted.request.generation,
         })?;
-        context.progress.received_bytes += argument;
-        context.progress.received_frames += 1;
+        context.progress.received_bytes = context.progress.received_bytes.saturating_add(argument);
+        context.progress.received_frames = context.progress.received_frames.saturating_add(1);
         tokio::time::timeout(self.idle, local_write.write_all(&self.inbound[..count]))
             .await
             .map_err(|_| DirectStreamTerminal::Timeout)?
@@ -255,7 +255,7 @@ impl Transfer {
             .await
             .map_err(|_| DirectStreamTerminal::Timeout)?
             .map_err(write_error)?;
-        self.receive_sequence += 1;
+        self.receive_sequence = self.receive_sequence.saturating_add(1);
         Ok(())
     }
 
@@ -283,7 +283,7 @@ impl Transfer {
                 callback_generation: context.admitted.request.generation,
             })?;
         }
-        context.progress.acknowledged_bytes += bytes;
+        context.progress.acknowledged_bytes = context.progress.acknowledged_bytes.saturating_add(bytes);
         self.pending = None;
         Ok(())
     }

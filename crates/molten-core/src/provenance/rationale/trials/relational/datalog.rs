@@ -4,6 +4,7 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub(super) enum Value {
     Occurrence(usize),
     Text(String),
@@ -29,6 +30,7 @@ pub(super) type Binding = Vec<Option<Value>>;
 pub(super) type Database = alloc::collections::BTreeMap<&'static str, alloc::collections::BTreeSet<Tuple>>;
 
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub(super) enum Term {
     Var(usize),
     Const(Value),

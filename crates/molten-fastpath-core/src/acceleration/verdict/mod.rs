@@ -137,6 +137,7 @@ pub enum ApprovalSubject {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum ProductionIssue {
     NotProductionSelection,
     /// The environment is empty or the loopback experimental environment.

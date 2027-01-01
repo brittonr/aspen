@@ -2,7 +2,7 @@
 
 pub const BLAKE3_REF_PREFIX: &str = "blake3:";
 pub const BLAKE3_HEX_LENGTH: usize = 64;
-pub const CONTENT_REF_LENGTH: usize = BLAKE3_REF_PREFIX.len() + BLAKE3_HEX_LENGTH;
+pub const CONTENT_REF_LENGTH: usize = BLAKE3_REF_PREFIX.len().saturating_add(BLAKE3_HEX_LENGTH);
 
 pub fn content_ref(bytes: &[u8]) -> alloc::string::String {
     alloc::format!("{BLAKE3_REF_PREFIX}{}", blake3::hash(bytes).to_hex())

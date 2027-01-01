@@ -119,7 +119,7 @@ impl Engine {
         )
         .map_err(super::vm::decode_failure)?;
         let (code, _) = builder.finish().map_err(|e| super::continuation::Failure::Allocation(format!("{e:?}")))?;
-        if code.len() as u64 * 512 > limits.ir_bytes {
+        if (code.len() as u64).saturating_mul(512) > limits.ir_bytes {
             return Err(super::continuation::Failure::Denied("IR bound".into()));
         }
         store.push_module(module);
@@ -173,7 +173,7 @@ impl Engine {
         let linear_bytes = if self.store.modules().is_empty() {
             0
         } else {
-            u64::from(self.store.get_memory(::spacewasm::ModuleRef(0)).size()) * 65536
+            u64::from(self.store.get_memory(::spacewasm::ModuleRef(0)).size()).saturating_mul(65536)
         };
         let resource = super::receipt::Resource {
             interpreter_bytes: usage.allocated as u64,
@@ -216,7 +216,7 @@ impl Engine {
     pub(super) fn admit_turn(&mut self, context: &super::continuation::ResumeContext) -> bool {
         let turn = context.logical_turn;
         if turn < self.last_turn
-            || turn - self.created > self.plan.profile.limits.retention_turns
+            || turn.saturating_sub(self.created) > self.plan.profile.limits.retention_turns
             || context.current.current().as_ref() != Ok(&self.binding)
             || self.shared.current.current().as_ref() != Ok(&self.binding)
         {

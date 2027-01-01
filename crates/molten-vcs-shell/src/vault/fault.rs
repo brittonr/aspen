@@ -2,6 +2,7 @@
 
 /// Typed fail-closed errors returned by [`super::AspenVcsStore`] and bridge operations.
 #[derive(Debug)]
+#[octet::sealed_enum]
 pub enum VcsStoreError {
     Model(molten_vcs_core::VcsModelError),
     State(molten_vcs_core::VcsStateError),

@@ -199,7 +199,7 @@ pub(super) fn push_str_slice(mut buf: alloc::vec::Vec<u8>, values: &[alloc::stri
 
 pub(super) fn encode_hex(bytes: &[u8]) -> alloc::string::String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = alloc::string::String::with_capacity(bytes.len() * 2);
+    let mut out = alloc::string::String::with_capacity(bytes.len().saturating_mul(2));
     for &byte in bytes {
         out.push(DIGITS[usize::from(byte >> 4)] as char);
         out.push(DIGITS[usize::from(byte & 0x0f)] as char);
@@ -209,13 +209,13 @@ pub(super) fn encode_hex(bytes: &[u8]) -> alloc::string::String {
 
 fn decode_lowercase_hex_array<const N: usize>(hex: &str) -> Result<[u8; N], &'static str> {
     let bytes = hex.as_bytes();
-    if bytes.len() != N * 2 {
+    if bytes.len() != N.saturating_mul(2) {
         return Err("unexpected hex length");
     }
     let mut out = [0u8; N];
     for (index, slot) in out.iter_mut().enumerate() {
-        let high = decode_lowercase_nibble(bytes[index * 2])?;
-        let low = decode_lowercase_nibble(bytes[index * 2 + 1])?;
+        let high = decode_lowercase_nibble(bytes[index.saturating_mul(2)])?;
+        let low = decode_lowercase_nibble(bytes[index.saturating_mul(2).saturating_add(1)])?;
         *slot = (high << 4) | low;
     }
     Ok(out)
@@ -223,8 +223,8 @@ fn decode_lowercase_hex_array<const N: usize>(hex: &str) -> Result<[u8; N], &'st
 
 fn decode_lowercase_nibble(byte: u8) -> Result<u8, &'static str> {
     match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok(byte.saturating_sub(b'a').saturating_add(10)),
         _ => Err("must contain only lowercase hex digits 0-9a-f"),
     }
 }

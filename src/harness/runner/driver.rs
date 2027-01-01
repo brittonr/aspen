@@ -129,7 +129,7 @@ pub(super) fn collect_trace(
             replay_effect_log,
             replay_effect_index: &mut replay_effect_index,
         })?;
-        total_events += outcome.events.len() as u64;
+        total_events = total_events.saturating_add(outcome.events.len() as u64);
         check_event_budget(index as u64, total_events, &material.budget)?;
         super::super::schema::append_effect_entries_from_events(&outcome.events, &mut effect_log)?;
         check_effect_budget(index as u64, effect_log.len() as u64, &material.budget)?;

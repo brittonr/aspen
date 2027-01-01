@@ -191,7 +191,7 @@ fn summarize_samples(
             .ok_or_else(|| super::super::model::Denial::new("benchmark deviation sum overflowed"))
     })?;
     let sample_variance = squared_deviation_sum
-        .checked_div(count - 1)
+        .checked_div(count.saturating_sub(1))
         .ok_or_else(|| super::super::model::Denial::new("benchmark sample variance is undefined"))?;
     let variance_of_mean = sample_variance
         .checked_div(count)
@@ -214,8 +214,8 @@ fn integer_sqrt(value: u128) -> u128 {
     let mut low = 1_u128;
     let mut high = value;
     while low < high {
-        let half_range = (high - low) >> BINARY_SEARCH_HALVING_SHIFT;
-        let midpoint = low + half_range;
+        let half_range = high.saturating_sub(low) >> BINARY_SEARCH_HALVING_SHIFT;
+        let midpoint = low.saturating_add(half_range);
         let Some(midpoint_quotient) = value.checked_div(midpoint) else {
             high = midpoint;
             continue;
@@ -223,7 +223,7 @@ fn integer_sqrt(value: u128) -> u128 {
         if midpoint > midpoint_quotient {
             high = midpoint;
         } else {
-            let next = midpoint + 1;
+            let next = midpoint.saturating_add(1);
             let Some(next_quotient) = value.checked_div(next) else {
                 return midpoint;
             };

@@ -1,6 +1,8 @@
 //! Content-addressed artifact registry, identity receipts, dependency graph/closure/impact,
 //! name views, and release snapshots for Aspen.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 mod bounds;

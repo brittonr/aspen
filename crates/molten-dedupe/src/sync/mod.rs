@@ -9,6 +9,7 @@ const MAX_POLICY_REFS: usize = 64;
 
 /// Exact typed errors for world-mesh replication deduplication.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum WorldReplicationDedupError {
     InvalidIdentifier {
         field: &'static str,

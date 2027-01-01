@@ -27,6 +27,7 @@ pub struct GlobalBranch {
 
 /// A finite global choreography.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Global {
     End,
     Comm {
@@ -50,6 +51,7 @@ pub struct LocalBranch {
 
 /// The behavior of one endpoint after projection.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Local {
     End,
     Send {

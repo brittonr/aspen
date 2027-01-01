@@ -14,6 +14,7 @@ pub struct ReplicaObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReplicaObservationKind {
     Proposal {
         request_ref: String,

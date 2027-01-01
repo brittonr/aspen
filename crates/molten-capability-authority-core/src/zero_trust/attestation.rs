@@ -57,6 +57,7 @@ pub struct UntrustedHardwareAttestationEvidence {
 
 /// Typed fail-closed error emitted when hardware attestation verification fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HardwareAttestationError {
     UnwiredHardwareVerifier,
     InvalidCohortRef,

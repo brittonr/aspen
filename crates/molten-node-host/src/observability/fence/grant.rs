@@ -14,6 +14,7 @@ pub struct ObserveGrant {
 
 /// Fail-closed error returned on unauthorized observation, revocation, or slow-watcher eviction.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ObserveStreamError {
     MissingGrant,
     UnauthorizedScope {

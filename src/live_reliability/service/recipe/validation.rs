@@ -5,7 +5,8 @@ pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
         || !(1..=30000).contains(&input.tick_ms)
         || input.operator.policy_generation == 0
         || input.operator.not_before_ms >= input.operator.expires_at_ms
-        || input.operator.expires_at_ms - input.operator.not_before_ms > input.operator.max_grant_lifetime_ms
+        || input.operator.expires_at_ms.saturating_sub(input.operator.not_before_ms)
+            > input.operator.max_grant_lifetime_ms
         || input.operator.allowed_operations.is_empty()
         || input.operator.allowed_operations.len() > 32
     {

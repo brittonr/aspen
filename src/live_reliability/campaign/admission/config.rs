@@ -85,6 +85,7 @@ pub struct Timing {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum Scenario {
     /// One fault (or none) over the whole plan, then intake, check and import. A snapshot catch-up
     /// run selects the catch-up process restart (`snapshot_catch_up` on its mechanism).

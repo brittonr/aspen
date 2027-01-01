@@ -135,7 +135,7 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
     let mut total_bytes = 0u64;
     let mut entry_count = 0usize;
     while let Some(relative) = entries.pop() {
-        entry_count += 1;
+        entry_count = entry_count.saturating_add(1);
         let path = if relative.as_os_str().is_empty() {
             std::path::Path::new(".")
         } else {
@@ -153,7 +153,7 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
         hasher.update(&meta.gid().to_le_bytes());
         if meta.is_dir() {
             hasher.update(b"d");
-            let remaining = STATE_TREE_MAX_ENTRIES - entry_count - entries.len();
+            let remaining = STATE_TREE_MAX_ENTRIES.saturating_sub(entry_count).saturating_sub(entries.len());
             let mut children = Vec::new();
             for entry in root.read_dir(path).map_err(molten::failures::Failure::from)? {
                 if children.len() >= remaining {
@@ -168,11 +168,12 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
             children.sort_unstable();
             entries.extend(children.into_iter().rev());
         } else if meta.is_file() {
-            let (digest, observed) = hash_observed_member(root, path, STATE_TREE_MAX_BYTES - total_bytes, block)?;
+            let (digest, observed) =
+                hash_observed_member(root, path, u64::saturating_sub(STATE_TREE_MAX_BYTES, total_bytes), block)?;
             if !fs::has_same_observed_metadata(&meta, &observed) {
                 return Err(molten::failures::Failure::invalid_harness("state file changed before observation"));
             }
-            total_bytes += observed.len();
+            total_bytes = total_bytes.saturating_add(observed.len());
             hasher.update(b"f");
             hasher.update(b"blake3:");
             hasher.update(digest.to_hex().as_bytes());

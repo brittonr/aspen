@@ -23,6 +23,7 @@ pub struct SupervisionPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum SupervisionIssue {
     RestartBudgetUnbounded,
     ZeroRestartWindow,

@@ -102,6 +102,7 @@ impl LocalRpcServer {
 
 /// Unified `irpc`-inspired typed RPC transport channel (`Local` vs `Remote`).
 #[derive(Clone)]
+#[octet::sealed_enum]
 pub enum Transport {
     Local(Local),
     Remote(Remote),

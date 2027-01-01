@@ -57,20 +57,20 @@ pub fn references_in_text(text: &str) -> Vec<String> {
     const HEX_LENGTH: usize = 64;
     let bytes = text.as_bytes();
     let mut references: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let mut index = 0;
-    while index + PREFIX.len() + HEX_LENGTH <= bytes.len() {
+    let mut index = 0usize;
+    while index.saturating_add(PREFIX.len()).saturating_add(HEX_LENGTH) <= bytes.len() {
         if bytes[index..].starts_with(PREFIX.as_bytes()) {
-            let start = index + PREFIX.len();
-            let candidate = &bytes[start..start + HEX_LENGTH];
+            let start = index.saturating_add(PREFIX.len());
+            let candidate = &bytes[start..start.saturating_add(HEX_LENGTH)];
             if candidate.iter().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
                 // The matched prefix and hexadecimal suffix are ASCII, so both
                 // offsets are UTF-8 boundaries even after non-ASCII text.
-                references.insert(text[index..start + HEX_LENGTH].to_string());
-                index = start + HEX_LENGTH;
+                references.insert(text[index..start.saturating_add(HEX_LENGTH)].to_string());
+                index = start.saturating_add(HEX_LENGTH);
                 continue;
             }
         }
-        index += 1;
+        index = index.saturating_add(1);
     }
     references.into_iter().collect()
 }

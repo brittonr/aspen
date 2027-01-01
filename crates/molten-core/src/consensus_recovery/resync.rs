@@ -57,7 +57,7 @@ pub struct Reconciliation {
 }
 
 fn quorum(voters: &alloc::collections::BTreeSet<String>) -> usize {
-    voters.len() / 2 + 1
+    (voters.len() / 2).saturating_add(1)
 }
 
 /// Decide one participant's recovery from its own facts and the peer reports.
@@ -89,14 +89,15 @@ pub fn reconcile_participant(input: &ReconcileInput) -> Reconciliation {
         })
         .collect::<Vec<_>>();
     let snapshot = observations::reconcile_snapshot(input, &peer_snapshots);
-    let hard_state = if matches!(&input.local_hard_state, LocalHardState::Lost) && peers.len() + 1 != input.voters.len()
+    let hard_state = if matches!(&input.local_hard_state, LocalHardState::Lost)
+        && peers.len().saturating_add(1) != input.voters.len()
     {
         HardStateDecision::Wait
     } else {
         decide_hard_state(&input.local_hard_state, peers.iter().map(|peer| peer.current_term).max())
     };
     let effects = plan_effects(input, &decisions, &snapshot);
-    let has_quorum_of_reports = peers.len() + quorum(&input.voters) > input.voters.len();
+    let has_quorum_of_reports = peers.len().saturating_add(quorum(&input.voters)) > input.voters.len();
     let is_reconciled = has_quorum_of_reports
         && snapshot == SnapshotRepairDecision::KeepLocal
         && hard_state != HardStateDecision::Wait
@@ -181,12 +182,12 @@ fn settle_entry(
         }
         (_, EntryRepairDecision::RemoveUncommitted) if index <= input.local_commit_index => EntryRepairDecision::Wait,
         (Some(LocalEntry::Present(local)), EntryRepairDecision::Wait)
-            if input
+            if (input
                 .peers
                 .iter()
                 .filter(|peer| !observations::is_compacted(peer, index) && peer.entries.get(&index) == Some(local))
-                .count()
-                + 1
+                .count())
+            .saturating_add(1)
                 >= quorum(&input.voters) =>
         {
             EntryRepairDecision::KeepLocal

@@ -18,7 +18,7 @@ impl StepMeter {
         if self.used >= self.limit {
             return Err(StepsExhausted);
         }
-        self.used += 1;
+        self.used = self.used.saturating_add(1);
         Ok(())
     }
 }

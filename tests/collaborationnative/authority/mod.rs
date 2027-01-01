@@ -90,7 +90,7 @@ impl Issuer {
 
 fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut output = String::with_capacity(bytes.len() * 2);
+    let mut output = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
         output.push(DIGITS[usize::from(byte >> 4)] as char);
         output.push(DIGITS[usize::from(byte & 15)] as char);

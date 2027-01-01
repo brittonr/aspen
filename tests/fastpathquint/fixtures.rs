@@ -28,7 +28,7 @@ pub(super) fn attempt(
     let operation = operation(command);
     let mut original_operation = operation.clone();
     if ack_mode == "identity" {
-        original_operation.engine_epoch += 1;
+        original_operation.engine_epoch = original_operation.engine_epoch.saturating_add(1);
     }
     // "short" leaves 3 of 5 acknowledgements, below the superquorum. "unacknowledged" omits the
     // admitted proposer r0, so the remaining replicas still form a 4-of-5 superquorum without it:

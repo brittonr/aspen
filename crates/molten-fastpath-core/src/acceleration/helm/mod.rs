@@ -153,7 +153,9 @@ fn fast_of(observation: &gauge::Observation) -> Option<(u64, gauge::FastOutcome,
 }
 
 fn mean(values: impl Iterator<Item = u64>) -> Option<u64> {
-    let (count, sum) = values.fold((0_u64, 0_u128), |(count, sum), value| (count + 1, sum + u128::from(value)));
+    let (count, sum) = values.fold((0_u64, 0_u128), |(count, sum), value| {
+        (count.saturating_add(1), sum.saturating_add(u128::from(value)))
+    });
     u64::try_from(sum.checked_div(u128::from(count))?).ok()
 }
 
@@ -215,11 +217,14 @@ fn conflicts(policy: &Policy, window: &Window) -> Option<RouteDecision> {
             .recent(span)
             .filter_map(fast_of)
             .fold((0_u64, 0_u64), |(attempts, conflicted), (_, outcome, _)| {
-                (attempts + 1, conflicted + u64::from(outcome == gauge::FastOutcome::Conflict))
+                (
+                    attempts.saturating_add(1),
+                    conflicted.saturating_add(u64::from(outcome == gauge::FastOutcome::Conflict)),
+                )
             });
     let is_observed = attempts >= u64::from(policy.windows.conflict.min_samples);
-    let limit = u128::from(policy.conflict.max_conflict_permille) * u128::from(attempts);
-    let is_over_rate = u128::from(conflicted) * u128::from(course::PERMILLE_SCALE) > limit;
+    let limit = u128::from(policy.conflict.max_conflict_permille).saturating_mul(u128::from(attempts));
+    let is_over_rate = u128::from(conflicted).saturating_mul(u128::from(course::PERMILLE_SCALE)) > limit;
     (is_observed && is_over_rate).then(|| original(RouteReason::ConflictRate))
 }
 
@@ -230,7 +235,7 @@ fn backoff(policy: &Policy, window: &Window) -> Option<RouteDecision> {
     let (count, latest) = window
         .recent_samples(rule.lookback_ticks)
         .filter(|sample| resource_of(&sample.observation).is_some_and(|(_, permille)| permille > threshold))
-        .fold((0_usize, None), |(count, _), sample| (count + 1, Some(sample.tick)));
+        .fold((0_usize, None), |(count, _), sample| (count.saturating_add(1), Some(sample.tick)));
     let duration = (1..count)
         .fold(rule.initial_ticks, |ticks, _| ticks.saturating_mul(u64::from(rule.multiplier)).min(rule.max_ticks));
     let until_tick = latest?.saturating_add(duration);
@@ -260,8 +265,8 @@ fn latency_or_probe(policy: &Policy, window: &Window) -> RouteDecision {
     let (Some(fast_mean), Some(base_mean)) = (fast_mean, base_mean) else {
         return original(RouteReason::MissingTelemetry(TelemetryKind::BaseLatency));
     };
-    let allowed = u128::from(base_mean) * u128::from(policy.latency.max_fast_to_base_latency_permille);
-    if u128::from(fast_mean) * u128::from(course::PERMILLE_SCALE) > allowed {
+    let allowed = u128::from(base_mean).saturating_mul(u128::from(policy.latency.max_fast_to_base_latency_permille));
+    if u128::from(fast_mean).saturating_mul(u128::from(course::PERMILLE_SCALE)) > allowed {
         return original(RouteReason::FastSlowerThanBase);
     }
     decision(RouteChoice::FastAttempt, RouteReason::WithinPolicy)
@@ -276,7 +281,7 @@ fn probe(policy: &Policy, window: &Window) -> RouteDecision {
             fast_of(&sample.observation).is_some_and(|(_, _, purpose)| purpose == gauge::AttemptPurpose::Probe)
         })
         .map(|sample| sample.tick);
-    let (count, latest) = probe_ticks.fold((0_usize, None), |(count, _), tick| (count + 1, Some(tick)));
+    let (count, latest) = probe_ticks.fold((0_usize, None), |(count, _), tick| (count.saturating_add(1), Some(tick)));
     let is_spaced = latest.is_none_or(|tick| window.now().saturating_sub(tick) >= bounds.probe_interval_ticks);
     if at_least(count, bounds.max_probes) || !is_spaced {
         return original(RouteReason::ProbeBound);

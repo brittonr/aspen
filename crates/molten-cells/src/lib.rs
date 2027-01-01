@@ -1,6 +1,8 @@
 //! Schema-tagged durable Preserves cell storage, Redb index transactions,
 //! receipts, compatibility loads, and migrations for Aspen.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 #[path = "payload.rs"]

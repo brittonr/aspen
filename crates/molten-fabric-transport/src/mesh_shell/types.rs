@@ -20,6 +20,7 @@ pub struct PeerPoolConfig {
 
 /// Target peer address for outbound multiplexed sends on [`IrohPeerMesh`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PeerTargetAddr {
     Explicit(iroh::EndpointAddr),
     ResolveById(iroh::EndpointId),

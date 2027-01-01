@@ -38,6 +38,7 @@ pub enum BaseProductionDenial {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum BaseProductionAdmission {
     Denied(BaseProductionDenial),
     Receipted(BaseProductionReceipt),

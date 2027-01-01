@@ -19,6 +19,7 @@ pub const SNAPSHOT_THRESHOLD_ENTRIES: u64 = 2_048;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum Mechanism {
     NoFault,
     /// Stops the member serving `endpoint` for at least `down_ms`. `snapshot_catch_up` selects the
@@ -238,7 +239,7 @@ fn admit_majority(stopped: &[alloc::string::String], endpoints: &Endpoints) -> R
         return Err(Issue::UnknownFaultEndpoint);
     }
     let distinct: alloc::collections::BTreeSet<&alloc::string::String> = stopped.iter().collect();
-    let is_majority = 2 * distinct.len() > endpoints.len();
+    let is_majority = usize::saturating_mul(2, distinct.len()) > endpoints.len();
     let has_survivor = distinct.len() < endpoints.len();
     if distinct.len() != stopped.len() || !is_majority || !has_survivor {
         return Err(Issue::InvalidMajoritySet);

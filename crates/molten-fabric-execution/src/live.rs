@@ -15,6 +15,7 @@ pub enum AdapterBuildError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 enum OperationStatus {
     DefinitePreStartFailure,
     Terminal(String),

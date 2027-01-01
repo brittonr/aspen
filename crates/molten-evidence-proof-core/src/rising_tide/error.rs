@@ -2,6 +2,7 @@
 
 /// Typed errors returned by Rising-Tide validation, signing, verification, and scheduling.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RisingTideError {
     InvalidSchema {
         expected: &'static str,

@@ -179,6 +179,7 @@ pub struct Receipt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Payload {
     Inline { length: u64 },
     ContentRef { manifest_ref: String, length: u64 },

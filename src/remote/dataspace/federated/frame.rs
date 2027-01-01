@@ -18,6 +18,7 @@ pub(super) const FEDERATED_VALUE_DECODE_LIMITS: molten_preserves_core::reader::D
 
 /// Typed errors returned by [`super::FederatedDataspaceShell`] and its gossip/hint drivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FederatedShellError {
     Core(molten_dataspace_core::federated::FederatedDataspaceError),
     FrameTooLarge { actual: usize, max: usize },

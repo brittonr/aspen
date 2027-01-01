@@ -62,7 +62,7 @@ pub fn validate_unique_names(values: &[String], label: &str) -> Result<()> {
         validate_name(value, label)?;
     }
     for (index, left) in values.iter().enumerate() {
-        if values.iter().skip(index + 1).any(|right| left == right) {
+        if values.iter().skip(index.saturating_add(1)).any(|right| left == right) {
             return Err(ProtocolError::artifact(format!("duplicate {label} entry {left}")));
         }
     }
@@ -72,7 +72,7 @@ pub fn validate_unique_names(values: &[String], label: &str) -> Result<()> {
 /// Pairwise distinct choice branch labels.
 pub fn validate_unique_branch_labels(branches: &[crate::manifest::ProtocolBranchInput]) -> Result<()> {
     for (index, left) in branches.iter().enumerate() {
-        if branches.iter().skip(index + 1).any(|right| left.label == right.label) {
+        if branches.iter().skip(index.saturating_add(1)).any(|right| left.label == right.label) {
             return Err(ProtocolError::artifact(format!("duplicate protocol branch label {}", left.label)));
         }
     }

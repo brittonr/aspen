@@ -46,6 +46,7 @@ impl RuntimeFacetState {
 
 /// A recorded nondeterministic effect.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RuntimeEffect {
     Clock,
     Random,
@@ -107,6 +108,7 @@ impl PendingTurn {
 
 /// One staged change to the dataspace.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TurnAction {
     Send(RuntimeMessage),
     Observe(RuntimeObserver),

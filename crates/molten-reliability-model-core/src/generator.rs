@@ -138,9 +138,10 @@ pub fn validate_plan(admitted: &crate::profile::Admitted, plan: &OperationPlan) 
 
 fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<PlannedOperation, PlanIssue> {
     let profile = admitted.profile();
-    let weight = core::num::NonZeroU64::new(u64::from(profile.read_weight) + u64::from(profile.write_weight))
-        .ok_or(PlanIssue::Bounds)?;
-    let final_start = profile.operations - profile.endpoints.len() as u32;
+    let weight =
+        core::num::NonZeroU64::new(u64::from(profile.read_weight).saturating_add(u64::from(profile.write_weight)))
+            .ok_or(PlanIssue::Bounds)?;
+    let final_start = profile.operations.saturating_sub(profile.endpoints.len() as u32);
     let final_index = choice.operation.checked_sub(final_start);
     let function = if final_index.is_some() || choice.function_draw % weight < u64::from(profile.read_weight) {
         Function::Read
@@ -166,7 +167,7 @@ fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<Pla
     };
     Ok(PlannedOperation {
         id: alloc::format!("{}:operation:{}", admitted.profile_ref(), choice.operation),
-        process: pick(&profile.clients, u64::from(wave) + u64::from(offset))?.clone(),
+        process: pick(&profile.clients, u64::from(wave).saturating_add(u64::from(offset)))?.clone(),
         function,
         value,
         endpoint: endpoint.clone(),

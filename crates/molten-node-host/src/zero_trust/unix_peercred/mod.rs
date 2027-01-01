@@ -21,6 +21,7 @@ pub use procdata::parse_cgroup_v2_and_unit;
 
 /// Typed fail-closed error returned by the host local `AF_UNIX` peer-credential listener/adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LocalUnixHostError {
     Policy(molten_core::fabric_transport::LocalPeerCredIssue),
     PeerCredLookupFailed(String),

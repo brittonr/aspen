@@ -8,6 +8,7 @@ use crate::prelude::*;
 
 /// Typed errors returned by [`super::MultiRaftRouter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MultiRaftError {
     DuplicateGroup(super::types::MultiRaftGroupId),
     DuplicateGroupBindingRef {

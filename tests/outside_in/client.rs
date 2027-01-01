@@ -16,7 +16,7 @@ pub(crate) fn ticket_address(ticket: &std::path::Path) -> StepResult<std::net::S
     let start = text
         .find(LOOPBACK_PREFIX)
         .ok_or_else(|| ScenarioStop::Unsupported("non-loopback-ticket".to_string()))?;
-    let end = text[start..].find('"').map_or(text.len(), |offset| start + offset);
+    let end = text[start..].find('"').map_or(text.len(), |offset| start.saturating_add(offset));
     text[start..end].parse().map_err(|_| ScenarioStop::Unsupported("ticket-address".to_string()))
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn finish_send(
 /// successfully for a denied send, so the receipt decides the outcome.
 fn send_decision(output: &str) -> Option<&str> {
     let receipt = &output[output.find(SEND_RECEIPT_RECORD)?..];
-    let decision = &receipt[receipt.find(DECISION_FIELD)? + DECISION_FIELD.len()..];
+    let decision = &receipt[(receipt.find(DECISION_FIELD)?).saturating_add(DECISION_FIELD.len())..];
     decision.split('"').next()
 }
 

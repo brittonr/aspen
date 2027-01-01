@@ -24,6 +24,7 @@ const WINDOW_SPAN_TICKS: u64 = 1_000;
 const MIN_SAMPLES: u32 = 8;
 
 /// The routing port of one benchmark child.
+#[octet::sealed_enum]
 pub(in super::super) enum ArmRoute {
     Fixed(super::super::profile::FastRoute),
     Adaptive(Box<crate::fabric_consistency::fastpath::shell::HelmRouter>),

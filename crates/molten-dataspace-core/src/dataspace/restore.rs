@@ -55,9 +55,9 @@ impl RuntimeSnapshot {
 
     fn validate_facet_ancestry(&self, key: &str, facet: &RuntimeFacet) -> Result<()> {
         let mut cursor = facet.parent.as_ref();
-        let mut depth = 1;
+        let mut depth = 1usize;
         while let Some(parent_id) = cursor {
-            depth += 1;
+            depth = depth.saturating_add(1);
             if depth > MAX_FACET_DEPTH || parent_id == key {
                 return Err(snapshot_error("runtime snapshot facet cycle or depth exceeded"));
             }

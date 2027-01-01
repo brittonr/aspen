@@ -2,6 +2,7 @@
 
 /// Exact typed denial reasons for [`super::admit_auto_containment_policy_authority`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ContainmentAuthorityWitnessError {
     InvalidPolicyRef,
     BpfLoaderMutationForbidden,

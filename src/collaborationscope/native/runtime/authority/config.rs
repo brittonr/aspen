@@ -174,19 +174,19 @@ fn key(did: &str, value: &preserves::IOValue) -> crate::failures::Result<basalt:
     .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))
 }
 fn hex<const N: usize>(value: &str) -> crate::failures::Result<[u8; N]> {
-    if value.len() != N * 2 {
+    if value.len() != N.saturating_mul(2) {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain));
     }
     let mut bytes = [0; N];
     for (out, pair) in bytes.iter_mut().zip(value.as_bytes().chunks_exact(2)) {
         let digit = |v: u8| match v {
-            b'0'..=b'9' => Some(v - b'0'),
-            b'a'..=b'f' => Some(v - b'a' + 10),
+            b'0'..=b'9' => Some(v.saturating_sub(b'0')),
+            b'a'..=b'f' => Some(v.saturating_sub(b'a').saturating_add(10)),
             _ => None,
         };
         *out = digit(pair[0])
             .zip(digit(pair[1]))
-            .map(|(a, b)| a * 16 + b)
+            .map(|(a, b)| a.saturating_mul(16).saturating_add(b))
             .ok_or_else(|| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?;
     }
     Ok(bytes)

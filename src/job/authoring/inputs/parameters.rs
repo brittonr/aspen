@@ -30,8 +30,12 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
                             "captured string bytes",
                         )?;
                     }
-                    serde_json::Value::Array(values) => pending.push(ParameterFrame::Array(values.iter(), depth + 1)),
-                    serde_json::Value::Object(values) => pending.push(ParameterFrame::Record(values.iter(), depth + 1)),
+                    serde_json::Value::Array(values) => {
+                        pending.push(ParameterFrame::Array(values.iter(), depth.saturating_add(1)))
+                    }
+                    serde_json::Value::Object(values) => {
+                        pending.push(ParameterFrame::Record(values.iter(), depth.saturating_add(1)))
+                    }
                     _ => {
                         *used = checked_count_sum(*used, 24, MAX_JOB_AUTHORING_BYTES, "captured scalar bytes")?;
                     }

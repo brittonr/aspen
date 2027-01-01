@@ -54,6 +54,7 @@ pub struct ShadowUpgradeSloObservation {
 
 /// Exact typed fail-closed errors / auto-rollback triggers for shadow upgrade SLO evaluation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ShadowSloError {
     InvalidPolicy {
         field: &'static str,

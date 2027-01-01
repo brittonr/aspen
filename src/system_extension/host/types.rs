@@ -61,6 +61,7 @@ impl<T: SystemExtensionExecutor + ?Sized> SystemExtensionExecutor for Box<T> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Evidence {
     Lifecycle(super::LifecycleReceipt),
     Callback(super::CallbackReceipt),

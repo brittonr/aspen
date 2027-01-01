@@ -25,7 +25,7 @@ pub(super) fn act(
         if !member.running {
             (member.running, member.pid, member.observes) = (true, next_pid, false);
             member.rebuild_until = start_over_namespace(member, rebuild_until);
-            state.next_pid += 1;
+            state.next_pid = state.next_pid.saturating_add(1);
         }
         return super::output(0, "", "");
     }
@@ -169,12 +169,12 @@ fn status(holds: bool) -> super::super::super::ports::Output {
 }
 
 fn listing(drops: &[String]) -> String {
-    let packets = DROPPED_PER_ADDRESS * drops.len() as u64;
+    let packets = u64::saturating_mul(DROPPED_PER_ADDRESS, drops.len() as u64);
     format!(
         "table inet molten-fault {{\n\tchain in {{\n\t\tip saddr {{ {} }} counter packets {packets} bytes {} \
          drop\n\t}}\n}}\n",
         drops.join(", "),
-        packets * 60
+        packets.saturating_mul(60)
     )
 }
 

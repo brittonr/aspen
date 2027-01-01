@@ -52,6 +52,7 @@ pub enum TransferFault {
     UnavailableAt { call: u64 },
 }
 
+#[octet::sealed_enum]
 enum Mechanism {
     Deterministic(DeterministicAdapter),
     IrohLive {

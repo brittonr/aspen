@@ -40,6 +40,7 @@ pub enum InvariantViolation {
 
 /// Top-level errors returned by the chaos harness.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ChaosHarnessError {
     InvalidReproToken(String),
     InvalidLeaseTicks,

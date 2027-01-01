@@ -2,6 +2,7 @@
 
 /// Typed WIT effect request envelope encoded as canonical Preserves.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum EffectRequest {
     KvRead { key: String },
     KvWrite { key: String, value: Vec<u8> },

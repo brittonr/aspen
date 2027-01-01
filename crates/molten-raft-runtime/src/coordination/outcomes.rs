@@ -131,6 +131,7 @@ pub struct CoordinationReadReceipt {
 /// Typed errors returned by [`super::ReplicatedCoordinationBackend`] and
 /// [`super::LocalOnlyCoordinationBackend`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CoordinationBackendError {
     LeaseReadDenied { reason: String },
     LinearizableDeniedInLocalOnlyMode { reason: String },

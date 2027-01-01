@@ -59,6 +59,7 @@ struct DeliveryBoundary {
     sequence: u64,
 }
 
+#[octet::sealed_enum]
 enum ConcreteEffects {
     Live(ThreadSchedulerWakeAdapter),
     Simulation(SimulationSchedulerWakeAdapter),
@@ -70,6 +71,7 @@ struct Effects {
     preparations: u64,
     deliveries: u64,
 }
+#[octet::sealed_enum]
 enum Prepared {
     Live((std::thread::Thread, SchedulerWakeToken)),
     Simulation(SchedulerWakeToken),

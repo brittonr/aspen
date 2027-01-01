@@ -1,6 +1,7 @@
 use molten_core::coordination_delivery::*;
 
 #[derive(Clone, Debug)]
+#[octet::sealed_enum]
 pub enum Action {
     Request(DeliveryRequest),
     FaultedRequest {

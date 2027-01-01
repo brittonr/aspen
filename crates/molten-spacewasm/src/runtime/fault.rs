@@ -62,6 +62,7 @@ pub struct WasmTurnOutcome {
 /// Fail-closed errors returned by [`super::WasmtimeEffectHost`] and
 /// [`super::PortableActorSnapshotV1`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WasmtimeHostError {
     InvalidLimits(String),
     CompilationFailed(String),

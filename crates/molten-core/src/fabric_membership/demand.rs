@@ -90,6 +90,7 @@ pub struct PlacementPlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum UnsatisfiedConstraintKind {
     ConflictingViews,
     InsufficientEligibleNodes,

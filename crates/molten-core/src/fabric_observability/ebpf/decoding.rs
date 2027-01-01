@@ -1,3 +1,4 @@
+const MAX_EBPF_WINDOW_TICKS: u64 = 1_000_000_000_000;
 use super::super::*;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -103,8 +104,8 @@ fn validate_export(export: &EbpfProfileExport, profile: &ObservationProfile) -> 
         || export.max_queue_bytes < export.max_bytes as u64
         || export.max_queue_bytes > profile.bounds.max_queued_bytes
         || export.max_queue_bytes > 4 * 1024 * 1024
-        || export.window_ticks > 1_000_000_000_000
-        || export.freshness_ticks > 1_000_000_000_000
+        || export.window_ticks > MAX_EBPF_WINDOW_TICKS
+        || export.freshness_ticks > MAX_EBPF_WINDOW_TICKS
     {
         return Err(EbpfIssue::Bounds);
     }

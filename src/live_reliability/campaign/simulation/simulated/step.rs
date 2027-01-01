@@ -6,9 +6,9 @@ impl super::State {
         for member in self.members.values_mut() {
             if member.rebooting_until.is_some_and(|until| until <= now_ns) {
                 (member.rebooting_until, member.drops) = (None, None);
-                (member.running, member.boot, member.pid) = (true, member.boot + 1, self.next_pid);
+                (member.running, member.boot, member.pid) = (true, member.boot.saturating_add(1), self.next_pid);
                 (member.observes, member.rebuild_until) = (false, None);
-                self.next_pid += 1;
+                self.next_pid = self.next_pid.saturating_add(1);
             }
         }
         self.elect(now_ns);
@@ -50,7 +50,7 @@ impl super::State {
         let candidate = self.quorum.iter().find(is_voter).cloned();
         (self.leader, self.election_at) = (candidate, None);
         if self.leader.is_some() {
-            self.term += 1;
+            self.term = self.term.saturating_add(1);
         }
     }
 
@@ -62,7 +62,7 @@ impl super::State {
     /// Members that reach a majority of voters (themselves included) through running, undropped
     /// links. A member still rebuilding lost Raft state is no voter, though it answers and listens.
     fn quorate(&self) -> Vec<String> {
-        let majority = self.members.len() / 2 + 1;
+        let majority = (self.members.len() / 2).saturating_add(1);
         let reaches = |a: &super::Member, b: &super::Member| {
             let drops = |member: &super::Member, peer: &super::Member| {
                 member.drops.as_ref().is_some_and(|drops| drops.contains(&peer.peer_address))

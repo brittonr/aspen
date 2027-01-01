@@ -20,6 +20,7 @@ const _: () = assert!(MAX_RELAY_URL_BYTES >= 32);
 
 /// Explicit relay traversal policy for Aspen mesh Iroh endpoints.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum MeshRelayPolicy {
     /// Disable relay servers completely (direct-QUIC LAN/loopback fast-path only).
     #[default]

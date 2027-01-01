@@ -12,6 +12,7 @@ use serde::Serializer;
 #[derive(PartialEq)]
 #[derive(serde::Serialize)]
 #[derive(serde::Deserialize)]
+#[octet::sealed_enum]
 pub enum VcsModelError {
     InvalidDigest {
         value: alloc::string::String,

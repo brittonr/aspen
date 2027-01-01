@@ -185,7 +185,7 @@ fn entry_blockers(label: &str, entries: &[String]) -> Vec<String> {
 }
 
 fn world_drift_blockers(manifest: &DeclaredManifest, world: &DeclaredWorld) -> Vec<String> {
-    let mut blockers = Vec::with_capacity(manifest.imports.len() + manifest.exports.len());
+    let mut blockers = Vec::with_capacity(manifest.imports.len().saturating_add(manifest.exports.len()));
     if manifest.schema_id != MANIFEST_SCHEMA {
         blockers.push("component import manifest schema is not the admitted manifest schema".to_string());
     }

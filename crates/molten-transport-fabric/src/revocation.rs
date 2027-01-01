@@ -16,6 +16,7 @@ const PRIORITY_REVOCATION_RECEIPT_DOMAIN: &str = "molten.observe.priority-revoca
 
 /// Typed fail-closed errors for priority revocation wire encoding/decoding.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum PriorityRevocationCodecError {
     MalformedPreserves,
     InvalidSchema,

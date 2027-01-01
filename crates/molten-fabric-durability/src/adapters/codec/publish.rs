@@ -22,6 +22,7 @@ pub type PublicationIoFactory =
 
 /// How the adapter publishes snapshot payloads.
 #[derive(Clone)]
+#[octet::sealed_enum]
 pub enum PublicationSource {
     /// The Linux adapter over the snapshot directory.
     Linux,

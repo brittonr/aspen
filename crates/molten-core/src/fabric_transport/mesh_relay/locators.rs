@@ -30,6 +30,7 @@ pub struct SignedAddressHint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum HintSignatureStatus {
     Verified {
         signer_endpoint_id: crate::fabric_transport::MeshEndpointId,

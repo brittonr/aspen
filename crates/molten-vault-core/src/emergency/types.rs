@@ -163,6 +163,7 @@ pub struct ConsoleRecoveryChallenge {
 
 /// Proof presented at the local console for Break-Glass Local Recovery.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum BreakGlassRecoveryProof {
     /// Offline `2-of-4` GF(256) Shamir KEK reconstruction (e.g. metal/paper shard + FIDO2/YubiKey).
     OfflineTwoOfFourShares {

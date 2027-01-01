@@ -20,6 +20,7 @@ pub struct VisibilityInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Filter {
     Ref(String),
     ArtifactKind(String),

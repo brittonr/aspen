@@ -157,7 +157,9 @@ fn read_capability(root: &cap_std::fs::Dir, path: &str, maximum: u64) -> molten:
 
 fn read_file(file: impl Read, maximum: u64) -> molten::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    file.take(maximum + 1).read_to_end(&mut bytes).map_err(molten::failures::Failure::from)?;
+    file.take(maximum.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > maximum {
         return Err(super::invalid("authoring input exceeds its byte bound"));
     }
@@ -188,9 +190,9 @@ fn publish_elf(
         if total > 536_870_912 {
             return Err(super::invalid("actual callback ELF exceeds its authoring bound"));
         }
-        let copied = (header.len() - header_len).min(count);
-        header[header_len..header_len + copied].copy_from_slice(&buffer[..copied]);
-        header_len += copied;
+        let copied = header.len().saturating_sub(header_len).min(count);
+        header[header_len..header_len.saturating_add(copied)].copy_from_slice(&buffer[..copied]);
+        header_len = header_len.saturating_add(copied);
         hasher.update(&buffer[..count]);
         target.write_all(&buffer[..count]).map_err(molten::failures::Failure::from)?;
     }

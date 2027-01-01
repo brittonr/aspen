@@ -22,6 +22,7 @@ const MAX_PATTERN_BINDING_BYTES: usize = 128;
 pub type PatternBindings = Vec<(String, String)>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum RuntimePattern {
     Exact(RuntimeValue),
     Wildcard {

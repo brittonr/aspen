@@ -4,6 +4,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CancelTarget {
     Session(ScopedTransportId),
     Stream {
@@ -13,6 +14,7 @@ pub enum CancelTarget {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum TransportCommand {
     Register {
         operation_id: String,

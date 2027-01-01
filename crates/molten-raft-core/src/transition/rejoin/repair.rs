@@ -78,7 +78,7 @@ pub(super) fn reconcile(transition: &mut MessagePlan<'_>) -> crate::denial::Resu
         return Err(crate::denial::ReplicaError::Denied("repair admission requires an active round"));
     };
     let reporters = round.peers.values().filter(|peer| peer.is_complete).count();
-    if reporters + transition.next.membership.quorum_count() <= transition.next.membership.voters.len() {
+    if reporters.saturating_add(transition.next.membership.quorum_count()) <= transition.next.membership.voters.len() {
         return apply_available(transition, &outcome);
     }
     if round.fence_term.is_none() {

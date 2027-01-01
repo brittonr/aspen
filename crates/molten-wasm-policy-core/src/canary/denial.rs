@@ -2,6 +2,7 @@
 
 /// Exact typed fail-closed errors for shadow Wasm upgrade policy admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum ShadowWasmPolicyError {
     UnsupportedSchema {
         schema: alloc::string::String,

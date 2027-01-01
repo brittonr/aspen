@@ -274,7 +274,7 @@ pub(in super::super) fn validate_turn_journal_previous_ref(
         }
         return Ok(());
     }
-    if link.previous_link_ref.as_deref() != link_refs.get(position - 1).map(String::as_str) {
+    if link.previous_link_ref.as_deref() != link_refs.get(position.saturating_sub(1)).map(String::as_str) {
         return Err(MoltenError::invalid_harness("turn journal link does not bind previous actor-local turn"));
     }
     Ok(())

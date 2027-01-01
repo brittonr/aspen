@@ -22,7 +22,7 @@ pub fn admit_audience(
         return Err(Denial::Bound);
     }
     let policies = required_policies(state, request)?;
-    if decisions.len() != request.audience.len() * policies.len() {
+    if decisions.len() != request.audience.len().saturating_mul(policies.len()) {
         return Err(Denial::Authority);
     }
     for subject in &request.audience {

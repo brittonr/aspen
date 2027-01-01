@@ -137,7 +137,7 @@ pub fn inspect_state_root_readonly(
     let (vault_status, raft_term_from_vault, raft_commit_index) = inspect_vault_readonly(state_root);
     let healthy_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter && member.healthy).count();
     let total_voters = members.iter().filter(|member| member.role == TopMemberRole::Voter).count();
-    let is_quorum_healthy = total_voters > 0 && healthy_voters * 2 > total_voters;
+    let is_quorum_healthy = total_voters > 0 && healthy_voters.saturating_mul(2) > total_voters;
     let raft_leader = members
         .iter()
         .find(|member| member.role == TopMemberRole::Voter && member.healthy)
@@ -252,7 +252,7 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
     if out.len() > MAX_TOP_RENDER_BYTES {
         let mut end = MAX_TOP_RENDER_BYTES;
         while end > 0 && !out.is_char_boundary(end) {
-            end -= 1;
+            end = end.saturating_sub(1);
         }
         out.truncate(end);
     }

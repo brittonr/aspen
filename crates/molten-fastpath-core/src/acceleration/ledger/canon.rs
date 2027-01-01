@@ -4,6 +4,7 @@
 
 /// One canonical evidence value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum Material {
     Record {
         label: &'static str,

@@ -109,9 +109,10 @@ pub fn record_pattern_validate(label: &str, entries: &[RecordPatternEntry]) -> R
 pub(crate) fn record_pattern_depth(pattern: &RuntimePattern) -> usize {
     match pattern {
         RuntimePattern::Exact(_) | RuntimePattern::Wildcard { .. } => 0,
-        RuntimePattern::Record { entries, .. } => {
-            1 + entries.iter().map(|entry| record_pattern_depth(&entry.pattern)).max().unwrap_or(0)
-        }
+        RuntimePattern::Record { entries, .. } => usize::saturating_add(
+            1,
+            entries.iter().map(|entry| record_pattern_depth(&entry.pattern)).max().unwrap_or(0),
+        ),
     }
 }
 

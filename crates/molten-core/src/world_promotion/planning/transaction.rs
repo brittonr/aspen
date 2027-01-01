@@ -177,8 +177,8 @@ fn transactional_release_operations(
 
 fn hex_nibble(byte: u8) -> Result<u8, Vec<WorldPromotionIssue>> {
     match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Ok(byte.saturating_sub(b'a').saturating_add(10)),
         _ => Err(vec![WorldPromotionIssue::TransactionalMapping("identity-hex".to_string())]),
     }
 }

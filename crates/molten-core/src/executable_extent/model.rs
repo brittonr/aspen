@@ -141,6 +141,7 @@ pub struct ActivationFacts {
 
 /// Explicit weaker or stronger code profile.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum CodeProfile {
     /// Existing ordinary-artifact path. This never satisfies extent-required policy.
     OrdinaryArtifact(BuiltArtifactIdentity),

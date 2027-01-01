@@ -15,6 +15,7 @@ pub struct CoordinationClock {
     pub(super) source: ClockSource,
 }
 
+#[octet::sealed_enum]
 pub(super) enum ClockSource {
     Live(LiveClock),
     Deterministic(Box<dyn crate::fabric_time::TimerClockAdapter + Send>),

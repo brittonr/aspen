@@ -88,7 +88,13 @@ impl SignedAntiEntropyDigest {
 
 /// Pure `#![no_std]` domain-keyed MAC tag helper for deterministic simulation signing/verification.
 pub fn compute_digest_mac(shared_secret: &[u8], signer_key_id: &str, payload: &[u8]) -> Vec<u8> {
-    let mut material = Vec::with_capacity(shared_secret.len() + signer_key_id.len() + payload.len() + 16);
+    let mut material = Vec::with_capacity(
+        shared_secret
+            .len()
+            .saturating_add(signer_key_id.len())
+            .saturating_add(payload.len())
+            .saturating_add(16),
+    );
     material.extend_from_slice(&(shared_secret.len() as u64).to_le_bytes());
     material.extend_from_slice(shared_secret);
     material.extend_from_slice(&(signer_key_id.len() as u64).to_le_bytes());

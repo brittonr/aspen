@@ -39,6 +39,7 @@ pub struct PackedRecord {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[octet::sealed_enum]
 pub enum PackedValue {
     Boolean(bool),
     Double(PackedDouble),

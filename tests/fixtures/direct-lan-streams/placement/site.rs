@@ -68,6 +68,7 @@ impl Placement<'_> {
 
 /// The client-side host of one case: the listener's own workspace, or a private remote case
 /// directory.
+#[octet::sealed_enum]
 enum ClientSite<'a> {
     Local,
     Remote(&'a twohost::remote::Remote, std::path::PathBuf),

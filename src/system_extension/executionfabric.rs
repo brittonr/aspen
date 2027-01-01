@@ -7,6 +7,7 @@ pub enum ExecutionFabricSelectionError {
     AdapterProfileMismatch,
 }
 
+#[octet::sealed_enum]
 pub enum ExecutionFabric<P: ExecutionOutputPublisher> {
     Live(crate::fabric_execution::Adapter<P>),
     Simulation(crate::fabric_execution::SimulatedAdapter<P>),

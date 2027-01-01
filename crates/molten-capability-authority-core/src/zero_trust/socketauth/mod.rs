@@ -48,6 +48,7 @@ pub struct LocalPeerAuthorityRequest {
 
 /// Exact typed denial reasons for local `AF_UNIX` peer authority verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LocalPeerAuthorityError {
     TransportPolicyDenied(molten_core::fabric_transport::local_unix_peercred::LocalPeerCredIssue),
     InvalidHolderPolicyBounds,

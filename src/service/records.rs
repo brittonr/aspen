@@ -4,15 +4,12 @@
 
 #![cfg(test)]
 
-use crate::registry::ServiceManifestInput;
-use crate::registry::service_manifest_value;
-
 fn test_ref(label: &str) -> String {
     crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
-fn manifest_input() -> ServiceManifestInput {
-    ServiceManifestInput {
+fn manifest_input() -> crate::registry::ServiceManifestInput {
+    crate::registry::ServiceManifestInput {
         service_id: "svc:web".to_string(),
         owner_authority_ref: test_ref("authority"),
         target_ref: test_ref("target"),
@@ -30,7 +27,7 @@ fn ledger_and_catalog_classify_service_records() {
     let dir = temp_dir("service-catalog");
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
-    let manifest = service_manifest_value(&manifest_input()).expect("manifest");
+    let manifest = crate::registry::service_manifest_value(&manifest_input()).expect("manifest");
     let imported = crate::journal::import_artifact(&ledger_root, &manifest).expect("ledger import");
     assert_eq!(imported.artifact_kind, "service-manifest");
     let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &crate::inventory::ListInput {

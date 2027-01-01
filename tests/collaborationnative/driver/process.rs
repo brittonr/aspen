@@ -163,8 +163,8 @@ fn read_frame(reader: &mut impl std::io::BufRead) -> std::io::Result<Option<Vec<
             };
         }
         let newline = bytes.iter().position(|byte| *byte == b'\n');
-        let count = newline.map_or(bytes.len(), |at| at + 1);
-        if frame.len() + count > MAX_FRAME_BYTES + 1 {
+        let count = newline.map_or(bytes.len(), |at| at.saturating_add(1));
+        if frame.len().saturating_add(count) > MAX_FRAME_BYTES + 1 {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "stdout frame exceeds 16 MiB"));
         }
         frame.extend_from_slice(&bytes[..count]);
@@ -233,7 +233,8 @@ pub(super) fn sign(
 /// The exact existing per-node, tick and role nonce used by actual host credentials.
 pub(super) fn nonce(index: u64, tick: u64, role: u64) -> crate::producer::Result<[u8; 32]> {
     let mut nonce = [0u8; 32];
-    nonce[..8].copy_from_slice(&(NONCE_START + tick * 4 + role).to_le_bytes());
+    nonce[..8]
+        .copy_from_slice(&u64::saturating_add(NONCE_START, tick.saturating_mul(4)).saturating_add(role).to_le_bytes());
     nonce[31] = u8::try_from(index).map_err(|_| "cohort position exceeds one byte")?;
     Ok(nonce)
 }

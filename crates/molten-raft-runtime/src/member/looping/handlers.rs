@@ -112,35 +112,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         }
 
         if !self.seeded {
-            if let Some(seed) = &frame.genesis_seed {
-                let frame_term = match &frame.envelope.message {
-                    molten_raft_core::model::Message::AppendEntries { term, .. }
-                    | molten_raft_core::model::Message::InstallSnapshot { term, .. } => *term,
-                    _ => 0,
-                };
-                if frame_term >= self.replica.current_term {
-                    match self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
-                        Ok(()) => {
-                            let hard = super::envelope::hard_state_snapshot(
-                                self,
-                                self.replica.current_term,
-                                self.replica.voted_for.clone(),
-                                matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
-                            );
-                            if let Err(err) = self.store.save_genesis_seed(seed, &hard) {
-                                self.halt_on_storage_error(&err);
-                                return;
-                            }
-                            self.seeded = true;
-                            self.snapshots_installed = self.snapshots_installed.saturating_add(1);
-                            self.has_genesis_seed = true;
-                        }
-                        Err(err) => {
-                            self.last_error = Some(format!("genesis seed install failed: {err}"));
-                            return;
-                        }
-                    }
-                }
+            if !self.try_install_genesis_seed(&frame) {
+                return;
             }
             if !self.seeded {
                 match &frame.envelope.message {
@@ -182,5 +155,37 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::RuntimeDriver<S, T> 
         {
             self.transfers_accepted = self.transfers_accepted.saturating_add(1);
         }
+    }
+
+    fn try_install_genesis_seed(&mut self, frame: &crate::protocol::RuntimeFrame) -> bool {
+        let Some(seed) = &frame.genesis_seed else {
+            return true;
+        };
+        let frame_term = match &frame.envelope.message {
+            molten_raft_core::model::Message::AppendEntries { term, .. }
+            | molten_raft_core::model::Message::InstallSnapshot { term, .. } => *term,
+            _ => 0,
+        };
+        if frame_term < self.replica.current_term {
+            return true;
+        }
+        if let Err(err) = self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
+            self.last_error = Some(format!("genesis seed install failed: {err}"));
+            return false;
+        }
+        let hard = super::envelope::hard_state_snapshot(
+            self,
+            self.replica.current_term,
+            self.replica.voted_for.clone(),
+            matches!(self.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
+        );
+        if let Err(err) = self.store.save_genesis_seed(seed, &hard) {
+            self.halt_on_storage_error(&err);
+            return false;
+        }
+        self.seeded = true;
+        self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+        self.has_genesis_seed = true;
+        true
     }
 }

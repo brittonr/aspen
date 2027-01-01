@@ -5,6 +5,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CountError {
     /// `{label} count {count} exceeds bound {maximum}`: the grant and backpressure bounds.
     ExceedsBound {

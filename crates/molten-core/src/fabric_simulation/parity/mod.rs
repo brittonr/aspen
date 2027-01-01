@@ -122,6 +122,7 @@ pub struct UnpermittedOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum LiveDifferentialDecision {
     Agreement {
         steps: usize,

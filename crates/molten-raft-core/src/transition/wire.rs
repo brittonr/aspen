@@ -254,7 +254,7 @@ fn validate_recovery_page(page: &RecoveryPage<'_>) -> crate::denial::Result<()> 
     let remaining = if start > page.last_log_index {
         0
     } else {
-        page.last_log_index - start + 1
+        page.last_log_index.saturating_sub(start).saturating_add(1)
     };
     let expected_len = usize::try_from(remaining)
         .map_err(|_| crate::denial::ReplicaError::Overflow("Raft recovery page span exceeds usize"))?

@@ -95,7 +95,7 @@ pub(super) fn bounded_transport_diagnostic(error: &crate::failures::Failure) -> 
     let mut diagnostic = error.to_string();
     let mut end = diagnostic.len().min(MAX_BYTES);
     while !diagnostic.is_char_boundary(end) {
-        end -= 1;
+        end = end.saturating_sub(1);
     }
     diagnostic.truncate(end);
     diagnostic

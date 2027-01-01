@@ -115,7 +115,8 @@ fn validate_checkpoint(
     if !checkpoint.signature_verified || checkpoint.checkpoint_id.is_empty() {
         return Err(super::domain::WitnessIssue::InvalidCheckpoint);
     }
-    if checkpoint.observed_at > input.now || input.now - checkpoint.observed_at > input.policy.maximum_age {
+    if checkpoint.observed_at > input.now || input.now.saturating_sub(checkpoint.observed_at) > input.policy.maximum_age
+    {
         return Err(super::domain::WitnessIssue::StaleCheckpoint);
     }
     if !value.consistency.verified || value.consistency.checkpoint_id != checkpoint.checkpoint_id {

@@ -141,7 +141,7 @@ impl<'a> PlacementSearch<'a> {
         if let Some(capacity) = self.residual.get_mut(&candidate.node_id) {
             *capacity = next_capacity;
         }
-        self.selected_degraded += u32::from(candidate.degraded);
+        self.selected_degraded = self.selected_degraded.saturating_add(u32::from(candidate.degraded));
         self.selected.push(candidate.clone());
         AppliedSelection {
             candidate_index,
@@ -154,7 +154,7 @@ impl<'a> PlacementSearch<'a> {
         let candidates = self.candidates;
         let candidate = &candidates[applied.candidate_index];
         self.selected.pop();
-        self.selected_degraded -= u32::from(candidate.degraded);
+        self.selected_degraded = self.selected_degraded.saturating_sub(u32::from(candidate.degraded));
         if let Some(capacity) = self.residual.get_mut(&candidate.node_id) {
             *capacity = applied.prior_capacity;
         }

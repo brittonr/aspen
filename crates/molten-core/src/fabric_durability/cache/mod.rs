@@ -156,7 +156,7 @@ pub fn plan_insertion(input: &InsertionInput<'_>) -> Result<InsertionPlan, Issue
     validate_unique_order(input.eviction_order)?;
 
     let retained_before_insert = retained_count(input.policy, input.active_count);
-    let eviction_count = input.active_count - retained_before_insert;
+    let eviction_count = input.active_count.saturating_sub(retained_before_insert);
     let eviction_count = usize::try_from(eviction_count).map_err(|_| Issue::CountRepresentation)?;
     let mut evict_keys = Vec::with_capacity(eviction_count);
     for key in input.eviction_order {
@@ -171,7 +171,7 @@ pub fn plan_insertion(input: &InsertionInput<'_>) -> Result<InsertionPlan, Issue
 
     Ok(InsertionPlan {
         evict_keys,
-        active_after_insert: retained_before_insert + 1,
+        active_after_insert: retained_before_insert.saturating_add(1),
     })
 }
 
@@ -179,7 +179,7 @@ fn retained_count(policy: Policy, active_count: u32) -> u32 {
     if active_count >= policy.high_watermark {
         policy.low_watermark
     } else if active_count >= policy.capacity {
-        policy.capacity - 1
+        policy.capacity.saturating_sub(1)
     } else {
         active_count
     }

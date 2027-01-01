@@ -124,6 +124,7 @@ pub enum EnablementPosture {
 /// What happens when admission finds the acceleration unavailable. `OriginalPath` must name the
 /// descriptor's own base implementation; naming any other engine is a substitution.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum FallbackPolicy {
     OriginalPath {
         base_implementation_profile: alloc::string::String,

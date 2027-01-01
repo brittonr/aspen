@@ -9,6 +9,7 @@ pub struct ConflictContract {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum CommandShape {
     Get {
         key: alloc::string::String,
@@ -49,6 +50,7 @@ pub enum ConflictDecision {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ConflictContractIssue {
     EmptyField(&'static str),
     UnsupportedVersion,

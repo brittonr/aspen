@@ -63,6 +63,7 @@ pub enum RefContext {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AuthorityError {
     /// A fixed denial; the text is the shell message.
     Denied(&'static str),

@@ -168,8 +168,8 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
         }
         if !current.active
             || current.usage.accounting_faults != 0
-            || layout.size() > current.usage.limit - current.usage.allocated
-            || (is_ir(layout) && layout.size() > current.usage.ir_limit - current.usage.ir_allocated)
+            || layout.size() > current.usage.limit.saturating_sub(current.usage.allocated)
+            || (is_ir(layout) && layout.size() > current.usage.ir_limit.saturating_sub(current.usage.ir_allocated))
         {
             current.usage.denied = current.usage.denied.saturating_add(1);
             state.set(current);
@@ -177,9 +177,9 @@ fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::space
         }
         let pointer = std::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) })
             .ok_or(::spacewasm::AllocError::AllocationFailed)?;
-        current.usage.allocated += layout.size();
+        current.usage.allocated = current.usage.allocated.saturating_add(layout.size());
         if is_ir(layout) {
-            current.usage.ir_allocated += layout.size();
+            current.usage.ir_allocated = current.usage.ir_allocated.saturating_add(layout.size());
         }
         current.usage.ir_peak = current.usage.ir_peak.max(current.usage.ir_allocated);
         current.usage.peak = current.usage.peak.max(current.usage.allocated);

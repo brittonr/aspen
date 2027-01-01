@@ -2,6 +2,7 @@ use std::fmt;
 
 /// Fail-closed validation and planning errors for policy-rebase early cutoff.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[octet::sealed_enum]
 pub enum PolicyRebaseError {
     InvalidDigest {
         field: &'static str,

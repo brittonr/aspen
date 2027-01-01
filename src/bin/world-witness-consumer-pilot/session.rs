@@ -26,7 +26,7 @@ pub fn advance(root: &std::path::Path, generation: u64) -> super::Result<()> {
     let molten_core::world_head::WorldHeadDecision::Admitted(plan) = decision else {
         return Err(format!("actual authenticated and authorized pilot planning denied: {decision:?}").into());
     };
-    let input = currentness(root, &canonical, generation - 1)?;
+    let input = currentness(root, &canonical, generation.saturating_sub(1))?;
     let mut input = molten::world_witness::Transition {
         claim: &canonical,
         plan: &plan,

@@ -35,6 +35,7 @@ impl ActorAdmissionFacts {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum WakeReason {
     Message {
         delivery_item_ref: String,
@@ -73,6 +74,7 @@ impl WakeReason {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[octet::sealed_enum]
 pub enum ActorOperation {
     Wake {
         reason: WakeReason,

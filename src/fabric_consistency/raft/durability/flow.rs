@@ -104,7 +104,7 @@ fn compact_after_snapshot(port: &mut RedbReplicaPort, ctx: &CompactionContext<'_
             ]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )?;
-        if ctx.last_step == Some(CompactionStep::BaseEntriesWritten(offset + 1)) {
+        if ctx.last_step == Some(CompactionStep::BaseEntriesWritten(offset.saturating_add(1))) {
             return Ok(base_ref);
         }
     }

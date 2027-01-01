@@ -204,7 +204,7 @@ fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: &
 }
 
 fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::drift_core::EvidenceField>> {
-    let mut output = Vec::with_capacity(refs.len() + fields.len());
+    let mut output = Vec::with_capacity(refs.len().saturating_add(fields.len()));
     for pair in refs {
         let (path, value) = split_pair(&pair, "left/right ref")?;
         output.push(molten::drift_core::EvidenceField {

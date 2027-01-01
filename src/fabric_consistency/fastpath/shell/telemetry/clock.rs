@@ -45,5 +45,5 @@ pub fn ticks(duration: std::time::Duration) -> u64 {
         return MAX_TICKS;
     }
     // Below the horizon, `secs * 10^6 + micros` stays under `MAX_TICKS`, far inside `u64`.
-    secs * MICROS_PER_SECOND + u64::from(duration.subsec_micros())
+    secs.saturating_mul(MICROS_PER_SECOND).saturating_add(u64::from(duration.subsec_micros()))
 }

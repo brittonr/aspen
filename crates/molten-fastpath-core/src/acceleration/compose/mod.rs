@@ -34,6 +34,7 @@ pub enum Capability {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum CompatibilityIssue {
     /// The acceleration's own production verdict denies.
     AccelerationProduction(super::verdict::ProductionIssue),
@@ -165,6 +166,7 @@ pub struct AdmittedComposite {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum AccelerationDecision {
     /// No acceleration selected: the base engine runs unwrapped.
     BaseOnly,

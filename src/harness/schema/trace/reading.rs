@@ -139,7 +139,7 @@ fn optional_policy_gate(
 ) -> crate::failures::Result<Option<super::super::model::observed::PolicyGateEvidence>> {
     if *cursor < arity && super::super::model::fields::value_has_record_label(&report[*cursor], "policy-gate-v1") {
         let parsed = super::super::gates::rules::parse_policy_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
-        *cursor += 1;
+        *cursor = (*cursor).saturating_add(1);
         return Ok(Some(parsed));
     }
     Ok(None)
@@ -152,7 +152,7 @@ fn optional_capability_gate(
 ) -> crate::failures::Result<Option<super::super::model::observed::CapabilityGateEvidence>> {
     if *cursor < arity && super::super::model::fields::value_has_record_label(&report[*cursor], "capability-gate-v1") {
         let parsed = super::super::grants::parse_capability_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
-        *cursor += 1;
+        *cursor = (*cursor).saturating_add(1);
         return Ok(Some(parsed));
     }
     Ok(None)
@@ -165,7 +165,7 @@ fn optional_budget_gate(
 ) -> crate::failures::Result<Option<super::super::model::observed::BudgetGateEvidence>> {
     if *cursor < arity && super::super::model::fields::value_has_record_label(&report[*cursor], "budget-gate-v1") {
         let parsed = super::super::gates::spend::parse_budget_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
-        *cursor += 1;
+        *cursor = (*cursor).saturating_add(1);
         return Ok(Some(parsed));
     }
     Ok(None)
@@ -182,7 +182,7 @@ fn registry_after_gates(
             "report actor registry does not match embedded suite actor registry",
         ));
     }
-    Ok((cursor + 1, actors))
+    Ok((cursor.saturating_add(1), actors))
 }
 
 fn preflights_after_registry(
@@ -195,7 +195,7 @@ fn preflights_after_registry(
         let parsed = super::super::vetting::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(
             &report[cursor],
         ))?;
-        return Ok((cursor + 1, Some(parsed)));
+        return Ok((cursor.saturating_add(1), Some(parsed)));
     }
     Ok((cursor, None))
 }
@@ -216,7 +216,7 @@ fn observations_after(
         }
         observations.push(parsed);
     }
-    Ok((cursor + 1, observations))
+    Ok((cursor.saturating_add(1), observations))
 }
 
 fn log_and_budget(
@@ -227,7 +227,7 @@ fn log_and_budget(
 {
     let effect_log_value = crate::codec::value_to_iovalue(&report[cursor]);
     let effect_log = super::super::trace::tape::parse_effect_log(&effect_log_value)?;
-    let budget_value = crate::codec::value_to_iovalue(&report[cursor + 1]);
+    let budget_value = crate::codec::value_to_iovalue(&report[cursor.saturating_add(1)]);
     let budget = super::super::gates::allowance::parse_budget(&budget_value)?;
     if budget.limits != suite.budget {
         return Err(crate::failures::Failure::invalid_harness(

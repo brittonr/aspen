@@ -85,7 +85,7 @@ impl Run<'_, '_> {
         let profile = self.session.admitted.profile.profile();
         let control = usize::try_from(profile.control_operations)
             .map_err(|_| super::super::Denial::new("control-operations-out-of-range"))?;
-        let finals = plan.operations.len() - profile.endpoints.len();
+        let finals = plan.operations.len().saturating_sub(profile.endpoints.len());
         self.lifecycle("setup");
         let setup = super::super::retained::admissions(self.session, &self.session.config().hosts);
         self.lifecycle("control");

@@ -66,7 +66,7 @@ fn append_controls(reference: &str) -> [molten::fabric_consistency::raft::Messag
         molten::fabric_consistency::raft::Message::AppendEntries {
             term: maximum,
             leader_id: reference.to_owned(),
-            prev_log_index: maximum - 1,
+            prev_log_index: maximum.saturating_sub(1),
             prev_log_term: maximum,
             entries: Vec::new(),
             leader_commit: maximum,

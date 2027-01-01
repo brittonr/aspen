@@ -122,6 +122,7 @@ impl DagSyncStrategy {
 
 // r[impl molten.dag_sync.content_adapter_boundary]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[octet::sealed_enum]
 pub enum DagObjectRef {
     Node(DagNodeRef),
     Content(DagContentRef),

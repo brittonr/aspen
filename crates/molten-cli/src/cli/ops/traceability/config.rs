@@ -26,7 +26,7 @@ fn cargo_private_revisions(lock_text: &str) -> std::collections::BTreeMap<String
         let Some(source_start) = line.find(CARGO_SOURCE_PREFIX) else {
             continue;
         };
-        let source = &line[source_start + CARGO_SOURCE_PREFIX.len()..];
+        let source = &line[source_start.saturating_add(CARGO_SOURCE_PREFIX.len())..];
         if let Some((dependency, revision)) = parse_source_dependency_revision(source) {
             revisions.entry(dependency).or_insert(revision);
         }
@@ -40,7 +40,7 @@ fn nix_private_revisions(flake_text: &str) -> std::collections::BTreeMap<String,
         let Some(source_start) = line.find(NIX_SOURCE_PREFIX) else {
             continue;
         };
-        let source = &line[source_start + NIX_SOURCE_PREFIX.len()..];
+        let source = &line[source_start.saturating_add(NIX_SOURCE_PREFIX.len())..];
         if let Some((dependency, revision)) = parse_source_dependency_revision(source) {
             revisions.entry(dependency).or_insert(revision);
         }
@@ -244,7 +244,7 @@ fn junit_attribute(text: &str, name: &str) -> Outcome<u64> {
 fn junit_attribute_value<'a>(text: &'a str, name: &str) -> Outcome<Option<&'a str>> {
     let prefix = format!("{name}=\" ");
     let compact_prefix = prefix.trim_end();
-    let Some(start_index) = text.find(compact_prefix).map(|index| index + compact_prefix.len()) else {
+    let Some(start_index) = text.find(compact_prefix).map(|index| index.saturating_add(compact_prefix.len())) else {
         return Ok(None);
     };
     let rest = &text[start_index..];

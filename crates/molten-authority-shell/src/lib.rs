@@ -1,5 +1,7 @@
 //! Authority delegation, currentness, revocation cleanup, and `IOValue` admission shell for Aspen.
 
+#![feature(register_tool)]
+#![register_tool(octet)]
 #![forbid(unsafe_code)]
 
 pub mod hot_reload;

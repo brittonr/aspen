@@ -101,7 +101,7 @@ pub fn plan_recovery(input: &RecoveryPlanInput<'_>) -> Result<RecoveryPlan, Reco
         .filter(|attempt| attempt.member_id == failed.member_id)
         .map(|attempt| attempt.observed_at_tick)
         .max();
-    if last_member_attempt.is_some_and(|observed| input.now_tick - observed < input.group.backoff_ticks) {
+    if last_member_attempt.is_some_and(|observed| input.now_tick.saturating_sub(observed) < input.group.backoff_ticks) {
         return Ok(quarantine_plan(affected, &failed.member_id));
     }
 

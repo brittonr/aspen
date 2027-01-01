@@ -130,7 +130,7 @@ fn run_validate(input: super::super::def::ValidateInput) -> Outcome<()> {
 }
 
 fn run_manifest(input: super::super::def::ManifestInput) -> Outcome<()> {
-    let mut entries = Vec::with_capacity(input.artifacts.len() + input.logs.len());
+    let mut entries = Vec::with_capacity(input.artifacts.len().saturating_add(input.logs.len()));
     for artifact in &input.artifacts {
         let value = crate::app::shared::io::read_preserves_file(artifact)?;
         let rendered = molten::codec::to_text(&value)?;

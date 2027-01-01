@@ -8,33 +8,20 @@ pub fn reference_diagnostics(root: &Path, target_ref: &str) -> Result<Vec<String
 pub fn reference_diagnostics_with_root(root: &CapabilityArtifactRoot, target_ref: &str) -> Result<Vec<String>> {
     validate_ref(target_ref, "artifact reference diagnostic ref")?;
     let mut diagnostics = Vec::new();
+    let mut push_diag =
+        |msg| push_bounded(&mut diagnostics, msg, MAX_ARTIFACT_DIAGNOSTICS, "artifact reference diagnostics");
     if let Ok(impact) = impact_refs_with_root(root, &[target_ref.to_string()])
         && impact.iter().any(|reference| reference != target_ref)
     {
-        push_bounded(
-            &mut diagnostics,
-            format!("registry reverse dependencies retain {target_ref}"),
-            MAX_ARTIFACT_DIAGNOSTICS,
-            "artifact reference diagnostics",
-        )?;
+        push_diag(format!("registry reverse dependencies retain {target_ref}"))?;
     }
     for pointer in all_name_pointers(root)? {
         if pointer.artifact_ref == target_ref || pointer.previous_ref.as_deref() == Some(target_ref) {
-            push_bounded(
-                &mut diagnostics,
-                format!("registry pointer {}:{} retains {target_ref}", pointer.pointer_kind, pointer.name),
-                MAX_ARTIFACT_DIAGNOSTICS,
-                "artifact reference diagnostics",
-            )?;
+            push_diag(format!("registry pointer {}:{} retains {target_ref}", pointer.pointer_kind, pointer.name))?;
         }
     }
     if registry_contains_structural_ref(root, target_ref)? {
-        push_bounded(
-            &mut diagnostics,
-            format!("registry receipts or metadata retain {target_ref}"),
-            MAX_ARTIFACT_DIAGNOSTICS,
-            "artifact reference diagnostics",
-        )?;
+        push_diag(format!("registry receipts or metadata retain {target_ref}"))?;
     }
     Ok(diagnostics)
 }

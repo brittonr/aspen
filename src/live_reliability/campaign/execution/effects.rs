@@ -93,7 +93,7 @@ impl<'a> Session<'a> {
         let target = since_ns.saturating_add(bound_ms.saturating_mul(NS_PER_MS));
         let now = self.now_ns();
         if now < target {
-            self.ports.clock.sleep_ms((target - now).div_ceil(NS_PER_MS));
+            self.ports.clock.sleep_ms(target.saturating_sub(now).div_ceil(NS_PER_MS));
         }
     }
 

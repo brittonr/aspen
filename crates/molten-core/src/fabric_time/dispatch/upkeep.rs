@@ -32,7 +32,7 @@ pub fn cleanup_scheduler_generation_in_place(
         if runnable.key.generation == generation && runnable.terminal_sequence.is_none() {
             runnable.phase = super::RunnablePhase::Cancelled;
             runnable.terminal_sequence = Some(state.next_terminal_sequence);
-            state.next_terminal_sequence += 1;
+            state.next_terminal_sequence = state.next_terminal_sequence.saturating_add(1);
         }
     }
     reclaim_terminal_history(state);

@@ -44,6 +44,7 @@ pub struct RetentionAuthorityClaim {
 
 /// Exact typed denial reasons emitted by [`admit_retention_authority`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum RetentionAuthorityError {
     UnwiredAuthorityVerifier,
     InvalidHoldName,

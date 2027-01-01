@@ -90,6 +90,7 @@ pub struct BreakGlassDrillReceiptClaim {
 
 /// Exact typed errors for `t6` threshold quorum and break-glass drill witness admission.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ThresholdWitnessError {
     UnwiredThresholdVerifier,
     UnwiredBreakGlassDrillVerifier,

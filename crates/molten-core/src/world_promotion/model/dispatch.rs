@@ -158,6 +158,7 @@ pub struct WorldRetryPlan {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldPromotionCommitObservation {
     Applied,
     NotApplied {
@@ -171,6 +172,7 @@ pub enum WorldPromotionCommitObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum WorldPromotionReadBackObservation {
     Prior { head: WorldCommitRef, generation: u64 },
     Reservation,

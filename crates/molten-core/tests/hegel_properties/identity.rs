@@ -45,7 +45,7 @@ fn draw_integer(tc: &hegel::TestCase) -> i128 {
 
 fn draw_value(tc: &hegel::TestCase, depth: u8) -> molten_core::protocol_oracle::CanonicalValue {
     let kinds = if depth >= MAX_DEPTH { LEAF_KINDS } else { ALL_KINDS };
-    match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(kinds - 1)) {
+    match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(kinds.saturating_sub(1))) {
         0 => molten_core::protocol_oracle::CanonicalValue::Integer(draw_integer(tc)),
         1 => molten_core::protocol_oracle::CanonicalValue::String(draw_text(tc)),
         2 => molten_core::protocol_oracle::CanonicalValue::Bytes(
@@ -54,7 +54,7 @@ fn draw_value(tc: &hegel::TestCase, depth: u8) -> molten_core::protocol_oracle::
         3 => molten_core::protocol_oracle::CanonicalValue::Symbol(draw_text(tc)),
         4 => {
             let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
-            let fields = (0..count).map(|_| draw_value(tc, depth + 1)).collect();
+            let fields = (0..count).map(|_| draw_value(tc, depth.saturating_add(1))).collect();
             molten_core::protocol_oracle::CanonicalValue::Record {
                 label: draw_text(tc),
                 fields,
@@ -63,7 +63,7 @@ fn draw_value(tc: &hegel::TestCase, depth: u8) -> molten_core::protocol_oracle::
         _ => {
             let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
             molten_core::protocol_oracle::CanonicalValue::Sequence(
-                (0..count).map(|_| draw_value(tc, depth + 1)).collect(),
+                (0..count).map(|_| draw_value(tc, depth.saturating_add(1))).collect(),
             )
         }
     }
@@ -79,7 +79,7 @@ fn decode(bytes: &[u8]) -> Option<molten_core::protocol_oracle::CanonicalValue> 
 
 fn decode_value(bytes: &[u8], cursor: &mut usize) -> Option<molten_core::protocol_oracle::CanonicalValue> {
     let tag = *bytes.get(*cursor)?;
-    *cursor += 1;
+    *cursor = (*cursor).saturating_add(1);
     match tag {
         TAG_SIGNED_INTEGER => {
             decode_integer(decode_atom(bytes, cursor)?).map(molten_core::protocol_oracle::CanonicalValue::Integer)
@@ -96,7 +96,7 @@ fn decode_value(bytes: &[u8], cursor: &mut usize) -> Option<molten_core::protoco
             if *bytes.get(*cursor)? != TAG_SYMBOL {
                 return None;
             }
-            *cursor += 1;
+            *cursor = (*cursor).saturating_add(1);
             let label = decode_text(decode_atom(bytes, cursor)?)?;
             let fields = decode_until_end(bytes, cursor)?;
             Some(molten_core::protocol_oracle::CanonicalValue::Record { label, fields })
@@ -112,7 +112,7 @@ fn decode_until_end(bytes: &[u8], cursor: &mut usize) -> Option<Vec<molten_core:
     while *bytes.get(*cursor)? != TAG_END {
         items.push(decode_value(bytes, cursor)?);
     }
-    *cursor += 1;
+    *cursor = (*cursor).saturating_add(1);
     Some(items)
 }
 
@@ -121,7 +121,7 @@ fn decode_atom<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
     let mut shift = 0_u32;
     loop {
         let byte = *bytes.get(*cursor)?;
-        *cursor += 1;
+        *cursor = (*cursor).saturating_add(1);
         let payload = usize::from(byte & VARINT_PAYLOAD_MASK);
         length |= payload.checked_shl(shift)?;
         if byte & VARINT_CONTINUATION == 0 {
@@ -131,7 +131,7 @@ fn decode_atom<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
             }
             break;
         }
-        shift += VARINT_PAYLOAD_BITS;
+        shift = shift.saturating_add(VARINT_PAYLOAD_BITS);
     }
     let end = cursor.checked_add(length)?;
     let payload = bytes.get(*cursor..end)?;
@@ -162,7 +162,7 @@ fn decode_integer(payload: &[u8]) -> Option<i128> {
     }
     let fill = if first & 0x80 == 0 { 0x00 } else { 0xff };
     let mut full = [fill; MAX_INTEGER_BYTES];
-    full[MAX_INTEGER_BYTES - payload.len()..].copy_from_slice(payload);
+    full[usize::saturating_sub(MAX_INTEGER_BYTES, payload.len())..].copy_from_slice(payload);
     Some(i128::from_be_bytes(full))
 }
 

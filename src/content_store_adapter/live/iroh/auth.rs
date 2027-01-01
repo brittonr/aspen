@@ -231,6 +231,7 @@ impl KeyResolver for GrantKeyResolver<'_> {
 
 /// Provider access gate mounted on Aspen's `/iroh-bytes/4` protocol handler.
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub enum ProviderAccessGate {
     /// Strict per-peer Basalt/UCAN cryptographic authorization gate.
     BasaltUcan(std::sync::Arc<std::sync::RwLock<BasaltBlobGate>>),

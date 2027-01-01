@@ -11,6 +11,7 @@ type ReceiptBinding = molten_evidence_proof_core::prooftrace::ReceiptBinding;
 
 /// The receipt evidence one proof-trace step carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum ReceiptEvidence {
     LifecycleTransition {
         transition_value: IoValue,

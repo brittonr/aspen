@@ -113,6 +113,7 @@ pub struct SchedulerPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum SchedulerCommand {
     Wake { key: RunnableKey, priority: i32 },
     Yield { key: RunnableKey },

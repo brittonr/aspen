@@ -74,7 +74,7 @@ pub(super) fn validate_bracket_depth(source: &str) -> std::result::Result<(), St
                 characters.next();
             }
             '(' | '[' | '{' => {
-                depth += 1;
+                depth = depth.saturating_add(1);
                 if depth > STEEL_MAX_BRACKET_DEPTH {
                     return Err(format!("brackets nest deeper than {STEEL_MAX_BRACKET_DEPTH}"));
                 }

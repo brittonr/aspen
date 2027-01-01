@@ -54,7 +54,7 @@ impl SimNetwork {
             stats.packets_dropped = stats.packets_dropped.saturating_add(1);
             return;
         }
-        let delay = 1 + rng.next_range(4);
+        let delay = u64::saturating_add(1, rng.next_range(4));
         let deliver_tick = now_tick.saturating_add(delay);
         if delay > 1 {
             stats.packets_delayed = stats.packets_delayed.saturating_add(1);
@@ -74,7 +74,7 @@ impl SimNetwork {
         self.in_flight.entry(deliver_tick).or_default().push(packet);
 
         if rng.chance_percent(20) {
-            let dup_tick = deliver_tick.saturating_add(1 + rng.next_range(2));
+            let dup_tick = deliver_tick.saturating_add(u64::saturating_add(1, rng.next_range(2)));
             stats.packets_duplicated = stats.packets_duplicated.saturating_add(1);
             self.in_flight.entry(dup_tick).or_default().push(WirePacket {
                 from,

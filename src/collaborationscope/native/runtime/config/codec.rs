@@ -82,7 +82,7 @@ fn visit<'a>(json: &'a serde_json::Value, depth: usize, stacks: &mut Stacks<'a>)
                 return Err(invalid("configuration array bound"));
             }
             pending.push(Task::Close("array", items.len()));
-            pending.extend(items.iter().rev().map(|item| Task::Visit(item, depth + 1)));
+            pending.extend(items.iter().rev().map(|item| Task::Visit(item, depth.saturating_add(1))));
         }
         serde_json::Value::Object(entries) => {
             if entries.len() > 128 {
@@ -93,7 +93,7 @@ fn visit<'a>(json: &'a serde_json::Value, depth: usize, stacks: &mut Stacks<'a>)
                 entries
                     .iter()
                     .rev()
-                    .flat_map(|(key, item)| [Task::Entry(key.as_str()), Task::Visit(item, depth + 1)]),
+                    .flat_map(|(key, item)| [Task::Entry(key.as_str()), Task::Visit(item, depth.saturating_add(1))]),
             );
         }
     }
@@ -130,7 +130,7 @@ pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures
         return Ok(serde_json::Value::Array(
             items
                 .fields_iter()
-                .map(|item| parse(&crate::codec::value_to_iovalue(item), depth + 1))
+                .map(|item| parse(&crate::codec::value_to_iovalue(item), depth.saturating_add(1)))
                 .collect::<crate::failures::Result<_>>()?,
         ));
     }
@@ -147,7 +147,7 @@ fn object(value: &preserves::IOValue, depth: usize) -> crate::failures::Result<s
         let fields =
             super::super::super::super::codec::decode::fields(&crate::codec::value_to_iovalue(entry), "entry", 2)?;
         let key = super::super::super::super::codec::decode::string(&fields[0])?;
-        if result.insert(key, parse(&fields[1], depth + 1)?).is_some() {
+        if result.insert(key, parse(&fields[1], depth.saturating_add(1))?).is_some() {
             return Err(invalid("duplicate configuration key"));
         }
     }

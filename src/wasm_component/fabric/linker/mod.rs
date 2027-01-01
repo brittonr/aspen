@@ -7,6 +7,7 @@ mod bindings;
 const HOSTCALL_DEFAULT_FUEL_COST: u64 = 100;
 
 /// Store-owned execution mode inside one Wasmtime 49 `Store`.
+#[octet::sealed_enum]
 pub(super) enum ExecutionMode {
     Live {
         session: super::adapter::HostSession,

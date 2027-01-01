@@ -125,7 +125,7 @@ pub fn reachable_lifecycle_states(from_state: State) -> Vec<State> {
     reachable.push(from_state);
     let mut cursor = 0;
     while let Some(current) = reachable.get(cursor).copied() {
-        cursor += 1;
+        cursor = cursor.saturating_add(1);
         for successor in lifecycle_successor_states(current) {
             if !reachable.contains(&successor) {
                 reachable.push(successor);

@@ -51,6 +51,7 @@ impl BootstrapJoinRole {
 /// Fail-closed denial produced by [`JoinToken`] decoding, verification, or durable nonce
 /// consumption.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum JoinTokenDenial {
     UnsignedRoutingTicketRejected { ticket_kind: &'static str },
     VoterPromotionForbidden,

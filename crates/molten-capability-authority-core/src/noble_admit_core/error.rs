@@ -3,6 +3,7 @@
 
 /// Fail-closed admission error returned by `noble-admit-core`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[octet::sealed_enum]
 pub enum NobleAdmitError {
     InvalidTrustAnchor(&'static str),
     ParentAnchorNotCompiled,
