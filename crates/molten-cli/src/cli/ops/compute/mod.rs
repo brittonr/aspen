@@ -73,9 +73,11 @@ fn run_offers(args: &self::input::ComputeOffersArgs) -> molten::failures::Result
                     reserved_cpu_cores: 0,
                     reserved_memory_mib: 0,
                 },
-                probed.offer.revision,
-                probed.offer.topology_generation,
-                observed_at_ms,
+                molten::compute_capacity::FleetGresOfferEpoch {
+                    revision: probed.offer.revision,
+                    topology_generation: probed.offer.topology_generation,
+                    observed_at_ms,
+                },
             )?;
             println!("{rendered}");
         }

@@ -181,9 +181,11 @@ impl ServeRuntime {
             &probed.inventory,
             &probed.offer.views,
             deductions,
-            probed.offer.revision,
-            probed.offer.topology_generation,
-            observed_at_ms,
+            molten::compute_capacity::FleetGresOfferEpoch {
+                revision: probed.offer.revision,
+                topology_generation: probed.offer.topology_generation,
+                observed_at_ms,
+            },
         );
         let offer_bytes = fleet_offer.to_bounded_json_bytes()?;
         let bytes_written =
